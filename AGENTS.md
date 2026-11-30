@@ -2,6 +2,8 @@
 
 > **Human contributors**: read [`CONTRIBUTING.md`](CONTRIBUTING.md) instead; this file is written for AI coding agents.
 
+> **接手先读 [`docs/HANDOFF.md`](docs/HANDOFF.md)**:项目现状、最近做了什么、下一步、维护者定的规矩(2026-11-30)。
+
 > 本文件定义了 SoulLedger 项目的所有技术规范和操作要求。
 > 任何修改代码的任务都必须严格遵守本文档。
 > 本文档也是 Claude Code 等 Agent 的系统提示词扩展。
