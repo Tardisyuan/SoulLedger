@@ -13,6 +13,7 @@
 - 只用 `main`。另有 `archive/docs` 分支存放 2026-11-21 移出主线的过期文档与旧设计交接图,README / AGENTS.md / CHANGELOG 引用它,不要删。
 - 共享测试库已按文明分库(控制库 + 中国 / 欧洲 / 埃及 / 希腊四库),迁移到最新。测试环境,没有生产。
 - 演示站(Vercel,纯前端,`demo` 分支)的数据在 2026-11-27 重录;录制脚本会先按 `backend/requirements.lock` 补齐自己的 venv,巡检跳过判决书 PDF。
+- 2026-12-13:按维护者要求删掉了 `gates-host.lan` 上本项目的 docker 镜像与容器(门禁 / E2E / Metro / 手机测试后端 / 测试 PostgreSQL)。要在那台机器上恢复远端门禁,先重建镜像:`sl-gates-all:1`(Node 20.19.5 + Python 3.11 + git + redis)与 `sl-gates-e2e:1`(前者 + Playwright 1.63 的 chromium / firefox);第三台门禁机(Windows WSL)上的同名镜像还在,可从那里导出导入。
 - Design 交接:最新是第六十七批,已回复并落地,没有待回的批次。提示词与回复在 `docs/design-handoff/`。
 
 ## 2. 最近一轮(2026-11-26 ~ 11-28)做了什么
