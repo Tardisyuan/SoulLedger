@@ -1,6 +1,6 @@
-# 交接:项目现状与下一步(2026-11-30)
+# 交接:项目现状与下一步(2026-12-16)
 
-写给接手的人和 AI agent。项目在 2026-11-30 暂告一段落：所有改动已推送,没有进行中的工作。
+写给接手的人和 AI agent。项目在 2026-11-30 暂告一段落,12-15 ~ 12-16 补了三个修复后再次暂停：所有改动已推送,没有进行中的工作。
 怎么跑、怎么测、怎么提交以 [`CLAUDE.md`](../CLAUDE.md) 为准(AGENTS.md 是它的展开);本文只讲「现在在哪、接下来做什么」。
 
 维护者本机还有一份更细的私有交接(真实主机、测试账号、逐日工作日志),在仓库外的 `local-gates/HANDOFF-2026-10-30.md`
@@ -9,14 +9,23 @@
 
 ## 1. 现状
 
-- `main` 与 `demo` 同一提交,每日 CI(`ci.yml`)2026-11-28、11-29 均成功。推送前先 `git fetch`,合进 CI 自动提交的 `chore(stats)`。
+- `main` 与 `demo` 同一提交。每日 CI(`ci.yml`)2026-12-13 红在依赖审计(测试全过),已修;12-15 起跑在最新提交上的那一轮,暂停时还没出结果,接手先看它。推送前先 `git fetch`,合进 CI 自动提交的 `chore(stats)`。
 - 只用 `main`。另有 `archive/docs` 分支存放 2026-11-21 移出主线的过期文档与旧设计交接图,README / AGENTS.md / CHANGELOG 引用它,不要删。
 - 共享测试库已按文明分库(控制库 + 中国 / 欧洲 / 埃及 / 希腊四库),迁移到最新。测试环境,没有生产。
 - 演示站(Vercel,纯前端,`demo` 分支)的数据在 2026-11-27 重录;录制脚本会先按 `backend/requirements.lock` 补齐自己的 venv,巡检跳过判决书 PDF。
-- 2026-12-13:按维护者要求删掉了 `gates-host.lan` 上本项目的 docker 镜像与容器(门禁 / E2E / Metro / 手机测试后端 / 测试 PostgreSQL)。要在那台机器上恢复远端门禁,先重建镜像:`sl-gates-all:1`(Node 20.19.5 + Python 3.11 + git + redis)与 `sl-gates-e2e:1`(前者 + Playwright 1.63 的 chromium / firefox);第三台门禁机(Windows WSL)上的同名镜像还在,可从那里导出导入。
+- 2026-12-13:按维护者要求删掉了 `gates-host.lan` 上本项目的 docker 镜像与容器(门禁 / E2E / Metro / 手机测试后端 / 测试 PostgreSQL)。要在那台机器上恢复远端门禁,先重建镜像:`sl-gates-all:1`(Node 20.19.5 + Python 3.11 + git + redis)与 `sl-gates-e2e:1`(前者 + Playwright 1.63 的 chromium / firefox);第三台门禁机(Windows WSL)上的同名镜像还在,可从那里导出导入。在那之前门禁只能用 `GATES_REMOTE_WIN_FORCE=1` 走 Windows 门禁机,推送钩子会因为找不到镜像而拒绝,已证明过的改动用 `SKIP_PREPUSH=1` 推;演示站的 E2E 暂时跑不了。
 - Design 交接:最新是第六十七批,已回复并落地,没有待回的批次。提示词与回复在 `docs/design-handoff/`。
 
-## 2. 最近一轮(2026-11-26 ~ 11-28)做了什么
+## 2. 最近两轮做了什么
+
+2026-12-15 ~ 12-16:
+- 依赖安全升级:Django 5.2.17 → 5.2.20(9 个 CVE);npm 修掉 critical(cross-spawn)与 high(ws),顺带 next 16.5.1 等。
+  剩 18 个 moderate,全来自 `minimatch` < 11.0.8(jest / expo 固定旧大版本),CI 只拦 high 以上,等上游。
+- 问数建墙偶发死锁:`apps/soul_assist/ask_data/setup.py` 在同一事务里先改表权限再开行级安全,碰上同一张表的 ANALYZE
+  就互相等。改为每张表先 `LOCK TABLE … IN ACCESS EXCLUSIVE MODE`;在 PostgreSQL 16.16 上复现过、加锁后不再出现。
+- 阳寿只许地府:接口之前对非地府灵魂也接受阳寿(没有任何业务读它),现在返回 400,清空照常。
+
+2026-11-26 ~ 11-28:
 
 - 代码质量:后端解耦与死代码清理、前端与两个 App 去重(共用代码在 `packages/mobile-ui`)、工具链清理;
   门禁的「改了什么就跑什么」规则搬进 `scripts/gates_classify.py`(`run-gates.sh` 调用它)。
@@ -28,6 +37,9 @@
   iOS 冷启动 + 应用锁时面容框开在空白上且解锁后不进首页(改为冷启动层退场后再弹面容)、输入框与发送键高度对齐到 48。
 
 ## 3. 下一步(都在等外部条件或人)
+
+- 看 12-15 那轮每日 CI 的结果。
+- 要不要在 `gates-host.lan` 上重建门禁镜像(见第 1 节)。
 
 - 问数(ask-data)真模型:测试后端没配模型 key,配好后用 `manage.py ask_data` 试。
 - 推送通知相关(锁屏隐藏、通知渠道、点推送进 App):要等配了 EAS 的正式构建包。
