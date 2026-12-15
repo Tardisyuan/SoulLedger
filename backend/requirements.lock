@@ -69,6 +69,8 @@
 # release at least two weeks old); the same command re-run. One line added,
 # sqlglot 30.29.0, which has no dependencies; no existing line moved; aarch64
 # resolves identically.
+# 2026-12-15 security: pip-audit (daily CI) reported 9 CVEs in django 5.2.17; raised to 5.2.20
+# (requirements.txt floor too). Same command with the current lock as constraints; no other line moved.
 amqp==5.3.1
 annotated-types==0.8.0
 anthropic==1.8.0
@@ -97,7 +99,7 @@ cron-descriptor==1.4.5
 cryptography==50.0.1
 daphne==4.2.3
 dj-database-url==3.1.2
-django==5.2.17
+django==5.2.20
 django-celery-beat==2.9.0
 django-cors-headers==4.9.0
 django-filter==26.1
