@@ -61,6 +61,11 @@ def apply(connection, role: str = DEFAULT_ROLE, password: str = "") -> None:
         cursor.execute(f"GRANT USAGE ON SCHEMA public TO {r}")
         for table, spec in tables().items():
             t = _ident(table)
+            # Lock before the REVOKE/GRANT touch this table's pg_class row. Otherwise an (auto)ANALYZE already
+            # on the table waits for this transaction to update that row in place, while the ALTER below waits
+            # for the ANALYZE's lock: "deadlock detected" (seen in a real-PG gate run 2026-12-15; reproduced
+            # with ANALYZE in a second session on PostgreSQL 16.16).
+            cursor.execute(f"LOCK TABLE {t} IN ACCESS EXCLUSIVE MODE")
             cursor.execute(f"REVOKE ALL ON {t} FROM {r}")  # takes the column grants with it
             cursor.execute(f"GRANT SELECT ({', '.join(map(_ident, spec['columns']))}) ON {t} TO {r}")
             cursor.execute(f"ALTER TABLE {t} ENABLE ROW LEVEL SECURITY")
