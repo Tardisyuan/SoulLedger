@@ -132,3 +132,18 @@ def test_a_date_edit_does_not_newly_hold_a_claimed_case(cn_tenant, admin_user, j
     judgment.refresh_from_db()
     assert judgment.held_until is None
     assert Soul.objects.get(pk=judgment.soul_id).fated_death_year is None
+
+
+def test_only_a_soul_of_diyu_records_a_fated_date(eu_tenant, admin_user):
+    """2026-12-16: the serializer refused the Duat passage and the birth continent outside their civilization but
+    stored a 阳寿 on any soul, where nothing reads it (枉死城 and the 勾魂牒 are Diyu's)."""
+    from tests.soul_account_support import officer_client
+
+    soul = Soul.objects.create(name="Dante", tenant=eu_tenant, current_state=SoulState.ALIVE)
+    client = officer_client(admin_user)
+    url = f"/api/v1/souls/{soul.pk}/"
+    res = client.patch(url, {"fated_death_date": "2030-03-01"}, format="json")
+    assert res.status_code == 400 and "fated_death_date" in field_errors(res), res.data
+    soul.refresh_from_db()
+    assert soul.fated_death_year is None
+    assert client.patch(url, {"fated_death_date": None}, format="json").status_code == 200  # clearing stays allowed

@@ -855,9 +855,15 @@ class SoulSerializer(ArchiveSerializerMixin, FieldPermissionMixin, serializers.M
         civilization = self._civilization_of(attrs)
         if attrs.get("duat_passage") and civilization != "EGYPTIAN":
             raise serializers.ValidationError({"duat_passage": ["Only an Egyptian soul has a Duat passage."]})
-        if attrs.get("birth_continent") and civilization != "CHINESE":
-            raise serializers.ValidationError({"birth_continent": ["Only a soul of Diyu is born in one of the four "
-                                                                   "continents."]})
+        if civilization != "CHINESE":
+            if attrs.get("birth_continent"):
+                raise serializers.ValidationError({"birth_continent": ["Only a soul of Diyu is born in one of the four "
+                                                                       "continents."]})
+            # 阳寿 holds a soul in 枉死城 and issues a 勾魂牒 in Diyu only (2026-10-24); elsewhere it would be stored
+            # and never read. Clearing it (None) stays allowed in any hall.
+            if attrs.get("fated_death_year") is not None:
+                raise serializers.ValidationError({"fated_death_date": ["Only a soul of Diyu has a recorded fated "
+                                                                        "date of death."]})
         # Limbo and the sixth circle are Dante's (2026-10-27, review E-2): the two facts only a European soul records.
         if civilization != "EUROPEAN":
             if attrs.get("baptism", Soul.Baptism.UNRECORDED) != Soul.Baptism.UNRECORDED:
