@@ -10,7 +10,30 @@
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
+from apps.audit.models import AuditAction
+from apps.audit.signals import write_audit_row
+from apps.core.bare_ids import primary_alias
 from apps.core.problems import Refusal
+from apps.core.recycle_bin import system_void
+from apps.core.tenant import RESIDENCE_WRITE_REOPEN, residence_writable
+from apps.dispatch import transfer
+from apps.dispatch.models import DispatchRecord, DispatchStatus, ParticipantRole
+from apps.disposition.default_terms import default_term_years
+from apps.disposition.models import Disposition
+from apps.disposition.services import DispositionService
+from apps.events.models import EventType
+from apps.judgment.confessions import refuse_passed_if_untruthful
+from apps.judgment.models import (
+    OPEN_Q,
+    Judgment,
+    JudgmentKind,
+    acquitted_to_rebirth,
+    hears_again,
+    refuse_passed_if_five_heinous,
+)
+from apps.perm.checker import check_permission
+from apps.realms.models import realm_by_code
+from apps.realms.path import SoulPathService
 from apps.sentence_plan.models import (
     IN_PROGRESS_PLAN_STATUSES,
     OCCUPYING_NODE_STATUSES,
@@ -38,8 +61,9 @@ from apps.sentence_plan.services import (
     soul_params,
     stop_dispositions,
 )
-from apps.souls.models import Soul
+from apps.souls.models import Civilization, Soul, SoulState
 from apps.tenants import shard_saga
+from apps.tenants.models import Tenant
 
 LIVE_NODE_STATUSES = tuple(s for s in SentenceNodeStatus if s not in (SentenceNodeStatus.REMOVED,
                                                                          SentenceNodeStatus.CANCELLED))
@@ -62,9 +86,6 @@ def normalize_changes(plan, from_tenant_code, changes, kind):
     * 减项与加项对称:只能减**自己殿**的节点(别殿的 → 400 `foreign_node`,审计 2026-11-11 A1-05)。
     * REOPEN 不带改动(重开审判的结论才改计划,N1=(a))。
     """
-    from apps.realms.models import realm_by_code
-    from apps.tenants.models import Tenant
-
     changes = changes or {}
     if not isinstance(changes, dict) or set(changes) - {"add", "remove"}:
         raise PlanChangeRefusedError("changes takes only `add` and `remove`", "invalid_changes")
@@ -153,8 +174,6 @@ def _assert_open_for(plan, kind):
 
 
 def _create_request(plan, soul, *, from_tenant_code, kind, changes, reason, user, judgment_id=None):
-    from apps.events.models import EventType
-
     try:
         with transaction.atomic():
             req = SentencePlanRequest.objects.create(
@@ -202,8 +221,6 @@ def request_from_amendment(judgment, plan_changes, reason):
 
     计划在另一个库(暂居地结案,两边都切写):在这里只读计划、照样检查,请求由计划所在的殿在提交后写
     (`transfer.file_amendment_request`),返回 None。"""
-    from apps.dispatch import transfer
-
     soul = Soul.lock(judgment.soul_id)
     elsewhere = transfer.plan_elsewhere(judgment.amends_plan_id)
     plan = elsewhere or lock_plan(judgment.amends_plan_id)
@@ -254,9 +271,6 @@ def _assert_may_decide_reopen(plan, user):
     """REOPEN 由原审判官本人批(用户 2026-10-29 第 20 条):原审的结案人(`Judgment.concluded_by`)。他不在职
     (停用、调离原属殿)或没有记录(流程代结)时,原属殿持 `judgment.assign` 的人批。批准 REOPEN 是租户隔离唯一
     一条写例外(`RESIDENCE_WRITE_REOPEN`)的入口,所以不能是「原属殿任一判官」。"""
-    from apps.judgment.models import Judgment
-    from apps.perm.checker import check_permission
-
     origin = Judgment.all_objects.filter(pk=plan.origin_judgment_id).select_related("concluded_by").first()
     judge = origin.concluded_by if origin is not None else None
     on_duty = judge is not None and judge.is_active and judge.tenant_id == plan.tenant_id
@@ -273,8 +287,6 @@ def _assert_may_decide_reopen(plan, user):
 
 def decide(plan, request_id, *, accept, reason, user):
     """原审判官决定。ACCEPT 应用改动(REOPEN 则立即在原属地开重开审判,Q7);REJECT 只记。然后推进。"""
-    from apps.events.models import EventType
-
     with transaction.atomic():
         soul = Soul.lock(plan.soul_id)
         plan = lock_plan(plan.pk)
@@ -381,8 +393,6 @@ def append_cross_stops(cross):
     """
     import logging
 
-    from apps.dispatch.models import ParticipantRole
-    from apps.judgment.models import Judgment
 
     if cross.judgment_id is None:
         return []
@@ -430,10 +440,6 @@ def plan_amended(soul, plan, touched_codes, *, request_id=None, judgment_id=None
     """节点集合变了:事件、审计、通知(被加 / 被删节点所在文明的判官 + 原属判官)、推送。
 
     `added_node_ids`:新加的站 —— 推送落地时 App 在这几站上标「新」(画布 1d)。减项的站灵魂看不见,不列。"""
-    from apps.audit.models import AuditAction
-    from apps.audit.signals import write_audit_row
-    from apps.events.models import EventType
-
     record_event(soul, EventType.SENTENCE_PLAN_AMENDED, {
         "sentence_plan_id": str(plan.pk), "request_id": str(request_id) if request_id else None,
         "judgment_id": str(judgment_id) if judgment_id else None,
@@ -461,9 +467,11 @@ def _open_reopen_judgment(soul, plan, req):
     → 409 `open_judgment`,请求留在 PENDING,原审判官等它结案后再批(§4.3 表第一行)。
     租户隔离的唯一一条写例外(`apps.core.tenant.residence_writable`)。
     """
-    from apps.core.tenant import RESIDENCE_WRITE_REOPEN, residence_writable
-    from apps.judgment.models import JudgmentKind, open_judgments
-    from apps.judgment.services import JudgmentService, OpenCaseRefusedError
+    from apps.judgment.models import open_judgments  # lazy: tests patch it at its source
+    from apps.judgment.services import (  # cycle: apps.judgment.services leads back here
+        JudgmentService,
+        OpenCaseRefusedError,
+    )
 
     # Asked first so an open case answers 409 even where `not_home` would also apply (unchanged order);
     # `open_case` asks it again under the soul lock and owns the rule.
@@ -497,8 +505,6 @@ def _refuse_undecided(soul, verdict):
     (`JudgmentConclusionService`,用户 2026-10-29 四文明统一);重开审判与申诉改判本身就是再审,没有「再开一案」
     这一步,所以拒绝 —— 给一个终局裁决(欧洲还可以给 PURGATORY),或另开审判。此前只拒欧洲的 RETRY,
     地府 / 希腊会把灵魂排进待审所 / 草地这一「站」,埃及会排进永远执行不了的 Duat 入口。"""
-    from apps.judgment.models import hears_again
-
     if hears_again(soul.home_civilization, verdict):
         raise PlanChangeRefusedError(
             f"{verdict} hears the case again; it is not a destination. Give a final verdict or open a new judgment",
@@ -512,9 +518,6 @@ def conclude_reopened(judgment):
     新节点的 realm 按**原属**文明与新裁决路由(同原审判);处置在节点激活时建(`_activate_home_node`),
     挂这件重开审判。永久刑期而后面还有未执行节点 → 409 `eternal_not_last`(Q5),结案回滚。
     """
-    from apps.judgment.models import acquitted_to_rebirth
-    from apps.realms.models import realm_by_code
-
     soul = Soul.lock(judgment.soul_id)
     plan = lock_plan(judgment.amends_plan_id)
     nodes = _lock_nodes(plan)
@@ -549,8 +552,6 @@ def conclude_reopened(judgment):
 def _end_serving(soul, plan, executed):
     """受刑中的站(处置已执行、节点仍 ACTIVE)改判即止:期满记在处置上(`assert_may_be_reborn` 才不再当它没服完),
     节点 COMPLETED,离开那个界域。`executed` 是 `[(节点, 已执行的处置)]`。申诉改判与重开审判改判无罪共用。"""
-    from apps.disposition.services import DispositionService
-
     now = timezone.now()
     for node, served in executed:
         if node.status == SentenceNodeStatus.ACTIVE:
@@ -569,11 +570,6 @@ def _end_serving(soul, plan, executed):
 def _withdraw_stop(soul, node, reason, why):
     """撤下一站还没执行的刑:节点 REMOVED,它的处置(若已建)由系统作废,灵魂离开那一站的界域(处置建好时
     进的,`_activate_home_node`)。"""
-    from apps.core.bare_ids import primary_alias
-    from apps.core.recycle_bin import system_void
-    from apps.disposition.models import Disposition
-    from apps.realms.path import SoulPathService
-
     node.move(SentenceNodeStatus.REMOVED)
     node.reason = reason
     _save(node, "status", "reason")
@@ -588,8 +584,6 @@ def _withdraw_stop(soul, node, reason, why):
 
 def _withdraw_foreign_stop(soul, node, reason, why):
     """申诉改判、不保留外地站(F-DISP-14):在途的撤调拨,已到未执行的撤刑(`_withdraw_stop`)。"""
-    from apps.dispatch.models import DispatchRecord, DispatchStatus
-
     if node.status == SentenceNodeStatus.DISPATCHING and node.dispatch_record_id is not None:
         record = DispatchRecord._base_manager.filter(pk=node.dispatch_record_id).first()
         if record is not None and record.status in (DispatchStatus.PROPOSED, DispatchStatus.APPROVED):
@@ -601,8 +595,6 @@ def _cancel_stop_dispatch(record, node, now):
     """The stop's live dispatch CANCELLED, or 409: one the saga is executing (or that moved under its lock) cannot be
     withdrawn, and its node must not be marked gone while the soul is still on its way (state-machine audit
     2026-11-20). Raising rolls back what the caller wrote."""
-    from apps.dispatch.models import DispatchStatus
-
     if not record.transition_to(DispatchStatus.CANCELLED, decided_at=now):
         raise PlanChangeRefusedError("The soul is on its way to this stop; decide once it has arrived",
                                      "plan_in_transit", status=409, node_order=node.order)
@@ -610,7 +602,10 @@ def _cancel_stop_dispatch(record, node, now):
 
 def _return_from_withdrawn_stop(soul, plan):
     """撤下的是灵魂此刻所在的外地站:节点是 REMOVED,`advance` 不会把它送回(它只认 COMPLETED),这里送。"""
-    from apps.dispatch.services import DispatchService, ResidenceReturnBlockedError
+    from apps.dispatch.services import (  # cycle: apps.dispatch.services leads back here
+        DispatchService,
+        ResidenceReturnBlockedError,
+    )
 
     # Across masters the soul is home once the relay has run; the plan moves on there (`then_advance`).
     away = shard_saga.crosses(soul.tenant, soul.home_tenant)
@@ -627,8 +622,6 @@ def _return_from_withdrawn_stop(soul, plan):
 
 def _acquit_home_stops(soul, plan, nodes, judgment):
     """重开审判改判地府无罪:原属的刑期就此撤下(见 `conclude_reopened`)。调用方持有灵魂、计划、节点的锁。"""
-    from apps.disposition.models import Disposition
-
     dispositions = {
         d.pk: d for d in Disposition.all_objects.select_for_update(of=("self",))
         .filter(pk__in=[n.disposition_id for n in nodes if n.is_home and n.disposition_id], is_deleted=False)
@@ -668,34 +661,24 @@ def amend_for_appeal(soul, judgment, verdict, *, keep_foreign=None):
       (节点 REMOVED、处置由系统作废),随后的 `advance` 完成计划 → 灵魂候转世。
     调用方持有灵魂行锁与事务;计划上的锁序照旧(计划 → 节点 → 处置)。
     """
-    from apps.core.recycle_bin import system_void
-    from apps.disposition.models import Disposition
-    from apps.judgment.models import acquitted_to_rebirth
-    from apps.realms.models import realm_by_code
-
     acquitted = acquitted_to_rebirth(soul.home_civilization, verdict)
     why = f"appeal_acquitted:{judgment.pk}"
 
     _refuse_undecided(soul, verdict)
-    from apps.souls.models import Civilization
 
     if soul.home_civilization == Civilization.EUROPEAN:
         # 大罪 / 小罪(docs/01 §1.2-1.3):改判同样不能把未悔的大罪判进炼狱,也不能把只有小罪的判下地狱。
         # 与下面 `_route_home_realm(..., judgment=judgment)` 读同一套已采信证据(结案处同样传 excluded)。
-        from apps.disposition.services import DispositionService
-        from apps.judgment.services import EvidenceAdmissionService
+        from apps.judgment.services import EvidenceAdmissionService  # cycle: apps.judgment.services leads back here
         DispositionService.refuse_against_gravity(
             soul, verdict, excluded=EvidenceAdmissionService.not_admitted_ids(judgment))
     # 埃及否定告白(docs/02 §2.2、§四):原审有一条记为「不实」,申诉也不能改判 PASSED。
-    from apps.judgment.confessions import refuse_passed_if_untruthful
 
     refuse_passed_if_untruthful(judgment, verdict)
-    from apps.judgment.models import refuse_passed_if_five_heinous
 
     refuse_passed_if_five_heinous(judgment, verdict)  # 五逆不能改判 PASSED(审查 J)
     realm_code = _route_home_realm(soul, verdict, judgment.judgment_method, judgment=judgment)
     realm = realm_by_code(realm_code, tenant_id=soul.home_tenant_id or soul.tenant_id)
-    from apps.disposition.default_terms import default_term_years
 
     content = {
         "realm_code": realm.realm_code if realm else "", "is_eternal": realm.is_eternal if realm else False,
@@ -706,8 +689,6 @@ def amend_for_appeal(soul, judgment, verdict, *, keep_foreign=None):
     }
 
     def reroute(disposition):
-        from apps.realms.path import SoulPathService
-
         disposition.destination_realm = realm
         disposition.is_eternal = content["is_eternal"]
         disposition.memory_reset = content["memory_reset"]
@@ -728,7 +709,6 @@ def amend_for_appeal(soul, judgment, verdict, *, keep_foreign=None):
             return [(None, own)]
         if acquitted:
             system_void(Disposition.all_objects.filter(pk=own.pk), why)
-            from apps.souls.models import SoulState
 
             # 答复要读(review 2026-11-01 #9):此前丢掉,灵魂停在原状态而处置已作废,申诉照样记「改判」。
             if not soul.transition_to(SoulState.REINCARNATING, f"Appeal acquitted judgment {judgment.pk}"):
@@ -835,11 +815,8 @@ def cancel(plan, *, reason, user):
     拒绝(什么都不写):理由为空;计划已结束;灵魂还有别的未结案审判(与正常完成一致 —— 未结案审判
     拦住回归与完成);灵魂不在能完成的状态。
     """
-    from apps.audit.models import AuditAction
-    from apps.audit.signals import write_audit_row
-    from apps.dispatch.models import DispatchRecord, DispatchStatus
-    from apps.dispatch.services import DispatchService
-    from apps.judgment.models import OPEN_Q, Judgment, JudgmentKind, open_judgments
+    from apps.dispatch.services import DispatchService  # cycle: apps.dispatch.services leads back here
+    from apps.judgment.models import open_judgments  # lazy: tests patch it at its source
 
     if not (reason or "").strip():
         raise PlanChangeRefusedError("A reason is required to cancel a sentence plan", "reason_required")
@@ -924,8 +901,7 @@ def retry_dispatch(plan, node_id, *, user):
     锁序同本 app:灵魂 → 计划 → 节点 → 调拨记录。并发的第二个调用在锁后看到节点已是 DISPATCHING,
     答 409 `node_not_retryable`。事件写在这笔业务的事务里。
     """
-    from apps.events.models import EventType
-    from apps.judgment.models import open_judgments
+    from apps.judgment.models import open_judgments  # lazy: tests patch it at its source
 
     with transaction.atomic():
         soul = Soul.lock(plan.soul_id)

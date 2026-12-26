@@ -148,7 +148,6 @@
  "apps/scheduler/task_base.py": 6,
  "apps/scheduler/tasks.py": 3,
  "apps/scheduler/views.py": 2,
- "apps/sentence_plan/requests.py": 46,
  "apps/sentence_plan/soul_view.py": 7,
  "apps/social/ai_screen.py": 3,
  "apps/social/apps.py": 1,
