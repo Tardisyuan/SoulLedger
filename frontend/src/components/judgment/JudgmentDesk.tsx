@@ -52,6 +52,13 @@ export const VERDICT_KEY_CLASS =
 /** v3 `.verdict-selector.is-compact`:单列时 52 高、键帽 · 字形 · 文字横排靠左。 */
 export const VERDICT_KEY_COMPACT = "min-h-13 flex-row justify-start gap-2 [&_kbd]:static [&_kbd]:order-first";
 
+/*
+ * 选定的那一个:审判台整页、案卷台判栏、快审三处同一道内框(此前三处各抄一份)。
+ * 规范 v2 补足 B8:判决不靠颜色区分 —— 四个去处同一个幽灵样式(`VERDICT_KEY_CLASS`),字形 + 文字。第三十批第 3 步起是卷宗右栏里一行一个(`VERDICT_KEY_COMPACT`,高 `--opt-h`),选定 = 1.5px 墨色
+ * 描框(样张 `.opt.on`):中性,不是第五处文明色;✕ 也是墨色,冷玫红只给系统出错。v3 的墨底反白与上移 6px 随之退场。
+ */
+export const VERDICT_KEY_CHOSEN = "shadow-[inset_0_0_0_1.5px_oklch(var(--color-ink))] [&_kbd]:text-[oklch(var(--color-ink))]";
+
 /** 字形 + 文字 + 左上角数字键,两处落判键共用。 */
 export function VerdictKeyContent({
   code,

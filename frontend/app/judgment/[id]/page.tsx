@@ -51,6 +51,7 @@ import {
   QueueBar,
   StatuteSearch,
   VERDICT_KEY_CLASS,
+  VERDICT_KEY_CHOSEN,
   VERDICT_KEY_COMPACT,
   VerdictKeyContent,
 } from "@/src/components/judgment/JudgmentDesk";
@@ -198,13 +199,6 @@ const VERDICTS: readonly VerdictMember[] = ["PASSED", "FAILED", "PURGATORY", "RE
  * 预选不算「动过」:不触发自动保存,存过的草稿裁决仍然优先。
  */
 const DEFAULT_VERDICT: VerdictMember = "PURGATORY";
-
-/*
- * 规范 v2 补足 B8:判决不靠颜色区分 —— 四个去处同一个幽灵样式(`VERDICT_KEY_CLASS`,与审判队列共用),
- * 字形 + 文字。第三十批第 3 步起是卷宗右栏里一行一个(`VERDICT_KEY_COMPACT`,高 `--opt-h`),选定 = 1.5px 墨色
- * 描框(样张 `.opt.on`):中性,不是第五处文明色;✕ 也是墨色,冷玫红只给系统出错。v3 的墨底反白与上移 6px 随之退场。
- */
-const OPT_CHOSEN = "shadow-[inset_0_0_0_1.5px_oklch(var(--color-ink))] [&_kbd]:text-[oklch(var(--color-ink))]";
 
 const NO_LIVES: Reincarnation[] = [];
 
@@ -1251,7 +1245,7 @@ export default function JudgmentDetailPage({ params }: PageProps) {
                       <label
                         title={barred ? t(barred) : undefined}
                         data-chosen={isChosen || undefined}
-                        className={`${VERDICT_KEY_CLASS} ${VERDICT_KEY_COMPACT} min-h-(--opt-h) bg-[oklch(var(--color-surface-1))] ${isChosen ? OPT_CHOSEN : ""} ${barred ? "cursor-not-allowed opacity-40" : "cursor-pointer"} focus-within:outline-solid focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[oklch(var(--color-focus))]`}
+                        className={`${VERDICT_KEY_CLASS} ${VERDICT_KEY_COMPACT} min-h-(--opt-h) bg-[oklch(var(--color-surface-1))] ${isChosen ? VERDICT_KEY_CHOSEN : ""} ${barred ? "cursor-not-allowed opacity-40" : "cursor-pointer"} focus-within:outline-solid focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[oklch(var(--color-focus))]`}
                       >
                         <input
                           type="radio"

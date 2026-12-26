@@ -10,7 +10,7 @@ import { useI18n } from "@/src/contexts/I18nContext";
 import { Button } from "@/src/components/ui/Button";
 import { useHotkeys } from "@/src/lib/hotkeys";
 import { verdictNamespace } from "@/src/lib/domainNames";
-import { Kbd, VERDICT_KEY_CLASS, VERDICT_KEY_COMPACT, VerdictKeyContent } from "@/src/components/judgment/JudgmentDesk";
+import { Kbd, VERDICT_KEY_CHOSEN, VERDICT_KEY_CLASS, VERDICT_KEY_COMPACT, VerdictKeyContent } from "@/src/components/judgment/JudgmentDesk";
 import { claimRefusalMessage } from "@/src/components/judgment/JudgmentClaimDialogs";
 import { reasonsShown } from "@/src/components/judgment/RejectReasonPanel";
 import { useSealReadback } from "@/src/components/judgment/SealReadback";
@@ -27,9 +27,6 @@ const VERDICTS: { code: VerdictCode; key: string }[] = [
   { code: "PURGATORY", key: "3" },
   { code: "RETRY", key: "4" },
 ];
-
-/** 选中的裁决:与审判台、快审同一道内框。 */
-const OPT_CHOSEN = "shadow-[inset_0_0_0_1.5px_oklch(var(--color-ink))] [&_kbd]:text-[oklch(var(--color-ink))]";
 
 /**
  * 案卷台的判栏(fe-ia §3.5 / fe-ia-r2 §3,用户 2026-11-14 决定做「就地判」;样子是 Design 第四十六批第一节):
@@ -156,7 +153,7 @@ export default function VerdictRail({
             aria-keyshortcuts={v.key}
             aria-pressed={selected === v.code}
             onClick={() => setSelected(v.code)}
-            className={`${VERDICT_KEY_CLASS} ${VERDICT_KEY_COMPACT} ${selected === v.code ? OPT_CHOSEN : ""}`}
+            className={`${VERDICT_KEY_CLASS} ${VERDICT_KEY_COMPACT} ${selected === v.code ? VERDICT_KEY_CHOSEN : ""}`}
           >
             <VerdictKeyContent code={v.code} keyHint={v.key} namespace={verdictNamespace(t, row.civilization, v.code)} />
             {needsReason(v.code) ? (
