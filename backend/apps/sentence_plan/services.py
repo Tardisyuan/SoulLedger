@@ -20,6 +20,26 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.core.problems import Refusal
+from apps.dispatch import transfer
+from apps.dispatch.models import (
+    CrossTenantJudgment,
+    CrossTenantJudgmentParticipant,
+    DispatchRecord,
+    DispatchStatus,
+    JudgmentStatus,
+    ParticipantRole,
+)
+from apps.disposition.expiry import serving
+from apps.disposition.models import Disposition
+from apps.disposition.services import DispositionService
+from apps.events.event_bus import event_bus
+from apps.events.models import EventType, SoulEvent
+from apps.events.services import EventService
+from apps.judgment.models import Judgment, JudgmentKind
+from apps.ledger.services import REBIRTH_CAPABLE_CIVILIZATIONS
+from apps.notifications import messages
+from apps.perm.checker import holders
+from apps.reincarnation.services import ReincarnationService
 from apps.sentence_plan.models import (
     IN_PROGRESS_PLAN_STATUSES,
     OCCUPYING_NODE_STATUSES,
@@ -30,8 +50,10 @@ from apps.sentence_plan.models import (
     SentencePlanStatus,
     SentenceRequestStatus,
 )
-from apps.souls.models import Soul
+from apps.souls.models import Soul, SoulState
 from apps.tenants import shard_saga
+from apps.tenants.models import Tenant
+from apps.workflow.models import ApprovalWorkflow, ApprovalWorkflowStatus, judgment_deciding
 
 logger = logging.getLogger(__name__)
 
@@ -58,8 +80,6 @@ class CrossJudgmentOpenError(Refusal):
 
 def judges_of(tenant_ids):
     """这些租户里持有 `judgment.execute` 的在职用户。ADMIN 只算**这些租户的**(同 `return_blocked_recipients`)。"""
-    from apps.perm.checker import holders
-
     return holders(tenant_ids, JUDGE_PERMISSION)
 
 
@@ -77,9 +97,6 @@ def notify_judges(tenant_ids, kind, params, related_id, related_resource="Senten
     tenant_ids, params = set(tenant_ids), dict(params)
 
     def send():
-        from apps.events.services import EventService
-        from apps.notifications import messages
-
         title, body = messages.render(messages.DEFAULT_LOCALE, messages.kind_for(kind.upper(), params) or kind, params)
         for user in judges_of(tenant_ids):
             EventService.notify_user(
@@ -96,8 +113,6 @@ def record_event(soul, event_type, payload, *, tenant_id=None):
     默认写在灵魂**此刻所在**的租户:推送只认「事件租户 = 灵魂租户」,原属租户经暂居只读例外也读得到。
     `tenant_id` 指定别的租户(计划的原属殿,灵魂暂居在外时);AuditHandler 只认灵魂的当前或原属租户。
     必须在它所描述的那笔业务的事务里调(CLAUDE.md「事件日志是业务记录的一部分」)。"""
-    from apps.events.event_bus import event_bus
-
     tenant = None
     if tenant_id is not None and tenant_id != soul.tenant_id:
         if tenant_id != soul.home_tenant_id:
@@ -108,8 +123,6 @@ def record_event(soul, event_type, payload, *, tenant_id=None):
 
 
 def _tenant_id(code):
-    from apps.tenants.models import Tenant
-
     return Tenant.objects.filter(code=code).values_list("pk", flat=True).first()
 
 
@@ -118,8 +131,6 @@ def hall_params(codes):
     (`EG_DUAT`) read in a Chinese sentence like a place, and is no realm's code either (wording review EG-3).
     `tenant` carries the zh-Hans names, `tenant_en` / `tenant_egy` travel beside it (`notifications.messages.render`).
     A code with no hall row stays as it is."""
-    from apps.tenants.models import Tenant
-
     codes = sorted(set(codes))
     halls = {t.code: t.hall_names for t in Tenant.objects.filter(code__in=codes)}
     def names(locale):
@@ -148,9 +159,6 @@ def last_refusal(node):
     拒绝理由是那条调拨记录的 `decision_reason`(`DispatchService.reject` 写的;`reason` 是发起时的原文)。事件 payload 不带理由
     (灵魂时间线读得到它),所以理由只从调拨记录取。取消没有理由。
     """
-    from apps.dispatch.models import DispatchRecord, DispatchStatus
-    from apps.events.models import EventType, SoulEvent
-
     if node.status != SentenceNodeStatus.PENDING or node.is_home:
         return None
     event = (
@@ -178,8 +186,6 @@ def awaiting_redispatch_plan_ids(plans):
     不是原属站、而且它被拒 / 取消过(有 `SENTENCE_NODE_REFUSED` 事件 —— 与 `last_refusal` 同一个来源)。
     没有查的是会随时间变的拦截(灵魂不在原属、有未结案审判、有待决请求):它们解除前,卡上的按钮会答 409
     与原因码,待办仍在 —— 事情确实还没办。两次查询,不逐站问 `last_refusal`。"""
-    from apps.events.models import EventType, SoulEvent
-
     open_plans = plans.filter(status__in=(SentencePlanStatus.ACTIVE, SentencePlanStatus.RETRIAL)).values("pk")
     first = {}
     for node in SentenceNode.all_objects.filter(
@@ -241,9 +247,6 @@ def activate_dispatched_node(node_id, *, disposition_id, at):
 
 def _leave_waiting_station(soul, node):
     """原属地的 WAITING 节点放行:关上它的处置那一站,与执行时不暂留会做的一样。"""
-    from apps.disposition.models import Disposition
-    from apps.disposition.services import DispositionService
-
     if node.disposition_id is None:
         return
     disposition = Disposition.all_objects.filter(pk=node.disposition_id).first()
@@ -260,7 +263,6 @@ def rows_elsewhere(node):
 
     if node.is_home or not settings.SHARDED:
         return False
-    from apps.tenants.models import Tenant
 
     hall = Tenant._base_manager.using("default").filter(code=node.tenant_code).first()
     return hall is not None and not shard_saga.joins(hall)
@@ -273,8 +275,6 @@ def stop_dispositions(nodes):
     transaction holds that master; elsewhere only read (the return's step there settles it, `rows_elsewhere`)."""
     from django.conf import settings
 
-    from apps.disposition.models import Disposition
-    from apps.tenants.models import Tenant
 
     ids = [n.disposition_id for n in nodes if n.disposition_id]
     if not settings.SHARDED:
@@ -297,8 +297,6 @@ def pardon_term(soul, node, now):
     """赦免这一站(撤销计划、手动结束暂居):节点刚记 ABORTED 之后调。受着的刑记期满(`expired_at`,
     `reincarnation._unserved_term` 才不再报 `term_not_served`),灵魂离开那一站的界域。永久刑期与没执行的处置
     不记期满(前者不靠期满,后者 `assert_may_be_reborn` 按 ABORTED 节点当作已赦免)。调用方持有灵魂、节点的锁。"""
-    from apps.disposition.models import Disposition
-
     if node.disposition_id is None or rows_elsewhere(node):
         return
     served = (Disposition.all_objects.select_for_update(of=("self",))
@@ -309,8 +307,6 @@ def pardon_term(soul, node, now):
 
 def pardon_served(soul, served, node, now):
     """`pardon_term` 的那一笔,也给没挂节点的处置用(手动结束无计划的暂居)。调用方持有灵魂与这份处置的锁。"""
-    from apps.disposition.services import DispositionService
-
     if served.is_executed and not served.is_eternal and served.expired_at is None:
         served.expired_at = now
         served.save(update_fields=["expired_at"])
@@ -327,8 +323,6 @@ def _holds_home_stop(nodes):
 
 def _origin_flow_open(plan):
     """生成这份计划的原审判挂着一个还没走完(不是 COMPLETED)的审批流程。"""
-    from apps.workflow.models import ApprovalWorkflow, ApprovalWorkflowStatus, judgment_deciding
-
     if plan.origin_judgment_id is None:
         return False
     return judgment_deciding(ApprovalWorkflow._base_manager.filter(
@@ -339,8 +333,6 @@ def _origin_flow_open(plan):
 def _route_home_realm(soul, verdict, judgment_method, judgment=None):
     """按**原属**文明路由的 realm。`DispositionService._route_to_realm` 读 `soul.civilization`(管辖),
     重开审判结案时灵魂可能还在外地,所以给它一份管辖 = 原属的副本(只读,不保存)。"""
-    from apps.disposition.services import DispositionService
-
     home_view = copy.copy(soul)
     if soul.home_tenant_id is not None:
         home_view.tenant_id = soul.home_tenant_id
@@ -357,8 +349,7 @@ class SentencePlanService:
 
         返回要抄节点的那场联审(PASS),或 None(没挂、已取消、FAIL —— Q15:FAIL 不抄)。
         """
-        from apps.dispatch.models import CrossTenantJudgment, JudgmentStatus
-        from apps.dispatch.services import CrossTenantJudgmentService
+        from apps.dispatch.services import CrossTenantJudgmentService  # cycle: apps.dispatch.services leads back here
 
         cross = CrossTenantJudgment._base_manager.filter(judgment_id=judgment.pk, is_deleted=False).first()
         if cross is None or cross.status == JudgmentStatus.CANCELLED:
@@ -379,8 +370,6 @@ class SentencePlanService:
     def open_cross_judgment(judgment):
         """挂着的、还没结束的联审(PROPOSED / ACTIVE),或 None。第四十三批起它不再挡原审判结案:结案强制生成
         审批流程,联审并入流程,由流程走完 / 驳回来结束它(`apps/workflow/segments.py`)。"""
-        from apps.dispatch.models import CrossTenantJudgment, JudgmentStatus
-
         return CrossTenantJudgment._base_manager.filter(
             judgment_id=judgment.pk, is_deleted=False, status__in=(JudgmentStatus.PROPOSED, JudgmentStatus.ACTIVE),
         ).first()
@@ -396,10 +385,6 @@ class SentencePlanService:
         `disposition=None`:地府判无罪(`acquitted_to_rebirth`,用户 2026-10-29)—— 没有刑期,计划不带原属节点
         (联审 PASS 抄来的外地站照抄)。没有节点的计划由 `advance` 在审批流程走完后直接完成 → 候转世。
         """
-        from apps.dispatch.models import CrossTenantJudgmentParticipant, ParticipantRole
-        from apps.events.models import EventType
-        from apps.judgment.models import JudgmentKind
-
         if judgment.kind != JudgmentKind.ORIGINAL:
             return None
         soul = judgment.soul
@@ -411,7 +396,6 @@ class SentencePlanService:
             # Q5 同一条校验,原属节点也跑(2026-09-19 用户决定):原属处置是永久刑期,后面却还有联审
             # 抄来的节点 —— 那些节点永远执行不到。结案整体回滚。错误码沿用 Q5 在请求路径上的
             # `eternal_not_last`(同一条规则,一个码)。
-            from apps.dispatch.models import CrossTenantJudgmentParticipant, ParticipantRole
 
             seats = CrossTenantJudgmentParticipant.all_objects.filter(
                 judgment_id=bench.pk, is_deleted=False,
@@ -429,7 +413,6 @@ class SentencePlanService:
                 soul.pk, existing.pk, judgment.pk,
             )
             return None
-        from apps.dispatch.models import CrossTenantJudgment
 
         # 挂着的联审一律记下(FAIL 的也记,阶段 1 起如此);节点只从 PASS 的那场抄(`cross`)。
         cross_id = CrossTenantJudgment._base_manager.filter(
@@ -486,8 +469,6 @@ class SentencePlanService:
 
         调用方已持有灵魂行锁。这里 计划 → 节点(§8;阶段 1 是 节点 → 计划,已改回)。
         """
-        from apps.disposition.expiry import serving
-
         found = SentencePlanService.node_for_disposition(disposition)
         if found is None:
             return None
@@ -529,8 +510,7 @@ class SentencePlanService:
     @staticmethod
     def _end_served(soul, plan, node):
         """刑满:有未结案审判 → WAITING(刑满暂留,Q7),没有 → COMPLETED。"""
-        from apps.events.models import EventType
-        from apps.judgment.models import open_judgments
+        from apps.judgment.models import open_judgments  # lazy: tests patch it at its source
 
         now = timezone.now()
         if open_judgments(soul).exists():
@@ -551,8 +531,6 @@ class SentencePlanService:
     @staticmethod
     def _node_finished(soul, plan, node):
         """COMPLETED / ETERNAL / ABORTED:一条事件、通知原属判官。"""
-        from apps.events.models import EventType
-
         record_event(soul, EventType.SENTENCE_NODE_COMPLETED, {
             "sentence_plan_id": str(plan.pk), "node_id": str(node.pk), "order": node.order,
             "tenant_code": node.tenant_code, "status": node.status,
@@ -568,9 +546,6 @@ class SentencePlanService:
         处置**不走** `_route_to_realm`:内容在联审(或请求)时由执行地的判官定了(Q1)。
         调用方(`DispatchService.execute`)已持有灵魂行锁。
         """
-        from apps.disposition.services import DispositionService
-        from apps.events.models import EventType
-
         found = SentenceNode.all_objects.filter(dispatch_record_id=record.pk, is_deleted=False).first()
         if found is None:
             return None
@@ -590,8 +565,6 @@ class SentencePlanService:
     @staticmethod
     def on_dispatch_refused(soul, record):
         """系统发起的调拨被拒绝 / 取消(Q4):节点退回 PENDING,通知原属判官。**不自动重试。**"""
-        from apps.events.models import EventType
-
         found = SentenceNode.all_objects.filter(dispatch_record_id=record.pk, is_deleted=False).first()
         if found is None:
             return None
@@ -645,8 +618,6 @@ class SentencePlanService:
         计划是原属殿的行。调用方在另一个库的殿里(暂居地撤案 / 结案,分库第 4 阶段两边都切写)时这里锁不到它,
         改发一条消息,由计划所在的库推进(`transfer.advance_elsewhere`,VERIFY-stage4-r3 后续,与 H-2 同形)。
         """
-        from apps.dispatch import transfer
-
         if transfer.advance_elsewhere(soul):
             return
         with transaction.atomic():
@@ -657,9 +628,8 @@ class SentencePlanService:
     @staticmethod
     def _step(soul):
         """走一步。返回 True = 灵魂刚被送回原属,要再看一遍。"""
-        from apps.dispatch.models import DispatchRecord, DispatchStatus
-        from apps.dispatch.services import DispatchService
-        from apps.judgment.models import open_judgments
+        from apps.dispatch.services import DispatchService  # cycle: apps.dispatch.services leads back here
+        from apps.judgment.models import open_judgments  # lazy: tests patch it at its source
 
         locked = Soul.lock(soul.pk)
         found = in_progress_plan(locked)
@@ -747,7 +717,7 @@ class SentencePlanService:
         """原审判的审批流程走完(`ApprovalWorkflow._finish` COMPLETED,同一事务):没有原属节点的计划(地府判无罪)
         此刻往下走 —— 没有站就完成 → 灵魂候转世;有联审抄来的外地站就调往第一站。别的计划不在这里动,它们等
         处置执行与期满。流程行的新状态此时还没保存,所以不走 `advance` 的流程检查,直接在锁下做。"""
-        from apps.judgment.models import open_judgments
+        from apps.judgment.models import open_judgments  # lazy: tests patch it at its source
 
         found = SentencePlan.all_objects.filter(
             origin_judgment_id=judgment_id, is_deleted=False, status=SentencePlanStatus.ACTIVE,
@@ -777,12 +747,6 @@ class SentencePlanService:
         `pardoned=True`:撤销计划(2026-09-19 用户决定:撤销 = 赦免剩余刑期,视为完成)走**同一条路径**,
         只是终态记 CANCELLED、事件 SENTENCE_PLAN_CANCELLED、通知 / 推送用「撤销」的文案。
         返回灵魂是否移动了;没移动时什么都不写(调用方决定是否当作拒绝)。"""
-        from apps.disposition.models import Disposition
-        from apps.events.models import EventType
-        from apps.ledger.services import REBIRTH_CAPABLE_CIVILIZATIONS
-        from apps.reincarnation.services import ReincarnationService
-        from apps.souls.models import SoulState
-
         home_disposition_id = next(
             (n.disposition_id for n in reversed(nodes) if n.is_home and n.disposition_id is not None), None,
         )
@@ -825,11 +789,6 @@ class SentencePlanService:
     @staticmethod
     def _activate_home_node(soul, plan, node):
         """原属地的 PENDING 节点(重开审判加的,N1=(a)):按节点内容建原属处置,节点 ACTIVE。"""
-        from apps.disposition.models import Disposition
-        from apps.disposition.services import DispositionService
-        from apps.events.models import EventType
-        from apps.judgment.models import Judgment
-
         judgment = None
         if node.added_by_judgment_id is not None:
             candidate = Judgment.all_objects.filter(pk=node.added_by_judgment_id, tenant_id=plan.tenant_id).first()
@@ -846,8 +805,7 @@ class SentencePlanService:
     @staticmethod
     def _dispatch(soul, plan, node):
         """下一站在外地:系统发起调拨(`dispatched_by=None`),节点 DISPATCHING。"""
-        from apps.dispatch.services import DispatchService
-        from apps.tenants.models import Tenant
+        from apps.dispatch.services import DispatchService  # cycle: apps.dispatch.services leads back here
 
         target = Tenant.objects.filter(code=node.tenant_code).first()
         if target is None:
@@ -874,8 +832,6 @@ class SentencePlanService:
     def _dispatch_not_started(soul, plan, node):
         """`_dispatch` 没能发起调拨:一条 `SENTENCE_NODE_REFUSED`(没有调拨记录)、通知原属判官。原因只进日志 ——
         事件 payload 会出现在时间线上,`propose` 的英文报错不给那里看。"""
-        from apps.events.models import EventType, SoulEvent
-
         latest = (SoulEvent.objects.filter(
             soul_id=soul.pk, payload__node_id=str(node.pk),
             event_type__in=(EventType.SENTENCE_NODE_REFUSED, EventType.SENTENCE_NODE_REDISPATCHED),
