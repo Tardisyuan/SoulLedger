@@ -8,7 +8,9 @@ from django.db import DatabaseError, transaction
 
 from apps.core.problems import Refusal
 from apps.judgment.models import Judgment, case_civilization
+from apps.soul_accounts import rebirth
 from apps.souls.models import Civilization
+from apps.workflow import cosign, decision_codes
 from apps.workflow.models import (
     ApprovalNode,
     ApprovalWorkflow,
@@ -1076,9 +1078,6 @@ def decide(workflow: ApprovalWorkflow, user, verdict: str, *, node_id=None, note
     stays before the lock (400 with the `decision_codes` code); a decision that lands between it and the lock is
     answered 409 `already_handled` under the lock, as before.
     """
-    from apps.soul_accounts import rebirth
-    from apps.workflow import cosign, decision_codes
-
     node = workflow.nodes.filter(id=node_id).first() if node_id else workflow.get_current_node()
     if not node:
         raise DecisionRefusedError("Node not found", "", status=404)
@@ -1150,8 +1149,6 @@ def decide(workflow: ApprovalWorkflow, user, verdict: str, *, node_id=None, note
 
 def _lost_race(node) -> DecisionRefusedError:
     """Another decision was recorded between the unlocked check and the lock: the loser must find out."""
-    from apps.workflow import decision_codes
-
     return DecisionRefusedError(f"Its verdict is {node.verdict or node.status}. Your decision was not recorded.",
                                 "already_handled", status=409, handled_by=decision_codes.handled_by(node),
                                 node_status=node.status)

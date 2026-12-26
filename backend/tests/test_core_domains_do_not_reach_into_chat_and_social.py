@@ -35,7 +35,7 @@ EDGE = ("chat", "social", "notifications", "soul_push", "officer_app")
 BASELINE = {
     "apps/judgment/attachments.py -> apps.social.media": 1,
     "apps/judgment/handover.py -> apps.chat.models": 2,
-    "apps/dispatch/services.py -> apps.notifications": 3,
+    "apps/dispatch/services.py -> apps.notifications": 1,
     "apps/dispatch/services.py -> apps.officer_app.push": 1,
     "apps/judgment/city_gods.py -> apps.notifications": 1,
     "apps/judgment/claims.py -> apps.notifications": 2,

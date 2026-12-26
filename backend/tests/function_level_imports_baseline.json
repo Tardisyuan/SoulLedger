@@ -235,5 +235,5 @@
  "apps/workflow/tasks.py": 5,
  "apps/workflow/timeouts.py": 8,
  "apps/workflow/versioning.py": 1,
- "apps/workflow/views.py": 27
+ "apps/workflow/views.py": 25
 }

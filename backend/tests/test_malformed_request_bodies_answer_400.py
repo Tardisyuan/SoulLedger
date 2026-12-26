@@ -15,6 +15,7 @@ from apps.realms.models import Realm
 from apps.souls.models import Soul, SoulState
 from apps.tenants.models import Tenant
 from apps.workflow.models import ApprovalNode, ApprovalWorkflow, NodeStatus
+from tests.conftest import sign_in
 
 
 @pytest.fixture
@@ -22,7 +23,7 @@ def admin(db):
     tenant, _ = Tenant.objects.get_or_create(code="CN_DIYU", defaults={"display_name": "CN_DIYU"})
     user = User.objects.create_user(username="boundary_admin", password="x", role=UserRole.SYSTEM_ADMIN, tenant=None)
     client = APIClient(raise_request_exception=False)
-    client.force_authenticate(user=user)
+    sign_in(client, user)
     return client, user, tenant
 
 

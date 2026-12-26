@@ -255,6 +255,9 @@ _STRIPPED = (
     # Exported by every gate run since 2026-11-19 (round-trip start states); an inherited value would win over
     # the throwaway gate's own default, so the RTCACHE assertion read the outer run's path on the gate hosts.
     "SOULLEDGER_RT_START_CACHE",
+    # The remote container is started with -e PYTEST_WORKERS / JEST_WORKERS / VITEST_WORKERS (11 on unRAID);
+    # inherited, they replaced the throwaway gate's default of 2 (2026-12-27 real-PG full run).
+    "PYTEST_WORKERS", "JEST_WORKERS", "VITEST_WORKERS",
 )
 
 
