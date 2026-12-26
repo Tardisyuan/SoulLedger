@@ -9,6 +9,7 @@ import {
   workflowApi,
   requiresReasonForSoul,
   REJECTION_REASON_FOR_SOUL_MAX,
+  type NodeDecisionBody,
 } from "@soulledger/core/api";
 import { workflowKeys } from "@soulledger/core/query_keys";
 import { useI18n } from "@/src/contexts/I18nContext";
@@ -119,6 +120,7 @@ const useHash = () => useSyncExternalStore(subscribeHash, () => window.location.
  *  past the final review. Others fall back to the server's `error`. */
 /** The verdicts that refuse: their notes are the reason the 「最近用过」 rows remember (officer App `refuseVerdictOf`). */
 const REFUSING_VERDICTS = ["FAILED", "REJECTED"];
+type Verdict = NodeDecisionBody["verdict"];
 
 const CODED_REFUSALS = ["escalate_past_final", "five_heinous_must_fail", "no_successor", "final_review_required"] as const;
 
@@ -140,7 +142,7 @@ export default function WorkflowDetailPage() {
   const statusLabel = (status?: string | null) =>
     resolveEnumDisplay(t, "workflow.status", status).label ?? t("common.value.unrecorded");
 
-  const [selectedVerdict, setSelectedVerdict] = useState<string>("");
+  const [selectedVerdict, setSelectedVerdict] = useState<Verdict | "">("");
   const [notes, setNotes] = useState("");
   // Rebirth applications only: the reason the SOUL will read. `notes` stays internal.
   const [reasonForSoul, setReasonForSoul] = useState("");
@@ -181,7 +183,7 @@ export default function WorkflowDetailPage() {
 
   // Approve node mutation
   const approveMutation = useMutation({
-    mutationFn: (payload: { node_id: string; verdict: string; notes: string; rejection_reason_for_soul?: string }) =>
+    mutationFn: (payload: { node_id: string; verdict: Verdict; notes: string; rejection_reason_for_soul?: string }) =>
       workflowApi.approveNode(id, payload.node_id, {
         verdict: payload.verdict,
         notes: payload.notes,
@@ -705,13 +707,13 @@ export default function WorkflowDetailPage() {
                   {t("workflow.detail.select_verdict")}
                 </legend>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                  {[
+                  {([
                     { key: "PASSED", label: t("workflow.verdicts.passed") },
                     { key: "FAILED", label: t("workflow.verdicts.failed") },
                     { key: "CONFIRMED", label: t("workflow.verdicts.confirmed") },
                     { key: "REJECTED", label: t("workflow.verdicts.rejected") },
                     // SKIPPED is not a verdict (2026-10-29, review F): the server refuses it (400 skipped_not_a_verdict).
-                  ]
+                  ] satisfies { key: Verdict; label: string }[])
                     // A node that lists the verdicts it accepts gets only those; the server refuses the rest (400).
                     .filter((opt) => !currentNode?.required_verdicts?.length || currentNode.required_verdicts.includes(opt.key))
                     .map((opt) => {
@@ -731,7 +733,7 @@ export default function WorkflowDetailPage() {
                           value={opt.key}
                           aria-label={opt.label}
                           checked={on}
-                          onChange={(e) => setSelectedVerdict(e.target.value)}
+                          onChange={() => setSelectedVerdict(opt.key)}
                           className="absolute inset-0 opacity-0 cursor-pointer"
                         />
                         <span aria-hidden="true" className="text-xl leading-none text-[oklch(var(--color-ink))]">

@@ -409,7 +409,7 @@ describe("流程详情:分流一步与没走到的站(W-5)", () => {
   });
 
   it("正在分区判官那一站时(它还是 PENDING),也认得走的是亚洲那条", () => {
-    const running = ROUTED_NODES.map((n) => (n.id === "n3" ? { ...n, status: "PENDING", verdict: null } : n));
+    const running = ROUTED_NODES.map((n) => (n.id === "n3" ? { ...n, status: "PENDING" as const, verdict: "" } : n));
     wrap(<WorkflowNodeHistory nodes={running} verdictColors={{}} verdictGlyphs={{}} statusGlyphs={{}} currentNode="n3" />);
     expect(document.querySelector("[data-auto-routed]")).toHaveTextContent("亚洲");
     expect(document.querySelector("[data-auto-routed]")).not.toHaveTextContent("不详");

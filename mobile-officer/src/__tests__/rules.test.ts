@@ -26,6 +26,7 @@ import {
   passwordFailure,
   reassignCandidates,
   rebirthCross,
+  type PassVerdict,
 } from "../rules";
 import { submitDecision } from "../decisions";
 
@@ -73,7 +74,7 @@ describe("a decision goes to the endpoint the desk uses for that kind", () => {
   });
 
   it("the verdict sent comes from the node's required_verdicts", async () => {
-    const send = async (required_verdicts: string[], verdict: "approve" | "reject", passVerdict?: string) => {
+    const send = async (required_verdicts: string[], verdict: "approve" | "reject", passVerdict?: PassVerdict) => {
       await submitDecision({ detail: detail({ required_verdicts }), verdict, reason: "r", passVerdict });
       return mockApproveNode.mock.calls.at(-1)![2].verdict;
     };
