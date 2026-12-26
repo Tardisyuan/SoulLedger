@@ -17,7 +17,7 @@
 import { problemDetail } from "@soulledger/core/api/client";
 import { concludeRefusalOf, judgmentApi, type ConcludeJudgmentPayload, type Judgment, type JudgmentDetail } from "@soulledger/core/api/judgment";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
-import { AccessibilityInfo, Animated, AppState, BackHandler, Pressable, StyleSheet, View, useWindowDimensions, type ViewStyle } from "react-native";
+import { AccessibilityInfo, Animated, AppState, Easing, BackHandler, Pressable, StyleSheet, View, useWindowDimensions, type ViewStyle } from "react-native";
 import * as Haptics from "expo-haptics";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Svg, { Circle } from "react-native-svg";
@@ -181,7 +181,8 @@ export function SwipeScreen({ onBack }: { onBack: () => void }) {
   // `stopAnimation()` —— 这段飞出以 finished 为 false 收尾,所以下面只在 finished 时 `setAway`。
   const flyOut = <R,>(id: string, x: number, submit: () => Promise<R>): Promise<R> => {
     setOverlay(null);
-    Animated.timing(pan, { toValue: x, duration: durations.sheetOut, useNativeDriver: false }).start(({ finished }) => {
+    // Leaving the screen: the exit curve, like snapBack's return.
+    Animated.timing(pan, { toValue: x, duration: durations.sheetOut, easing: EASE.exit, useNativeDriver: false }).start(({ finished }) => {
       if (finished) setAway(id);
     });
     return submit();
@@ -254,7 +255,8 @@ export function SwipeScreen({ onBack }: { onBack: () => void }) {
   /** 通过:偏好「落印前先确认」关着就直接发(3 秒撤回);开着先停在线上、弹回读底页。 */
   const sealOrAsk = (payload: ConcludeJudgmentPayload) => {
     if (!sealReadbackWished()) return send(payload);
-    Animated.timing(pan, { toValue: threshold, duration: durations.sheetIn, useNativeDriver: false }).start();
+    // Settling onto the line (here, the Greek pass and the reject below): the card arrives and stops — enter, no overshoot.
+    Animated.timing(pan, { toValue: threshold, duration: durations.sheetIn, easing: EASE.enter, useNativeDriver: false }).start();
     setAsk(payload);
     setOverlay("readback");
   };
@@ -262,7 +264,7 @@ export function SwipeScreen({ onBack }: { onBack: () => void }) {
     if (!current) return;
     if (blocked === "right") return flashBlocked();
     if (current.civilization === "GREEK") {
-      Animated.timing(pan, { toValue: threshold, duration: durations.sheetIn, useNativeDriver: false }).start();
+      Animated.timing(pan, { toValue: threshold, duration: durations.sheetIn, easing: EASE.enter, useNativeDriver: false }).start();
       setOverlay("pass");
     } else sealOrAsk(passPayload(current.civilization));
   };
@@ -270,7 +272,7 @@ export function SwipeScreen({ onBack }: { onBack: () => void }) {
     if (!current) return;
     if (blocked === "left") return flashBlocked();
     pending?.commit(); // 判下一张:等着撤回的那一件立即发
-    Animated.timing(pan, { toValue: -0.6 * width, duration: durations.sheetIn, useNativeDriver: false }).start();
+    Animated.timing(pan, { toValue: -0.6 * width, duration: durations.sheetIn, easing: EASE.enter, useNativeDriver: false }).start();
     setOverlay("reject");
   };
   const putBack = () => {
@@ -299,21 +301,22 @@ export function SwipeScreen({ onBack }: { onBack: () => void }) {
       else snapBack();
     });
 
-  // 按住:0.5 秒走满一圈;不到就松手,退回原样。
+  // 按住:0.5 秒走满一圈;不到就松手,退回原样(退回是离场,EASE.exit)。
   const holdIn = () => {
     if (!canAct) return;
     pending?.commit();
-    Animated.timing(hold, { toValue: 1, duration: reduced ? 0 : HOLD_MS, useNativeDriver: false }).start();
+    // A countdown, not a movement: linear, so the ring's fill is the time held.
+    Animated.timing(hold, { toValue: 1, duration: reduced ? 0 : HOLD_MS, easing: Easing.linear, useNativeDriver: false }).start();
   };
   const holdOut = () => {
     if (held) {
       setHeld(false);
       setOverlay("defer");
-    } else Animated.timing(hold, { toValue: 0, duration: durations.fade, useNativeDriver: false }).start();
+    } else Animated.timing(hold, { toValue: 0, duration: durations.fade, easing: EASE.exit, useNativeDriver: false }).start();
   };
   const dropHold = () => {
     setOverlay(null);
-    Animated.timing(hold, { toValue: 0, duration: durations.fade, useNativeDriver: false }).start();
+    Animated.timing(hold, { toValue: 0, duration: durations.fade, easing: EASE.exit, useNativeDriver: false }).start();
   };
 
   const undoDefer = (j: Judgment) => {

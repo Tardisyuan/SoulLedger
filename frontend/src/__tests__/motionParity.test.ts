@@ -125,25 +125,47 @@ describe("curves", () => {
   });
 
   it("no app source writes a curve of its own (the cold start's write stroke excepted, C18)", () => {
-    const files: string[] = [];
-    const walk = (dir: string) => {
-      for (const f of readdirSync(dir)) {
-        const p = path.join(dir, f);
-        if (f === "__tests__" || f === "node_modules") continue;
-        if (statSync(p).isDirectory()) walk(p);
-        else if (/\.tsx?$/.test(f)) files.push(p);
-      }
-    };
-    walk(path.join(REPO, "mobile", "src"));
-    walk(path.join(REPO, "mobile-officer", "src"));
-    walk(path.join(REPO, "packages", "mobile-ui", "src"));
-    expect(files.length).toBeGreaterThan(50);
-    const own = files.flatMap((f) =>
+    const own = appSources().flatMap((f) =>
       [...readFileSync(f, "utf8").matchAll(/^.*bezier\(\s*\d.*$/gm)].map((m) => `${path.relative(REPO, f)}: ${m[0].trim()}`)
     );
     expect(own).toEqual(["packages/mobile-ui/src/coldStartView.tsx: const EASE_WRITE = Easing.bezier(0.4, 0, 0.2, 1);"]);
   });
+
+  // Without `easing`, Animated.timing plays RN's symmetric ease-in-out, which is none of the token curves. The one
+  // exception is a countdown or a loop that must run at an even rate (hold-to-confirm, the pull spinner): it says so
+  // with an explicit `easing: Easing.linear`, so there is no implicit case left. A config passed as a name or spread
+  // (`...half`) counts when that object's declaration in the same file names `easing`.
+  it("every Animated.timing in app source names its easing (linear countdowns / loops write Easing.linear)", () => {
+    const missing = appSources().flatMap((f) => {
+      const text = readFileSync(f, "utf8");
+      const declares = (name: string) => new RegExp(`const ${name} = \\{[^}]*\\beasing:`).test(text);
+      return [...text.matchAll(/Animated\.timing\(\s*[\w.]+,\s*(\{[^}]*\}|\w+)/g)]
+        .filter(([, cfg]) => {
+          if (!cfg.startsWith("{")) return !declares(cfg);
+          if (/\beasing\b/.test(cfg)) return false;
+          const spread = /\.\.\.(\w+)/.exec(cfg);
+          return !(spread && declares(spread[1]));
+        })
+        .map((m) => `${path.relative(REPO, f)}:${text.slice(0, m.index).split("\n").length}`);
+    });
+    expect(missing).toEqual([]);
+  });
 });
+
+function appSources() {
+  const files: string[] = [];
+  const walk = (dir: string) => {
+    for (const f of readdirSync(dir)) {
+      const p = path.join(dir, f);
+      if (f === "__tests__" || f === "node_modules") continue;
+      if (statSync(p).isDirectory()) walk(p);
+      else if (/\.tsx?$/.test(f)) files.push(p);
+    }
+  };
+  for (const d of [["mobile", "src"], ["mobile-officer", "src"], ["packages", "mobile-ui", "src"]]) walk(path.join(REPO, ...d));
+  expect(files.length).toBeGreaterThan(50);
+  return files;
+}
 
 describe("the changed-row / landing highlight: one recipe, 2 s", () => {
   it("the web's row-changed holds until (highlight − fade) / highlight, then fades", () => {
