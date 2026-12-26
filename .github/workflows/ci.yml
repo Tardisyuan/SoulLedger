@@ -10,17 +10,21 @@ name: CI
 #   - daily, 03:00 UTC, on main: catches what the selective local gates can
 #     miss (coverage floor, the full real-PostgreSQL suite, all three E2E
 #     engines, npm/pip audit) within a day — but only when main has a commit
-#     from the last 24 hours (the `changes` job; user 2026-10-30: no change, no
-#     run). A manual or tag run always runs;
+#     from the last 24 hours or the last completed scheduled run did not end
+#     green (the `changes` job; user 2026-10-30: no change, no run — but a red
+#     day is re-run until it is green, not hidden behind "success" skips). A
+#     manual or tag run always runs;
 #   - on a pushed tag `v*`: a release gets a full run before it ships;
 #   - by hand: Actions tab, or `gh workflow run ci.yml --ref <branch>`.
 # Not on push to branches and not on pull_request. `concurrency` cancels a
 # superseded run on the same ref, and every job has `timeout-minutes`, so one
 # hung test cannot hold a runner for the 360-minute default.
-# Run length (2026-10-30, estimated from the job list below, not measured on
-# GitHub): ~120 runner-minutes a run (backend ~60: the whole suite serially on
-# PostgreSQL with migrations and coverage; frontend ~12, mobile ~6, officer ~6,
-# e2e 3 x ~12; synapse ~5, added 2026-10-31). Re-estimate from the first real runs.
+# Run length: no figure is kept here, because the last one (~60 min for the
+# backend, an estimate) was wrong by half for weeks — the 2026-11-20 run took
+# 1 h 56 min in one backend job. Read it off the run instead:
+#   gh run view <id> --json jobs -q '.jobs[] | [.name, .startedAt, .completedAt] | @tsv'
+# The wall clock is the slowest of: a backend shard (the suite is split four
+# ways since 2026-12-27), backend-sharded, and frontend followed by e2e.
 # tests/test_ci_runs_on_a_budget.py holds these triggers.
 on:
   workflow_dispatch:
@@ -54,10 +58,18 @@ permissions:
 
 jobs:
   # Daily schedule only: skip everything when main's head commit is older than a day (nothing new since the last
-  # scheduled run). Any other event — workflow_dispatch, a v* tag — always runs.
+  # scheduled run) AND the last completed scheduled run concluded success. Any other event — workflow_dispatch, a
+  # v* tag — always runs. Why the second condition (2026-12-27): the 12-18 run failed on npm audit, and every
+  # following day was a skip, and a skipped run concludes "success" — so the Actions page showed a week of green
+  # over a red main. A skip now needs the run before it to have really been green (or itself a skip after one).
   changes:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # Job-level permissions replace the workflow's, so contents: read is repeated. actions: read is for
+    # `gh run list` below, and only this job gets it.
+    permissions:
+      contents: read
+      actions: read
     outputs:
       run: ${{ steps.check.outputs.run }}
     steps:
@@ -65,19 +77,41 @@ jobs:
         with:
           fetch-depth: 50
       - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           if [ "${{ github.event_name }}" != "schedule" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; exit 0; fi
           # The stats job's own commit ([skip ci], github-actions[bot]) is not a change: it must not earn tomorrow's run.
           age=$(( $(date +%s) - $(git log -1 --format=%ct --grep='\[skip ci\]' --invert-grep) ))
-          if [ "$age" -lt 86400 ]; then echo "run=true" >> "$GITHUB_OUTPUT"; else echo "run=false" >> "$GITHUB_OUTPUT"; echo "no commit on main in the last 24 h; skipping"; fi
+          if [ "$age" -lt 86400 ]; then echo "run=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          # This run is still in progress, so the newest *completed* scheduled run is the previous day's.
+          # A failed query is not "green": the empty string below runs the suite rather than skip it.
+          last=$(gh run list --workflow ci.yml --branch main --event schedule --status completed --limit 1 --json conclusion -q '.[0].conclusion' || true)
+          if [ "$last" = "success" ]; then
+            echo "run=false" >> "$GITHUB_OUTPUT"; echo "no commit on main in the last 24 h and the last scheduled run was green; skipping"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"; echo "no new commit, but the last scheduled run concluded '${last}'; running"
+          fi
 
+  # The suite in four shards (2026-12-27): in one job it took 1 h 56 min on 11-20, with -n auto already on.
+  # Each shard is the whole job as before — migrate, xdist, PostgreSQL — over a quarter of the test files
+  # (.github/ci_shard.py, which deselects after collection, so a file can be in one shard only and none can be
+  # in no shard). The coverage floor cannot be checked per shard (each sees a quarter of the tests), so the
+  # shards switch it off and backend-coverage combines their data and applies the floor from pytest.ini.
   backend:
     runs-on: ubuntu-latest
-    # 2026-11-21: the 11-20 green run took 1 h 56 min and the next was cancelled at 120 with 67 % done after a
-    # 32-minute stall, so 180 with a per-test hang dump below.
-    timeout-minutes: 180
+    # 2026-11-21: 180 for the single job (cancelled once at 120 after a 32-minute stall). A shard is a quarter
+    # of that suite plus migrate; faulthandler below still ends a hung test after 10 min.
+    timeout-minutes: 90
     needs: changes
     if: needs.changes.outputs.run == 'true'
+    strategy:
+      # One red shard must not cancel the others: their failures are the report.
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    name: backend (shard ${{ matrix.shard }})
     env:
       # At least 32 bytes: simplejwt signs HS256 with SECRET_KEY, and PyJWT
       # warns (InsecureKeyLengthWarning) on every encode/decode below that —
@@ -107,54 +141,90 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/setup-python-locked
       - name: Check migrations
+        if: matrix.shard == 0
         run: |
           cd backend
           python manage.py makemigrations --check --dry-run
       - name: Run tests
+        env:
+          CI_SHARD: ${{ matrix.shard }}
+          # Must equal the length of matrix.shard (tests/test_ci_runs_on_a_budget.py).
+          CI_SHARDS: 4
+          PYTHONPATH: ${{ github.workspace }}/.github
         run: |
           cd backend
           python manage.py migrate
           # -n auto (pytest-xdist, requirements-dev.txt): it ran serially (2026-10-30). worksteal, as the
-          # local gates do: plain -n queues the slow migration round trips on one worker. Coverage and its
-          # floor still apply (pytest-cov combines the workers). --durations as run-gates.sh: the thirty slowest
-          # over 5 s, so the daily run's 1.5-hour tail says where it goes (the CI timing audit of 2026-11-20 (not in this repo) §5).
+          # local gates do: plain -n queues the slow migration round trips on one worker. --durations as run-gates.sh:
+          # the thirty slowest over 5 s, so the run says where its time goes (the CI timing audit of 2026-11-20 (not in this repo) §5).
           # faulthandler as the local gates: a test stuck 10 min dumps every thread and ends its worker, naming it.
-          python -m pytest --tb=short -q -n auto --dist worksteal --durations=30 --durations-min=5 \
-            -o faulthandler_timeout=600 -o faulthandler_exit_on_timeout=true --junitxml="$RUNNER_TEMP/backend.xml"
+          # --cov-fail-under=0: this shard's quarter is not the floor's denominator; backend-coverage checks it.
+          python -m pytest -p ci_shard --cov-fail-under=0 --tb=short -q -n auto --dist worksteal --durations=30 --durations-min=5 \
+            -o faulthandler_timeout=600 -o faulthandler_exit_on_timeout=true --junitxml="$RUNNER_TEMP/backend-${CI_SHARD}.xml"
+          mv .coverage "$RUNNER_TEMP/coverage-${CI_SHARD}"
+      - name: Upload the shard's results
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: backend-shard-${{ matrix.shard }}
+          path: |
+            ${{ runner.temp }}/backend-${{ matrix.shard }}.xml
+            ${{ runner.temp }}/coverage-${{ matrix.shard }}
+          if-no-files-found: error
+          retention-days: 7
+      # ruff's version comes from requirements-dev.txt — the same pin the local
+      # backend/.venv and the pre-push hook use. This used to install ruff
+      # unpinned, i.e. whatever was newest on the day of the run. Installed above.
+      - name: Lint
+        if: matrix.shard == 0
+        run: |
+          cd backend
+          ruff check .
+
+  # The coverage floor over the four shards. Every shard ran on the same runner path, so their data files combine
+  # without path remapping. The floor is read from pytest.ini's addopts, the one place it is set, so raising it
+  # there raises it here. Also merges the shards' junit counts into the one backend.xml scripts/ci-stats.py reads.
+  backend-coverage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: backend
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: ./.github/actions/setup-python-locked
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: backend-shard-*
+          path: shards
+          merge-multiple: true
+      - name: Coverage floor
+        run: |
+          floor=$(grep '^addopts' pytest.ini | grep -o -- '--cov-fail-under=[0-9.]*' | cut -d= -f2)
+          test -n "$floor"
+          test "$(ls shards/coverage-* | wc -l)" -eq 4
+          cd backend
+          coverage combine ../shards/coverage-*
+          coverage report --fail-under="$floor"
+      - name: Merge the suite count
+        run: |
+          python3 - <<'PY'
+          import glob, os, xml.etree.ElementTree as ET
+          keys = ("tests", "skipped", "failures", "errors")
+          total = dict.fromkeys(keys, 0)
+          for f in glob.glob("shards/backend-*.xml"):
+              root = ET.parse(f).getroot()
+              suite = root if root.tag == "testsuite" else root[0]
+              for k in keys:
+                  total[k] += int(suite.get(k, 0))
+          out = ET.Element("testsuites")
+          ET.SubElement(out, "testsuite", {k: str(v) for k, v in total.items()})
+          ET.ElementTree(out).write(os.path.join(os.environ["RUNNER_TEMP"], "backend.xml"))
+          print(total)
+          PY
       - name: Upload suite count
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: count-backend
           path: ${{ runner.temp }}/backend.xml
           retention-days: 7
-      # ruff's version comes from requirements-dev.txt — the same pin the local
-      # backend/.venv and the pre-push hook use. This used to install ruff
-      # unpinned, i.e. whatever was newest on the day of the run. Installed above.
-      - name: Lint
-        run: |
-          cd backend
-          ruff check .
-      # Blocks. Scoped to requirements.lock — what the image installs; auditing
-      # requirements.txt resolved its `>=` to today's newest releases (IS-17) —
-      # rather than the whole environment,
-      # which is what makes blocking viable: the bare `pip-audit --strict` this
-      # replaces also swept in pip and setuptools from the runner image, and
-      # the one standing finding (PYSEC-2026-3447, sdist MANIFEST.in exclusions
-      # bypassed by Unicode normalisation) was in setuptools — a build-time
-      # toolchain package this project neither declares nor ships, unreachable
-      # here because nothing builds an sdist. Waiting for the runner image to
-      # carry setuptools 83 was waiting on the wrong thing; the finding was
-      # never about this project's dependencies.
-      #
-      # Accepted advisories: none.
-      #
-      # To accept one, name it — `--ignore-vuln <id>` with the reason beside
-      # it. Not `continue-on-error`, which accepts everything that ever lands.
-      - name: Security scan
-        run: |
-          cd backend
-          pip install pip-audit
-          pip-audit --strict --desc -r requirements.lock --no-deps --disable-pip
 
   # Sharding stage 2: the four civilization shards exist only under settings_sharded; `sharded` tests skip
   # anywhere else, so the backend suite skips them (review C21, 2026-10-31). It replaced the multi-database guard
@@ -256,24 +326,53 @@ jobs:
           name: count-web
           path: ${{ runner.temp }}/web.json
           retention-days: 7
-      # Blocks. The Next.js major this was waiting on turned out not to be
-      # needed: next is on 16.x and sharp is pinned forward by an override, so
-      # the two findings that once required `npm audit fix --force` are gone
-      # and the audit is clean at every severity.
-      #
-      # Accepted advisories: none.
-      #
-      # npm audit has no per-advisory ignore flag, so if one ever has to be
-      # accepted, do not reinstate `continue-on-error` and do not lower
-      # `--audit-level` — both wave through far more than the advisory in
-      # question. Prefer an `overrides` entry in package.json forcing a patched
-      # transitive version (already how postcss and sharp are handled); failing
-      # that, gate on `npm audit --json` filtered against an explicit id
-      # allowlist. See .github/workflows/security.yml for the same note.
-      - name: Security scan
+
+  # The dependency audits, in their own jobs since 2026-12-27. As the last step of `frontend` / `backend`, a red
+  # audit (run 50261162918, 12-18: vite, axios, parse5) failed that job, and everything with `needs:` on it — e2e,
+  # e2e-demo, stats — was skipped, so one new advisory hid whether the app still worked. Here a red audit is its own
+  # red job; nothing waits on it.
+  #
+  # npm: blocks at high. npm audit has no per-advisory ignore flag, so if one ever has to be accepted, do not
+  # reinstate `continue-on-error` and do not lower `--audit-level` — both wave through far more than the advisory
+  # in question. Prefer an `overrides` entry in package.json forcing a patched transitive version (how postcss,
+  # sharp and parse5 are handled, each with its reason in `_overrides_notes`); failing that, gate on
+  # `npm audit --json` filtered against an explicit id allowlist. See .github/workflows/security.yml.
+  # Accepted advisories: none.
+  audit-npm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: ./.github/actions/setup-node-npm11
+      - name: npm audit
         run: |
           cd frontend
-          npm audit --audit-level=high
+          npx -y npm@11 audit --audit-level=high
+
+  # pip: blocks. Scoped to requirements.lock — what the image installs; auditing requirements.txt resolved its `>=`
+  # to today's newest releases (IS-17) — rather than the whole environment, which is what makes blocking viable:
+  # the bare `pip-audit --strict` this replaces also swept in pip and setuptools from the runner image (the one
+  # standing finding then, PYSEC-2026-3447, was in setuptools, a build-time package this project neither declares
+  # nor ships). --no-deps --disable-pip audits the pinned list as written, so the lock need not be installed.
+  # Accepted advisories: none. To accept one, name it — `--ignore-vuln <id>` with the reason beside it. Not
+  # `continue-on-error`, which accepts everything that ever lands.
+  audit-pip:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.11'
+      - name: pip audit
+        run: |
+          cd backend
+          pip install pip-audit
+          pip-audit --strict --desc -r requirements.lock --no-deps --disable-pip
 
   # The soul app (Expo). JS gates only: typecheck, lint, jest (jest-expo, no
   # simulator). Native builds are not part of CI — they need Xcode / the
@@ -394,10 +493,52 @@ jobs:
   # version in package-lock.json (tests/test_ci_runs_on_a_budget.py); bump both together. `--user 1001` is
   # the runner's uid, so the checkout in the mounted workspace is the container user's own, and Firefox does
   # not refuse a HOME owned by another user, as it does when run as root.
+  #
+  # One build for the three legs (2026-12-27): each leg ran the same `npm run build` with the same env, three
+  # times. e2e-build runs it once in the same image, as the same user and at the same workspace path (a container
+  # job's is /__w/…, not /home/runner/…), and the legs download `.next`. Not shared with `frontend`'s build: that
+  # one has SENTRY_DSN and is wrapped in withSentryConfig (next.config.js), so its output differs; nor with
+  # e2e-demo, whose NEXT_PUBLIC_DEMO_MODE=1 changes `output` and the bundle. `.next/cache` and
+  # `.next/standalone` (the Dockerfile's, not read by `next start`) are left out of the artifact.
+  e2e-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
+    container:
+      image: mcr.microsoft.com/playwright:v1.63.0-noble
+      options: --user 1001
+    env:
+      NEXT_PUBLIC_API_URL: http://localhost:8000/api/v1
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: ./.github/actions/setup-node-npm11
+      # Built, not `next dev`. `playwright.config.ts`'s `webServer` runs
+      # `npm run start:e2e`, which serves this output — see the long note there
+      # for why: the dev server compiles routes on demand, so every
+      # `waitForLoadState("networkidle")` was really waiting on a compile, and
+      # which route lost that race changed run to run.
+      - name: Build
+        run: |
+          cd frontend
+          npm run build
+      # `.next` is a dot-directory: upload-artifact skips those unless include-hidden-files is set.
+      - name: Upload the build
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: e2e-next-build
+          path: |
+            frontend/.next/
+            !frontend/.next/cache/
+            !frontend/.next/standalone/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
   e2e:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    needs: frontend
+    needs: [frontend, e2e-build]
     container:
       image: mcr.microsoft.com/playwright:v1.63.0-noble
       options: --user 1001
@@ -414,15 +555,11 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/setup-node-npm11
-      # Built, not `next dev`. `playwright.config.ts`'s `webServer` now runs
-      # `npm run start:e2e`, which serves this output — see the long note there
-      # for why: the dev server compiles routes on demand, so every
-      # `waitForLoadState("networkidle")` was really waiting on a compile, and
-      # which route lost that race changed run to run.
-      - name: Build
-        run: |
-          cd frontend
-          npm run build
+      - name: Download the build
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: e2e-next-build
+          path: frontend/.next
       - name: Run E2E tests
         run: |
           cd frontend
@@ -475,7 +612,7 @@ jobs:
   stats:
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    needs: [backend, backend-sharded, frontend, mobile, officer, synapse, e2e, e2e-demo]
+    needs: [backend, backend-coverage, backend-sharded, frontend, mobile, officer, synapse, e2e, e2e-demo]
     if: github.ref == 'refs/heads/main'
     # The only job with write access, for the one commit below.
     permissions:

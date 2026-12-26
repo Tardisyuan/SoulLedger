@@ -1,0 +1,21 @@
+# Security updates only, no version-update PRs (2026-12-27). GitHub's documented way: "If you only require
+# security updates and want to exclude version updates, you can set open-pull-requests-limit to 0 in order to
+# prevent version updates for a given package-ecosystem" (docs.github.com, "Configuring Dependabot security
+# updates"). The limit applies to version updates only; security PRs are not counted against it.
+# This file alone opens nothing: Dependabot alerts and security updates are repository settings (Settings ->
+# Code security). On 2026-12-27 `gh api repos/<owner>/<repo>/automated-security-fixes` said {"enabled":false}.
+# npm at the root: the one package-lock.json covers every workspace. pip at /backend: Dependabot reads
+# requirements*.txt there; whether it also rewrites requirements.lock (not a *.txt name) is unverified, so a pip
+# security PR may touch requirements.txt only — regenerate the lock before merging it.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+  - package-ecosystem: pip
+    directory: /backend
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
