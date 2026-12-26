@@ -1,5 +1,8 @@
 import { api } from "./client";
+import type { components } from "./generated/schema";
 import type { PaginatedResponse } from "./users";
+
+type Schemas = components["schemas"];
 
 /**
  * `/api/v1/soul-accounts/` — the officer side of soul accounts.
@@ -28,181 +31,62 @@ export type RebirthApplicationStatus =
 
 export type RebirthApplicationForm = "DIVINE" | "HUMAN" | "ASURA" | "ANIMAL" | "HUNGRY_GHOST" | "HELL_BEING" | "OTHER";
 
-/** SoulAccountSerializer. Contacts arrive masked; the raw values never leave the server. */
-export interface SoulAccount {
-  id: string;
-  soul: string;
-  soul_code: string;
-  soul_name: string;
-  /** 0 is the first life. */
-  cycle: number;
-  previous_account: string | null;
-  origin: SoulAccountOrigin;
-  username: string;
-  must_change_password: boolean;
-  initial_password_expires_at: string | null;
-  /** Set when the life ended in rebirth. Terminal: that account never logs in again. */
-  retired_at: string | null;
-  created_at: string;
-  last_login: string | null;
-  contact_email_masked: string;
-  contact_phone_masked: string;
-  /** "taken": the contact email is held by another account, so it was not made this
-   *  account's login email and the soul cannot reset by email — only the hall can. */
-  email_not_synced: "taken" | null;
-  /** Two-step verification is on for this life's account. A flag and a time only — never any key material. */
-  mfa_enabled: boolean;
-  mfa_enabled_at: string | null;
-}
+/**
+ * SoulAccountSerializer. Contacts arrive masked; the raw values never leave the server. `cycle` 0 is the first
+ * life; `retired_at` is set when the life ended in rebirth (that account never logs in again). `email_not_synced`
+ * "taken": the contact email is held by another account, so the soul cannot reset by email — only the hall can.
+ * `mfa_enabled` / `_at`: a flag and a time only, never key material.
+ */
+export type SoulAccount = Omit<Schemas["SoulAccount"], "origin"> & { readonly origin: SoulAccountOrigin };
 
-/** InitialCredentialSerializer. **No secret** — the plaintext only ever leaves through `revealCredential`. */
-export interface InitialCredential {
-  id: string;
-  account: string;
-  soul: string;
-  soul_code: string;
-  soul_name: string;
-  cycle: number;
-  /** "EMAIL" / "SMS"; "" when the soul had no usable contact. */
-  channel: string;
-  status: InitialCredentialStatus;
-  expires_at: string;
-  attempts: number;
-  /** Exception class name of the last failed send; "" when none. */
-  last_error: string;
-  created_at: string;
-  sent_at: string | null;
-  revealed_at: string | null;
-  revealed_by: string | null;
-  delivered_at: string | null;
-  delivered_by: string | null;
-  /** As on `SoulAccount`, for the credential's account. */
-  email_not_synced: "taken" | null;
-}
+/** InitialCredentialSerializer. **No secret** — the plaintext only ever leaves through `revealCredential`.
+ *  `channel`: "EMAIL" / "SMS", "" when the soul had no usable contact; `last_error`: the exception class name. */
+export type InitialCredential = Omit<Schemas["InitialCredential"], "status"> & { readonly status: InitialCredentialStatus };
 
 /** SoulCredentialSlipSerializer — what the delivery slip prints. **No password.** */
-export interface CredentialSlip {
-  soul_name: string;
-  soul_code: string;
-  home_tenant: { code: string; display_name: string; hall_names: Record<string, string>; seal_glyphs: string[] };
-  expires_at: string;
-  officer_name: string;
-  printed_at: string;
-}
+export type CredentialSlip = Schemas["SoulCredentialSlip"];
 
 /** RevealedCredentialSerializer — served once, with `Cache-Control: no-store`. */
-export interface RevealedCredential {
-  soul_code: string;
-  password: string;
-  expires_at: string;
-}
+export type RevealedCredential = Schemas["RevealedCredential"];
 
-/** OfficerRebirthApplicationSerializer. */
-export interface OfficerRebirthApplication {
-  id: string;
-  soul: string;
-  soul_code: string;
-  soul_name: string;
-  account: string;
-  cycle: number;
-  desired_form: RebirthApplicationForm;
-  statement: string;
-  appeal_statement: string;
-  status: RebirthApplicationStatus;
-  workflow: string;
-  appeal_workflow: string | null;
-  /** null = the initial review has not decided yet. */
-  cross_civilization: boolean | null;
-  /** The hall a cross-civilization rebirth goes to (F-REB-11); null when not crossing or not decided. */
-  target_hall: RebirthTargetHall | null;
-  /** What the approver wrote FOR THE SOUL on rejection; internal node notes are never here. */
-  rejection_reason: string;
-  decided_at: string | null;
-  /** The initial review's rejection, kept when the soul appeals. `rejection_reason` /
-   *  `decided_at` above are the LATEST decision (after an appeal: the appeal's conclusion).
-   *  Empty / null when there was no appeal — or for appeals filed before this was kept (reason not recoverable). */
-  first_rejection_reason: string;
-  first_decided_at: string | null;
-  /** The current node's type and ROLE (never who); null once the application is closed. */
-  current_step: RebirthCurrentStep | null;
-  can_appeal: boolean;
-  /** End of the cooldown this application's final rejection started; null when not cooling down. */
-  cooldown_until: string | null;
-  /** Whether THIS user may decide cross-civilization now — the same check the
-   *  `cross-civilization/` endpoint runs. Read it; do not re-derive it from `current_step`. */
-  can_decide_cross_civilization: boolean;
-  /** The halls the initial review may choose for a cross-civilization rebirth: rebirth-capable, not the soul's
-   *  own civilization (`rebirth.cross_civilization_targets`). Empty unless `can_decide_cross_civilization`. */
-  cross_civilization_targets: RebirthTargetHall[];
-  created_at: string;
-  updated_at: string;
-}
+/**
+ * OfficerRebirthApplicationSerializer. `cross_civilization` null = the initial review has not decided;
+ * `rejection_reason` is what the approver wrote FOR THE SOUL (never internal notes) and with `decided_at` is the
+ * LATEST decision, `first_*` the initial review's when the soul appealed. `current_step`: the node's type and ROLE
+ * (never who), null once closed. Read `can_decide_cross_civilization`; do not re-derive it from `current_step`.
+ * `cross_civilization_targets` is empty unless it is true.
+ */
+export type OfficerRebirthApplication = Omit<Schemas["OfficerRebirthApplication"], "desired_form" | "status"> & {
+  readonly desired_form: RebirthApplicationForm;
+  readonly status: RebirthApplicationStatus;
+};
 
 /** A hall a cross-civilization rebirth can go to (F-REB-11). Name it with `tenantLabel` / `realmLabel`. */
-export interface RebirthTargetHall {
-  code: string;
-  display_name: string;
-}
+export type RebirthTargetHall = Schemas["TargetHall"];
 
 export type CooldownShorteningStatus = "PENDING" | "APPROVED" | "REJECTED";
 
 /**
- * OfficerCooldownShorteningSerializer. A soul in rebirth cooldown asking for this
- * cooldown to end earlier. One per cooldown (per finally-rejected application);
- * `approved_days` is how many days remain FROM the decision, so the hall setting
- * is never touched — `backend/apps/soul_accounts/rebirth.py` 「缩短冷却申请」.
+ * OfficerCooldownShorteningSerializer. A soul in rebirth cooldown asking for this cooldown to end earlier, one per
+ * finally-rejected application; `approved_days` is how many days remain FROM the decision, so the hall setting is
+ * never touched (`backend/apps/soul_accounts/rebirth.py` 「缩短冷却申请」). `remaining_days`: rounded up, an approval
+ * must be LESS; `cooldown_end` survives the cooldown (`cooldown_until` is then null); `cooldown_original_until` is
+ * the hall's own end date. `decided_by_username` is null while undecided: its `default=None` serializer field is
+ * not `allow_null`, so the schema says string.
  */
-export interface OfficerCooldownShortening {
-  id: string;
-  soul: string;
-  soul_code: string;
-  soul_name: string;
-  account: string;
-  /** The rebirth application whose final rejection started the cooldown. */
-  application: string;
-  cycle: number;
-  reason: string;
-  /** What the soul hopes remains after approval (days); null = not stated. Pre-fills the officer's field. */
-  desired_remaining_days: number | null;
-  status: CooldownShorteningStatus;
-  approved_days: number | null;
-  /** The officer's note for the soul; required on rejection. */
-  decision_note: string;
-  decided_by: number | null;
-  decided_by_username: string | null;
-  decided_at: string | null;
-  /** Current end of that cooldown (an approval already applied); null once it is over. */
-  cooldown_until: string | null;
-  /** Days still to wait, rounded up; an approval must be LESS than this. 0 = over. */
-  remaining_days: number;
-  /** End of the cooldown with an approval applied; kept after it is over (`cooldown_until` is then null). */
-  cooldown_end: string | null;
-  /** The hall's own end date, never moved by an approval: the 「原 10-26」 in the detail. */
-  cooldown_original_until: string | null;
-  /** Length of the cooldown up to `cooldown_end`, and how many of those days have passed. */
-  cooldown_total_days: number;
-  cooldown_past_days: number;
-  /** Still PENDING: 驳回 stays open after the cooldown ended (user decision #17); 批准 does not. */
-  can_reject: boolean;
-  created_at: string;
-  updated_at: string;
-}
+export type OfficerCooldownShortening = Omit<Schemas["OfficerCooldownShortening"], "status" | "decided_by_username"> & {
+  readonly status: CooldownShorteningStatus;
+  readonly decided_by_username: string | null;
+};
 
 /** CooldownShorteningCountsSerializer: requests per status in this hall, unfiltered. */
-export type CooldownShorteningCounts = Record<CooldownShorteningStatus, number>;
+export type CooldownShorteningCounts = Schemas["CooldownShorteningCounts"];
 
 /** MeCurrentStepSerializer. */
-export interface RebirthCurrentStep {
-  node_type: string;
-  approver_role: string;
-  is_appeal: boolean;
-}
+export type RebirthCurrentStep = Schemas["MeCurrentStep"];
 
 /** Optional contact update sent with provision / reset. Blank strings clear. */
-export interface SoulContactUpdate {
-  contact_email?: string;
-  contact_phone?: string;
-}
+export type SoulContactUpdate = Schemas["ResetRequest"];
 
 export interface CredentialFilters {
   status?: string;
