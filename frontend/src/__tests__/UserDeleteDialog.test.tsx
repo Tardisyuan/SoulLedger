@@ -14,6 +14,7 @@ import { usersApi, type User } from "@soulledger/core/api";
 import { showToast } from "@/src/components/ui/Toast";
 import { tZh, zh } from "./support/zhBundle";
 import { renderWithProviders, createTestQueryClient } from "./support/render";
+import { userRow } from "./support/mocks";
 
 const mockTranslate = jest.fn(tZh);
 
@@ -46,13 +47,13 @@ jest.mock("@/src/components/ui/Toast", () => ({
 const mockedDelete = usersApi.delete as jest.Mock;
 const mockedToast = showToast as jest.Mock;
 
-const mockUser: User = {
+const mockUser: User = userRow({
   id: 1,
   username: "testuser",
   email: "test@example.com",
   role: "ADMIN",
   is_active: true,
-};
+});
 
 type Props = Parameters<typeof UserDeleteDialog>[0];
 
