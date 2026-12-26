@@ -17,79 +17,56 @@
 #     with origin/main), else the merge-base. The first lines say which base each side took and why.
 #   - A push (the hook passes --prepush, and the pushed files in PREPUSH_CHANGED) is let through when both
 #     sides' ledgers vouch for the pushed tree and its files; when only one side's do, only the other side
-#     runs (2026-11-21). A green --real-pg run is recorded for the backend side too (record_side).
-#     The whole-tree ledgers before 2026-11-15 (soulledger-gates-passed, ...-selective) are no longer read
-#     (2026-11-21, user decision): none of their trees was among HEAD's last 300 commits.
+#     runs. A green --real-pg run is recorded for the backend side too (record_side).
 #
 # WHAT RUNS. Each side decides from its own changed files (the diff from its base, plus untracked files).
 #   - backend: pytest by app (scripts/select-backend-tests.py) plus the tests listed in
 #     backend/tests/reads-outside-backend.txt that read what changed; the whole suite when the selector says
-#     so (settings, a conftest, dependencies, apps/core ...). The migration round trips
-#     only when a migration or their harness changed.
-#   - JS: the web jest by `--findRelatedTests` plus frontend/jest.always-run.txt (the tests that read files,
-#     which the import graph cannot see); the two apps' jest the same way; tsc / eslint / vitest for each
-#     area that changed. A rule in FULL_RULES (scripts/gates_classify.py) sends the web jest to a full run and says which.
-#   Readers of the other side's files follow the changes in the side's own change set.
-# FULL: `--full` or GATES_FULL=1 - everything, with the coverage floors. A push to main is NOT full
-# (2026-10-24). Nothing forces selective (GATES_FULL=0 does not).
-# ONE SIDE: GATES_SIDES=js or GATES_SIDES=backend (default both, 2026-11-15) runs that side only; the other
-# prints that it was skipped and records nothing. Ignored on a push (a push runs the sides its ledgers do
-# not vouch for); GATES_SIDES=js with
-# --real-pg is refused. E.g. GATES_SIDES=js while a `--real-pg --full` covers the backend.
-# --real-pg --full also runs the sharded group (--ds=config.settings_sharded -m sharded: four civilization
-# shards, sharding stage 2; it replaced the multi-database guard and its test-only settings in stage 2), at
-# the same time as the suite and under xdist: GATES_SHARDED_WORKERS of PYTEST_WORKERS (default a sixth: 2 of 11-12; its tests take ~2 min, the suite is the long pole).
+#     so (settings, a conftest, dependencies, apps/core ...). The migration round trips only when a
+#     migration or their harness changed.
+#   - JS: the web jest by `--findRelatedTests` plus frontend/jest.always-run.txt (the tests that read files);
+#     the two apps' jest the same way; tsc / eslint / vitest for each area that changed. A rule in FULL_RULES
+#     (scripts/gates_classify.py) sends the web jest to a full run and says which.
+# FULL: `--full` or GATES_FULL=1 - everything, with the coverage floors. A push to main is NOT full.
+# Nothing forces selective (GATES_FULL=0 does not).
+# ONE SIDE: GATES_SIDES=js or GATES_SIDES=backend (default both) runs that side only; the other prints that
+# it was skipped and records nothing. Ignored on a push; GATES_SIDES=js with --real-pg is refused.
+# --real-pg --full also runs the sharded group (--ds=config.settings_sharded -m sharded) beside the suite,
+# under xdist: GATES_SHARDED_WORKERS of PYTEST_WORKERS (default a sixth, rounded up).
 #
-# FAIL LATE (2026-11-15). Static checks run before a side's tests, but a red tsc / eslint / ruff /
-# makemigrations no longer stops the side: its remaining steps run, every red step is listed at the end,
-# and the run exits non-zero. One side failing never stops the other.
+# FAIL LATE. Static checks run before a side's tests, but a red tsc / eslint / ruff / makemigrations does
+# not stop the side: its remaining steps run, every red step is listed at the end, and the run exits
+# non-zero. One side failing never stops the other.
 #
 # WHERE. With GATES_REMOTE (.prepush.env) the whole run happens on that machine, the two sides side by
 # side, under a time limit: 30 minutes, 90 when --full or when the backend resolves to its whole suite
 # (GATES_REMOTE_TIMEOUT / GATES_REMOTE_FULL_TIMEOUT). This machine syncs, waits, and records the ledgers.
 # Without GATES_REMOTE everything runs here, one step after another.
 #
-# WHY THIS EXISTS. CI runs daily, on v* tags and by hand (2026-10-30; it was
-# `workflow_dispatch` only before), never on a push. The contract tests that
-# accumulated here — the colour pins, the cross-end PAGE_SIZE pin, the seed
-# inventory guard, the suite-shape floor — all exist to catch failures that are
-# silent by nature. A silent failure caught by a check that nobody runs is still
-# a silent failure.
-#
-# FAIL CLOSED, ALWAYS. If a check cannot run — tool missing, dependencies not
-# installed — this refuses the push rather than skipping. A hook that skips what
-# it cannot run reports a clean pass over nothing examined, which is precisely
-# the defect class the tests above were written for; reproducing it in the thing
-# that runs them would be the joke writing itself. The same goes for selection:
-# when this script cannot tell what a change affects, it runs everything.
+# FAIL CLOSED, ALWAYS. A check that cannot run (tool missing, dependencies not installed) refuses the push
+# rather than skipping; when this script cannot tell what a change affects, it runs everything.
 #
 # TO BYPASS A PUSH: `SKIP_PREPUSH=1 git push` (handled in the hook).
+# Why each rule is the way it is, with dates: docs/engineering-notes/README.md §13; ADR 0003.
 
 set -u
 
-# YIELD TO THE PERSON AT THE KEYBOARD (macOS). Re-run under the `utility` QoS
-# clamp and nice 10: the gates still use every core while the machine is idle,
-# and step aside when something in the foreground wants one. Before this a jest
-# run alone took all eight cores and the desktop stuttered (2026-10-19).
-# Not `background` (-b): that pins to the efficiency cores and throttles I/O, and
-# timing-sensitive tests then fail for the wrong reason. GATES_QOS=none opts out;
-# no taskpolicy (Linux, CI) runs as before. Children inherit both settings.
+# YIELD TO THE PERSON AT THE KEYBOARD (macOS): re-run under the `utility` QoS clamp and nice 10. Not
+# `background` (efficiency cores, throttled I/O: timing tests fail). GATES_QOS=none opts out (§13.1).
 if [ -z "${GATES_QOS_APPLIED:-}" ] && [ "${GATES_QOS:-utility}" != none ] && command -v taskpolicy >/dev/null 2>&1; then
     export GATES_QOS_APPLIED=1
     exec taskpolicy -c "${GATES_QOS:-utility}" nice -n 10 bash "${BASH_SOURCE[0]}" "$@"
 fi
-# TWO WORKERS PER TEST RUNNER (2026-10-27, user decision). The QoS clamp above yields CPU but not memory:
-# 4 pytest workers + 4 jsdom jest workers (up to 1 GB each) pushed this 16 GB Mac into swap and froze the
-# desktop through four full runs in one evening. PYTEST_WORKERS / JEST_WORKERS / VITEST_WORKERS override.
+# TWO WORKERS PER TEST RUNNER: the QoS clamp yields CPU, not memory (§13.1). PYTEST_WORKERS /
+# JEST_WORKERS / VITEST_WORKERS override.
 export JEST_WORKERS="${JEST_WORKERS:-2}"
 PYTEST_WORKERS="${PYTEST_WORKERS:-2}"
 VITEST_WORKERS="${VITEST_WORKERS:-2}"
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PREPUSH=0; MODE=auto; BASE=""; REAL_PG=0; E2E=""; TESTS=0; TESTS_FROM=""; TEST_ARGS=(); TESTS_LIMIT=20m; TESTS_WORKERS=""
-# Everything after --tests is pytest's, except --real-pg (pytest has none: easy to put last), --workers N and
-# --timeout T (2026-11-20: `--tests --workers 1 f.py` handed --workers to pytest, which stopped with a usage error,
-# exit 4, before any test). Those three are read by the same lines before and after --tests.
+# Everything after --tests is pytest's, except --real-pg, --workers N and --timeout T, read by the same
+# lines before and after --tests (§13.2).
 IN_TESTS=0
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -112,10 +89,8 @@ while [ $# -gt 0 ]; do
     shift
 done
 P="gates"; [ "$PREPUSH" = 1 ] && P="pre-push"
-# GATES_SIDES (2026-11-15, user decision): js | backend | both (default). The other side does not run, says
-# so, and records nothing — e.g. GATES_SIDES=js while a `--real-pg --full` covers the backend. Not on a
-# push: the hook runs the sides the ledgers do not vouch for (A PUSH OF A TREE ... below sets it), never by
-# request (a delegated run, GATES_IN_REMOTE=1, takes what the caller passed it).
+# GATES_SIDES: js | backend | both. Not on a push: the hook runs the sides the ledgers do not vouch for
+# (A PUSH OF A TREE ... below); a delegated run (GATES_IN_REMOTE=1) takes what the caller passed it.
 GATES_SIDES="${GATES_SIDES:-both}"
 case "$GATES_SIDES" in
     both|js|backend) ;;
@@ -130,43 +105,26 @@ fi
 side_on() { [ "$GATES_SIDES" = both ] || [ "$GATES_SIDES" = "$1" ]; }
 
 ROOT="$(git rev-parse --show-toplevel)"
-# The tree this run tests, read now: record_side at the end must not vouch for a HEAD that moved while the
-# tests ran (2026-11-14: a run that tested 4323bdd5f recorded a6ca4d74e, six files it never saw).
+# The tree this run tests, read now: record_side must not vouch for a HEAD that moved while it ran (§13.3).
 START_TREE="$(git rev-parse HEAD^{tree} 2>/dev/null)"
 cd "$ROOT" || exit 1
 
-# Git runs hooks with GIT_DIR (and friends) in the environment. Every gate
-# below inherits it, and a test that shells out to git from a subdirectory
-# then treats that subdirectory as the repository root: `git ls-files -- app`
-# run from frontend/ returned nothing, so designGuardContract reported every
-# baseline file as untracked and refused the push (2026-09-25, twice) — while
-# ledgerPaletteContract's `git grep` for leftover civilization tokens also
-# found nothing and passed, green for the wrong reason. From here on git
-# finds the repository from the working directory, as it does outside a hook.
+# Git runs hooks with GIT_DIR (and friends) set; a test that shells out to git from a subdirectory would
+# take that subdirectory for the repository root (§13.4). Git finds the repository from the cwd from here.
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY
 
-# Optional per-machine settings, e.g. a DATABASE_URL for a developer whose
-# default database is not usable for tests. Gitignored: it describes one
-# machine, not the project.
-#
-# A WORKTREE HAS NO COPY OF IT. `$ROOT` is the worktree's own top level, and a
-# gitignored file is not checked out there — so from any .claude/worktrees/*
-# checkout this found nothing, PYTHON_BIN fell back to a bare `python` (anaconda
-# base on this machine, no Django), and makemigrations below failed on
-# `ModuleNotFoundError`. The push was refused as "a model changed without a
-# migration" for a commit that touched no model (2026-09-11, twice). The main
-# checkout's copy describes the same machine, so it is the fallback; a
-# worktree's own copy still wins.
-# The lookup is prepush_env in scripts/remote-common.sh, which demo-remote.sh and mobile-remote.sh use too, with
-# the rest this script shares with them (the remote lock / limit words, the ledger line, two regexes). Fail closed,
-# as for gates-remote.sh below.
+# Optional per-machine settings (.prepush.env, gitignored). A worktree has no copy of it, so the main
+# checkout's is the fallback; a worktree's own still wins (§13.5). The lookup is prepush_env in
+# scripts/remote-common.sh, shared with demo-remote.sh and mobile-remote.sh. Each helper beside this
+# script is required: fail closed.
 [ -f "$HERE/remote-common.sh" ] || { echo "$P: no remote-common.sh beside $HERE/run-gates.sh — run scripts/install-hooks.sh. Refusing."; exit 1; }
 . "$HERE/remote-common.sh"
-# THE DECISION RULES ARE PYTHON (2026-11-26, user decision): scripts/gates_classify.py says what a change list
-# runs (the sides, the readers, the forced-full reasons, --e2e=auto, the ledgers' verdicts). Stdlib only, beside
-# this script (install-hooks.sh copies it). Fail closed, as for remote-common.sh.
+# THE DECISION RULES ARE PYTHON: scripts/gates_classify.py says what a change list runs (the sides, the
+# readers, the forced-full reasons, --e2e=auto, the ledgers' verdicts). Stdlib only.
 [ -f "$HERE/gates_classify.py" ] || { echo "$P: no gates_classify.py beside $HERE/run-gates.sh — run scripts/install-hooks.sh. Refusing."; exit 1; }
 gates_py() { python3 -I "$HERE/gates_classify.py" "$@"; }
+# The service probe and the PostgreSQL-only test list (run_backend_tests): scripts/gates_services.py.
+[ -f "$HERE/gates_services.py" ] || { echo "$P: no gates_services.py beside $HERE/run-gates.sh — run scripts/install-hooks.sh. Refusing."; exit 1; }
 MAIN_ROOT="$(cd "$(git rev-parse --path-format=absolute --git-common-dir)/.." 2>/dev/null && pwd)"
 PREPUSH_ENV="$(prepush_env)"
 if [ -n "$PREPUSH_ENV" ]; then
@@ -175,30 +133,18 @@ if [ -n "$PREPUSH_ENV" ]; then
 fi
 
 # ── THE REMOTE MACHINE (GATES_REMOTE): scripts/gates-remote.sh ─────────────────────────────────────
-# Routing (unRAID slot 1 → the idle Windows PC → slot 2 / queue), games, ssh + rsync + flock + time limits,
-# synced-tree pruning, the dependency hashes and the containers the delegated gates, --tests and --e2e run in.
-# Fail closed, as for a missing tool: without it there is no telling where the run should go.
+# Routing, the Windows PC, ssh + rsync + locks + time limits, pruning, dependency hashes, containers.
 [ -f "$HERE/gates-remote.sh" ] || { echo "$P: no gates-remote.sh beside $HERE/run-gates.sh — run scripts/install-hooks.sh. Refusing."; exit 1; }
 . "$HERE/gates-remote.sh"
 
-# ── --e2e: PLAYWRIGHT ON THE REMOTE MACHINE (2026-10-28, user decision) ─────────────────────────
-#
-# `--e2e` runs chromium, `--e2e=all` the three projects, `--e2e=chromium,mobile-chrome` a list — the
-# project rule in CLAUDE.md (everyday chromium; layout adds mobile-chrome; chromium + mobile-chrome before
-# main — firefox is left to the daily CI since 2026-11-12, user decision; `--e2e=all` still runs all three).
-# It builds (`next build`) and runs `playwright test` in the image GATES_REMOTE_E2E_IMAGE (the gate
-# image plus Playwright 1.63's chromium and firefox), 4 workers, one retry: a test green on the retry
-# is reported as flaky, by name, not hidden. Measured 2026-10-28 on the unRAID box: build 31 s,
-# chromium 236 passed in 70 s, firefox 236 in 88 s, mobile-chrome 228 + 1 flaky in 115 s — against
-# 3.6 / 7.9 / 4.5 minutes here on 10-27. Never on this machine: no GATES_REMOTE, no E2E.
-# One `playwright test` for all the projects (2026-10-30): one `next start`, and the workers move on to
-# the next project's tests instead of idling at each project's tail. Per-project passed / failed / flaky,
-# and the failed and flaky tests by name, come from the json reporter (scripts/e2e-report.py).
-#
-# A PASS IS RECORDED (2026-11-12, user decision), as the gates' are: a green E2E run on a clean checkout
-# (tree_is_clean) appends HEAD's tree and the projects it ran to $STAMP-e2e; an E2E run asking for
-# projects that tree already passed — in one run or several — prints "already passed" and exits 0.
-# A dirty checkout neither skips nor records (what runs there is not HEAD's tree). FORCE=1 runs anyway.
+# ── --e2e: PLAYWRIGHT ON THE REMOTE MACHINE ─────────────────────────────────────────────────────
+# `--e2e` runs chromium, `--e2e=all` the three projects, `--e2e=chromium,mobile-chrome` a list (the project
+# rule in CLAUDE.md). `next build`, then one `playwright test` for all the projects in GATES_REMOTE_E2E_IMAGE,
+# 4 workers, one retry: a test green on the retry is reported as flaky, by name (scripts/e2e-report.py).
+# Never on this machine: no GATES_REMOTE, no E2E. Measurements: §13.7.
+# A PASS IS RECORDED: a green run on a clean checkout appends HEAD's tree and its projects to $STAMP-e2e; a
+# run asking for projects that tree already passed prints "already passed" and exits 0. A dirty checkout
+# neither skips nor records. FORCE=1 runs anyway.
 # tree_is_clean — tracked files equal HEAD, and no untracked file where the sync sends it (remote_sync's
 # directories) or a gate reads it. Sets CLEAN_WHY when not. Shared with record_side below.
 tree_is_clean() {
@@ -208,18 +154,15 @@ tree_is_clean() {
     stray="$(git -C "$ROOT" ls-files --others --exclude-standard -- backend frontend packages mobile mobile-officer scripts | head -3)"
     [ -z "$stray" ] || { CLEAN_WHY="untracked files a gate may have read: $(echo "$stray" | tr '\n' ' ')"; return 1; }
 }
-# The pass ledgers. GATES_STAMP_FILE is the test seam.
-#   $STAMP-backend, $STAMP-js   (2026-11-15) one per side, written by record_side at the end:
+# The pass ledgers. GATES_STAMP_FILE is the test seam. $STAMP is only the prefix.
+#   $STAMP-backend, $STAMP-js   one per side, written by record_side at the end:
 #                               <tree> TAB <date, commit> TAB <covered files, |-separated, or * for --full>
-#   $STAMP itself (no suffix) and $STAMP-selective were the whole-tree ledgers before 2026-11-15. Neither is
-#                               written or read any more (2026-11-21, user decision); $STAMP is only the prefix.
-#   $STAMP-e2e                  the browser suites' (--e2e), unchanged.
+#   $STAMP-e2e                  the browser suites' (--e2e).
 STAMP="${GATES_STAMP_FILE:-$(git rev-parse --path-format=absolute --git-common-dir)/soulledger-gates-passed}"
 E2E_STAMP="$STAMP-e2e"
 
-# side_proves <backend|js> <tree> <files, one per line | "-"> — do the ledgers vouch for this side on <tree>
-# for these changed files? A full pass always does (`*` in the side's ledger); selective passes do when
-# the files they covered, all the tree's lines in the side's ledger united, include every one of <files>. "-" asks for a full pass only. Sets PROVEN_KIND (full / selective).
+# side_proves <backend|js> <tree> <files | "-"> — do this side's ledgers vouch for <tree> and these files (a
+# full pass, or the tree's selective lines united covering them)? "-": a full pass only. Sets PROVEN_KIND.
 side_proves() {
     PROVEN_KIND=""
     [ -f "$STAMP-$1" ] || return 1
@@ -227,32 +170,14 @@ side_proves() {
     [ -n "$PROVEN_KIND" ]
 }
 
-# WHAT CHANGED. The hook passes the pushed range's files in PREPUSH_CHANGED (one
-# path per line, `git diff --no-renames`, so a rename shows its old path as
-# deleted). PREPUSH_CHANGED is also the test seam, with PREPUSH_CLASSIFY_ONLY=1,
-# which prints the decisions and exits before running any gate — both exist for
-# `backend/tests/test_prepush_runs_the_gates_a_change_can_break.py`. A delegated run is handed each side's
-# list as well (PREPUSH_CHANGED_BACKEND / PREPUSH_CHANGED_JS, DELEGATED RUNS below).
-# THE BASE IS THE LAST TREE THAT PASSED (2026-11-14, user decision) — PER SIDE (2026-11-15, user decision).
-# With no --base, each side compares against the most recent of the last 300 commits reachable from HEAD whose
-# tree that side's ledgers vouch for, not the merge-base with origin/main. A long branch's diff against main
-# hits a force-full rule (gate scripts, config, a deleted file, a migration) forever, so a one-file follow-up
-# ran the whole suite (~45 minutes on unRAID, mostly migration round trips); now it runs what changed since the
-# last green tree. And per side because one run often greens one side only: r31/r34/r35 (2026-11-15) re-ran
-# 20–40 minutes of a green backend because the JS side of the same run was red. Which records count:
-#   - a FULL pass: always — it tested the whole tree;
-#   - SELECTIVE passes: only when the files they covered (all records for that tree, united) include every
-#     file that commit changes against the merge-base. A selective pass vouches for the files it covered and
-#     nothing else; without the check, a run with an explicit --base that skipped a stretch of the branch
-#     would become a base and that stretch would never be gated. A side whose base came from here records
-#     diff(merge-base, HEAD) as covered (COVERED_*, below), so the chain passes its own check.
-#     The trade-off left is the selective gating's own, already accepted (CLAUDE.md, Build & Test): a test
-#     is trusted to be unaffected by files outside what selected it.
-# Not for --full / GATES_FULL=1, --real-pg (a SQLite pass says nothing about PostgreSQL) or --e2e (gate
-# passes say nothing about browsers; E2E has its own ledger). A push (PREPUSH_CHANGED) is unchanged: the
-# hook compares with the remote ref being pushed over. No record found: the merge-base, as before.
-# One line per side says which base it took and why. The walk is gates_classify.py's side_base (2026-11-27);
-# should that fail, the merge-base, which runs more, never less.
+# WHAT CHANGED. The hook passes the pushed range's files in PREPUSH_CHANGED (one path per line,
+# `git diff --no-renames`). PREPUSH_CHANGED with PREPUSH_CLASSIFY_ONLY=1 is also the test seam: it prints
+# the decisions and exits before any gate. A delegated run is handed each side's list as well
+# (PREPUSH_CHANGED_BACKEND / PREPUSH_CHANGED_JS).
+# THE BASE IS THE LAST TREE THAT PASSED, PER SIDE (§13.6): with no --base, the most recent of HEAD's last 300
+# commits whose tree that side's ledgers vouch for against the merge-base (gates_classify.py side-base); such a
+# side records diff(merge-base, HEAD) as covered (COVERED_*). Not for --full, --real-pg or --e2e. None found,
+# or the walk failed: the merge-base, which runs more, never less.
 side_base() {  # <backend|js> → SIDE_BASE (empty: none) and SIDE_WHY
     local out
     SIDE_BASE=""; SIDE_WHY="; gates_classify.py side-base failed"
@@ -303,15 +228,9 @@ changed_since_base() {
     [ "$from_js" = 1 ] && [ -n "$MB" ] && COVERED_JS="$(printf '%s\n%s\n' "$CHANGED_JS" "$branch" | grep -v '^$' | sort -u)"
     return 0
 }
-# --e2e=auto (2026-11-12, user decision): browsers only when the change can reach them. The change list is
-# the selective gates' (changed_since_base: the diff against --base, default the merge-base with
-# origin/main, plus untracked files). E2E serves the frontend build with mocked API fixtures (no backend):
-# what it can see — frontend/, packages/core/, the JS dependency tree, its own runner and, failing closed, any
-# root-level file not on INERT_ROOT_RE — less what no browser loads (unit tests, the jest / vitest / eslint
-# configuration, documentation, the demo's specs and recordings) is E2E_AUTO_RE / E2E_BLIND_RE in
-# scripts/gates_classify.py. `next build` type-checks the test files too, but `tsc --noEmit` in the ordinary
-# gates fails on them first. Nothing of that changed → print why and exit 0. Something did →
-# chromium + mobile-chrome, the set CLAUDE.md asks for before main. An explicit list always runs.
+# --e2e=auto: browsers only when the change (changed_since_base) can reach them — E2E_AUTO_RE / E2E_BLIND_RE
+# in scripts/gates_classify.py. Nothing → say why and exit 0; something → chromium + mobile-chrome.
+# An explicit list always runs.
 if [ "$E2E" = auto ]; then
     changed_since_base
     HIT="$(echo "$CHANGED" | gates_py e2e-auto)" || { echo "$P: gates_classify.py e2e-auto failed — refusing to guess"; exit 1; }
@@ -339,9 +258,7 @@ if [ -n "$E2E" ]; then
     fi
     EIMG="${GATES_REMOTE_E2E_IMAGE:-sl-gates-e2e:1}"
     win_route e2e "$EIMG" || :  # THE WINDOWS PC, scripts/gates-remote.sh
-    # Its own synced tree and its own lock (2026-10-29): E2E builds .next and runs browsers in a tree of its
-    # own, so it no longer waits for — or rsyncs under — a gate run on the same box. 8 CPUs here + 12 for a
-    # gate run = the box's 20; the two used to queue on run.lock one after the other.
+    # Its own synced tree and its own lock: it neither waits for nor rsyncs under a gate run (§13.8).
     RWORK="$RDIR/work/$RID-e2e"
     # The tree is marked as in use before the sync (SYNCED TREES NOBODY USES, scripts/gates-remote.sh).
     ssh -o ConnectTimeout=5 -o BatchMode=yes "$GATES_REMOTE" "docker image inspect $EIMG >/dev/null 2>&1 && { mkdir -p $RWORK && touch $RWORK/.sl-last-use; :; }" 2>/dev/null \
@@ -373,38 +290,20 @@ if [ -n "$E2E" ]; then
     exit 1
 fi
 
-# No backend/.env → no SECRET_KEY → config/settings.py refuses to load, and
-# every backend gate fails for a reason that has nothing to do with the change.
-# That is every worktree (the file is gitignored) and every fresh clone. Use the
-# same two values CI does (.github/workflows/ci.yml, which has no .env either),
-# and say so. NOT the main checkout's backend/.env: that one points DATABASE_URL
-# and REDIS_URL at the shared box.
-# ≥32 bytes, or PyJWT's InsecureKeyLengthWarning — an error in pytest.ini.
+# No backend/.env (every worktree, every fresh clone) → no SECRET_KEY → settings refuse to load. Use CI's
+# two values and say so; never the main checkout's backend/.env (it points at the shared box).
+# ≥32 bytes, or PyJWT's InsecureKeyLengthWarning — an error in pytest.ini. ENCRYPTION_KEY: the root conftest.
 CI_SECRET_KEY="ci-test-key-not-for-production-32-bytes-min"
-# ENCRYPTION_KEY is not set here: the suite sets its own test key when none is (root conftest.py,
-# `_encryption_key_when_none_is_set`), so CI, unRAID and a worktree run with the same one.
 if [ -z "${SECRET_KEY:-}" ] && [ ! -f "$ROOT/backend/.env" ]; then
     echo "$P: no backend/.env here — using CI's SECRET_KEY/DEBUG for the backend gates"
     export SECRET_KEY="$CI_SECRET_KEY"
     export DEBUG="true"
 fi
 
-# ── TESTS ON THE GATE HOSTS: --tests (2026-11-19, user decision) ─────────────────────────────────
-# `scripts/run-gates.sh [--real-pg] [--workers N] [--timeout 20m] --tests <pytest args…>` runs those pytest
-# arguments in backend/ on GATES_REMOTE — or the Windows PC, by win_route's rule — instead of on this Mac:
-# subagents' targeted runs took 3–10 minutes each here at 2 workers. It is not a gate: it selects nothing,
-# records no ledger, and is never a push's evidence.
-#   - Same sync (remote_sync, uncommitted and untracked files included), same slot and lock, same container,
-#     same dependencies as a gate run (remote_gate_run), so it waits for a gate run and a gate run waits for it.
-#   - The arguments go over as a NUL-separated file (.sl-tests-<pid>), never through a shell: `-k "a and b"`
-#     arrives as one argument.
-#   - SQLite by default; --real-pg uses the host's sl-pg-test (GATES_PG_URL, as a delegated --real-pg run) with
-#     --create-db. Anything else — `--ds=config.settings_sharded -m sharded` — is pytest's and passes through.
-#   - The throwaway redis-server inside, the test SECRET_KEY, DEBUG=true. Workers: --workers (0 = serial),
-#     else the host's slot size. Limit 20 minutes (--timeout, GATES_TESTS_TIMEOUT).
-#   - Progress every 30 s (pytest_progress), then the FAILED / ERROR lines and pytest's summary line; the exit
-#     status is pytest's (124 / 137 when the limit stopped it).
-# No GATES_REMOTE (.prepush.env): refused — run pytest here yourself if that is what you mean.
+# ── TESTS ON THE GATE HOSTS: --tests ──────────────────────────────────────────────────────────────
+# `--tests <pytest args…>` runs them in backend/ on a gate host, in a gate slot, like a gate run. Not a gate:
+# no selection, no ledger. Arguments go over NUL-separated, never through a shell; SQLite unless --real-pg;
+# 20 minutes (--timeout, GATES_TESTS_TIMEOUT); pytest's exit status. No GATES_REMOTE: refused.
 pytest_progress() {  # <label> <log> <name of the variable holding the failures already shown>
     local pct bad new now=""
     pct=$(grep -oE '\[ *[0-9]+%\]' "$2" | tail -1 | tr -d '[] ')
@@ -473,11 +372,8 @@ elif [ "$TESTS" = 1 ]; then
     trap 'ssh -o BatchMode=yes "$GATES_REMOTE" "docker rm -f $RNAME" >/dev/null 2>&1' EXIT
     trap 'exit 130' INT TERM
     TFLAGS=""; [ "$REAL_PG" = 1 ] && TFLAGS="--real-pg "
-    # A few named test files get few workers (2026-11-19, user decision): every xdist worker sets up its own
-    # databases (five under --ds=config.settings_sharded) before its first test, and a handful of files keeps a
-    # slot's 5-6 workers mostly idle. 1–2 files → 1 worker, 3–5 → one each, more (or a directory, or only -k)
-    # → the slot's size. Never 0: without xdist there is no shared PostgreSQL template and every alias
-    # migrates serially in the one process. --workers wins.
+    # A few named test files get few workers: 1–2 files → 1, 3–5 → one each, more (or a directory, or only -k)
+    # → the slot's size. Never 0 (no xdist, no shared PostgreSQL template). --workers wins (§13.9).
     if [ -z "$TESTS_WORKERS" ]; then
         NFILES=0; prev=""  # a test path, not an option's value (-k x.py, --deselect a.py::t, --ignore a.py)
         for a in "${TEST_ARGS[@]}"; do
@@ -501,23 +397,15 @@ elif [ "$TESTS" = 1 ]; then
     exit "$RSTATUS"
 fi
 
-# WHAT CHANGED: changed_since_base, defined above the E2E block (which uses it for --e2e=auto).
 changed_since_base
-# A PUSH OF A TREE BOTH SIDES ALREADY PASSED IS NOT RUN AGAIN.
-#   - 2026-10-19: a tree that passed `--full` (any push of it); 2026-10-27: a tree that passed selectively,
-#     when every file the push changes is among the files that pass covered — a session ran the gates and
-#     then pushed, and the hook ran the same tests a second time. A larger change set never selects less:
-#     each rule only adds tests or forces a full run.
-#   - 2026-11-15 (user decision): per side. The push passes when the backend's ledgers and the JS side's
-#     each vouch for the pushed tree (side_proves) — whether the two were green in one run or in two.
-# --full / GATES_FULL=1 at push time accept only a full pass. Any change at all — one byte in any tracked
-# file — is a different tree and runs as before. The real-PostgreSQL run and E2E were never part of this.
+# A PUSH OF A TREE BOTH SIDES ALREADY PASSED IS NOT RUN AGAIN: each side's ledgers must vouch for the pushed
+# tree (side_proves) — a full pass, or selective passes covering every file the push changes (a larger change
+# set never selects less). One side proven: only the other runs. --full / GATES_FULL=1 at push time accept
+# only a full pass. E2E was never part of this.
 PUSHED_SHA=""
 case "${PREPUSH_RANGE:-}" in *..*) PUSHED_SHA="${PREPUSH_RANGE##*..}" ;; esac
 PUSHED_TREE=""
 [ -n "$PUSHED_SHA" ] && PUSHED_TREE="$(git rev-parse -q --verify "$PUSHED_SHA^{tree}" 2>/dev/null || true)"
-# 2026-11-21: one side proven is that side skipped, the other run (GATES_SIDES) — the same rule per side, not
-# all or nothing: a JS pass and a real-PG backend pass of one tree used to rerun both sides.
 if [ "$PREPUSH" = 1 ] && [ -n "$PUSHED_TREE" ]; then
     WANT="$CHANGED"; { [ "$MODE" = full ] || [ "${GATES_FULL:-}" = 1 ]; } && WANT=-
     BE_KIND=""; JS_KIND=""
@@ -536,15 +424,9 @@ if [ "$PREPUSH" = 1 ] && [ -n "$PUSHED_TREE" ]; then
     fi
 fi
 
-# record_side <backend|js> <that side's exit status>: after a run outside a push, on a clean checkout, a
-# green side is recorded in its own ledger whatever the other side did. --full covers `*` (any push of the
-# tree); a selective run, the files the side covered (COVERED_BE / COVERED_JS).
-# A green --real-pg run records its backend side in its own ledger, `$STAMP-realpg` (2026-11-20, user: before a
-# whole real-PG run, a hook asks whether it is needed — an untracked local script reads this ledger), and
-# since 2026-11-21 in `$STAMP-backend` as well, so it vouches for a push: it runs the backend side's ruff and
-# makemigrations (static_backend) and the same pytest selection (plus the PostgreSQL-only tests, which a
-# delegated SQLite-side run adds as well), on PostgreSQL. `-realpg` lines written before that day ran no ruff
-# and no makemigrations, which is why they are not read as backend passes.
+# record_side <backend|js> <status>: outside a push, on a clean checkout, a green side goes into its own ledger
+# whatever the other did: `*` for --full, else COVERED_BE / COVERED_JS. --real-pg: `$STAMP-realpg` and
+# `$STAMP-backend` (§13.10).
 record_side() {
     [ "$PREPUSH" = 0 ] && [ "$2" = 0 ] || return 0
     if [ "$REAL_PG" = 1 ]; then [ "$1" = backend ] && [ "$TESTS" = 0 ] || return 0; fi
@@ -576,18 +458,10 @@ unset PREPUSH_CHANGED PREPUSH_CHANGED_BACKEND PREPUSH_CHANGED_JS PREPUSH_RANGE
 readers_for() {
     printf '%s' "$TOPS" | gates_py readers "$1"
 }
-# classify <changed files> — every decision below, from one change list: scripts/gates_classify.py's classify
-# (2026-11-26), whose answers become this script's variables. Called once per side when the two sides' lists
-# differ (EACH SIDE DECIDES FROM ITS OWN CHANGES, after it). The rules, each with its reason, are there:
-#   - which areas a change touches (TOUCHES_FRONTEND / _BACKEND / _CORE / _MOBILE / _OFFICER) and the gates
-#     they run (RUN_*): packages/ runs every JS area; the gate machinery (GATE_SCRIPTS) runs the backend;
-#   - root-level files: the JS tree, the pytest config, and — fail closed — any file not on INERT_ROOT_RE,
-#     which runs every gate (the 2026-09-11 lockfile push that ran nothing);
-#   - the tests that read another area's files (BACKEND_READERS, JEST_READERS, MOBILE_READERS);
-#   - the migration round trips (RUN_MIGRATION) and the two suite-about-the-suite tests (RUN_META, RUN_SCOPE,
-#     META_SKIP) only when what they test changed;
-#   - why the web jest (FULL_F) and the apps' jest (APP_FULL_F) run in full instead of --findRelatedTests.
-# The variables are computed ONCE: every `if` below reads them, and so does the classify-only output.
+# classify <changed files> — every decision below, from one change list: scripts/gates_classify.py's classify,
+# whose answers (TOUCHES_*, RUN_*, the readers, RUN_MIGRATION / RUN_META / RUN_SCOPE / META_SKIP, FULL_F /
+# APP_FULL_F) become this script's variables, each rule with its reason there. Computed ONCE: every `if`
+# below reads them, and so does the classify-only output.
 classify() {
 local out flags=""
 [ "$MODE" = full ] && flags="$flags --full"
@@ -603,21 +477,13 @@ if [ -n "$UNKNOWN_ROOT" ] && [ -z "${CLASSIFY_QUIET:-}" ]; then
 fi
 [ "$READERS_MISSING" = 1 ] \
     && echo "$P: no backend/tests/reads-outside-backend.txt in this checkout — cannot tell which backend tests read other areas, so the backend suite runs"
-# An explicit full run, read here because PREPUSH_TO_MAIN is unset; a push to main is NOT a full run
-# (2026-10-24, user decision): `--full` / GATES_FULL=1 are the way to ask for everything.
+# A push to main is NOT a full run: `--full` / GATES_FULL=1 are the way to ask for everything.
 unset PREPUSH_TO_MAIN
 
-# ── --real-pg: THE BACKEND SUITE ON REAL POSTGRESQL (2026-10-28, user decision) ─
-#
-# What SQLite cannot test — row locks, varchar(n), aborted transactions, pg_trgm,
-# pgvector — runs on the shared box (backend/.env's DATABASE_URL), with a throwaway
-# Redis as always. Day to day it runs the same by-app selection as the push, plus
-# every PostgreSQL-only test (the set test_concurrency.py pins); the 26 migration
-# round trips only when a migration changed. `--real-pg --full` runs everything,
-# round trips included — before merging into main. The full run took ~45 minutes
-# at -n 2 with the round trips (2026-10-28); 950 s at -n 4 without (2026-10-19).
-# No jest, no tsc/eslint. ruff and makemigrations do run (2026-11-21, seconds): with them a green run is
-# the backend side's run on PostgreSQL, and it is recorded for that side (record_side).
+# ── --real-pg: THE BACKEND SIDE ON REAL POSTGRESQL ────────────────────────────────────────────────
+# The by-app selection plus every PostgreSQL-only test (the set test_concurrency.py pins), on backend/.env's
+# DATABASE_URL with a throwaway Redis; round trips only when a migration changed; `--full` runs everything.
+# ruff and makemigrations run, no JS. Recorded for the backend side (record_side).
 if [ "$REAL_PG" = 1 ]; then
     P="real-pg"
     RUN_CORE=0; RUN_FRONTEND=0; RUN_MOBILE=0; RUN_OFFICER=0; RUN_JEST_READERS=0; MOBILE_READERS=""
@@ -628,11 +494,8 @@ fi
 # full <why>: one more reason for the web jest to run in full (FULL_F, which classify fills).
 full() { FULL_F="$FULL_F$1"$'\n'; }
 
-# EACH SIDE DECIDES FROM ITS OWN CHANGES (2026-11-15, user decision). The backend's decisions come from
-# CHANGED_BE (the diff from the backend's base), the JS side's from CHANGED_JS. Each list holds every file
-# that changed since that side's base, the other side's included, so a side's readers of the other side's
-# files (reads-outside-backend.txt, jest.always-run.txt, the app readers) follow those changes as before.
-# One list (a push, an explicit --base, both sides on one base): classify once.
+# EACH SIDE DECIDES FROM ITS OWN CHANGES: the backend's from CHANGED_BE, the JS side's from CHANGED_JS (each
+# holds the other side's files too, so the readers follow them). One list: classify once.
 BE_VARS="TOUCHES_BACKEND BACKEND_ROOT RUN_BACKEND BACKEND_READERS TOUCHES_MIGRATION RUN_MIGRATION RUN_META RUN_SCOPE META_SKIP TOPS"
 classify "$CHANGED_BE"
 if [ "$CHANGED_JS" != "$CHANGED_BE" ]; then
@@ -644,15 +507,12 @@ fi
 echo "$P: $RANGE — frontend:$TOUCHES_FRONTEND backend:$TOUCHES_BACKEND core:$TOUCHES_CORE changed files (root: js $JS_ROOT, backend $BACKEND_ROOT)"
 
 # backend_selection <python> — scripts/select-backend-tests.py over CHANGED_BE, into BE_SEL: the test files to
-# run, or "FULL<tab>why". Its one call site for the three paths, each of which ends the run, so it runs once
-# per run: PREPUSH_CLASSIFY_ONLY and the delegated run's time limit here (python3), pytest where it runs ($PY).
+# run, or "FULL<tab>why". Each of its three callers ends the run, so it runs once per run.
 backend_selection() {
     BE_SEL=$(echo "$CHANGED_BE" | "$1" -I "$HERE/select-backend-tests.py")
 }
 if [ "${PREPUSH_CLASSIFY_ONLY:-0}" = "1" ]; then
     echo "classify: core=$RUN_CORE frontend=$RUN_FRONTEND backend=$RUN_BACKEND"
-    # A separate line so the existing `classify:` contract (parsed by
-    # backend/tests/test_prepush_runs_the_gates_a_change_can_break.py) is unchanged.
     echo "classify-mobile: mobile=$RUN_MOBILE"
     echo "classify-officer: officer=$RUN_OFFICER"
     echo "classify-app-jest: full=$([ -n "$APP_FULL_F" ] && echo 1 || echo 0)"
@@ -685,33 +545,22 @@ fail() {
     else echo "$P: FAILED"; fi
     exit 1
 }
-# static_fail <why>: a red type check or linter (FAIL LATE, 2026-11-15, user decision). Said now, noted for
-# the summary, and the side goes on: before, the first red tsc ended the side, the run was re-pushed for the
-# next red one, and r31–r38 took eight rounds where two or three would have shown every failure.
+# static_fail <why>: a red type check or linter (FAIL LATE): said now, noted for the summary, and the side
+# goes on (§13.11).
 static_fail() {
     echo "$P: $1"
     [ -n "${NOTES:-}" ] && printf '%s\n' "$1" >>"$NOTES"
     STATIC_RED=1
 }
 
-# ── DELEGATED RUNS: THE WHOLE RUN ON ANOTHER MACHINE (2026-10-28, user decision) ──
-#
-# `.prepush.env` (gitignored, one machine) names an ssh host with Docker: GATES_REMOTE. Then this
-# machine only decides what runs (everything above), rsyncs the tree, and runs THIS SCRIPT there in a
-# container — same rules, one copy of them — with the decision handed over in PREPUSH_CHANGED. Its
-# output streams back, its exit status is this run's. The container image (GATES_REMOTE_IMAGE) has
-# node (.nvmrc), Python 3.11, git, redis-server; node_modules and backend/.venv are installed there,
-# in the synced tree, and reinstalled only when their own inputs change (REMOTE_DEPS). Its database is
-# the throwaway PostgreSQL GATES_REMOTE_DB_URL names, so the run includes the PostgreSQL-only tests.
-# Runs from all checkouts queue on one lock on that machine.
-#
-# NO FALLBACK. When GATES_REMOTE is set and the machine cannot be used, the run stops here: running
-# on this machine is what froze it (user decision). Retry when it is up; to run here on purpose,
-# comment GATES_REMOTE out of .prepush.env; `SKIP_PREPUSH=1 git push` skips the hook.
+# ── DELEGATED RUNS: THE WHOLE RUN ON ANOTHER MACHINE ──────────────────────────────────────────────
+# With GATES_REMOTE this machine decides what runs, rsyncs, and runs THIS SCRIPT there in a container
+# (scripts/gates-remote.sh) on GATES_REMOTE_DB_URL's PostgreSQL; its exit status is this run's.
+# NO FALLBACK: GATES_REMOTE set and the machine unusable → the run stops (running here froze this machine).
 if [ -n "${GATES_REMOTE:-}" ] && [ "${GATES_IN_REMOTE:-0}" != 1 ]; then
     [ -n "${GATES_REMOTE_DB_URL:-}" ] || fail "GATES_REMOTE is set without GATES_REMOTE_DB_URL (.prepush.env). Not running the gates on this machine."
     win_route gate "$RIMG" || :  # THE WINDOWS PC, scripts/gates-remote.sh
-    # ... and mark the tree as in use before anything is synced into it (SYNCED TREES NOBODY USES, scripts/gates-remote.sh).
+    # Mark the tree as in use before anything is synced into it (SYNCED TREES NOBODY USES, gates-remote.sh).
     ssh -o ConnectTimeout=5 -o BatchMode=yes "$GATES_REMOTE" "docker image inspect $RIMG >/dev/null 2>&1 && { mkdir -p $RWORK && touch $RWORK/.sl-last-use; :; }" 2>/dev/null \
         || fail "$GATES_REMOTE is unreachable, or has no $RIMG image. Not running the gates on this machine (GATES_REMOTE is set) — try again when it is up, or SKIP_PREPUSH=1 git push."
     echo "$P: on $GATES_REMOTE ($RWORK) — this machine only syncs and waits"
@@ -725,10 +574,7 @@ if [ -n "${GATES_REMOTE:-}" ] && [ "${GATES_IN_REMOTE:-0}" != 1 ]; then
     echo "    (synced in $(( $(date +%s) - T_SYNC ))s)"
     RFLAGS="--prepush"; [ "$MODE" = full ] && RFLAGS="$RFLAGS --full"; [ "$REAL_PG" = 1 ] && RFLAGS="$RFLAGS --real-pg"
     RNAME="sl-gates-$RID-$$"
-    # THE LIMIT FOLLOWS THE REAL SIZE (2026-11-15, user decision): not only --full but any run whose backend
-    # resolves to the whole suite (a forced-full rule in select-backend-tests.py: settings, a conftest,
-    # dependencies, apps/core ...) gets the full run's 90 minutes: the whole suite under the selective
-    # 30 minutes is a run cut off by its limit, not one that found anything.
+    # THE LIMIT FOLLOWS THE REAL SIZE: --full, or a backend that resolves to its whole suite, gets 90 minutes.
     BE_WHOLE=""
     if [ "$FULL_RUN" = 1 ]; then
         BE_WHOLE="--full"
@@ -745,17 +591,10 @@ if [ -n "${GATES_REMOTE:-}" ] && [ "${GATES_IN_REMOTE:-0}" != 1 ]; then
     RLOG=$(mktemp "${TMPDIR:-/tmp}/gates-remote.XXXXXX")
     trap 'ssh -o BatchMode=yes "$GATES_REMOTE" "docker rm -f $RNAME" >/dev/null 2>&1' EXIT
     trap 'exit 130' INT TERM
-    # TMPDIR is OUTSIDE the tree (/sl-tmp): under /app, test_testdb_name's child pytest found the tree's
-    # root conftest above its tmp_path and applied it twice (test_soulledger_wired_wired), every delegated run.
+    # TMPDIR is OUTSIDE the tree (/sl-tmp, §13.12).
     ssh -o BatchMode=yes "$GATES_REMOTE" "mkdir -p $RDIR/tmp/$RID" || fail "could not create $RDIR/tmp/$RID on $GATES_REMOTE"
-    # flock: GATES_REMOTE_SLOTS delegated runs at a time on that machine (remote_slots), from any checkout or
-    # session. It is the only
-    # lock there: GATE_LOCK=0 turns off gate-lock.sh inside the container, whose pid check cannot work
-    # across containers — each numbers its processes from 1, so a lock an interrupted run left behind
-    # named pid 7, the next container had a live pid 7, and that push waited 30 minutes (2026-10-28).
-    # Workers: 5 for pytest + 5 for the JS runners = the slot's 10 CPUs (6 + 6 = 12 with one slot), because the two sides now
-    # run at once (TWO SIDES AT ONCE, near the end). GATES_REMOTE_PYTEST_WORKERS / _JS_WORKERS override.
-    # The lock and the time limit: TIME LIMITS ON THE REMOTE MACHINE, scripts/gates-remote.sh.
+    # The slot lock (remote_slots) is the only lock there: GATE_LOCK=0 turns gate-lock.sh off inside the
+    # container (§13.12). Workers, the lock and the time limit: scripts/gates-remote.sh.
     remote_gate_run "$RNAME" "$RLIMIT" "export PREPUSH_CHANGED=\"\$(cat .sl-changed)\" PREPUSH_CHANGED_BACKEND=\"\$(cat .sl-changed-backend)\" PREPUSH_CHANGED_JS=\"\$(cat .sl-changed-js)\"
           exec bash scripts/run-gates.sh $RFLAGS" | tee "$RLOG"
     RSTATUS=${PIPESTATUS[0]}
@@ -785,28 +624,15 @@ T_GATES=$(date +%s)   # after the lock: the time below is the gates', not the qu
 
 need() { command -v "$1" >/dev/null 2>&1 || fail "\`$1\` not found, so this check cannot run. Refusing rather than skipping — a check that did not run is not a check that passed."; }
 
-# STATIC CHECKS FIRST (2026-10-27, user decision): every type check and linter, all areas, before
-# any test runner. They take seconds each and fail on the commonest mistakes; run after the web and
-# app jest, a ruff error surfaced only after several minutes of tests, at full CPU and memory.
-#
-# On this machine that is the order of the whole run: static_js, static_backend, then the tests. In the
-# remote run (2026-11-13, test review 3.5) each side starts with its own static checks — static_js before
-# the JS runners, static_backend before pytest — and the two sides overlap (TWO SIDES AT ONCE, near the end):
-# up to eight tsc / eslint runs and ruff + makemigrations used to run one after another, about one core each
-# of the container's twelve, before either side began. Within a side the order is unchanged.
-# FAIL LATE (2026-11-15, user decision): a red check no longer ends its side. static_fail says it, notes it
-# for the summary and goes on — the side's other checks and its tests still run — and the function returns
-# non-zero, so the side, and the run, end red. A check that cannot run at all (`need`) still stops the side.
-# Functions, so the order is the order of the calls at the end of this file — which is what the test reads
-# (TestStaticChecksRunBeforeAnyTests runs them and compares what was invoked, per side).
+# STATIC CHECKS FIRST: every type check and linter before any test runner (§13.11). Here: static_js,
+# static_backend, then the tests; in the remote run each side starts with its own (TWO SIDES AT ONCE).
+# A red check returns non-zero and the side goes on (FAIL LATE); a check that cannot run (`need`) stops it.
 static_js() {
 STATIC_RED=0
 if [ "$RUN_CORE" = 1 ]; then
     need npm
     cd "$ROOT" || exit 1
-    # This tsconfig is the boundary. Running it here is the only automatic
-    # execution it gets.
-    echo "  → core tsc"
+    echo "  → core tsc"  # this tsconfig is the boundary; nothing else runs it automatically
     npm run --workspace packages/core typecheck --silent \
         || static_fail "@soulledger/core typecheck failed. This compiles under lib:[\"ES2020\"] with no DOM — a \`document\`/\`window\`/\`localStorage\` reference here is a host capability that belongs behind a PlatformAdapter port, not a type error to widen the lib for."
     echo "  → core eslint"
@@ -839,25 +665,12 @@ fi
 [ "$STATIC_RED" = 0 ]
 }  # static_js
 
-# The interpreter and ruff are chosen here, in the run's own shell, before either side starts: both
-# static_backend and run_backend_tests use $PY.
+# The interpreter and ruff, chosen in the run's own shell before either side starts.
 if [ "$RUN_BACKEND" = 1 ] || [ -n "$BACKEND_READERS" ]; then
     cd "$ROOT/backend" || fail "backend/ missing"
-    # THE INTERPRETER IS THE PROJECT VENV, `backend/.venv` — Python 3.11 with
-    # exactly `requirements.lock`, the set the image and CI install.
-    #
-    # It used to be PYTHON_BIN from .prepush.env, else a bare `python` on PATH.
-    # On the machine this hook was written for, PYTHON_BIN named the shared
-    # conda `vision` environment: Python 3.12 and the dependency versions from
-    # before `84876ad` upgraded the lock, so a green push measured a different
-    # set of packages from the one that ships. The bare-`python` fallback was
-    # the 2026-09-11 refusal described above (anaconda base, no Django). There
-    # is no PATH fallback any more: no venv is a refusal that says how to make one.
-    #
-    # A worktree has no `.venv` (gitignored), so the main checkout's is used,
-    # exactly as for .prepush.env; a worktree's own still wins. PYTHON_BIN /
-    # RUFF_BIN still override, and the run says when they do — a .prepush.env
-    # that still names another environment would otherwise win silently.
+    # THE INTERPRETER IS THE PROJECT VENV, `backend/.venv` (the lock the image and CI install); no PATH
+    # fallback (§13.5). A worktree uses the main checkout's; its own wins. PYTHON_BIN / RUFF_BIN override,
+    # and the run says so.
     VENV_BIN=""
     for r in "$ROOT" "$MAIN_ROOT"; do
         if [ -n "$r" ] && [ -x "$r/backend/.venv/bin/python" ]; then VENV_BIN="$r/backend/.venv/bin"; break; fi
@@ -888,20 +701,8 @@ if [ "$RUN_BACKEND" = 1 ] || [ -n "$BACKEND_READERS" ]; then
     cd "$ROOT/backend" || fail "backend/ missing"
     if [ "$RUN_BACKEND" = 1 ]; then
         echo "  → ruff";  "$RUFF" check .          || static_fail "ruff failed"
-        # `makemigrations --check` BEFORE pytest, because it is the cheap one and
-        # because it catches a class the suite does not: a model `choices` list
-        # losing a member alters a field, and Django notices while every test that
-        # only reads today's members stays green. Verified by dropping GREEK from
-        # the org category choices — this exits 1 and names the missing migration.
-        #
-        # It ran only in CI, and CI never runs on a push (daily / tag / manual
-        # since 2026-10-30), so a push could land a missing migration.
-        #
-        # Say what failed only when the output says it. This used to discard the
-        # output and call EVERY non-zero exit "a model changed" — so a wrong
-        # interpreter (ModuleNotFoundError) and a missing SECRET_KEY both read as a
-        # migration problem, and the one line the push printed pointed away from the
-        # cause. makemigrations names the app when a migration is really missing.
+        # makemigrations --check catches what the suite does not (a `choices` member dropped). Call it a
+        # missing migration only when its output says so (§13.13).
         echo "  → makemigrations --check"
         MM_OUT="$("$PY" manage.py makemigrations --check --dry-run 2>&1)"
         MM_STATUS=$?
@@ -921,23 +722,13 @@ fi
 [ "$STATIC_RED" = 0 ]
 }  # static_backend
 
-# pytest_finish — progress every 30 s until pytest (here, or over ssh) exits, then its verdict.
-# Each progress line is followed by the tests that failed since the last one, by node id (2026-11-15, user
-# decision): a long run used to say "failed so far: 3" for twenty minutes and name them only at its end — or
-# never, when the time limit ended it first. pytest runs with -v for this, so every test has a line of its
-# own: `path::name FAILED [ 12%]` serially, `[gw0] [ 12%] FAILED path::name` under xdist.
-# With SHARDED_PID / SHARDED_LOG set (`--real-pg --full`, SHARDED GROUP BESIDE THE SUITE below) it follows
-# both runs, a progress line each, and both exit codes decide.
-# GATES_PROGRESS_EVERY (seconds) is the test seam.
-# The percentage counts tests, not time, and the last few are minutes each (2026-11-19: 99% for 10–15 of ~35
-# minutes). So the line also says what each worker is running and for how long, and how much is left — the
-# scheduler's status file (<log>.status), read by backend/config/gate_progress.py; the estimate needs history.
-# pytest_progress: defined above TESTS ON THE GATE HOSTS, which uses it too.
+# pytest_finish — a progress line every GATES_PROGRESS_EVERY (30) seconds until pytest exits, each followed by
+# the tests that failed since the last one (pytest -v), then the verdict. With SHARDED_PID / SHARDED_LOG set
+# it follows both runs and both exit codes decide. The line also says what each worker runs and what is left
+# (<log>.status, backend/config/gate_progress.py), because the percentage counts tests, not time (§13.14).
 pytest_summary() {  # <log> <status>
-    # The thirty slowest over 5 s, so a run that stalls says where (--durations=30 --durations-min=5 below).
-    sed -n '/slowest [0-9]* *durations/,/^$/p' "$1" | sed 's/^/    /'
-    # COLD (migrated) or HOT (cloned), the input hash, the seconds — the root conftest's summary line
-    # (backend/config/sqlite_template.py, telemetry 2026-11-13). Named here: `tail -4` may not reach it.
+    sed -n '/slowest [0-9]* *durations/,/^$/p' "$1" | sed 's/^/    /'  # the thirty slowest over 5 s
+    # The root conftest's COLD / HOT template line, named here: `tail -4` may not reach it.
     grep -m1 '^test template: ' "$1" | sed 's/^/    /'
     tail -4 "$1"
     rm -f "$1.status" "$1.status.tmp"
@@ -983,91 +774,19 @@ pytest_finish() {
 pg_only_tests() {
     # GATES_PG_ONLY_TESTS is the test seam (the gate tests' stand-in python has no Django).
     [ -n "${GATES_PG_ONLY_TESTS:-}" ] && { printf '%s\n' "$GATES_PG_ONLY_TESTS"; return 0; }
-    (cd "$ROOT/backend" && SECRET_KEY="$CI_SECRET_KEY" DATABASE_URL="sqlite:///:memory:" "$PY" - <<'PG_ONLY_PY'
-import ast, os, sys
-from pathlib import Path
-os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
-sys.path.insert(0, ".")
-import django
-django.setup()
-from tests.test_concurrency import _sqlite_skipped_tests
-for p in sorted(Path(".").rglob("*.py")):
-    if {".venv", "node_modules"} & set(p.parts):
-        continue
-    if p.name.startswith("test_") or p.name == "tests.py":
-        for name in _sqlite_skipped_tests(ast.parse(p.read_text(encoding="utf-8"))):
-            print(f"{p.as_posix()}::{name}")
-PG_ONLY_PY
-    ) 2>/dev/null
+    (cd "$ROOT/backend" && SECRET_KEY="$CI_SECRET_KEY" DATABASE_URL="sqlite:///:memory:" "$PY" "$HERE/gates_services.py" pg-only) 2>/dev/null
 }
 
-# RUN_BACKEND: the whole suite. BACKEND_READERS: nothing under backend/ changed,
-# only the tests that read the areas that did (see above) — no ruff and no
-# makemigrations, which read nothing outside backend/.
-# A function so the remote run can start it beside the JS tests (TWO SIDES AT ONCE, near the end).
-run_backend_tests() {
-if [ "$RUN_BACKEND" = 1 ] || [ -n "$BACKEND_READERS" ]; then
-    cd "$ROOT/backend" || fail "backend/ missing"
-
-    echo "  → pytest"
-    # PYTEST_PREPUSH_ARGS lets one machine exclude tests its environment cannot
-    # run (this repo's websocket tests need a reachable Redis). It is an
-    # exclusion list, so it is stated per-machine and visible in the output
-    # below rather than hidden in the hook.
-    [ -n "${PYTEST_PREPUSH_ARGS:-}" ] && echo "    (with ${PYTEST_PREPUSH_ARGS})"
-
-    # PROBE THE SERVICES THAT WILL ACTUALLY BE USED, THEN SAY WHICH ONES RAN.
-    #
-    # The effective targets are not simply backend/.env: `.prepush.env` is
-    # sourced above and may already override either one. On the machine this
-    # was written for it exports DATABASE_URL=sqlite:///:memory: and leaves
-    # REDIS_URL alone — so the database was already isolated and only the cache
-    # still pointed at the shared box. Probing backend/.env would have reported
-    # a PostgreSQL host that this run never contacts.
-    #
-    # WHY THIS EXISTS. On 2026-09-04 the shared box answered ping and refused
-    # both ports, and pytest reported ONE failure:
-    # `test_a_warm_read_does_not_touch_the_database_per_codename`. That test
-    # warms the permission cache and asserts the second read is cheap; with
-    # Redis unreachable the cache write degrades silently, so the warm read is
-    # a cold read and the assertion cannot hold. Nothing was wrong with the
-    # commit — but the push was refused. A dead box must not read as a red suite.
-    #
-    # Each service falls back on its own. A reachable PostgreSQL is worth
-    # keeping when it is there: CLAUDE.md records two shipped bugs SQLite could
-    # not have caught (a failed statement aborts the transaction on PostgreSQL
-    # and does not on SQLite; varchar(n) length is enforced there and ignored
-    # here). Dropping to SQLite is a real loss, so it is announced rather than
-    # silently substituted.
-    #
-    # THE CACHE IS ALWAYS THROWN AWAY WHEN IT CAN BE — reachable or not.
-    #
-    # Until 2026-09-11 a reachable shared Redis was used as-is, on the ground
-    # that the owner had confirmed (2026-09-04) nobody else uses that box. That
-    # was a decision with a condition, and it was reversed on the owner's
-    # instruction rather than because the condition broke. What the suite writes
-    # there is not only Django-cache traffic: conftest.py swaps CACHES for
-    # LocMem, but `apps/perm/cache.py` opens its OWN client from
-    # `settings.REDIS_URL`, and so does the channels layer — the LocMem override
-    # covers neither. So every push wrote permission-cache keys into the shared
-    # Redis, and each `invalidate_all_permissions()` in the cache tests deleted
-    # every `perm:*` key in it — whoever wrote them. A throwaway redis-server is
-    # still a real Redis, so nothing
-    # the tests measure is lost, and the push no longer depends on 115's cache
-    # being up at all.
-    #
-    # The configured cache is used only when redis-server is not installed, and
-    # the run says so. Unreachable AND no redis-server is still a refusal: the
-    # permission-cache tests degrade silently without a cache and report a false
-    # red, which is the 2026-09-04 failure described above.
-    # Reports one line per service: "<name> <ok|down> <detail>".
+# backend_services — PROBE THE SERVICES THAT WILL ACTUALLY BE USED, THEN SAY WHICH ONES RAN. A dead database
+# falls back to SQLite, announced (--real-pg refuses); the cache is a throwaway redis-server whenever one is
+# installed; no redis-server and no reachable cache is a refusal (§13.15).
+backend_services() {
     RPORT=""
-    if :; then
-    # --real-pg: the database is backend/.env's PostgreSQL, never .prepush.env's SQLite override, and
-    # a worktree has no backend/.env of its own (gitignored) — the main checkout's describes the same box.
+    # --real-pg: backend/.env's PostgreSQL (a worktree's falls back to the main checkout's), never
+    # .prepush.env's SQLite override. A delegated run is handed its PostgreSQL in GATES_PG_URL.
     if [ "$REAL_PG" = 1 ]; then
         unset DATABASE_URL
-        PG_URL="${GATES_PG_URL:-}"   # a delegated run is handed its PostgreSQL (DELEGATED RUNS, near the lock)
+        PG_URL="${GATES_PG_URL:-}"
         for f in "$ROOT/backend/.env" "${MAIN_ROOT:+$MAIN_ROOT/backend/.env}"; do
             [ -n "$PG_URL" ] && break
             [ -n "$f" ] && [ -f "$f" ] || continue
@@ -1080,59 +799,11 @@ if [ "$RUN_BACKEND" = 1 ] || [ -n "$BACKEND_READERS" ]; then
             *) fail "--real-pg: backend/.env's DATABASE_URL is not PostgreSQL (${PG_URL%%:*}://…)" ;;
         esac
     fi
-    PROBE=$(ENV_FILE="$ROOT/backend/.env" DB_URL="${DATABASE_URL:-}" RD_URL="${REDIS_URL:-}" "$PY" - <<'PROBE_PY'
-import os, re, socket
-
-def from_env_file(key):
-    # An absolute path from $ROOT. A relative one is wrong here: the hook has
-    # already `cd`-ed into $ROOT/backend by this point, so "backend/.env"
-    # resolves to backend/backend/.env and silently finds nothing — which is
-    # how the first version of this probe printed "redis: unknown (unset)"
-    # and started a throwaway cache while claiming the real one was down.
-    # The outcome was harmless; the stated reason was false.
-    try:
-        with open(os.environ.get("ENV_FILE", ""), encoding="utf-8") as f:
-            for line in f:
-                if line.lstrip().startswith("#") or "=" not in line:
-                    continue
-                k, _, v = line.partition("=")
-                if k.strip() == key:
-                    return v.strip().strip('"').strip("'")
-    except OSError:
-        pass
-    return ""
-
-def check(name, url):
-    # sqlite / in-memory needs no socket.
-    if url.startswith("sqlite"):
-        print(f"{name} ok in-memory"); return
-    # urlsplit, not a regex: a regex for "word:digits" matched "user:6…" when a password began
-    # with a digit (the Windows PC's sl-pg-test, 2026-11-17) and probed host "sl" port 6.
-    from urllib.parse import urlsplit
-    try:
-        u = urlsplit(url)
-        host, port = u.hostname, u.port or {"postgres": 5432, "postgresql": 5432, "redis": 6379}.get(u.scheme)
-    except ValueError:
-        host = port = None
-    if not host or not port:
-        print(f"{name} unknown {'(set)' if url else '(unset)'}"); return
-    s = socket.socket(); s.settimeout(3)
-    try:
-        s.connect((host, port)); print(f"{name} ok {host}:{port}")
-    except OSError:
-        print(f"{name} down {host}:{port}")
-    finally:
-        s.close()
-
-check("db", os.environ.get("DB_URL") or from_env_file("DATABASE_URL"))
-check("redis", os.environ.get("RD_URL") or from_env_file("REDIS_URL"))
-PROBE_PY
-)
+    PROBE=$(ENV_FILE="$ROOT/backend/.env" DB_URL="${DATABASE_URL:-}" RD_URL="${REDIS_URL:-}" "$PY" -I "$HERE/gates_services.py" probe)
     DB_STATE=$(echo "$PROBE" | awk '$1=="db"{print $2" "$3}')
     RD_STATE=$(echo "$PROBE" | awk '$1=="redis"{print $2" "$3}')
     echo "    db: $DB_STATE | redis: $RD_STATE"
 
-    RPORT=""
     case "$DB_STATE" in
         ok*) ;;
         *)  [ "$REAL_PG" = 1 ] && fail "--real-pg: PostgreSQL unreachable ($DB_STATE). Not falling back to SQLite: that is the run this one exists to complement."
@@ -1147,10 +818,8 @@ PROBE_PY
         RPORT=$("$PY" -c "import socket; s=socket.socket(); s.bind(('127.0.0.1',0)); p=s.getsockname()[1]; s.close(); print(p)")
         redis-server --port "$RPORT" --daemonize yes --save '' --appendonly no >/dev/null 2>&1 \
             || fail "could not start a throwaway redis-server on port $RPORT"
-        # Also stop it when the run is interrupted (Ctrl-C, a killed push): the shutdown
-        # below only runs on a normal finish, and one interrupted push on 2026-10-09 left
-        # this daemon running for a day. Chains the gate lock's own EXIT trap.
-        # Inside a side's subshell (IN_SIDE) the lock stays: the parent still holds it for the other side.
+        # Stopped on an interrupt too, chaining the gate lock's EXIT trap; inside a side (IN_SIDE) the parent
+        # keeps the lock for the other side.
         trap 'redis-cli -p "$RPORT" shutdown nosave >/dev/null 2>&1; [ -z "${IN_SIDE:-}" ] && type gate_unlock >/dev/null 2>&1 && gate_unlock' EXIT
         trap 'exit 130' INT TERM
         export REDIS_URL="redis://127.0.0.1:$RPORT/0"
@@ -1164,76 +833,12 @@ PROBE_PY
             *)   fail "redis-server not found and the configured cache is unreachable ($RD_STATE). Refusing rather than running without one: the permission-cache tests degrade silently and report a false red, which is exactly the failure this probe exists to prevent." ;;
         esac
     fi
+}
 
-    fi
-    # --no-cov: the coverage floor (--cov-fail-under in pytest.ini) is checked
-    # in CI only — `ci.yml` runs the plain command. Accepted trade-off
-    # (2026-09-29): measuring coverage costs this gate minutes on every push,
-    # and CI is manual-dispatch only, so a drop below the floor is found when
-    # someone dispatches it, not when it is pushed.
-    #
-    # SECRET_KEY: always the ≥32-byte test key here. The suite needs *a* key,
-    # not the developer's: a checkout's backend/.env may hold a shorter one
-    # (the main checkout's was 20 bytes on 2026-09-29), and pytest.ini turns
-    # PyJWT's short-key warning into an error, so every JWT test would fail.
-    SKIP_MIGRATION=""
-    if [ "$RUN_MIGRATION" = 1 ]; then
-        echo "    (with the migration round trips: the push touches migrations or their tests)"
-    else
-        SKIP_MIGRATION=1
-        echo "    (-m 'not migration': nothing the 26 round-trip tests exercise changed)"
-    fi
-    # Progress every 30 s instead of silence: the run takes minutes and `-q`
-    # piped through `tail` printed nothing until it ended. The full log is kept
-    # on failure, like the jest one above.
-    #
-    # -n $PYTEST_WORKERS (pytest-xdist, requirements-dev.txt) when it is installed. 2 since 2026-10-27
-    # (see TWO WORKERS near the top); it was 4 (measured 2026-09-29 at 4:21 against 5:43 serial).
-    # PYTEST_WORKERS=0 runs serially; CI runs -n auto (ci.yml).
-    XDIST=""
-    if [ "$PYTEST_WORKERS" != "0" ] && "$PY" -c "import xdist" 2>/dev/null; then
-        # --dist worksteal: an idle worker takes tests from a busy one. Plain -n hands out chunks up front,
-        # and the slow migration round trips (1–2 min each) ended up queued on one worker: the full run sat
-        # at 99% for 30–40 minutes on one busy worker with seven idle (2026-10-29, twice).
-        # It was off from 2026-10-28 because reordering turned realtime tests red (9 and 11 failures). The
-        # cause was test_event_bus emptying the process-wide handler registry; the root conftest now restores
-        # it after every test (e56a6a2e), and two worksteal full runs then passed 8076/8076.
-        # Still no --ff: it reorders across runs for no gain once the suite is this short.
-        XDIST="-n $PYTEST_WORKERS --dist worksteal"
-        echo "    (pytest-xdist: $XDIST)"
-    fi
-    # A full run (--full, GATES_FULL=1, a push to main) migrates for real instead of
-    # loading the cached SQLite template, and checks that template against what it
-    # migrated — backend/config/sqlite_template.py. Other runs reuse the template.
-    if [ "$FULL_RUN" = 1 ]; then
-        export SOULLEDGER_SQLITE_TEMPLATE=0
-        echo "    (SQLite: real migrate + template check, SOULLEDGER_SQLITE_TEMPLATE=0)"
-    fi
-    # The remote run keeps its PostgreSQL template between runs (config/testdb.py). Its xdist controller
-    # collects no tests, so it cannot see round trips in the run the way the SQLite template does: say it here.
-    # A full run is already covered by the line above.
-    if [ "${GATES_IN_REMOTE:-0}" = 1 ]; then
-        [ "$RUN_MIGRATION" = 1 ] && export SOULLEDGER_SQLITE_TEMPLATE=0
-        if [ "${SOULLEDGER_SQLITE_TEMPLATE:-}" = 0 ]; then
-            echo "    (PostgreSQL: real migrate, checked against the kept template of the same input hash)"
-        else
-            echo "    (PostgreSQL: the kept template of this input hash, if there is one — config/testdb.py)"
-        fi
-    fi
-    PYTEST_LOG=$(mktemp "${TMPDIR:-/tmp}/prepush-pytest.XXXXXX")
-    # PER-TEST DURATIONS BETWEEN RUNS (2026-11-19). The controller records what each test took
-    # (backend/config/gate_progress.py); the scheduler (config/worksteal.py) orders the next run longest first and
-    # starts the migration round trips on dedicated workers, and the progress line estimates what is left. One file
-    # per database kind: on the remote boxes under the synced tree's node_modules/.cache (the sync keeps it, like
-    # the jest cache), here in the git common dir. GATES_TEST_DURATIONS overrides. A missing or corrupt file is
-    # an empty history: no estimate, plain worksteal order.
-    if [ "${GATES_IN_REMOTE:-0}" = 1 ]; then DUR_DIR="$ROOT/node_modules/.cache"
-    else DUR_DIR="$(git -C "$ROOT" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)"; fi
-    DUR_KIND=sqlite; { [ "$REAL_PG" = 1 ] || [ "${GATES_IN_REMOTE:-0}" = 1 ]; } && DUR_KIND=pg
-    mkdir -p "${DUR_DIR:-.}" 2>/dev/null
-    export SOULLEDGER_TEST_DURATIONS="${GATES_TEST_DURATIONS:-${DUR_DIR:-.}/soulledger-test-durations-$DUR_KIND.json}"
-    # Round-trip start states (tests/migration_roundtrip.py, SOULLEDGER_RT_START_CACHE): same place; SQLite only.
-    if [ -n "$DUR_DIR" ]; then export SOULLEDGER_RT_START_CACHE="${SOULLEDGER_RT_START_CACHE:-$DUR_DIR/soulledger-rt-start-cache}"; fi
+# backend_paths — PYTEST_PATHS (empty: the whole suite) and META_IGNORE; RUN_BACKEND=0 when nothing is selected.
+# BY APP (select-backend-tests.py, or the whole suite when it says so), plus the readers of what changed and
+# the suite-about-the-suite tests this run owes, named outright (§13.16).
+backend_paths() {
     PYTEST_PATHS=""
     META_IGNORE=""
     if [ -n "$META_SKIP" ]; then
@@ -1241,21 +846,11 @@ PROBE_PY
         echo "    (without $(echo "$META_SKIP" | grep -c .) of the 2 suite-about-the-suite tests: nothing they guard changed — $(echo "$META_SKIP" | sed 's|.*/||' | paste -sd' ' -))"
     fi
     if [ "$RUN_BACKEND" = 0 ]; then
-        # Readers are listed relative to backend/; drop the meta tests here too, and
-        # if nothing is left run nothing — an empty path list would mean "the whole suite".
+        # Readers are relative to backend/; an empty list here means run nothing, never "the whole suite".
         PYTEST_PATHS="$BACKEND_READERS"
         [ -n "$META_SKIP" ] && PYTEST_PATHS=$(echo "$PYTEST_PATHS" | grep -vxF "$(echo "$META_SKIP" | sed 's|^backend/||')" || true)
         echo "    (only the $(echo "$PYTEST_PATHS" | grep -c . || true) test files that read what changed — backend/tests/reads-outside-backend.txt)"
     fi
-    # BY APP, NOT THE WHOLE SUITE (2026-10-27, user decision): a backend change runs the test files
-    # that belong to, name, or call the URLs of the apps it touched — scripts/select-backend-tests.py,
-    # which also says when a change cannot be traced (settings, a conftest, dependencies) and the
-    # whole suite runs. --full / GATES_FULL=1 always run everything. The files that read other areas
-    # (reads-outside-backend.txt) are added as on a backend-less push: the lines naming a top-level
-    # entry this push changed. A push that changed only backend/ matches none of them by that rule, so
-    # the selection itself adds the frontend / packages / mobile lines — the contracts between the
-    # backend and the other side — for any non-test change under backend/apps/ (2026-11-13,
-    # `contract_readers` in select-backend-tests.py). The two sets are unioned below.
     if [ "$RUN_BACKEND" = 1 ] && [ "$FULL_RUN" = 0 ] && [ ! -f "$HERE/select-backend-tests.py" ]; then
         echo "    (whole suite: no select-backend-tests.py next to this script)"
     elif [ "$RUN_BACKEND" = 1 ] && [ "$FULL_RUN" = 0 ]; then
@@ -1265,10 +860,6 @@ PROBE_PY
             FULL*) echo "    (whole suite: ${SELECTED#FULL	})" ;;
             *)
                 READERS=$(readers_for "$READERS_LIST" 2>/dev/null)
-                # The suite-about-the-suite tests this run owes (RUN_META / RUN_SCOPE) are named outright. The
-                # selection picks by app and the readers by top-level entry; neither knows those rules, so a
-                # rule that said "run it" only stopped ignoring a test nothing had selected: a changed
-                # apps/*/tests.py or a new test file ran without test_collection_scope.py (2026-11-13).
                 META_RUN=$(echo "$META_TESTS" | grep -vxF "${META_SKIP:-(none skipped)}" | sed 's|^backend/||' || true)
                 PYTEST_PATHS=$(printf '%s\n%s\n%s\n' "$SELECTED" "$READERS" "$META_RUN" | grep -v '^$' | sort -u)
                 [ -n "$META_SKIP" ] && PYTEST_PATHS=$(echo "$PYTEST_PATHS" | grep -vxF "$(echo "$META_SKIP" | sed 's|^backend/||')" || true)
@@ -1283,7 +874,56 @@ PROBE_PY
                 ;;
         esac
     fi
-    # Nothing selected: no pytest, and the checks after this one still run (it used to be the last step).
+}
+
+# RUN_BACKEND: the selected suite; BACKEND_READERS only: the readers. pytest: --no-cov, always the test key,
+# -n $PYTEST_WORKERS --dist worksteal with xdist, a per-test limit that ends its worker (§13.17).
+run_backend_tests() {
+if [ "$RUN_BACKEND" = 1 ] || [ -n "$BACKEND_READERS" ]; then
+    cd "$ROOT/backend" || fail "backend/ missing"
+
+    echo "  → pytest"
+    # PYTEST_PREPUSH_ARGS: one machine's exclusions, shown rather than hidden in the hook.
+    [ -n "${PYTEST_PREPUSH_ARGS:-}" ] && echo "    (with ${PYTEST_PREPUSH_ARGS})"
+    backend_services
+    SKIP_MIGRATION=""
+    if [ "$RUN_MIGRATION" = 1 ]; then
+        echo "    (with the migration round trips: the push touches migrations or their tests)"
+    else
+        SKIP_MIGRATION=1
+        echo "    (-m 'not migration': nothing the 26 round-trip tests exercise changed)"
+    fi
+    XDIST=""
+    if [ "$PYTEST_WORKERS" != "0" ] && "$PY" -c "import xdist" 2>/dev/null; then
+        XDIST="-n $PYTEST_WORKERS --dist worksteal"  # no --ff
+        echo "    (pytest-xdist: $XDIST)"
+    fi
+    # A full run migrates for real and checks the cached SQLite template against it (config/sqlite_template.py).
+    if [ "$FULL_RUN" = 1 ]; then
+        export SOULLEDGER_SQLITE_TEMPLATE=0
+        echo "    (SQLite: real migrate + template check, SOULLEDGER_SQLITE_TEMPLATE=0)"
+    fi
+    # The remote run keeps its PostgreSQL template between runs (config/testdb.py); say which it uses.
+    if [ "${GATES_IN_REMOTE:-0}" = 1 ]; then
+        [ "$RUN_MIGRATION" = 1 ] && export SOULLEDGER_SQLITE_TEMPLATE=0
+        if [ "${SOULLEDGER_SQLITE_TEMPLATE:-}" = 0 ]; then
+            echo "    (PostgreSQL: real migrate, checked against the kept template of the same input hash)"
+        else
+            echo "    (PostgreSQL: the kept template of this input hash, if there is one — config/testdb.py)"
+        fi
+    fi
+    PYTEST_LOG=$(mktemp "${TMPDIR:-/tmp}/prepush-pytest.XXXXXX")
+    # PER-TEST DURATIONS BETWEEN RUNS (config/gate_progress.py, config/worksteal.py): one file per database kind,
+    # under the synced tree's node_modules/.cache remotely, the git common dir here. GATES_TEST_DURATIONS overrides.
+    if [ "${GATES_IN_REMOTE:-0}" = 1 ]; then DUR_DIR="$ROOT/node_modules/.cache"
+    else DUR_DIR="$(git -C "$ROOT" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)"; fi
+    DUR_KIND=sqlite; { [ "$REAL_PG" = 1 ] || [ "${GATES_IN_REMOTE:-0}" = 1 ]; } && DUR_KIND=pg
+    mkdir -p "${DUR_DIR:-.}" 2>/dev/null
+    export SOULLEDGER_TEST_DURATIONS="${GATES_TEST_DURATIONS:-${DUR_DIR:-.}/soulledger-test-durations-$DUR_KIND.json}"
+    # Round-trip start states (tests/migration_roundtrip.py): same place.
+    if [ -n "$DUR_DIR" ]; then export SOULLEDGER_RT_START_CACHE="${SOULLEDGER_RT_START_CACHE:-$DUR_DIR/soulledger-rt-start-cache}"; fi
+    backend_paths
+    # Nothing selected: no pytest, and the checks after this one still run.
     PYTEST_SKIP=0
     if [ "$RUN_BACKEND" = 0 ] && [ -z "$PYTEST_PATHS" ]; then
         echo "    nothing to run"
@@ -1291,25 +931,13 @@ PROBE_PY
         PYTEST_SKIP=1
     fi
     if [ "$PYTEST_SKIP" = 0 ]; then
-    # A HUNG TEST COSTS ONE WORKER, NOT THE PUSH (2026-10-27). Without this a test that blocks
-    # (2026-10-19: a worker idle in transaction, another stuck on a thread lock, CPU 0, no output)
-    # held the gate lock for hours and every other session waited behind it. A test past the limit
-    # dumps every thread's stack into the log and its worker exits, so the run ends red and names
-    # it. The slowest test measured is a 67 s migration round trip; 300 s leaves room for load.
     TEST_TIMEOUT="${PYTEST_TEST_TIMEOUT:-300}"
-    # Real PostgreSQL: a fresh per-run test database (a stale test_soulledger caused ~1800 errors once),
-    # and a 600 s limit — the network round trips make the slow tests slower (CLAUDE.md, the real-PG command).
+    # PostgreSQL: a fresh per-run test database, and 600 s for the network round trips.
     REAL_PG_ARGS=""
     if [ "$REAL_PG" = 1 ] || [ "${GATES_IN_REMOTE:-0}" = 1 ]; then REAL_PG_ARGS="--create-db"; TEST_TIMEOUT="${PYTEST_TEST_TIMEOUT:-600}"; fi
-    # SHARDED GROUP BESIDE THE SUITE (2026-11-16, user decision). Sharding stage 2: the four civilization shards
-    # exist only under settings_sharded (a `sharded` test skips anywhere else), so the suite skips the group,
-    # and `--real-pg --full` runs it on the same PostgreSQL and Redis (C21, 2026-10-31: then the multi-database
-    # guard, which this group replaced): tests/test_control_boundary.py, tests/test_shard_sync.py ...
-    # It ran serially before the suite and took 35+ minutes on PostgreSQL (2026-11-16). Now it runs at the same
-    # time, under xdist: GATES_SHARDED_WORKERS of the PYTEST_WORKERS (default a sixth, rounded up: 2 of 11-12 — 2026-11-16, the group finished at ~20 min beside a ~59 min suite) and the suite
-    # the rest, so the two together stay within the CPUs PYTEST_WORKERS was sized for. Each of its workers
-    # clones default and the four shards from the controller's templates (root conftest.py; on the remote box
-    # the kept template of the input hash). Its own log; both exit codes decide (pytest_finish).
+    # SHARDED GROUP BESIDE THE SUITE (`--real-pg --full`): the four civilization shards exist only under
+    # settings_sharded, so the suite skips the group and it runs at the same time, GATES_SHARDED_WORKERS of the
+    # PYTEST_WORKERS (default a sixth, rounded up) and the suite the rest, its own log (§13.18).
     SHARDED_PID=""
     if [ "$REAL_PG" = 1 ] && [ "$FULL_RUN" = 1 ]; then
         SHARDED_XDIST=""
@@ -1340,33 +968,12 @@ fi
 
 # The JS test runners, in order. A function for the same reason as run_backend_tests.
 run_js_tests() {
-# Core first: it is the frontend's dependency, it is fast, and a boundary
-# failure should be the thing you read rather than the tsc error it causes 400
-# lines later.
+# Core first: the frontend's dependency, fast, and its boundary failure is the one to read.
 if [ "$RUN_CORE" = 1 ]; then
     need npm
     cd "$ROOT" || exit 1
-    # `typecheck` alone does NOT catch the widest hole in this boundary.
-    # `types: []` only disables *automatic* @types inclusion; it does not stop
-    # ambient globals arriving through an import. hooks/useStatutes.ts pulls in
-    # @tanstack/react-query -> @types/react -> @types/react/global.d.ts, which
-    # declares Document, HTMLElement, MouseEvent and ~150 more as **empty
-    # interfaces**. Measured: `export const el: HTMLElement = {}` compiles
-    # clean in this package, because `{}` satisfies an empty interface. So a
-    # DOM-shaped signature passes tsc while being unimplementable on RN.
-    # domBoundary.test.ts builds a program from this very tsconfig (not a
-    # hand-copy, which would drift) and asserts those names stay unresolvable.
-    # Without this line it would be a guard nobody runs — which is the exact
-    # defect the `packages/` gate above was added to fix.
-    # Plain `test` — no coverage floor here anymore. `vitest.config.ts` used
-    # to carry one, but its denominator was core's whole source and its
-    # numerator only the ~7 files core has its own vitest tests for (9%): it
-    # measured "how much of core has its own tests", not "how much of core is
-    # tested" — most of core's hooks/API modules are exercised by the
-    # frontend's jest suites via the `@soulledger/core` mappings, which that
-    # gate could not see. As of 2026-09-14 `frontend/jest.config.js` has
-    # `rootDir` at the repo root and a path-scoped coverageThreshold for
-    # `packages/core/src`, and the frontend gate below runs that.
+    # vitest runs domBoundary.test.ts, the part of the boundary `typecheck` cannot catch; no coverage floor
+    # here: core's is the frontend jest's coverageThreshold (§13.19).
     echo "  → core vitest"
     npm run --workspace packages/core test --silent -- --maxWorkers="$VITEST_WORKERS" \
         || fail "@soulledger/core tests failed. If it is domBoundary.test.ts: a DOM or Node global reached the platform-independent package. That is a host capability and belongs behind a PlatformAdapter port — do not widen \`lib\` to make it compile."
@@ -1376,20 +983,14 @@ fi
 if [ "$RUN_FRONTEND" = 1 ]; then
     need npx
     cd "$ROOT/frontend" || fail "frontend/ missing"
-    # The last 4 lines say "1 failed" and name nothing. 2026-09-25 a push was
-    # refused twice for one test that never failed outside the hook, and there
-    # was no way to tell which. On failure, print the failing files and tests
-    # and keep the whole log.
+    # On failure, name the failing files and tests and keep the whole log (§13.20).
     echo "  → jest"
     ALWAYS_LIST="$ROOT/frontend/jest.always-run.txt"
     [ -z "$FULL_F" ] && [ ! -f "$ALWAYS_LIST" ] && full "no frontend/jest.always-run.txt in this checkout"
     JEST_PATHS=""
     if [ -z "$FULL_F" ]; then
-        # `--roots` adds packages/core: jest.config.js roots only `frontend/`, so
-        # a changed core file is outside jest's graph and --findRelatedTests
-        # returns nothing for it — no error, just an empty selection. Measured
-        # 2026-09-30: packages/core/src/hooks/useSouls.ts → 0 related tests
-        # without it, 20 with; the full test list is 196 either way.
+        # `--roots` adds packages/core, outside jest.config.js's roots: without it a changed core file
+        # silently selects nothing (§13.20).
         SRC=$(echo "$CHANGED_JS" | grep -E '^(frontend|packages/core)/' | while IFS= read -r f; do [ -f "$ROOT/$f" ] && echo "$ROOT/$f"; done)
         RELATED=""
         if [ -n "$SRC" ]; then
@@ -1411,10 +1012,7 @@ if [ "$RUN_FRONTEND" = 1 ]; then
     fi
     JEST_LOG=$(mktemp "${TMPDIR:-/tmp}/prepush-jest.XXXXXX")
     T_JEST=$(date +%s)
-    # COVERAGE ON --full ONLY (A3, 2026-10-31). jest.config.js's coverageThreshold (global, and
-    # packages/core/src) is evaluated only under --coverage, and until now only CI passed it. A selective
-    # run cannot judge it: each threshold is an aggregate over every file under its key, and the related
-    # tests leave most of those files unexecuted — so a core change gets no core-scoped coverage check here.
+    # COVERAGE ON --full ONLY: each coverageThreshold is an aggregate a selective run cannot judge.
     JEST_COV=--coverage=false
     [ "$FULL_RUN" = 1 ] && { JEST_COV=--coverage; echo "    with coverage: --full checks jest.config.js's coverageThreshold"; }
     # shellcheck disable=SC2086
@@ -1431,8 +1029,7 @@ if [ "$RUN_FRONTEND" = 1 ]; then
     cd "$ROOT" || exit 1
 fi
 
-# The frontend is not running, so its file readers do (see TESTS THAT READ
-# ANOTHER AREA'S FILES above).
+# The frontend is not running, so its file readers do.
 if [ "$RUN_JEST_READERS" = 1 ]; then
     need npx
     cd "$ROOT/frontend" || fail "frontend/ missing"
@@ -1478,8 +1075,7 @@ app_jest() {
     else
         echo "    FULL, because:"; printf '%s' "$APP_FULL_F" | sed 's/^/      /'
     fi
-    # Kept to a file and named on failure, as the web jest above: `| tail -4` printed only the
-    # totals, so a red run (2026-10-01, load 87, green on retry) left no trace of which test.
+    # Kept to a file and named on failure, as the web jest above (§13.20).
     log=$(mktemp "${TMPDIR:-/tmp}/prepush-$dir-jest.XXXXXX")
     # --full runs the app's `test:coverage` when it has one (its thresholds), as CI's job does; else `test`.
     local script=test
@@ -1514,7 +1110,6 @@ if [ -n "$MOBILE_READERS" ]; then
     need npm
     cd "$ROOT" || exit 1
     echo "  → mobile jest: the $(echo "$MOBILE_READERS" | wc -l | tr -d ' ') tests that read files"
-    # To a file, and the failing tests named, as app_jest does: `| tail -4` showed the totals only.
     MOBILE_LOG=$(mktemp "${TMPDIR:-/tmp}/prepush-mobile-readers.XXXXXX")
     # shellcheck disable=SC2046
     npm run --workspace mobile test --silent -- --silent --runTestsByPath $(echo "$MOBILE_READERS" | sed "s|^|$ROOT/|") >"$MOBILE_LOG" 2>&1
@@ -1529,17 +1124,8 @@ if [ -n "$MOBILE_READERS" ]; then
 fi
 }  # run_js_tests
 
-# ── TWO SIDES AT ONCE (the remote run only, 2026-10-30, user decision) ──────────────────────────────
-#
-# On the gate box the backend pytest and the JS runners (core vitest, web jest, the two app jests) ran one
-# after the other. There they now run side by side, each into its own log, 6 + 6 workers over the
-# container's 12 CPUs (the docker run in DELEGATED RUNS). On this Mac they stay serial — memory, not CPU, is
-# what runs out here (TWO WORKERS near the top): every static check, then the backend's tests, then the JS
-# side's. Either way each step runs in a subshell marked IN_SIDE, so a `fail` ends only its own side, and a
-# red side never stops the other (2026-11-15: here too, so that each side can be recorded on its own).
-# Each side begins with its own static checks (STATIC CHECKS FIRST, above), which fail late. At the end:
-# one line with both verdicts (`gates-sides:`, which a delegating machine reads to record the sides), the
-# ledgers, and — when either side is red — every red step of both, then the exit.
+# ── TWO SIDES AT ONCE (the remote run; serial here). Each step in a subshell marked IN_SIDE, so a `fail`
+# ends only its side. Then `gates-sides:` (read by a delegating machine), the ledgers, every red step.
 NOTES_BE=$(mktemp "${TMPDIR:-/tmp}/gates-notes-backend.XXXXXX"); NOTES_JS=$(mktemp "${TMPDIR:-/tmp}/gates-notes-js.XXXXXX")
 for side in backend js; do
     side_on "$side" || echo "  → $side side skipped (GATES_SIDES=$GATES_SIDES): nothing run, nothing recorded"
@@ -1574,9 +1160,7 @@ else
 fi
 echo "gates-sides: backend=$BE_RC js=$JS_RC"
 
-# Record each green side (A PUSH OF A TREE BOTH SIDES ALREADY PASSED, near the top). Only outside the hook,
-# and only when what was tested IS HEAD's tree: tracked files match HEAD, and no untracked file sits where a
-# gate could have read it — an untracked test or migration ran here but would not be in the pushed commit.
+# Record each green side: only outside the hook, and only when what was tested IS HEAD's tree (record_side).
 record_side backend "$BE_RC"
 record_side js "$JS_RC"
 if [ "$BE_RC" -ne 0 ] || [ "$JS_RC" -ne 0 ]; then
