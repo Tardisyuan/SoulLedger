@@ -182,7 +182,7 @@ function UserForm({ isOpen, onClose, user }: UserModalProps) {
     // 而不是修一条、再提交、再被告知下一条。
     const next: Record<string, string> = {};
     if (!formData.username.trim()) next.username = t("users.username_empty");
-    if (!formData.email.trim()) next.email = t("users.email_empty");
+    if (!formData.email?.trim()) next.email = t("users.email_empty");
     if (!isEditing && !formData.password) next.password = t("users.password_empty");
     if (orgRequired && formData.organization == null) next.organization = t("users.organization_required");
     setFieldErrors(next);
@@ -194,7 +194,6 @@ function UserForm({ isOpen, onClose, user }: UserModalProps) {
         role: formData.role,
         first_name: formData.first_name,
         last_name: formData.last_name,
-        tenant: formData.tenant,
         // `null` 清空所属机构;后端校验机构与被编辑的账号同租户(`UserUpdateSerializer.validate_organization`)。
         organization: formData.organization ?? null,
         position: formData.position ?? "",

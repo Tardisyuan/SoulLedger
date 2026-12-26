@@ -4,7 +4,7 @@ import { localName } from "@soulledger/core/domain/localName";
 import { useState } from "react";
 import Link from "next/link";
 import { organizationNotEmptyOf, type Organization, type OrganizationNotEmpty } from "@soulledger/core/api";
-import { CIVILIZATION_OPTIONS } from "@soulledger/core/config/civilizations";
+import { CIVILIZATION_OPTIONS, isCivilizationOption, type CivilizationOption } from "@soulledger/core/config/civilizations";
 import { useDeleteOrganization, useSaveOrganization } from "@soulledger/core/hooks/useOrganizations";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { Button } from "@/src/components/ui/Button";
@@ -67,7 +67,7 @@ function OrganizationForm({
   const [name, setName] = useState(editing?.name ?? "");
   const [nameEn, setNameEn] = useState(editing?.name_en ?? "");
   const [code, setCode] = useState(editing?.code ?? "");
-  const [category, setCategory] = useState<string>(
+  const [category, setCategory] = useState<CivilizationOption>(
     (editing ? editing.category : mode.kind === "create" ? mode.parent?.category : undefined) ?? CIVILIZATION_OPTIONS[0],
   );
   const [parent, setParent] = useState<number | null>(editing ? editing.parent : mode.kind === "create" ? mode.parent?.id ?? null : null);
@@ -121,7 +121,7 @@ function OrganizationForm({
           label={t("souls.civilization")}
           value={effectiveCategory}
           disabled={Boolean(parentOrg)}
-          onChange={(e) => setCategory(e.target.value)}
+          onChange={(e) => isCivilizationOption(e.target.value) && setCategory(e.target.value)}
           options={CIVILIZATION_OPTIONS.map((c) => ({ value: c, label: t(`organization.civilizations.${c}`) }))}
         />
         <TextField label={t("menus.order")} type="number" value={sort} onChange={(e) => setSort(e.target.value)} />

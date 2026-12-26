@@ -84,6 +84,9 @@ function event(overrides: Partial<SoulEvent> = {}): SoulEvent {
     event_type: "STATE_CHANGED",
     payload: { old_state: "JUDGING", new_state: "DISPOSED" },
     actor: "system",
+    soul_name: "",
+    actor_display_name: "",
+    actor_role: "",
     create_time: "2020-01-01T00:00:00Z",
     ...overrides,
   };

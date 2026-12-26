@@ -448,7 +448,7 @@ describe("选站 / 加减站记录的句子", () => {
 describe("驳回时会转到的站不能跳过", () => {
   const JUMP_ROWS: PickRow[] = [
     { key: "1", label: "1 · 分区审判", hall: "岔路口草地", who: "Aeacus", required: false },
-    { key: "2", label: "2 · 合议", hall: "岔路口草地", who: "Minos", required: false, jumpSources: [{ key: "1", node_name: "分区审判" }] },
+    { key: "2", label: "2 · 合议", hall: "岔路口草地", who: "Minos", required: false, jumpSources: [{ key: "1", node_name: "分区审判", via: "on_fail" }] },
     { key: "3", label: "3 · 终审", hall: "十殿", who: "转轮王", required: true },
   ];
   const reason = (source: string) => tZh("workflow.pick.jump_target_reason", { source });
@@ -494,8 +494,8 @@ describe("驳回时会转到的站不能跳过", () => {
     node(1, { status: "APPROVED", verdict: "PASSED" }),
     node(3, { court_code: "Heaven" }),
     node(4, { status: "SKIPPED", skip_kind: "AT_PICK" }),
-    node(5, { status: "SKIPPED", skip_kind: "AT_PICK", jump_target_of: [{ key: "n4", node_name: "站4" }] }),
-    node(6, { jump_target_of: [{ key: "n3", node_name: "站3" }, { key: "n1", node_name: "站1" }] }),
+    node(5, { status: "SKIPPED", skip_kind: "AT_PICK", jump_target_of: [{ key: "n4", node_name: "站4", via: "on_fail" }] }),
+    node(6, { jump_target_of: [{ key: "n3", node_name: "站3", via: "on_fail" }, { key: "n1", node_name: "站1", via: "on_fail" }] }),
     node(7, { node_type: "FINAL", is_required: true, court_code: "第十殿" }),
   ];
 

@@ -506,7 +506,7 @@ function UsersRoute() {
       {canManage && held.length > 0 && (
         <ul aria-label={t("users.batch.held_region")} className="mt-2 divide-y divide-[oklch(var(--color-block))] border border-[oklch(var(--color-block))]">
           {held.map((h) => {
-            const n = previewTotal({ ...h.open_work, problems: [] });
+            const n = previewTotal(h.open_work);
             const row = users.find((u) => String(u.id) === String(h.id));
             return (
               <li key={h.id} className="flex items-center gap-3 px-4 py-2 text-sm">

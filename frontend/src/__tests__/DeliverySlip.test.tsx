@@ -33,7 +33,7 @@ const HALLS: Record<string, string> = { "zh-Hans": "酆都 · 第二殿", en: "S
 const SLIP = {
   soul_name: "塞内布",
   soul_code: "QU33Q9FW5F",
-  home_tenant: { code: "CN_DIYU", display_name: "Chinese Afterlife", hall_names: HALLS, seal_glyphs: [] as string[] },
+  home_tenant: { code: "CN_DIYU", display_name: "Chinese Afterlife", hall_names: HALLS, seal_glyphs: [] as string[], visit: {} },
   expires_at: "2026-10-14T13:40:00Z",
   officer_name: "书吏阿尼",
   printed_at: "2026-10-11T13:52:00Z",

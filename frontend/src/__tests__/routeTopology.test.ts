@@ -9,16 +9,31 @@ import type { Realm, SoulPathEntry } from "@soulledger/core/api";
 import { buildTopology, segmentWalked, stationStates } from "@/src/lib/routeTopology";
 
 let n = 0;
-function realm(civilization: string, code: string, extra: Partial<Realm> = {}): Realm {
+function realm(civilization: Realm["civilization"], code: string, extra: Partial<Realm> = {}): Realm {
   n += 1;
   return {
     id: code,
     realm_code: code,
-    name: code,
+    name_en: "",
     civilization,
     realm_type: "NEUTRAL",
     tier: n,
+    parent_realm: null,
     is_eternal: false,
+    order: null,
+    kind: null,
+    capacity: null,
+    level: null,
+    sublevel: null,
+    region: null,
+    hour: null,
+    gate: null,
+    is_judgment_hall: null,
+    fork: null,
+    memory_reset_mechanism: "",
+    cycle_limit: null,
+    is_judgment_required: true,
+    is_retired: false,
     ...extra,
   };
 }
@@ -193,7 +208,9 @@ describe("「示意」— shape fields missing fall back to the line and say so"
   });
 
   it("falls back for a civilization with no shape at all", () => {
-    expect(buildTopology("MARTIAN", [realm("MARTIAN", "M1")]).schematic).toBe(true);
+    // A realm row cannot carry an unknown civilization (`civilization` is CivilizationEnum on the wire), so the
+    // unknown one is the soul's: every row there is belongs to another civilization.
+    expect(buildTopology("MARTIAN", ALL).schematic).toBe(true);
   });
 
   it("keeps a stop whose realm row is gone, labelled by the entry", () => {

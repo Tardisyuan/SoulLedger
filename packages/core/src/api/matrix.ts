@@ -27,13 +27,11 @@
  * and for the module's refusals alike), and the app asks the backend why.
  */
 import axios, { type AxiosError, type GenericAbortSignal } from "axios";
+import type { components } from "./generated/schema";
 
-/** What `GET /me/chat/session/` hands out: a short-lived login token for this soul's Matrix user. */
-export interface MatrixSessionGrant {
-  homeserver: string;
-  login_type: string;
-  token: string;
-}
+/** The part of `GET /me/chat/session/` (ChatSession) a login needs: a short-lived login token for this soul's
+ *  Matrix user. Everything else in this file speaks to Synapse, which the schema does not describe. */
+export type MatrixSessionGrant = Pick<components["schemas"]["ChatSession"], "homeserver" | "login_type" | "token">;
 
 export interface MatrixCredentials {
   baseUrl: string;

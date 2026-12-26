@@ -1,99 +1,35 @@
 import axios from "axios";
 import { api } from "./client";
+import type { components } from "./generated/schema";
+
+type Schemas = components["schemas"];
 
 /**
- * UserManagementSerializer (backend/apps/authentication/serializers.py:154) —
- * the read shape for every /users/ route.
- *
- * `tenant` and `organization` are both SerializerMethodFields returning an
- * object or null, not FK ids. `organization` was declared here as `number`.
- *
- * first_name/last_name are now in the serializer's field list (fixed
- * alongside UserCreateSerializer/UserUpdateSerializer — all three admin-
- * management serializers were missing them; the self-profile serializer in
- * the same file always had them). display_name/permissions/tenant_id are
- * still NOT in the field list and never arrive; kept optional for that
- * reason only.
+ * UserManagementSerializer (backend/apps/authentication/serializers.py) — the read shape of list / retrieve and of
+ * the actions that answer with the row (activate, deactivate, assign_roles, migrate-civilization, invite).
+ * `Required`: the schema has no request/response split (no COMPONENT_SPLIT_REQUEST), so a writable field with a
+ * default reads as optional, yet a ModelSerializer sends every field it lists. `extra_roles` is a JSONField, which
+ * the schema can only call `unknown`; the model stores role names only.
  */
-export interface User {
-  id: number;
-  username: string;
-  email: string;
-  role: string;
-  /** 兼任角色(角色名)。权限 = `role` 与这里每个角色的并集;列表 / 详情都带。 */
-  extra_roles?: string[];
-  /** `civilization`: the hall's (`Tenant.civilization`), on the list and detail rows. */
-  tenant?: { id?: number; code: string; display_name: string; display_name_en?: string; civilization?: string } | null;
-  /** A hall-less ADMIN's civilization (§7.5); null for everyone else. */
-  civilization?: string | null;
-  tenant_id?: number;
-  display_name?: string;
-  permissions?: string[];
-  first_name?: string;
-  last_name?: string;
-  is_active?: boolean;
-  organization?: { id: number; code: string; name: string } | null;
-  position?: string;
-  avatar?: string;
-  create_time?: string;
-  /** The assistant admin's eval officer (apps/soul_assist/eval_identities.py). List / retrieve only: the create and
-   *  update serializers do not carry it, so it is absent on their responses. */
-  is_eval_identity?: boolean;
-  /** 两步验证列(A12):three states = enabled / required. List and retrieve only. */
-  mfa?: UserMfaRef;
-  /** 邀请了、还没设密码(`officer_invite.is_pending`)。 */
-  invite_pending?: boolean;
-}
+export type User = Required<Omit<Schemas["UserManagement"], "extra_roles">> & { readonly extra_roles: string[] };
+export type UserMfaRef = Schemas["UserMfaRef"];
+/** 201 of POST /users/ (UserCreateSerializer): `tenant` / `organization` are ids here, not the read refs. */
+export type CreatedUser = Required<Omit<Schemas["UserCreate"], "password">>;
+/** 200 of PATCH /users/{id}/ (UserUpdateSerializer): the writable fields only, no `id`. */
+export type UpdatedUser = Required<Schemas["UserUpdate"]>;
 
-export interface UserMfaRef {
-  enabled: boolean;
-  required: boolean;
-  confirmed_at: string | null;
-  last_used_at: string | null;
-}
-
-export interface CreateUserInput {
-  username: string;
-  email: string;
-  password: string;
-  first_name?: string;
-  last_name?: string;
-  role?: string;
-  tenant?: number;
-  tenant_id?: number;
-  display_name?: string;
-  organization?: number;
-  position?: string;
-}
-
-export interface UpdateUserInput {
-  email?: string;
-  first_name?: string;
-  last_name?: string;
-  role?: string;
-  is_active?: boolean;
-  tenant?: number;
-  tenant_id?: number;
-  /** `null` clears it. Must be in the edited user's own tenant (400 otherwise). */
-  organization?: number | null;
-  position?: string;
-}
+export type CreateUserInput = Omit<Schemas["UserCreate"], "id">;
+/** `organization: null` clears it. Must be in the edited user's own tenant (400 otherwise). */
+export type UpdateUserInput = Schemas["PatchedUserUpdate"];
 
 /** POST /users/{id}/assign_roles/ —— 至少给一项。`extra_roles` 整表替换(`[]` 清空);不含 ADMIN / SOUL。 */
-export interface AssignRolesInput {
-  role?: string;
-  extra_roles?: string[];
-}
+export type AssignRolesInput = Omit<Schemas["AssignRoles"], keyof Schemas["SecondFactorProof"]>;
 
 /** 200 body of POST /users/batch_activate/ and /batch_deactivate/. 管理员账号与自己不在批量范围内。 */
-export interface UserBatchUpdateResult {
-  updated: number;
-}
+export type UserBatchUpdateResult = Schemas["UserBatchUpdateResult"];
 
 /** 200 body of POST /users/batch_deactivate/ (2026-10-27): 手上没事的人停用(`updated`);还有在途的事的官员不停,列在 `held`。 */
-export interface UserBatchDeactivateResult extends UserBatchUpdateResult {
-  held: { id: string; username: string; open_work: Omit<HandoverPreview, "problems"> }[];
-}
+export type UserBatchDeactivateResult = Schemas["UserBatchDeactivateResult"];
 
 export interface UserFilters {
   page?: number;
@@ -112,15 +48,13 @@ export interface PaginatedResponse<T> {
   results: T[];
 }
 
-/** 200 body of POST /users/import_csv/. */
-export interface UserImportResult {
-  created: number;
-  /** Of `created`, the rows that got an invite email instead of an initial password. */
-  invited: number;
-  errors: string[];
-}
+/** 200 body of POST /users/import_csv/. UserImportResultSerializer describes this and the preview at once, every
+ *  field optional; without `dry_run` the view sends these three. `invited`: of `created`, the rows that got an
+ *  invite email instead of an initial password. */
+export type UserImportResult = Required<Pick<Schemas["UserImportResult"], "created" | "invited" | "errors">>;
 
-/** One row of the import preview (`dry_run=1`); `errors[].code` are `users.import.row_codes.*`. Never carries the password. */
+/** One row of the import preview (`dry_run=1`); `errors[].code` are `users.import.row_codes.*`. Never carries the password.
+ *  The schema has `rows` as free dicts (`ListField(DictField())`), so the row stays written out here. */
 export interface UserImportRow {
   row: number;
   status: "ok" | "error";
@@ -131,12 +65,9 @@ export interface UserImportRow {
 }
 
 /** 200 body of POST /users/import_csv/ with `dry_run=1`: nothing written. */
-export interface UserImportPreview {
-  total: number;
-  ok_count: number;
-  error_count: number;
+export type UserImportPreview = Required<Pick<Schemas["UserImportResult"], "total" | "ok_count" | "error_count">> & {
   rows: UserImportRow[];
-}
+};
 
 /** 400 body: the file as a whole is unusable (`bad_encoding` / `empty_file` / `missing_columns` /
  * `file_too_large` / `too_many_rows`, the last two with `max_bytes` / `max_rows`). */
@@ -154,13 +85,7 @@ export function userImportFileErrorOf(error: unknown): UserImportFileError | nul
 }
 
 /** POST /users/invite/ body. `tenant` = hall code, only for the global admin; blank username falls back to the email's local part. */
-export interface OfficerInviteInput {
-  email: string;
-  role: string;
-  username?: string;
-  display_name?: string;
-  tenant?: string;
-}
+export type OfficerInviteInput = Schemas["OfficerInvite"];
 
 /** 400 problem `{code, detail, field?}` of the invite and handover routes; branch on `code`, place on `field`. */
 export interface OfficerRefusal {
@@ -175,28 +100,12 @@ export function officerRefusalOf(error: unknown): OfficerRefusal | null {
   return data && typeof data.code === "string" && data.code !== "invalid" ? (data as OfficerRefusal) : null;
 }
 
-/** 200 of POST /judgment/handover/preview/. `appeals` excludes `appeals_returned_to_pool`; `city_gods` are names. */
-export interface HandoverPreview {
-  judgments: number;
-  appeals: number;
-  appeals_returned_to_pool: number;
-  city_gods: string[];
-  letters: number;
-  /** 操作人不持 soul_inbox.reply:这些书信不移交,留在交出人名下(不计入 `letters`)。 */
-  letters_kept?: number;
-  problems: ("target_cannot_judge" | "target_cannot_reply" | "target_out_of_scope")[];
-}
+/** 200 of POST /judgment/handover/preview/. `appeals` excludes `appeals_returned_to_pool`; `city_gods` are names;
+ *  `letters_kept`: 操作人不持 soul_inbox.reply 时不移交、留在交出人名下的书信(不计入 `letters`)。 */
+export type HandoverPreview = Schemas["HandoverPreview"];
 
 /** 200 of POST /judgment/handover/: what actually moved. */
-export interface HandoverResult {
-  judgments: number;
-  appeals: number;
-  appeals_returned_to_pool: number;
-  city_gods: number;
-  letters: number;
-  /** 操作人不持 soul_inbox.reply:这些书信没有移交,留在交出人名下。 */
-  letters_kept?: number;
-}
+export type HandoverResult = Schemas["HandoverResult"];
 
 /** 409 `handover_blocked` carries the same `problems` as the preview. */
 export function handoverProblemsOf(error: unknown): HandoverPreview["problems"] | null {
@@ -206,18 +115,14 @@ export function handoverProblemsOf(error: unknown): HandoverPreview["problems"] 
 }
 
 /** 409 `officer_has_open_work` of deactivate: the handover-preview counts, keyed by user id. */
-export function openWorkOf(error: unknown): Record<string, Omit<HandoverPreview, "problems">> | null {
+export function openWorkOf(error: unknown): Schemas["OfficerHasOpenWork"]["open_work"] | null {
   if (!axios.isAxiosError(error) || error.response?.status !== 409) return null;
-  const data = error.response.data as { code?: string; open_work?: Record<string, Omit<HandoverPreview, "problems">> } | undefined;
+  const data = error.response.data as Partial<Schemas["OfficerHasOpenWork"]> | undefined;
   return data?.code === "officer_has_open_work" && data.open_work ? data.open_work : null;
 }
 
 /** A row of GET /judgment/handover/officers/: an active officer of one hall, three facts only. */
-export interface HandoverOfficer {
-  id: number;
-  display_name: string;
-  role_display: string;
-}
+export type HandoverOfficer = Schemas["HandoverOfficer"];
 
 export const handoverApi = {
   /** `judgment.assign`. Hall officers see their own hall; a global ADMIN names it with `tenant`. */
@@ -234,42 +139,26 @@ export const handoverApi = {
  * a current 6-digit code (`totp`) or one unused recovery code (`recovery`, spent). Without it the server answers
  * 403 `second_factor_required`; a wrong code is 400 (with `remaining_attempts`), five wrong lock it (429).
  */
-export interface SecondFactorProof {
-  mfa_method: "totp" | "recovery";
-  mfa_code: string;
-}
+export type SecondFactorProof = Required<Schemas["SecondFactorProof"]>;
 
 /** 200 body of `reset_password`: a one-time link (24 h) to set a new password, for the administrator to hand over. */
-export interface PasswordResetLink {
-  link: string;
-  expires_in: number;
-}
+export type PasswordResetLink = Schemas["PasswordResetResult"];
 
 /** The four rows of the migrate dialog's blocked state (`GET /users/{id}/migrate-civilization/open-work/` and the
  *  `open_work` of its 409 `account_has_open_work`). Zero rows are not shown. `kinds`: the count per kind behind them. */
-export interface MigrateOpenWork {
-  claimed: number;
-  approvals: number;
-  dispatch: number;
-  cross: number;
-  kinds?: Record<string, number>;
-}
+export type MigrateOpenWork = Schemas["MigrateOpenWork"];
 
 /** POST /users/{id}/migrate-civilization/ body (SYSTEM_ADMIN). `tenant` = hall code; omitted for a civilization ADMIN. */
-export interface MigrateCivilizationInput {
-  civilization: string;
-  tenant?: string;
-  reason: string;
-}
+export type MigrateCivilizationInput = Omit<Schemas["MigrateCivilization"], keyof Schemas["SecondFactorProof"]>;
 
 export const usersApi = {
   /** `user.manage`. 201 = new, 200 = re-sent to a still-pending address. 400 `{code, field}`. */
   invite: (data: OfficerInviteInput) => api.post<User>("/users/invite/", data),
   list: (params?: Record<string, string | number | undefined>) => api.get<PaginatedResponse<User>>("/users/", { params }),
   get: (id: string) => api.get<User>(`/users/${id}/`),
-  create: (data: CreateUserInput) => api.post<User>("/users/", data),
+  create: (data: CreateUserInput) => api.post<CreatedUser>("/users/", data),
   update: (id: string, data: UpdateUserInput, proof?: SecondFactorProof) =>
-    api.patch<User>(`/users/${id}/`, { ...data, ...proof }),
+    api.patch<UpdatedUser>(`/users/${id}/`, { ...data, ...proof }),
   /** Soft delete; same closing as deactivate (signed out everywhere). 400 `cannot_delete_self`, 409 `officer_has_open_work`. */
   delete: (id: string, proof?: SecondFactorProof) => api.delete<void>(`/users/${id}/`, proof ? { data: proof } : undefined),
   activate: (id: string) => api.post<User>(`/users/${id}/activate/`),
@@ -290,7 +179,7 @@ export const usersApi = {
   /** ADMIN. Clears the authenticator, recovery codes and 「不再询问」 devices, revokes every refresh token;
    *  the reason is required and audited. 409 `not_enabled` on a row that has it off. */
   resetMfa: (id: string | number, reason: string, proof?: SecondFactorProof) =>
-    api.post<{ detail: string }>(`/users/${id}/reset-mfa/`, { reason, ...proof }),
+    api.post<Schemas["DetailResponse"]>(`/users/${id}/reset-mfa/`, { reason, ...proof }),
   /** SYSTEM_ADMIN. Open work that blocks moving this account to another civilization. */
   migrateOpenWork: (id: string | number) =>
     api.get<MigrateOpenWork>(`/users/${id}/migrate-civilization/open-work/`),

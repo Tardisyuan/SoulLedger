@@ -60,9 +60,20 @@ export function record(
     is_milestone: false,
     statute_clause: "",
     occurrence_count: null,
+    ...LEDGER_RECORD_BLANKS,
     ...over,
   };
 }
+
+/** The fields of a ledger record row that a fixture rarely cares about, as the backend sends them unrecorded. */
+export const LEDGER_RECORD_BLANKS = {
+  fungibility_class: "CONDUCT",
+  statute_snapshot: null,
+  life_stage: "",
+  evidence_source: "",
+  evidence_note: "",
+  sin_gravity: "",
+} as const satisfies Partial<LedgerRecord>;
 
 /** Raw 30 / 12, decayed 24 / 9 — the two pairs must differ or the inventory
  *  in the render half could not tell a raw sum from a decayed one. */

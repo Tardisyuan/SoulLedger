@@ -7,6 +7,7 @@ import AcceptInvitePage from "@/app/(auth)/accept-invite/page";
 import { OfficerHandoverDialog } from "@/src/components/users/OfficerHandoverDialog";
 import { authApi, handoverApi, usersApi, type User } from "@soulledger/core/api";
 import { renderWithProviders } from "./support/render";
+import { userRow } from "./support/mocks";
 
 jest.mock("@soulledger/core/api", () => ({
   authApi: { acceptOfficerInvite: jest.fn() },
@@ -43,7 +44,8 @@ const row = (id: number, name: string) => ({ id, display_name: name, role_displa
 const HALL = { data: [row(1, "alice"), row(2, "bob")] };
 const deactivate = usersApi.deactivate as jest.Mock;
 
-const officer = (id: number, username: string): User => ({ id, username, email: `${username}@x.test`, role: "JUDGE", is_active: true, tenant: { id: 1, code: "h", display_name: "H" } });
+const officer = (id: number, username: string): User =>
+  userRow({ id, username, email: `${username}@x.test`, role: "JUDGE", is_active: true, tenant: { id: 1, code: "h", display_name: "H", civilization: "CHINESE" } });
 
 beforeEach(() => {
   jest.clearAllMocks();

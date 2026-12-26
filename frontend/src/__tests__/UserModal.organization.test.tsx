@@ -11,6 +11,7 @@ import { screen, fireEvent, waitFor } from "@testing-library/react";
 import { UserModal } from "@/src/components/users/UserModal";
 import { usersApi, organizationsApi, tenantsApi, type User } from "@soulledger/core/api";
 import { renderWithProviders } from "./support/render";
+import { userRow } from "./support/mocks";
 
 jest.mock("@/src/contexts/I18nContext", () => require("./support/mocks").i18nMock({ locale: "zh-Hans", hydrated: true }));
 
@@ -28,16 +29,16 @@ const mockedOrgs = organizationsApi.all as jest.Mock;
 const mockedTenants = tenantsApi.list as jest.Mock;
 const mockedCreate = usersApi.create as jest.Mock;
 
-const user: User = {
+const user: User = userRow({
   id: 7,
   username: "cuijue",
   email: "c@x",
   role: "JUDGE",
   is_active: true,
-  tenant: { id: 1, code: "CN_DIYU", display_name: "中国地府" },
+  tenant: { id: 1, code: "CN_DIYU", display_name: "中国地府", civilization: "CHINESE" },
   organization: { id: 11, code: "D1", name: "第一殿" },
   position: "判官",
-};
+});
 
 function renderModal(u: User | null) {
   return renderWithProviders(<UserModal isOpen onClose={() => {}} user={u} />, { i18n: false });

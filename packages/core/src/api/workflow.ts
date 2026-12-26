@@ -1,120 +1,42 @@
 import { api } from "./client";
+import type { components } from "./generated/schema";
 import type { PaginatedResponse } from "./users";
 
-/**
- * ApprovalWorkflowListSerializer (backend/apps/workflow/serializers.py:127) —
- * the element type of GET /workflows/. It carries ten fields and no more:
- * `updated_at`, `soul_name`, `nodes` and `current_node*` are detail-only, and
- * `updated_at` in particular was declared required on the single combined
- * type this file used to have.
- */
-export interface ApprovalWorkflowListItem {
-  id: string;
-  /** 审批编号(`WF-0582`,全局一个序列,创建时发、永不改)。给人读的名字;`id` 仍是路由与 API 的身份。 */
-  number?: string;
-  workflow_name: string;
-  /** English copied from the template; blank = show `workflow_name`. */
-  workflow_name_en?: string;
-  /** Primary key. Not a name -- see `soul_name`. */
-  soul: string;
-  /** Added to the list serializer 2026-08-30. The list row printed `soul`
-   *  (a UUID) as though it were the soul's name; the dispatch list serializer
-   *  beside it had always sent this field. */
-  soul_name?: string;
-  case_type: string;
-  priority: number;
-  status: string;
-  is_appeal: boolean;
-  cross_civilization: boolean;
-  /** 当前节点已过它的超时时限(「已超时」徽标);服务端算,与 `?overdue=` 筛选同一口径。 */
-  is_overdue?: boolean;
-  created_at: string;
-  completed_at: string | null;
-}
+type Schemas = components["schemas"];
 
-/** ApprovalWorkflowSerializer (serializers.py:91) — GET /workflows/{id}/. */
-export interface ApprovalWorkflow extends ApprovalWorkflowListItem {
-  judgment: string | null;
-  judgment_verdict?: string | null;
-  /** 所属审判的案号;没挂审判是 null。 */
-  judgment_case_number?: string | null;
-  current_node?: string | null;
-  current_node_detail?: ApprovalNode | null;
-  original_workflow?: string | null;
-  coordinating_realm?: string | null;
-  notes?: string;
-  nodes?: ApprovalNode[];
-  updated_at: string;
-  tenant?: number;
-  /** Which published template version this workflow runs on; null for a built-in flow. */
-  template_version_number?: number | null;
-  /** How many times 驳回到 sent it back (capped at 3). */
-  return_count?: number;
-  /** "RETURN_LIMIT" when a FAIL would have exceeded the cap; "SOUL_DEVOURED" when the soul of an appeal flow was devoured by Ammit; "CROSS_CANCELLED" when cancelling the merged
-   *  cross-realm judgment ended it; "BRANCH_SKIPPED" when the branch the case selects led to a station picked away;
-   *  "CASE_REOPENED" when the appealed judgment's own flow was refused and the case opened again; "" otherwise. */
-  end_reason?: string;
-  /** 第四十三批: one row per realm (order 1 = this realm); empty for a workflow built before segments. */
-  segments?: WorkflowSegment[];
-  /** The segment the flow stands at the gate of, waiting for that realm to pick; null otherwise. */
-  awaiting_segment?: number | null;
-  /** 选站 / 加减站 records, oldest first (W-3a history tab). */
-  history?: WorkflowHistoryEntry[];
-  /** The requester may change stations now (加减站 entry, W-3b). */
-  can_adjust?: boolean;
-  /** The requester may decide the current node now: workflow.approve, the node designates them, and it is the current stop (rbac-web M-6). */
-  can_approve?: boolean;
-  /** The cross-realm judgment this workflow merged, if any. */
-  cross_judgment_id?: string | null;
-  /** The soul's appeal escalated to this APPEAL workflow (2026-10-27); null otherwise. */
-  judgment_appeal?: { id: string; case_number: string; round: number; status: string } | null;
-}
+/*
+ * `Required<…>` on a ModelSerializer's component: the schema has no request/response split, so a writable field
+ * with a default reads as optional, yet the serializer sends every field it lists.
+ */
+
+/**
+ * ApprovalWorkflowListSerializer — the element type of GET /workflows/. `number` = 审批编号(`WF-0582`);
+ * `soul` is the pk, `soul_name` the name; `is_overdue` is the same rule as the `?overdue=` filter.
+ */
+export type ApprovalWorkflowListItem = Required<Schemas["ApprovalWorkflowList"]>;
+
+/**
+ * ApprovalWorkflowSerializer — GET /workflows/{id}/ and every action that answers with the flow.
+ * `end_reason`: RETURN_LIMIT / SOUL_DEVOURED / CROSS_CANCELLED / BRANCH_SKIPPED / CASE_REOPENED, "" otherwise.
+ * `current_node_detail` is null when there is no current node: the nested serializer is not declared
+ * `allow_null`, so the schema says it never is.
+ */
+export type ApprovalWorkflow = Omit<Required<Schemas["ApprovalWorkflow"]>, "current_node_detail" | "nodes" | "segments"> & {
+  readonly current_node_detail: ApprovalNode | null;
+  readonly nodes: ApprovalNode[];
+  readonly segments: WorkflowSegment[];
+};
 
 /** `WorkflowSegment.state` as shown: AWAITING_PICK / PICKED (not started) / RUNNING / DONE / SKIPPED. */
 export type WorkflowSegmentState = "AWAITING_PICK" | "PICKED" | "RUNNING" | "DONE" | "SKIPPED";
 
-/** WorkflowSegmentSerializer (backend/apps/workflow/serializers.py) — one realm's run of stations. */
-export interface WorkflowSegment {
-  order: number;
-  is_local: boolean;
-  tenant_code: string;
-  realm_name: string;
-  civilization: string;
-  name: string;
-  name_en?: string;
-  state: WorkflowSegmentState;
-  /** Stations that run / all of the segment's stations. */
-  go: number;
-  total: number;
-  default_node_count: number;
-  /** Send back with pick / adjust; another change since answers 409 `segment_changed`. */
-  version: number;
-  picked_at: string | null;
-  /** Null for another realm's segment (外域人员信息不外露). */
-  picked_by_name: string | null;
-  at_gate: boolean;
-  /** 「第 N 天」at the gate; day 1 is the day the flow arrived. */
-  gate_days: number | null;
-  /** The realm has no judge who can pick (the task went to its hall admins). */
-  no_picker: boolean;
-  current_order_in_segment: number | null;
-  can_pick: boolean;
-  can_use_default: boolean;
-  can_remind: boolean;
-}
+/** WorkflowSegmentSerializer — one realm's run of stations. `go` / `total`: stations that run / all of them;
+ *  `version` goes back with pick / adjust (409 `segment_changed`); `picked_by_name` is null for another realm.
+ *  `state` is a plain CharField on the serializer, so the schema has no enum for it. */
+export type WorkflowSegment = Omit<Schemas["WorkflowSegment"], "state"> & { state: WorkflowSegmentState };
 
-export interface WorkflowHistoryEntry {
-  kind: "picked" | "adjusted" | "default";
-  segment: number | null;
-  /** Tenant code of the segment's realm. */
-  realm: string;
-  /** Null for another realm's officer. */
-  actor: string | null;
-  at: string;
-  restored: string[];
-  skipped: string[];
-  reason: string;
-}
+/** WorkflowHistoryEntrySerializer — 选站 / 加减站 records. `kind`: picked / adjusted / default. */
+export type WorkflowHistoryEntry = Schemas["WorkflowHistoryEntry"];
 
 /** Why a station was skipped by a person; null when the engine skipped it by routing. */
 export type WorkflowSkipKind = "AT_PICK" | "LATER" | "CANCELLED";
@@ -142,148 +64,58 @@ export type WorkflowSegmentRefusal =
   | "remind_too_soon"
   | "workflow_closed";
 
-/** FlowPreviewSerializer (backend/apps/workflow/serializers.py) — `GET /workflows/flow-preview/`. */
-export interface FlowPreviewStation {
-  /** The station's order; an unticked one goes into `skip_node_orders` by this number. */
-  node_order: number;
-  node_name: string;
-  node_name_en?: string;
-  court_code: string;
-  /** A named officer, or the one person a role resolves to; null when a role has several. */
-  approver: string | null;
-  /** The role member when the station goes to a role (translated by the client). */
-  approver_role: string | null;
-  /** The final review: it cannot be skipped. */
-  is_required: boolean;
-  /** Stations whose rejection jumps here (`on_fail`); `key` is their `node_order` as a string. */
-  jump_target_of?: JumpSource[];
-}
+/** FlowPreviewStationSerializer — a station of `GET /workflows/flow-preview/`. An unticked one goes into
+ *  `skip_node_orders` by its `node_order`; `approver` is null when a role has several people. */
+export type FlowPreviewStation = Schemas["FlowPreviewStation"];
 
 /**
- * A station whose rejection jumps to this one (`JumpSourceSerializer`, 2026-10-19). `key` is what the client sends
- * back for that station: its `node_order` before the flow exists (flow preview), its node id after. While any of
- * them still runs this station cannot be skipped (400 `jump_target_required`).
+ * A station whose rejection (`via: on_fail`) or condition branch (`via: branch`) leads to this one
+ * (`JumpSourceSerializer`). `key` is its `node_order` before the flow exists (flow preview), its node id after.
+ * While any of them still runs this station cannot be skipped (400 `jump_target_required`).
  */
-export interface JumpSource {
-  key: string;
-  node_name: string;
-  node_name_en?: string;
-  /** 第四十五批:`branch` = 条件分支的去处(按出身地域分流),`on_fail` = 驳回转来。老后端没有时按驳回读。 */
-  via?: "on_fail" | "branch";
-}
+export type JumpSource = Schemas["JumpSource"];
 
-export interface FlowPreview {
-  name: string;
-  name_en?: string;
-  stations: FlowPreviewStation[];
-  /** Realms that follow in cross-realm judgment order; their own judges pick their stations. */
-  foreign: {
-    order: number;
-    tenant_code: string;
-    realm_name: string;
-    default_node_count: number;
-    /** That realm's default flow has nothing to skip: its segment starts PICKED (第四十五批). */
-    nothing_to_pick?: boolean;
-  }[];
-  /** No station can be skipped (final, automatic, or a locked jump / branch target): skip the picking step. */
-  nothing_to_pick?: boolean;
-}
+/** FlowPreviewSerializer — `GET /workflows/flow-preview/`. `foreign`: the realms that follow, which pick their own. */
+export type FlowPreview = Schemas["FlowPreview"];
 
 /** CrossJudgmentWorkflowSummarySerializer — the progress line on the cross-realm judgment page (W-4). */
-export interface CrossJudgmentWorkflowSummary {
-  id: string;
-  number: string;
-  status: string;
-  at: { segment: number; realm_name: string; node_name: string; node_name_en?: string; hall: string } | null;
-  at_gate: { segment: number; realm_name: string; days: number | null } | null;
-  /** Stations to run in the segments already picked. */
-  fixed: number;
-  done: number;
-  pending_realms: string[];
+export type CrossJudgmentWorkflowSummary = Omit<Schemas["CrossJudgmentWorkflowSummary"], "segments"> & {
   segments: WorkflowSegment[];
+};
+
+/** One signature on a 会签 node (`signatures_json`). */
+export interface NodeSignature {
+  signer: number;
+  user_name: string;
+  verdict: string;
+  passed: boolean;
+  at: string;
 }
 
 /**
- * ApprovalNodeSerializer (serializers.py:62).
- *
- * `decision` was declared required here and is not a serializer field — the
- * decision is carried by `verdict`.
+ * ApprovalNodeSerializer. `approver` is the deciding user's pk; `approver_username` / `approver_display_name` are
+ * null while undecided. The JSONField columns are `unknown` in the schema; their stored shapes are spelled here:
+ * `required_verdicts` (`[]` = no constraint), `decision_history` (re-opened decisions and timeouts, oldest first),
+ * `signatures_json`, `signers_json` (user ids), `branches_json` (instantiated: `target` is a node id).
+ * `timeout_action` is `""` when unset (the column is blank; a read-only field's schema drops the blank member).
+ * The three enums are this file's unions, which `enumsMatchTheSchema.test.ts` holds equal to the schema's, so that
+ * `domainDisplayContract.test.tsx` still sees these fields as enums.
  */
-export interface ApprovalNode {
-  id: string;
-  workflow: string;
-  node_name: string;
-  /** English copied from the template node; blank = show `node_name`. */
-  node_name_en?: string;
-  node_type: string;
-  court_code: string;
-  node_order: number;
-  approver_type: string;
-  approver_actor?: string | null;
-  approver_role?: string;
-  realm?: string | null;
-  /** The verdicts this node accepts; `[]` = no constraint. WAS `number` -- the backend has always sent a list
-   *  (JSONField), so the countersign progress printed 「1 / PASSED,FAILED」, or 「1 / 」 for `[]` (2026-10-23). */
-  required_verdicts?: string[];
-  evidence_json?: Record<string, unknown> | null;
-  /**
-   * The deciding user's **integer primary key**, or null.
-   *
-   * WAS `string | null`. `ApprovalNode.approver` is a `ForeignKey` to
-   * `authentication.User` (`on_delete=SET_NULL, null=True`), serialised as the
-   * pk. Same finding as `DispatchRecord.dispatched_by`, same consequence:
-   * `app/workflow/[id]/page.tsx:553` and
-   * `src/components/workflow/detail/WorkflowNodeHistory.tsx:59` both render
-   * `{node.approver}` straight into the "approver" line, so a decided node
-   * shows a number where a person should be. Both render sites are out of
-   * scope here; the type is now correct and the defect is no longer disguised.
-   */
-  approver?: number | null;
-  /**
-   * Added 2026-09-24, the backend fix the two render sites above were waiting
-   * for. `approver.username` (the recoverable identifier) and
-   * `approver.display_name` (may be `""` — the column is blank-able). Both null
-   * while the node is undecided or the account is gone.
-   */
-  approver_username?: string | null;
-  approver_display_name?: string | null;
-  status: string;
-  verdict?: string | null;
-  decided_at: string | null;
-  notes: string;
-  created_at?: string;
-  kind?: WorkflowNodeKind;
-  /** Decisions a 驳回到 re-opened, and timeout events, oldest first. */
-  decision_history?: Record<string, unknown>[];
-  signatures_json?: { signer: number; user_name: string; verdict: string; passed: boolean; at: string }[];
-  /** 会签: the signers (user ids) and how many passing signatures close the node; `threshold` null = all of them. */
-  signers_json?: unknown[];
-  threshold?: number | null;
-  /** 加签: the colleagues the designated approver added to this node, and whether each has signed. */
-  cosigners?: { user_id: number; name: string; signed: boolean }[];
-  /**
-   * 加签: set (for the requester) while an added signer owes a signature that holds back the requester's
-   * own approval -- `approve_node` would answer 409 `cosigners_pending`. A refusal is never held.
-   */
-  waiting_on_cosigner?: { id: number; name: string } | null;
-  timeout_hours?: number | null;
-  timeout_action?: WorkflowTimeoutAction | "";
-  /** When the node became the current stop; its deadline is this plus `timeout_hours`. Null before it is reached. */
-  activated_at?: string | null;
-  /** 第四十三批: the realm's segment (its order) and this station's number inside it; null before segments. */
-  segment_order?: number | null;
-  order_in_segment?: number | null;
-  skip_kind?: WorkflowSkipKind | null;
-  skip_reason?: string;
-  /** The segment's final review: no pick or adjust may skip it. */
-  is_required?: boolean;
-  /** Stations of this segment whose rejection jumps here (`on_fail`); `key` is their node id. */
-  jump_target_of?: JumpSource[];
-  /** Condition branches (instantiated: `target` is a node id) — the 自动分流 step routes by them (第四十五批). */
-  branches_json?: TemplateBranch[];
-  /** Where a pass goes by default (a node id); the 自动分流 step's 不详 exit. */
-  on_pass?: string | null;
-}
+export type ApprovalNode = Omit<
+  Required<Schemas["ApprovalNode"]>,
+  | "required_verdicts" | "evidence_json" | "decision_history" | "signatures_json" | "signers_json" | "branches_json"
+  | "kind" | "timeout_action" | "skip_kind"
+> & {
+  readonly kind: WorkflowNodeKind;
+  readonly timeout_action: WorkflowTimeoutAction | "";
+  readonly skip_kind: WorkflowSkipKind | null;
+  required_verdicts: string[];
+  evidence_json: Record<string, unknown> | null;
+  readonly decision_history: Record<string, unknown>[];
+  readonly signatures_json: NodeSignature[];
+  readonly signers_json: unknown[];
+  readonly branches_json: TemplateBranch[];
+};
 
 /** What a node does (`NodeKind`, backend/apps/workflow/models.py). Absent reads as APPROVAL. */
 export type WorkflowNodeKind = "APPROVAL" | "COUNTERSIGN" | "NOTIFY" | "END";
@@ -347,94 +179,33 @@ export interface WorkflowTemplateNode {
   branches?: TemplateBranch[];
 }
 
-/** WorkflowTemplateListSerializer (serializers.py:47) — no `nodes`. */
-export interface WorkflowTemplateListItem {
-  id: string;
-  name: string;
-  /** English; blank = show the source. */
-  name_en?: string;
-  description: string;
-  description_en?: string;
-  civilization: string;
-  case_type: string;
-  /**
-   * The template's default urgency — 0=normal, 1=urgent, 2=critical, the same
-   * scale as `ApprovalWorkflow.priority`, which is what it is a default for.
-   * On both serializers (list *and* detail) because the list screen is where a
-   * template is picked.
-   */
-  priority: number;
-  is_active: boolean;
-  created_at: string;
-  /** How many nodes this template has — `len(nodes_json)` on the backend. */
-  node_count: number;
-  /** The published version's number (0018); null for a template never published. */
-  published_version?: number | null;
-  /** 所属租户(殿)的主键。全局管理员的列表跨殿,「发起审批」按灵魂的殿筛。 */
-  tenant?: number | null;
-  /**
-   * Present only on a locally-built preview object for a not-yet-saved
-   * predefined template (see app/workflow/page.tsx). A template fetched from
-   * `GET /workflow/templates/` (this list endpoint) never carries it — the
-   * list serializer omits the full node graph on purpose, so a per-row node
-   * breakdown in the list is only available for predefined templates that
-   * haven't round-tripped through the backend yet. `node_count` above is the
-   * one fact every row — saved or predefined — actually has.
-   */
-  nodes_json?: WorkflowTemplateNode[];
-}
+/**
+ * WorkflowTemplateListSerializer — no node graph; `node_count` is `len(nodes_json)`. `priority` is the template's
+ * default urgency (0 / 1 / 2, the scale of `ApprovalWorkflow.priority`). `tenant`: the hall's pk.
+ *
+ * `nodes_json` never arrives: it is carried only by the locally-built preview of a not-yet-saved predefined
+ * template (app/workflow/page.tsx).
+ */
+export type WorkflowTemplateListItem = Required<Schemas["WorkflowTemplateList"]> & { nodes_json?: WorkflowTemplateNode[] };
 
 /**
- * WorkflowTemplateSerializer (serializers.py:26) — the detail shape.
- *
- * The node array is exposed as `nodes`; `nodes_json` is only the underlying
- * model field name and never appears on the wire (`source='nodes_json'`).
+ * WorkflowTemplateSerializer — the detail shape. `nodes` is the WORKING COPY: the draft when there is one, else
+ * the published graph; a save writes the draft, only `publish` puts it into service. `draft_version` is null
+ * when the working copy is the published graph. No `node_count` here: count `nodes`.
  */
-export interface WorkflowTemplate extends WorkflowTemplateListItem {
-  /**
-   * The WORKING COPY: the draft when there is one, else the published graph.
-   * A save writes `nodes` into the draft; only `publish` puts it into service.
-   */
-  nodes?: WorkflowTemplateNode[];
-  published_version: number | null;
-  /** The open draft's number, or null when the working copy is the published graph. */
-  draft_version: number | null;
-  updated_at: string;
-  tenant?: number;
-}
+export type WorkflowTemplate = Omit<Required<Schemas["WorkflowTemplate"]>, "nodes"> & { nodes: WorkflowTemplateNode[] };
 
 /** GET /workflow/templates/{id}/versions/ — read-only history, newest first. */
-export interface WorkflowTemplateVersion {
-  id: string;
-  number: number;
-  status: "DRAFT" | "PUBLISHED" | "SUPERSEDED";
-  nodes: WorkflowTemplateNode[];
-  created_at: string;
-  updated_at: string;
-  published_at: string | null;
-  saved_by_name: string | null;
-  published_by_name: string | null;
-}
+export type WorkflowTemplateVersion = Omit<Schemas["WorkflowTemplateVersion"], "nodes"> & {
+  readonly nodes: WorkflowTemplateNode[];
+};
 
-/** One resolved designation, names and roles only (`apps/workflow/preview.py`). */
-export interface ApproverAssignment {
-  approver_type: "ACTOR" | "ROLE" | "SYSTEM";
-  actor: { name: string; name_zh: string; role: string } | null;
-  role: string | null;
-  /** A sample of at most 10 accounts; `user_count` is exact. */
-  users: { display_name: string; role: string }[];
-  user_count: number;
-}
+/** One resolved designation, names and roles only (`apps/workflow/preview.py`). `users` is a sample of at most
+ *  10 accounts; `user_count` is exact. */
+export type ApproverAssignment = Omit<Schemas["SignerPreview"], "label">;
 
-/** GET /workflow/templates/{id}/approver-preview/?node=… */
-export interface ApproverPreview extends ApproverAssignment {
-  node: string;
-  civilization: string;
-  tenant: string;
-  kind: WorkflowNodeKind;
-  /** 会签 only: each signer as `_resolve_approver` resolves it. */
-  signers: (ApproverAssignment & { label: string })[];
-}
+/** GET /workflow/templates/{id}/approver-preview/?node=… `signers`: 会签 only, each as `_resolve_approver` resolves it. */
+export type ApproverPreview = Schemas["ApproverPreview"];
 
 /** One validation issue as `POST publish/` reports it (`apps/workflow/validation.py`). */
 export interface TemplateValidationIssue {
@@ -460,24 +231,17 @@ export function requiresReasonForSoul(caseType: string | null | undefined, verdi
   return caseType === REBIRTH_APPLICATION_CASE_TYPE && verdict !== "" && verdict !== "PASSED" && verdict !== "CONFIRMED";
 }
 
-export interface StartWorkflowBody {
-  soul: string;
-  case_type?: string;
-  template?: string;
-  /** 0 普通 / 1 紧急 / 2 特急;不传 = 模板的默认值 */
-  priority?: number;
-  reason: string;
-  judgment?: string;
-  /** W-1: the template's station orders (`node_order`) unticked; the final review answers 400 `final_required`. */
-  skip_node_orders?: number[];
-}
+/** `priority`: 0 普通 / 1 紧急 / 2 特急,不传 = 模板的默认值。`skip_node_orders`: the template's station orders
+ *  unticked (W-1); the final review answers 400 `final_required`. */
+export type StartWorkflowBody = Schemas["WorkflowStart"];
 
 /** `GET /workflows/case-types/` 的一行。标签用语言包 `workflow.case_types.<value>`。
  *  `builtin` = 有内置流程;false 时本殿若没有存好的模板，就是通用的单节点「审批节点」。 */
-export interface WorkflowCaseTypeOption {
-  value: string;
-  builtin: boolean;
-}
+export type WorkflowCaseTypeOption = Schemas["WorkflowCaseType"];
+
+/** POST approve_node body. WorkflowNodeActionSerializer gives `notes` / `rejection_reason_for_soul` /
+ *  `require_reason` defaults, which the unsplit schema shows as required; only `verdict` is. */
+export type NodeDecisionBody = Pick<Schemas["WorkflowNodeAction"], "verdict"> & Partial<Omit<Schemas["WorkflowNodeAction"], "verdict">>;
 
 export const workflowApi = {
   list: (params?: Record<string, string>) => api.get<PaginatedResponse<ApprovalWorkflowListItem>>("/workflows/", { params }),
@@ -501,7 +265,7 @@ export const workflowApi = {
   flowPreview: (params: { judgment: string } | { soul: string; case_type?: string; template?: string; judgment?: string }) =>
     api.get<FlowPreview>("/workflows/flow-preview/", { params }),
   /** 推进到下一站:被越过的那一站记 SKIPPED,要写理由并留审计(2026-10-29),400 `reason_required`。 */
-  advance: (id: string, body: { reason: string }) => api.post<ApprovalWorkflow>(`/workflows/${id}/advance/`, body),
+  advance: (id: string, body: Schemas["WorkflowReason"]) => api.post<ApprovalWorkflow>(`/workflows/${id}/advance/`, body),
   /**
    * ApprovalWorkflowViewSet.escalate — 越级推进,`workflow.escalate` 码名。
    *
@@ -520,7 +284,7 @@ export const workflowApi = {
   escalate: (id: string, data: { reason: string }) =>
     api.post<ApprovalWorkflow>(`/workflows/${id}/escalate/`, data),
   /** 管理员结束流程(理由必填):走不下去的流程的出口。 */
-  terminate: (id: string, data: { reason: string }) =>
+  terminate: (id: string, data: Schemas["WorkflowReason"]) =>
     api.post<ApprovalWorkflow>(`/workflows/${id}/terminate/`, data),
   /**
    * ApprovalWorkflowViewSet.approve_node (backend/apps/workflow/views.py:190)
@@ -532,20 +296,21 @@ export const workflowApi = {
   approveNode: (
     workflowId: string,
     nodeId: string,
-    data: { verdict: string; notes?: string; rejection_reason_for_soul?: string; require_reason?: boolean }
+    data: NodeDecisionBody
   ) => api.post<ApprovalWorkflow>(`/workflows/${workflowId}/approve_node/`, { node_id: nodeId, ...data }),
-  /** 选站 / 改选 (W-1b, W-2): the stations of segment `order` to skip; `version` as loaded (409 `segment_changed`). */
-  pickSegment: (id: string, order: number, body: { skip_node_ids: string[]; version: number; reason?: string }) =>
+  /** 选站 / 改选 (W-1b, W-2): the stations of segment `order` to skip; `version` as loaded (409 `segment_changed`).
+   *  `reason` has a default (optional), which the unsplit schema shows as required. */
+  pickSegment: (id: string, order: number, body: Omit<Schemas["WorkflowPick"], "reason"> & { reason?: string }) =>
     api.post<ApprovalWorkflow>(`/workflows/${id}/segments/${order}/pick/`, body),
   /** 加减站 (W-3b): one segment, stations after the current one; reason required. */
-  adjust: (id: string, body: { restore_node_ids: string[]; skip_node_ids: string[]; reason: string; version: number }) =>
+  adjust: (id: string, body: Schemas["WorkflowAdjust"]) =>
     api.post<ApprovalWorkflow>(`/workflows/${id}/adjust/`, body),
   /** 按默认流程走 (W-5b/c): the convening hall's admin; after 3 days at the gate or when the realm has no picker. */
-  useDefault: (id: string, order: number, body: { reason: string }) =>
+  useDefault: (id: string, order: number, body: Schemas["WorkflowReason"]) =>
     api.post<ApprovalWorkflow>(`/workflows/${id}/segments/${order}/use-default/`, body),
   /** 再提醒一次: once an hour per segment (429 `remind_too_soon` with `retry_after` seconds). */
   remindSegment: (id: string, order: number) =>
-    api.post<{ order: number; reminded_at: string }>(`/workflows/${id}/segments/${order}/remind/`),
+    api.post<Schemas["WorkflowRemind"]>(`/workflows/${id}/segments/${order}/remind/`),
   templates: {
     // WorkflowTemplateViewSet is the one view in the project that sets
     // pagination_class = None (backend/apps/workflow/views.py:45), so this

@@ -48,6 +48,13 @@ const PAIRS: { decl: string; file: string; component: string }[] = [
   { decl: "InitialCredentialStatus", file: "soul-accounts.ts", component: "InitialCredentialStatusEnum" },
   { decl: "RebirthApplicationStatus", file: "soul-accounts.ts", component: "RebirthApplicationStatusEnum" },
   { decl: "RebirthApplicationForm", file: "soul-accounts.ts", component: "RebirthFormEnum" },
+  { decl: "CooldownShorteningStatus", file: "soul-accounts.ts", component: "CooldownShorteningStatusEnum" },
+  // The workflow / ledger modules alias their wire types to the schema but keep these unions on the fields
+  // (`domainDisplayContract.test.tsx` derives its enum fields from them), so their members are held here.
+  { decl: "WorkflowNodeKind", file: "workflow.ts", component: "ApprovalNodeKindEnum" },
+  { decl: "WorkflowTimeoutAction", file: "workflow.ts", component: "ApprovalNodeTimeoutActionEnum" },
+  { decl: "WorkflowSkipKind", file: "workflow.ts", component: "SkipKindEnum" },
+  { decl: "RealmType", file: "ledger.ts", component: "RealmTypeEnum" },
 ];
 
 /** 内联在某个字段上的联合(没有具名 type),按 `组件.字段` 定位。 */

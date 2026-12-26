@@ -18,7 +18,8 @@ import { showToast } from "@/src/components/ui/Toast";
 export function ImpersonateDialog({ user, onClose }: { user: User; onClose: () => void }) {
   const { t } = useI18n();
   const [reason, setReason] = useState("");
-  const name = user.display_name || user.username;
+  // UserManagementSerializer has no `display_name` (it was read here and always fell through to this).
+  const name = user.username;
   const start = useMutation({
     mutationFn: () => startImpersonation(user.id, reason.trim()),
     onSuccess: () => window.location.assign("/"),

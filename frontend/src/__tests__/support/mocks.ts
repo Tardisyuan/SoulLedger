@@ -17,6 +17,8 @@
  * a double that answers more than the original did would quietly change what
  * the migrated tests measure. A test that needs another field writes its own.
  */
+import type { User } from "@soulledger/core/api";
+
 type Params = Record<string, string>;
 
 /**
@@ -123,3 +125,14 @@ export const page = (results: unknown[]) => ({ data: { count: results.length, ne
 
 /** An axios-shaped HTTP failure — 9 suites had this exact line. */
 export const http = (status: number, data?: unknown) => Object.assign(new Error(`HTTP ${status}`), { response: { status, data } });
+
+/** A `/users/` row with every field the serializer sends; override what the test is about. */
+export function userRow(over: Partial<User> = {}): User {
+  return {
+    id: 1, username: "officer", email: "", first_name: "", last_name: "", role: "JUDGE", tenant: null,
+    civilization: null, organization: null, position: "", is_active: true, create_time: "2026-01-01T00:00:00Z",
+    avatar: null, is_eval_identity: false, extra_roles: [], invite_pending: false,
+    mfa: { enabled: false, required: false, confirmed_at: null, last_used_at: null },
+    ...over,
+  };
+}

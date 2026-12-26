@@ -20,7 +20,7 @@ import { SelectField } from "@/src/components/ui/Field";
 import { showToast } from "@/src/components/ui/Toast";
 
 /** 预览里一共有几件会动:申诉退回待复核的那几件也算(它们换了复核人,只是清空)。 */
-export function previewTotal(p: HandoverPreview): number {
+export function previewTotal(p: Omit<HandoverPreview, "problems" | "letters_kept">): number {
   return p.judgments + p.appeals + p.appeals_returned_to_pool + p.city_gods.length + p.letters;
 }
 

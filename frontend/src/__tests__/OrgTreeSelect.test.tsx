@@ -9,12 +9,13 @@ import { OrgTreeSelect } from "@/src/components/organizations/OrgTreeSelect";
 
 jest.mock("@/src/contexts/I18nContext", () => require("./support/mocks").i18nMock({ locale: "zh-Hans", hydrated: true }));
 
+const CN = { name_en: "", category: "CHINESE" } as const;
 const ORGS: Organization[] = [
-  { id: 1, name: "地府", code: "ROOT_CN", parent: null, level: 0, sort: 0, tenant: 1 },
-  { id: 2, name: "第一殿", code: "D1", parent: 1, level: 1, sort: 0, tenant: 1 },
-  { id: 3, name: "判官司", code: "D1J", parent: 2, level: 2, sort: 0, tenant: 1 },
-  { id: 4, name: "第二殿", code: "D2", parent: 1, level: 1, sort: 1, tenant: 1 },
-  { id: 9, name: "Hades", code: "ROOT_GR", parent: null, level: 0, sort: 0, tenant: 4 },
+  { id: 1, name: "地府", code: "ROOT_CN", parent: null, level: 0, sort: 0, tenant: 1, ...CN },
+  { id: 2, name: "第一殿", code: "D1", parent: 1, level: 1, sort: 0, tenant: 1, ...CN },
+  { id: 3, name: "判官司", code: "D1J", parent: 2, level: 2, sort: 0, tenant: 1, ...CN },
+  { id: 4, name: "第二殿", code: "D2", parent: 1, level: 1, sort: 1, tenant: 1, ...CN },
+  { id: 9, name: "Hades", code: "ROOT_GR", parent: null, level: 0, sort: 0, tenant: 4, name_en: "", category: "GREEK" },
 ];
 
 function Multi({ onChange, initial = [] }: { onChange: (_ids: number[]) => void; initial?: number[] }) {

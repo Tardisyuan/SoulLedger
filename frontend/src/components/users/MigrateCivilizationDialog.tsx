@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { usersApi, type MigrateOpenWork, type User } from "@soulledger/core/api";
+import { usersApi, type MigrateCivilizationInput, type MigrateOpenWork, type User } from "@soulledger/core/api";
 import { problemFieldCodes, responseCode, responseData } from "@soulledger/core/api/client";
 import { useTenantNames } from "@soulledger/core/hooks/useTenants";
 import { userKeys } from "@soulledger/core/query_keys";
@@ -23,6 +23,8 @@ const BLOCKED_ROWS: { key: keyof Omit<MigrateOpenWork, "kinds">; href: string }[
   { key: "dispatch", href: "/dispatch" },
   { key: "cross", href: "/cross-judgments" },
 ];
+
+type Civilization = MigrateCivilizationInput["civilization"];
 
 /** The account's civilization: its hall's, or a civilization ADMIN's own. */
 export function civilizationOf(user: User): string | null {
@@ -48,7 +50,7 @@ export function MigrateCivilizationDialog({ user, onClose, onDone }: {
   const queryClient = useQueryClient();
   const current = civilizationOf(user);
   const hallBound = user.tenant != null;
-  const [civ, setCiv] = useState("");
+  const [civ, setCiv] = useState<Civilization | "">("");
   const [hall, setHall] = useState("");
   const [reason, setReason] = useState("");
   const [reasonError, setReasonError] = useState("");
@@ -65,9 +67,9 @@ export function MigrateCivilizationDialog({ user, onClose, onDone }: {
   const hallChoices = (halls.data ?? []).filter((h) => h.civilization === civ && h.is_active !== false);
 
   const move = useMutation({
-    mutationFn: () =>
+    mutationFn: (to: Civilization) =>
       secondFactor.run((proof) =>
-        usersApi.migrateCivilization(user.id, { civilization: civ, ...(hallBound ? { tenant: hall } : {}), reason: reason.trim() }, proof)
+        usersApi.migrateCivilization(user.id, { civilization: to, ...(hallBound ? { tenant: hall } : {}), reason: reason.trim() }, proof)
       ),
     onSuccess: (res) => {
       void queryClient.invalidateQueries({ queryKey: userKeys.all });
@@ -134,9 +136,9 @@ export function MigrateCivilizationDialog({ user, onClose, onDone }: {
         className="flex flex-col gap-4 text-sm text-[oklch(var(--color-ink))]"
         onSubmit={(e) => {
           e.preventDefault();
-          if (!ready) return;
+          if (!ready || !civ) return;
           if (!reason.trim()) return focusReason();
-          move.mutate();
+          move.mutate(civ);
         }}
       >
         <p className="m-0 flex flex-wrap items-center gap-2">

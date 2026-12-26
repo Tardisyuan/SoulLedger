@@ -69,7 +69,7 @@ describe("eventListParams", () => {
 });
 
 function event(over: Partial<SoulEvent>): SoulEvent {
-  return { id: "e", soul: "s1", soul_name: "周阿满", event_type: "KARMA_RECALCULATED", payload: {}, actor: "meng", create_time: "2026-10-17T10:00:00Z", ...over };
+  return { id: "e", soul: "s1", soul_name: "周阿满", event_type: "KARMA_RECALCULATED", payload: {}, actor: "meng", actor_display_name: "", actor_role: "", create_time: "2026-10-17T10:00:00Z", ...over };
 }
 
 describe("buildEventRows (×N)", () => {

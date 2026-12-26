@@ -80,12 +80,12 @@ it("opens a realm's structured facts on 说明 and never prints the maintainer p
     data: {
       results: [
         ...REALMS,
-        R("FACTS_REALM", "CHINESE", {
-          memory_reset_mechanism: "MENGPO",
-          cycle_limit: 3,
-          is_judgment_required: false,
+        // `description` is not on the list row's type (RealmListSerializer leaves it out); it is put here anyway,
+        // past the type, to prove the page would not print it if the backend ever sent it.
+        {
+          ...R("FACTS_REALM", "CHINESE", { memory_reset_mechanism: "MENGPO", cycle_limit: 3, is_judgment_required: false }),
           description: "SOURCE UNKNOWN: maintainer prose",
-        }),
+        },
       ],
       count: 10,
     },

@@ -23,6 +23,7 @@ import {
   rebirthCross,
   todoTitle,
   type FailureReason,
+  type PassVerdict,
   type Verdict,
 } from "../rules";
 import { submitDecision } from "../decisions";
@@ -84,7 +85,7 @@ export function DecisionSheet({
   const [unconfirmed, setUnconfirmed] = useState<NotConfirmed["result"] | null>(null);
   // A node that accepts several passing verdicts asks which one; with one, it is sent as is.
   const passChoices = detail.kind === "approval" || detail.kind === "rebirth" ? passVerdictsOf(detail) : [];
-  const [passVerdict, setPassVerdict] = useState<string | null>(null);
+  const [passVerdict, setPassVerdict] = useState<PassVerdict | null>(null);
   const chosenPass = passVerdict ?? passChoices[0];
 
   // A sheet opened again starts clean (the caller gives it a new `key` per opening) except for the reason, which is

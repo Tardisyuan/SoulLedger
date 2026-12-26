@@ -1,4 +1,5 @@
 import { api } from "./client";
+import type { components } from "./generated/schema";
 
 /**
  * Business AI on the judging desk and the moderation queue (the business-AI design notes (not in this repo) part two,
@@ -7,66 +8,32 @@ import { api } from "./client";
  * with a suggestion is reported with `officerAssistApi.decideDraft(draft_id, …)`.
  *
  * Contracts: backend/apps/judgment/ai_views.py and backend/apps/social/moderation_serializers.py
- * (`AIScreenResponse`). Hand-written until `openapi/schema.yml` is regenerated with them.
+ * (`AIScreenResponse`).
  */
-export interface StatuteSuggestion {
-  statute: string;
-  code: string;
-  title: string;
-  /** The article itself: the judge reads it before citing. */
-  text: string;
-  /** The model's reason; empty for keyword matches. */
-  why: string;
-  source: "model" | "keyword";
-}
+type Schemas = components["schemas"];
 
-export interface StatuteSuggestions {
-  suggestions: StatuteSuggestion[];
-  /** Codes the model gave that it never saw, or that are already cited. */
-  dropped: string[];
-  /** AIDraft id; null when nothing came from a model. */
-  draft_id: number | null;
-  model: string;
-  /** True: no model answered; keyword matches only. */
-  fallback: boolean;
-}
+/** `text` is the article itself (the judge reads it before citing); `why` the model's reason, empty for a keyword match. */
+export type StatuteSuggestion = Schemas["StatuteSuggestion"];
 
-export type ChosenVerdict = "PASSED" | "FAILED" | "PURGATORY" | "RETRY";
+/** `dropped`: codes the model gave that it never saw, or that are already cited. `draft_id`: the AIDraft, null when
+ *  nothing came from a model. `fallback`: no model answered; keyword matches only. */
+export type StatuteSuggestions = Schemas["StatuteSuggestionsResponse"];
 
-export interface VerdictDraftChecks {
-  /** Article codes in the text that are not among the adopted citations. */
-  unknown_codes: string[];
-  /** Words of a verdict other than the chosen one. */
-  contrary_verdict_words: string[];
-  names_soul: boolean;
-}
+export type ChosenVerdict = Schemas["VerdictDraftRequest"]["verdict"];
 
-export interface VerdictDraft {
-  text: string;
-  draft_id: number | null;
-  model: string;
-  /** True: a template sentence, not a model. */
-  fallback: boolean;
-  checks: VerdictDraftChecks;
-}
+/** `unknown_codes`: article codes in the text that are not among the adopted citations; `contrary_verdict_words`:
+ *  words of a verdict other than the chosen one. */
+export type VerdictDraftChecks = Schemas["VerdictDraftChecks"];
 
-export type AIScreenSignal = "sensitive_word" | "reported" | "injection_phrase" | "media";
+/** `fallback`: a template sentence, not a model. */
+export type VerdictDraft = Schemas["VerdictDraftResponse"];
 
-export interface AIScreenScore {
-  id: string;
-  /** 0–100; only ever used to sort. */
-  score: number;
-  /** The model's one-line reason; empty for a rule-only score. */
-  reason: string;
-  signals: AIScreenSignal[];
-  source: "model" | "rule";
-}
+export type AIScreenSignal = Schemas["SignalsEnum"];
 
-export interface AIScreenResult {
-  items: AIScreenScore[];
-  model: string;
-  fallback: boolean;
-}
+/** `score` 0–100, only ever used to sort; `reason` the model's one line, empty for a rule-only score. */
+export type AIScreenScore = Schemas["AIScreenScore"];
+
+export type AIScreenResult = Schemas["AIScreenResponse"];
 
 export const judgmentAiApi = {
   /** 409 `concluded`; 403 `not_claimant` when someone else holds the case. */

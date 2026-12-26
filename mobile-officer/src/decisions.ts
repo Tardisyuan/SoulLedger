@@ -10,13 +10,13 @@ import type { TodoFacts, TodoItemDetail } from "@soulledger/core/api/officer-app
 import { soulAccountsApi } from "@soulledger/core/api/soul-accounts";
 import { workflowApi } from "@soulledger/core/api/workflow";
 
-import { passVerdictsOf, rebirthCross, refuseVerdictOf, type Verdict } from "./rules";
+import { passVerdictsOf, rebirthCross, refuseVerdictOf, type PassVerdict, type Verdict } from "./rules";
 
 export interface DecisionInput {
   detail: TodoItemDetail;
   verdict: Verdict;
   /** An approval of a workflow node: which passing verdict (when the node accepts several). */
-  passVerdict?: string;
+  passVerdict?: PassVerdict;
   /** The reject reason (required to reject); an approval's optional note. */
   reason: string;
   /** Cooldown shortening only: the days to approve. */
