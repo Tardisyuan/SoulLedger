@@ -11,7 +11,7 @@ import { useReducedMotionDurations } from "@/src/hooks/useReducedMotionDurations
 import { RowMark, ROW_MARK_ROW, isMinePending } from "@/src/components/judgment/RowMark";
 import { MissingValue } from "@/src/components/ui/DomainValue";
 import { LoadMoreSkeleton } from "@/components/ui/skeleton";
-import { MOTION_EASINGS } from "@/lib/motion";
+import { MOTION_EASINGS, MOTION_STAGGER } from "@/lib/motion";
 
 /**
  * 审判队列上的「我认领的」分组(2026-09-30 用户拍板的三项新功能之一):服务端 `?group=mine`
@@ -19,17 +19,16 @@ import { MOTION_EASINGS } from "@/lib/motion";
  * 有改派权限时每行可改派。行高与审判队列同为 `--table-row-h`(触屏 64、精确指针 46),行内动作 `--control-h-sm`。
  *
  * 动效(交互与动效第 2 轮 §三 2 / 2c):刚认领的那件排在最上面,其余行 layout 补位
- * (base 200 · ease.standard,级差 30,只对前 8 行);改派走的那一行向左 8px 淡出
- * (fast 120 · ease.exit),不留占位 —— `popLayout`。减少动态效果时一律直接到位。
+ * (MOTION_DURATIONS.base · MOTION_EASINGS.standard,级差 MOTION_STAGGER,只对前 8 行);改派走的那一行向左 8px 淡出
+ * (MOTION_DURATIONS.fast · MOTION_EASINGS.exit),不留占位 —— `popLayout`。减少动态效果时一律直接到位。
  *
  * 认领超过一页(20 件)时,底下一个「再载入 N 件」接着取下一页(审计 1017 #16):此前只取第一页,
  * 第 21 件起不显示,而标题旁的计数是全部 —— 数对不上,也没有提示。第一页的请求不带 `page`。
  */
 
 const PARAMS = { group: "mine", ordering: "created_at" } as const;
-/** 级差只对前 8 行,第 9 行起和第 8 行同时(总级差 ≤ 240ms)。 */
+/** 级差只对前 8 行,第 9 行起和第 8 行同时(总级差 7 × MOTION_STAGGER)。 */
 const STAGGER_ROWS = 8;
-const STAGGER = 0.03;
 
 export function QueueMinePanel({
   currentId,
@@ -104,7 +103,7 @@ export function QueueMinePanel({
                     animate={{ opacity: 1, x: 0, transition: { duration: d.fast, ease: MOTION_EASINGS.enter } }}
                     exit={{ opacity: 0, x: -8, transition: { duration: d.fast, ease: MOTION_EASINGS.exit } }}
                     transition={{
-                      layout: { duration: d.base, ease: MOTION_EASINGS.standard, delay: d.base ? Math.min(i, STAGGER_ROWS - 1) * STAGGER : 0 },
+                      layout: { duration: d.base, ease: MOTION_EASINGS.standard, delay: d.base ? Math.min(i, STAGGER_ROWS - 1) * MOTION_STAGGER : 0 },
                     }}
                     className={`relative flex min-h-(--table-row-h) items-center gap-3 border-b border-[oklch(var(--color-line))] px-2 text-sm ${marked ? ROW_MARK_ROW : ""}`}
                   >

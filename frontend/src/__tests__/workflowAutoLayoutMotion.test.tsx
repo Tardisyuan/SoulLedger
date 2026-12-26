@@ -127,6 +127,7 @@ jest.mock("@/src/components/ui/Modal", () => ({
 
 import { Flip } from "gsap/Flip";
 import WorkflowEditor from "@/src/components/workflow/WorkflowEditor";
+import { MOTION_DURATIONS, MOTION_EASINGS, cubicBezier } from "@/lib/motion";
 import { renderWithProviders as renderInProviders } from "./support/render";
 
 const getState = Flip.getState as unknown as jest.Mock;
@@ -321,6 +322,11 @@ describe("the auto-layout transition is entered once per press", () => {
     // The animation runs FROM the state that was captured — a `Flip.from` fed
     // anything else would animate from nowhere.
     expect(from.mock.calls[0][0]).toBe(getState.mock.results[0].value);
+
+    // The spec's `slow` tier on the standard curve (第五十八批: four tiers only), not gsap's own 0.45 power2.inOut.
+    const vars = from.mock.calls[0][1] as { duration: number; ease: (_p: number) => number };
+    expect(vars.duration).toBe(MOTION_DURATIONS.slow);
+    expect(vars.ease(0.5)).toBeCloseTo(cubicBezier(...MOTION_EASINGS.standard)(0.5), 9);
   });
 
   it("a second press, with nothing left to move, enters nothing", async () => {

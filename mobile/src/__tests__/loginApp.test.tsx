@@ -11,7 +11,7 @@ import * as Camera from "expo-camera";
 import * as Haptics from "expo-haptics";
 import * as LocalAuthentication from "expo-local-authentication";
 import * as SecureStore from "expo-secure-store";
-import { Linking, StyleSheet, TextInput } from "react-native";
+import { AccessibilityInfo, Linking, StyleSheet, TextInput } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { ACCOUNTS_KEPT, ACCOUNT_KEY, ASKED_PREFIX, BIO_KEY, BIO_OWNER_KEY, rememberAccount, rememberedAccount, rememberedAccounts, spendAutoPrompt } from "../deviceLogin";
@@ -1247,5 +1247,27 @@ describe("the number is shown grouped wherever it is shown", () => {
     rememberAccount(CODE, "张三");
     // A list since 第五十批 C4, used-last first.
     expect(JSON.parse(persistentStore.get(ACCOUNT_KEY) ?? "[]")).toEqual([{ code: CODE, name: "张三" }]);
+  });
+});
+
+// Last in the file: the reduce-motion answer is remembered for the next first render (ui.tsx `lastReduced`).
+describe("reduce motion on the stack", () => {
+  // What native-stack is told; that the push really cross-fades is the simulator's to see.
+  const animation = () => (navigationRef.getCurrentOptions() as { animation?: string } | undefined)?.animation;
+  it.each([
+    [false, "default", "slide_from_bottom"],
+    [true, "fade", "fade"],
+  ])("reduce motion %s: the stack's pushes play %s and the scanner's rise plays %s", async (reduced, stack, scan) => {
+    const spy = jest.spyOn(AccessibilityInfo, "isReduceMotionEnabled").mockResolvedValue(reduced);
+    try {
+      await renderApp();
+      expect(animation()).toBe(stack);
+      fireEvent.press(screen.getByTestId("login-scan"));
+      await screen.findByTestId("scan");
+      expect(animation()).toBe(scan);
+    } finally {
+      // Not mockRestore: react-native's jest mock underneath returns undefined, and the next render's `.then` throws.
+      spy.mockResolvedValue(false);
+    }
   });
 });

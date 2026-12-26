@@ -13,7 +13,7 @@ import { SEAL_MOTION } from "@soulledger/core/config/motion";
 import { sealGoesToApproval, verdictText } from "@soulledger/core/domain/verdictNames";
 import * as Haptics from "expo-haptics";
 import { useEffect, useRef, useState } from "react";
-import { Animated, Pressable, StyleSheet, View } from "react-native";
+import { Animated, Easing, Pressable, StyleSheet, View } from "react-native";
 
 import { submitVerdict } from "../decisions";
 import { DECISION_TOAST, confirmedDecision, decisionFailureKind } from "../deviceCheck";
@@ -164,7 +164,7 @@ function HoldToSeal({ judgment, disabled, busy, hint, onSeal }: { judgment: Judg
     buzz(Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light));
     if (reduced) return;
     drop.setValue(SEAL_LIFT);
-    Animated.timing(fill, { toValue: 1, duration: HOLD_TO_SEAL_MS, useNativeDriver: true }).start();
+    Animated.timing(fill, { toValue: 1, duration: HOLD_TO_SEAL_MS, easing: Easing.linear, useNativeDriver: true }) // a countdown: linear.start();
   };
   const land = () => {
     if (reduced) {

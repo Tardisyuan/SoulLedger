@@ -42,6 +42,7 @@ import { radius, sealedTheme, type CivKey, GONE_OPACITY, withAlpha, RECEDE_OPACI
 import {
   Block,
   Button,
+  EASE,
   DataRow,
   DataRows,
   EmblemDivider,
@@ -444,7 +445,8 @@ function LifeBand({ me, place, compact, onAccount }: { me: MeProfile; place?: st
   const k = Math.max(1, fontScale);
   const [height] = useState(() => new Animated.Value(BAND_FULL * k));
   useEffect(() => {
-    Animated.timing(height, { toValue: (small ? BAND_SMALL : BAND_FULL) * k, duration: bandCompact, useNativeDriver: false }).start();
+    // The band changes size in place, nothing enters or leaves: the standard curve, both ways.
+    Animated.timing(height, { toValue: (small ? BAND_SMALL : BAND_FULL) * k, duration: bandCompact, easing: EASE.standard, useNativeDriver: false }).start();
   }, [small, k, bandCompact, height]);
   // v4 (V4Batch07 05 App): no band — the page's ground with the header light, the seal in the civilization's
   // colour, the name in the serif at 30/38 and everything else in the page's inks.

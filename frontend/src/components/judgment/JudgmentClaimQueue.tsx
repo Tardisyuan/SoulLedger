@@ -44,7 +44,7 @@ import { Badge } from "@/src/components/ui/Badge";
 import { BATCH_BAR, ROW_HOVER, ROW_LINK, ROW_SELECTED } from "@/components/ui/data-table";
 import { ActionsMenu } from "@/components/ui/data-grid/ActionsMenu";
 import { useHotkeys, useShortcutHelp } from "@/src/lib/hotkeys";
-import { MOTION_DURATIONS, MOTION_EASINGS, prefersReducedMotion } from "@/lib/motion";
+import { MOTION_DURATIONS, MOTION_EASINGS, cubicBezier, prefersReducedMotion } from "@/lib/motion";
 import { verdictGlyph } from "@/src/lib/verdictGlyph";
 import { ClaimAvatar } from "@/src/components/judgment/ClaimAvatar";
 import { RowMark, ROW_MARK_ROW, isMinePending } from "@/src/components/judgment/RowMark";
@@ -170,22 +170,6 @@ export function scrollRowIntoView(row: HTMLElement) {
   requestAnimationFrame(step);
 }
 
-/** CSS `cubic-bezier(x1, y1, x2, y2)` as a function of progress: solve x(t) = p by bisection, return y(t). */
-export function cubicBezier(x1: number, y1: number, x2: number, y2: number) {
-  const at = (t: number, a: number, b: number) => 3 * a * t * (1 - t) ** 2 + 3 * b * t * t * (1 - t) + t ** 3;
-  return (p: number) => {
-    if (p <= 0) return 0;
-    if (p >= 1) return 1;
-    let lo = 0;
-    let hi = 1;
-    for (let i = 0; i < 24; i++) {
-      const mid = (lo + hi) / 2;
-      if (at(mid, x1, x2) < p) lo = mid;
-      else hi = mid;
-    }
-    return at((lo + hi) / 2, y1, y2);
-  };
-}
 
 /**
  * `initialSearch`:全局搜索带来的词(`/judgment?q=`),进页即填进搜索框。`soul`:`?soul=`,只看这个灵魂的案子(列表与四组计数同用)。

@@ -31,6 +31,7 @@ import { SealReadbackDialog, sealReadbackEnabled } from "@/src/components/judgme
 import { verdictNamespace } from "@/src/lib/domainNames";
 import { OpenCase } from "./OpenCase";
 import type { DeskVerdictDraft } from "./VerdictRail";
+import { MOTION_DURATIONS, MOTION_EASINGS } from "@/lib/motion";
 import s from "./desk.module.css";
 
 /**
@@ -190,7 +191,7 @@ export function CaseDesk() {
           { opacity: 0, transform: "translateY(8px)" },
           { opacity: 1, transform: "none" },
         ],
-        { duration: 240, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" },
+        { duration: MOTION_DURATIONS.base * 1000, easing: `cubic-bezier(${MOTION_EASINGS.enter.join(", ")})` },
       );
     }
   }, [shownId]);

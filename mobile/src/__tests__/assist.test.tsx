@@ -402,7 +402,7 @@ describe("streaming (流式输出)", () => {
 
   it.each([
     [false, "rises from below the screen"],
-    [true, "is in place at once"],
+    [true, "fades in where it stands (opacity only, motion.reduced)"],
   ])("v3 drawer: with reduce motion %s the sheet %s, over a scrim that fades with it", async (reduced) => {
     jest.spyOn(AccessibilityInfo, "isReduceMotionEnabled").mockResolvedValue(reduced);
     stubApi({ [LIST]: { status: 200, data: [] } });
@@ -411,10 +411,12 @@ describe("streaming (流式输出)", () => {
     fireEvent.press(screen.getByTestId("assist-entry"));
     const y = () => (StyleSheet.flatten(screen.getByTestId("assist-sheet").props.style).transform as { translateY: number }[])[0].translateY;
     const shade = () => StyleSheet.flatten(screen.getByTestId("assist-scrim-shade", { includeHiddenElements: true }).props.style).opacity;
-    if (reduced) expect([y(), shade()]).toEqual([0, 1]);
+    const opacity = () => StyleSheet.flatten(screen.getByTestId("assist-sheet").props.style).opacity;
+    // Reduced: no travel, the sheet and its scrim start from 0 opacity (the shared Sheet's 80ms fade, not a cut).
+    if (reduced) expect([y(), shade(), opacity()]).toEqual([0, 0, 0]);
     else {
       expect(y()).toBeGreaterThan(0);
-      expect(shade()).toBe(0);
+      expect([shade(), opacity()]).toEqual([0, 1]);
     }
     // (The rise runs on the native driver, which jest does not play back: the end state is the device's.)
     await screen.findByTestId("assist-empty");
@@ -431,11 +433,7 @@ describe("streaming (流式输出)", () => {
     fireEvent.press(screen.getByTestId("assist-entry"));
     await screen.findByTestId("assist-empty");
     fireEvent.press(screen.getByTestId(closer));
-    if (reduced) {
-      expect(screen.queryByTestId("assist-panel")).toBeNull();
-      return;
-    }
-    // Still there for the sink, but no longer taking touches…
+    // Still there for the sink (or, reduced, the 80ms fade), but no longer taking touches…
     expect(screen.getByTestId("assist-panel")).toBeTruthy();
     expect(screen.getByTestId("assist-overlay").props.pointerEvents).toBe("none");
     // …and gone once the 200ms are up. (No mid-way check: under load a real 120ms wait can

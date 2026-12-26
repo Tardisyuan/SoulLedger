@@ -112,7 +112,7 @@ import {
 import { useToast } from "@/src/contexts/ToastContext";
 import type { TemplatePreviewData } from "@/src/components/workflow/page/types";
 import { QueryError } from "@/src/components/ui/PageError";
-import { prefersReducedMotion } from "@/lib/motion";
+import { MOTION_DURATIONS, MOTION_EASINGS, cubicBezier, prefersReducedMotion } from "@/lib/motion";
 import {
   appendPosition,
   countGraphChanges,
@@ -146,8 +146,13 @@ if (typeof window !== "undefined") {
  * in this animation; there is deliberately no stagger, no entrance and no
  * easing on anything that did not move, because the ONE thing this transition
  * exists to say is "that card went there".
+ *
+ * The spec's `slow` tier (320) on the standard curve: 第五十八批 put every duration on the four tiers (the
+ * route draw's 450 went to 320 the same way). The curve is the token's own bezier as a function, which gsap
+ * takes as an `ease`; CustomEase would do the same for another plugin's bytes on the budget above.
  */
-const LAYOUT_TRAVEL_SECONDS = 0.45;
+const LAYOUT_TRAVEL_SECONDS = MOTION_DURATIONS.slow;
+const LAYOUT_TRAVEL_EASE = cubicBezier(...MOTION_EASINGS.standard);
 
 /**
  * The rectangle a set of nodes occupies, in the LAYOUT's own coordinates —
@@ -992,7 +997,7 @@ export default function WorkflowEditor({
     flushSync(() => setNodes(next));
     layoutFlipRef.current = Flip.from(before, {
       duration: LAYOUT_TRAVEL_SECONDS,
-      ease: "power2.inOut",
+      ease: LAYOUT_TRAVEL_EASE,
       // `onComplete` only. `onInterrupt` would fire on the kill inside
       // `stopLayoutTravel`, which already clears the flag itself — routing it
       // through both would make the ordering of two writes matter.

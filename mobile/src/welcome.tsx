@@ -170,7 +170,7 @@ export function Welcome({ profile, scheme, onSettled, held = false }: { profile:
       if (s.reduced) {
         v.whole.setValue(1);
         const out = Animated.sequence([
-          Animated.timing(v.whole, { toValue: 0, duration: WELCOME.still, useNativeDriver: true }),
+          Animated.timing(v.whole, { toValue: 0, duration: WELCOME.still, easing: EASE.exit, useNativeDriver: true }),
           rise(0, WELCOME.still, true),
         ]);
         running.current = out;
