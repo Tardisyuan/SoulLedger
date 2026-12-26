@@ -11,6 +11,7 @@ import path from "node:path";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { NAVIGABLE, NOT_NAVIGABLE, NotificationTargetLink, notificationTarget } from "@/src/components/notifications/NotificationTarget";
 import { sentencePlansApi } from "@soulledger/core/api/sentence-plans";
+import type { Notification } from "@soulledger/core/api/notifications";
 import { mockShowToast } from "./support/mocks";
 
 jest.mock("@soulledger/core/api/sentence-plans", () => ({ sentencePlansApi: { get: jest.fn() } }));
@@ -83,7 +84,7 @@ describe("every related_resource the backend writes is decided here", () => {
 });
 
 describe("notificationTarget", () => {
-  const href = (related_resource: string, related_id: string | null, notification_type = "SYSTEM") => {
+  const href = (related_resource: string, related_id: string | null, notification_type: Notification["notification_type"] = "SYSTEM") => {
     const target = notificationTarget({ related_resource, related_id, notification_type });
     return target?.kind === "href" ? target.href : target;
   };
@@ -110,7 +111,7 @@ describe("notificationTarget", () => {
     expect(href("DispatchRecord", "d1", "SYSTEM")).toBeNull();
     expect(href("cooldown_shortening", "c1")).toBeNull();
     expect(href("user", "u1", "PASSWORD_HELP_REQUESTED")).toBeNull();
-    expect(notificationTarget({ related_resource: null, related_id: null })).toBeNull();
+    expect(notificationTarget({ related_resource: null, related_id: null, notification_type: "SYSTEM" })).toBeNull();
   });
 });
 
@@ -123,7 +124,7 @@ describe("NotificationTargetLink", () => {
   });
 
   it("renders nothing when there is nowhere to go", () => {
-    const { container } = render(<NotificationTargetLink notification={{ related_resource: "user", related_id: "1" }} />);
+    const { container } = render(<NotificationTargetLink notification={{ related_resource: "user", related_id: "1", notification_type: "SYSTEM" }} />);
     expect(container).toBeEmptyDOMElement();
   });
 
