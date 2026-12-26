@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import {
   DATA_SCOPES,
   type DataScope,
+  type DataScopeResource,
   type DataScopeRule,
   type Role,
   type RoleDataScopeConfig,
@@ -83,8 +84,8 @@ export function RoleDataScopeSection({ role }: { role: Role }) {
   }
 
   const edit = (next: RoleDataScopeConfig) => setDraft(next);
-  const overrideOf = (key: string) => current.overrides.find((o) => o.resource === key);
-  const setOverride = (key: string, value: string) => {
+  const overrideOf = (key: DataScopeResource["key"]) => current.overrides.find((o) => o.resource === key);
+  const setOverride = (key: DataScopeResource["key"], value: string) => {
     const rest = current.overrides.filter((o) => o.resource !== key);
     edit({
       ...current,
