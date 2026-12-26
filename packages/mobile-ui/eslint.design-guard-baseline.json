@@ -1,0 +1,17 @@
+{
+  "src/civHead.tsx": {
+    "font": 2
+  },
+  "src/dossierMarks.tsx": {
+    "font": 5
+  },
+  "src/passwordRulesView.tsx": {
+    "font": 2
+  },
+  "src/rememberedCard.tsx": {
+    "font": 5
+  },
+  "src/ui.tsx": {
+    "font": 11
+  }
+}
