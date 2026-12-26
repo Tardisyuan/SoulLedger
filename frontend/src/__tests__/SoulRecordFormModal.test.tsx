@@ -10,6 +10,7 @@ import { SoulLedgerBook } from "@/src/components/souls/SoulLedgerBook";
 import { SoulRecordFormModal } from "@/src/components/souls/SoulRecordFormModal";
 import { tZh } from "./support/zhBundle";
 import { renderWithProviders } from "./support/render";
+import { LEDGER_RECORD_BLANKS } from "./support/ledgerQuantityFixtures";
 
 jest.mock("@soulledger/core/api", () => ({
   soulsApi: { addRecord: jest.fn(), updateRecord: jest.fn() },
@@ -41,6 +42,7 @@ function wrap(node: ReactNode) {
 }
 
 const RECORD: LedgerRecord = {
+  ...LEDGER_RECORD_BLANKS,
   id: "r1", type: "DEMERIT", category: "GREED", description: "克扣", original_weight: 7, effective_weight: 7,
   years_elapsed: 0, decay_factor: 1, civilization: "CHINESE", recorded_at: "2020-01-01T00:00:00Z",
   event_date: { year: 1990, month: 5, day: 6 }, is_milestone: false,

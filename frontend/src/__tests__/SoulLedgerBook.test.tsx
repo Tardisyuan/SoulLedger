@@ -37,7 +37,7 @@ import { render } from "@testing-library/react";
 import type { LedgerRecord } from "@soulledger/core/api/ledger";
 import { I18nProvider } from "@/src/contexts/I18nContext";
 import { SoulLedgerBook } from "@/src/components/souls/SoulLedgerBook";
-import { BALANCE_READING, INHERITANCE } from "./support/ledgerQuantityFixtures";
+import { BALANCE_READING, INHERITANCE, LEDGER_RECORD_BLANKS } from "./support/ledgerQuantityFixtures";
 import { renderCard } from "./support/ledgerQuantityRender";
 
 jest.mock("@/src/components/charts/LifespanBarChart", () => ({
@@ -59,6 +59,7 @@ function record(
     is_milestone: false,
     statute_clause: "",
     occurrence_count: null,
+    ...LEDGER_RECORD_BLANKS,
     ...over,
   };
 }

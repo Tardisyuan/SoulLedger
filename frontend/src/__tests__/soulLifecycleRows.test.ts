@@ -25,6 +25,7 @@ import {
   type SpineRow,
 } from "@/src/components/souls/soulLifecycleRows";
 import type { LedgerRecord } from "@soulledger/core/api/ledger";
+import { LEDGER_RECORD_BLANKS } from "./support/ledgerQuantityFixtures";
 import type { Soul } from "@soulledger/core/api/souls";
 import type { SoulEvent } from "@soulledger/core/api/events";
 import type { Judgment } from "@soulledger/core/api/judgment";
@@ -47,6 +48,7 @@ function record(overrides: Partial<LedgerRecord> = {}): LedgerRecord {
     is_milestone: false,
     statute_clause: "",
     occurrence_count: null,
+    ...LEDGER_RECORD_BLANKS,
     ...overrides,
   };
 }

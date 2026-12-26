@@ -8,6 +8,7 @@ import { SoulLifecycleTimeline } from "@/src/components/souls/SoulLifecycleTimel
 import type { Soul } from "@soulledger/core/api/souls";
 import type { Judgment } from "@soulledger/core/api/judgment";
 import type { LedgerRecord } from "@soulledger/core/api/ledger";
+import { LEDGER_RECORD_BLANKS } from "./support/ledgerQuantityFixtures";
 import type { SoulEvent } from "@soulledger/core/api/events";
 
 // `t` is stubbed to echo the key — this file's fixtures are about rows and
@@ -183,7 +184,7 @@ describe("SoulLifecycleTimeline — weights withheld from VIEWER (P-02)", () => 
       id: "rec-w", type: "MERIT", category: "CHARITY", description: "withheld entry",
       original_weight: null, effective_weight: null, years_elapsed: 2, decay_factor: 0.8,
       civilization: "CHINESE", recorded_at: "2020-01-01T00:00:00Z", event_date: { year: 2020, month: 1, day: 1 },
-      is_milestone: false, statute_clause: "", occurrence_count: null,
+      is_milestone: false, statute_clause: "", occurrence_count: null, ...LEDGER_RECORD_BLANKS,
     };
     const { container } = render(
       <SoulLifecycleTimeline
@@ -220,6 +221,7 @@ describe("SoulLifecycleTimeline — tabs and system-event toggle", () => {
       is_milestone: false,
       statute_clause: "",
       occurrence_count: null,
+      ...LEDGER_RECORD_BLANKS,
     },
   ];
 

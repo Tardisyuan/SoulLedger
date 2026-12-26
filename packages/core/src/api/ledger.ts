@@ -1,79 +1,30 @@
 import axios from "axios";
 import { api, responseCode } from "./client";
-import type { HistoricalDate } from "../domain/dates";
+import type { components } from "./generated/schema";
 
-export type LedgerTrendRange = "30d" | "90d" | "12m";
+type Schemas = components["schemas"];
+
+/**
+ * `T` with the keys `K` also `null`: the fields `apps/souls/serializers.py::ledger_body_for` nulls for a reader
+ * the scores are withheld from (VIEWER, P-02, or a FieldPermission rule). The view writes the null after the
+ * serializer, so the schema does not know about it.
+ */
+type Withheld<T, K extends keyof T> = Omit<T, K> & { [P in K]: T[P] | null };
+
+export type LedgerTrendRange = Schemas["RangeEnum"];
 
 /** 一天的普查:三个 `{键: 数}` 映射(键集随数据变化)。 */
-export interface LedgerTrendPoint {
-  day: string;
-  soul_count: number;
-  by_state: Record<string, number>;
-  by_civilization: Record<string, number>;
-  by_realm: Record<string, number>;
-}
+export type LedgerTrendPoint = Schemas["LedgerTrendPoint"];
 
 /** `GET /ledger/stats/trends/` —— 日期升序;没有快照是空数组(趋势从第一份快照起有数,不回填)。 */
-export interface LedgerTrends {
-  range: LedgerTrendRange;
-  since: string;
-  until: string;
-  points: LedgerTrendPoint[];
-}
+export type LedgerTrends = Schemas["LedgerTrends"];
 
-export interface LedgerStatsOverview {
-  /** 这份聚合算出来的时刻(ISO)—— 身份带「截至 HH:MM」。 */
-  as_of: string;
-  total_souls: number;
-  /** 全部灵魂的平均余额(merit − demerit),一位小数;没有灵魂时 null。 */
-  average_balance: number | null;
-  /** 上个月余额快照的平均余额;没有上月快照时 null(快照从开始写的那个月起才有,不回填)。 */
-  average_balance_prev_month: number | null;
-  /** `average_balance` 减上月(原值相减再取一位);任一边为 null 时 null —— 仪表盘就不写「较上月」。 */
-  average_balance_delta: number | null;
-  /** `average_balance`:这个状态下的平均余额,一位小数;没有灵魂时 null。 */
-  state_distribution: { state: string; label: string; count: number; average_balance: number | null }[];
-  tenants: {
-    tenant_id: number;
-    tenant_code: string;
-    tenant_name: string;
-    tenant_name_en?: string;
-    /** `Tenant.dispatch_enabled`:false 的殿不收调拨 —— 发起移交页的目标殿单选据此禁用并说明。 */
-    dispatch_enabled: boolean;
-    total_souls: number;
-    state_breakdown: Record<string, number>;
-  }[];
-  /** 旧的七格(欢迎页、调派提案页、/admin/stats 在读)。仪表盘的等宽直方图读 `balance_histogram`。 */
-  karma_distribution: { label: string; count: number }[];
-  /** 等宽直方图:[-300, 300) 每 `bucket_width` 一格,两端各一格开口(min / max 为 null)。半开区间 [min, max)。
-   *  **只数已处置的灵魂**,所以 `total` 是已处置人数,不是 `total_souls`。 */
-  balance_histogram: {
-    bucket_width: number;
-    buckets: { min: number | null; max: number | null; count: number }[];
-    total: number;
-  };
-  recent_activity: {
-    id: number;
-    action: string;
-    resource: string;
-    resource_id: string;
-    description: string;
-    user: string;
-    timestamp: string;
-  }[];
-  souls_by_realm: {
-    realm_code: string;
-    realm_name: string;
-    civilization?: string;
-    /** `Realm.realm_type` —— 仪表盘按它选图案(web `REALM_PATTERNS`)。 */
-    realm_type: "HELL" | "PURGATORY" | "BLISS" | "NEUTRAL" | "ANNIHILATION";
-    count: number;
-    /** 容量;null = 未记录。 */
-    capacity: number | null;
-    /** 此刻在押,与界域页、发落 `realm_full` 同一口径 —— 「占容量」= held / capacity。 */
-    held: number;
-  }[];
-}
+/**
+ * `GET /ledger/stats/overview/`. `as_of`: 这份聚合算出来的时刻。`average_balance*`: 一位小数,没有灵魂 / 没有上月快照时
+ * null,`_delta` 任一边为 null 时 null。`karma_distribution` 是旧的七格;仪表盘的等宽直方图读 `balance_histogram`
+ * (只数已处置的灵魂,`total` 是已处置人数)。`souls_by_realm[].held`: 此刻在押,「占容量」= held / capacity。
+ */
+export type LedgerStatsOverview = Schemas["LedgerOverviewStats"];
 
 /**
  * The facts *poena* presupposes and which the ledger does not record, mirroring
@@ -242,42 +193,14 @@ export const READING_KINDS_AGREE: KindsAgree<LedgerReading["kind"], LedgerReadin
 // imports from here and nothing here imports from it.
 
 /**
- * One entry of `LedgerSummary.records`, built by hand in
- * LedgerService.get_ledger_summary (backend/apps/ledger/services.py:350-372) —
- * NOT SoulRecordSerializer. The two differ: this payload renames record_type
- * to `type` and weight to `original_weight`, and adds the decay figures.
- * `soul`, `record_type`, `weight` and `create_time` were declared here and
- * are not in the response at all.
+ * One entry of `LedgerSummary.records` (LedgerRecordSummarySerializer, built by hand in
+ * LedgerService.get_ledger_summary — NOT SoulRecordSerializer: `type` / `original_weight` plus the decay figures).
+ * `statute_clause`: '<Statute.code>:<条款原文>',空串 = 没记。`occurrence_count`: null = 没记(不是 0 次)。
+ * `statute_snapshot` is a JSONField (`unknown` in the schema): the statute as it read the day it was cited, null = 没引。
  */
-export interface LedgerRecord {
-  id: string;
-  type: string;
-  category: string;
-  description: string;
-  /** null for VIEWER (P-02), as is `effective_weight`. */
-  original_weight: number | null;
-  effective_weight: number | null;
-  years_elapsed: number;
-  decay_factor: number;
-  civilization: string;
-  recorded_at: string;
-  /** HistoricalDateField: {year, month, day} | null */
-  event_date: HistoricalDate | null;
-  is_milestone: boolean;
-  /** '<Statute.code>:<条款原文>',如 '救濟門#7:賑濟窮民百錢';空串 = 没记。 */
-  statute_clause: string;
-  /** 这一行覆盖几次;null = 没记(不是 0 次,也不当 1 次显示)。 */
-  occurrence_count: number | null;
-  /** 引用的律条在引用那天的样子(SoulRecord.statute_snapshot);null / 缺 = 没引。 */
-  statute_snapshot?: StatuteSnapshot | null;
-  /** souls.life_stages 的成员;空串 / 缺 = 没记。 */
-  life_stage?: string;
-  /** souls.evidence_sources 的成员;空串 / 缺 = 没记。 */
-  evidence_source?: string;
-  evidence_note?: string;
-  /** 欧洲 大罪 / 小罪(SoulRecord.sin_gravity);空串 / 缺 = 没记。 */
-  sin_gravity?: string;
-}
+export type LedgerRecord = Withheld<Omit<Schemas["LedgerRecordSummary"], "statute_snapshot">, "original_weight" | "effective_weight"> & {
+  statute_snapshot: StatuteSnapshot | null;
+};
 
 /** `SoulRecord.statute_snapshot`(apps/judgment/snapshot.record_snapshot):引用时冻结的律条。 */
 export interface StatuteSnapshot {
@@ -292,98 +215,42 @@ export interface StatuteSnapshot {
   at: string;
 }
 
-/** 200 body of GET /souls/{id}/karma/ and GET /ledger/balance/{soul_id}/. */
-export interface LedgerSummary {
-  soul_id: string;
-  soul_name: string;
-  /** The three totals are null for VIEWER (`LEDGER_SCORE_KEYS`, P-02). */
-  merit_score: number | null;
-  demerit_score: number | null;
-  karmic_balance: number | null;
-  record_count: number;
+/**
+ * 200 body of GET /souls/{id}/karma/ and GET /ledger/balance/{soul_id}/. The three totals are withheld
+ * (`LEDGER_SCORE_KEYS`). `reading` keeps the discriminated union written below: the schema's reading
+ * components have plain strings where this file lists members, and no withheld nulls.
+ */
+export type LedgerSummary = Withheld<Omit<Schemas["LedgerSummary"], "records" | "reading">, "merit_score" | "demerit_score" | "karmic_balance"> & {
   records: LedgerRecord[];
   reading: LedgerReading;
-}
+};
 
-// 200 body of GET /ledger/inheritance/{soul_id}/.
-export interface LedgerInheritance {
-  soul_id: string;
-  /** null for VIEWER (P-02); the rates below are not scores and stay. */
-  inherited_merit: number | null;
-  inherited_demerit: number | null;
-  /** Fraction of merit that survives the gate — 0.2 today. Was an English
-   * `inheritance_note` sentence composed in apps/ledger/services.py; the rates
-   * come over as numbers now so the wording can live in the message bundles
-   * and the card can stop mirroring the constants as literals. */
-  inheritance_merit_rate: number;
-  /** Fraction of unripened demerit that survives — 1.0 today, deliberately not
-   * symmetric with the above. */
-  inheritance_demerit_rate: number;
-}
+/** 200 body of GET /ledger/inheritance/{soul_id}/. The two inherited figures are withheld; the rates are not scores
+ *  and stay (merit 0.2 today, unripened demerit 1.0 — deliberately not symmetric). */
+export type LedgerInheritance = Withheld<Schemas["LedgerInheritance"], "inherited_merit" | "inherited_demerit">;
 
-// 409 body — the soul's cosmology is terminal (e.g. Egyptian judgment ending
-// at Aaru/Ammit, or European judgment ending at Heaven/Hell/Purgatory-then-
-// Heaven), so there is no next life to inherit into.
-export interface LedgerInheritanceNotApplicable {
-  code: string;
-  civilization: string;
-  detail: string;
-}
+/** 409 body — the soul's cosmology is terminal (Aaru / Ammit, Heaven / Hell), so there is no next life to inherit into. */
+export type LedgerInheritanceNotApplicable = Schemas["RebirthNotApplicable"];
 
 /** 200 body of POST /ledger/calculate/{soul_id}/. */
-export interface LedgerRecalculation {
-  soul_id: string;
-  merit_score: number;
-  demerit_score: number;
-  karmic_balance: number;
-}
+export type LedgerRecalculation = Schemas["LedgerRecalculateResult"];
 
-/** One category's weight inside the month (LedgerJournalCategorySerializer). */
-export interface LedgerJournalCategory {
-  category: string;
-  /** null for VIEWER under a search (the sums are then the named souls' scores, P-02). */
-  merit: number | null;
-  demerit: number | null;
-}
+/** One category's weight inside the month. Withheld for VIEWER under a search (the sums are then the named souls' scores). */
+export type LedgerJournalCategory = Withheld<Schemas["LedgerJournalCategory"], "merit" | "demerit">;
 
-/** One MERIT / DEMERIT record of the month. `day` is the UTC date the month
- *  was cut on — group by it, never by the browser's local date. */
-export interface LedgerJournalRow {
-  id: string;
-  soul_id: string;
-  soul_name: string;
-  record_type: "MERIT" | "DEMERIT";
-  category: string;
-  description: string;
-  /** null for VIEWER (P-02). */
-  weight: number | null;
-  statute_clause: string;
-  recorded_at: string;
-  day: string;
-}
+/** One MERIT / DEMERIT record of the month. `day` is the UTC date the month was cut on — group by it, never by
+ *  the browser's local date. `weight` is withheld for VIEWER. */
+export type LedgerJournalRow = Withheld<Schemas["LedgerJournalRow"], "weight">;
 
 /**
- * 200 body of GET /ledger/journal/ — 功过总账 (backend/apps/ledger/journal.py).
- * The four pillars are raw record weight, not the decayed `karmic_balance`:
- * `opening + received - disbursed === closing`.
+ * 200 body of GET /ledger/journal/ — 功过总账 (backend/apps/ledger/journal.py). The four pillars are raw record
+ * weight, not the decayed `karmic_balance` (`opening + received - disbursed === closing`), and withheld for VIEWER
+ * under a search. `totals_whole_hall`: 明细按数据范围收窄、合计仍是全殿时为 true。
  */
-export interface LedgerJournal {
-  month: string;
-  /** The four pillars are null for VIEWER under a search (P-02). */
-  opening: number | null;
-  received: number | null;
-  disbursed: number | null;
-  closing: number | null;
-  soul_count: number;
-  record_count: number;
-  /** 明细按数据范围收窄、合计仍是全殿时为 true。 */
-  totals_whole_hall: boolean;
-  categories: LedgerJournalCategory[];
-  page: number;
-  page_size: number;
-  count: number;
-  results: LedgerJournalRow[];
-}
+export type LedgerJournal = Withheld<
+  Omit<Schemas["LedgerJournal"], "categories" | "results">,
+  "opening" | "received" | "disbursed" | "closing"
+> & { categories: LedgerJournalCategory[]; results: LedgerJournalRow[] };
 
 /** 总账与其导出共用的筛选。`search`:灵魂姓名(包含)或整条灵魂 id。 */
 export interface LedgerJournalParams {
