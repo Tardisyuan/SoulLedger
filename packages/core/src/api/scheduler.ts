@@ -1,4 +1,5 @@
 import { api } from "./client";
+import type { components } from "./generated/schema";
 import type { PaginatedResponse } from "./users";
 
 /**
@@ -15,77 +16,28 @@ export type TaskRunTrigger = "SCHEDULE" | "MANUAL";
 
 export type ScheduledJobScope = "TENANT" | "GLOBAL";
 
+type Schemas = components["schemas"];
+
+/** The run's two enums, as this module's unions (see the note above). */
+type RunEnums = { readonly status: TaskRunStatus; readonly trigger: TaskRunTrigger };
+
 /** TaskRunSummarySerializer — the `last_run` on a job row. */
-export interface TaskRunSummary {
-  id: number;
-  status: TaskRunStatus;
-  trigger: TaskRunTrigger;
-  queued_at: string;
-  started_at: string | null;
-  finished_at: string | null;
-  duration_ms: number | null;
-}
+export type TaskRunSummary = Omit<Schemas["TaskRunSummary"], keyof RunEnums> & RunEnums;
 
 /** ScheduledJobSerializer. One row per (job, tenant); `tenant` null = GLOBAL. */
-export interface ScheduledJob {
-  id: number;
-  job_key: string;
-  periodic_task_name: string;
-  task_name: string;
-  scope: ScheduledJobScope;
-  tenant: number | null;
-  tenant_code: string | null;
-  description_key: string;
-  enabled: boolean;
-  minute: string | null;
-  hour: string | null;
-  day_of_month: string | null;
-  month_of_year: string | null;
-  day_of_week: string | null;
-  timezone: string;
-  max_runtime_seconds: number;
-  next_run_at: string | null;
-  last_run: TaskRunSummary | null;
-  overdue: boolean;
-  expected_at: string | null;
-  consecutive_failures: number;
-  last_alerted_at: string | null;
-}
+export type ScheduledJob = Omit<Schemas["ScheduledJob"], "scope" | "last_run"> & {
+  readonly scope: ScheduledJobScope;
+  readonly last_run: TaskRunSummary | null;
+};
 
-/** TaskRunSerializer. `error` is truncated server-side (≤4000 chars, traceback tail). */
-export interface TaskRun extends TaskRunSummary {
-  job: number | null;
-  task_name: string;
-  celery_task_id: string;
-  tenant: number | null;
-  /** Code and display name of `tenant` (added 2026-09-24); null for a global
-   *  run. The panel used to map the pk to a code through the job list. */
-  tenant_code: string | null;
-  tenant_display_name: string | null;
-  worker_hostname: string;
-  error: string;
-  result: string;
-  triggered_by: number | null;
-  triggered_by_username: string | null;
-}
+/** TaskRunSerializer. `error` is truncated server-side (≤4000 chars, traceback tail); `tenant_code` /
+ *  `tenant_display_name` are null for a global run. */
+export type TaskRun = Omit<Schemas["TaskRun"], keyof RunEnums> & RunEnums;
 
 /** PATCH body: any subset. There is no PUT. 400 is `{cron: [...]}` or `{timezone: [...]}`. */
-export interface ScheduledJobUpdate {
-  enabled?: boolean;
-  minute?: string;
-  hour?: string;
-  day_of_month?: string;
-  month_of_year?: string;
-  day_of_week?: string;
-  timezone?: string;
-}
+export type ScheduledJobUpdate = Schemas["PatchedScheduledJobUpdate"];
 
-export interface RebuildResult {
-  created: number;
-  updated: number;
-  removed: number;
-  legacy_removed: number;
-}
+export type RebuildResult = Schemas["RebuildResult"];
 
 export interface TaskRunFilters {
   job?: number;
