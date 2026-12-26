@@ -19,15 +19,13 @@ from apps.core.shard_reads import with_fanout
 from apps.core.tenant import request_tenant, scope_to_tenant
 from apps.core.viewsets import AuditUserViewSetMixin, CodenameViewSetMixin, DataScopeViewSetMixin
 from apps.perm.filters import DataScopeFilter
-from apps.workflow import decision_codes, segments
+from apps.workflow import segments
 from apps.workflow.filters import WorkflowFilter
 from apps.workflow.models import (
     ApprovalNode,
     ApprovalWorkflow,
     EscalationRefusedError,
     FinalReviewRequiredError,
-    NodeStatus,
-    VerdictRefusedError,
     WorkflowTemplate,
 )
 from apps.workflow.serializers import (
@@ -52,7 +50,7 @@ from apps.workflow.serializers import (
     WorkflowTemplateVersionSerializer,
     refuse_started,
 )
-from apps.workflow.services import WorkflowInProgressError, WorkflowService
+from apps.workflow.services import WorkflowInProgressError, WorkflowService, decide
 
 
 class WorkflowTemplateViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, TenantQuerySetMixin, TenantCreateMixin, AuditUserViewSetMixin, viewsets.ModelViewSet):
@@ -707,137 +705,20 @@ class ApprovalWorkflowViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, Tenan
     @extend_schema(request=WorkflowNodeActionSerializer, responses=ApprovalWorkflowSerializer)
     @action(detail=True, methods=["post"])
     def approve_node(self, request, pk=None):
-        """
-        Approve/decide on the current node.
-        """
+        """Approve/decide on the current node (or the one `node_id` names); the rules are `services.decide`."""
         workflow = self.get_object()
-
         serializer = WorkflowNodeActionSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-
-        node_id = serializer.validated_data.get("node_id")
-        if node_id:
-            node = workflow.nodes.filter(id=node_id).first()
-        else:
-            node = workflow.get_current_node()
-
-        if not node:
-            return problem(status.HTTP_404_NOT_FOUND, None, "Node not found")
-
-        if node.status != NodeStatus.PENDING:
-            code, extra = decision_codes.block_for(node, request.user)
-            return problem(status.HTTP_400_BAD_REQUEST, code, "Node already processed", **extra)
-
-        # Approver identity. `workflow.approve` (CodenamePermission, above)
-        # answers "may this user approve things" — it cannot answer "may this
-        # user approve *this* node", because that depends on who the node names.
-        # Every JUDGE and ADMIN holds the codename, so without this check any of
-        # them could decide a node reserved for 阎罗王, and `complete_node` would
-        # write their name into `node.approver` as though they were.
-        #
-        # `ApprovalNode.can_approve` existed to answer exactly this and was
-        # never called from anywhere — the guard was written, then bypassed by
-        # its own call site. This is that call site.
-        #
-        # `can_approve` is now the *only* gate. It used to be scoped to nodes
-        # that already named an approver (`node.designates_approver and ...`),
-        # which sounded conservative and was in practice a no-op: measured on
-        # 2026-08-15, all 30 ApprovalNodes in the live database were SYSTEM, so
-        # the condition was False for every row that existed and the guard
-        # refused nothing. The scope has been removed and the nodes have been
-        # given the approvers their own templates name
-        # (0011_backfill_ten_court_approvers, and WorkflowService now sets them
-        # at creation), so the check applies to the rows instead of stepping
-        # around them.
-        #
-        # A node that still designates nobody is refused too — see
-        # ApprovalNode.can_approve for why that is the only non-guessing
-        # answer. It is refused with a different message, because "you are not
-        # the approver" and "this node has no approver" are fixed differently:
-        # the first is somebody else's to decide, the second is a
-        # misconfiguration. Both point at `escalate`, which is the sanctioned
-        # way past and leaves an AuditLog.
-        if not node.can_approve(request.user):
-            if not node.designates_approver:
-                return problem(status.HTTP_403_FORBIDDEN, "no_approver",
-                               "该节点未指定审批人（approver_type=SYSTEM 或 approver_actor 为空），"
-                            "无人满足其身份条件；请为节点配置审批人，或使用越级推进（escalate）"
-                            "留痕推进")
-            return problem(status.HTTP_403_FORBIDDEN, decision_codes.block_for(node, request.user)[0],
-                           "只有该节点指定的审批人可以审批；如需推进请使用越级推进（escalate）")
-        if not workflow.is_current(node):
-            # Only the stop the flow stands on (2026-10-18); a later stop waits its turn. After the identity
-            # check: someone who is not this stop's approver is told so first.
-            return problem(status.HTTP_409_CONFLICT, "not_current", "This is not the current step.")
-
-        verdict = serializer.validated_data["verdict"]
-        notes = serializer.validated_data.get("notes", "")
-
-        from apps.workflow import cosign
-
-        if node.cosigners_json and cosign.blocks_approval(node, request.user, verdict in ("PASSED", "CONFIRMED")):
-            return problem(status.HTTP_409_CONFLICT, "cosigners_pending", "被加签的人还没有全部签完,你的批准暂不能生效。")
-        soul_reason = serializer.validated_data.get("rejection_reason_for_soul", "")
-
-        # 转生申请:驳回必须附一段给灵魂看的理由(2026-09-17 用户决定)。节点 notes 是内部备注。
-        from apps.soul_accounts import rebirth
-
-        if rebirth.requires_reason_for_soul(workflow, verdict) and not soul_reason.strip():
-            said = "驳回转生申请必须填写给灵魂的驳回理由(rejection_reason_for_soul);内部备注写在 notes。"
-            return problem(status.HTTP_400_BAD_REQUEST, "reason_required", said,
-                           errors=[{"field": "rejection_reason_for_soul", "code": "required", "detail": said}])
-
-        # 官员端 App 驳回必须写理由(`require_reason`,桌面端不传,行为不变)。
-        # 转生申请的理由已由上面那道检查负责(给灵魂的那段)。
-        if (
-            serializer.validated_data["require_reason"]
-            and verdict not in rebirth.PASSING_VERDICTS
-            and not notes.strip()
-            and not rebirth.requires_reason_for_soul(workflow, verdict)
-        ):
-            return problem(status.HTTP_400_BAD_REQUEST, "reason_required", "驳回必须写理由。")
-
+        data = serializer.validated_data
         try:
-            # 决定与给灵魂的理由同一事务(申请状态的同步也在这个事务里,见下)。
-            with transaction.atomic():
-                success = workflow.complete_node(node.id, verdict, notes, user=request.user)
-                if success and rebirth.requires_reason_for_soul(workflow, verdict):
-                    rebirth.record_reason_for_soul(workflow, soul_reason.strip())
-                if success:
-                    # The decision on the soul's timeline: same transaction as the decision, so a failed event
-                    # row rolls the approval / rejection back and the real error reaches this request.
-                    node.refresh_from_db()
-                    # A rebirth application's status follows the flow in `_finish`, inside `complete_node`.
-                    WorkflowService.record_events(workflow, node=node)
+            decide(workflow, request.user, data["verdict"], node_id=data.get("node_id"), notes=data["notes"],
+                   soul_reason=data["rejection_reason_for_soul"], require_reason=data["require_reason"])
         except _hook_refusals() as exc:
             # The last stop of a flow that merged a cross-realm judgment ends that judgment (第四十三批), and it
             # cannot end yet — a participating realm has not filled its sentence stop; or another end-of-flow hook
             # refused (`_hook_refusals`). Nothing was recorded.
             return _hook_refused(exc)
-        except VerdictRefusedError as exc:
-            # `complete_node` raises when the node declares
-            # `required_verdicts` and this verdict is not in it (`verdict_not_accepted`), or for SKIPPED
-            # (`skipped_not_a_verdict`). A 400 rather than a 500: the client sent a verdict this node does not
-            # accept, and it can see which ones it does.
-            return problem(status.HTTP_400_BAD_REQUEST, exc.code, str(exc), required_verdicts=node.required_verdicts)
-        if success:
-            # Whoever the workflow moved on to hears about it (the timeline event was written above, in the
-            # decision's transaction).
-            node.refresh_from_db()
-            WorkflowService.announce(workflow, node=node)
-            return Response(ApprovalWorkflowSerializer(workflow, context={"request": request}).data)
-        # `complete_node` now re-checks the node's status under a row lock, so
-        # the common reason to land here is that another decision was recorded
-        # between this request's guard and that lock. "Failed to complete node"
-        # would leave the caller unable to tell a lost race from a bad request
-        # -- and the whole point of the lock is that the loser must find out.
-        node.refresh_from_db()
-        if node.status != NodeStatus.PENDING:
-            return problem(status.HTTP_409_CONFLICT, "already_handled",
-                           f"Its verdict is {node.verdict or node.status}. Your "
-                        f"decision was not recorded.",
-                           handled_by=decision_codes.handled_by(node), node_status=node.status)
-        return problem(status.HTTP_400_BAD_REQUEST, None, "Failed to complete node")
+        return Response(ApprovalWorkflowSerializer(workflow, context={"request": request}).data)
 
     @extend_schema(responses=WorkflowStatsSerializer)
     @action(detail=True, methods=["get"])

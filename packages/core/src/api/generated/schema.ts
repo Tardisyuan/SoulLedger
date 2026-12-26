@@ -10703,7 +10703,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Approve/decide on the current node. */
+        /** @description Approve/decide on the current node (or the one `node_id` names); the rules are `services.decide`. */
         post: operations["v1_workflows_approve_node_create"];
         delete?: never;
         options?: never;

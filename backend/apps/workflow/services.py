@@ -6,6 +6,7 @@ import logging
 
 from django.db import DatabaseError, transaction
 
+from apps.core.problems import Refusal
 from apps.judgment.models import Judgment, case_civilization
 from apps.souls.models import Civilization
 from apps.workflow.models import (
@@ -15,6 +16,7 @@ from apps.workflow.models import (
     CaseType,
     NodeStatus,
     NodeType,
+    VerdictRefusedError,
     WorkflowTemplate,
 )
 from apps.workflow.node_shape import normalize_template_node
@@ -1050,3 +1052,106 @@ class WorkflowService:
             "pending_nodes": pending,
             "progress_percent": (approved / total * 100) if total > 0 else 0,
         }
+
+
+# ── 一个站的决定(`POST /workflows/{id}/approve_node/`)────────────────────────
+
+
+class DecisionRefusedError(Refusal):
+    """`decide` refused before anything was written; the handler answers `problem(status, code, str(exc), **extra)`."""
+
+
+def decide(workflow: ApprovalWorkflow, user, verdict: str, *, node_id=None, notes: str = "",
+           soul_reason: str = "", require_reason: bool = False) -> None:
+    """A person's decision on a node: who may decide it, whether it is the stop the flow stands on, owed co-signatures,
+    the reasons a refusal needs — then `complete_node` and the soul's timeline, in one transaction; the announcement
+    after it commits. Raises `DecisionRefusedError`, and lets the end-of-flow hooks' refusals through (the view
+    answers those, as for `advance` and `escalate`). The timeout processor decides without a person and calls
+    `complete_node` itself.
+
+    THE CHECKS RUN UNDER THE ROW LOCKS `complete_node` TAKES (workflow, then node — its order): who the node names
+    (a timeout re-routes it, `timeouts.py`), which stop is current and who still owes a co-signature all change under
+    a concurrent request. Checked before the lock, a stale pass reached `complete_node`, whose own re-check answered
+    False and left the caller a bare 400 "Failed to complete node". Only the unlocked `status != PENDING` fast path
+    stays before the lock (400 with the `decision_codes` code); a decision that lands between it and the lock is
+    answered 409 `already_handled` under the lock, as before.
+    """
+    from apps.soul_accounts import rebirth
+    from apps.workflow import cosign, decision_codes
+
+    node = workflow.nodes.filter(id=node_id).first() if node_id else workflow.get_current_node()
+    if not node:
+        raise DecisionRefusedError("Node not found", "", status=404)
+    if node.status != NodeStatus.PENDING:
+        code, extra = decision_codes.block_for(node, user)
+        raise DecisionRefusedError("Node already processed", code, **extra)
+
+    passing = verdict in rebirth.PASSING_VERDICTS
+    with transaction.atomic():
+        workflow._lock_and_reload()
+        node = ApprovalNode.objects.select_for_update().get(pk=node.pk)
+        if node.status != NodeStatus.PENDING:
+            raise _lost_race(node)
+        # Approver identity. `workflow.approve` (the view's CodenamePermission) answers "may this user approve
+        # things", not "this node": every JUDGE and ADMIN holds the codename, and without this any of them could
+        # decide a node reserved for 阎罗王 and have their name written into `node.approver`. `can_approve` is the
+        # only gate; a node that designates nobody is refused too (no approver anyone could be), with its own
+        # message because it is fixed by configuring the node. Both point at `escalate`, which leaves an AuditLog.
+        if not node.can_approve(user):
+            if not node.designates_approver:
+                raise DecisionRefusedError(
+                    "该节点未指定审批人（approver_type=SYSTEM 或 approver_actor 为空），"
+                    "无人满足其身份条件；请为节点配置审批人，或使用越级推进（escalate）留痕推进",
+                    "no_approver", status=403)
+            raise DecisionRefusedError("只有该节点指定的审批人可以审批；如需推进请使用越级推进（escalate）",
+                                       decision_codes.block_for(node, user)[0], status=403)
+        if not workflow.is_current(node):
+            # Only the stop the flow stands on (2026-10-18). After the identity check: someone who is not this
+            # stop's approver is told so first.
+            raise DecisionRefusedError("This is not the current step.", "not_current", status=409)
+        if node.cosigners_json and cosign.blocks_approval(node, user, passing):
+            raise DecisionRefusedError("被加签的人还没有全部签完,你的批准暂不能生效。", "cosigners_pending", status=409)
+        # 转生申请:驳回必须附一段给灵魂看的理由(2026-09-17 用户决定)。节点 notes 是内部备注。
+        for_soul = rebirth.requires_reason_for_soul(workflow, verdict)
+        if for_soul and not soul_reason.strip():
+            said = "驳回转生申请必须填写给灵魂的驳回理由(rejection_reason_for_soul);内部备注写在 notes。"
+            raise DecisionRefusedError(said, "reason_required",
+                                       errors=[{"field": "rejection_reason_for_soul", "code": "required",
+                                                "detail": said}])
+        # 官员端 App 驳回必须写理由(`require_reason`,桌面端不传)。转生申请的理由由上面那道检查负责。
+        if require_reason and not passing and not notes.strip() and not for_soul:
+            raise DecisionRefusedError("驳回必须写理由。", "reason_required")
+
+        # 决定与给灵魂的理由同一事务(申请状态的同步在 `complete_node` 的 `_finish` 里,也在这个事务里)。
+        try:
+            success = workflow.complete_node(node.id, verdict, notes, user=user)
+        except VerdictRefusedError as exc:
+            # The node declares `required_verdicts` and this verdict is not in it (`verdict_not_accepted`), or it is
+            # SKIPPED (`skipped_not_a_verdict`): a 400 that says which verdicts the node does accept.
+            raise DecisionRefusedError(str(exc), exc.code, required_verdicts=node.required_verdicts) from exc
+        if success:
+            if for_soul:
+                rebirth.record_reason_for_soul(workflow, soul_reason.strip())
+            # The decision on the soul's timeline: same transaction, so a failed event row rolls the decision back
+            # and the real error reaches this request.
+            node.refresh_from_db()
+            WorkflowService.record_events(workflow, node=node)
+    if not success:
+        # Under the locks only a refusal `complete_node` makes itself lands here (a countersign user holding no
+        # unsigned slot, a verdict-free path it declines).
+        node.refresh_from_db()
+        if node.status != NodeStatus.PENDING:
+            raise _lost_race(node)
+        raise DecisionRefusedError("Failed to complete node")
+    # Whoever the workflow moved on to hears about it.
+    node.refresh_from_db()
+    WorkflowService.announce(workflow, node=node)
+
+
+def _lost_race(node) -> DecisionRefusedError:
+    """Another decision was recorded between the unlocked check and the lock: the loser must find out."""
+    from apps.workflow import decision_codes
+
+    return DecisionRefusedError(f"Its verdict is {node.verdict or node.status}. Your decision was not recorded.",
+                                "already_handled", status=409, handled_by=decision_codes.handled_by(node),
+                                node_status=node.status)

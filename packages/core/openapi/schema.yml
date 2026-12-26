@@ -23793,7 +23793,8 @@ paths:
   /api/v1/workflows/{id}/approve_node/:
     post:
       operationId: v1_workflows_approve_node_create
-      description: Approve/decide on the current node.
+      description: Approve/decide on the current node (or the one `node_id` names);
+        the rules are `services.decide`.
       parameters:
       - in: path
         name: id
