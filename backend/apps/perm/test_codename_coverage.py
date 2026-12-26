@@ -16,11 +16,11 @@ narrower one is left in place deliberately.
 Two things make the enumeration below trustworthy, and both were mistakes made
 while writing it:
 
-1. It walks the real URLconf, not `apps.*.views` modules. `apps/authentication`,
-   `apps/core` and `apps/death_sync` have no `__init__.py` — they are namespace
-   packages, so `pkgutil.iter_modules(apps.__path__)` skips them silently. A
-   module walk therefore misses UserViewSet and LoginLogViewSet entirely, and
-   misses them without any error. Routing is also the honest definition of
+1. It walks the real URLconf, not `apps.*.views` modules. Until 2026-12-27
+   `apps/authentication`, `apps/core` and `apps/death_sync` had no `__init__.py`
+   — namespace packages, which `pkgutil.iter_modules(apps.__path__)` skips
+   silently — so a module walk missed UserViewSet and LoginLogViewSet entirely,
+   without any error. Routing is also the honest definition of
    "every view in the project": a view nothing routes to cannot be reached.
 
 2. It enumerates every action a view can dispatch, not just the ones named in
