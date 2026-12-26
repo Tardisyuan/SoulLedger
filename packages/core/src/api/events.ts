@@ -1,23 +1,17 @@
 import { api } from "./client";
+import type { components } from "./generated/schema";
 import type { PaginatedResponse } from "./users";
 
 /**
- * SoulEventSerializer (backend/apps/events/serializers.py:9).
- *
- * The timestamp key is `create_time`. `created_at` was declared required here
- * and is not a field on the serializer at all — it never arrives.
+ * SoulEventSerializer (backend/apps/events/serializers.py). The timestamp key is `create_time`. `payload` is a
+ * JSONField, `unknown` in the schema; it is always an object. `event_type` stays `string`, not EventTypeEnum: a
+ * client built before a new type was added still receives it, and the timeline renders such a row rather than
+ * dropping it (`soulLifecycleRows.test.ts` "SOME_FUTURE_EVENT_TYPE").
  */
-export interface SoulEvent {
-  id: string;
-  soul: string;
-  soul_name?: string;
-  event_type: string;
+export type SoulEvent = Omit<Required<components["schemas"]["SoulEvent"]>, "payload" | "event_type"> & {
   payload: Record<string, unknown>;
-  actor: string;
-  actor_display_name?: string;
-  actor_role?: string;
-  create_time: string;
-}
+  event_type: string;
+};
 
 /**
  * `GET /events/` 的查询参数(backend/apps/events/views.py)。日期是 YYYY-MM-DD、两端都含;
@@ -37,6 +31,7 @@ export interface SoulEventListParams {
 
 export const eventsApi = {
   list: (params?: SoulEventListParams) => api.get<PaginatedResponse<SoulEvent>>("/events/", { params }),
-  /** 「全部操作人」下拉:本殿出现过的非系统操作人(最多 200 个)。接受与 list 相同的日期参数。 */
+  /** 「全部操作人」下拉:本殿出现过的非系统操作人(最多 200 个)。接受与 list 相同的日期参数。
+   *  A bare array (`Response(list(names))`); the schema wraps it in a page envelope, which the view never sends. */
   actors: (params?: Pick<SoulEventListParams, "start_date" | "end_date">) => api.get<string[]>("/events/actors/", { params }),
 };

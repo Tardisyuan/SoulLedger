@@ -247,7 +247,7 @@ describe("SoulLifecycleTimeline — tabs and system-event toggle", () => {
   ];
 
   const events: SoulEvent[] = [
-    { id: "evt-1", soul: "soul-1", event_type: "KARMA_RECALCULATED", payload: { delta: 3 }, actor: "system", create_time: "2020-01-05T00:00:00Z" },
+    { id: "evt-1", soul: "soul-1", soul_name: "", event_type: "KARMA_RECALCULATED", payload: { delta: 3 }, actor: "system", actor_display_name: "", actor_role: "", create_time: "2020-01-05T00:00:00Z" },
   ];
 
   it("仅业力 tab hides judgment markers but keeps the karma row", () => {

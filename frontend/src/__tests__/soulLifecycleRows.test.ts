@@ -235,6 +235,9 @@ describe("system events — grouping and payload decoding", () => {
       event_type: "KARMA_RECALCULATED",
       payload: {},
       actor: "system",
+      soul_name: "",
+      actor_display_name: "",
+      actor_role: "",
       create_time: "2020-01-01T00:00:00Z",
       ...overrides,
     };
@@ -418,7 +421,7 @@ describe("filterRows / sortRows", () => {
 
 describe("lost / recall state changes (batch 50 T-1)", () => {
   const ev = (id: string, payload: Record<string, unknown>, actor = "cui"): SoulEvent => ({
-    id, soul: "s1", event_type: "STATE_CHANGED", payload, actor, create_time: "2026-10-24T06:20:00Z",
+    id, soul: "s1", soul_name: "", event_type: "STATE_CHANGED", payload, actor, actor_display_name: "", actor_role: "", create_time: "2026-10-24T06:20:00Z",
   });
   const labels = {
     eventType: (raw: string) => `ev:${raw}`,
