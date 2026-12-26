@@ -229,15 +229,15 @@ export function withAlpha(color: string, alpha: number): string {
   return `${color.slice(0, 7)}${Math.round(alpha * 255).toString(16).padStart(2, "0").toUpperCase()}`;
 }
 
+/** The general curves (the web's --ease-*), as cubic-bezier control points for `Easing.bezier(...)`. */
+export const curves = { standard: m.ease.standard, enter: m.ease.enter, exit: m.ease.exit } as const;
+
 /**
  * The brand mark's two colours (v3 第三批 品牌色令牌): the gold balance on the deep canvas. For
  * the app icon (scripts/build-app-icon.mjs) only — never a UI colour, so it sits outside both schemes
  * and `Theme`. v4 leaves the mark alone, so these stay (`ground` was v3's dark canvas; v4's is #111113)
  * and the icons do not move. The cold start left it in 第六十一批 一: it reads `splash` below.
  */
-/** The general curves (the web's --ease-*), as cubic-bezier control points for `Easing.bezier(...)`. */
-export const curves = { standard: m.ease.standard, enter: m.ease.enter, exit: m.ease.exit } as const;
-
 export const brand = { mark: "#ECAA3D", ground: "#10120F" } as const;
 
 /**

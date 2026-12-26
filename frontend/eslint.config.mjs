@@ -78,7 +78,8 @@ const rel = (f) => path.relative(ROOT, f).split(path.sep).join("/");
 const BASELINE_FILE = "eslint.design-guard-baseline.json";
 const LEGACY = JSON.parse(fs.readFileSync(path.join(ROOT, BASELINE_FILE), "utf8"));
 
-// 字号七档 = 规范 v2 补足 A3:2xs / xs / sm / md / lg / xl / display = 11/12/13/15/20/28/40
+// 字号档 = 2xs / xs / sm / md / lg / xl / display = 11/12/14/16/20/32/40(2026-11-15 十档,值在
+// packages/core/tokens 的 `text`;另有 head 24、dossier 32 与两档 clamp 展示字号)
 // (@theme 里 `--text-*: initial` 清掉了其余)。被禁的是 Tailwind 其余默认名、八档时代的
 // 01…08,以及 v1 的 quote(A3 把它并进了 15 的 read 档)—— 这些都已不生成任何 CSS,
 // 写了等于没写字号。
