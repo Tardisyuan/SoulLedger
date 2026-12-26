@@ -355,8 +355,11 @@
      `designGuardContract` 现在只放行 0 / 9999px / 50%,这两档要等
      基础组件那一阶段连同守卫一起放开,在那之前它们不会被任何调用点用到。 */
   /* 规范 v4(用户 2026-11-06):控件 4px 不变,面板与弹层由 8px 改 6px(稿子 `.card` 6px)。 */
+  /* @tokens:start (radius) —— 值由 scripts/build-tokens.mjs 从 packages/core/tokens/semantic.tokens.json 的 `radius` 写入,
+     App 的 `radius.control` / `radius.dialog`(= panel)从同一份 JSON 生成。 */
   --radius-control: 4px;
   --radius-panel: 6px;
+  /* @tokens:end (radius) */
 
   /* 控件三档高度。这里是**触屏**的值(规范 v3,2026-10-01 起全站在用):
    *   sm 44px   md 48px   lg 56px      表格行 min-height 64px、表头 44px、行内动作列 44px
@@ -367,10 +370,13 @@
    * 手写控件都写 `h-(--control-h-*)` / `min-h-(--table-row-h)`,不写 h-11 / h-12 这类等值的
    * 类名 —— 等值的类名改这里时不会跟着变。(此前就已是 44 的 `min-h-11` 等处没动,它们本来
    * 就达标。)44 同时就是 393 宽下的触控下限,所以此前各处的 `max-sm:min-h-11` 补丁随之删掉。 */
+  /* @tokens:start (control-h) —— 值由 scripts/build-tokens.mjs 从 semantic.tokens.json 的 `control-h` / `table-row-h` 写入;
+     App 的 `touch.controlSm` / `touch.controlMd` 同源。精确指针的覆盖值只在网页,不在这里。 */
   --control-h-sm: 44px;
   --control-h-md: 48px;
   --control-h-lg: 56px;
   --table-row-h: 64px;
+  /* @tokens:end (control-h) */
 
   /* 规范 v3 推翻了「全站无阴影,弹层靠 1px 墨框」。两档,用途同样写死:
        raised   资料舱、批量操作条 —— 贴在页面上、但要读出「浮起一层」
@@ -917,8 +923,11 @@
     --safe-b: env(safe-area-inset-bottom, 0px);
     /* 门内页签条(`DoorTabs`)的高:画出来时它把 45px 写进 `--door-tabs-on`;≤ 768 不画那一条,下面归 0。 */
     --door-tabs-h: var(--door-tabs-on, 0px);
-    /* 状态标签的高(第三十批第 1 步第 2 条):触屏 28,精确指针 22(下面「精确指针的默认档」里覆盖)。 */
+    /* 状态标签的高(第三十批第 1 步第 2 条):触屏 28,精确指针 22(下面「精确指针的默认档」里覆盖)。
+       28 由 scripts/build-tokens.mjs 从 component.tokens.json 的 `tag-h` 写入(App 的 `touch.tag` 同源)。 */
+    /* @tokens:start (tag-h) */
     --tag-h: 28px;
+    /* @tokens:end (tag-h) */
     /* 「以此人身份查看」固定条的高度(代看时 AppLayout 写成 2.5rem;平时 0)。它在工具条之上,
        所以工具条、身份带、导航与页面里的吸顶条都再让出这一段。 */
     --imp-h: 0px;

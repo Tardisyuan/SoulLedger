@@ -1186,6 +1186,127 @@
       }
     }
   },
+  "space": {
+    "$description": "The spacing scale (spec v2 A2): 2 / 4 / 8 / 12 / 16 / 24 / 32 / 48, by index. App only (`space` in packages/mobile-ui/src/theme.generated.ts): the web keeps Tailwind's --spacing 0.25rem, and frontend/eslint.config.mjs reads this group for RHYTHM_OK (px / 4 = the Tailwind step: 0.5 / 1 / 2 / 3 / 4 / 6 / 8 / 12).",
+    "$type": "dimension",
+    "$extensions": {
+      "org.soulledger": {
+        "css": false
+      }
+    },
+    "0": {
+      "$value": {
+        "value": 2,
+        "unit": "px"
+      }
+    },
+    "1": {
+      "$value": {
+        "value": 4,
+        "unit": "px"
+      }
+    },
+    "2": {
+      "$value": {
+        "value": 8,
+        "unit": "px"
+      }
+    },
+    "3": {
+      "$value": {
+        "value": 12,
+        "unit": "px"
+      }
+    },
+    "4": {
+      "$value": {
+        "value": 16,
+        "unit": "px"
+      }
+    },
+    "5": {
+      "$value": {
+        "value": 24,
+        "unit": "px"
+      }
+    },
+    "6": {
+      "$value": {
+        "value": 32,
+        "unit": "px"
+      }
+    },
+    "7": {
+      "$value": {
+        "value": 48,
+        "unit": "px"
+      }
+    }
+  },
+  "radius": {
+    "$description": "v4 (user 2026-11-06): control 4 (inputs, buttons, tags), panel 6 (dialogs, popovers, panels). The apps call the panel radius `dialog`. --radius-sheet 12 is component.tokens.json's.",
+    "$type": "dimension",
+    "control": {
+      "$value": {
+        "value": 4,
+        "unit": "px"
+      }
+    },
+    "panel": {
+      "$value": {
+        "value": 6,
+        "unit": "px"
+      }
+    }
+  },
+  "control-h": {
+    "$description": "Control heights on a touch screen (spec v3): sm 44, md 48 (a text field), lg 56. The precise-pointer desk sizes (32 / 36 / 40) are a web-only override in globals.css's utilities layer. The apps read sm / md (`touch`).",
+    "$type": "dimension",
+    "sm": {
+      "$value": {
+        "value": 44,
+        "unit": "px"
+      }
+    },
+    "md": {
+      "$value": {
+        "value": 48,
+        "unit": "px"
+      }
+    },
+    "lg": {
+      "$value": {
+        "value": 56,
+        "unit": "px"
+      }
+    }
+  },
+  "table-row-h": {
+    "$type": "dimension",
+    "$description": "A table row's min-height on a touch screen; 46 on a desk (a web-only override).",
+    "$value": {
+      "value": 64,
+      "unit": "px"
+    }
+  },
+  "opacity": {
+    "$description": "Design batch 67 三: three fade tiers, on a whole block only (a row, an image, a bubble). gone: unavailable or gone; pending: in progress, not settled; recede: a step back but still read. App only (GONE_OPACITY / PENDING_OPACITY / RECEDE_OPACITY).",
+    "$type": "number",
+    "$extensions": {
+      "org.soulledger": {
+        "css": false
+      }
+    },
+    "gone": {
+      "$value": 0.45
+    },
+    "pending": {
+      "$value": 0.6
+    },
+    "recede": {
+      "$value": 0.85
+    }
+  },
   "app": {
     "$description": "Values only the apps draw: v4's translucent hairlines (the web composites them into --color-line / surface-3), the app's scrim, and the app names warn / pos-bg (aliases of the web's color.warning / color.success-tint since Design batch 40). Never emitted to CSS.",
     "$type": "color",

@@ -151,8 +151,32 @@ export const splash = {
     "mark": "#8A6A24"
   }
 } as const;
+export const space = [
+  2,
+  4,
+  8,
+  12,
+  16,
+  24,
+  32,
+  48
+] as const;
 export const radius = {
+  "control": 4,
+  "panel": 6,
   "sheet": 12
+} as const;
+export const touch = {
+  "controlSm": 44,
+  "controlMd": 48,
+  "tag": 28,
+  "topline": 2,
+  "toastBar": 3
+} as const;
+export const opacity = {
+  "gone": 0.45,
+  "pending": 0.6,
+  "recede": 0.85
 } as const;
 export const alpha = {
   "highlight": 0.1

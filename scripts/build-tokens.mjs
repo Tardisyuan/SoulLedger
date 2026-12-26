@@ -4,7 +4,7 @@
  *
  *   packages/core/tokens/{primitive,semantic,component}.tokens.json   (DTCG 2025.10)
  *     → frontend/app/globals.css     the declarations between `@tokens:start` and `@tokens:end`
- *     → packages/mobile-ui/src/theme.generated.ts  the hex / rgba values (and the one radius) theme.ts re-exports
+ *     → packages/mobile-ui/src/theme.generated.ts  the colours, durations and sizes theme.ts re-exports
  *
  *   node scripts/build-tokens.mjs          write both outputs
  *   node scripts/build-tokens.mjs --check  write nothing; exit 1 if either output is stale
@@ -278,7 +278,16 @@ function buildApp() {
       dark: { ground: appValue("app.splash-ground", D), mark: appValue("app.splash-mark", D) },
       light: { ground: appValue("app.splash-ground", L), mark: appValue("app.splash-mark", L) },
     },
-    radius: { sheet: appPx("radius-sheet") },
+    space: Object.values(group("space", appPx)),
+    radius: { control: appPx("radius.control"), panel: appPx("radius.panel"), sheet: appPx("radius-sheet") },
+    touch: {
+      controlSm: appPx("control-h.sm"),
+      controlMd: appPx("control-h.md"),
+      tag: appPx("tag-h"),
+      topline: appPx("topline"),
+      toastBar: appPx("toast-bar"),
+    },
+    opacity: group("opacity", appNumber),
     alpha: { highlight: appNumber("highlight-alpha") },
     motionTokens: { ...group("motion", appMs), ease: group("ease", (p) => byPath.get(p).t.$value) },
   };
