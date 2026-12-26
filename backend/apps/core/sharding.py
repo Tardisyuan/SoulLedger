@@ -1,10 +1,12 @@
 """Where each model lives once the database is split by civilization (plan D1, D2, D4, D5, D7, D8 in
 the sharding plan (not in this repo); docs/ARCHITECTURE-tenant-sharding.md section 7).
 
-Nothing here routes a query yet: `config.sharding.ShardRouter` sends everything to "default" in
-stage 0. These functions are the vocabulary later stages route with, and
-`tests/test_shard_placement_inventory.py` pins what they derive, so a new model or foreign key
-changes a pinned list instead of silently changing where rows go.
+Routing happens elsewhere, on what this module derives: `config.sharding.ShardRouter` (allow_migrate /
+allow_relation, by `placement_of` / `placement`) and `apps.core.shard_reads` (db_for_read / db_for_write
+while `settings.SHARDED`). Here: the placements, the aliases (`alias_for_civilization`, `shard_aliases`,
+`fanout`), the startup refusal `check_shard_settings`, and the pre_save refusal of a constrained key that
+crosses civilizations (`connect`). `tests/test_shard_placement_inventory.py` pins what they derive, so
+a new model or foreign key changes a pinned list instead of silently changing where rows go.
 
 Placement is derived, not declared:
   REFERENCE  tenants.Tenant: the control database is the master, every shard holds a copy (D4).

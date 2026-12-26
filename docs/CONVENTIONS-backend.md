@@ -64,18 +64,30 @@ SQLite，探针于是连本地 socket，失败在"连不上"而不是"查不到"
 
 | 规则 | 出处 | 执法 |
 |---|---|---|
-| 19 个本地 app 在 `INSTALLED_APPS` | `config/settings.py:64-82` | — |
-| `apps.core` **不在** `INSTALLED_APPS`，只装 mixin / middleware / permission | `settings.py:64-82` | — |
-| 一个 app 必有 `models.py` / `serializers.py` / `views.py` / `urls.py` | 20/20 app 实况 | `[多数派 20/20]` |
-| `services.py` 装被两处以上调用的业务规则 | `apps/judgment/services.py:20-28` 写了理由 | `[多数派 11/19]`，`[文字]` |
+| 本地 app 全在 `INSTALLED_APPS` 的 `# Local apps` 段（2026-12-27 是 26 个；重数：`sed -n '/# Local apps/,/^]/p' backend/config/settings.py \| grep -c '"apps\.'`） | `config/settings.py` | — |
+| `apps.core` **不在** `INSTALLED_APPS`，只装 mixin / middleware / permission / 分库词汇 | `config/settings.py` | — |
+| `apps.core` 不新增对业务 app 的 import（现存的列成基线，只减不增） | — | `[test:test_core_does_not_reach_into_business_apps]` |
+| 一个 app 有 `models.py` / `serializers.py` / `views.py` / `urls.py` | app 实况；重数：`cd backend/apps && for f in models serializers views urls; do echo "$f $(ls */$f.py \| wc -l)"; done` | `[多数派]` |
+| 被两处以上调用的业务规则放 service 模块（`services.py` 或按用例命名的文件，见下） | `apps/judgment/services.py:20-28` 写了理由 | `[多数派]`，`[文字]` |
 | 业务逻辑不放 ViewSet、不放胖 serializer | `docs/CONVENTIONS.md:9-10,21-23`；`CONTRIBUTING.md:31-32` | **`[文字]`**。`apps/authentication/views.py` 730 行 |
 | 领域逻辑归属：CONTRIBUTING 说 Model，CONVENTIONS 说 Service | 见 §9 矛盾 #1 | `[文字]` |
 | 文件 ≤500 行**代码**（注释不计），拆分需要缺陷理由 | `CLAUDE.md:11-26` | **`[文字]`**，CLAUDE.md 自述"applied by eye"。范本是 `apps/actors/mythology/realms.py:16-29`（844 行，**拒绝拆分**并写明理由） |
 
-**命名空间包陷阱（会造成静默假绿）：** `apps/authentication`、`apps/core`、
-`apps/death_sync` **没有 `__init__.py`**，`pkgutil.iter_modules` 会静默跳过它们。
-`apps/perm/test_codename_coverage.py:18-23` 记录了因此漏掉 `UserViewSet` 的事故。
-**所有元测试因此都改成走 URLconf 而不是遍历模块** —— 新写元测试照此办理。
+**命名空间包陷阱（已修，2026-12-27）：** `apps/authentication`、`apps/core`、
+`apps/death_sync` 曾经**没有 `__init__.py`**，`pkgutil.iter_modules` / `walk_packages` 静默跳过它们。
+`apps/perm/test_codename_coverage.py:18-23` 记录了因此漏掉 `UserViewSet` 的事故。三个包现在都有
+`__init__.py`；新建 app 目录也要带一个 `[文字]`。元测试仍优先走 URLconf（"能路由到的才是视图"）。
+
+**import 与 service 的写法（2026-12-27）：**
+- 新代码默认在**模块顶部** import。函数内 import 要在同一行或上一行写一句理由：循环 import、
+  app registry 未就绪、Celery task 延迟加载之一 `[文字]`。（跨域方向另有守卫，见下。）
+- 新 service 写成**模块级函数**，文件按用例命名（如 `apps/judgment/handover.py`），不再新开
+  `XxxService` 类挂 `@staticmethod` `[文字]`。
+
+**跨域 import 的守卫（基线只减不增，`ast` 读，函数内的也算）：** 核心域（judgment / souls / workflow /
+disposition / sentence_plan / dispatch）不新增对边缘域 chat、social、notifications、soul_push、officer_app
+的 import（边缘域按 `docs/ARCHITECTURE-soul-app-and-domain-split.md` §4 的表；soul_assist 文档未列，不在内）
+`[test:test_core_domains_do_not_reach_into_chat_and_social]`。
 
 ---
 
@@ -122,10 +134,9 @@ are the whole of the isolation"）。
 
 ### 3.4 ADMIN 判定有两种写法
 
-正规写法 `is_tenant_exempt(user)`（`apps/core/tenant.py:37-45`）只用了 4 处；
-字面比较 `getattr(user, 'role', None) == 'ADMIN'` 有 ≥12 处
-（`apps/core/permissions.py:100,129,179`、`apps/dispatch/permissions.py:67,86`、
-`apps/ledger/views.py:243`、`apps/reincarnation/views.py:192,206`）。`[文字]`
+正规写法 `is_tenant_exempt(user)`（`apps/core/tenant.py`）；字面比较
+`getattr(user, 'role', None) == 'ADMIN'` 仍有残留。2026-09-06 是 4 : ≥12，2026-12-27 已反过来
+（grep 计数见 §14）。新代码用前者。`[文字]`
 
 ---
 
@@ -211,19 +222,20 @@ class XViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUserViewSetMixi
 4. `[test:test_declared_response_shapes_match_the_views]` —— 声明的响应体必须与
    `return Response(...)` 一致，**读不懂的返回算失败**。
 
-### 6.4 错误响应：没有统一形状，且这是明知的
+### 6.4 错误响应：一种形状，RFC 9457 problem
 
-**没有自定义 `EXCEPTION_HANDLER`。** `apps/core/schema.py:24-38` 记录了两种形状并存
-并**决定不统一**。【实跑】计数：
+2026-11-14 起（用户决定，一次切换，不双写）每个 4xx/5xx 都是 `application/problem+json`：
+`{"type", "title", "status", "code", "detail"?, "instance"?, "errors"?, …扩展字段}`，
+`code` 取自 `apps/core/problem_codes.py` 的 `ProblemCode`，客户端按它分支。
+`config/settings.py` 的 `REST_FRAMEWORK["EXCEPTION_HANDLER"] = "apps.core.problems.exception_handler"`。
+此前并存的三种形状（`{"error": …}`、`{"detail": …}`、DRF 字段 dict）已不再出现。
 
-- `{"error": "<句子>"}` — **79** 处（多数派）
-- `{"detail": "..."}` — **13** 处
-- `{"error": "<CODE>", "message": ...}` — 8 处（ledger 6、reincarnation 2）
+- view 返回 `problem(status, code, detail, **extra)`，或 `raise Problem(...)`；
+  service 抛 `Refusal` 子类（不依赖 DRF），未捕获时由 handler 转成 problem `[文字]`。
+- view 自己拼错误 dict 会红 `[test:test_problem_envelope]`；未登记的 code 在 pytest 里是 error
+  （`pytest.ini` 的 `UnknownProblemCode`）`[test]`。
 
-状态码语义是有共识的：状态机拒绝 **409**、输入问题 **400**、跨租户/不存在统一 **404**（不给 403）。
-
-**异常翻译在 view**：service 抛领域异常（`CitationRefusedError` 等），view `try/except`
-转 `Response`（`apps/judgment/views.py:361-372`）。view 层 `raise ValidationError` 仅 1 处。
+状态码语义：状态机拒绝 **409**、输入问题 **400**、跨租户/不存在统一 **404**（不给 403）`[文字]`。
 
 ---
 
@@ -493,26 +505,28 @@ fixture：全局在 `tests/conftest.py:13-152`（`api_client`、`cn_tenant`/`eu_
 
 ## 13. 代码里现存的不一致（不是缺陷清单，是"你会看到两种写法"的清单）
 
-| 事项 | 多数派 | 少数派 |
+2026-09-06 的版本每格都带计数，到 2026-12 已全部漂移（例：`DataScopeViewSetMixin` 写 11、
+`force_authenticate` 写 105，2026-12-27 实数分别是 20 个文件、198 处）。**这里不再写数，要数就跑 §14 的命令。**
+
+| 事项 | 常见写法 | 另一种写法 |
 |---|---|---|
-| 租户收窄入口 | `DataScopeViewSetMixin` 继承（11 个 ViewSet） | 直接调 `scope_to_tenant`（21 处）；`TenantQuerySetMixin`（5 个，且**同时**继承 DataScope → MRO 里 scope 两遍）；dispatch 手写 `Q(...)|Q(...)`（2 处，已登记 EXEMPT） |
-| 继承 mixin 却整个覆盖 `get_queryset` | — | `apps/souls/views.py:65-114`、`apps/dispatch/views.py:100-132`（注释自述）、`apps/workflow/views.py:50-60` |
-| 错误体 | `{"error": "<句子>"}` **79** | `{"detail"}` **13**；`{"error": "<CODE>", "message"}` 8 |
-| ADMIN 判定 | `is_tenant_exempt()` 4 处 | 字面 `role == 'ADMIN'` ≥12 处 |
-| tenant 写入时机 | `Model.save()` 读 contextvar（souls 1 + social 4，**四份逐字复制**） | `TenantCreateMixin`（4）；`serializer.save(tenant=)`（3）；service 参数；从父对象派生 |
-| 时间戳 | 基类 `create_time`（33 模型） | 另加 `created_at`（11 处）→ ordering 分裂 12:5 |
-| `CheckConstraint` | `condition=` | `check=`（`apps/social/models.py:264`） |
-| 索引命名 | 匿名 65 处 | 命名 1 处 |
-| `urls.py` 收尾 | `urlpatterns = router.urls`（8 个 app） | `[path("", include(router.urls))]`（7 个）；纯 `path()` 列表（3 个） |
-| view 形态 | ViewSet 30 个 | `APIView` 7 个；`@api_view` 函数视图 21 个 |
-| `AuditUserViewSetMixin` 位置 | Codename 之后 | 排最前（7 处） |
-| 同 app 内 import | 绝对 `from apps.x.models` | 相对 `from .models`（10 处，perm/audit/authentication/menus） |
-| 引号 | 双引号（souls/judgment/social ≥95%） | `apps/authentication/views.py` 单 134 : 双 127（ruff 未启用 `Q` 规则） |
-| 日志格式 | `%s` 占位 | f-string（death_sync/audit/perm.cache） |
-| service 方法 | `@staticmethod` 52 | `@classmethod` 27（同文件内混用） |
-| 测试框架 | pytest 类 + 裸 assert（297 类 / 4780 断言） | Django `TestCase` + `self.assert*`（52 类 / 353 断言） |
-| 测试认证 | 真 JWT 117 | `force_authenticate` 105（**不过中间件**） |
-| docstring 语言 | 英文（69/72 抽样文件） | 中文 4 处；行内注释中英混杂普遍 |
+| 租户收窄入口 | 继承 `DataScopeViewSetMixin` | 直接调 `scope_to_tenant`；`TenantQuerySetMixin`（**同时**继承 DataScope 的 → MRO 里 scope 两遍）；dispatch 手写 `Q(...)\|Q(...)`（已登记 EXEMPT） |
+| 继承 mixin 却整个覆盖 `get_queryset` | — | `apps/souls/views.py`、`apps/dispatch/views.py`（注释自述）、`apps/workflow/views.py` |
+| ADMIN 判定 | `is_tenant_exempt()` | 字面 `role == 'ADMIN'` |
+| tenant 写入时机 | `Model.save()` 读 contextvar（souls、social 逐字复制） | `TenantCreateMixin`；`serializer.save(tenant=)`；service 参数；从父对象派生 |
+| 时间戳 | 基类 `create_time` | 另加 `created_at` → ordering 分裂 |
+| `CheckConstraint` | `condition=` | `check=` |
+| 索引命名 | 匿名 | 命名 |
+| `urls.py` 收尾 | `urlpatterns = router.urls` | `[path("", include(router.urls))]`；纯 `path()` 列表 |
+| view 形态 | ViewSet | `APIView`；`@api_view` 函数视图 |
+| `AuditUserViewSetMixin` 位置 | Codename 之后 | 排最前 |
+| 同 app 内 import | 绝对 `from apps.x.models` | 相对 `from .models`（perm/audit/authentication/menus） |
+| 引号 | 双引号 | 单引号（ruff 未启用 `Q` 规则） |
+| 日志格式 | `%s` 占位 | f-string |
+| service 形态 | 类上的 `@staticmethod` / `@classmethod`（同文件内混用） | 按用例命名文件里的模块级函数 —— **新代码用这种**（§2） |
+| 测试框架 | pytest 类 + 裸 assert | Django `TestCase` + `self.assert*` |
+| 测试认证 | 真 JWT | `force_authenticate`（**不过中间件**；`[test:test_force_authenticate_only_shrinks]`） |
+| docstring 语言 | 英文 | 中文；行内注释中英混杂普遍 |
 
 ---
 
@@ -525,9 +539,19 @@ $RUFF check . >/dev/null 2>&1; echo "check exit: $?"
 $RUFF format --check . 2>&1 | tail -1
 grep -rn "class .*(.*AuditUserFields" apps --include='*.py' | grep -v migrations | wc -l
 grep -rn "permission_codename = None" apps --include='*.py' | wc -l
-grep -rnE '"error":\s*[f]?"' apps --include='*.py' | grep -v test | wc -l
 grep -rnE "def .*\) *->" apps --include='*.py' | grep -v migrations | wc -l
 git -C .. ls-files backend | grep -E 'coverage.*json|\.db$'
+# §2:本地 app 数
+sed -n '/# Local apps/,/^]/p' config/settings.py | grep -c '"apps\.'
+# §13:两种写法各几处(grep 计数，含注释里的提及)
+grep -rln "DataScopeViewSetMixin" apps --include='*.py' | wc -l
+grep -rn "scope_to_tenant(" apps --include='*.py' | grep -v "def \|test" | wc -l
+grep -rnE "role\s*==\s*['\"]ADMIN['\"]" apps --include='*.py' | grep -v test | wc -l
+grep -rn "is_tenant_exempt(" apps --include='*.py' | grep -v "def \|test" | wc -l
+grep -rn "@staticmethod" apps --include='*.py' | grep -v test | wc -l
+grep -rn "@classmethod" apps --include='*.py' | grep -v test | wc -l
+grep -rn "force_authenticate" apps tests --include='*.py' | wc -l
+grep -rln "@api_view" apps --include='*.py' | wc -l
 ```
 
 **这些数字会随代码变化。** 它们写在这里是为了让"某处 N 个"这类断言可被推翻 ——
