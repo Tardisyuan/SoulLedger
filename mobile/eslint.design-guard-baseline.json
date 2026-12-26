@@ -1,0 +1,96 @@
+{
+  "src/assistPanel.tsx": {
+    "font": 3,
+    "space": 2
+  },
+  "src/chrome.tsx": {
+    "font": 3
+  },
+  "src/liveProgress.ts": {
+    "hex": 2
+  },
+  "src/paged.tsx": {
+    "space": 1
+  },
+  "src/screens/appeals.tsx": {
+    "space": 1
+  },
+  "src/screens/applications.tsx": {
+    "font": 4
+  },
+  "src/screens/auth.tsx": {
+    "font": 3,
+    "space": 2
+  },
+  "src/screens/chatImages.tsx": {
+    "font": 2,
+    "hex": 1
+  },
+  "src/screens/circle.tsx": {
+    "font": 11,
+    "space": 5
+  },
+  "src/screens/circleMedia.tsx": {
+    "font": 2
+  },
+  "src/screens/circlePeople.tsx": {
+    "font": 7,
+    "space": 4
+  },
+  "src/screens/conversation.tsx": {
+    "font": 8,
+    "space": 10
+  },
+  "src/screens/cooldown.tsx": {
+    "font": 1
+  },
+  "src/screens/forgotPassword.tsx": {
+    "font": 4
+  },
+  "src/screens/letters.tsx": {
+    "font": 4,
+    "space": 2
+  },
+  "src/screens/life.tsx": {
+    "font": 12
+  },
+  "src/screens/lifeProgress.tsx": {
+    "font": 1
+  },
+  "src/screens/loginMfa.tsx": {
+    "font": 1,
+    "space": 2
+  },
+  "src/screens/mfa.tsx": {
+    "font": 3
+  },
+  "src/screens/mfaParts.tsx": {
+    "font": 2
+  },
+  "src/screens/notificationHistory.tsx": {
+    "font": 1
+  },
+  "src/screens/scan.tsx": {
+    "font": 2,
+    "hex": 5
+  },
+  "src/screens/sentence.tsx": {
+    "space": 1
+  },
+  "src/screens/settings.tsx": {
+    "font": 1
+  },
+  "src/screens/signIns.tsx": {
+    "font": 1,
+    "space": 1
+  },
+  "src/screens/wangsi.tsx": {
+    "space": 1
+  },
+  "src/screens/writeToHall.tsx": {
+    "space": 1
+  },
+  "src/soulCodeView.tsx": {
+    "font": 3
+  }
+}

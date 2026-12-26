@@ -1,0 +1,30 @@
+{
+  "src/kit.tsx": {
+    "font": 3
+  },
+  "src/screens/letter.tsx": {
+    "font": 4,
+    "space": 1
+  },
+  "src/screens/letterImages.tsx": {
+    "hex": 1
+  },
+  "src/screens/me.tsx": {
+    "font": 1
+  },
+  "src/screens/queue.tsx": {
+    "font": 1
+  },
+  "src/screens/rejectSheet.tsx": {
+    "font": 3
+  },
+  "src/screens/search.tsx": {
+    "font": 2
+  },
+  "src/screens/sheets.tsx": {
+    "font": 2
+  },
+  "src/screens/soulDetail.tsx": {
+    "font": 2
+  }
+}
