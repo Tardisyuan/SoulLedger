@@ -23655,6 +23655,15 @@ export interface components {
             value: string;
             builtin: boolean;
         };
+        /** @description Body of `POST /workflows/create_from_judgment/`. Shape only; the view resolves the judgment in its tenant. */
+        WorkflowFromJudgment: {
+            /** Format: uuid */
+            judgment_id: string;
+            case_type?: string | null;
+            /** @default false */
+            is_appeal: boolean;
+            priority?: number | null;
+        };
         /** @description 「选站」「加减站」记录(审计行)。`actor` 只对同一个域的人给。 */
         WorkflowHistoryEntry: {
             /** @description picked / adjusted / default */
@@ -23679,6 +23688,8 @@ export interface components {
         };
         /** @description Serializer for node approval action. */
         WorkflowNodeAction: {
+            /** Format: uuid */
+            node_id?: string;
             verdict: components["schemas"]["NodeDecisionVerdictEnum"];
             /** @default  */
             notes: string;
@@ -44249,13 +44260,13 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ApprovalWorkflow"];
-                "application/x-www-form-urlencoded": components["schemas"]["ApprovalWorkflow"];
-                "multipart/form-data": components["schemas"]["ApprovalWorkflow"];
+                "application/json": components["schemas"]["WorkflowFromJudgment"];
+                "application/x-www-form-urlencoded": components["schemas"]["WorkflowFromJudgment"];
+                "multipart/form-data": components["schemas"]["WorkflowFromJudgment"];
             };
         };
         responses: {
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };

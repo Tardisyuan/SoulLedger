@@ -1049,6 +1049,8 @@ NODE_DECISION_VERDICTS = ["PASSED", "FAILED", "CONFIRMED", "REJECTED", "SKIPPED"
 class WorkflowNodeActionSerializer(serializers.Serializer):
     """Serializer for node approval action."""
 
+    #: 省略 = 流程当前站。必须是 UUID:原样交给 `filter(id=...)` 的非 UUID 串在 ORM 里抛错,答成 500。
+    node_id = serializers.UUIDField(required=False)
     verdict = serializers.ChoiceField(choices=NODE_DECISION_VERDICTS)
     notes = serializers.CharField(required=False, allow_blank=True, default="")
     # 官员端 App 传 true:驳回(非 PASSED/CONFIRMED)必须带 `notes`,否则 400 `reason_required`。
@@ -1058,6 +1060,16 @@ class WorkflowNodeActionSerializer(serializers.Serializer):
     rejection_reason_for_soul = serializers.CharField(
         required=False, allow_blank=True, default="", max_length=2000
     )
+
+
+class WorkflowFromJudgmentSerializer(serializers.Serializer):
+    """Body of `POST /workflows/create_from_judgment/`. Shape only; the view resolves the judgment in its tenant."""
+
+    judgment_id = serializers.UUIDField()
+    case_type = serializers.CharField(required=False, allow_blank=True, allow_null=True, default=None)
+    is_appeal = serializers.BooleanField(required=False, default=False)
+    #: 省略 = null = 用模板的(`WorkflowService._resolve_priority`);传 0 就是 0。
+    priority = serializers.IntegerField(required=False, allow_null=True, default=None)
 
 
 class WorkflowStartSerializer(serializers.Serializer):

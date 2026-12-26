@@ -40,6 +40,7 @@ from apps.workflow.serializers import (
     WorkflowAdjustSerializer,
     WorkflowCaseTypeSerializer,
     WorkflowConflictError,
+    WorkflowFromJudgmentSerializer,
     WorkflowNodeActionSerializer,
     WorkflowPickSerializer,
     WorkflowReasonSerializer,
@@ -714,7 +715,7 @@ class ApprovalWorkflowViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, Tenan
         serializer = WorkflowNodeActionSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-        node_id = request.data.get("node_id")
+        node_id = serializer.validated_data.get("node_id")
         if node_id:
             node = workflow.nodes.filter(id=node_id).first()
         else:
@@ -916,14 +917,15 @@ class ApprovalWorkflowViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, Tenan
         segment = segments.remind(workflow.pk, int(order), request.user, request=request)
         return Response(WorkflowRemindSerializer({"order": segment.order, "reminded_at": segment.last_reminded_at}).data)
 
+    @extend_schema(request=WorkflowFromJudgmentSerializer, responses={201: ApprovalWorkflowSerializer})
     @action(detail=False, methods=["post"])
     def create_from_judgment(self, request):
         """
         Create a workflow instance from a judgment.
         """
-        judgment_id = request.data.get("judgment_id")
-        if not judgment_id:
-            return problem(status.HTTP_400_BAD_REQUEST, None, "judgment_id is required")
+        body = WorkflowFromJudgmentSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        judgment_id = body.validated_data["judgment_id"]
 
         from apps.judgment.models import Judgment
         tenant = getattr(request, "tenant", None)
@@ -937,21 +939,17 @@ class ApprovalWorkflowViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, Tenan
         if hasattr(judgment, "approval_workflow"):
             return problem(status.HTTP_400_BAD_REQUEST, None, "Workflow already exists for this judgment")
 
-        case_type = request.data.get("case_type")
-        if request.data.get("is_appeal") or case_type == "APPEAL":
+        case_type = body.validated_data["case_type"]
+        if body.validated_data["is_appeal"] or case_type == "APPEAL":
             # An APPEAL flow built here had no appeal behind it, so finishing it did nothing (2026-10-29). Appeals
             # go up their flow from the soul's side (`apps/judgment/appeals.py::file(escalate=True)`).
             return problem(status.HTTP_400_BAD_REQUEST, "appeal_not_from_judgment",
                            "An appeal flow is opened by the soul's appeal, not from a judgment")
-        # `.get("priority")`, NOT `.get("priority", 0)`. The default turned every
-        # request that omitted the field into an explicit "normal", which
-        # `WorkflowService._resolve_priority` cannot tell from a caller who
-        # actually asked for 0 — so the instance-level value would have won
-        # every time and `WorkflowTemplate.priority` would have had no effect
-        # through the only endpoint that creates workflows. Absent now arrives
-        # as None ("not specified") and falls through to the template; a sent
-        # `"priority": 0` still arrives as 0 and still wins.
-        priority = request.data.get("priority")
+        # Absent arrives as None ("not specified", the serializer's default) and falls through to the template; a
+        # sent `"priority": 0` arrives as 0 and wins. A default of 0 would turn every omitted field into an explicit
+        # "normal" that `WorkflowService._resolve_priority` cannot tell from a chosen one, and leave
+        # `WorkflowTemplate.priority` with no effect through this endpoint.
+        priority = body.validated_data["priority"]
 
         try:
             workflow = WorkflowService.create_from_judgment(

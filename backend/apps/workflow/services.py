@@ -413,9 +413,9 @@ class WorkflowService:
         ``request.data.get("priority", 0)``: that call turned *every* request
         that omitted the field into an explicit 0, which would have won here
         and left the template column with no effect whatsoever through the one
-        endpoint that creates workflows. It now reads ``.get("priority")``, so
-        an absent field arrives as ``None`` and a sent ``0`` still arrives as
-        ``0``.
+        endpoint that creates workflows. It now reads ``WorkflowFromJudgmentSerializer``,
+        whose ``priority`` defaults to ``None``, so an absent field arrives as
+        ``None`` and a sent ``0`` still arrives as ``0``.
 
         ``floor`` is the entry point's own answer when nobody else has one: 0
         for ``create_from_judgment``, 1 for ``create_appeal_workflow``. The
