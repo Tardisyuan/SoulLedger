@@ -21,23 +21,25 @@ export type ApprovalWorkflowListItem = Required<Schemas["ApprovalWorkflowList"]>
  * `current_node_detail` is null when there is no current node: the nested serializer is not declared
  * `allow_null`, so the schema says it never is.
  */
-export type ApprovalWorkflow = Omit<Required<Schemas["ApprovalWorkflow"]>, "current_node_detail" | "nodes"> & {
+export type ApprovalWorkflow = Omit<Required<Schemas["ApprovalWorkflow"]>, "current_node_detail" | "nodes" | "segments"> & {
   readonly current_node_detail: ApprovalNode | null;
   readonly nodes: ApprovalNode[];
+  readonly segments: WorkflowSegment[];
 };
 
 /** `WorkflowSegment.state` as shown: AWAITING_PICK / PICKED (not started) / RUNNING / DONE / SKIPPED. */
 export type WorkflowSegmentState = "AWAITING_PICK" | "PICKED" | "RUNNING" | "DONE" | "SKIPPED";
 
 /** WorkflowSegmentSerializer — one realm's run of stations. `go` / `total`: stations that run / all of them;
- *  `version` goes back with pick / adjust (409 `segment_changed`); `picked_by_name` is null for another realm. */
-export type WorkflowSegment = Schemas["WorkflowSegment"];
+ *  `version` goes back with pick / adjust (409 `segment_changed`); `picked_by_name` is null for another realm.
+ *  `state` is a plain CharField on the serializer, so the schema has no enum for it. */
+export type WorkflowSegment = Omit<Schemas["WorkflowSegment"], "state"> & { state: WorkflowSegmentState };
 
 /** WorkflowHistoryEntrySerializer — 选站 / 加减站 records. `kind`: picked / adjusted / default. */
 export type WorkflowHistoryEntry = Schemas["WorkflowHistoryEntry"];
 
 /** Why a station was skipped by a person; null when the engine skipped it by routing. */
-export type WorkflowSkipKind = Schemas["SkipKindEnum"];
+export type WorkflowSkipKind = "AT_PICK" | "LATER" | "CANCELLED";
 
 /** The refusal codes of pick / adjust / use-default / remind (`segments.SegmentRefused`). */
 export type WorkflowSegmentRefusal =
@@ -77,7 +79,9 @@ export type JumpSource = Schemas["JumpSource"];
 export type FlowPreview = Schemas["FlowPreview"];
 
 /** CrossJudgmentWorkflowSummarySerializer — the progress line on the cross-realm judgment page (W-4). */
-export type CrossJudgmentWorkflowSummary = Schemas["CrossJudgmentWorkflowSummary"];
+export type CrossJudgmentWorkflowSummary = Omit<Schemas["CrossJudgmentWorkflowSummary"], "segments"> & {
+  segments: WorkflowSegment[];
+};
 
 /** One signature on a 会签 node (`signatures_json`). */
 export interface NodeSignature {
@@ -93,11 +97,18 @@ export interface NodeSignature {
  * null while undecided. The JSONField columns are `unknown` in the schema; their stored shapes are spelled here:
  * `required_verdicts` (`[]` = no constraint), `decision_history` (re-opened decisions and timeouts, oldest first),
  * `signatures_json`, `signers_json` (user ids), `branches_json` (instantiated: `target` is a node id).
+ * `timeout_action` is `""` when unset (the column is blank; a read-only field's schema drops the blank member).
+ * The three enums are this file's unions, which `enumsMatchTheSchema.test.ts` holds equal to the schema's, so that
+ * `domainDisplayContract.test.tsx` still sees these fields as enums.
  */
 export type ApprovalNode = Omit<
   Required<Schemas["ApprovalNode"]>,
-  "required_verdicts" | "evidence_json" | "decision_history" | "signatures_json" | "signers_json" | "branches_json"
+  | "required_verdicts" | "evidence_json" | "decision_history" | "signatures_json" | "signers_json" | "branches_json"
+  | "kind" | "timeout_action" | "skip_kind"
 > & {
+  readonly kind: WorkflowNodeKind;
+  readonly timeout_action: WorkflowTimeoutAction | "";
+  readonly skip_kind: WorkflowSkipKind | null;
   required_verdicts: string[];
   evidence_json: Record<string, unknown> | null;
   readonly decision_history: Record<string, unknown>[];
@@ -107,10 +118,10 @@ export type ApprovalNode = Omit<
 };
 
 /** What a node does (`NodeKind`, backend/apps/workflow/models.py). Absent reads as APPROVAL. */
-export type WorkflowNodeKind = Schemas["ApprovalNodeKindEnum"];
+export type WorkflowNodeKind = "APPROVAL" | "COUNTERSIGN" | "NOTIFY" | "END";
 
 /** What a per-node timeout does (`TimeoutAction`). Fires when the scheduled job `workflow.process_timeouts_for_tenant` (every 5 min) or `process_workflow_timeouts` runs. */
-export type WorkflowTimeoutAction = Schemas["ApprovalNodeTimeoutActionEnum"];
+export type WorkflowTimeoutAction = "ESCALATE" | "AUTO_REJECT" | "NOTIFY";
 
 /**
  * A condition clause (`apps/workflow/conditions.py`): a whitelisted case fact

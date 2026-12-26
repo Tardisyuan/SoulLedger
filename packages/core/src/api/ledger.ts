@@ -23,8 +23,15 @@ export type LedgerTrends = Schemas["LedgerTrends"];
  * `GET /ledger/stats/overview/`. `as_of`: 这份聚合算出来的时刻。`average_balance*`: 一位小数,没有灵魂 / 没有上月快照时
  * null,`_delta` 任一边为 null 时 null。`karma_distribution` 是旧的七格;仪表盘的等宽直方图读 `balance_histogram`
  * (只数已处置的灵魂,`total` 是已处置人数)。`souls_by_realm[].held`: 此刻在押,「占容量」= held / capacity。
+ * `realm_type` is this file's union (held equal to `RealmTypeEnum` by `enumsMatchTheSchema.test.ts`) so that
+ * `domainDisplayContract.test.tsx` still sees it as an enum field.
  */
-export type LedgerStatsOverview = Schemas["LedgerOverviewStats"];
+export type LedgerStatsOverview = Omit<Schemas["LedgerOverviewStats"], "souls_by_realm"> & {
+  souls_by_realm: (Omit<Schemas["SoulsByRealm"], "realm_type"> & { realm_type: RealmType })[];
+};
+
+/** `Realm.realm_type` —— 仪表盘按它选图案(web `REALM_PATTERNS`)。 */
+export type RealmType = "HELL" | "PURGATORY" | "BLISS" | "NEUTRAL" | "ANNIHILATION";
 
 /**
  * The facts *poena* presupposes and which the ledger does not record, mirroring
@@ -239,8 +246,11 @@ export type LedgerRecalculation = Schemas["LedgerRecalculateResult"];
 export type LedgerJournalCategory = Withheld<Schemas["LedgerJournalCategory"], "merit" | "demerit">;
 
 /** One MERIT / DEMERIT record of the month. `day` is the UTC date the month was cut on — group by it, never by
- *  the browser's local date. `weight` is withheld for VIEWER. */
-export type LedgerJournalRow = Withheld<Schemas["LedgerJournalRow"], "weight">;
+ *  the browser's local date. `weight` is withheld for VIEWER. `record_type` is a plain CharField on the
+ *  serializer (no enum in the schema); the view selects MERIT and DEMERIT rows only. */
+export type LedgerJournalRow = Withheld<Omit<Schemas["LedgerJournalRow"], "record_type">, "weight"> & {
+  record_type: "MERIT" | "DEMERIT";
+};
 
 /**
  * 200 body of GET /ledger/journal/ — 功过总账 (backend/apps/ledger/journal.py). The four pillars are raw record
