@@ -100,7 +100,6 @@
  "apps/judgment/precedents.py": 5,
  "apps/judgment/queue.py": 5,
  "apps/judgment/serializers.py": 12,
- "apps/judgment/services.py": 55,
  "apps/judgment/sources.py": 21,
  "apps/judgment/tasks.py": 6,
  "apps/judgment/views.py": 14,
