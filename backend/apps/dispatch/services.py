@@ -4,6 +4,13 @@ Dispatch service — handles cross-tenant soul dispatching logic.
 from django.db import transaction
 from django.utils import timezone
 
+from apps.actors.models import Actor, ActorRole
+from apps.audit.models import AuditAction
+from apps.audit.signals import write_audit_row
+from apps.authentication.models import User
+from apps.core.recycle_bin import system_void
+from apps.core.tenant import reaches_hall
+from apps.dispatch import transfer
 from apps.dispatch.models import (
     CrossTenantJudgment,
     CrossTenantJudgmentParticipant,
@@ -12,24 +19,37 @@ from apps.dispatch.models import (
     JudgmentStatus,
     ParticipantRole,
 )
+from apps.disposition.expiry import serving
+from apps.disposition.models import Disposition
+from apps.events.event_bus import event_bus
 from apps.events.models import EventType, SoulEvent  # SoulEvent: read only (record_blocked_return)
+from apps.events.services import EventService
+from apps.judgment.models import Judgment
+from apps.notifications import messages
+from apps.org.models import Organization
+from apps.org.ownership import tenant_root
+from apps.perm.checker import check_permission, holders
+from apps.realms.models import REALM_TYPE_DISPLAY_ORDER, RETIRED_REALM_CODES, Realm, realm_by_code
+from apps.realms.path import SoulPathService
+from apps.sentence_plan.models import SentenceNode
+from apps.sentence_plan.requests import PlanChangeRefusedError, append_cross_stops
+from apps.sentence_plan.services import SentencePlanService, in_progress_plan, notify_judges, pardon_served, soul_params
+from apps.souls.models import UNKNOWN_CIVILIZATION, Soul
+from apps.tenants import shard_saga
+from apps.workflow import segments
+from apps.workflow.models import TERMINAL_WORKFLOW_STATUSES, ApprovalWorkflow, ApprovalWorkflowStatus
 
 
 def _holders(tenants, codename):
     """这些殿里持 `codename` 的在职官员(`apps.perm.checker.holders`)。调拨 / 联审通知只发给他们(RBAC 严查
     2026-10-29 M1):此前发给殿里全部 is_active User —— 含每个灵魂账号(`tenant=原属殿`)和不持 `dispatch.read`
     的 JUDGE / VIEWER(调拨视图对他们 403,通知却带着灵魂名与理由)。与 `return_blocked_recipients` 同一口径。"""
-    from apps.perm.checker import holders
-
     return holders(tenants, codename)
 
 
 def _notify_localized(users, notification_type, params, record_id):
     """一条分语言的调度通知给这些人:库里存 zh-Hans 渲染的标题 / 正文(WebSocket 推送与未知语言的兜底)
     和 `params`,读的时候按请求语言重渲染(`apps/notifications/messages.py`)。`related_*` 指向这次移交。"""
-    from apps.events.services import EventService
-    from apps.notifications import messages
-
     kind = messages.kind_for(notification_type, params)
     title, body = messages.render(messages.DEFAULT_LOCALE, kind, params)
     for user in users:
@@ -42,8 +62,6 @@ def _notify_localized(users, notification_type, params, record_id):
 def _decider(actor):
     """`decided_by` takes a User row. The services also accept a plain label for the actor (the event log
     keeps `str(actor)`); a label has no row to point at, so it leaves `decided_by` empty."""
-    from apps.authentication.models import User
-
     return actor if isinstance(actor, User) else None
 
 
@@ -120,8 +138,6 @@ class WorkflowRunningError(ValueError):
 
 
 def _assert_order_open(cross):
-    from apps.workflow.models import ApprovalWorkflow
-
     if cross.judgment_id is not None and ApprovalWorkflow.objects.filter(judgment_id=cross.judgment_id).exists():
         raise OrderLockedError()
 
@@ -192,8 +208,6 @@ def _on_source_master(source):
     """A proposal and the decisions on it (approve / reject / cancel / withdraw) write only source-side rows: the soul
     (still the source hall's: a residing soul is never proposed) and the record. On their master, whichever hall's
     request makes it -- the target hall decides in its own context (`shard_saga.atomic_on_master`)."""
-    from apps.tenants import shard_saga
-
     return shard_saga.atomic_on_master(source)
 
 
@@ -201,8 +215,6 @@ def _log(soul, payload, actor, *, tenant=None):
     """调拨的领域事件(`STATE_CHANGED` + `action`)经事件总线写:SoulEvent 行、灵魂端推送、网页实时推送、
     租户 webhook 一处出(2026-10-30 收口,此前直接 `SoulEvent.objects.create`,后三者都收不到)。
     `tenant` 默认灵魂此刻所在;记在原属殿时传它(AuditHandler 只认当前或原属)。必须在业务事务里调。"""
-    from apps.events.event_bus import event_bus
-
     event_bus.publish_soul_event(
         soul, EventType.STATE_CHANGED, payload, actor=str(actor) if actor is not None else "system",
         tenant=tenant, domain="dispatch", permission="dispatch.read",
@@ -237,8 +249,6 @@ class DispatchService:
         """
         from django.db.models import Case, IntegerField, Value, When
 
-        from apps.realms.models import REALM_TYPE_DISPLAY_ORDER, RETIRED_REALM_CODES, Realm
-        from apps.souls.models import UNKNOWN_CIVILIZATION
 
         # `Tenant.civilization`,不是 `TENANT_CIVILIZATION[code]`:后者只认四个种子殿,管理员新建的殿
         # (`declared_civilization`)在那里查不到,于是它永远没有可选界域、选不成调拨目的地。
@@ -273,8 +283,6 @@ class DispatchService:
         if soul.current_state not in DISPATCHABLE_SOUL_STATES:
             raise SoulNotDispatchableError(soul.current_state)
         if manual:
-            from apps.sentence_plan.services import in_progress_plan
-
             if in_progress_plan(soul) is not None:
                 raise SentencePlanActiveError()
         # Validate soul belongs to source tenant
@@ -286,7 +294,7 @@ class DispatchService:
             # 是最常见的移交 —— 所以还没人动过的那件(未认领、未援引律条、未定证据)随移交撤案,软删并写明原因,
             # 可在回收站恢复;已经有人在办的照旧拒绝,先结案或撤案。受刑计划的自动移交(`manual=False`)不受影响:
             # 计划本身就是审判结出来的。在调用方的事务与灵魂行锁里做,后面的检查失败时撤案一并回滚。
-            from apps.judgment.models import open_judgments
+            from apps.judgment.models import open_judgments  # lazy: tests patch it at its source
 
             for case in open_judgments(soul).filter(tenant_id=source_tenant.id):
                 untouched = (case.claimed_by_id is None and not case.citations.exists()
@@ -337,8 +345,6 @@ class DispatchService:
         Raises:
             ValueError: If soul doesn't belong to source tenant or active dispatch exists
         """
-        from apps.souls.models import Soul
-
         refuse_if_frozen()
         with _on_source_master(source_tenant):
             # Inside the transaction (sharding): its reads are the masters', where the target's realm is. Before it,
@@ -399,8 +405,6 @@ class DispatchService:
         两次并发提交只有一次成功。`unique_active_dispatch` 从这一刻才开始约束这一行 ——
         撞上时是 IntegrityError,由视图答 400,与 `create` 同一处理。
         """
-        from apps.souls.models import Soul
-
         with transaction.atomic():
             # 锁序:灵魂 → 调拨记录(与 `cancel` 等一致),所以灵魂先于 `save_draft` 锁记录。
             soul_pk = fields["soul"].pk if fields.get("soul") is not None else record.soul_id
@@ -464,7 +468,7 @@ class DispatchService:
             )
 
         _after_commit(send)
-        from apps.officer_app.push import notify_users
+        from apps.officer_app.push import notify_users  # lazy: tests patch it at its source
 
         notify_users(target_users, target={"kind": "reassignment", "id": str(dispatch_record.id)})
 
@@ -483,7 +487,6 @@ class DispatchService:
         refuse_if_frozen()
         # 殿可以在提案挂着的时候关掉:批准是目标殿的「收下」,关着的殿不收(驳回仍可以)。
         DispatchService.check_target_accepts(dispatch_record.target_tenant)
-        from apps.souls.models import Soul
 
         with _on_source_master(dispatch_record.source_tenant):  # 状态与事件同进退(CLAUDE.md「事件日志是业务记录的一部分」)
             # 锁序 灵魂 → 调拨记录,同 reject / cancel_proposed。事件行的外键要灵魂行的 KEY SHARE 锁:
@@ -515,8 +518,6 @@ class DispatchService:
         Returns:
             DispatchRecord: Updated dispatch record
         """
-        from apps.souls.models import Soul
-
         with _on_source_master(dispatch_record.source_tenant):
             # 锁序 灵魂 → 计划 → 节点 → 调拨记录(docs/ARCHITECTURE-sentence-plan.md §8)。
             soul = Soul.lock(dispatch_record.soul_id)
@@ -525,7 +526,6 @@ class DispatchService:
             ):
                 raise ValueError(f"Cannot reject dispatch in status: {dispatch_record.status}")
             # 系统为受刑计划发起的调拨被拒(Q4):节点退回 PENDING,通知原属判官。
-            from apps.sentence_plan.services import SentencePlanService
             SentencePlanService.on_dispatch_refused(soul, dispatch_record)
 
             # Notify source tenant (after commit)
@@ -566,8 +566,7 @@ class DispatchService:
         # 手动移交:提案挂着期间源殿可能又开了一案(F-DISP-06,2026-11-12)。提议时那条规则(11-11:不带着
         # 源殿未结的审判移交)在这里锁下再问一次,否则未结案留在源殿、灵魂到了目标殿,两边都动不了。
         # 受刑计划的调拨不受这条约束(与 `_check_proposable` 的 `manual` 同一个区分)。
-        from apps.judgment.models import open_judgments
-        from apps.sentence_plan.models import SentenceNode
+        from apps.judgment.models import open_judgments  # lazy: tests patch it at its source
 
         manual = not SentenceNode.all_objects.filter(dispatch_record_id=dispatch_record.pk).exists()
         if manual and open_judgments(soul).filter(tenant_id=dispatch_record.source_tenant_id).exists():
@@ -585,16 +584,12 @@ class DispatchService:
             ValueError: If dispatch is not in APPROVED status, or the soul is no
                 longer where the proposal found it.
         """
-        from apps.souls.models import Soul
-
         refuse_if_frozen()
         if not dispatch_record.can_transition_to(DispatchStatus.EXECUTED):
             raise ValueError(f"Cannot execute dispatch in status: {dispatch_record.status}")
         # 批准到执行之间殿也可能关掉;灵魂真正进殿是这一刻,再问一次。
         DispatchService.check_target_accepts(dispatch_record.target_tenant)
 
-        from apps.dispatch import transfer
-        from apps.tenants import shard_saga
 
         if shard_saga.crosses(dispatch_record.source_tenant, dispatch_record.target_tenant):
             # 两殿的行写在两个库(分库第 4 阶段):三步 saga,`apps/dispatch/transfer.py`。
@@ -606,13 +601,11 @@ class DispatchService:
             old_tenant = soul.tenant
             source_owner_org_id = soul.owner_org_id
             soul.tenant = dispatch_record.target_tenant
-            from apps.org.ownership import tenant_root
             soul.owner_org = tenant_root(dispatch_record.target_tenant)
             soul.save()
             # 行程拓扑:离开源租户里所在的那一站。指定了目标界域的,同一时刻进入那一站
             # (`enter` 关掉旧的、开新的,这一站记在目标租户);没指定的只记离开。受刑计划的
             # 调拨不带界域,到达的那一站仍由下面 `on_dispatch_executed` 建处置时记。
-            from apps.realms.path import SoulPathService
             if dispatch_record.target_realm_id:
                 SoulPathService.enter(
                     soul, dispatch_record.target_realm, tenant_id=dispatch_record.target_tenant_id,
@@ -630,7 +623,6 @@ class DispatchService:
                 "dispatch_id": str(dispatch_record.id),
             }, executor)
             # 受刑计划的这一站:节点 DISPATCHING → ACTIVE,按节点内容建处置(同一事务)。
-            from apps.sentence_plan.services import SentencePlanService
             SentencePlanService.on_dispatch_executed(soul, dispatch_record)
 
             # Checked, not dropped (BD-16). `can_transition_to` above read the
@@ -656,15 +648,12 @@ class DispatchService:
         Returns:
             DispatchRecord: Updated dispatch record
         """
-        from apps.souls.models import Soul
-
         with _on_source_master(dispatch_record.source_tenant):
             soul = Soul.lock(dispatch_record.soul_id)
             if not dispatch_record.transition_to(
                 DispatchStatus.CANCELLED, decided_at=timezone.now(), decided_by=_decider(canceller),
             ):
                 raise ValueError(f"Cannot cancel dispatch in status: {dispatch_record.status}")
-            from apps.sentence_plan.services import SentencePlanService
             SentencePlanService.on_dispatch_refused(soul, dispatch_record)
 
         return dispatch_record
@@ -679,8 +668,6 @@ class DispatchService:
         受刑计划自动发起的调拨被取消后,节点照 `on_dispatch_refused` 退回 PENDING(不自动重试)。
         事件写在事务里;站内通知提交后才发。
         """
-        from apps.souls.models import Soul
-
         with _on_source_master(dispatch_record.source_tenant):
             soul = Soul.lock(dispatch_record.soul_id)
             current = DispatchRecord._base_manager.select_for_update(of=("self",)).get(pk=dispatch_record.pk)
@@ -690,7 +677,6 @@ class DispatchService:
                 DispatchStatus.CANCELLED, decided_at=timezone.now(), decided_by=_decider(canceller), decision_reason=reason or "",
             ):
                 raise DispatchNotCancellableError(current.status)
-            from apps.sentence_plan.services import SentencePlanService
             SentencePlanService.on_dispatch_refused(soul, dispatch_record)
             _log(soul, {"action": "DISPATCH_CANCELLED", "dispatch_id": str(dispatch_record.id), "reason": reason},
                  canceller, tenant=dispatch_record.source_tenant)
@@ -705,8 +691,6 @@ class DispatchService:
         占着 `unique_active_dispatch`,计划那一站停在 DISPATCHING。发起殿在对方批准之后不能单方面撤回
         (2026-10-11 用户决定,`cancel_proposed`),所以出口给批准它的那一方。行锁下查,与执行串行。
         """
-        from apps.souls.models import Soul
-
         with _on_source_master(dispatch_record.source_tenant):
             soul = Soul.lock(dispatch_record.soul_id)
             current = DispatchRecord._base_manager.select_for_update(of=("self",)).get(pk=dispatch_record.pk)
@@ -715,7 +699,6 @@ class DispatchService:
                 decision_reason=reason or "",
             ):
                 raise DispatchNotCancellableError(current.status)
-            from apps.sentence_plan.services import SentencePlanService
             SentencePlanService.on_dispatch_refused(soul, dispatch_record)
             _log(soul, {"action": "DISPATCH_CANCELLED", "dispatch_id": str(dispatch_record.id), "reason": reason,
                         "approval_withdrawn": True}, user, tenant=dispatch_record.source_tenant)
@@ -733,7 +716,6 @@ class DispatchService:
         for record in records.select_related("source_tenant", "target_tenant", "soul"):
             if not record.transition_to(DispatchStatus.CANCELLED, decided_at=timezone.now(), decision_reason=reason):
                 continue
-            from apps.sentence_plan.services import SentencePlanService
             SentencePlanService.on_dispatch_refused(soul, record)
             _log(soul, {"action": "DISPATCH_CANCELLED", "dispatch_id": str(record.id), "reason": reason}, "system",
                  tenant=record.source_tenant)
@@ -763,7 +745,7 @@ class DispatchService:
     @staticmethod
     def check_returnable(locked):
         """`end_residence`'s checks under the soul's row lock (the saga's step 1 asks them too)."""
-        from apps.judgment.models import open_judgments
+        from apps.judgment.models import open_judgments  # lazy: tests patch it at its source
 
         if not locked.is_residing:
             raise ValueError("Soul is not residing away from its home tenant")
@@ -774,9 +756,6 @@ class DispatchService:
 
     @staticmethod
     def audit_return(locked, record, residence, home, actor, trigger, reason):
-        from apps.audit.models import AuditAction
-        from apps.audit.signals import write_audit_row
-
         write_audit_row(
             tenant=home,
             user=actor if getattr(actor, "is_authenticated", False) else None,
@@ -794,10 +773,6 @@ class DispatchService:
         # 暂居地还没执行的处置(手动调拨、不挂计划节点的)随暂居一起作废(审查 11-01 P1 #7):灵魂已不在那里,
         # 它执行不了(`_execute_without_node` 查租户),留着又会让 `assert_may_be_reborn` 一直报
         # `disposition_not_executed`。挂在节点上的由下面的 ABORTED 当作赦免。
-        from apps.core.recycle_bin import system_void
-        from apps.disposition.expiry import serving
-        from apps.disposition.models import Disposition
-        from apps.sentence_plan.services import pardon_served
 
         here = Disposition.all_objects.filter(
             soul_id=locked.pk, tenant_id=residence.pk, is_deleted=False, sentence_node_id__isnull=True,
@@ -817,7 +792,6 @@ class DispatchService:
         """A residence ended by hand: the plan's side (the home hall's rows)."""
         # 手动结束:这一站的节点 ABORTED,然后推进(设计稿 §3.3 调用点表)。自动回归由
         # `SentencePlanService.advance` 发起,它自己接着推进,这里不再调。
-        from apps.sentence_plan.services import SentencePlanService
         SentencePlanService.on_residence_ended_by_hand(locked, record)
         SentencePlanService.advance(locked)
 
@@ -838,12 +812,8 @@ class DispatchService:
             ValueError: 灵魂没有在暂居。
             ResidenceReturnBlockedError: 灵魂还有未结案的审判(任何租户的),什么都不写。
         """
-        from apps.souls.models import Soul
-        from apps.tenants import shard_saga
-
         if shard_saga.crosses(soul.tenant, soul.home_tenant):
             # 暂居地与原属地写在两个库(分库第 4 阶段):三步 saga,`apps/dispatch/transfer.py`。
-            from apps.dispatch import transfer
 
             return transfer.end_residence(soul, actor=actor, trigger=trigger, reason=reason, then_advance=then_advance)
 
@@ -858,15 +828,12 @@ class DispatchService:
                 .order_by("-executed_at").first()
             )
             locked.tenant_id = locked.home_tenant_id
-            from apps.org.models import Organization
-            from apps.org.ownership import tenant_root
             source = record.source_owner_org_id if record is not None else None
             locked.owner_org = (
                 Organization.objects.filter(pk=source, tenant_id=locked.home_tenant_id).first() if source else None
             ) or tenant_root(locked.home_tenant)
             locked.save()
             # 行程拓扑:离开暂居地的那一站(已随处置执行关掉时这里什么都不写)。
-            from apps.realms.path import SoulPathService
             SoulPathService.leave(locked)
             home = locked.home_tenant
             if record is not None and not record.transition_to(DispatchStatus.RETURNED, returned_at=timezone.now()):
@@ -904,8 +871,6 @@ class DispatchService:
         两次并发的处置执行不会都看到「没有」。
         只在自动回归被拦时发:手动结束的 409 已经把未结案审判的 id 交给了点按钮的那位官员。
         """
-        from apps.souls.models import Soul
-
         with transaction.atomic():
             # 调用方(`_execute_during_residence`)已持有这把锁;再取一次是可重入的,
             # 让「每次暂居只发一次」不依赖调用方记得先锁。
@@ -948,8 +913,6 @@ class DispatchService:
         `judgment.execute` 的在职官员(判官)。
         ADMIN 经 `check_permission` 的旁路自然在内,但**只限这两个租户的** ADMIN。
         灵魂账号(role=SOUL)`check_permission` 恒为 False,不收 —— 用户明确不推给灵魂。"""
-        from apps.perm.checker import holders
-
         readers = holders({soul.home_tenant_id, soul.tenant_id}, DispatchService.RETURN_BLOCKED_PERMISSION)
         judges = holders([soul.tenant_id], DispatchService.RETURN_BLOCKED_CASE_PERMISSION)
         by_pk = {u.pk: u for u in (*readers, *judges)}
@@ -959,14 +922,10 @@ class DispatchService:
     def _notify_return_blocked(soul, dispatch_id, open_count):
         """存下 zh-Hans 文本(WebSocket 推送与兜底),读时按请求语言重渲染(apps/notifications/messages.py)。
         只带灵魂名与未结案件数,**不带**审判 id、判决或任何案情。"""
-        from apps.notifications import messages
-
         params = {"soul": soul.name, "count": open_count}
         title, body = messages.render(messages.DEFAULT_LOCALE, "dispatch_return_blocked", params)
 
         def send():
-            from apps.events.services import EventService
-
             for user in DispatchService.return_blocked_recipients(soul):
                 EventService.notify_user(
                     user, title=title, message=body, notification_type="DISPATCH_RETURN_BLOCKED",
@@ -978,8 +937,6 @@ class DispatchService:
 
 
 def _seat_actor_roles():
-    from apps.actors.models import ActorRole
-
     return {
         ParticipantRole.CO_JUDGE: (ActorRole.JUDGE,),
         ParticipantRole.CHAIRMAN: (ActorRole.JUDGE,),
@@ -1048,9 +1005,6 @@ class CrossTenantJudgmentService:
         排进中间就是重排,仍然 409 `order_locked`。流程结束了 / 还没走:409。
         先锁流程行(锁序 流程 → 跨域审判,同 `cancel`),入席与流程走完互斥。
         """
-        from apps.workflow import segments
-        from apps.workflow.models import ApprovalWorkflowStatus
-
         refuse_if_frozen()  # a seat of another civilization is a saga (`transfer.seat`), as a new bench is
         workflow = segments.lock_workflow_of(judgment)
         running = workflow is not None and workflow.status == ApprovalWorkflowStatus.IN_PROGRESS
@@ -1078,11 +1032,9 @@ class CrossTenantJudgmentService:
             "node_order": node_order,
         }
         segment = running and role != ParticipantRole.ADVISOR  # 顾问席不走审批段(用户 2026-10-29,审查 D)。
-        from apps.tenants import shard_saga
 
         if shard_saga.crosses(judgment.tenant, participant_tenant):
             # 席位与它的审批段属被邀殿,写在另一个库(分库第 4 阶段 C):经 saga 写过去(`apps/dispatch/transfer.py`)。
-            from apps.dispatch import transfer
 
             participant = transfer.seat(judgment.tenant, CrossTenantJudgmentParticipant(**seat),
                                         workflow if segment else None)
@@ -1097,8 +1049,6 @@ class CrossTenantJudgmentService:
         title, joined, judgment_id = f"Participant Joined: {judgment.title}", f"{participant_tenant.code} has joined as {role}.", str(judgment.id)
 
         def send():
-            from apps.events.services import EventService
-
             for user in target_users:
                 EventService.notify_user(
                     user,
@@ -1128,8 +1078,6 @@ class CrossTenantJudgmentService:
         这是 `ActorViewSet` 之外唯一一处跨租户读神祇的地方,只经联审的
         `seatable-actors` 动作(发起方、PROPOSED)与 `participate` 的校验使用。
         """
-        from apps.actors.models import Actor
-
         allowed = SEAT_ACTOR_ROLES.get(seat_role, ())
         return Actor.all_objects.filter(
             tenant=tenant, is_active=True, is_deleted=False, role__in=allowed,
@@ -1198,9 +1146,6 @@ class CrossTenantJudgmentService:
         `realm_code` 必须属于参与方的文明(不跨宇宙观,同 `StatuteCitationService.resolve`);
         `is_eternal` / `memory_reset` 抄自 realm,与 `DispositionService.create_from_judgment` 同一抄法。
         """
-        from apps.realms.models import realm_by_code
-        from apps.tenants import shard_saga
-
         # 锁序 联审 → 参与方,与 `conclude` 相同:结束与填写并发时,要么填写在校验之前落地,
         # 要么看到 CONCLUDED 被拒 —— 不会有「校验通过之后才改」的节点内容。
         # 联审行在另一个库(席位殿与发起殿分属两个已切写的文明,VERIFY-stage4-r3 H-1):这个事务锁不到它,只读;
@@ -1221,7 +1166,6 @@ class CrossTenantJudgmentService:
         if realm is None or realm.civilization != civilization:
             raise ValueError(f"Realm {realm_code!r} is not a realm of {participant.participant_tenant.code}")
 
-        from apps.dispatch import transfer
 
         previous = {f: getattr(locked, f) for f in transfer.SENTENCE_FIELDS}
         locked.sentence_realm_code = realm.realm_code
@@ -1242,9 +1186,6 @@ class CrossTenantJudgmentService:
     def notify_sentence(judgment, seat):
         """发起方的判官(§5.1 `cross_sentence_submitted`):只带灵魂名、文明代码、节点序号,
         加计划所属文明(`plan_civ`,地府的正文仍说「受刑计划」,第十三批)。提交后发。"""
-        from apps.judgment.models import Judgment
-        from apps.sentence_plan.services import notify_judges, soul_params
-
         source = (Judgment.all_objects.filter(pk=judgment.judgment_id)
                   .select_related("soul__tenant", "soul__home_tenant").first())
         soul = source.soul if source else None
@@ -1279,7 +1220,6 @@ class CrossTenantJudgmentService:
             early = [p.node_order for p in seats if p.sentence_is_eternal and p.node_order != last]
             if early:
                 errors.append(f"An eternal sentence must be the last node; eternal at {early}")
-        from apps.realms.models import Realm
 
         realms = dict(
             Realm.all_objects.filter(
@@ -1321,15 +1261,11 @@ class CrossTenantJudgmentService:
     def _notify_participants(judgment, params):
         """结案 / 取消都通知席上各方租户里持 `cross_judgment.read` 的在职官员(经事件总线,事务提交后发)。
         存 zh-Hans 与 params,读时按请求语言重渲染(apps/notifications/messages.py)。"""
-        from apps.notifications import messages
-
         tenants = [p.participant_tenant for p in judgment.participants.all()]
         title, message = messages.render(messages.DEFAULT_LOCALE, messages.kind_for("JUDGMENT_CONCLUDED", params), params)
         judgment_id = str(judgment.id)
 
         def send():
-            from apps.events.services import EventService
-
             for user in _holders(tenants, "cross_judgment.read"):
                 EventService.notify_user(
                     user,
@@ -1368,9 +1304,6 @@ class CrossTenantJudgmentService:
         结案时抄。
         """
         if not by_workflow:
-            from apps.workflow import segments
-            from apps.workflow.models import TERMINAL_WORKFLOW_STATUSES
-
             workflow = segments.lock_workflow_of(judgment)  # 锁序 流程 → 跨域审判,同 `cancel`
             if workflow is not None and workflow.status not in TERMINAL_WORKFLOW_STATUSES:
                 raise WorkflowRunningError()
@@ -1385,13 +1318,10 @@ class CrossTenantJudgmentService:
             raise ValueError(f"Cannot conclude judgment in status: {judgment.status}")
 
         if conclusion_type == "PASS":
-            from apps.sentence_plan.requests import PlanChangeRefusedError, append_cross_stops
-
             try:
                 append_cross_stops(judgment)
             except PlanChangeRefusedError as exc:
                 raise ValueError(str(exc)) from exc
-        from apps.dispatch import transfer
 
         if transfer.sentence_in_flight(judgment):  # after every read of the seats (`transfer.sentence_in_flight`)
             raise ValueError("A seat's sentence is still on its way to this bench; conclude once it has arrived")
@@ -1412,8 +1342,6 @@ class CrossTenantJudgmentService:
             return False
         if judgment.create_user_id is not None and judgment.create_user_id == user.pk:
             return True
-        from apps.core.tenant import reaches_hall
-        from apps.perm.checker import check_permission
 
         # 按码,不按角色名(fix-queue「fix-be1 遗留」/ 第 21 条):与「管流程」同一个码 workflow.update,
         # 自建角色被授了它也算;此前只认 ADMIN / MODERATOR 两个名字。
@@ -1436,8 +1364,6 @@ class CrossTenantJudgmentService:
         并入了审批流程的(第四十三批):还没走的外域段全部跳过、撤回选站待办;流程正在某个外域段里时那一段也跳过、
         流程随即结束(`apps/workflow/segments.py::on_cross_cancelled`)。同一事务,先锁流程行(与审批同一锁序)。
         """
-        from apps.workflow import segments
-
         workflow = segments.lock_workflow_of(judgment)
         if not judgment.transition_to(
             JudgmentStatus.CANCELLED, cancel_reason=reason, ended_by=_decider(cancelled_by),
