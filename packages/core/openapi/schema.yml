@@ -23793,7 +23793,8 @@ paths:
   /api/v1/workflows/{id}/approve_node/:
     post:
       operationId: v1_workflows_approve_node_create
-      description: Approve/decide on the current node.
+      description: Approve/decide on the current node (or the one `node_id` names);
+        the rules are `services.decide`.
       parameters:
       - in: path
         name: id
@@ -24247,18 +24248,18 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ApprovalWorkflow'
+              $ref: '#/components/schemas/WorkflowFromJudgment'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/ApprovalWorkflow'
+              $ref: '#/components/schemas/WorkflowFromJudgment'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/ApprovalWorkflow'
+              $ref: '#/components/schemas/WorkflowFromJudgment'
         required: true
       security:
       - jwtAuth: []
       responses:
-        '200':
+        '201':
           content:
             application/json:
               schema:
@@ -52058,6 +52059,25 @@ components:
       required:
       - builtin
       - value
+    WorkflowFromJudgment:
+      type: object
+      description: Body of `POST /workflows/create_from_judgment/`. Shape only; the
+        view resolves the judgment in its tenant.
+      properties:
+        judgment_id:
+          type: string
+          format: uuid
+        case_type:
+          type: string
+          nullable: true
+        is_appeal:
+          type: boolean
+          default: false
+        priority:
+          type: integer
+          nullable: true
+      required:
+      - judgment_id
     WorkflowHistoryEntry:
       type: object
       description: 「选站」「加减站」记录(审计行)。`actor` 只对同一个域的人给。
@@ -52119,6 +52139,9 @@ components:
       type: object
       description: Serializer for node approval action.
       properties:
+        node_id:
+          type: string
+          format: uuid
         verdict:
           $ref: '#/components/schemas/NodeDecisionVerdictEnum'
         notes:

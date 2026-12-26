@@ -45,6 +45,10 @@ class RebirthRequestSerializer(serializers.Serializer):
     not something an operator may write.
     """
 
+    # Shape only (a non-UUID string used to reach `get(id=...)` and answer 500); the view still resolves both
+    # by hand, tenant- and soul-scoped, and answers 404 for an id it cannot see.
+    soul_id = serializers.UUIDField(required=False)
+    disposition_id = serializers.UUIDField(required=False, allow_null=True)
     rebirth_form = serializers.ChoiceField(
         choices=RebirthForm.choices,
         required=False,

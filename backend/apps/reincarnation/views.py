@@ -130,8 +130,8 @@ class ReincarnationViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUse
         payload = RebirthRequestSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
 
-        soul_id = request.data.get("soul_id")
-        disposition_id = request.data.get("disposition_id")
+        soul_id = payload.validated_data.get("soul_id")
+        disposition_id = payload.validated_data.get("disposition_id")
         new_identity = payload.validated_data.get("new_identity", "")
         rebirth_form = payload.validated_data.get("rebirth_form")
         rebirth_continent = payload.validated_data.get("rebirth_continent", "")
