@@ -6,8 +6,11 @@
 
 没有例外:PR 上跑的 `pr-checks.yml`(2026-11-14 加)一次也没触发过,2026-11-26 删了。
 """
+import importlib.util
 import json
+import re
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 import yaml
@@ -222,3 +225,105 @@ def test_the_e2e_jobs_run_in_playwrights_image_at_the_locked_version():
         job = data["jobs"][name]
         assert (job.get("container") or {}).get("image") == f"mcr.microsoft.com/playwright:v{version}-noble", name
         assert not [s for s in job["steps"] if "playwright install" in s.get("run", "")], f"{name} installs browsers again"
+
+
+def test_a_red_scheduled_run_is_not_followed_by_skips_that_read_as_green():
+    """2026-12-27: run 50261162918 (12-18) failed on npm audit, and the days after it were skips — which conclude
+    `success`, so the Actions page showed green over a red main. With no new commit, `changes` may skip only when the
+    last completed scheduled run concluded success; anything else, a failed query included, runs the suite."""
+    data, _ = _load("ci.yml")
+    changes = data["jobs"]["changes"]
+    check = " ".join(step.get("run", "") for step in changes["steps"])
+    (query,) = [ln.strip() for ln in check.splitlines() if "gh run list" in ln]
+    for part in ("--workflow ci.yml", "--branch main", "--event schedule", "--status completed", "--limit 1", "conclusion"):
+        assert part in query, (part, query)
+    # run=false only behind an explicit "success"; every other answer runs.
+    assert '[ "$last" = "success" ]' in check and check.count("run=false") == 1, check
+    assert changes["permissions"] == {"contents": "read", "actions": "read"}, changes["permissions"]
+    readers = [n for n, j in data["jobs"].items() if "actions" in (j.get("permissions") or {})]
+    assert readers == ["changes"], readers
+
+
+def _needs(job):
+    needs = job.get("needs") or []
+    return [needs] if isinstance(needs, str) else needs
+
+
+def test_a_red_audit_does_not_skip_the_e2e_and_stats_jobs():
+    """2026-12-27: npm audit was the last step of `frontend`, so a new advisory failed that job and skipped e2e,
+    e2e-demo and stats (`needs: frontend`). The audits are their own jobs now, and no job waits on them."""
+    data, _ = _load("ci.yml")
+    jobs = data["jobs"]
+    auditing = {n for n, j in jobs.items() for s in j["steps"] if re.search(r"npm@11 audit|pip-audit --", s.get("run", ""))}
+    assert auditing == {"audit-npm", "audit-pip"}, auditing
+    needed = {n for j in jobs.values() for n in _needs(j)}
+    assert not auditing & needed, auditing & needed
+    (npm,) = [s["run"] for s in jobs["audit-npm"]["steps"] if "audit" in s.get("run", "")]
+    assert "--audit-level=high" in npm and "cd frontend" in npm, npm
+    (pip,) = [s["run"] for s in jobs["audit-pip"]["steps"] if "pip-audit --" in s.get("run", "")]
+    assert "-r requirements.lock" in pip and "--strict" in pip, pip
+    for name in auditing:
+        assert "continue-on-error" not in str(jobs[name]), name
+
+
+def test_the_backend_shards_cover_the_suite_and_the_floor_is_checked_on_their_union():
+    """2026-12-27: the backend suite runs in matrix shards (.github/ci_shard.py). Every shard number from 0 to
+    CI_SHARDS-1 is in the matrix (a missing one drops part of the suite, green), the floor is off per shard and
+    backend-coverage applies it to the combined data, at the value pytest.ini's addopts sets."""
+    data, _ = _load("ci.yml")
+    jobs = data["jobs"]
+    backend = jobs["backend"]
+    (run,) = [s for s in backend["steps"] if "python -m pytest" in s.get("run", "")]
+    total = int(run["env"]["CI_SHARDS"])
+    assert backend["strategy"]["matrix"]["shard"] == list(range(total)), backend["strategy"]
+    assert backend["strategy"]["fail-fast"] is False
+    assert run["env"]["PYTHONPATH"].endswith("/.github") and (WORKFLOWS.parent / "ci_shard.py").is_file()
+    (command,) = [ln for ln in run["run"].splitlines() if ln.strip().startswith("python -m pytest")]
+    assert "-p ci_shard" in command and "--cov-fail-under=0" in command, command
+    cov = jobs["backend-coverage"]
+    assert _needs(cov) == ["backend"]
+    floor = " ".join(s.get("run", "") for s in cov["steps"])
+    assert "grep '^addopts' pytest.ini" in floor and "--cov-fail-under=" in floor
+    assert f"-eq {total}" in floor, "backend-coverage counts a different number of shards"
+    assert "coverage combine" in floor and 'coverage report --fail-under="$floor"' in floor
+    assert re.search(r"^addopts = .*--cov-fail-under=\d", (WORKFLOWS.parents[1] / "pytest.ini").read_text(), re.M)
+    assert "backend-coverage" in jobs["stats"]["needs"]
+    assert [s for s in cov["steps"] if (s.get("with") or {}).get("name") == "count-backend"]
+
+
+def test_the_shard_plugin_puts_every_test_file_in_exactly_one_shard():
+    spec = importlib.util.spec_from_file_location("ci_shard", WORKFLOWS.parent / "ci_shard.py")
+    plugin = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(plugin)
+    items = [SimpleNamespace(nodeid=f"backend/tests/test_{f}.py::test_{t}") for f in range(40) for t in range(3)]
+    kept = []
+    for shard in range(4):
+        dropped = []
+        config = SimpleNamespace(hook=SimpleNamespace(pytest_deselected=lambda items, d=dropped: d.extend(items)))
+        chosen = list(items)
+        with pytest.MonkeyPatch.context() as mp:
+            mp.setenv("CI_SHARD", str(shard))
+            mp.setenv("CI_SHARDS", "4")
+            plugin.pytest_collection_modifyitems(config, chosen)
+        assert len(chosen) + len(dropped) == len(items)
+        files = lambda xs: {x.nodeid.split("::")[0] for x in xs}  # noqa: E731
+        assert not files(chosen) & files(dropped), "a file split across shards"
+        kept += chosen
+    assert sorted(i.nodeid for i in kept) == sorted(i.nodeid for i in items)
+
+
+def test_the_three_e2e_legs_serve_one_build():
+    """2026-12-27: the three legs ran the same `npm run build` three times. e2e-build builds once, in the same image
+    and as the same user, and uploads `.next` (a dot-directory, so include-hidden-files); the legs download it."""
+    data, _ = _load("ci.yml")
+    jobs = data["jobs"]
+    build, e2e = jobs["e2e-build"], jobs["e2e"]
+    assert build["container"] == e2e["container"], (build["container"], e2e["container"])
+    assert build["env"] == e2e["env"]
+    assert {"e2e-build", "frontend"} <= set(_needs(e2e))
+    assert any("npm run build" in s.get("run", "") for s in build["steps"])
+    assert not [s for s in e2e["steps"] if "build" in s.get("run", "")], "an e2e leg builds again"
+    (up,) = [s["with"] for s in build["steps"] if s.get("uses", "").startswith("actions/upload-artifact@")]
+    (down,) = [s["with"] for s in e2e["steps"] if s.get("uses", "").startswith("actions/download-artifact@")]
+    assert up["include-hidden-files"] is True and "frontend/.next/" in up["path"]
+    assert down["name"] == up["name"] and down["path"] == "frontend/.next"
