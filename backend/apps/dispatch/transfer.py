@@ -36,9 +36,35 @@ import json
 from django.core.serializers.json import DjangoJSONEncoder
 from django.utils import timezone
 
-from apps.dispatch.models import DispatchRecord, DispatchStatus
+from apps.audit.signals import explicit_audit_for
+from apps.authentication.models import User
+from apps.core.recycle_bin import system_void
+from apps.core.request_local import get_current_request, get_current_user
+from apps.core.shard_reads import CONTROL_ALIAS, control_mirror_writes
+from apps.core.shard_sync import copy_blanks
+from apps.dispatch.models import (
+    CrossTenantJudgment,
+    CrossTenantJudgmentParticipant,
+    DispatchRecord,
+    DispatchStatus,
+    JudgmentStatus,
+)
+from apps.disposition.expiry import serving
+from apps.disposition.models import Disposition
+from apps.disposition.services import DispositionService
+from apps.events.models import EventType
+from apps.org.models import Organization
+from apps.org.ownership import tenant_root
+from apps.realms.models import SoulPathEntry
+from apps.realms.path import SoulPathService
+from apps.sentence_plan.models import SentenceNode, SentenceNodeStatus, SentencePlan
+from apps.souls.models import Soul
 from apps.tenants import shard_saga as saga
+from apps.tenants.managers import get_current_tenant
+from apps.tenants.models import Tenant
 from apps.tenants.shard_saga import Refused, handler
+from apps.workflow import segments
+from apps.workflow.models import ApprovalWorkflow
 
 EXECUTE = "dispatch.execute"
 RETURN = "dispatch.return"
@@ -55,14 +81,10 @@ def executing(record):
 
 
 def _soul_model():
-    from apps.souls.models import Soul
-
     return Soul
 
 
 def _hall(pk):
-    from apps.tenants.models import Tenant
-
     return Tenant._base_manager.using("default").get(pk=pk)
 
 
@@ -81,7 +103,6 @@ def _upsert_primary(values, alias, **changes):
     again), no signal but the shard write guards."""
     from contextlib import nullcontext
 
-    from apps.core.shard_reads import CONTROL_ALIAS, control_mirror_writes
 
     Soul = _soul_model()  # noqa: N806
     row = {**values, **changes}
@@ -96,10 +117,6 @@ def _upsert_primary(values, alias, **changes):
 
 def _retire(alias, soul_pk, tenant_id, home_id):
     """Step 3: the source row is no longer the soul's. Rewritten first (gap 4d), then kept or deleted (module doc)."""
-    from apps.audit.signals import explicit_audit_for
-    from apps.core.shard_reads import CONTROL_ALIAS, control_mirror_writes
-    from apps.core.shard_sync import copy_blanks
-
     Soul = _soul_model()  # noqa: N806
     rows = Soul._base_manager.using(alias).filter(pk=soul_pk)
     if alias == CONTROL_ALIAS:  # single database: control is the source and the new master both, so rewrite, never delete
@@ -125,8 +142,7 @@ def _actor(payload):
 
 def execute(record, executor):
     """Step 1 of `DispatchService.execute` across masters."""
-    from apps.dispatch.services import DispatchService
-    from apps.realms.path import SoulPathService
+    from apps.dispatch.services import DispatchService  # cycle: apps.dispatch.services leads back here
 
     Soul = _soul_model()  # noqa: N806
     source = record.source_tenant
@@ -151,9 +167,11 @@ def execute(record, executor):
 
 def _arrive(payload):
     """Step 2: the soul arrives on the target's master as its primary row."""
-    from apps.dispatch.services import DispatchService, TargetHallClosedError, _log
-    from apps.org.ownership import tenant_root
-    from apps.realms.path import SoulPathService
+    from apps.dispatch.services import (  # cycle: apps.dispatch.services leads back here
+        DispatchService,
+        TargetHallClosedError,
+        _log,
+    )
 
     record = DispatchRecord._base_manager.get(pk=payload["dispatch_id"])
     target, source = record.target_tenant, record.source_tenant
@@ -206,7 +224,6 @@ def _home_copy_follows(payload):
     still names the one left (a later move, or the soul come home, rewrote it already)."""
     from contextlib import nullcontext
 
-    from apps.core.shard_reads import CONTROL_ALIAS, control_mirror_writes
 
     alias = saga.master_of(_hall(payload["home_id"]))
     with control_mirror_writes() if alias == CONTROL_ALIAS else nullcontext():
@@ -216,8 +233,6 @@ def _home_copy_follows(payload):
 
 def _not_executed(payload):
     """Compensation (the target refused): the source's station reopened. The record never left APPROVED."""
-    from apps.realms.models import SoulPathEntry
-
     record = DispatchRecord._base_manager.get(pk=payload["dispatch_id"])
     if payload["closed_entry"]:
         SoulPathEntry._base_manager.using(saga.master_of(record.source_tenant)).filter(
@@ -230,10 +245,11 @@ handler(EXECUTE, done=_executed, refused=_not_executed, moves=True)(_arrive)
 def _arrive_at_plan_stop(soul, record):
     """The target's half of `SentencePlanService.on_dispatch_executed`: the stop's disposition, station and event
     here; the node itself is the plan's (the home hall's) row, activated there (PLAN_NODE)."""
-    from apps.disposition.services import DispositionService
-    from apps.events.models import EventType
-    from apps.sentence_plan.models import SentenceNode, SentenceNodeStatus
-    from apps.sentence_plan.services import node_params, notify_judges, record_event
+    from apps.sentence_plan.services import (  # cycle: apps.sentence_plan.services leads back here
+        node_params,
+        notify_judges,
+        record_event,
+    )
 
     node = SentenceNode.all_objects.filter(dispatch_record_id=record.pk, is_deleted=False).first()
     if node is None or node.status != SentenceNodeStatus.DISPATCHING:
@@ -263,6 +279,7 @@ def _activate_node(payload):
     """The plan's half: the stop's node DISPATCHING -> ACTIVE, under the plan's lock, on the plan's master."""
     from django.utils.dateparse import parse_datetime
 
+    # cycle: apps.sentence_plan.services leads back here
     from apps.sentence_plan.services import activate_dispatched_node
 
     activate_dispatched_node(payload["node_id"], disposition_id=payload["disposition_id"],
@@ -304,8 +321,7 @@ def end_residence(soul, *, actor, trigger, reason="", then_advance=False):
 
 def _leave(locked, residence, payload):
     """Step 1 proper, on the residence's master: the checks, the residence's rows, the RETURN message."""
-    from apps.dispatch.services import DispatchService
-    from apps.realms.path import SoulPathService
+    from apps.dispatch.services import DispatchService  # cycle: apps.dispatch.services leads back here
 
     DispatchService.check_returnable(locked)
     subject = f"soul:{locked.pk}"
@@ -330,10 +346,7 @@ def _settle_plan_stops(locked, residence):
     disposition (REMOVED / CANCELLED, not executed) voided, an ended one's (ABORTED / COMPLETED) term pardoned -- the
     writes `_withdraw_stop` / `pardon_term` / `_end_serving` make on one database, which the home hall's transaction
     cannot hold here (`sentence_plan.services.rows_elsewhere`). Where it could, they are made already: a no-op."""
-    from apps.core.recycle_bin import system_void
-    from apps.disposition.models import Disposition
-    from apps.sentence_plan.models import SentenceNode, SentenceNodeStatus
-    from apps.sentence_plan.services import pardon_served
+    from apps.sentence_plan.services import pardon_served  # cycle: apps.sentence_plan.services leads back here
 
     alias = saga.master_of(residence)
     here = Disposition.all_objects.using(alias).filter(
@@ -360,8 +373,10 @@ def _return_requested(payload):
     plan's stops closed), the soul stays, and the same action asked again sends it once the judgment is closed. The
     refusal is recorded here, where the judgment is: DISPATCH_RETURN_BLOCKED on the soul's timeline and the notice to
     both halls' officers, as a blocked automatic return on one database -- it was one log line (VERIFY-stage4-r3 N-2)."""
-    from apps.dispatch.services import DispatchService, ResidenceReturnBlockedError
-    from apps.tenants.managers import get_current_tenant
+    from apps.dispatch.services import (  # cycle: apps.dispatch.services leads back here
+        DispatchService,
+        ResidenceReturnBlockedError,
+    )
 
     residence = get_current_tenant()
     # `.first()`, not `lock()`: the message names the residence it was sent to, and another return may bring the soul
@@ -396,10 +411,7 @@ def _advance_once_home(payload, residence, row):
 
 def _come_home(payload):
     """Step 2: the soul primary on its home's master again, the event and the audit row there."""
-    from apps.authentication.models import User
-    from apps.dispatch.services import DispatchService, _log
-    from apps.org.models import Organization
-    from apps.org.ownership import tenant_root
+    from apps.dispatch.services import DispatchService, _log  # cycle: apps.dispatch.services leads back here
 
     values = payload["soul"]
     home, residence = _hall(values["home_tenant_id"]), _hall(values["tenant_id"])
@@ -443,7 +455,7 @@ def _return_settled(payload):
     """The home's rows of a return: the record RETURNED (on its own master), a manual return's plan moved on, and a
     residence without a plan ended by its disposition moved on at home -- what the single-database `_return_home`
     does once `end_residence` returns; across masters the soul is not home until now (VERIFY-stage4-r3 N-4)."""
-    from apps.dispatch.services import DispatchService
+    from apps.dispatch.services import DispatchService  # cycle: apps.dispatch.services leads back here
 
     home = _hall(payload["home_id"])
     record = DispatchRecord._base_manager.filter(pk=payload["dispatch_id"]).first() if payload["dispatch_id"] else None
@@ -454,6 +466,7 @@ def _return_settled(payload):
         else:
             _record_returned(returned)
     if payload["trigger"] == DispatchService.RETURN_MANUAL or payload.get("then_advance"):
+        # cycle: apps.sentence_plan.services leads back here
         from apps.sentence_plan.services import SentencePlanService
 
         Soul = _soul_model()  # noqa: N806
@@ -463,8 +476,6 @@ def _return_settled(payload):
         else:  # the rest of the caller's `advance` / cancel, now that the soul is home (`end_residence`)
             SentencePlanService.advance(soul)
     elif payload["trigger"] == DispatchService.RETURN_ON_DISPOSITION:
-        from apps.disposition.services import DispositionService
-
         DispositionService.move_on_once_home(payload["soul_id"], f"Residence ended; {payload.get('reason', '')}")
 
 
@@ -490,8 +501,6 @@ def seat(bench_hall, participant, workflow):
     """`CrossTenantJudgmentService.add_participant` across masters: the bench's checks ran in the bench's transaction;
     the seat (and, the workflow running, its hall's approval segment) is the invited hall's, written there by the
     relay. The unsaved seat is returned with its id, as the caller's response shows it."""
-    from apps.core.request_local import get_current_user
-
     participant.create_user = participant.update_user = get_current_user()
     saga.send(SEAT, bench_hall, participant.participant_tenant, {
         "seat": row_values(participant), "workflow": str(workflow.pk) if workflow is not None else None,
@@ -501,10 +510,6 @@ def seat(bench_hall, participant, workflow):
 
 @handler(SEAT)
 def _seated(payload):
-    from apps.dispatch.models import CrossTenantJudgmentParticipant
-    from apps.workflow import segments
-    from apps.workflow.models import ApprovalWorkflow
-
     seat = CrossTenantJudgmentParticipant(**payload["seat"])
     seat.save(force_insert=True)
     if payload["workflow"]:
@@ -538,7 +543,6 @@ def sentence_in_flight(judgment):
     (CONCLUDED) and put back: the plan gets the sentences the seats end up holding."""
     from django.conf import settings
 
-    from apps.dispatch.models import CrossTenantJudgmentParticipant
 
     if not settings.SHARDED:
         return False
@@ -549,8 +553,7 @@ def sentence_in_flight(judgment):
 
 
 def _sentence_on_bench(payload):
-    from apps.dispatch.models import CrossTenantJudgment, CrossTenantJudgmentParticipant, JudgmentStatus
-    from apps.dispatch.services import CrossTenantJudgmentService
+    from apps.dispatch.services import CrossTenantJudgmentService  # cycle: apps.dispatch.services leads back here
 
     bench = CrossTenantJudgment._base_manager.select_for_update(of=("self",)).get(pk=payload["judgment_id"])
     if bench.status not in (JudgmentStatus.PROPOSED, JudgmentStatus.ACTIVE):
@@ -564,7 +567,6 @@ def _sentence_refused(payload):
     filled again since (a later sentence has its own message)."""
     from django.utils.dateparse import parse_datetime
 
-    from apps.dispatch.models import CrossTenantJudgmentParticipant
 
     seat = CrossTenantJudgmentParticipant._base_manager.select_for_update(of=("self",)).filter(
         pk=payload["seat_id"]).first()
@@ -589,8 +591,7 @@ def plan_hall_elsewhere(disposition):
     residence executes a stop of a home plan written on another database), else None."""
     from django.conf import settings
 
-    from apps.sentence_plan.models import SentencePlan
-    from apps.sentence_plan.services import SentencePlanService
+    from apps.sentence_plan.services import SentencePlanService  # cycle: apps.sentence_plan.services leads back here
 
     if not settings.SHARDED:
         return None
@@ -606,9 +607,7 @@ def stop_done(locked, disposition, plan_hall, *, served):
     disposition is written by the caller; the soul leaves the stop's realm here when the stop is over (no term left,
     no open judgment holding it: the node the plan's master will mark COMPLETED). The node, the plan and what follows
     (`advance`) are the plan's rows: the plan's master does them (`_stop_done`)."""
-    from apps.disposition.expiry import serving
-    from apps.disposition.services import DispositionService
-    from apps.judgment.models import open_judgments
+    from apps.judgment.models import open_judgments  # lazy: tests patch it at its source
 
     if not disposition.is_eternal and not serving(disposition) and not open_judgments(locked).exists():
         DispositionService._leave_served_realm(disposition, locked)
@@ -623,11 +622,12 @@ def _stop_done(payload):
     """On the plan's master, as the plan's hall: the stop's node (ACTIVE -> ETERNAL / WAITING / COMPLETED, or still
     serving), the plan, and `advance` -- which, the stop over, asks the residence to send the soul home (a
     RETURN_REQUESTED: this transaction does not hold the residence's master) or dispatches it to the next stop."""
-    from apps.dispatch.services import DispatchService, ResidenceReturnBlockedError
-    from apps.disposition.models import Disposition
-    from apps.judgment.models import open_judgments
-    from apps.sentence_plan.models import SentenceNodeStatus
-    from apps.sentence_plan.services import SentencePlanService
+    from apps.dispatch.services import (  # cycle: apps.dispatch.services leads back here
+        DispatchService,
+        ResidenceReturnBlockedError,
+    )
+    from apps.judgment.models import open_judgments  # lazy: tests patch it at its source
+    from apps.sentence_plan.services import SentencePlanService  # cycle: apps.sentence_plan.services leads back here
 
     soul = _soul_model().lock(payload["soul_id"])
     disposition = Disposition.all_objects.using(saga.master_of(_hall(payload["residence_id"]))).get(
@@ -658,9 +658,7 @@ def advance_elsewhere(soul):
 
     if not settings.SHARDED:
         return False
-    from apps.core.request_local import get_current_request
-    from apps.sentence_plan.services import in_progress_plan
-    from apps.tenants.managers import get_current_tenant
+    from apps.sentence_plan.services import in_progress_plan  # cycle: apps.sentence_plan.services leads back here
 
     acting = getattr(get_current_request(), "tenant", None) or get_current_tenant()
     if acting is None:
@@ -675,7 +673,7 @@ def advance_elsewhere(soul):
 @handler(PLAN_ADVANCE)
 def _plan_advance(payload):
     """On the plan's master, as the plan's hall."""
-    from apps.sentence_plan.services import SentencePlanService
+    from apps.sentence_plan.services import SentencePlanService  # cycle: apps.sentence_plan.services leads back here
 
     SentencePlanService.advance(_soul_model().lock(payload["soul_id"]))
 
@@ -690,7 +688,6 @@ def plan_elsewhere(plan_id):
     amendment of a home plan written on another database), else None: lock and write it here."""
     from django.conf import settings
 
-    from apps.sentence_plan.models import SentencePlan
 
     if not settings.SHARDED:
         return None
@@ -716,9 +713,14 @@ def _amendment_request(payload):
     held meanwhile) keeps the verdict and leaves its changes unasked: recorded here, as `record_blocked_return` does --
     SENTENCE_REQUEST_NOT_FILED on the soul's timeline (the plan's hall) and a notice to that hall's judges, the
     message DONE. It was one log line (VERIFY-stage5 3, REPORT-all-stages §3 item 4)."""
-    from apps.events.models import EventType
-    from apps.sentence_plan import requests
-    from apps.sentence_plan.services import hall_params, lock_plan, notify_judges, record_event, soul_params
+    from apps.sentence_plan import requests  # cycle: apps.sentence_plan.requests leads back here
+    from apps.sentence_plan.services import (  # cycle: apps.sentence_plan.services leads back here
+        hall_params,
+        lock_plan,
+        notify_judges,
+        record_event,
+        soul_params,
+    )
 
     soul = _soul_model().lock(payload["soul_id"])
     plan = lock_plan(payload["plan_id"])
@@ -750,8 +752,6 @@ def migrate(soul, target_hall):
 
 
 def _migrate_arrive(payload):
-    from apps.org.ownership import tenant_root
-
     target = _hall(payload["target"])
     _upsert_primary(payload["soul"], saga.master_of(target), tenant_id=target.pk, home_tenant_id=target.pk,
                     owner_org_id=tenant_root(target).pk)

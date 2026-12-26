@@ -8,8 +8,46 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.core.problems import Refusal
-from apps.core.tenant import ADMIN_ROLES
-from apps.souls.models import SoulState
+from apps.core.request_local import get_current_user
+from apps.core.shard_reads import write_alias_of
+from apps.core.tenant import ADMIN_ROLES, reaches_hall
+from apps.dispatch import capture
+from apps.disposition.destination import DestinationRefusedError
+from apps.disposition.services import DispositionService
+from apps.events.services import EventService
+from apps.judgment import city_gods, snapshot, weighing
+from apps.judgment import fail_reasons as reasons_rule
+from apps.judgment.claims import ClaimRefusedError, _lock, assert_concludable, lock_for_conclude
+from apps.judgment.confessions import refuse_passed_if_untruthful
+from apps.judgment.models import (
+    NOT_CONCLUDED_Q,
+    CitationSnapshotKind,
+    DuatStage,
+    EvidenceAdmission,
+    GreekCurability,
+    GrievanceStatus,
+    Judgment,
+    JudgmentCitation,
+    JudgmentKind,
+    Statute,
+    Verdict,
+    acquitted_to_rebirth,
+    case_civilization,
+    hears_again,
+    refuse_passed_if_five_heinous,
+)
+from apps.judgment.weighing import RETRIAL_CARRIES
+from apps.ledger.models import SoulRecord
+from apps.ledger.services import LedgerService
+from apps.realms.models import realm_by_code
+from apps.realms.path import SoulPathService
+from apps.sentence_plan import requests as plan_requests
+from apps.sentence_plan.requests import PlanChangeRefusedError
+from apps.sentence_plan.services import CrossJudgmentOpenError, SentencePlanService, in_progress_plan
+from apps.souls.models import Civilization, Soul, SoulState
+from apps.tenants import global_codes, shard_saga
+from apps.workflow.services import WorkflowService
+from apps.workflow.templates import VALID_CASE_TYPES_BY_CIVILIZATION
 
 
 class CitationRefusedError(Refusal):
@@ -54,8 +92,6 @@ class StatuteCitationService:
         cross-tenant reference reads to the operator as a bad id and gets
         retried forever.
         """
-        from apps.judgment.models import Statute
-
         # A route segment is any `[^/.]+` (`uncite`); a non-UUID would raise Django's ValidationError at the
         # lookup, which DRF answers 500 (2026-10-31). Not an id at all is "no such statute" too.
         statute = Statute.all_objects.filter(pk=statute_id).first() if _is_uuid(statute_id) else None
@@ -98,8 +134,6 @@ class StatuteCitationService:
     @classmethod
     def cite(cls, judgment, statute_id, note="", *, enforce_amendable=True):
         """Record one article as a ground of this judgment. Idempotent."""
-        from apps.judgment.models import JudgmentCitation
-
         if enforce_amendable:
             cls.assert_amendable(judgment)
         statute = cls.resolve(judgment, statute_id)
@@ -137,8 +171,6 @@ class StatuteCitationService:
         decision): `resolve` refuses citing a retired article, but one cited before it was retired stayed and was
         frozen into the verdict. 409 `statute_retired`, naming each (`statutes`: id and code); the officer cites
         another and concludes again. Citations of a concluded case stand — that is the record."""
-        from apps.judgment.models import JudgmentCitation
-
         retired = list(JudgmentCitation.all_objects.filter(judgment=judgment, is_deleted=False,
                                                            statute__is_deleted=True)
                        .order_by("statute__code").values_list("statute_id", "statute__code"))
@@ -155,9 +187,6 @@ class StatuteCitationService:
         Called by `conclude` inside its transaction, after the grounds are
         final (`assert_amendable` refuses any change from here on), so the
         snapshot is the text the verdict was actually given against."""
-        from apps.judgment import snapshot
-        from apps.judgment.models import CitationSnapshotKind, JudgmentCitation
-
         rows = list(
             JudgmentCitation.all_objects
             .filter(judgment=judgment, is_deleted=False)
@@ -178,8 +207,6 @@ class StatuteCitationService:
         so that working through a queue does not write history. Grounds become
         history at the moment the verdict does.
         """
-        from apps.judgment.models import JudgmentCitation
-
         cls.assert_amendable(judgment)
         # Resolve first, so removing a cross-tenant id reports the same refusal
         # adding it would have — never a silent "nothing to do". A retired article may be removed (F-JUDG-13):
@@ -256,8 +283,6 @@ class JudgmentConclusionService:
         case; in-process conclusions (appeals, flows, seeders, helpers) are not asked even when they name `by`.
         Refused when given and they do not fit, before anything is written. A Greek INCURABLE goes to Tartarus for ever (Grg. 525b-c, 526b-c; Rep. 615c-616a).
         """
-        from apps.sentence_plan.services import CrossJudgmentOpenError, SentencePlanService
-
         with transaction.atomic():
             # Step -2: the row lock, and who may conclude a claimed case. Only
             # when a caller is named — the API always names one; in-process
@@ -266,7 +291,6 @@ class JudgmentConclusionService:
             # before the lock, so two concurrent conclusions both saw an open case and both went on — two retrials,
             # two plan requests, two home nodes. The second now waits on the row lock, reads the verdict the first
             # wrote, and is refused 409 `already_concluded` before anything is written.
-            from apps.judgment.claims import ClaimRefusedError, _lock, assert_concludable, lock_for_conclude
 
             if by is not None:
                 locked = lock_for_conclude(judgment.pk, by)
@@ -286,7 +310,6 @@ class JudgmentConclusionService:
             # its PASS nodes are copied into the plan below. Raises before
             # anything is written. 第四十三批: one that has NOT ended no longer blocks an original judgment; the
             # approval workflow is generated and merges it (rule 8), and its stops join the plan when it ends PASS.
-            from apps.judgment.models import JudgmentKind
 
             open_cross = (SentencePlanService.open_cross_judgment(judgment)
                           if judgment.kind == JudgmentKind.ORIGINAL else None)
@@ -302,7 +325,6 @@ class JudgmentConclusionService:
 
             # Step -¾ (埃及): the scale gives the verdict (docs/02 §5; apps/judgment/weighing.py). Before the
             # placement: a wavering scale sends the soul nowhere, so a destination with it is refused.
-            from apps.judgment import weighing
 
             weighed = weighing.weigh(judgment, verdict) if weighing.applies(judgment) else None
             wavering = weighed is not None and weighed[0] == weighing.WeighingResult.WAVERING
@@ -320,8 +342,6 @@ class JudgmentConclusionService:
             # docs/01_欧洲 §1.2,RETRY 送进炼狱期满就升了天堂);地府的待审所、希腊的草地同样不是刑罚,
             # 只是「还没被送走」(docs/02_希腊 §5.2),docs/11 第八步「重新审理」。欧洲的 PURGATORY 照旧送炼狱;希腊的 PURGATORY 自 2026-11-11 起送阿斯福得草原,草地只留 RETRY。
             # 重开 / 申诉改判成这些裁决在 sentence_plan/requests.py 拒绝(那两条路本身就是再审)。
-            from apps.judgment.models import acquitted_to_rebirth, case_civilization, hears_again
-            from apps.souls.models import Civilization
 
             # 按这件案子所在殿的文明,不按灵魂此刻的驻地(review 2026-11-01 #12;`case_civilization`)。
             civilization = case_civilization(judgment)
@@ -330,18 +350,15 @@ class JudgmentConclusionService:
             acquitted = (judgment.kind == JudgmentKind.ORIGINAL
                          and acquitted_to_rebirth(civilization, verdict))
             if acquitted and (destination_realm_id is not None or term_years is not None or eternal is not None):
-                from apps.disposition.destination import DestinationRefusedError
                 raise DestinationRefusedError(
                     "Acquitted in Diyu: the soul goes straight to rebirth, with no destination or term",
                     "passed_has_no_destination")
             if retry and not wavering and (
                     destination_realm_id is not None or term_years is not None or eternal is not None):
-                from apps.disposition.destination import DestinationRefusedError
                 raise DestinationRefusedError(
                     "A RETRY verdict hears the case again and sends the soul nowhere yet",
                     "retry_has_no_destination")
             if retry and not wavering and open_cross is not None:
-                from apps.sentence_plan.requests import PlanChangeRefusedError
                 raise PlanChangeRefusedError(
                     "A cross-realm judgment is open on this case; conclude it before hearing the case again",
                     "retry_with_open_cross", status=409)
@@ -355,29 +372,20 @@ class JudgmentConclusionService:
                                     else civilization)
             if (judgment.kind != JudgmentKind.AMENDMENT
                     and gravity_civilization == Civilization.EUROPEAN):
-                from apps.disposition.services import DispositionService
                 DispositionService.refuse_against_gravity(
                     judgment.soul, verdict, excluded=EvidenceAdmissionService.not_admitted_ids(judgment))
 
             # 埃及 42 条否定告白(用户 2026-10-28,docs/02 §2.2、§四、§5.1):有一条记为「不实」就不能判 PASSED
             # (400 `untruthful_confession`,带判官序号)。原审与重开都在这里;申诉改判在 sentence_plan/requests.py。
             # 告白只记在称重的案子上(加减项审判没有),所以不用再判文明与种类。
-            from apps.judgment.confessions import refuse_passed_if_untruthful
             refuse_passed_if_untruthful(judgment, verdict)
             # 五逆不能判 PASSED(用户 2026-10-29,审查 J;400 `five_heinous_must_fail`)。
-            from apps.judgment.models import refuse_passed_if_five_heinous
             refuse_passed_if_five_heinous(judgment, verdict)
 
-            from apps.judgment import fail_reasons as reasons_rule
-            from apps.judgment.models import GreekCurability, Verdict
 
             # 不可医者永罚于塔尔塔罗斯(Grg. 525b-c、526b-c;Rep. 615c-616a):去处与「永久」由标记定,判官的
             # 「戊 · 发落」只能确认它 —— 换了门、写了年数、或明说不永久,都拒。
             if greek_curability == GreekCurability.INCURABLE and verdict == Verdict.FAILED:
-                from apps.disposition.destination import DestinationRefusedError
-                from apps.disposition.services import DispositionService
-                from apps.realms.models import realm_by_code
-
                 tartarus = realm_by_code(DispositionService.GR_TARTARUS, tenant_id=judgment.tenant_id)
                 if (term_years is not None or eternal is False
                         or (destination_realm_id is not None
@@ -394,8 +402,6 @@ class JudgmentConclusionService:
             # 没有原属节点的计划等流程走完(`on_origin_flow_completed`)才候转世,驳回则撤回计划、重开一案。
             # 枉死城超度(`wangsi._deliver`,申诉已记 DELIVERED)同早夭一样是免审出口:不受审,所以不走审批流程。
             # 没有殿(租户)的灵魂没有文明,也就没有流程模板可走(只有手搭的数据才这样),不在此列。
-            from apps.judgment.models import DuatStage, GrievanceStatus
-            from apps.workflow.templates import VALID_CASE_TYPES_BY_CIVILIZATION
 
             if (judgment.kind == JudgmentKind.ORIGINAL and not wavering and not retry
                     and judgment.duat_stage != DuatStage.EARLY_DEATH
@@ -421,7 +427,7 @@ class JudgmentConclusionService:
             # automatic routing, untouched.
             placement = {}
             if destination_realm_id is not None or term_years is not None or eternal is not None:
-                from apps.disposition.destination import resolve_placement
+                from apps.disposition.destination import resolve_placement  # lazy: tests patch it at its source
                 placement = resolve_placement(
                     judgment, verdict, realm_id=destination_realm_id,
                     term_years=term_years, eternal=eternal,
@@ -474,7 +480,6 @@ class JudgmentConclusionService:
                     weighing.open_retrial(judgment)
                 else:
                     weighing.open_retrial(judgment, reason=str(verdict), method=judgment.judgment_method)
-                from apps.events.services import EventService
                 EventService.log_judgment_concluded(judgment, actor=str(by) if getattr(by, "pk", None) is not None else "system")
                 return True
 
@@ -483,7 +488,6 @@ class JudgmentConclusionService:
             # disposition, no soul state move — the soul is already DISPOSED,
             # which is why this used to be unconcludable (design doc G1).
             # Same transaction: a refusal below rolls the verdict back with it.
-            from apps.sentence_plan import requests as plan_requests
 
             if judgment.kind != JudgmentKind.ORIGINAL:
                 if judgment.kind == JudgmentKind.AMENDMENT:
@@ -495,7 +499,6 @@ class JudgmentConclusionService:
                             "not through plan_changes", "invalid_changes")
                     plan_requests.conclude_reopened(judgment)
                 SentencePlanService.advance(judgment.soul)
-                from apps.events.services import EventService
                 EventService.log_judgment_concluded(judgment, actor=str(by) if getattr(by, "pk", None) is not None else "system")
                 return True
             if plan_changes:
@@ -503,7 +506,6 @@ class JudgmentConclusionService:
                     "plan_changes apply only to an amendment judgment", "invalid_changes")
 
             # Step 2: Create disposition (cross-context: judgment → disposition)
-            from apps.disposition.services import DispositionService
             disposition = None if acquitted else DispositionService.create_from_judgment(judgment, **placement)
 
             # Step 2b: the sentence plan this conclusion opens — one home node,
@@ -514,7 +516,6 @@ class JudgmentConclusionService:
 
             # Step 3: Optionally create workflow (cross-context: judgment → workflow)
             if create_workflow:
-                from apps.workflow.services import WorkflowService
                 WorkflowService.create_from_judgment(judgment, skip_node_orders=skip_node_orders, picked_by=by)
 
             # Step 4: Transition soul state (cross-context: judgment → souls)
@@ -536,7 +537,6 @@ class JudgmentConclusionService:
 
             # Step 5: the event row is part of the conclusion's record: written in the same transaction, so a
             # failed insert rolls the whole conclusion back and reaches the caller (tests/test_event_log_*).
-            from apps.events.services import EventService
             EventService.log_judgment_concluded(judgment, actor=str(by) if getattr(by, "pk", None) is not None else "system")
 
         return True
@@ -581,9 +581,6 @@ class EvidenceAdmissionService:
 
     @classmethod
     def rule(cls, judgment, record_id, admitted: bool, reason: str = ""):
-        from apps.judgment.models import EvidenceAdmission, Judgment
-        from apps.ledger.models import SoulRecord
-
         reason = (reason or "").strip()
         if not admitted and not reason:
             raise EvidenceRefusedError("A reason is required when a record is not admitted.")
@@ -616,8 +613,6 @@ class EvidenceAdmissionService:
         the case's soul and life, on the books when the verdict came, and not ruled not-admitted there. Such a record
         is part of a decided case and no longer edited (user 2026-10-29, item 19); a wrong one is corrected through
         reopening or a settlement correction."""
-        from apps.judgment.models import EvidenceAdmission, Judgment
-
         if record.record_type not in cls.SCORED_TYPES:
             return False
         cases = Judgment.all_objects.filter(
@@ -637,8 +632,6 @@ class EvidenceAdmissionService:
         """The desk's 「采信后余额」. A concluded case with a snapshot shows the
         snapshot (`Judgment.concluded_balance`) where the reading is a balance,
         not today's figure — the soul's ledger keeps moving after the verdict."""
-        from apps.ledger.services import LedgerService
-
         result = LedgerService.get_admitted_balance(
             judgment.soul, judgment.cycle, cls.not_admitted_ids(judgment)
         )
@@ -654,7 +647,6 @@ class EvidenceAdmissionService:
             result["current_balance"] = result["balance"]
             result["balance"] = judgment.concluded_balance
         # 埃及:天平此刻给的裁决(docs/02 §5)—— 审判台据此预选,`conclude/` 不收与它相反的裁决。
-        from apps.judgment import weighing
 
         if weighing.applies(judgment):
             reading = weighing.scale(judgment)
@@ -669,8 +661,6 @@ class EvidenceAdmissionService:
     def admitted_net(cls, judgment) -> int | None:
         """Admitted merit − demerit for this case, for every cosmology; None
         when the case is not from the soul's current life."""
-        from apps.ledger.services import LedgerService
-
         return LedgerService.get_admitted_net(judgment.soul, judgment.cycle, cls.not_admitted_ids(judgment))
 
 
@@ -696,8 +686,6 @@ class JudgmentDraftService:
     def save(cls, judgment, expected_version: int, changes: dict):
         from django.db.models import F
 
-        from apps.core.request_local import get_current_user
-        from apps.judgment.models import NOT_CONCLUDED_Q, Judgment
 
         changes = {k: v for k, v in changes.items() if k in cls.FIELDS}
         current = Judgment.all_objects.get(pk=judgment.pk)
@@ -731,7 +719,6 @@ class JudgmentDraftService:
         silently replacing it."""
         from django.db.models import F
 
-        from apps.judgment.models import Judgment
 
         Judgment.all_objects.filter(pk=judgment.pk).update(
             draft_version=F("draft_version") + 1, draft_saved_at=timezone.now(),
@@ -760,9 +747,6 @@ def enter_judgment_realm(soul, judgment):
     an open question (云端报告 realm-path-fields(已移出仓库,存于项目记忆目录)), not something to
     decide here. A case with no realm writes nothing.
     """
-    from apps.judgment.models import JudgmentKind
-    from apps.realms.path import SoulPathService
-
     if judgment.realm_id is None or judgment.verdict is not None or judgment.kind != JudgmentKind.ORIGINAL:
         return
     SoulPathService.enter(soul, judgment.realm, tenant_id=judgment.tenant_id)
@@ -780,9 +764,6 @@ def _withdrawn_case_stations(soul) -> dict:
     F-DEATH-02): it stands where the withdrawn one stood. Without this, withdrawing a case still at the city god,
     held in 枉死城 or embalming, or nameless, and opening another skipped every one of those stations — the new case
     had no city god, no `held_until`, no `duat_stage` and was claimable at once. Called under the soul's lock."""
-    from apps.judgment.models import Judgment, JudgmentKind
-    from apps.judgment.weighing import RETRIAL_CARRIES
-
     withdrawn = (Judgment.all_objects.filter(soul_id=soul.pk, cycle=soul.life_index, kind=JudgmentKind.ORIGINAL,
                                              is_deleted=True, is_final=False)
                  .order_by("-created_at").first())
@@ -797,7 +778,6 @@ def _claim_open_case(soul, fields, tenant, claimed):
     if the write fails."""
     import uuid
 
-    from apps.tenants import global_codes
 
     fields.setdefault("id", uuid.uuid4())
     try:
@@ -813,7 +793,6 @@ def _soul_master(soul):
     """The database holding `soul`'s own row (its hall's master) while civilizations write to their shards; else None."""
     if not settings.SHARDED:
         return None
-    from apps.core.shard_reads import write_alias_of
 
     return write_alias_of(soul)
 
@@ -824,8 +803,6 @@ def _released_on_failure(claimed):
     try:
         yield
     except BaseException:
-        from apps.tenants import global_codes
-
         for pk in claimed:
             global_codes.release_open_case(pk)
         raise
@@ -852,10 +829,7 @@ class JudgmentService:
         from the recorded death date), nor by `weighing.open_retrial` (opened inside the conclusion of the case it
         hears again, which is still the open one at that moment).
         """
-        from apps.judgment.models import Judgment, JudgmentKind, open_judgments
-        from apps.sentence_plan.services import in_progress_plan
-        from apps.souls.models import Soul
-        from apps.tenants import shard_saga
+        from apps.judgment.models import open_judgments  # lazy: tests patch it at its source
 
         claimed = []
         with _released_on_failure(claimed), transaction.atomic():
@@ -870,8 +844,6 @@ class JudgmentService:
             if in_tenant is not None and soul.tenant_id != in_tenant.pk:
                 raise OpenCaseRefusedError("No such soul in this tenant.", "not_in_tenant")
             if reach_of is not None:
-                from apps.core.tenant import reaches_hall
-
                 if not reaches_hall(reach_of, soul.tenant_id):
                     raise OpenCaseRefusedError("No such soul in this tenant.", "not_in_tenant")
             if getattr(actor, "role", None) not in ADMIN_ROLES:
@@ -901,13 +873,10 @@ class JudgmentService:
             fields.setdefault("civilization", soul.civilization)
             judgment = Judgment.objects.create(soul=soul, tenant=tenant or soul.tenant, **fields)
             if was_alive:
-                from apps.judgment import city_gods
-
                 if not soul.transition_to(SoulState.JUDGING, f"Judgment {judgment.id} initiated"):
                     raise OpenCaseRefusedError(
                         f"The soul is {soul.current_state}; it cannot enter judgment.", "cannot_enter_judgment")
                 city_gods.received(judgment)
-                from apps.dispatch import capture
 
                 capture.attach_judgment(soul, judgment)
                 # Egypt, as at `Soul.die` (review 2026-11-01 P3): an early death recorded before this death goes
