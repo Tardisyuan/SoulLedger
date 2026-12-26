@@ -60,3 +60,24 @@ export const MOTION_EASINGS = {
   exit: [0.4, 0, 1, 1],
   drop: [0.2, 0.8, 0.3, 1],
 } as const;
+
+/** The web's `--transition-duration-stagger`: the step between one row's start and the next one's (seconds). Not in
+ * MOTION_DURATIONS: that is the four spec tiers, and `useReducedMotionDurations` zeroes them as one set. */
+export const MOTION_STAGGER = 0.04;
+
+/** CSS `cubic-bezier(x1, y1, x2, y2)` as a function of progress: solve x(t) = p by bisection, return y(t). */
+export function cubicBezier(x1: number, y1: number, x2: number, y2: number) {
+  const at = (t: number, a: number, b: number) => 3 * a * t * (1 - t) ** 2 + 3 * b * t * t * (1 - t) + t ** 3;
+  return (p: number) => {
+    if (p <= 0) return 0;
+    if (p >= 1) return 1;
+    let lo = 0;
+    let hi = 1;
+    for (let i = 0; i < 24; i++) {
+      const mid = (lo + hi) / 2;
+      if (at(mid, x1, x2) < p) lo = mid;
+      else hi = mid;
+    }
+    return at((lo + hi) / 2, y1, y2);
+  };
+}

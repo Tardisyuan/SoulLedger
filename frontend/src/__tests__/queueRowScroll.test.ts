@@ -2,7 +2,8 @@
  * 审判队列选中行滚进视野(v3 第 7 轮 App.tsx「滚动进视野」):只沿纵轴,160ms、进场曲线;减少动态效果下瞬时。
  * 2026-10-30 起是自己的 requestAnimationFrame 补间(不再静态拉 motion 的 `animate`),这里手动推帧。
  */
-import { cubicBezier, scrollRowIntoView } from "@/src/components/judgment/JudgmentClaimQueue";
+import { cubicBezier } from "@/lib/motion";
+import { scrollRowIntoView } from "@/src/components/judgment/JudgmentClaimQueue";
 
 let reduced = false;
 const scrollTo = jest.fn();

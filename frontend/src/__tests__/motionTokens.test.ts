@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fireEvent, render, renderHook } from "@testing-library/react";
 
-import { MOTION_DURATIONS, MOTION_EASINGS } from "@/lib/motion";
+import { MOTION_DURATIONS, MOTION_EASINGS, MOTION_STAGGER } from "@/lib/motion";
 import { useReducedMotionDurations } from "@/src/hooks/useReducedMotionDurations";
 import { FRONTEND_ROOT, GLOBALS_CSS } from "./support/globalsCssTokens";
 import { createElement, type ReactNode } from "react";
@@ -25,6 +25,10 @@ function themeValue(name: string): string {
 describe("motion tokens: the JS mirror equals the stylesheet", () => {
   it.each(Object.entries(MOTION_DURATIONS))("duration %s", (name, seconds) => {
     expect(themeValue(`--transition-duration-${name}`)).toBe(`${Math.round(seconds * 1000)}ms`);
+  });
+
+  it("stagger", () => {
+    expect(themeValue("--transition-duration-stagger")).toBe(`${Math.round(MOTION_STAGGER * 1000)}ms`);
   });
 
   it.each(Object.entries(MOTION_EASINGS))("easing %s", (name, curve) => {
