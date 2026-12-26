@@ -1,4 +1,5 @@
 import { api } from "./client";
+import type { components } from "./generated/schema";
 import { ACCESS_TOKEN_KEY, getAccessToken, platform, setAccessToken } from "../platform/index";
 import {
   IMPERSONATION_KEY,
@@ -9,14 +10,7 @@ import {
 
 export * from "./impersonationState";
 
-interface StartResponse {
-  access: string;
-  impersonation_id: number;
-  started_at: string;
-  expires_at: string;
-  reason: string;
-  target: { id: number; name: string; role: string; tenant_code: string | null; hall: Record<string, string> | null };
-}
+type StartResponse = components["schemas"]["ImpersonateStartResponse"];
 
 /** 开始代看。失败(400/403/404)原样抛给调用方,什么也没改。 */
 export async function startImpersonation(userId: number, reason: string): Promise<ImpersonationState> {
@@ -36,14 +30,7 @@ export async function startImpersonation(userId: number, reason: string): Promis
   return state;
 }
 
-interface HallViewResponse {
-  access: string;
-  impersonation_id: number;
-  started_at: string;
-  expires_at: string;
-  code: string;
-  hall_names: Record<string, string>;
-}
+type HallViewResponse = components["schemas"]["HallViewStart"];
 
 /**
  * 全局管理员只读进入某殿(`POST /tenants/{code}/view/`,第五十四批 O-2)。与代看同一份状态、同一个横幅位置、
