@@ -8,7 +8,7 @@
  *   答 seal and a footnote. Only what the soul wrote is in the serif.
  *   v3 (round 7): the sheet rises 280ms over a fading scrim and can be pulled
  *   down by its handle; otherwise the motion is opacity (the breathing seal).
- *   Reduce motion stills all of it.
+ *   Reduce motion: no rise, the sheet and scrim fade in place over `motion.reduced`, as the shared Sheet does.
  *
  * Streaming (canvas「问一问 · 流式输出」): three dots while waiting (「还在查……」
  * after 20 s), then the text as it arrives — each fragment fades in over 120 ms,
@@ -26,7 +26,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AskGlyph, useAssist, type Assist } from "./assist";
 import { SHEET_CLOSE_DRAG_PT } from "@soulledger/mobile-ui/src/feedback";
-import { radius, touch, withAlpha } from "@soulledger/mobile-ui/src/theme";
+import { motion, radius, touch, withAlpha } from "@soulledger/mobile-ui/src/theme";
 import { Icon } from "@soulledger/mobile-ui/src/emblems";
 import { quoteFamily } from "@soulledger/mobile-ui/src/fonts";
 import { useI18n } from "@soulledger/mobile-ui/src/i18n";
@@ -91,33 +91,41 @@ export function AssistPanel() {
   const { height: screenHeight } = useWindowDimensions();
   const { stack: full } = useLayout();
   const visible = !!assist?.openFrom;
-  // v3: the sheet rises (translateY 100% → 0, 240ms) over a fading scrim; RN Animated only.
-  // `rise` 0 → 1 is the opening; `drag` is the soul's pull on the handle. Reduce motion: in place.
+  // v3: the sheet rises (translateY 100% → 0, sheetIn) over a fading scrim; RN Animated only.
+  // `rise` 0 → 1 is the opening; `drag` is the soul's pull on the handle. Reduce motion: `rise` sits at 1 and
+  // `fade` carries the sheet and scrim in and out over `motion.reduced` — opacity only, like feedback.tsx's Sheet.
+  const reduced = useReducedMotion();
   const [rise] = useState(() => new Animated.Value(0));
   const [drag] = useState(() => new Animated.Value(0));
+  const [fade] = useState(() => new Animated.Value(1));
   useEffect(() => {
     if (!visible) return;
     drag.setValue(0);
-    rise.setValue(drawerIn ? 0 : 1);
-    const run = Animated.timing(rise, { toValue: 1, duration: drawerIn, easing: EASE.enter, useNativeDriver: true });
+    rise.setValue(reduced ? 1 : 0);
+    fade.setValue(reduced ? 0 : 1);
+    const run = reduced
+      ? Animated.timing(fade, { toValue: 1, duration: motion.reduced, easing: EASE.enter, useNativeDriver: true })
+      : Animated.timing(rise, { toValue: 1, duration: drawerIn, easing: EASE.enter, useNativeDriver: true });
     run.start();
     return () => run.stop();
-  }, [visible, drawerIn, rise, drag]);
+  }, [visible, reduced, drawerIn, rise, drag, fade]);
   // v3 出场: closed (the ✕, the scrim, back, a pull, or the caller), the drawer stays mounted
-  // for `drawerOut` (160ms) while the sheet sinks and the scrim fades — and takes no touches.
-  // Reduce motion: gone at once.
+  // for the exit (sheetOut, or motion.reduced under reduce motion) while the sheet sinks or fades — and takes no touches.
+  const outMs = reduced ? motion.reduced : drawerOut;
   const [mounted, setMounted] = useState(visible);
-  if (visible !== mounted && (visible || !drawerOut)) setMounted(visible);
+  if (visible !== mounted && (visible || !outMs)) setMounted(visible);
   useEffect(() => {
     if (visible || !mounted) return;
-    const run = Animated.timing(rise, { toValue: 0, duration: drawerOut, easing: EASE.exit, useNativeDriver: true });
+    const run = reduced
+      ? Animated.timing(fade, { toValue: 0, duration: outMs, easing: EASE.exit, useNativeDriver: true })
+      : Animated.timing(rise, { toValue: 0, duration: outMs, easing: EASE.exit, useNativeDriver: true });
     run.start();
-    const done = setTimeout(() => setMounted(false), drawerOut);
+    const done = setTimeout(() => setMounted(false), outMs);
     return () => {
       run.stop();
       clearTimeout(done);
     };
-  }, [visible, mounted, drawerOut, rise]);
+  }, [visible, mounted, reduced, outMs, rise, fade]);
   const close = assist?.close;
   // The handle follows a downward pull only; let go past SHEET_CLOSE_DRAG_PT and the drawer
   // closes — the exit above carries the sheet on down from where the finger left it — else it
@@ -140,7 +148,7 @@ export function AssistPanel() {
   return (
     <Modal visible={mounted} transparent animationType="none" onRequestClose={assist.close}>
       <View testID="assist-overlay" style={styles.fill} pointerEvents={visible ? "auto" : "none"}>
-        <Animated.View testID="assist-scrim-shade" pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: t.scrim, opacity: rise }]} />
+        <Animated.View testID="assist-scrim-shade" pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: t.scrim, opacity: Animated.multiply(rise, fade) }]} />
         {full ? null : (
           <Pressable
             testID="assist-scrim"
@@ -150,7 +158,7 @@ export function AssistPanel() {
             accessibilityRole="button"
           />
         )}
-        <Animated.View testID="assist-sheet" style={[styles.fill, { transform: [{ translateY }] }]}>
+        <Animated.View testID="assist-sheet" style={[styles.fill, { opacity: fade, transform: [{ translateY }] }]}>
           <KeyboardAvoidingView
             testID="assist-panel"
             accessibilityViewIsModal

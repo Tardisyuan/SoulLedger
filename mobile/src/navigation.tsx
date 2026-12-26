@@ -41,7 +41,7 @@ import { takeRestoredSession, useSession } from "./session";
 import { useResidence } from "./residence";
 import { hasRebirth } from "./rules";
 import { preLoginTheme, themeFor, type ColorScheme } from "@soulledger/mobile-ui/src/theme";
-import { Block, Screen, ScreenError, Skeleton, ThemeContext, useReducedMotionDurations } from "@soulledger/mobile-ui/src/ui";
+import { Block, Screen, ScreenError, Skeleton, ThemeContext, useReducedMotion, useReducedMotionDurations } from "@soulledger/mobile-ui/src/ui";
 import { Welcome, useArrival, welcomeFrom } from "./welcome";
 import {
   ApplicationDetailScreen,
@@ -97,8 +97,8 @@ function MainTabs() {
   const { t } = useI18n();
   // Only the two facts the bar shows (chat.tsx `ChatStatus`): a new letter or an outbox tick does not re-render the tabs.
   const chat = useChatStatus();
-  // v3 MotionSpec 底部标签: the content cross-fades over 180ms, the bar does not move; reduce motion swaps at once
-  // — by a 0ms fade, never by `animation: "none"`. The OS answers reduce motion after this first renders, and
+  // v3 MotionSpec 底部标签: the content cross-fades over `motion.tabFade`, the bar does not move; reduce motion keeps
+  // only the `motion.reduced` fade (`tabFade` is in REDUCED_FADES) — the duration changes, never to `animation: "none"`. The OS answers reduce motion after this first renders, and
   // flipping "fade" → "none" turns the tabs' screen container (react-native-screens, iOS) into a different
   // native component, remounting every tab: the life tab's three requests went out twice.
   const { tabFade } = useReducedMotionDurations();
@@ -395,6 +395,9 @@ function SignedInOverlays({ profile, scheme, signedInHere }: { profile: MeProfil
 }
 
 export function RootNavigator() {
+  // Reduce motion: every stack push / pop (and the scan page's rise) cross-fades instead of sliding. Only the
+  // per-screen `animation` prop changes, as the tabs only change a duration (MainTabs): no container is swapped.
+  const reduced = useReducedMotion();
   const { t } = useI18n();
   const { state, retryBoot, signOut } = useSession();
   // The sign-in page was on screen in this process: the next signed-in tree arrived by signing in.
@@ -443,7 +446,7 @@ export function RootNavigator() {
             />
             {/* 手机和恢复码都没有了: draws its own bar. Reached from the sign-in second step (hall and code come as params). */}
             <Stack.Screen name="MfaLost" component={MfaLostScreen} options={{ headerShown: false }} />
-            <Stack.Screen name="ScanCode" getComponent={lazyScreens.scan} options={{ headerShown: false, animation: "slide_from_bottom" }} />
+            <Stack.Screen name="ScanCode" getComponent={lazyScreens.scan} options={{ headerShown: false, animation: reduced ? "fade" : "slide_from_bottom" }} />
             {/* 登录遇到问题: the help page with only 登录与账号 -- reached from the sign-in page, signed out. */}
             <Stack.Screen
               name="Help"
@@ -639,7 +642,7 @@ export function RootNavigator() {
         <ChatProvider account={state.status === "signedIn" ? state.profile.soul_code : null}>
           <AssistRoot profile={state.status === "signedIn" ? state.profile : null} signedIn={state.status === "signedIn"} ready={ready}>
             <NavigationContainer ref={navigationRef} theme={navTheme} onReady={() => setReady((n) => n + 1)}>
-              <Stack.Navigator>{screens}</Stack.Navigator>
+              <Stack.Navigator screenOptions={{ animation: reduced ? "fade" : "default" }}>{screens}</Stack.Navigator>
             </NavigationContainer>
           </AssistRoot>
           <PushBridge signedIn={state.status === "signedIn"} ready={ready} />
