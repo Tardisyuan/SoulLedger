@@ -38,7 +38,8 @@ export function realmStationLabel(t: (k: string) => string, station: Station): s
       if (shown.state === "known") return shown.label;
     }
   }
-  return station.realm?.name_en || station.realm?.name_local || code || null;
+  // The list row carries `name_en` and no local name (RealmListSerializer); `name_local` was read here and never arrived.
+  return station.realm?.name_en || code || null;
 }
 
 export function RouteTopology({
