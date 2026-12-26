@@ -1,40 +1,24 @@
 import axios from "axios";
 import { api, fetchAllPages } from "./client";
+import type { components } from "./generated/schema";
 import type { PaginatedResponse } from "./users";
 
+type Schemas = components["schemas"];
+
 /**
- * OrganizationSerializer (backend/apps/org/serializers.py:9) sends:
- * id, name, code, category, parent, level, sort.
- *
- * `parent` is the parent organization's ID (or null for root nodes).
- * `level` is auto-computed on the backend based on parent hierarchy.
- * `sort` is a manual ordering field for organizations at the same level.
+ * OrganizationSerializer (backend/apps/org/serializers.py). `parent` is the parent's id (null for a root);
+ * `level` is computed from the hierarchy; `sort` orders siblings; `name_en` blank = show `name`. `tenant`: the
+ * owning hall, stamped on create — the column is nullable, which the read-only field's schema does not say.
+ * An ADMIN's list spans every tenant.
  */
-export interface Organization {
-  id: number;
-  name: string;
-  /** English; blank = show `name`. */
-  name_en?: string;
-  code: string;
-  category?: string;
-  parent: number | null;
-  level: number;
-  sort: number;
-  /** Owning tenant's id (read-only, stamped on create). An ADMIN's list spans every tenant. */
-  tenant?: number | null;
+export type Organization = Omit<Required<Schemas["Organization"]>, "tenant"> & {
+  readonly tenant: number | null;
   /** Assembled client-side by buildTree; never sent by the API. */
   children?: Organization[];
-}
+};
 
 /** Writable fields of POST / PATCH /organizations/ (`org.manage`); `level` and `tenant` are server-set. */
-export interface OrganizationInput {
-  name: string;
-  name_en?: string;
-  code: string;
-  category: string;
-  parent: number | null;
-  sort?: number;
-}
+export type OrganizationInput = Pick<Schemas["Organization"], "name" | "name_en" | "code" | "category" | "parent" | "sort">;
 
 /** 409 body of DELETE /organizations/{id}/ when the unit still has sub-units, people, or owned souls / judgments. */
 export interface OrganizationNotEmpty {
