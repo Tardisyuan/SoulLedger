@@ -89,30 +89,24 @@ export const semantic = generated.semantic;
 export const seal = generated.seal;
 
 /**
- * pt. v2 补足 A2: multiples of 4. The v1 steps merged to the nearest — 7→8,
- * 10→12, 14→16, 26→24, 34→32 — so `space[0..4]` keep their index. 20 is not a
- * step but stays the screen gutter (A2: "20 不变"; `layoutFor` narrows it to 16).
+ * pt, from packages/core/tokens `space` (the web's RHYTHM_OK reads the same group). v2 补足 A2: multiples
+ * of 4. The v1 steps merged to the nearest — 7→8, 10→12, 14→16, 26→24, 34→32 — so `space[0..4]` keep their
+ * index. 20 is not a step but stays the screen gutter (A2: "20 不变"; `layoutFor` narrows it to 16).
  */
-export const space = [2, 4, 8, 12, 16, 24, 32, 48] as const;
+export const space = generated.space;
 export const GUTTER_PT = 20;
 
 /**
- * 第三十批「卷宗」 step 1, the touch sizes — the web's tokens of the same names, same values:
+ * 第三十批「卷宗」 step 1, the touch sizes — the web's tokens of the same names, from the same JSON:
  *   controlSm             --control-h-sm 44 (the web's lg 56 has no reader here)
  *   controlMd             --control-h-md 48, a text field's box (`Input`, and the fields drawn by hand beside it)
  *   tag                   a status tag on a touch screen (the web's 22 on a desk)
  *   topline               --topline, the 2px civilization line across the top of a page
  *   toastBar              --toast-bar, a toast's 3px semantic rule on its left
  */
-export const touch = { controlSm: 44, controlMd: 48, tag: 28, topline: 2, toastBar: 3 } as const;
-/**
- * v4 (user decision 2026-11-06): controls 4 — inputs, buttons, tags / badges; panels and dialogs 6.
- * Design batch 55: the large mobile surfaces — bottom sheets (top corners only), the remembered-account
- * card, the account list, the scan notice — are `sheet` 12, the web's --radius-sheet (generated from
- * packages/core/tokens). The pill (the lamp, a drawer handle) and the circle (a radio, an avatar) are
- * `pill`. `none` is left for what is still square (a rule, a table cell). The focus ring follows its
- * element's shape.
- */
+export const touch = generated.touch;
+/** The type steps, size and line height in pt (the web's --text-*); `TYPE` in ui.tsx maps each role to one. */
+export const typeScale = generated.typeScale;
 /**
  * Design batch 67 三: fading takes three tiers, on a whole block only (a row, an image, a bubble) — a line
  * of text that must recede takes `faintText` instead, so its contrast stays computable in both schemes.
@@ -121,10 +115,24 @@ export const touch = { controlSm: 44, controlMd: 48, tag: 28, topline: 2, toastB
  *   PENDING_OPACITY  0.6   in progress, not settled yet: a message still sending, a form while it submits
  *   RECEDE_OPACITY   0.85  a step back but still read: a sealed bubble, a past life
  */
-export const GONE_OPACITY = 0.45;
-export const PENDING_OPACITY = 0.6;
-export const RECEDE_OPACITY = 0.85;
-export const radius = { none: 0, control: 4, dialog: 6, sheet: generated.radius.sheet, pill: 999 } as const;
+export const GONE_OPACITY = generated.opacity.gone;
+export const PENDING_OPACITY = generated.opacity.pending;
+export const RECEDE_OPACITY = generated.opacity.recede;
+/**
+ * v4 (user decision 2026-11-06): controls 4 — inputs, buttons, tags / badges; panels and dialogs 6 (`dialog`
+ * is the web's --radius-panel, under the name every screen already reads). Design batch 55: the large mobile
+ * surfaces — bottom sheets (top corners only), the remembered-account card, the account list, the scan
+ * notice — are `sheet` 12, the web's --radius-sheet. All three from packages/core/tokens. The pill (the lamp,
+ * a drawer handle) and the circle (a radio, an avatar) are `pill`. `none` is left for what is still square
+ * (a rule, a table cell). The focus ring follows its element's shape.
+ */
+export const radius = {
+  none: 0,
+  control: generated.radius.control,
+  dialog: generated.radius.panel,
+  sheet: generated.radius.sheet,
+  pill: 999,
+} as const;
 /**
  * ms; reduce-motion sets every one to 0 (holds and waits excepted, and the fades that stay at `reduced` 80:
  * `useReducedMotionDurations`).
@@ -221,15 +229,15 @@ export function withAlpha(color: string, alpha: number): string {
   return `${color.slice(0, 7)}${Math.round(alpha * 255).toString(16).padStart(2, "0").toUpperCase()}`;
 }
 
+/** The general curves (the web's --ease-*), as cubic-bezier control points for `Easing.bezier(...)`. */
+export const curves = { standard: m.ease.standard, enter: m.ease.enter, exit: m.ease.exit } as const;
+
 /**
  * The brand mark's two colours (v3 第三批 品牌色令牌): the gold balance on the deep canvas. For
  * the app icon (scripts/build-app-icon.mjs) only — never a UI colour, so it sits outside both schemes
  * and `Theme`. v4 leaves the mark alone, so these stay (`ground` was v3's dark canvas; v4's is #111113)
  * and the icons do not move. The cold start left it in 第六十一批 一: it reads `splash` below.
  */
-/** The general curves (the web's --ease-*), as cubic-bezier control points for `Easing.bezier(...)`. */
-export const curves = { standard: m.ease.standard, enter: m.ease.enter, exit: m.ease.exit } as const;
-
 export const brand = { mark: "#ECAA3D", ground: "#10120F" } as const;
 
 /**

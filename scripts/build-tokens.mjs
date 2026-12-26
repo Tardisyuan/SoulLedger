@@ -4,7 +4,7 @@
  *
  *   packages/core/tokens/{primitive,semantic,component}.tokens.json   (DTCG 2025.10)
  *     → frontend/app/globals.css     the declarations between `@tokens:start` and `@tokens:end`
- *     → packages/mobile-ui/src/theme.generated.ts  the hex / rgba values (and the one radius) theme.ts re-exports
+ *     → packages/mobile-ui/src/theme.generated.ts  the colours, durations, sizes and type steps theme.ts / ui.tsx re-export
  *
  *   node scripts/build-tokens.mjs          write both outputs
  *   node scripts/build-tokens.mjs --check  write nothing; exit 1 if either output is stale
@@ -13,7 +13,8 @@
  * its value (and its `/* #hex *\/` note) from the JSON; comments, selectors and order stay as written, so
  * the institutional notes in globals.css are not regenerated away. A token the block does not declare yet
  * is appended to the last block of its selector; a line the JSON does not know is an error. Typography
- * tokens may also be read by part, `--x-size` / `--x-leading`, when the CSS declares those lines.
+ * tokens may also be read by part, `--x-size` / `--x-leading`, when the CSS declares those lines; a typography
+ * token marked `tailwind` is written as Tailwind's text step: `--x` its size, `--x--line-height`, `--x--font-weight`.
  *
  * Modes are CSS selectors (`$extensions["org.soulledger"].modes`); `$value` is `:root`. A mode the token
  * does not list falls back to `$value`, which is what the cascade does with a missing line. An alias is
@@ -89,6 +90,10 @@ function cssValue(e, v, part) {
     case "typography":
       if (part === "size") return { text: dim(v.fontSize) };
       if (part === "leading") return { text: dim(v.lineHeight) };
+      if (part === "weight") {
+        if (v.fontWeight === undefined) throw new Error(`${e.path}: the CSS declares a weight the token does not have`);
+        return { text: String(v.fontWeight) };
+      }
       return { text: `${v.fontWeight} ${dim(v.fontSize)}/${dim(v.lineHeight)} ${v.fontFamily}` };
     case "dimension":
     case "duration":
@@ -111,7 +116,13 @@ function emitCss(e, sel, part) {
 }
 
 function lookup(name) {
-  if (byCss.has(name)) return { e: byCss.get(name), part: "" };
+  if (byCss.has(name)) {
+    const e = byCss.get(name);
+    return { e, part: e.type === "typography" && e.ext.tailwind ? "size" : "" };
+  }
+  const tw = name.match(/^(--.+)--(line-height|font-weight)$/);
+  const t = tw && byCss.get(tw[1]);
+  if (t?.type === "typography" && t.ext.tailwind) return { e: t, part: tw[2] === "line-height" ? "leading" : "weight" };
   const m = name.match(/^(--.+)-(size|leading)$/);
   const e = m && byCss.get(m[1]);
   if (e?.type === "typography") return { e, part: m[2] };
@@ -171,6 +182,7 @@ function buildCss(css) {
   for (const e of byCss.values()) {
     for (const sel of [ROOT_SEL, ...Object.keys(e.ext.modes ?? {})]) {
       if (seen.has(`${sel}|${e.css}`)) continue;
+      if (e.ext.tailwind) throw new Error(`${e.path}: declare ${e.css} in the text steps of @theme`);
       if (!lastClose.has(sel)) throw new Error(`${e.path}: no \`${sel}\` block between the @tokens markers`);
       const { text, note } = emitCss(e, sel, "");
       inserts.push([lastClose.get(sel), `${indentOf.get(sel) ?? "    "}${e.css}: ${text};${note ? ` /* ${note} */` : ""}`]);
@@ -278,7 +290,22 @@ function buildApp() {
       dark: { ground: appValue("app.splash-ground", D), mark: appValue("app.splash-mark", D) },
       light: { ground: appValue("app.splash-ground", L), mark: appValue("app.splash-mark", L) },
     },
-    radius: { sheet: appPx("radius-sheet") },
+    space: Object.values(group("space", appPx)),
+    radius: { control: appPx("radius.control"), panel: appPx("radius.panel"), sheet: appPx("radius-sheet") },
+    touch: {
+      controlSm: appPx("control-h.sm"),
+      controlMd: appPx("control-h.md"),
+      tag: appPx("tag-h"),
+      topline: appPx("topline"),
+      toastBar: appPx("toast-bar"),
+    },
+    opacity: group("opacity", appNumber),
+    // Size and line height of each step, in pt; the app picks the weight with the font family (`TYPE` in ui.tsx).
+    typeScale: group("text", (p) => {
+      const { fontSize, lineHeight } = byPath.get(p).t.$value;
+      if (fontSize.unit !== "px" || lineHeight.unit !== "px") throw new Error(`app: ${p} is not in px`);
+      return { fontSize: fontSize.value, lineHeight: lineHeight.value };
+    }),
     alpha: { highlight: appNumber("highlight-alpha") },
     motionTokens: { ...group("motion", appMs), ease: group("ease", (p) => byPath.get(p).t.$value) },
   };

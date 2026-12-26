@@ -151,8 +151,70 @@ export const splash = {
     "mark": "#8A6A24"
   }
 } as const;
+export const space = [
+  2,
+  4,
+  8,
+  12,
+  16,
+  24,
+  32,
+  48
+] as const;
 export const radius = {
+  "control": 4,
+  "panel": 6,
   "sheet": 12
+} as const;
+export const touch = {
+  "controlSm": 44,
+  "controlMd": 48,
+  "tag": 28,
+  "topline": 2,
+  "toastBar": 3
+} as const;
+export const opacity = {
+  "gone": 0.45,
+  "pending": 0.6,
+  "recede": 0.85
+} as const;
+export const typeScale = {
+  "2xs": {
+    "fontSize": 11,
+    "lineHeight": 16
+  },
+  "xs": {
+    "fontSize": 12,
+    "lineHeight": 16
+  },
+  "sm": {
+    "fontSize": 14,
+    "lineHeight": 20
+  },
+  "md": {
+    "fontSize": 16,
+    "lineHeight": 24
+  },
+  "lg": {
+    "fontSize": 20,
+    "lineHeight": 28
+  },
+  "xl": {
+    "fontSize": 32,
+    "lineHeight": 40
+  },
+  "head": {
+    "fontSize": 24,
+    "lineHeight": 32
+  },
+  "dossier": {
+    "fontSize": 32,
+    "lineHeight": 40
+  },
+  "display": {
+    "fontSize": 40,
+    "lineHeight": 52
+  }
 } as const;
 export const alpha = {
   "highlight": 0.1

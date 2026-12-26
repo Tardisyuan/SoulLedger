@@ -84,6 +84,14 @@
       }
     }
   },
+  "tag-h": {
+    "$description": "A status tag's height on a touch screen (第三十批 step 1); 22 on a desk, a web-only override in globals.css.",
+    "$type": "dimension",
+    "$value": {
+      "value": 28,
+      "unit": "px"
+    }
+  },
   "topline": {
     "$type": "dimension",
     "$value": {

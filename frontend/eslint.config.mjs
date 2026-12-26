@@ -78,7 +78,8 @@ const rel = (f) => path.relative(ROOT, f).split(path.sep).join("/");
 const BASELINE_FILE = "eslint.design-guard-baseline.json";
 const LEGACY = JSON.parse(fs.readFileSync(path.join(ROOT, BASELINE_FILE), "utf8"));
 
-// 字号七档 = 规范 v2 补足 A3:2xs / xs / sm / md / lg / xl / display = 11/12/13/15/20/28/40
+// 字号档 = 2xs / xs / sm / md / lg / xl / display = 11/12/14/16/20/32/40(2026-11-15 十档,值在
+// packages/core/tokens 的 `text`;另有 head 24、dossier 32 与两档 clamp 展示字号)
 // (@theme 里 `--text-*: initial` 清掉了其余)。被禁的是 Tailwind 其余默认名、八档时代的
 // 01…08,以及 v1 的 quote(A3 把它并进了 15 的 read 档)—— 这些都已不生成任何 CSS,
 // 写了等于没写字号。
@@ -120,7 +121,17 @@ const ARBITRARY_TYPE = /(?:^|:)!?-?text-\[[\d.]+(?:px|r?em|pt|ch|vh|vw|%)\]/;
 const RHYTHM = /^-?(?:p[xytrbl]?|m[xytrbl]?|gap(?:-[xy])?|space-[xy])-(.+)$/;
 // 规范 v2 A2 改成 2/4/8/12/16/24/32/48 = 0.5/1/2/3/4/6/8/12:去掉 v1 的 1.5 / 10 / 14,
 // 加上 12。当时已有的 v1 用法(148 处)记进了 LEGACY 基线,逐页改版时还;新代码一处都不许。
-const RHYTHM_OK = new Set(["0", "0.5", "1", "2", "3", "4", "6", "8", "12", "px", "auto"]);
+// 刻度读 packages/core/tokens/semantic.tokens.json 的 `space`(App 的 `space` 同源):px / 4 就是 Tailwind 的档名。
+// 读不出来照样是 ESLint 退出码 2,同上面的基线文件。
+const SPACE = JSON.parse(fs.readFileSync(path.join(ROOT, "..", "packages/core/tokens/semantic.tokens.json"), "utf8")).space;
+const RHYTHM_OK = new Set([
+  "0",
+  ...Object.keys(SPACE)
+    .filter((k) => !k.startsWith("$"))
+    .map((k) => String(SPACE[k].$value.value / 4)),
+  "px",
+  "auto",
+]);
 
 // 按**类名**豁免:「哪个文件的哪一个类名」,不按文件、不按条数(条数额度会把
 // 同文件里别的违规一起吸收掉)。现在为空:唯一一条(Badge 的 py-0.5)在规范 v1
