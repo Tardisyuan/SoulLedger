@@ -8,7 +8,7 @@
 //   design-system/no-hex-colour  字符串里的 `#rrggbb` —— 颜色从主题来,不是写死的。
 //   design-system/spacing-scale  margin* / padding* / gap 的数字字面量不在 `space`(theme.ts)上,也不是 0。
 //                                负外边距按绝对值算。
-// 刻度不在这里复写:`space` 每次加载配置时从 theme.ts 的源码里读。读不到 → 当场抛,ESLint 退出码 2(响的)。
+// 刻度不在这里复写:`space` 每次加载配置时从生成的 theme.generated.ts 里读(源头是 packages/core/tokens 的 `space`)。读不到 → 当场抛,ESLint 退出码 2(响的)。
 //
 // 为什么是 error、为什么低于基线也报红、为什么基线是 JSON:与网页同一套论证,见 frontend/eslint.config.mjs
 // 开头与 LEGACY 基线那两段。每个包(mobile / mobile-officer / packages/mobile-ui)各有一份
@@ -21,7 +21,7 @@ const fs = require("fs");
 const path = require("path");
 
 const BASELINE_FILE = "eslint.design-guard-baseline.json";
-const THEME = path.join(__dirname, "src", "theme.ts");
+const THEME = path.join(__dirname, "src", "theme.generated.ts");
 
 const spaceSrc = /export const space = \[([^\]]+)\]/.exec(fs.readFileSync(THEME, "utf8"));
 if (!spaceSrc) throw new Error(`eslint.design-guard: no \`export const space = [...]\` in ${THEME}`);
@@ -111,7 +111,7 @@ const spacing = (root, legacy) => makeGuard(root, legacy, "space", "间距在 sp
     const k = keyName(node.key);
     const n = numberOf(node.value);
     if (k && SPACING_KEY.test(k) && n !== null && !SPACE_OK.has(Math.abs(n)))
-      hit(node.value, `${k}: ${n} 不在间距刻度 ${[...SPACE_OK].join(" / ")} 上(theme.ts 的 space)。`);
+      hit(node.value, `${k}: ${n} 不在间距刻度 ${[...SPACE_OK].join(" / ")} 上(packages/core/tokens 的 space)。`);
   },
 }));
 
