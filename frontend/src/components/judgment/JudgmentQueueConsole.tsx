@@ -26,7 +26,7 @@ import { Seal } from "@/src/components/plaque/Seal";
 import { Button } from "@/src/components/ui/Button";
 import { usePermissions } from "@/src/hooks/usePermissions";
 import { QUEUE_SHORTCUTS } from "@/src/lib/queueShortcuts";
-import { VERDICT_KEY_CLASS, VerdictKeyContent } from "@/src/components/judgment/JudgmentDesk";
+import { VERDICT_KEY_CHOSEN, VERDICT_KEY_CLASS, VerdictKeyContent } from "@/src/components/judgment/JudgmentDesk";
 import { reasonsShown } from "@/src/components/judgment/RejectReasonPanel";
 import { withFrom } from "@/src/lib/backSource";
 import { verdictNamespace } from "@/src/lib/domainNames";
@@ -627,7 +627,7 @@ export function JudgmentQueueConsole({ at }: { at?: string }) {
                   aria-pressed={selected === verdict.code}
                   onClick={() => setSelected(verdict.code)}
                   /* 按下只换底色(line),不位移、不回弹:落判时界面不该显得得意。选中与审判台同一道内框。 */
-                  className={`${VERDICT_KEY_CLASS} ${selected === verdict.code ? OPT_CHOSEN : ""}`}
+                  className={`${VERDICT_KEY_CLASS} ${selected === verdict.code ? VERDICT_KEY_CHOSEN : ""}`}
                 >
                   <VerdictKeyContent code={verdict.code} keyHint={verdict.key} namespace={verdictNamespace(t, judgment?.civilization, verdict.code)} />
                 </button>
@@ -719,9 +719,6 @@ function ConsoleNotice({ title, body, action }: { title: string; body: string; a
     </div>
   );
 }
-
-/** 选中的裁决:与审判台(`app/judgment/[id]/page.tsx` 的 OPT_CHOSEN)同一道内框。 */
-const OPT_CHOSEN = "shadow-[inset_0_0_0_1.5px_oklch(var(--color-ink))] [&_kbd]:text-[oklch(var(--color-ink))]";
 
 /**
  * 落印后的撤回条:裁决还没发出,`UNDO_MS` 到点才发;离开本页或打开别的案子即发。
