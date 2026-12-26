@@ -1307,6 +1307,129 @@
       "$value": 0.85
     }
   },
+  "text": {
+    "$description": "The type steps (design reference §3, user 2026-11-15), as Tailwind's text steps in globals.css's @theme (`--text-x`, `--text-x--line-height`, `--text-x--font-weight`; a step with no weight declares none) and as `typeScale` (size and line height) for the apps, whose `TYPE` maps each role to a step and a font family. The two clamped display steps (display-lg 56, display-xl 88) are not here: a clamp() is not a DTCG dimension, and no app draws them. The upper-case eyebrow's tracking is no step's: the web's --tracking-label is 0.1em, the apps' eyebrow 0.08em (0.88 at 11), both kept until Design decides (pendingDesign).",
+    "$type": "typography",
+    "$extensions": {
+      "org.soulledger": {
+        "tailwind": true,
+        "pendingDesign": "eyebrow tracking: web 0.1em (--tracking-label) vs apps 0.08em (TYPE.eyebrow)"
+      }
+    },
+    "2xs": {
+      "$value": {
+        "fontSize": {
+          "value": 11,
+          "unit": "px"
+        },
+        "lineHeight": {
+          "value": 16,
+          "unit": "px"
+        }
+      }
+    },
+    "xs": {
+      "$value": {
+        "fontSize": {
+          "value": 12,
+          "unit": "px"
+        },
+        "lineHeight": {
+          "value": 16,
+          "unit": "px"
+        }
+      }
+    },
+    "sm": {
+      "$value": {
+        "fontSize": {
+          "value": 14,
+          "unit": "px"
+        },
+        "lineHeight": {
+          "value": 20,
+          "unit": "px"
+        }
+      }
+    },
+    "md": {
+      "$value": {
+        "fontWeight": 600,
+        "fontSize": {
+          "value": 16,
+          "unit": "px"
+        },
+        "lineHeight": {
+          "value": 24,
+          "unit": "px"
+        }
+      }
+    },
+    "lg": {
+      "$value": {
+        "fontWeight": 600,
+        "fontSize": {
+          "value": 20,
+          "unit": "px"
+        },
+        "lineHeight": {
+          "value": 28,
+          "unit": "px"
+        }
+      }
+    },
+    "xl": {
+      "$value": {
+        "fontSize": {
+          "value": 32,
+          "unit": "px"
+        },
+        "lineHeight": {
+          "value": 40,
+          "unit": "px"
+        }
+      }
+    },
+    "head": {
+      "$value": {
+        "fontWeight": 600,
+        "fontSize": {
+          "value": 24,
+          "unit": "px"
+        },
+        "lineHeight": {
+          "value": 32,
+          "unit": "px"
+        }
+      }
+    },
+    "dossier": {
+      "$value": {
+        "fontWeight": 600,
+        "fontSize": {
+          "value": 32,
+          "unit": "px"
+        },
+        "lineHeight": {
+          "value": 40,
+          "unit": "px"
+        }
+      }
+    },
+    "display": {
+      "$value": {
+        "fontWeight": 600,
+        "fontSize": {
+          "value": 40,
+          "unit": "px"
+        },
+        "lineHeight": {
+          "value": 52,
+          "unit": "px"
+        }
+      }
+    }
+  },
   "app": {
     "$description": "Values only the apps draw: v4's translucent hairlines (the web composites them into --color-line / surface-3), the app's scrim, and the app names warn / pos-bg (aliases of the web's color.warning / color.success-tint since Design batch 40). Never emitted to CSS.",
     "$type": "color",

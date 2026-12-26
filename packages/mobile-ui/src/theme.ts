@@ -105,6 +105,8 @@ export const GUTTER_PT = 20;
  *   toastBar              --toast-bar, a toast's 3px semantic rule on its left
  */
 export const touch = generated.touch;
+/** The type steps, size and line height in pt (the web's --text-*); `TYPE` in ui.tsx maps each role to one. */
+export const typeScale = generated.typeScale;
 /**
  * Design batch 67 三: fading takes three tiers, on a whole block only (a row, an image, a bubble) — a line
  * of text that must recede takes `faintText` instead, so its contrast stays computable in both schemes.

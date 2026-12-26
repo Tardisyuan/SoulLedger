@@ -68,7 +68,7 @@ import { family, quoteFamily } from "./fonts";
 import { useI18n } from "./i18n";
 import { useOnline } from "./online";
 import { STACK_FONT_SCALE, badgeSpec, layoutFor, stacksLabel, type BadgeSpec, type Layout } from "./layout";
-import { GUTTER_PT, HIGHLIGHT_ALPHA, curves, motion, radius, space, themeFor, touch, type Theme } from "./theme";
+import { GUTTER_PT, HIGHLIGHT_ALPHA, curves, motion, radius, space, themeFor, touch, typeScale, type Theme } from "./theme";
 
 // ── theme & motion ─────────────────────────────────────────────────────
 
@@ -606,42 +606,46 @@ export function thumbRef(key: string): (node: View | null) => () => void {
 
 /**
  * v4 (定稿 V4Batch07 的手机屏; user decision 2026-11-06 一律按 v4), on the 4px grid since 第五十四批:
- * 11 / 12 / 14 / 16 / 20 / 32 with line heights 16 / 16 / 20 / 24 / 28 / 40. Body is 14/20, the big serif
+ * 11 / 12 / 14 / 16 / 20 / 32 with line heights 16 / 16 / 20 / 24 / 28 / 40. Each role takes a step of
+ * `typeScale` (the web's --text-* steps, from packages/core/tokens `text`) and the font family of its weight:
+ * RN names a face per weight, so the weight lives here, not in the step. Body is 14/20, the big serif
  * title 32/40; the line under a title is `body` in --sub. Design batch 67: `caption` is 12/16/400, an
  * explanatory sentence; `meta` (12/16/500) a short label or a time. Only the 11pt upper-case Latin
- * eyebrow is tracked (0.08em, the web's value); no 12pt text is. letterSpacing is in pt.
+ * eyebrow is tracked; no 12pt text is. letterSpacing is in pt: 0.88 = 0.08em at 11, while the web's label
+ * tracking (--tracking-label) is 0.1em. Both are kept as they are until Design picks one (tokens `text`,
+ * pendingDesign).
  */
 export const TYPE = {
   /** Titles and display text in Noto Serif SC 600 (`family.title`); body and controls stay `ui`. */
-  display: { fontSize: 32, lineHeight: 40, fontFamily: family.title },
-  title: { fontSize: 20, lineHeight: 28, fontFamily: family.title },
-  nav: { fontSize: 16, lineHeight: 24, fontFamily: family.ui[600] },
-  body: { fontSize: 14, lineHeight: 20, fontFamily: family.ui[400] },
-  bodyLg: { fontSize: 16, lineHeight: 24, fontFamily: family.ui[500] },
-  label: { fontSize: 12, lineHeight: 16, fontFamily: family.ui[500] },
+  display: { ...typeScale.xl, fontFamily: family.title },
+  title: { ...typeScale.lg, fontFamily: family.title },
+  nav: { ...typeScale.md, fontFamily: family.ui[600] },
+  body: { ...typeScale.sm, fontFamily: family.ui[400] },
+  bodyLg: { ...typeScale.md, fontFamily: family.ui[500] },
+  label: { ...typeScale.xs, fontFamily: family.ui[500] },
   /** 令牌 `tai.head` 12/16/500: a meta line, a time, a link under a message (the same face as `label`). */
-  meta: { fontSize: 12, lineHeight: 16, fontFamily: family.ui[500] },
+  meta: { ...typeScale.xs, fontFamily: family.ui[500] },
   /** A ledger row's title (v3 `.life-records article b`), 16 / 24 / 600 on its row. */
-  section: { fontSize: 16, lineHeight: 24, fontFamily: family.ui[600] },
+  section: { ...typeScale.md, fontFamily: family.ui[600] },
   /**
    * What a block of the page is — 11, upper case, always in `muted` (`SectionLabel`). Every
    * section header and form-group label outside the ledger rows. The interface face, not mono:
    * v3 第一批「区块标签：11 号，大写，界面字体（不用等宽）」 overrides the round-7 prototype's
    * mono `.product-label`; the 0.08em tracking is the prototype's.
    */
-  eyebrow: { fontSize: 11, lineHeight: 16, fontFamily: family.ui[500], letterSpacing: 0.88, textTransform: "uppercase" },
+  eyebrow: { ...typeScale["2xs"], fontFamily: family.ui[500], letterSpacing: 0.88, textTransform: "uppercase" },
   /** 令牌 `tai.caption` 12/16/400: a secondary, explanatory sentence (Design batch 67 二). */
-  caption: { fontSize: 12, lineHeight: 16, fontFamily: family.ui[400] },
-  value: { fontSize: 14, lineHeight: 20, fontFamily: family.mono[400] },
+  caption: { ...typeScale.xs, fontFamily: family.ui[400] },
+  value: { ...typeScale.sm, fontFamily: family.mono[400] },
   /** `value` at 12/16: a time stamp, a code or a count beside a row. */
-  valueSm: { fontSize: 12, lineHeight: 16, fontFamily: family.mono[400] },
-  valueLg: { fontSize: 32, lineHeight: 40, fontFamily: family.mono[500] },
+  valueSm: { ...typeScale.xs, fontFamily: family.mono[400] },
+  valueLg: { ...typeScale.xl, fontFamily: family.mono[500] },
   /**
    * 第三十批 `--juan`: the 「卷」 register — a record's own words, the serif 16/24. Design draws 400; the app
    * bundles Noto Serif SC at 500 / 600 only, so it is 500 (a value with no Han takes EB Garamond, `quoteFamily`,
    * as quoted words do). `--juan-strong` (600) waits for the screen that draws it.
    */
-  juan: { fontSize: 16, lineHeight: 24, fontFamily: family.serifHan },
+  juan: { ...typeScale.md, fontFamily: family.serifHan },
 } satisfies Record<string, TextStyle>;
 
 export type Tone = "ink" | "muted" | "subtle" | "neg" | "negInk" | "pos" | "warn";
