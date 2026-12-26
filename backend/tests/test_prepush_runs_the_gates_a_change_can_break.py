@@ -101,6 +101,8 @@ REMOTE = REPO_ROOT / "scripts" / "gates-remote.sh"
 COMMON = REPO_ROOT / "scripts" / "remote-common.sh"
 # The decision rules run-gates.sh asks (2026-11-26): unit tests in test_gates_classify.py.
 CLASSIFIER = REPO_ROOT / "scripts" / "gates_classify.py"
+# The service probe and the PostgreSQL-only test list run_backend_tests asks (2026-12-26).
+SERVICES = REPO_ROOT / "scripts" / "gates_services.py"
 READERS = REPO_ROOT / "backend" / "tests" / "reads-outside-backend.txt"
 
 
@@ -153,18 +155,29 @@ class TestTheSeamIsReal:
         """Non-vacuity: every test below is meaningless over an empty body."""
         body = _hook_body()
         assert "scripts/run-gates.sh" in body and "PREPUSH_CHANGED" in body
-        runner = RUNNER.read_text(encoding="utf-8")
-        assert "RUN_CORE" in runner and "PREPUSH_CLASSIFY_ONLY" in runner
-        assert len(runner.splitlines()) > 100
+        # That the runner behind it decides at all is every _classify() below: no `classify:` line is red.
 
-    def test_the_gates_read_the_same_variables_the_classifier_prints(self):
-        """If a gate re-derived its own condition, this file would be testing a
-        copy of the rule rather than the rule."""
-        body = RUNNER.read_text(encoding="utf-8")
-        for var in ("RUN_CORE", "RUN_FRONTEND", "RUN_BACKEND"):
-            assert re.search(rf'^if \[ "\${var}" = 1 \](; then| \|\|)', body, re.M), (
-                f"no gate reads {var} directly"
-            )
+    @pytest.mark.parametrize("changed", [["packages/core/src/a.ts"], ["frontend/app.tsx"], ["backend/x.py"]])
+    def test_the_gates_that_run_are_the_ones_the_classifier_prints(self, checkouts, tmp_path, fake_backend, changed):
+        """If a gate re-derived its own condition, this file would be testing a copy of the rule rather than
+        the rule. So the classify-only line and the tools the same run invokes must agree, area by area.
+        (It used to grep run-gates.sh for `if [ "$RUN_CORE" = 1 ]`: a rename turned it red, a gate reading
+        another variable with the same name in a comment kept it green.)"""
+        main, _ = checkouts
+        proc, calls = TestStaticChecksRunBeforeAnyTests()._gates(checkouts, tmp_path, remote=False, changed=changed)
+        assert proc.returncode == 0, proc.stdout + proc.stderr
+        env = _clean_env(PREPUSH_CHANGED="\n".join(changed), PREPUSH_CLASSIFY_ONLY="1")
+        out = subprocess.run(["bash", str(main / "scripts" / "run-gates.sh"), "--prepush"], cwd=main, env=env,
+                             capture_output=True, text=True, timeout=60).stdout
+        m = re.search(r"^classify: core=(\d) frontend=(\d) backend=(\d)$", out, re.M)
+        assert m, out
+        ran = {
+            "core": any(c.startswith("npm run --workspace packages/core typecheck") for c in calls),
+            "frontend": any(c.startswith("npx tsc --noEmit") for c in calls),
+            "backend": any(c.startswith("ruff check") for c in calls),
+        }
+        assert ran == {"core": m.group(1) == "1", "frontend": m.group(2) == "1", "backend": m.group(3) == "1"}, (m.group(0), calls)
+        assert any(ran.values()), "the change ran nothing: the comparison would be vacuous"
 
 
 class TestRootLevelFiles:
@@ -220,7 +233,7 @@ class TestTheExistingPrefixesStillWork:
 
     @pytest.mark.parametrize(
         "name", ["scripts/run-gates.sh", "scripts/gates-remote.sh", "scripts/remote-common.sh", "scripts/install-hooks.sh",
-                 "scripts/gate-lock.sh"]
+                 "scripts/gate-lock.sh", "scripts/gates_services.py"]
     )
     def test_the_gate_machinery_runs_the_backend_suite_that_tests_it(self, hook, name):
         """This file is the machinery's only test, and it reads the scripts
@@ -268,7 +281,8 @@ def checkouts(tmp_path):
     (main / "backend").mkdir(parents=True)
     (main / "backend" / "manage.py").write_text("")
     (main / "scripts").mkdir()
-    for name in ("install-hooks.sh", "run-gates.sh", "gates-remote.sh", "remote-common.sh", "gates_classify.py", "gate-lock.sh"):
+    for name in ("install-hooks.sh", "run-gates.sh", "gates-remote.sh", "remote-common.sh", "gates_classify.py", "gates_services.py",
+                 "gate-lock.sh"):
         (main / "scripts" / name).write_text((GENERATOR.parent / name).read_text(encoding="utf-8"))
     (main / "backend" / "tests").mkdir()
     (main / "backend" / "tests" / READERS.name).write_text(READERS.read_text(encoding="utf-8"))
@@ -390,6 +404,7 @@ class TestFromAWorktree:
         assert (copy.parent / REMOTE.name).read_text(encoding="utf-8") == REMOTE.read_text(encoding="utf-8")
         assert (copy.parent / COMMON.name).read_text(encoding="utf-8") == COMMON.read_text(encoding="utf-8")
         assert (copy.parent / CLASSIFIER.name).read_text(encoding="utf-8") == CLASSIFIER.read_text(encoding="utf-8")
+        assert (copy.parent / SERVICES.name).read_text(encoding="utf-8") == SERVICES.read_text(encoding="utf-8")
 
 
 def _fake_venv(checkout: Path, python_body: str) -> Path:
@@ -665,22 +680,6 @@ class TestSuiteAboutTheSuiteRunsOnlyWhenRelevant:
         assert self._scope(hook, ["backend/apps/souls/tests.py"]) == (1, 1)
         assert self._scope(hook, ["backend/apps/souls/views.py"], GATES_FULL="1") == (1, 1)
 
-    def test_the_test_the_rule_names_is_one_of_the_two(self):
-        body = CLASSIFIER.read_text(encoding="utf-8")
-        scope = re.search(r'^SCOPE_TEST = "([^"]*)"$', body, re.M).group(1)
-        assert scope in re.findall(r'"([^"]+)"', re.search(r"^META_TESTS = \[(.*)\]$", body, re.M).group(1))
-        assert scope == "backend/tests/test_collection_scope.py" and (REPO_ROOT / scope).is_file()
-
-    def test_the_names_the_rule_skips_are_real_files(self):
-        """A renamed test would be silently 'ignored' by a path that no longer exists,
-        and run on every push again — or worse, the rule would name nothing."""
-        body = CLASSIFIER.read_text(encoding="utf-8")
-        block = re.search(r"^META_TESTS = \[(.*)\]$", body, re.M)
-        assert block, "META_TESTS not found in gates_classify.py"
-        names = re.findall(r'"([^"]+)"', block.group(1))
-        assert len(names) == 2
-        for name in names:
-            assert (REPO_ROOT / name).is_file(), name
 
 
 @pytest.fixture
@@ -751,9 +750,10 @@ class TestWhatPytestIsInvokedWith:
         args, _ = _pytest_line(hook, main, fake_backend, ["backend/apps/souls/views.py"])
         assert "--ff" not in args and "--failed-first" not in args, args
         assert "--durations=30" in args and "--durations-min=5" in args, args
-        # The stand-in python has no xdist, so -n never reaches this line here: read the script for it.
-        text = (REPO_ROOT / "scripts" / "run-gates.sh").read_text(encoding="utf-8")
-        assert 'XDIST="-n $PYTEST_WORKERS --dist worksteal"' in text
+        # With xdist installed: PYTEST_WORKERS workers (2 by default), worksteal.
+        args, _ = _pytest_line(hook, main, _with_xdist(fake_backend), ["backend/apps/souls/views.py"])
+        assert " ".join(args).count("-n 2 --dist worksteal") == 1, args
+        assert "--ff" not in args, args
 
     def test_the_cold_or_hot_template_line_is_shown(self, hook, checkouts, fake_backend):
         """Telemetry (2026-11-13): the root conftest prints `test template: COLD|HOT <hash> <seconds>`; the
@@ -807,8 +807,11 @@ class TestWhatPytestIsInvokedWith:
     ):
         main, _ = checkouts
         args, _ = _pytest_line(hook, main, fake_backend, ["backend/apps/souls/views.py"])
-        assert "--ignore=tests/test_collection_scope.py" in args, args
-        assert "--ignore=tests/test_audit_assertions_are_not_vacuous.py" in args, args
+        ignored = [a.removeprefix("--ignore=") for a in args if a.startswith("--ignore=")]
+        assert sorted(ignored) == ["tests/test_audit_assertions_are_not_vacuous.py", "tests/test_collection_scope.py"], args
+        # A renamed test would be silently 'ignored' by a path that no longer exists, and run on every push again.
+        for name in ignored:
+            assert (REPO_ROOT / "backend" / name).is_file(), name
 
     def test_a_changed_test_file_keeps_the_collection_scope_test_and_drops_the_other(
         self, hook, checkouts, fake_backend
@@ -1442,15 +1445,6 @@ class TestTheOfficerAppIsGated:
     def test_unrelated_changes_do_not(self, hook, changed):
         assert _classify_officer(hook, changed) == 0
 
-    def test_the_runner_runs_all_three_officer_gates(self):
-        runner = (REPO_ROOT / "scripts" / "run-gates.sh").read_text(encoding="utf-8")
-        for script in ("typecheck", "lint"):
-            assert f"npm run --workspace mobile-officer {script}" in runner
-        # jest goes through app_jest (2026-10-27), which runs the named workspace's own `test` script
-        # (`test:coverage` on --full when the app has one, 2026-10-31 — TestCoverageOnFull).
-        assert re.search(r"^\s*app_jest mobile-officer ", runner, re.M)
-        assert 'npm run --workspace "$dir" "$script"' in runner and "local script=test\n" in runner
-
     def test_every_workspace_the_runner_names_exists(self):
         """`--workspace officer` named no workspace: npm refused, and the hook read that as a failed
         typecheck. This pin used to assert that very string, so it was green while every push was red."""
@@ -1706,9 +1700,10 @@ class TestStaticChecksRunBeforeAnyTests:
     BE_STATIC = ["ruff check .", "python manage.py makemigrations --check --dry-run"]
     BE_TESTS = ["python -m pytest"]
 
-    def _gates(self, checkouts, tmp_path, remote: bool, fail_on: str = ""):
+    def _gates(self, checkouts, tmp_path, remote: bool, fail_on: str = "", changed=None):
         """→ (the finished run, every tool invocation in the order it happened)."""
         main, _ = checkouts
+        changed = changed or self.CHANGED
         for d in ("packages/core/src", "frontend", "mobile/src", "mobile-officer/src"):
             (main / d).mkdir(parents=True, exist_ok=True)
         (main / "frontend" / "jest.always-run.txt").write_text("")
@@ -1735,7 +1730,7 @@ class TestStaticChecksRunBeforeAnyTests:
             'exec python3 "$@"\n')
         for f in b.iterdir():
             f.chmod(0o755)
-        env = _clean_env(PREPUSH_CHANGED="\n".join(self.CHANGED), PYTHON_BIN=str(b / "fake-python"), RUFF_BIN=str(b / "ruff"),
+        env = _clean_env(PREPUSH_CHANGED="\n".join(changed), PYTHON_BIN=str(b / "fake-python"), RUFF_BIN=str(b / "ruff"),
                          DATABASE_URL="sqlite:///:memory:", REDIS_URL=os.environ.get("REDIS_URL", ""), FAIL_ON=fail_on,
                          **({"GATES_IN_REMOTE": "1"} if remote else {}))
         env["PATH"] = f"{b}:{env['PATH']}"
@@ -2428,8 +2423,13 @@ class TestTwoGateSlots:
             (tmp_path / str(i)).mkdir()
             proc, log = self._take(tmp_path / str(i), free, frees_later=later, show="\\$S")
             assert proc.stdout.endswith(f"RAN{want}\n"), (free, later, proc.stdout, log)
-        text = REMOTE.read_text(encoding="utf-8")
-        assert "-e GATES_IN_REMOTE=1 -e SL_GATE_SLOT=\\${S:-1} " in text
+
+    def test_the_container_is_told_which_slot_it_took(self, checkouts, tmp_path):
+        """What reaches the remote shell: $S is expanded there, inside the locked subshell, not here."""
+        proc = TestTheWholeRunOnAnotherMachine()._run(checkouts[0], tmp_path)
+        assert proc.returncode == 0, proc.stdout + proc.stderr
+        remote = (tmp_path / "remote-run").read_text()
+        assert " -e SL_GATE_SLOT=${S:-1} " in remote, remote
 
     def test_a_waiter_whose_ssh_is_gone_gives_up(self, tmp_path):
         # ssh without a tty sends no SIGHUP: the remote shell is re-parented to init and would run when a slot frees.
@@ -2441,17 +2441,19 @@ class TestTwoGateSlots:
         proc, log = self._take(tmp_path, set(), slots="1")
         assert "waiting for run.lock" in proc.stdout and log == "flock -n 9\nflock 9\n", proc.stdout + log
 
-    def test_a_gate_run_opens_both_slots_and_a_bad_count_is_refused(self, tmp_path):
-        text = REMOTE.read_text(encoding="utf-8")
-        assert '"( $(remote_slots sl-gates-);' in text and ") 8>$RDIR/run.2.lock 9>$RDIR/run.lock\"" in text
-        sizing = re.search(r'^case "\$\{GATES_REMOTE_SLOTS:-2\}" in .*?esac$', text, re.M | re.S)
-        assert sizing, "no slot sizing in gates-remote.sh"
-        for slots, rc in (("3", 2), ("1", 0), ("2", 0)):
-            proc = subprocess.run(["bash", "-c", f"GATES_REMOTE_SLOTS={slots}\n{sizing.group(0)}\necho $SLOT_CPUS"],
-                                  env=_clean_env(), capture_output=True, text=True, timeout=60)
-            assert proc.returncode == rc, (slots, proc.stdout)
-        assert "GATES_REMOTE_SLOTS=3" in subprocess.run(["bash", "-c", f"GATES_REMOTE_SLOTS=3\n{sizing.group(0)}"],
-                                                        env=_clean_env(), capture_output=True, text=True).stdout
+    def test_a_gate_run_opens_both_slots_and_a_bad_count_is_refused(self, checkouts, tmp_path):
+        """Both slots' lock files are opened around the run (the order of the takes: TestRemoteTimeLimits)."""
+        gates = TestTheWholeRunOnAnotherMachine()
+        for slots, rc, opens in (("2", 0, ") 8>/srv/appdata/sl-gates/run.2.lock 9>/srv/appdata/sl-gates/run.lock"),
+                                 ("1", 0, ") 8>/srv/appdata/sl-gates/run.2.lock 9>/srv/appdata/sl-gates/run.lock"),
+                                 ("3", 2, None)):
+            (tmp_path / slots).mkdir()
+            proc = gates._run(checkouts[0], tmp_path / slots, GATES_REMOTE_SLOTS=slots)
+            assert proc.returncode == rc, (slots, proc.stdout + proc.stderr)
+            if opens:
+                assert (tmp_path / slots / "remote-run").read_text().rstrip().endswith(opens), slots
+            else:
+                assert "GATES_REMOTE_SLOTS=3" in proc.stdout and not (tmp_path / slots / "remote-run").exists(), proc.stdout
 
 
 class TestTheWindowsPcTakesARunOnlyWhenUnraidIsFull:
@@ -2743,10 +2745,6 @@ class TestUnusedRemoteTreesAreDeleted:
         # Unknown mounts: nothing may go, and it still says why it refuses.
         proc = self._prune(tmp_path, rdir, t["mine"], docker_ok=False, disk_kb=2_097_152)
         assert proc.returncode == 1 and all(p.is_dir() for p in t.values()) and "what is mounted is unknown" in proc.stdout, proc.stdout
-
-    def test_a_refusal_stops_the_run_before_its_container_starts(self):
-        run = REMOTE.read_text(encoding="utf-8")
-        assert "$PRUNE_MIN_KB ) 7>$RDIR/prune.lock || exit 75; $(win_bg" in run
 
     def test_only_a_tree_no_run_has_used_for_the_period_is_deleted(self, tmp_path):
         rdir = tmp_path / "sl-gates"
@@ -3066,14 +3064,21 @@ class TestTheRemoteDependencyHashes:
         js3, py3 = self._hashes(main, tmp_path)
         assert js3 == js2 and py3 != py2
 
-    def test_the_venv_is_synced_not_rebuilt(self):
-        text = REMOTE.read_text(encoding="utf-8")
-        deps = text[text.index("REMOTE_DEPS='"):]
-        deps = deps[: deps.index("fi'") + 3]
-        assert "rm -rf backend/.venv" not in deps
-        assert ".sl-deps-js" in deps and ".sl-deps-py" in deps and "venv-extras.py" in deps, deps
-        assert "'" not in deps[len("REMOTE_DEPS='"):-1], "it is spliced into a single-quoted bash -c"
-        assert text.count("$REMOTE_DEPS") == 2, "the gate run and the E2E run install the same way"
+    def test_the_venv_is_synced_not_rebuilt(self, checkouts, tmp_path):
+        """What the gate run and the E2E run send over ssh: both install the same way, and the command still
+        parses (the dependency step is spliced into a single-quoted `bash -c`)."""
+        main, _ = checkouts
+        (tmp_path / "gates").mkdir()
+        (tmp_path / "e2e").mkdir()
+        assert TestTheWholeRunOnAnotherMachine()._run(main, tmp_path / "gates").returncode == 0
+        TestEndToEndOnAnotherMachine()._run(main, tmp_path / "e2e", "--e2e")
+        for run in ("gates", "e2e"):
+            remote = (tmp_path / run / "remote-run").read_text()
+            assert "rm -rf backend/.venv" not in remote, run
+            assert ".sl-deps-js" in remote and ".sl-deps-py" in remote and "venv-extras.py" in remote, (run, remote)
+            sent = remote.split(" fake-host ", 1)[1]
+            parsed = subprocess.run(["bash", "-n", "-c", sent], capture_output=True, text=True)
+            assert parsed.returncode == 0, (run, parsed.stderr)
 
 
 class TestVenvExtras:
@@ -3107,11 +3112,19 @@ class TestTheJestCacheSurvivesTheNight:
         text = (REPO_ROOT / config).read_text(encoding="utf-8")
         assert re.search(r"cacheDirectory: ['\"]<rootDir>/node_modules/\.cache/jest['\"]", text), config
 
-    def test_the_sync_keeps_node_modules(self):
-        """The three syncs share remote_rsync (scripts/remote-common.sh, 2026-11-27); gates-remote.sh uses it."""
-        body = re.search(r"^remote_rsync\(\) \{\n.*?^\}\n", COMMON.read_text(encoding="utf-8"), re.M | re.S)
-        assert body and "--filter='P **/node_modules/'" in body.group(0)
-        assert re.search(r"\| remote_rsync ", REMOTE.read_text(encoding="utf-8"))
+    def test_the_sync_keeps_node_modules(self, checkouts, tmp_path):
+        """What the gate run's rsync is called with (the three syncs share remote_rsync, scripts/remote-common.sh)."""
+        main, _ = checkouts
+        b = TestTheWholeRunOnAnotherMachine()._bin(tmp_path)
+        (b / "rsync").write_text(f'#!/bin/bash\nprintf "%s\\n" "$@" >> "{tmp_path}/rsync-args"\ncat >/dev/null\nexit 0\n')
+        env = _clean_env(GATES_REMOTE="fake-host", GATES_REMOTE_DB_URL="postgres://sl:x@sl-pg-test:5432/s",
+                         GATES_STAMP_FILE=str(tmp_path / "passed"), PREPUSH_CHANGED="backend/apps/souls/views.py")
+        env["PATH"] = f"{b}:{env['PATH']}"
+        proc = subprocess.run(["bash", str(main / "scripts" / "run-gates.sh"), "--prepush"], cwd=main, env=env,
+                              capture_output=True, text=True, timeout=120)
+        assert proc.returncode == 0, proc.stdout + proc.stderr
+        args = (tmp_path / "rsync-args").read_text().splitlines()
+        assert "--delete" in args and "--filter=P **/node_modules/" in args, args
 
 
 class TestTwoSidesAtOnce:
@@ -3168,13 +3181,19 @@ class TestTwoSidesAtOnce:
         assert (tmp_path / "js-finished").exists(), "the serial run stopped at a red pytest:\n" + proc.stdout
         assert "backend exit 1, JS exit 0" in proc.stdout and "  backend: pytest failed" in proc.stdout, proc.stdout
 
-    def test_the_container_splits_its_cpus_between_the_sides(self):
-        text = REMOTE.read_text(encoding="utf-8")
-        assert "-e PYTEST_WORKERS=${GATES_REMOTE_PYTEST_WORKERS:-$SLOT_WORKERS}" in text
-        assert "-e JEST_WORKERS=${GATES_REMOTE_JS_WORKERS:-$SLOT_WORKERS}" in text
-        assert "--cpus ${GATES_REMOTE_CPUS:-$SLOT_CPUS} --memory ${GATES_REMOTE_MEMORY:-$SLOT_MEM}" in text
-        # Two slots share the box: each half-ish, workers = CPUs split between the two sides (TestTwoGateSlots).
-        assert "1) SLOT_CPUS=12 SLOT_MEM=24g SLOT_WORKERS=6 ;; 2) SLOT_CPUS=10 SLOT_MEM=20g SLOT_WORKERS=5 ;;" in text
+    @pytest.mark.parametrize("env, cpus, mem, py, js", [
+        # Two slots share the box (the default): each half-ish, workers = its CPUs split between the two sides.
+        ({}, "10", "20g", "5", "5"),
+        ({"GATES_REMOTE_SLOTS": "1"}, "12", "24g", "6", "6"),
+        ({"GATES_REMOTE_CPUS": "3", "GATES_REMOTE_MEMORY": "4g", "GATES_REMOTE_PYTEST_WORKERS": "1",
+          "GATES_REMOTE_JS_WORKERS": "2"}, "3", "4g", "1", "2"),
+    ])
+    def test_the_container_splits_its_cpus_between_the_sides(self, checkouts, tmp_path, env, cpus, mem, py, js):
+        proc = TestTheWholeRunOnAnotherMachine()._run(checkouts[0], tmp_path, **env)
+        assert proc.returncode == 0, proc.stdout + proc.stderr
+        remote = (tmp_path / "remote-run").read_text()
+        assert f" --cpus {cpus} --memory {mem} " in remote, remote
+        assert f" -e JEST_WORKERS={js} -e VITEST_WORKERS={js} -e PYTEST_WORKERS={py} " in remote, remote
 
 
 class TestTheE2eReport:
@@ -3352,13 +3371,30 @@ class TestAPassVouchesOnlyForTheTreeItTested:
     into the ledger — six files no test had seen became "passed". The tree is read when the run starts and a pass is
     recorded only if HEAD still has it."""
 
-    def test_record_side_compares_against_the_tree_read_at_start(self):
-        script = (REPO_ROOT / "scripts" / "run-gates.sh").read_text()
-        start = script.index('START_TREE="$(git rev-parse HEAD^{tree}')
-        assert start < script.index("record_side() {"), "the tree must be read before any test runs"
-        body = script[script.index("record_side() {"):]
-        body = body[: body.index("\n}\n")]
-        assert '[ "$tree" = "$START_TREE" ]' in body
+    def test_a_commit_landing_while_the_tests_run_is_not_recorded(self, checkouts, fake_backend, tmp_path):
+        """pytest itself commits a change mid-run: the checkout is clean afterwards, but HEAD's tree is not the
+        one tested, so neither side is recorded. Without the commit the same run records both (the control)."""
+        main, _ = checkouts
+        (main / "backend" / "x.py").write_text("X = 1\n")
+        _git(main, "add", "-A")
+        _git(main, "commit", "-q", "-m", "x")
+        py = tmp_path / "committing-python"
+        py.write_text(
+            "#!/bin/bash\n"
+            'if [ "$1 $2" = "-m pytest" ] && [ -n "${COMMIT_MID_RUN:-}" ]; then top=$(git rev-parse --show-toplevel); '
+            'echo "Y = 1" > "$top/backend/y.py"; git -C "$top" add -A && git -C "$top" -c user.name=t -c user.email=t@t commit -q -m later; fi\n'
+            f'exec "{fake_backend}" "$@"\n')
+        py.chmod(0o755)
+        env = TestASelectivePassIsNotRunAgain()._env(tmp_path / "passed", str(py), COMMIT_MID_RUN="1")
+        run = subprocess.run(["bash", str(main / "scripts" / "run-gates.sh"), "--base", "HEAD~1"], cwd=main,
+                             env=env, capture_output=True, text=True, timeout=120)
+        assert run.returncode == 0, run.stdout + run.stderr
+        assert "HEAD moved during the run" in run.stdout, run.stdout
+        assert not (tmp_path / "passed-backend").exists() and not (tmp_path / "passed-js").exists(), run.stdout
+        env.pop("COMMIT_MID_RUN")
+        run = subprocess.run(["bash", str(main / "scripts" / "run-gates.sh"), "--base", "HEAD~1"], cwd=main,
+                             env=env, capture_output=True, text=True, timeout=120)
+        assert run.returncode == 0 and "recorded a selective pass (backend)" in run.stdout, run.stdout
 
 
 class TestEachSideKeepsItsOwnLedger:
@@ -3631,16 +3667,28 @@ class TestHelpSaysWhatTheScriptDoes:
 
 
 class TestTheServiceProbeReadsTheHostFromTheUrl:
-    """The --real-pg probe runs the PROBE_PY heredoc in run-gates.sh. A regex for "word:digits"
-    once took "user:6…" from a password that began with a digit (the Windows PC, 2026-11-17)
-    and probed host "sl", port 6, so a healthy PostgreSQL read as down."""
+    """The backend gates probe the services with `scripts/gates_services.py probe` (a heredoc in run-gates.sh
+    until 2026-12-26). A regex for "word:digits" once took "user:6…" from a password that began with a digit
+    (the Windows PC, 2026-11-17) and probed host "sl", port 6, so a healthy PostgreSQL read as down."""
 
-    def _probe(self, db_url):
-        text = RUNNER.read_text(encoding="utf-8")
-        body = text.split("<<'PROBE_PY'\n", 1)[1].split("\nPROBE_PY", 1)[0]
-        env = {**os.environ, "DB_URL": db_url, "RD_URL": "redis://127.0.0.1:9/0", "ENV_FILE": "/nonexistent"}
-        out = subprocess.run([sys.executable, "-c", body], env=env, capture_output=True, text=True, timeout=30)
+    def _probe(self, db_url, env_file="/nonexistent", rd_url="redis://127.0.0.1:9/0"):
+        env = {**os.environ, "DB_URL": db_url, "RD_URL": rd_url, "ENV_FILE": env_file}
+        out = subprocess.run([sys.executable, "-I", str(SERVICES), "probe"], env=env, capture_output=True, text=True, timeout=30)
+        assert out.returncode == 0, out.stderr
         return out.stdout.splitlines()
+
+    def test_sqlite_needs_no_socket_and_an_unset_url_falls_back_to_the_env_file(self, tmp_path):
+        env_file = tmp_path / ".env"
+        env_file.write_text('# REDIS_URL=redis://commented:1/0\nREDIS_URL="redis://127.0.0.1:9/0"\n')
+        assert self._probe("sqlite:///:memory:", str(env_file), rd_url="") == ["db ok in-memory", "redis down 127.0.0.1:9"]
+        assert self._probe("", rd_url="") == ["db unknown (unset)", "redis unknown (unset)"]
+
+    def test_the_gates_run_it_and_report_what_it_said(self, hook, checkouts, fake_backend):
+        """The wiring: the backend gate prints the probe's verdicts (a broken call would print empty states)."""
+        main, _ = checkouts
+        proc = _run(hook, main, ["backend/x.py"], PYTHON_BIN=fake_backend, RUFF_BIN=shutil.which("true"),
+                    DATABASE_URL="sqlite:///:memory:", REDIS_URL="redis://127.0.0.1:9/0")
+        assert "    db: ok in-memory | redis: down 127.0.0.1:9" in proc.stdout, proc.stdout
 
     def test_a_password_that_starts_with_a_digit_is_not_the_host(self):
         line = self._probe("postgres://sl:6abc123@127.0.0.1:1/soulledger")[0]

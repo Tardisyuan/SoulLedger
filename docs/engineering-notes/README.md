@@ -22,6 +22,7 @@ Linux box that runs the gates, and "the shared test database" is a PostgreSQL in
 | 10 | [选择性门禁：怎么选、为什么不用 testmon、怎么验证](#10-选择性门禁怎么选为什么不用-testmon怎么验证) | 按 import 图和 app 选，读文件的测试另列清单 |
 | 11 | [npm 10 与 npm 11](#11-npm-10-与-npm-11) | 装依赖用 npm 11，装完还原锁文件 |
 | 12 | [提交 type 的实测分布](#12-提交-type-的实测分布) | 八个 type，scope 可省 |
+| 13 | [门禁脚本里每条规矩的来历](#13-门禁脚本里每条规矩的来历) | `scripts/run-gates.sh` 只留规则，`§13.N` 指到这里 |
 
 ---
 
@@ -206,3 +207,191 @@ Linux box that runs the gates, and "the shared test database" is a PostgreSQL in
 ```bash
 git log --format="%s" | grep -oE '^[a-z0-9]+' | sort | uniq -c | sort -rn
 ```
+
+## 13. 门禁脚本里每条规矩的来历
+
+2026-12-26 起，`scripts/run-gates.sh` 的注释只写规则，规则后面的 `§13.N` 指到下面对应的一条。
+这些经过原先写在脚本注释里，原样搬过来（日期、提交号、数字都没改）。
+
+为什么要有这个脚本：CI 每天、`v*` tag 和手动时跑（2026-10-30 起；以前只有 `workflow_dispatch`），从不在推送时跑。
+积累下来的契约测试——色板钉子、跨端 PAGE_SIZE 钉子、种子清单守卫、套件形状下限——都是为了抓天生静默的失败；
+被一个没人跑的检查抓住的静默失败，仍然是静默失败。所以检查跑不了时拒绝推送，而不是跳过：跳过自己跑不了的东西的钩子，
+会对什么都没检查的东西报一次干净的通过，正是那些测试要防的那一类缺陷。
+
+### 13.1 让出 CPU，也让出内存
+
+- 2026-10-19：一次 jest 自己就占满八个核，桌面卡顿。于是门禁在 macOS 上以 `taskpolicy -c utility` 加 `nice 10`
+  重新执行自己：机器空闲时照样用满所有核，前台要用时让开。不用 `background`（`-b`）：它把进程钉在能效核上、
+  并限 I/O，对时间敏感的测试会因为错的原因失败。
+- 2026-10-27（用户决定）：每个测试运行器两个 worker。QoS 只让 CPU，不让内存：4 个 pytest worker 加 4 个 jsdom jest
+  worker（每个最多 1 GB）把 16 GB 的 Mac 挤进 swap，一个晚上四轮全量，桌面冻住。
+
+### 13.2 `--tests` 之后的 `--workers` / `--timeout`
+
+2026-11-20：`--tests --workers 1 f.py` 把 `--workers` 交给了 pytest，pytest 报用法错误、退出码 4，一条测试都没跑。
+从此 `--real-pg`、`--workers N`、`--timeout T` 在 `--tests` 前后都由同一段代码读。
+
+### 13.3 记账的树在开始时读
+
+2026-11-14：一次运行测的是 `4323bdd5f`，跑的过程中 HEAD 前进了，结束时记账记成了 `a6ca4d74e`，
+六个它根本没见过的文件成了「通过」。现在开始时读 `START_TREE`，`record_side` 只在 HEAD 的树仍是它时记账。
+
+### 13.4 钩子环境里的 `GIT_DIR`
+
+git 运行钩子时带着 `GIT_DIR` 等变量，每个门禁都继承它们。从子目录里调用 git 的测试于是把那个子目录当成仓库根：
+在 `frontend/` 里跑 `git ls-files -- app` 什么都不返回，designGuardContract 把每个基线文件都报成未跟踪，推送被拒
+（2026-09-25，两次）；同时 ledgerPaletteContract 用 `git grep` 找遗留的文明色板，也什么都没找到，于是绿了——绿得没有道理。
+现在脚本一开始就 `unset GIT_DIR GIT_WORK_TREE …`，git 像在钩子外一样从当前目录找仓库。
+
+### 13.5 worktree 里没有 `.prepush.env`，也没有 `.venv`
+
+- `$ROOT` 是 worktree 自己的顶层，gitignored 的文件不会检出到那里。所以从 `.claude/worktrees/*` 推送时找不到
+  `.prepush.env`，`PYTHON_BIN` 退回到裸 `python`（本机是 anaconda base，没有 Django），makemigrations 报
+  `ModuleNotFoundError`，推送被当成「模型改了却没有迁移」拒掉，而那个提交根本没碰模型（2026-09-11，两次）。
+  主 checkout 那份描述的是同一台机器，所以作为退路；worktree 自己的仍然优先。
+- 解释器以前是 `.prepush.env` 的 `PYTHON_BIN`，否则 PATH 上的裸 `python`。写这个钩子的那台机器上，`PYTHON_BIN` 指向共享的
+  conda `vision` 环境：Python 3.12，依赖版本还停在 `84876ad` 升级锁文件之前，于是绿的推送量的是另一套包。
+  现在只认 `backend/.venv`（Python 3.11，正好是 `requirements.lock`，镜像和 CI 装的那一套），没有 PATH 退路；
+  没有 venv 就拒绝，并给出建 venv 的命令。`PYTHON_BIN` / `RUFF_BIN` 仍可覆盖，但运行会说出来——否则一份仍指向别的环境的
+  `.prepush.env` 会悄悄胜出。
+
+### 13.6 基准取最近一次通过的树，并且按侧取
+
+- 2026-11-14（用户决定）：长分支对 main 的 diff 永远会命中某条强制全量的规则（门禁脚本、配置、删文件、迁移），
+  于是一个单文件的后续提交也跑全量（build 机上约 45 分钟，大半是迁移往返）。改成与最近一次通过的树比。
+- 2026-11-15（用户决定）：按侧。一次运行常常只绿一侧：r31 / r34 / r35 因为同一轮的 JS 侧是红的，
+  把已经绿了的后端又跑了 20–40 分钟。
+- 选择性通过只在它覆盖的文件（该树所有记录合起来）包含那个提交相对 merge-base 改动的每个文件时才算数：
+  不检查的话，一次用显式 `--base` 跳过了分支上一段的运行会成为基准，那一段就永远不被门禁。
+  剩下的取舍是选择性门禁本身的、已经接受的那条（CLAUDE.md，Build & Test）：相信一条测试不受选中它的文件之外的文件影响。
+- 2026-11-21（用户决定）：2026-11-15 之前的整树账本（`soulledger-gates-passed`、`…-selective`）不再读写：
+  它们的树都不在 HEAD 最近 300 个提交里。同日起一侧被证明就只跑另一侧：以前一次 JS 通过加一次真 PG 后端通过，两侧都会重跑。
+- 推送跳过的来历：2026-10-19 起，通过过 `--full` 的树再推不跑；2026-10-27 起，选择性通过覆盖了推送改动的每个文件也不跑
+  （一个会话先跑了门禁再推送，钩子又把同样的测试跑了一遍）。
+
+### 13.7 E2E 的数字
+
+2026-10-28 在 build 机上实测：build 31 s，chromium 236 passed / 70 s，firefox 236 / 88 s，mobile-chrome 228 + 1 flaky / 115 s；
+10-27 在本机分别是 3.6 / 7.9 / 4.5 分钟。2026-10-30 起所有项目合成一次 `playwright test`：只起一个 `next start`，
+worker 跑完一个项目的尾巴直接接下一个项目，不再空等。firefox 自 2026-11-12（用户决定）交给每日 CI；`--e2e=all` 仍跑三个。
+2026-11-12（用户决定）起 E2E 通过也记账（`$STAMP-e2e`），同一棵树、同一组项目不再跑。
+
+### 13.8 E2E 有自己的树和自己的锁
+
+2026-10-29：E2E 在自己的同步树里 build `.next`、跑浏览器，不再等门禁、也不在门禁的树底下 rsync。
+E2E 8 核加门禁 12 核正好是那台机器的 20 核；以前两者在 `run.lock` 上一个接一个排队。
+
+### 13.9 `--tests` 点名几个文件时少给 worker
+
+2026-11-19（用户决定）：每个 xdist worker 在第一条测试前要建自己的数据库（`--ds=config.settings_sharded` 下五个），
+只点名几个文件时，一个槽位的 5–6 个 worker 大多闲着。1–2 个文件 → 1 个 worker，3–5 个 → 每个文件一个，更多（或目录、或只有 -k）
+→ 槽位大小。从不为 0：没有 xdist 就没有共享的 PostgreSQL 模板，每个库别名在一个进程里串行迁移。
+同日起子代理的定点测试改到门禁机上跑：本机 2 个 worker 每次要 3–10 分钟。
+
+### 13.10 真 PG 的通过记给后端侧
+
+2026-11-20（用户）：真 PG 全量前，一个本地钩子会问是否需要——一个未跟踪的本地脚本读 `$STAMP-realpg`。
+2026-11-21 起也写进 `$STAMP-backend`，能为推送作保：它跑后端侧的 ruff 和 makemigrations（几秒）和同一份 pytest 选择
+（外加 PG-only 测试），在 PostgreSQL 上。那天之前写的 `-realpg` 行没跑 ruff 和 makemigrations，所以不当作后端通过读。
+`--real-pg` 本身是 2026-10-28（用户决定）加的：全量带迁移往返在 `-n 2` 下约 45 分钟（2026-10-28），不带往返 `-n 4` 950 s（2026-10-19）。
+
+### 13.11 静态检查在前，红了不停
+
+- 2026-10-27（用户决定）：所有类型检查和 linter 排在任何测试运行器之前。它们每个几秒、抓最常见的错；
+  排在 web 和 App 的 jest 之后时，一个 ruff 错误要在满 CPU、满内存地跑了几分钟测试之后才出现。
+- 2026-11-13（测试评审 3.5）：远端每侧先跑自己的静态检查，两侧重叠；以前最多八个 tsc / eslint 加 ruff + makemigrations
+  一个接一个跑，每个约占容器十二核中的一核，两侧都还没开始。
+- 2026-11-15（用户决定，FAIL LATE）：第一个红的 tsc 曾直接结束这一侧，修了再推又撞下一个红的；r31–r38 用了八轮，
+  而两三轮本可以看到所有失败。现在红了照样跑完，最后一并列出。
+
+### 13.12 远端的临时目录与锁
+
+- TMPDIR 在树外（`/sl-tmp`）：在 `/app` 下时，`test_testdb_name` 的子 pytest 在它的 tmp_path 上面找到了树的根 conftest，
+  应用了两次（`test_soulledger_wired_wired`），每次委托运行都如此。
+- 槽位锁是那台机器上唯一的锁：容器里 `GATE_LOCK=0` 关掉 gate-lock.sh，因为它的 pid 检查跨容器无效——每个容器的进程都从 1 编号，
+  一次中断的运行留下的锁写着 pid 7，下一个容器里恰好有活着的 pid 7，那次推送等了 30 分钟（2026-10-28）。
+
+### 13.13 makemigrations 的报错要按输出说
+
+`makemigrations --check` 排在 pytest 前：它便宜，而且抓一类套件抓不到的：模型的 `choices` 少了一个成员会改字段，Django 看得出来，
+而只读今天成员的测试全绿。验证方法：从组织类别的 choices 里去掉 GREEK，它退出 1 并点名缺的迁移。它以前只在 CI 里跑，
+而 CI 从不在推送时跑，所以推送可能带进一个缺失的迁移。
+它以前丢掉输出、把**每个**非零退出都叫作「模型改了」：解释器不对（`ModuleNotFoundError`）和缺 SECRET_KEY 都读成迁移问题，
+推送打印的那一行把人引向别处。现在只有输出里有 `Migrations for '` 才这么说。
+
+### 13.14 pytest 的进度行
+
+- 2026-11-15（用户决定）：进度行后面跟上一行以来新失败的测试名。以前长跑会二十分钟一直说「failed so far: 3」，到结束才点名——
+  被时限打断时就永远不点名。为此 pytest 带 `-v`，每条测试一行。
+- 百分比数的是测试条数，不是时间，最后几条每条几分钟（2026-11-19：约 35 分钟的运行里 99% 停了 10–15 分钟）。
+  所以进度行还说每个 worker 在跑什么、跑了多久、还剩多少（调度器的状态文件，`backend/config/gate_progress.py`；估计要靠历史）。
+- 2026-11-13 起汇总里单独列出根 conftest 的 `test template: COLD|HOT <hash> <秒>` 一行（`tail -4` 可能够不到）。
+
+### 13.15 服务探测与一次性 Redis
+
+- 探测的是**实际会用到的**目标，不只是 `backend/.env`：`.prepush.env` 先被 source，可能已经覆盖了其中之一。写它的那台机器上，
+  `.prepush.env` 导出 `DATABASE_URL=sqlite:///:memory:`、不管 `REDIS_URL`——数据库早已隔离，只有缓存还指向共享机。
+  探 `backend/.env` 会报一台这次运行根本不连的 PostgreSQL。
+- 为什么有探测：2026-09-04 共享机 ping 得通、两个端口都拒绝，pytest 只报了一条失败：
+  `test_a_warm_read_does_not_touch_the_database_per_codename`。那条测试先预热权限缓存，再断言第二次读便宜；Redis 不可达时
+  缓存写入悄悄降级，热读变成冷读，断言不可能成立。提交本身没毛病，推送却被拒。死掉的机器不能读成红的套件。
+- 两个服务各自退路。能连上的 PostgreSQL 值得用：CLAUDE.md 记着两个 SQLite 抓不到的、已经上线的缺陷
+  （失败语句在 PostgreSQL 上中止事务、在 SQLite 上不会；`varchar(n)` 长度在那里强制、这里忽略）。降到 SQLite 是真实的损失，所以要说出来。
+- **缓存能扔就扔，不管连不连得上**：2026-09-11 之前，能连上的共享 Redis 直接用，理由是用户确认过（2026-09-04）没别人用那台机器。
+  那是一个带条件的决定，后来按用户指示撤回，而不是因为条件失效。套件往那里写的不只是 Django 缓存：conftest.py 把 CACHES 换成 LocMem，
+  但 `apps/perm/cache.py` 用 `settings.REDIS_URL` 自开客户端，channels 层也是，LocMem 两个都管不到。于是每次推送都往共享 Redis 写权限缓存键，
+  缓存测试里每个 `invalidate_all_permissions()` 都删掉其中所有 `perm:*` 键——不管是谁写的。一次性 redis-server 仍是真的 Redis，
+  测试量的东西一样不少，推送也不再依赖共享机的缓存活着。没装 redis-server 时才用配置的缓存，并且说出来；连不上又没装，就拒绝。
+- 第一版探测用相对路径 `backend/.env`，而那时钩子已经 `cd` 进了 `backend/`，于是找到的是 `backend/backend/.env`，什么也没有：
+  打印「redis: unknown (unset)」，起了一次性缓存，却声称真的那个挂了。结果无害，给出的理由是假的。现在传绝对路径（`ENV_FILE`）。
+- 2026-11-17：主机端口用 `urlsplit` 取，不用正则。「word:digits」的正则在密码以数字开头时匹配到了「user:6…」
+  （Windows 那台机器的 sl-pg-test），去探主机 "sl" 的 6 号端口，健康的 PostgreSQL 被读成 down。
+- 2026-10-09：一次被中断的推送让一次性 redis-server 活了一天。现在中断时也停掉它（EXIT trap，接着 gate lock 自己的）。
+- 2026-12-26：两段内嵌的 Python（探测与 PG-only 清单）搬进 `scripts/gates_services.py`。
+
+### 13.16 后端按 app 选，元测试点名跑
+
+- 2026-10-27（用户决定）：后端改动跑属于、点名、或调用了被改 app 的 URL 的测试文件（`scripts/select-backend-tests.py`）；
+  改的东西追不到（settings、conftest、依赖）时跑全量。只改了 `backend/` 的推送按顶层目录规则命中不了任何读别区文件的测试，
+  所以选择器自己为 `backend/apps/` 下任何非测试改动补上 frontend / packages / mobile 那几行——后端和另一侧之间的契约
+  （2026-11-13，`select-backend-tests.py` 的 `contract_readers`）。
+- 2026-11-13：本次欠跑的两条「关于套件的套件」测试（RUN_META / RUN_SCOPE）直接点名。选择按 app、读者按顶层目录，都不知道这两条规则，
+  所以一条说「要跑」的规则以前只是不再 ignore 一个没人选中的测试：改了 `apps/*/tests.py` 或加了新测试文件的运行没有带上 `test_collection_scope.py`。
+
+### 13.17 pytest 的参数
+
+- `--no-cov`：覆盖率下限（`pytest.ini` 的 `--cov-fail-under`）只在 CI（和 `--full`）检查。接受的取舍（2026-09-29）：
+  每次推送量覆盖率要多几分钟。
+- SECRET_KEY 永远是 ≥32 字节的测试 key：checkout 的 `backend/.env` 可能更短（主 checkout 的在 2026-09-29 是 20 字节），
+  而 `pytest.ini` 把 PyJWT 的短 key 警告升成错误，每条 JWT 测试都会失败。
+- xdist：2026-10-27 起默认 2 个 worker；以前是 4（2026-09-29 实测 4:21，串行 5:43）。`--dist worksteal` 与它的来历见 §9；
+  它在 2026-10-28 曾因重排序让实时测试变红（9 条、11 条）而关掉，修好后两轮 worksteal 全量 8076/8076。仍不加 `--ff`。
+- 单条测试限时（2026-10-27）：2026-10-19 一个测试卡住（一个 worker 事务里空闲，另一个卡在线程锁上，CPU 0，没有输出），
+  持有门禁锁好几个小时，其他会话都在后面等。超时的测试把每个线程的栈打进日志、它的 worker 退出，运行红着结束并点名。
+  实测最慢的是 67 s 的迁移往返；300 s 留出负载余量。真 PostgreSQL 600 s（网络往返让慢测试更慢），每次新建测试库
+  （一个陈旧的 `test_soulledger` 曾造成约 1800 个错误）。
+- 每条测试的用时在运行之间保留（2026-11-19）：`config/worksteal.py` 下一轮按最长优先排，并把迁移往返放到专门的 worker 上。
+
+### 13.18 分库组与套件同时跑
+
+2026-11-16（用户决定，分库第 2 阶段）：四个文明分库只在 `settings_sharded` 下存在，套件跳过 `sharded` 组，`--real-pg --full`
+在同一个 PostgreSQL 和 Redis 上跑它（C21，2026-10-31 时是多库守卫，后来被这个组取代）。它曾在套件之前串行跑，PostgreSQL 上要 35 分钟以上；
+现在同时跑，分到 PYTEST_WORKERS 的六分之一（向上取整：11–12 个里 2 个），2026-11-16 实测组在约 20 分钟时结束，套件约 59 分钟。
+
+### 13.19 core 的 vitest
+
+- 只跑 `typecheck` 抓不住这个边界最大的洞：`types: []` 只关掉**自动**引入的 @types，挡不住从 import 进来的全局声明。
+  `hooks/useStatutes.ts` 引 @tanstack/react-query → @types/react → @types/react/global.d.ts，那里把 Document、HTMLElement、MouseEvent 等约 150 个
+  声明成**空接口**。实测 `export const el: HTMLElement = {}` 在这个包里编译通过，因为 `{}` 满足空接口——一个 DOM 形状的签名能过 tsc，
+  在 RN 上却无法实现。`domBoundary.test.ts` 用这份 tsconfig 本身（不是手抄的副本）建 program，断言这些名字解析不到。门禁不跑它，它就是一个没人跑的守卫。
+- 这里不设覆盖率下限：`vitest.config.ts` 以前有一个，分母是 core 全部源码、分子只有 core 自己有 vitest 的约 7 个文件（9%），
+  量的是「core 有多少自己的测试」而不是「core 被测了多少」——core 的 hooks / API 大多由前端 jest 经 `@soulledger/core` 映射覆盖。
+  2026-09-14 起 `frontend/jest.config.js` 的 rootDir 在仓库根，并对 `packages/core/src` 设了按路径的 coverageThreshold。
+
+### 13.20 jest 的失败要点名
+
+- 最后 4 行只说「1 failed」、不点名。2026-09-25 一次推送因为一条在钩子外从不失败的测试被拒了两次，无从知道是哪条。
+  现在失败时打印失败的文件和测试，并保留整份日志。App 的 jest 同样：2026-10-01 一次红（负载 87，重试变绿）没留下是哪条的痕迹。
+- `--roots` 补上 `packages/core`：jest.config.js 只以 `frontend/` 为根，改了的 core 文件在 jest 的图之外，`--findRelatedTests` 什么都不返回——
+  不报错，只是空选择。2026-09-30 实测：`packages/core/src/hooks/useSouls.ts` 不补时 0 条相关测试，补了 20 条；全量清单两种都是 196。
+- 覆盖率只在 `--full`（A3，2026-10-31）：每个阈值是它那个键下所有文件的聚合，相关测试让其中大多数文件没执行，选择性运行判断不了。

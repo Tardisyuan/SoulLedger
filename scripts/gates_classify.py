@@ -35,6 +35,7 @@ GATE_SCRIPTS = {
     "scripts/gates_classify.py": {"backend", "jest", "e2e", "demo"},
     "scripts/install-hooks.sh": {"backend", "jest"},
     "scripts/gate-lock.sh": {"backend"},
+    "scripts/gates_services.py": {"backend"},  # the service probe and the PostgreSQL-only list (run_backend_tests)
     "scripts/select-backend-tests.py": set(),
 }
 
