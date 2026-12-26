@@ -58,7 +58,6 @@
  "apps/dispatch/capture.py": 4,
  "apps/dispatch/models.py": 1,
  "apps/dispatch/serializers.py": 5,
- "apps/dispatch/transfer.py": 60,
  "apps/dispatch/views.py": 1,
  "apps/disposition/admin.py": 1,
  "apps/disposition/destination.py": 4,
