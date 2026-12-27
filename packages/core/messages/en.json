@@ -306,7 +306,7 @@
     "system_probe_why": "This page shows no red or green itself: that would mean letting the browser fetch images or data from GitHub, which this site’s Content Security Policy deliberately does not allow."
   },
   "souls": {
-    "title": "Souls",
+    "title": "Soul Management",
     "create": "Create Soul",
     "search_placeholder": "Search by name…",
     "search": "Search",
@@ -1032,7 +1032,6 @@
     "field_required": "This field is required",
     "dismiss": "Dismiss",
     "type_name_to_confirm": "Type “{{name}}” to confirm",
-    "export": "Export",
     "export_failed": "Export failed",
     "export_csv": "Export CSV",
     "export_scope": "Export the current filter, {{n}} rows",
@@ -1989,7 +1988,7 @@
     }
   },
   "dashboard": {
-    "title": "SoulLedger Statistics",
+    "title": "Dashboard",
     "subtitle": "Cross-civilization soul management overview",
     "tab_overview": "Overview",
     "chart_souls": "Souls",
@@ -2193,7 +2192,6 @@
       "month_too_large": "Too many entries this month. Narrow the filters.",
       "row_hint": "Click a row for that soul’s merit & demerit",
       "search": "Soul name or ID",
-      "export": "Export",
       "export_failed": "Export failed"
     },
     "advisory_disclaimer_eg": "The scale reads the admitted deeds: a heart no heavier than the feather passes, a heavier one goes to Ammit. No officer chooses otherwise."
@@ -2219,12 +2217,9 @@
       "retry": "Retry"
     },
     "queue": {
-      "enter": "Enter triage queue",
+      "enter": "Open the case desk",
       "progress": "{{position}} of {{total}}",
-      "loading": "Fetching the next pending case…",
-      "leave": "Leave queue",
       "keyboard_help": "Keyboard",
-      "keyboard_map": "Keyboard map",
       "identity": "Soul",
       "case": "Case file",
       "ledger": "Merit ledger",
@@ -2232,26 +2227,10 @@
       "realm_options": "Realms in reach",
       "realm_options_hint": "The verdict routes the realm; these are shown so you can see where each outcome leads.",
       "realms_empty": "No realms are configured for this civilization.",
-      "render_verdict": "Render verdict",
-      "notes": "Verdict notes",
-      "notes_placeholder": "Add a note…",
-      "create_workflow": "Also open an approval workflow when ruling",
       "defer": "Move to Deferred",
-      "commit_error": "The verdict did not land; the case is back in the queue",
-      "restore_deferred": "Bring deferred cases back",
-      "stat_decided": "{{n}} ruled",
-      "stat_deferred": "{{n}} deferred",
-      "stat_remaining": "{{n}} left",
-      "exhausted_title": "Queue is clear",
       "read_only": "You may review this queue but not rule on it. Ruling needs the “Rule on cases” permission.",
-      "exhausted_with_deferred_title": "Only deferred cases remain",
-      "exhausted_body": "{{n}} ruled on in this sitting.",
-      "incomplete_title": "This case came back incomplete",
-      "incomplete_body": "The case arrived without its soul or ledger, so there is not enough on it to rule. Try again; the queue itself is not empty.",
       "error_title": "Could not fetch the next case",
-      "error_body": "Try again; if it keeps failing, check your judgment read permission.",
       "not_recorded": "Not recorded yet",
-      "no_confession": "No confession recorded",
       "merit": "Merit",
       "merit_by_civ": {
         "eg": "Feather side"
@@ -2272,19 +2251,9 @@
       "new_identity": "New identity",
       "reborn_at": "Reborn",
       "cycles_empty": "First pass — no prior cycles yet.",
-      "field_birth_name": "Birth name",
-      "field_birth": "Born",
-      "field_death": "Died",
-      "field_origin": "Origin",
       "key_defer": "Defer this case for the rest of the sitting",
-      "key_workflow": "Toggle “also open an approval workflow”",
       "key_restore": "Bring every deferred case back",
-      "key_help": "Show / hide this map",
       "key_notes": "Focus the notes field",
-      "claimed_title": "Case claimed by {{name}}",
-      "claimed_body": "Only the claimant or an administrator can conclude it. Your verdict was not submitted; this sitting has put the case aside.",
-      "claimed_next": "Open the next case",
-      "claimed_back": "Back to the queue",
       "session_deferred": "{{n}} set aside this sitting",
       "restore_all": "Put all back in the queue",
       "key_claim": "Claim this case",
@@ -2293,10 +2262,8 @@
       "key_seal": "Seal: submit the selected verdict, undoable for 5 s",
       "key_undo": "Take back the seal just set (within 5 s)",
       "key_hold": "Put on hold (with a reason)",
-      "seal": "Seal",
       "undo": "Undo",
-      "sealed": "Sealed · undo within {n} s",
-      "sealed_note": "Sent when the time runs out; leaving this page or opening another case sends it now"
+      "sealed": "Sealed · undo within {n} s"
     },
     "detail": {
       "loading": "Loading judgment…",
@@ -2535,7 +2502,6 @@
       "col_cycle_kind": "Life / kind",
       "undefer": "Restore",
       "done_undefer": "Restored; the case is back in the queue",
-      "load_more": "More ({{n}} left)",
       "embalming": "This judgment is held until {{date}}: the embalming isn’t finished and the soul hasn’t set out for the Hall of Two Truths; it can’t be claimed before then.",
       "duat_unfinished": "This judgment can’t be claimed: the soul cannot reach the Hall of Two Truths.",
       "duat_barred_short": "Can’t reach the hall",
@@ -2876,9 +2842,7 @@
     "all_resources": "All Resources",
     "no_logs": "No audit logs",
     "clear_filters": "Clear Filters",
-    "export": "Export",
     "export_failed": "Export failed",
-    "access_denied": "Access Denied",
     "affected": "Affected",
     "search_placeholder": "Search resource or description…",
     "date_all": "All time",
@@ -2916,7 +2880,6 @@
       "IMPERSONATE_START": "Started viewing as",
       "IMPERSONATE_END": "Stopped viewing as"
     },
-    "needs_audit_read": "Requires the “View the audit log” permission",
     "repeat_expand": "expand",
     "repeat_collapse": "collapse",
     "repeat_rule": "Consecutive entries by the same person, with the same action on the same kind of resource, at most {{minutes}} minutes apart, are merged into one row",
@@ -3154,7 +3117,7 @@
     }
   },
   "realms": {
-    "title": "Realms",
+    "title": "Realm Management",
     "subtitle": "Cross-civilization realm management",
     "civilizations": {
       "CHINESE": "Chinese Diyu",
@@ -3418,7 +3381,7 @@
     }
   },
   "organization": {
-    "title": "Organizations",
+    "title": "Organization Structure",
     "subtitle": "Cross-civilization organization management",
     "civilizations": {
       "CHINESE": "Chinese Diyu",
@@ -3582,7 +3545,7 @@
     }
   },
   "crossJudgments": {
-    "title": "Cross-Tenant Judgments",
+    "title": "Cross-Realm Judgment",
     "subtitle": "Several civilizations judging one soul",
     "list_title": "Cross-Judgment Cases",
     "no_judgments": "No cross-tenant judgments yet",
@@ -4345,7 +4308,7 @@
       "BACKFILL": "Backfilled"
     },
     "credentials": {
-      "title": "Initial passwords awaiting delivery",
+      "title": "Initial Passwords Awaiting Delivery",
       "subtitle": "Soul passwords that could not be sent: view once, deliver in person, or retry sending",
       "manage_hint": "“Manage soul accounts” is required to view, mark delivered or retry",
       "filters": {
@@ -4504,7 +4467,7 @@
       "provisioned_pending": "This life’s account is open. There is no contact on file, so the initial password is waiting in the pending list — view it or print the slip and hand it to the soul in person."
     },
     "rebirth": {
-      "title": "Rebirth applications",
+      "title": "Rebirth Applications",
       "subtitle": "Applications filed by souls: review progress, appeals and the cross-civilization decision",
       "filters": {
         "label": "Filter by status",
@@ -4700,7 +4663,7 @@
     }
   },
   "social": {
-    "title": "Social",
+    "title": "Feed",
     "feed": "Feed",
     "posts": "Posts",
     "post": "Post",
@@ -4789,7 +4752,7 @@
   "tenants": {
     "active": "Active",
     "inactive": "Inactive",
-    "title": "Tenants",
+    "title": "Tenant Management",
     "subtitle": "Tenant configuration per civilization",
     "list": "Tenant list",
     "no_tenants": "No tenants",
@@ -4845,7 +4808,7 @@
       "dashboard": "Dashboard",
       "admin_stats": "Karma Statistics",
       "souls": "Soul Management",
-      "judgment": "Judgment queue",
+      "judgment": "Judgment Queue",
       "cross_judgments": "Cross-Realm Judgment",
       "disposition": "Reincarnation Disposition",
       "workflow": "Approval Workflow",
@@ -4868,7 +4831,7 @@
       "group_social": "Social",
       "group_settings": "System Settings",
       "corpus": "Corpus",
-      "ledger": "Merit Ledger",
+      "ledger": "Merit & Demerit Journal",
       "scheduler": "Scheduled Tasks",
       "soul_credentials": "Initial Passwords Awaiting Delivery",
       "rebirth_applications": "Rebirth Applications",
@@ -4891,7 +4854,6 @@
         "cn": "Sentence Plans"
       }
     },
-    "queue": "Triage",
     "about": "About",
     "notifications": "Notifications",
     "profile": "Personal Center",
@@ -7152,7 +7114,7 @@
     }
   },
   "social_moderation": {
-    "title": "Circle moderation",
+    "title": "Circle Moderation",
     "tabs": {
       "label": "Moderation sections",
       "reports": "Reports",
@@ -7350,7 +7312,7 @@
     "tab_count_sr": ", {{n}} items"
   },
   "soul_inbox": {
-    "title": "Hall inbox",
+    "title": "Hall Inbox",
     "subtitle": "Letters souls write to this hall. Bodies live on the chat server, not in this database or the audit log.",
     "refresh": "Refresh",
     "list_label": "Letters",
@@ -7511,7 +7473,7 @@
     "cancel_reason": "Reason (required, recorded in the audit log)",
     "cancel_reason_shown": "Cancelled because: {{reason}}",
     "cancelled": "Placement plan cancelled",
-    "inbox_title": "Placement requests",
+    "inbox_title": "Placement Requests",
     "inbox_show_all": "All placement requests",
     "inbox_subtitle": "Requests to add or remove stops or to reopen a judgment, decided by the original judge",
     "inbox_empty": "No requests awaiting a decision",
@@ -7632,7 +7594,7 @@
     "last_refusal_cancelled": "The last dispatch was cancelled",
     "last_refusal_not_started": "The last dispatch could not be started (for example another dispatch is in flight, or the destination hall is closed)",
     "last_refusal_redispatched": "Sent again {{n}} time(s)",
-    "list_title": "Placement plans",
+    "list_title": "Placement Plans",
     "list_subtitle": "Plans this civilization owns or holds a stop of",
     "list_empty": "No placement plans match",
     "filter": {
@@ -7746,13 +7708,13 @@
       "cn": "Sentence plan cancelled"
     },
     "inbox_title_by_civ": {
-      "cn": "Sentence requests"
+      "cn": "Sentence Requests"
     },
     "inbox_show_all_by_civ": {
       "cn": "All sentence requests"
     },
     "list_title_by_civ": {
-      "cn": "Sentence plans"
+      "cn": "Sentence Plans"
     },
     "list_subtitle_by_civ": {
       "cn": "Plans this civilization owns or holds a stop of"
@@ -7865,7 +7827,7 @@
     }
   },
   "assist_admin": {
-    "title": "Assistant admin",
+    "title": "Assistant Admin",
     "tabs": {
       "config": "Configuration & testing",
       "usage": "Actual usage"
@@ -10374,7 +10336,6 @@
     "more_sources": "More sources",
     "search_placeholder": "Search name or case number",
     "search_none": "No case matches.",
-    "triage": "Triage",
     "load_failed": "Could not load the case desk.",
     "open_case": "Open case",
     "pick": "Pick a case on the left.",

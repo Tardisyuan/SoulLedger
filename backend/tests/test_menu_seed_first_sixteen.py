@@ -20,6 +20,7 @@ codename_module = importlib.import_module("apps.menus.migrations.0029_first_sixt
 # 0032 收窄了 /dispatch /workflow /disposition /death-sync 的 roles(rbac-web H-1),全新的库最终是它写的值。
 four_module = importlib.import_module("apps.menus.migrations.0032_four_menus_follow_their_page_codename")
 split_module = importlib.import_module("apps.menus.migrations.0033_menus_follow_the_split_codenames")
+rename_module = importlib.import_module("apps.menus.migrations.0040_one_name_per_page")
 page_gate_module = importlib.import_module("apps.menus.migrations.0038_menus_and_capture_due_follow_their_page_gate")
 FIRST_SIXTEEN = [m["path"] for m in seed_module.MENUS]
 
@@ -75,8 +76,9 @@ def test_a_fresh_database_gets_a_complete_sidebar():
         for later in (four_module, page_gate_module):  # 0032 与 0038 改过 roles 的几行
             if item["path"] in later.CHANGES:
                 roles = later.CHANGES[item["path"]][2]
+        name = rename_module.RENAMES[item["path"]][1][0] if item["path"] in rename_module.RENAMES else item["name"]  # 0040
         assert (row.name, row.icon, row.order, row.roles, row.visible) == (
-            item["name"], item["icon"], item["order"], roles, item["visible"]
+            name, item["icon"], item["order"], roles, item["visible"]
         )
         assert (row.parent.name if row.parent else None) == item["parent"], item["path"]
     # 在侧边栏里的每一页都挂在某个分组下(没有悬空的一级页),不在侧边栏的三条一级、不可见。
@@ -368,7 +370,7 @@ def test_a_moderator_sees_the_dashboard_and_the_circle_review_and_nothing_of_the
     seeded_menus()
     seen = _seen_by("MODERATOR", cn_tenant, "/api/v1/menus/list-public/")
     assert {"仪表盘", "朋友圈审核"} <= seen, seen
-    assert seen.isdisjoint({"灵魂管理", "审判队列", "跨域审判", "功德管理", "审批流程", "调度管理",
+    assert seen.isdisjoint({"灵魂管理", "审判队列", "跨域审判", "功过总账", "审批流程", "调度管理",
                             "领域管理", "神祇名录", "审计日志", "语料条文"}), seen
     assert seen.isdisjoint({"用户管理", "权限与角色"}), seen
     # 菜单管理跟页门走(menus/0038,用户 2026-11-11):它持 menu.read,看得见、只读;改菜单仍要 menu.manage。

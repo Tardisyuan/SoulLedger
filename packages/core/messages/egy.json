@@ -306,7 +306,7 @@
     "system_probe_why": "Medjat Pen Nen Djed Nefer Er Bin: Medjat Ini Em GitHub — Hep Sa Medjat Nen Henen."
   },
   "souls": {
-    "title": "Ba",
+    "title": "Iri Ba",
     "create": "Iri Ba",
     "search_placeholder": "Hehy Ren…",
     "search": "Shesep",
@@ -1030,7 +1030,6 @@
     "field_required": "Medu Pen Em Tepy",
     "dismiss": "Khetem",
     "type_name_to_confirm": "Sesh {{name}} Er Smen",
-    "export": "Redi Per",
     "export_failed": "Nen Per Djama",
     "export_csv": "Ini CSV",
     "export_scope": "Ini Mi Setep · {{n}}",
@@ -1120,7 +1119,7 @@
     "update_error": "Nen Semawy Menu-N"
   },
   "recycle_bin": {
-    "title": "Per Wehem-N",
+    "title": "Per Khet Hedj",
     "intro": "Fekh-N Neb Em Aat Wa — It Neb Sesh Wa, Hena Hesb Khet Demedj; Nen Sesh Khet Demedj Wa Wa.",
     "no_access": "Nen Was-Ek Er Maa Per Wehem.",
     "col_type": "Kher-N",
@@ -1989,7 +1988,7 @@
     }
   },
   "dashboard": {
-    "title": "Medjat Ba",
+    "title": "Sekher Khet",
     "subtitle": "Maa Neb · Iri Ba Em Taui Neb",
     "tab_overview": "Maa Neb",
     "chart_souls": "Ba",
@@ -2192,7 +2191,6 @@
       "month_too_large": "Sesh Abed Pen Ky Er Pehwy. Setep Nedjes.",
       "row_hint": "Wen → Mekher Ba · Nefer Hena Isfet",
       "search": "Hehy Ren / Ren Hesb",
-      "export": "Redi-N",
       "export_failed": "Nen Wehem Medu",
       "totals_whole_hall": "Hesb: Wesekhet Neb. Sesh: Ba Em Tash-Ek Wa."
     },
@@ -2219,12 +2217,9 @@
       "retry": "Wehem Wedja"
     },
     "queue": {
-      "enter": "Aq Er Sepu Wedja",
+      "enter": "Aq Er Medjat Sepu",
       "progress": "{{position}} Em {{total}}",
-      "loading": "Ini Sep Khery…",
-      "leave": "Per Em Sepu Wedja",
       "keyboard_help": "Wat-Ha",
-      "keyboard_map": "Sesh En Wat-Ha",
       "identity": "Ba",
       "case": "Sesh En Sep",
       "ledger": "Sesh Nefer Isfet",
@@ -2232,26 +2227,10 @@
       "realm_options": "Ta Em Wat",
       "realm_options_hint": "Wedja Iri Wat En Ta; Ta Em Wat Er Maa Wat En Sep Neb.",
       "realms_empty": "Nen Ta Em Sesh En Taui Pen.",
-      "render_verdict": "Iri Wedja",
-      "notes": "Medu En Wedja",
-      "notes_placeholder": "Sesh Medu…",
-      "create_workflow": "Iri Wat Wedja",
       "defer": "Er Sedjer",
-      "commit_error": "Wedja Nen Hab; Sep Aq Er Sepu Wedja Khery",
-      "restore_deferred": "Ankh Wehem Sepu Sedjer",
-      "stat_decided": "{{n}} Wedja",
-      "stat_deferred": "{{n}} Sedjer",
-      "stat_remaining": "{{n}} Khery",
-      "exhausted_title": "Sepu Wedja Shu",
       "read_only": "Maa Sepu Wedja Pen Wa; Nen Wedja. Wedja: Henen Was judgment.execute.",
-      "exhausted_with_deferred_title": "Sepu Sedjer Wa",
-      "exhausted_body": "Wedja {{n}} Em Hru Pen.",
-      "incomplete_title": "Sep Pen Ini Nen Neb",
-      "incomplete_body": "Nen Ini Ba, Nen Ini Sesh Nefer Isfet. Wehem Iri; Sepu Wedja Nen Shu.",
       "error_title": "Nen Ini Sep Khery",
-      "error_body": "Wehem Iri. Nen Kheper Djer: Maa Was Maa Wedja.",
       "not_recorded": "Nen Sesh",
-      "no_confession": "Nen Medu Ib",
       "merit": "Nefer",
       "merit_by_civ": {
         "eg": "Shut"
@@ -2272,19 +2251,9 @@
       "new_identity": "Ren Maa",
       "reborn_at": "Tera Wehem Mesut",
       "cycles_empty": "Wehem Mesut Tepy — Nen Ankh Tepyu.",
-      "field_birth_name": "Ren En Mesut",
-      "field_birth": "Mesut",
-      "field_death": "Mut",
-      "field_origin": "Nut",
       "key_defer": "Sedjer Sep Pen Em Hru Pen",
-      "key_workflow": "Semawy «Iri Wat Wedja»",
       "key_restore": "Ankh Wehem Sepu Sedjer Neb",
-      "key_help": "Sesh / Imen Sesh En Wat-Ha",
       "key_notes": "Smen Medu-N",
-      "claimed_title": "Sep Pen Shesep Em «{{name}}»",
-      "claimed_body": "Khetem Wa Em Shesep, Sab Hery. Wedja Nen Hab; Sedjer Em Aq Pen.",
-      "claimed_next": "Wen Ky",
-      "claimed_back": "Wehem Er Sepu Wedja",
       "session_deferred": "{{n}} Sedjer Em Aq Pen",
       "restore_all": "Ankh Wehem Sepu Sedjer Neb",
       "key_claim": "Shesep Sep Pen",
@@ -2293,10 +2262,8 @@
       "key_seal": "Khetem: Hab Wedja Setep-N; Fekh Em At Nedjes 5",
       "key_undo": "Fekh Khetem Pen (At Nedjes 5)",
       "key_hold": "Er Sedjer (Sesh Khet)",
-      "seal": "Khetem",
       "undo": "Fekh",
-      "sealed": "Khetem-N · Fekh Em At Nedjes {n}",
-      "sealed_note": "Hab Em Pehwy Tera; Per Em Medjat Pen Er Wen Sep Ky: Hab Min"
+      "sealed": "Khetem-N · Fekh Em At Nedjes {n}"
     },
     "detail": {
       "loading": "Em Ini Wedja…",
@@ -2529,7 +2496,6 @@
       "stale_soon": "Er Khet: Shesep Tepy",
       "undefer": "Fekh Sedjer",
       "done_undefer": "Fekh Sedjer-N · Sep Iyi Er Sepu Wedja",
-      "load_more": "Ky ({{n}} Khery)",
       "embalming": "Em Smen Er {{date}}: Wet Nen Khetem Djer; Ba Nen Shem Er Wesekhet Maaty Djer. Nen Shesep Er Hru Pen.",
       "duat_unfinished": "Nen Shesep: Ba Nen Shem Er Wesekhet Maaty.",
       "duat_barred_short": "Nen Shem Er Wesekhet Maaty · Nen Shesep",
@@ -2876,9 +2842,7 @@
     "all_resources": "Khet Neb",
     "no_logs": "Nen Medu Maa Djer",
     "clear_filters": "Fekh Setep",
-    "export": "Redi-N",
     "export_failed": "Nen Wehem Medu",
-    "access_denied": "Nen Was Aq",
     "affected": "Khet Em Khet",
     "search_placeholder": "Hehy Khet Er Medu…",
     "date_all": "Tera Neb",
@@ -2903,7 +2867,6 @@
       "IMPERSONATE_START": "Maa Em Ba Ky · Wah",
       "IMPERSONATE_END": "Maa Em Ba Ky · Fekh"
     },
-    "needs_audit_read": "Henen Was",
     "repeat_expand": "Wen",
     "repeat_collapse": "Imen",
     "repeat_rule": "Ren Wa, Iri Wa, Khet Wa: {{minutes}} At",
@@ -3154,7 +3117,7 @@
     }
   },
   "realms": {
-    "title": "Ta",
+    "title": "Iri Ta",
     "subtitle": "Iri Ta Em Taui Neb",
     "civilizations": {
       "CHINESE": "Duat Sherer",
@@ -3418,7 +3381,7 @@
     }
   },
   "organization": {
-    "title": "Hut",
+    "title": "Kher Hut",
     "subtitle": "Iri Hut Em Taui Neb",
     "civilizations": {
       "CHINESE": "Duat Sherer",
@@ -3582,7 +3545,7 @@
     "frozen": "Hab-Ba Hena Wedja Taui Ky: Smen-N (Hemsu Em Iri). Er Khet Wen: Wehem Iri."
   },
   "crossJudgments": {
-    "title": "Wedja Taui Ky",
+    "title": "Wedja Ta Ky",
     "subtitle": "Wedja Taui Neb",
     "list_title": "Wedja Taui Ky",
     "no_judgments": "Nen Wedja Taui Ky Djer",
@@ -3657,7 +3620,7 @@
     "join_locked": "Wat Hesy Nen Em Iri: Nen Redi Taui. Wat Hesy Em Iri: Taui Mawy Em Pehwy Wa."
   },
   "users": {
-    "title": "Iri Iaut",
+    "title": "Iri Remetj",
     "create_user": "Iri Iaut",
     "search_placeholder": "Hehy Ren…",
     "all_roles": "Iaut Neb",
@@ -4592,7 +4555,7 @@
     }
   },
   "disposition": {
-    "title": "Iri Sekher",
+    "title": "Sekher",
     "subtitle": "Wat Ba Kher Wedja Khetem",
     "soul": "Ba",
     "list": "Sekher",
@@ -4690,7 +4653,7 @@
     }
   },
   "social": {
-    "title": "Sesh Remetj",
+    "title": "Sesh Kheper",
     "feed": "Medu Sesh",
     "posts": "Sesh",
     "post": "Sesh",
@@ -4779,7 +4742,7 @@
   "tenants": {
     "active": "Em Iri",
     "inactive": "Khetem",
-    "title": "Per Hemes",
+    "title": "Iri Per Hemes",
     "subtitle": "Per Hemes Taui",
     "list": "Per Hemes",
     "no_tenants": "Nen Per Hemes Djer",
@@ -4858,7 +4821,7 @@
       "group_social": "Shemsu",
       "group_settings": "Smen Hemsu",
       "corpus": "Medu Sesh",
-      "ledger": "Sesh Nefer Isfet",
+      "ledger": "Sesh Nefer Hena Isfet",
       "scheduler": "Baku Tera",
       "soul_credentials": "Sekhem Tepy Em Djeret",
       "rebirth_applications": "Dbh Wehem Mesut",
@@ -4881,7 +4844,6 @@
         "cn": "Sekher"
       }
     },
-    "queue": "Setep Sep",
     "about": "Khet Medjat Ba",
     "notifications": "Sedjem Sab",
     "profile": "Djes",
@@ -10374,7 +10336,6 @@
     "more_sources": "Tepy Ky",
     "search_placeholder": "Hehy Ren Ba, Ren Sep",
     "search_none": "Nen Gem Sep.",
-    "triage": "Setep Sep",
     "load_failed": "Nen Ini Medjat Sepu.",
     "open_case": "Sep Wen",
     "pick": "Setep Sep Wa.",

@@ -324,7 +324,7 @@ HELP = Path(__file__).resolve().parents[1] / "apps" / "soul_assist" / "help"
 #: 路由 -> 各语言 reference-pages 里那一条的标签、管理员门时必须有的说法、不能有的说法。
 HELP_ACCESS_LINES = {
     "/tenants": {
-        "zh-Hans": ("- 租户管理：", "只有管理员能进", "非管理员只看到"),
+        "zh-Hans": ("- 殿司管理：", "只有管理员能进", "非管理员只看到"),
         "en": ('- "Tenant Management":', "administrators only", "not administrators see"),
     },
 }

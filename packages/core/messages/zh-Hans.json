@@ -306,7 +306,7 @@
     "system_probe_why": "这一页不显示红绿:那要让浏览器向 GitHub 取图或取数据,本站的内容安全策略有意不放行。"
   },
   "souls": {
-    "title": "灵魂",
+    "title": "灵魂管理",
     "create": "创建灵魂",
     "search_placeholder": "按名称搜索…",
     "search": "搜索",
@@ -1032,7 +1032,6 @@
     "field_required": "此项为必填",
     "dismiss": "知道了",
     "type_name_to_confirm": "输入「{{name}}」以确认",
-    "export": "导出",
     "export_failed": "导出失败",
     "export_csv": "导出 CSV",
     "export_scope": "按当前筛选导出，共 {{n}} 条",
@@ -1989,7 +1988,7 @@
     }
   },
   "dashboard": {
-    "title": "灵魂账本统计",
+    "title": "仪表盘",
     "subtitle": "跨文明灵魂管理概览",
     "tab_overview": "概览",
     "chart_souls": "灵魂数",
@@ -2193,7 +2192,6 @@
       "month_too_large": "本月记录过多，请缩小筛选",
       "row_hint": "整行可点 → 该户详情「乙 · 功过」",
       "search": "灵魂姓名或 ID",
-      "export": "导出",
       "export_failed": "导出失败"
     },
     "advisory_disclaimer_eg": "天平读采信的功过：心不重于羽即通过，重于羽即交阿米特。官员不另选。"
@@ -2219,12 +2217,9 @@
       "retry": "重审"
     },
     "queue": {
-      "enter": "进入分诊队列",
+      "enter": "进入案卷台",
       "progress": "第 {{position}} / 共 {{total}} 条",
-      "loading": "正在取下一条待判…",
-      "leave": "退出队列",
       "keyboard_help": "快捷键",
-      "keyboard_map": "键盘映射",
       "identity": "灵魂",
       "case": "案卷",
       "ledger": "功过账簿",
@@ -2232,26 +2227,10 @@
       "realm_options": "可去往的界域",
       "realm_options_hint": "界域由裁决结果自动路由，此处仅供裁决前参考。",
       "realms_empty": "该文明尚未配置界域。",
-      "render_verdict": "宣判",
-      "notes": "裁决备注",
-      "notes_placeholder": "输入备注…",
-      "create_workflow": "落判时一并发起审批流",
       "defer": "放进待定",
-      "commit_error": "裁决提交失败，该条已放回队列",
-      "restore_deferred": "恢复延后的条目",
-      "stat_decided": "已裁决 {{n}}",
-      "stat_deferred": "已延后 {{n}}",
-      "stat_remaining": "剩余 {{n}}",
-      "exhausted_title": "队列已清空",
       "read_only": "你可以查阅这个队列，但不能裁决。裁决需要「裁决」权限。",
-      "exhausted_with_deferred_title": "只剩下延后的条目",
-      "exhausted_body": "本次会话共裁决 {{n}} 条。",
-      "incomplete_title": "这一条取回来是残缺的",
-      "incomplete_body": "案子回来时缺了灵魂或功过账，不足以据此裁决。请重试；队列本身并没有空。",
       "error_title": "无法取到下一条",
-      "error_body": "请重试；若持续失败，请检查审判读取权限。",
       "not_recorded": "尚未记录",
-      "no_confession": "无供词",
       "merit": "功德",
       "merit_by_civ": {
         "eg": "羽侧"
@@ -2272,19 +2251,9 @@
       "new_identity": "新身份",
       "reborn_at": "轮回时间",
       "cycles_empty": "初次经历轮回，尚无既往世次。",
-      "field_birth_name": "本名",
-      "field_birth": "生辰",
-      "field_death": "卒年",
-      "field_origin": "籍贯",
       "key_defer": "延后本条（本次会话内不再出现）",
-      "key_workflow": "切换「同时发起审批流程」",
       "key_restore": "恢复所有已延后的条目",
-      "key_help": "显示 / 隐藏键盘映射",
       "key_notes": "聚焦备注",
-      "claimed_title": "该案已由「{{name}}」认领",
-      "claimed_body": "只有认领人或管理员可以结案。这次的判决没有提交；本次开庭已把这件案子放到一边。",
-      "claimed_next": "打开下一件",
-      "claimed_back": "回到队列",
       "session_deferred": "本次延后 {{n}} 件",
       "restore_all": "全部放回队列",
       "key_claim": "认领当前这一件",
@@ -2293,10 +2262,8 @@
       "key_seal": "落印：提交选中的裁决，5 秒内可撤回",
       "key_undo": "撤回刚落的印（5 秒内）",
       "key_hold": "放进待定（要写理由）",
-      "seal": "落印",
       "undo": "撤回",
-      "sealed": "已落印 · 可撤回 {n} 秒",
-      "sealed_note": "到时才提交；离开本页或打开别的案子即提交"
+      "sealed": "已落印 · 可撤回 {n} 秒"
     },
     "detail": {
       "loading": "加载审判中…",
@@ -2535,7 +2502,6 @@
       "col_cycle_kind": "世次 / 种类",
       "undefer": "恢复",
       "done_undefer": "已恢复，案子回到队列",
-      "load_more": "更多（还有 {{n}} 件）",
       "embalming": "这桩审判候至 {{date}}：木乃伊尚未完成，灵魂还没启程前往两真之殿，到那天才能认领。",
       "duat_unfinished": "这桩审判不能认领：灵魂到不了两真之殿。",
       "duat_barred_short": "到不了殿，不能认领",
@@ -2876,9 +2842,7 @@
     "all_resources": "所有资源",
     "no_logs": "暂无审计日志",
     "clear_filters": "清除筛选",
-    "export": "导出",
     "export_failed": "导出失败",
-    "access_denied": "访问被拒绝",
     "affected": "影响对象",
     "search_placeholder": "搜索资源或描述…",
     "date_all": "全部时间",
@@ -2916,7 +2880,6 @@
       "IMPERSONATE_START": "开始代看",
       "IMPERSONATE_END": "结束代看"
     },
-    "needs_audit_read": "需要「查看审计日志」权限",
     "repeat_expand": "展开",
     "repeat_collapse": "收起",
     "repeat_rule": "同一人、同一动作、同一类资源，前后相隔不超过 {{minutes}} 分钟的连续记录合为一行",
@@ -3154,7 +3117,7 @@
     }
   },
   "realms": {
-    "title": "地域",
+    "title": "领域管理",
     "subtitle": "跨文明地域管理",
     "civilizations": {
       "CHINESE": "中国地府",
@@ -3582,10 +3545,10 @@
     }
   },
   "crossJudgments": {
-    "title": "跨文明审判",
+    "title": "跨域审判",
     "subtitle": "几个文明同审一个灵魂",
-    "list_title": "跨文明审判列表",
-    "no_judgments": "暂无跨文明审判",
+    "list_title": "跨域审判列表",
+    "no_judgments": "暂无跨域审判",
     "initiated_by": "发起方",
     "participants": "参与者",
     "no_participants": "暂无参与者",
@@ -4602,7 +4565,7 @@
     }
   },
   "disposition": {
-    "title": "处置管理",
+    "title": "处置",
     "subtitle": "审判结案后的灵魂去向安排",
     "soul": "灵魂",
     "list": "处置列表",
@@ -4735,7 +4698,7 @@
     "comment_delete_error": "删除评论失败",
     "reaction_error": "回应失败",
     "follow": "关注",
-    "follows": "关注关系",
+    "follows": "关注",
     "following": "正在关注",
     "following_count": "关注数",
     "followers": "粉丝",
@@ -4859,7 +4822,7 @@
       "permissions": "权限与角色",
       "menus": "菜单管理",
       "audit": "审计日志",
-      "tenants": "租户管理",
+      "tenants": "殿司管理",
       "organizations": "组织架构",
       "group_overview": "概览",
       "group_soul_ops": "灵魂业务",
@@ -4868,7 +4831,7 @@
       "group_social": "社交",
       "group_settings": "系统设置",
       "corpus": "语料条文",
-      "ledger": "功过格",
+      "ledger": "功过总账",
       "scheduler": "定时任务",
       "soul_credentials": "待交付初始密码",
       "rebirth_applications": "转生申请",
@@ -4891,7 +4854,6 @@
         "cn": "受刑计划"
       }
     },
-    "queue": "分诊",
     "about": "关于",
     "notifications": "通知中心",
     "profile": "个人中心",
@@ -10374,7 +10336,6 @@
     "more_sources": "更多来源",
     "search_placeholder": "搜姓名、案号",
     "search_none": "没有对得上的案卷。",
-    "triage": "分诊",
     "load_failed": "没能读到案卷台。",
     "open_case": "摊开的一份",
     "pick": "从左边选一件案卷。",
