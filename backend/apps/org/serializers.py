@@ -12,7 +12,7 @@ class OrganizationSerializer(serializers.ModelSerializer):
     # same pattern SoulSerializer uses. Not client-settable — accepting it as
     # input would let a write bypass TenantQuerySetMixin's scoping by pointing
     # an org at a tenant other than the caller's own.
-    tenant = serializers.PrimaryKeyRelatedField(read_only=True)
+    tenant = serializers.PrimaryKeyRelatedField(read_only=True, allow_null=True)
 
     # `tenant` being read-only closes one door and leaves the next one open:
     # `parent` is still a plain related field resolved against a manager that

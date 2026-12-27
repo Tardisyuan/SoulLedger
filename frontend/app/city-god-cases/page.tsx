@@ -163,7 +163,7 @@ function CityGodCasesContent() {
                 {c.city_god && defaults.has(c.city_god) && !c.matched_region ? ` · ${t("cityGods.default_badge")}` : ""}
               </td>
               <td className={cn("px-3 py-2 whitespace-nowrap", c.city_god_status === "RETURNED" && "font-semibold")}>
-                <StatusBadge namespace="cityGodCases.status" value={c.city_god_status} tone={CITY_GOD_STATUS_TONES[c.city_god_status]} />
+                <StatusBadge namespace="cityGodCases.status" value={c.city_god_status} tone={c.city_god_status ? CITY_GOD_STATUS_TONES[c.city_god_status] : undefined} />
               </td>
               <td className={cn("px-3 py-2 font-mono text-xs whitespace-nowrap", SUBTLE)}>{formatDateTime(c.created_at)}</td>
             </>

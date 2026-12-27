@@ -15,6 +15,7 @@ from rest_framework import serializers
 
 from apps.core.problems import ProblemSerializer
 from apps.realms.models import RealmType
+from apps.souls.record_models import RecordType
 
 
 class LedgerErrorSerializer(ProblemSerializer):
@@ -59,18 +60,21 @@ class NonFungibleSerializer(serializers.Serializer):
     granularity_missing_inputs = serializers.ListField(child=serializers.CharField())
 
 
+# `allow_null` on a score in the serializers below: the view nulls it after serialization for a reader the
+# scores are withheld from (`apps/souls/serializers.py::ledger_body_for` — VIEWER, P-02, or a FieldPermission
+# rule, which can also null `soul_id` / `soul_name`; the journal's `views._hide_journal_scores`).
 class BalanceReadingSerializer(serializers.Serializer):
     """kind=BALANCE — the Chinese 功過格 account."""
 
     kind = serializers.CharField()
     civilization = serializers.CharField()
-    balance = serializers.IntegerField()
-    merit = serializers.IntegerField()
-    demerit = serializers.IntegerField()
+    balance = serializers.IntegerField(allow_null=True)
+    merit = serializers.IntegerField(allow_null=True)
+    demerit = serializers.IntegerField(allow_null=True)
     # Absent, not null, when `_chinese_reading` was given no class totals —
     # the key is only assigned inside `if class_totals is not None`. The live
     # path (`get_ledger_summary`) always passes them.
-    non_fungible = NonFungibleSerializer(required=False)
+    non_fungible = NonFungibleSerializer(required=False, allow_null=True)
 
 
 class ThresholdReadingSerializer(serializers.Serializer):
@@ -79,7 +83,7 @@ class ThresholdReadingSerializer(serializers.Serializer):
 
     kind = serializers.CharField()
     civilization = serializers.CharField()
-    heart_weight = serializers.IntegerField()
+    heart_weight = serializers.IntegerField(allow_null=True)
     counterweight = serializers.IntegerField()
     heavier_than_feather = serializers.BooleanField()
 
@@ -95,7 +99,7 @@ class GuiltAndPenaltyReadingSerializer(serializers.Serializer):
 
     kind = serializers.CharField()
     civilization = serializers.CharField()
-    culpa = serializers.IntegerField()
+    culpa = serializers.IntegerField(allow_null=True)
     culpa_record_count = serializers.IntegerField()
     poena = serializers.IntegerField(allow_null=True)
     poena_missing = serializers.ListField(child=serializers.CharField())
@@ -175,6 +179,26 @@ class LedgerRecordEventDateSerializer(serializers.Serializer):
     day = serializers.IntegerField(allow_null=True)
 
 
+class StatuteSnapshotSerializer(serializers.Serializer):
+    """`SoulRecord.statute_snapshot` (`apps/judgment/snapshot.py::record_snapshot`): the statute as it read the day
+    it was cited. `title` / `text` are keyed by locale."""
+
+    statute_id = serializers.CharField()
+    code = serializers.CharField()
+    revision = serializers.IntegerField()
+    effective_from = serializers.DateField()
+    title = serializers.DictField(child=serializers.CharField())
+    text = serializers.DictField(child=serializers.CharField())
+    source = serializers.CharField(allow_blank=True)
+    hash = serializers.CharField()
+    at = serializers.DateTimeField()
+
+
+@extend_schema_field(StatuteSnapshotSerializer(allow_null=True))
+class StatuteSnapshotField(serializers.JSONField):
+    """The stored snapshot as is, typed for the schema; null = no statute cited."""
+
+
 class LedgerRecordSummarySerializer(serializers.Serializer):
     """One row of `records` in the balance payload."""
 
@@ -184,10 +208,10 @@ class LedgerRecordSummarySerializer(serializers.Serializer):
     category = serializers.CharField()
     fungibility_class = serializers.CharField()
     description = serializers.CharField()
-    original_weight = serializers.IntegerField()
+    original_weight = serializers.IntegerField(allow_null=True)
     # Rounded to 2dp for display. The TOTAL is not the sum of these — it
     # accumulates unrounded and rounds once; see get_ledger_summary.
-    effective_weight = serializers.FloatField()
+    effective_weight = serializers.FloatField(allow_null=True)
     years_elapsed = serializers.FloatField()
     decay_factor = serializers.FloatField()
     civilization = serializers.CharField()
@@ -199,7 +223,7 @@ class LedgerRecordSummarySerializer(serializers.Serializer):
     #: 这一行覆盖几次;null = 没记(不是 0 次)。
     occurrence_count = serializers.IntegerField(allow_null=True, min_value=1)
     #: 引用的律条在引用那天的样子(SoulRecord.statute_snapshot);null = 没引。
-    statute_snapshot = serializers.JSONField(allow_null=True)
+    statute_snapshot = StatuteSnapshotField(allow_null=True)
     #: 人生阶段 / 证据来源(souls.life_stages / souls.evidence_sources);空串 = 没记。
     life_stage = serializers.CharField(allow_blank=True)
     evidence_source = serializers.CharField(allow_blank=True)
@@ -217,11 +241,11 @@ class LedgerSummarySerializer(serializers.Serializer):
     is what a client should show a person.
     """
 
-    soul_id = serializers.UUIDField()
-    soul_name = serializers.CharField()
-    merit_score = serializers.IntegerField()
-    demerit_score = serializers.IntegerField()
-    karmic_balance = serializers.IntegerField()
+    soul_id = serializers.UUIDField(allow_null=True)
+    soul_name = serializers.CharField(allow_null=True)
+    merit_score = serializers.IntegerField(allow_null=True)
+    demerit_score = serializers.IntegerField(allow_null=True)
+    karmic_balance = serializers.IntegerField(allow_null=True)
     record_count = serializers.IntegerField()
     records = LedgerRecordSummarySerializer(many=True)
     reading = LedgerReadingField()
@@ -241,10 +265,10 @@ class LedgerEffectiveSerializer(serializers.Serializer):
     """200 body of `LedgerEffectiveView`. Same three numbers as the summary's
     merit/demerit/balance, under names that say they are decay-applied."""
 
-    soul_id = serializers.UUIDField()
-    effective_merit = serializers.IntegerField()
-    effective_demerit = serializers.IntegerField()
-    effective_balance = serializers.IntegerField()
+    soul_id = serializers.UUIDField(allow_null=True)
+    effective_merit = serializers.IntegerField(allow_null=True)
+    effective_demerit = serializers.IntegerField(allow_null=True)
+    effective_balance = serializers.IntegerField(allow_null=True)
 
 
 class LedgerInheritanceSerializer(serializers.Serializer):
@@ -256,9 +280,9 @@ class LedgerInheritanceSerializer(serializers.Serializer):
     which is a failure this codebase has already had once.
     """
 
-    soul_id = serializers.UUIDField()
-    inherited_merit = serializers.IntegerField()
-    inherited_demerit = serializers.IntegerField()
+    soul_id = serializers.UUIDField(allow_null=True)
+    inherited_merit = serializers.IntegerField(allow_null=True)
+    inherited_demerit = serializers.IntegerField(allow_null=True)
     inheritance_merit_rate = serializers.FloatField()
     inheritance_demerit_rate = serializers.FloatField()
 
@@ -382,12 +406,16 @@ class LedgerOverviewStatsSerializer(serializers.Serializer):
     souls_by_realm = SoulsByRealmSerializer(many=True)
 
 
+#: `LedgerJournalRowSerializer.record_type`, pinned as `LedgerJournalRecordTypeEnum` in settings.
+JOURNAL_RECORD_TYPES = (RecordType.MERIT.value, RecordType.DEMERIT.value)
+
+
 class LedgerJournalCategorySerializer(serializers.Serializer):
     """One category's merit and demerit weight inside the month."""
 
     category = serializers.CharField()
-    merit = serializers.IntegerField()
-    demerit = serializers.IntegerField()
+    merit = serializers.IntegerField(allow_null=True)
+    demerit = serializers.IntegerField(allow_null=True)
 
 
 class LedgerJournalRowSerializer(serializers.Serializer):
@@ -397,10 +425,11 @@ class LedgerJournalRowSerializer(serializers.Serializer):
     id = serializers.UUIDField()
     soul_id = serializers.UUIDField()
     soul_name = serializers.CharField()
-    record_type = serializers.CharField()
+    #: The journal selects MERIT and DEMERIT rows only (`journal.journal_records`).
+    record_type = serializers.ChoiceField(choices=JOURNAL_RECORD_TYPES)
     category = serializers.CharField()
     description = serializers.CharField()
-    weight = serializers.IntegerField()
+    weight = serializers.IntegerField(allow_null=True)
     statute_clause = serializers.CharField(allow_blank=True)
     recorded_at = serializers.DateTimeField()
     day = serializers.DateField()
@@ -413,10 +442,10 @@ class LedgerJournalSerializer(serializers.Serializer):
     """
 
     month = serializers.CharField()
-    opening = serializers.IntegerField()
-    received = serializers.IntegerField()
-    disbursed = serializers.IntegerField()
-    closing = serializers.IntegerField()
+    opening = serializers.IntegerField(allow_null=True)
+    received = serializers.IntegerField(allow_null=True)
+    disbursed = serializers.IntegerField(allow_null=True)
+    closing = serializers.IntegerField(allow_null=True)
     soul_count = serializers.IntegerField()
     record_count = serializers.IntegerField()
     totals_whole_hall = serializers.BooleanField(

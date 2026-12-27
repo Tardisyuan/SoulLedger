@@ -11250,8 +11250,8 @@ export interface components {
             court_code?: string;
             /** Format: uuid */
             realm?: string | null;
-            /** @description 可接受的裁决列表，如 ['PASSED', 'FAILED', 'RETRY'] */
-            required_verdicts?: unknown;
+            /** @description 可接受的裁决列表，如 ['PASSED', 'FAILED', 'CONFIRMED'] */
+            required_verdicts?: components["schemas"]["NodeDecisionVerdictEnum"][];
             readonly status: components["schemas"]["ApprovalNodeStatusEnum"];
             readonly verdict: string;
             evidence_json?: unknown;
@@ -11272,17 +11272,17 @@ export interface components {
             readonly reject_to: string | null;
             readonly decision_history: unknown;
             readonly timeout_hours: number | null;
-            readonly timeout_action: components["schemas"]["ApprovalNodeTimeoutActionEnum"];
+            readonly timeout_action: components["schemas"]["ApprovalNodeTimeoutActionEnum"] | components["schemas"]["BlankEnum"];
             readonly timeout_role: string;
             /** Format: date-time */
             readonly activated_at: string | null;
             /** Format: date-time */
             readonly timed_out_at: string | null;
             readonly kind: components["schemas"]["ApprovalNodeKindEnum"];
-            readonly signers_json: unknown;
+            readonly signers_json: components["schemas"]["NodeSigner"][];
             readonly threshold: number | null;
-            readonly signatures_json: unknown;
-            readonly branches_json: unknown;
+            readonly signatures_json: components["schemas"]["NodeSignature"][];
+            readonly branches_json: components["schemas"]["TemplateBranch"][];
             /**
              * Format: uuid
              * @description 通过后跳转到的节点；为空则按 node_order 取下一个 PENDING
@@ -11379,7 +11379,7 @@ export interface components {
             readonly status: components["schemas"]["ApprovalWorkflowStatusEnum"];
             /** Format: uuid */
             readonly current_node: string | null;
-            readonly current_node_detail: components["schemas"]["ApprovalNode"];
+            readonly current_node_detail: components["schemas"]["ApprovalNode"] | null;
             is_appeal?: boolean;
             /** Format: uuid */
             original_workflow?: string | null;
@@ -11871,10 +11871,10 @@ export interface components {
              */
             kind: "BALANCE";
             civilization: string;
-            balance: number;
-            merit: number;
-            demerit: number;
-            non_fungible?: components["schemas"]["NonFungible"];
+            balance: number | null;
+            merit: number | null;
+            demerit: number | null;
+            non_fungible?: components["schemas"]["NonFungible"] | null;
         };
         /**
          * @description * `UNRECORDED` - 未记录
@@ -12236,7 +12236,7 @@ export interface components {
             readonly city_god: string | null;
             readonly city_god_name: string;
             readonly city_god_rank: string;
-            readonly city_god_status: components["schemas"]["CityGodStatusEnum"];
+            readonly city_god_status: components["schemas"]["CityGodStatusEnum"] | components["schemas"]["BlankEnum"];
             readonly city_god_note: string;
             /** Format: date-time */
             readonly sent_on_at: string | null;
@@ -12866,7 +12866,7 @@ export interface components {
             resource: components["schemas"]["ResourceEnum"];
         };
         DataScopeResource: {
-            key: string;
+            key: components["schemas"]["ResourceEnum"];
             label: string;
         };
         DataScopeRule: {
@@ -13259,7 +13259,7 @@ export interface components {
             /** Format: uuid */
             readonly retrial_of: string | null;
             readonly is_final: boolean;
-            readonly duat_stage: components["schemas"]["DuatStageEnum"];
+            readonly duat_stage: components["schemas"]["DuatStageEnum"] | components["schemas"]["BlankEnum"];
             /** Format: date */
             readonly held_until: string | null;
             readonly conclude_refusal: string;
@@ -14160,7 +14160,7 @@ export interface components {
              */
             kind: "GUILT_AND_PENALTY";
             civilization: string;
-            culpa: number;
+            culpa: number | null;
             culpa_record_count: number;
             poena: number | null;
             poena_missing: string[];
@@ -14490,7 +14490,7 @@ export interface components {
             readonly untimely: boolean;
             /** Format: date */
             readonly held_until: string | null;
-            readonly duat_stage: components["schemas"]["DuatStageEnum"];
+            readonly duat_stage: components["schemas"]["DuatStageEnum"] | components["schemas"]["BlankEnum"];
             readonly ferry_barred: string;
             readonly wangsi_held: boolean;
             readonly conclude_refusal: string;
@@ -14527,7 +14527,7 @@ export interface components {
             /** Format: uuid */
             readonly city_god: string | null;
             readonly city_god_name: string | null;
-            readonly city_god_status: components["schemas"]["CityGodStatusEnum"];
+            readonly city_god_status: components["schemas"]["CityGodStatusEnum"] | components["schemas"]["BlankEnum"];
             readonly city_god_note: string;
             /** Format: date-time */
             readonly sent_on_at: string | null;
@@ -14567,7 +14567,7 @@ export interface components {
             offence?: components["schemas"]["ChineseOffenceEnum"] | components["schemas"]["BlankEnum"];
             wrongful_death_cause?: components["schemas"]["WrongfulDeathCauseEnum"] | components["schemas"]["BlankEnum"];
             grievance_level?: components["schemas"]["GrievanceLevelEnum"] | components["schemas"]["BlankEnum"];
-            readonly grievance_status: components["schemas"]["GrievanceStatusEnum"];
+            readonly grievance_status: components["schemas"]["GrievanceStatusEnum"] | components["schemas"]["BlankEnum"];
             readonly grievance_plea: string;
             readonly grievance_note: string;
             /** Format: date-time */
@@ -14577,8 +14577,8 @@ export interface components {
             readonly owner_org_name_en: string;
             readonly fail_reasons: unknown;
             readonly fail_reason_note: string;
-            readonly greek_account: components["schemas"]["GreekAccountEnum"];
-            readonly greek_curability: components["schemas"]["GreekCurabilityEnum"];
+            readonly greek_account: components["schemas"]["GreekAccountEnum"] | components["schemas"]["BlankEnum"];
+            readonly greek_curability: components["schemas"]["GreekCurabilityEnum"] | components["schemas"]["BlankEnum"];
             readonly concluded_tz: string;
             /** Format: date-time */
             readonly concluded_at_local: string | null;
@@ -14909,7 +14909,7 @@ export interface components {
             readonly untimely: boolean;
             /** Format: date */
             readonly held_until: string | null;
-            readonly duat_stage: components["schemas"]["DuatStageEnum"];
+            readonly duat_stage: components["schemas"]["DuatStageEnum"] | components["schemas"]["BlankEnum"];
             readonly ferry_barred: string;
             readonly wangsi_held: boolean;
             readonly conclude_refusal: string;
@@ -14946,7 +14946,7 @@ export interface components {
             /** Format: uuid */
             readonly city_god: string | null;
             readonly city_god_name: string | null;
-            readonly city_god_status: components["schemas"]["CityGodStatusEnum"];
+            readonly city_god_status: components["schemas"]["CityGodStatusEnum"] | components["schemas"]["BlankEnum"];
             readonly city_god_note: string;
             /** Format: date-time */
             readonly sent_on_at: string | null;
@@ -14986,7 +14986,7 @@ export interface components {
             offence?: components["schemas"]["ChineseOffenceEnum"] | components["schemas"]["BlankEnum"];
             wrongful_death_cause?: components["schemas"]["WrongfulDeathCauseEnum"] | components["schemas"]["BlankEnum"];
             grievance_level?: components["schemas"]["GrievanceLevelEnum"] | components["schemas"]["BlankEnum"];
-            readonly grievance_status: components["schemas"]["GrievanceStatusEnum"];
+            readonly grievance_status: components["schemas"]["GrievanceStatusEnum"] | components["schemas"]["BlankEnum"];
             readonly grievance_plea: string;
             readonly grievance_note: string;
             /** Format: date-time */
@@ -14996,8 +14996,8 @@ export interface components {
             readonly owner_org_name_en: string;
             readonly fail_reasons: unknown;
             readonly fail_reason_note: string;
-            readonly greek_account: components["schemas"]["GreekAccountEnum"];
-            readonly greek_curability: components["schemas"]["GreekCurabilityEnum"];
+            readonly greek_account: components["schemas"]["GreekAccountEnum"] | components["schemas"]["BlankEnum"];
+            readonly greek_curability: components["schemas"]["GreekCurabilityEnum"] | components["schemas"]["BlankEnum"];
             readonly concluded_tz: string;
             /** Format: date-time */
             readonly concluded_at_local: string | null;
@@ -15142,7 +15142,7 @@ export interface components {
             readonly untimely: boolean;
             /** Format: date */
             readonly held_until: string | null;
-            readonly duat_stage: components["schemas"]["DuatStageEnum"];
+            readonly duat_stage: components["schemas"]["DuatStageEnum"] | components["schemas"]["BlankEnum"];
             readonly ferry_barred: string;
             readonly wangsi_held: boolean;
             readonly conclude_refusal: string;
@@ -15178,7 +15178,7 @@ export interface components {
             /** Format: uuid */
             readonly city_god: string | null;
             readonly city_god_name: string | null;
-            readonly city_god_status: components["schemas"]["CityGodStatusEnum"];
+            readonly city_god_status: components["schemas"]["CityGodStatusEnum"] | components["schemas"]["BlankEnum"];
             readonly city_god_note: string;
             /** Format: date-time */
             readonly sent_on_at: string | null;
@@ -15218,7 +15218,7 @@ export interface components {
             offence?: components["schemas"]["ChineseOffenceEnum"] | components["schemas"]["BlankEnum"];
             wrongful_death_cause?: components["schemas"]["WrongfulDeathCauseEnum"] | components["schemas"]["BlankEnum"];
             grievance_level?: components["schemas"]["GrievanceLevelEnum"] | components["schemas"]["BlankEnum"];
-            readonly grievance_status: components["schemas"]["GrievanceStatusEnum"];
+            readonly grievance_status: components["schemas"]["GrievanceStatusEnum"] | components["schemas"]["BlankEnum"];
             readonly grievance_plea: string;
             readonly grievance_note: string;
             /** Format: date-time */
@@ -15228,8 +15228,8 @@ export interface components {
             readonly owner_org_name_en: string;
             readonly fail_reasons: unknown;
             readonly fail_reason_note: string;
-            readonly greek_account: components["schemas"]["GreekAccountEnum"];
-            readonly greek_curability: components["schemas"]["GreekCurabilityEnum"];
+            readonly greek_account: components["schemas"]["GreekAccountEnum"] | components["schemas"]["BlankEnum"];
+            readonly greek_curability: components["schemas"]["GreekCurabilityEnum"] | components["schemas"]["BlankEnum"];
             readonly concluded_tz: string;
             /** Format: date-time */
             readonly concluded_at_local: string | null;
@@ -15422,10 +15422,10 @@ export interface components {
          */
         LedgerEffective: {
             /** Format: uuid */
-            soul_id: string;
-            effective_merit: number;
-            effective_demerit: number;
-            effective_balance: number;
+            soul_id: string | null;
+            effective_merit: number | null;
+            effective_demerit: number | null;
+            effective_balance: number | null;
         };
         /**
          * @description 200 body of `LedgerInheritanceView`.
@@ -15437,9 +15437,9 @@ export interface components {
          */
         LedgerInheritance: {
             /** Format: uuid */
-            soul_id: string;
-            inherited_merit: number;
-            inherited_demerit: number;
+            soul_id: string | null;
+            inherited_merit: number | null;
+            inherited_demerit: number | null;
             /** Format: double */
             inheritance_merit_rate: number;
             /** Format: double */
@@ -15452,10 +15452,10 @@ export interface components {
          */
         LedgerJournal: {
             month: string;
-            opening: number;
-            received: number;
-            disbursed: number;
-            closing: number;
+            opening: number | null;
+            received: number | null;
+            disbursed: number | null;
+            closing: number | null;
             soul_count: number;
             record_count: number;
             /** @description 明细只列数据范围里的灵魂,而四柱、类目与户数 / 条数是全殿的。 */
@@ -15469,8 +15469,8 @@ export interface components {
         /** @description One category's merit and demerit weight inside the month. */
         LedgerJournalCategory: {
             category: string;
-            merit: number;
-            demerit: number;
+            merit: number | null;
+            demerit: number | null;
         };
         /** @description 400 body of `LedgerJournalView`: which parameter, and why. */
         LedgerJournalError: {
@@ -15488,6 +15488,12 @@ export interface components {
             field: string;
         };
         /**
+         * @description * `MERIT` - MERIT
+         *     * `DEMERIT` - DEMERIT
+         * @enum {string}
+         */
+        LedgerJournalRecordTypeEnum: "MERIT" | "DEMERIT";
+        /**
          * @description One MERIT / DEMERIT record in the month. `day` is the UTC date the
          *     month boundary was cut on — group by it, not by the browser's date.
          */
@@ -15497,10 +15503,10 @@ export interface components {
             /** Format: uuid */
             soul_id: string;
             soul_name: string;
-            record_type: string;
+            record_type: components["schemas"]["LedgerJournalRecordTypeEnum"];
             category: string;
             description: string;
-            weight: number;
+            weight: number | null;
             statute_clause: string;
             /** Format: date-time */
             recorded_at: string;
@@ -15562,9 +15568,9 @@ export interface components {
             category: string;
             fungibility_class: string;
             description: string;
-            original_weight: number;
+            original_weight: number | null;
             /** Format: double */
-            effective_weight: number;
+            effective_weight: number | null;
             /** Format: double */
             years_elapsed: number;
             /** Format: double */
@@ -15576,7 +15582,7 @@ export interface components {
             is_milestone: boolean;
             statute_clause: string;
             occurrence_count: number | null;
-            statute_snapshot: unknown;
+            statute_snapshot: components["schemas"]["StatuteSnapshot"] | null;
             life_stage: string;
             evidence_source: string;
             evidence_note: string;
@@ -15592,11 +15598,11 @@ export interface components {
          */
         LedgerSummary: {
             /** Format: uuid */
-            soul_id: string;
-            soul_name: string;
-            merit_score: number;
-            demerit_score: number;
-            karmic_balance: number;
+            soul_id: string | null;
+            soul_name: string | null;
+            merit_score: number | null;
+            demerit_score: number | null;
+            karmic_balance: number | null;
             record_count: number;
             records: components["schemas"]["LedgerRecordSummary"][];
             reading: components["schemas"]["LedgerReading"];
@@ -16180,9 +16186,9 @@ export interface components {
             /** Format: date */
             readonly held_until: string | null;
             readonly held: boolean;
-            readonly wrongful_death_cause: components["schemas"]["WrongfulDeathCauseEnum"];
-            readonly grievance_level: components["schemas"]["GrievanceLevelEnum"];
-            readonly grievance_status: components["schemas"]["GrievanceStatusEnum"];
+            readonly wrongful_death_cause: components["schemas"]["WrongfulDeathCauseEnum"] | components["schemas"]["BlankEnum"];
+            readonly grievance_level: components["schemas"]["GrievanceLevelEnum"] | components["schemas"]["BlankEnum"];
+            readonly grievance_status: components["schemas"]["GrievanceStatusEnum"] | components["schemas"]["BlankEnum"];
             readonly grievance_plea: string;
             readonly grievance_note: string;
             /** Format: date-time */
@@ -16651,6 +16657,35 @@ export interface components {
          */
         NodeDecisionVerdictEnum: "PASSED" | "FAILED" | "CONFIRMED" | "REJECTED" | "SKIPPED";
         /**
+         * @description One signature on a 会签 node (`countersign.sign`). `signer` is the slot's index in `signers_json`. The
+         *     timeout's auto-reject writes one per unsigned slot with `user_id` null and `timeout: true`; another realm's
+         *     station has `user_id` / `user_name` null and `notes` blank (`_foreign_signature`).
+         */
+        NodeSignature: {
+            signer: number;
+            user_id: number | null;
+            user_name: string | null;
+            verdict: string;
+            passed: boolean;
+            notes?: string;
+            /** Format: date-time */
+            at: string;
+            timeout?: boolean;
+        };
+        /**
+         * @description One 会签 slot as instantiated (`WorkflowService.resolve_signer`): the template's signer plus the actor it
+         *     resolved to; the timeout's ESCALATE turns an unsigned slot into a ROLE one with no actor.
+         */
+        NodeSigner: {
+            /** @default  */
+            label: string;
+            /** @default ROLE */
+            approver_type: string;
+            /** @default  */
+            approver_role: string;
+            approver_actor_id: string | null;
+        };
+        /**
          * @description `offset_within_classes` — 功過有不可折者, netted per class.
          *
          *     `by_class` is keyed by fungibility class name, not a list: the classes are
@@ -16800,7 +16835,7 @@ export interface components {
             readonly approved_days: number | null;
             readonly decision_note: string;
             readonly decided_by: number | null;
-            readonly decided_by_username: string;
+            readonly decided_by_username: string | null;
             /** Format: date-time */
             readonly decided_at: string | null;
             /** Format: date-time */
@@ -17124,7 +17159,7 @@ export interface components {
             level?: number;
             /** @description 同级别排序 */
             sort?: number;
-            readonly tenant: number;
+            readonly tenant: number | null;
         };
         /**
          * @description * `CHINESE` - 中国地府
@@ -18145,8 +18180,8 @@ export interface components {
             court_code?: string;
             /** Format: uuid */
             realm?: string | null;
-            /** @description 可接受的裁决列表，如 ['PASSED', 'FAILED', 'RETRY'] */
-            required_verdicts?: unknown;
+            /** @description 可接受的裁决列表，如 ['PASSED', 'FAILED', 'CONFIRMED'] */
+            required_verdicts?: components["schemas"]["NodeDecisionVerdictEnum"][];
             readonly status?: components["schemas"]["ApprovalNodeStatusEnum"];
             readonly verdict?: string;
             evidence_json?: unknown;
@@ -18167,17 +18202,17 @@ export interface components {
             readonly reject_to?: string | null;
             readonly decision_history?: unknown;
             readonly timeout_hours?: number | null;
-            readonly timeout_action?: components["schemas"]["ApprovalNodeTimeoutActionEnum"];
+            readonly timeout_action?: components["schemas"]["ApprovalNodeTimeoutActionEnum"] | components["schemas"]["BlankEnum"];
             readonly timeout_role?: string;
             /** Format: date-time */
             readonly activated_at?: string | null;
             /** Format: date-time */
             readonly timed_out_at?: string | null;
             readonly kind?: components["schemas"]["ApprovalNodeKindEnum"];
-            readonly signers_json?: unknown;
+            readonly signers_json?: components["schemas"]["NodeSigner"][];
             readonly threshold?: number | null;
-            readonly signatures_json?: unknown;
-            readonly branches_json?: unknown;
+            readonly signatures_json?: components["schemas"]["NodeSignature"][];
+            readonly branches_json?: components["schemas"]["TemplateBranch"][];
             /**
              * Format: uuid
              * @description 通过后跳转到的节点；为空则按 node_order 取下一个 PENDING
@@ -18233,7 +18268,7 @@ export interface components {
             readonly status?: components["schemas"]["ApprovalWorkflowStatusEnum"];
             /** Format: uuid */
             readonly current_node?: string | null;
-            readonly current_node_detail?: components["schemas"]["ApprovalNode"];
+            readonly current_node_detail?: components["schemas"]["ApprovalNode"] | null;
             is_appeal?: boolean;
             /** Format: uuid */
             original_workflow?: string | null;
@@ -18633,7 +18668,7 @@ export interface components {
             readonly untimely?: boolean;
             /** Format: date */
             readonly held_until?: string | null;
-            readonly duat_stage?: components["schemas"]["DuatStageEnum"];
+            readonly duat_stage?: components["schemas"]["DuatStageEnum"] | components["schemas"]["BlankEnum"];
             readonly ferry_barred?: string;
             readonly wangsi_held?: boolean;
             readonly conclude_refusal?: string;
@@ -18670,7 +18705,7 @@ export interface components {
             /** Format: uuid */
             readonly city_god?: string | null;
             readonly city_god_name?: string | null;
-            readonly city_god_status?: components["schemas"]["CityGodStatusEnum"];
+            readonly city_god_status?: components["schemas"]["CityGodStatusEnum"] | components["schemas"]["BlankEnum"];
             readonly city_god_note?: string;
             /** Format: date-time */
             readonly sent_on_at?: string | null;
@@ -18710,7 +18745,7 @@ export interface components {
             offence?: components["schemas"]["ChineseOffenceEnum"] | components["schemas"]["BlankEnum"];
             wrongful_death_cause?: components["schemas"]["WrongfulDeathCauseEnum"] | components["schemas"]["BlankEnum"];
             grievance_level?: components["schemas"]["GrievanceLevelEnum"] | components["schemas"]["BlankEnum"];
-            readonly grievance_status?: components["schemas"]["GrievanceStatusEnum"];
+            readonly grievance_status?: components["schemas"]["GrievanceStatusEnum"] | components["schemas"]["BlankEnum"];
             readonly grievance_plea?: string;
             readonly grievance_note?: string;
             /** Format: date-time */
@@ -18720,8 +18755,8 @@ export interface components {
             readonly owner_org_name_en?: string;
             readonly fail_reasons?: unknown;
             readonly fail_reason_note?: string;
-            readonly greek_account?: components["schemas"]["GreekAccountEnum"];
-            readonly greek_curability?: components["schemas"]["GreekCurabilityEnum"];
+            readonly greek_account?: components["schemas"]["GreekAccountEnum"] | components["schemas"]["BlankEnum"];
+            readonly greek_curability?: components["schemas"]["GreekCurabilityEnum"] | components["schemas"]["BlankEnum"];
             readonly concluded_tz?: string;
             /** Format: date-time */
             readonly concluded_at_local?: string | null;
@@ -18822,7 +18857,7 @@ export interface components {
             level?: number;
             /** @description 同级别排序 */
             sort?: number;
-            readonly tenant?: number;
+            readonly tenant?: number | null;
         };
         PatchedPost: {
             /** Format: uuid */
@@ -18918,7 +18953,7 @@ export interface components {
             readonly soul_code?: string | null;
             readonly current_state?: components["schemas"]["CurrentStateEnum"];
             readonly tenant_code?: string;
-            readonly tenant?: number;
+            readonly tenant?: number | null;
             civilization?: string;
             readonly home_tenant?: components["schemas"]["SoulHomeTenant"];
             readonly home_civilization?: string;
@@ -19050,8 +19085,7 @@ export interface components {
             readonly cycle?: number;
             /** Format: uuid */
             statute?: string | null;
-            /** @description The cited article as it read when cited: statute_id, code, revision, effective_from, title/text per locale, source, hash, at. Taken by save(); never updated when the article changes. */
-            readonly statute_snapshot?: unknown;
+            readonly statute_snapshot?: components["schemas"]["StatuteSnapshot"] | null;
             /**
              * @description Which stage of the life the deed falls in; blank = unrecorded.
              *
@@ -20880,7 +20914,7 @@ export interface components {
             readonly created_at: string;
             /** Format: date-time */
             readonly last_reported_at: string;
-            readonly resolution: components["schemas"]["SocialReportResolutionEnum"];
+            readonly resolution: components["schemas"]["SocialReportResolutionEnum"] | components["schemas"]["BlankEnum"];
             readonly resolution_note: string;
             /** Format: date-time */
             readonly resolved_at: string | null;
@@ -21618,7 +21652,7 @@ export interface components {
             readonly soul_code: string | null;
             readonly current_state: components["schemas"]["CurrentStateEnum"];
             readonly tenant_code: string;
-            readonly tenant: number;
+            readonly tenant: number | null;
             civilization?: string;
             readonly home_tenant: components["schemas"]["SoulHomeTenant"];
             readonly home_civilization: string;
@@ -21663,9 +21697,9 @@ export interface components {
             ferry_passage?: components["schemas"]["FerryPassageEnum"] | components["schemas"]["BlankEnum"];
             readonly ferry_century_passed: boolean;
             description?: string;
-            readonly merit_score: number | null;
-            readonly demerit_score: number | null;
-            readonly karmic_balance: number;
+            readonly merit_score?: number | null;
+            readonly demerit_score?: number | null;
+            readonly karmic_balance?: number;
             /** Format: date-time */
             readonly create_time: string;
             /** Format: date-time */
@@ -21673,8 +21707,8 @@ export interface components {
             readonly records: components["schemas"]["SoulRecord"][];
             readonly date_problems: components["schemas"]["SoulDateProblem"][];
             readonly life_index: number;
-            readonly inherited_merit: number;
-            readonly inherited_demerit: number;
+            readonly inherited_merit?: number;
+            readonly inherited_demerit?: number;
             readonly is_eval_identity: boolean;
             /** Format: date-time */
             readonly soup_taken_at: string | null;
@@ -22332,8 +22366,7 @@ export interface components {
             readonly cycle: number;
             /** Format: uuid */
             statute?: string | null;
-            /** @description The cited article as it read when cited: statute_id, code, revision, effective_from, title/text per locale, source, hash, at. Taken by save(); never updated when the article changes. */
-            readonly statute_snapshot: unknown;
+            readonly statute_snapshot: components["schemas"]["StatuteSnapshot"] | null;
             /**
              * @description Which stage of the life the deed falls in; blank = unrecorded.
              *
@@ -22625,6 +22658,27 @@ export interface components {
             /** Format: date */
             readonly effective_from: string;
         };
+        /**
+         * @description `SoulRecord.statute_snapshot` (`apps/judgment/snapshot.py::record_snapshot`): the statute as it read the day
+         *     it was cited. `title` / `text` are keyed by locale.
+         */
+        StatuteSnapshot: {
+            statute_id: string;
+            code: string;
+            revision: number;
+            /** Format: date */
+            effective_from: string;
+            title: {
+                [key: string]: string;
+            };
+            text: {
+                [key: string]: string;
+            };
+            source: string;
+            hash: string;
+            /** Format: date-time */
+            at: string;
+        };
         StatuteSuggestion: {
             /**
              * Format: uuid
@@ -22809,7 +22863,7 @@ export interface components {
              */
             kind: "THRESHOLD";
             civilization: string;
-            heart_weight: number;
+            heart_weight: number | null;
             counterweight: number;
             heavier_than_feather: boolean;
         };
@@ -23862,7 +23916,7 @@ export interface components {
             civilization: string;
             name: string;
             name_en?: string;
-            state: string;
+            state: components["schemas"]["WorkflowSegmentStateEnum"];
             go: number;
             total: number;
             default_node_count: number;
@@ -23881,6 +23935,15 @@ export interface components {
             can_use_default: boolean;
             can_remind: boolean;
         };
+        /**
+         * @description * `AWAITING_PICK` - AWAITING_PICK
+         *     * `PICKED` - PICKED
+         *     * `RUNNING` - RUNNING
+         *     * `DONE` - DONE
+         *     * `SKIPPED` - SKIPPED
+         * @enum {string}
+         */
+        WorkflowSegmentStateEnum: "AWAITING_PICK" | "PICKED" | "RUNNING" | "DONE" | "SKIPPED";
         /**
          * @description Body of `POST /workflows/start/` (W-11: 官员为任一灵魂手动发起审批).
          *

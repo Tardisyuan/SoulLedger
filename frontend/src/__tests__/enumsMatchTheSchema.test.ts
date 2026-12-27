@@ -54,6 +54,7 @@ const PAIRS: { decl: string; file: string; component: string }[] = [
   { decl: "WorkflowNodeKind", file: "workflow.ts", component: "ApprovalNodeKindEnum" },
   { decl: "WorkflowTimeoutAction", file: "workflow.ts", component: "ApprovalNodeTimeoutActionEnum" },
   { decl: "WorkflowSkipKind", file: "workflow.ts", component: "SkipKindEnum" },
+  { decl: "WorkflowSegmentState", file: "workflow.ts", component: "WorkflowSegmentStateEnum" },
   { decl: "RealmType", file: "ledger.ts", component: "RealmTypeEnum" },
 ];
 

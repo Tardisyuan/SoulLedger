@@ -71,12 +71,10 @@ export type CooldownShorteningStatus = "PENDING" | "APPROVED" | "REJECTED";
  * finally-rejected application; `approved_days` is how many days remain FROM the decision, so the hall setting is
  * never touched (`backend/apps/soul_accounts/rebirth.py` 「缩短冷却申请」). `remaining_days`: rounded up, an approval
  * must be LESS; `cooldown_end` survives the cooldown (`cooldown_until` is then null); `cooldown_original_until` is
- * the hall's own end date. `decided_by_username` is null while undecided: its `default=None` serializer field is
- * not `allow_null`, so the schema says string.
+ * the hall's own end date. `decided_by_username` is null while undecided.
  */
-export type OfficerCooldownShortening = Omit<Schemas["OfficerCooldownShortening"], "status" | "decided_by_username"> & {
+export type OfficerCooldownShortening = Omit<Schemas["OfficerCooldownShortening"], "status"> & {
   readonly status: CooldownShorteningStatus;
-  readonly decided_by_username: string | null;
 };
 
 /** CooldownShorteningCountsSerializer: requests per status in this hall, unfiltered. */

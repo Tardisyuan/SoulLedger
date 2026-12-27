@@ -456,6 +456,10 @@ def started(segment, workflow):
     return segment.nodes.exclude(status=NodeStatus.PENDING).exclude(skip_kind__isnull=False).exists()
 
 
+#: `phase` 的五个值,也是 `WorkflowSegmentSerializer.state` 的选项(钉成 `WorkflowSegmentStateEnum`)。
+PHASES = (SegmentState.AWAITING_PICK.value, SegmentState.PICKED.value, "RUNNING", "DONE", SegmentState.SKIPPED.value)
+
+
 def phase(segment, workflow):
     """给人看的状态:AWAITING_PICK / PICKED(还没开始)/ RUNNING / DONE / SKIPPED。"""
     if segment.state in (SegmentState.SKIPPED, SegmentState.AWAITING_PICK):

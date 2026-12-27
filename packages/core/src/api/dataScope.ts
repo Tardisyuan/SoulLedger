@@ -34,9 +34,8 @@ export type RoleDataScopeConfig = Omit<Schemas["RoleDataScopeConfigResponse"], "
 /** PUT 的 body。不给 `default`(或 null)= 默认没配,不存默认行;显式「全部」要发 `{scope: "ALL"}`。 */
 export type RoleDataScopeBody = Schemas["RoleDataScopeConfig"];
 
-/** GET /perm/data-scope/resources/:可单独设置范围的业务。`label` 是服务器给的中文名。`key` is one of
- *  `resource_keys()`, the same choices as an override's `resource`; the serializer declares it a CharField. */
-export type DataScopeResource = Omit<Schemas["DataScopeResource"], "key"> & { key: Schemas["ResourceEnum"] };
+/** GET /perm/data-scope/resources/:可单独设置范围的业务。`label` 是服务器给的中文名。`key` 与覆盖的 `resource` 同一组。 */
+export type DataScopeResource = Schemas["DataScopeResource"];
 
 export const dataScopeApi = {
   getDataScopeResources: () => api.get<DataScopeResource[]>("/perm/data-scope/resources/"),
