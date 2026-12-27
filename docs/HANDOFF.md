@@ -1,6 +1,6 @@
-# 交接:项目现状与下一步(2026-12-16)
+# 交接:项目现状与下一步(2026-12-27)
 
-写给接手的人和 AI agent。项目在 2026-11-30 暂告一段落,12-15 ~ 12-16 补了三个修复后再次暂停：所有改动已推送,没有进行中的工作。
+写给接手的人和 AI agent。项目在 2026-11-30 暂告一段落;12-15 ~ 12-16 补了三个修复,12-26 ~ 12-27 按一轮审查做了一次结构整理。所有改动已推送,没有进行中的工作。
 怎么跑、怎么测、怎么提交以 [`CLAUDE.md`](../CLAUDE.md) 为准(AGENTS.md 是它的展开);本文只讲「现在在哪、接下来做什么」。
 
 维护者本机还有一份更细的私有交接(真实主机、测试账号、逐日工作日志),在仓库外的 `local-gates/HANDOFF-2026-10-30.md`
@@ -9,14 +9,29 @@
 
 ## 1. 现状
 
-- `main` 与 `demo` 同一提交。每日 CI(`ci.yml`)2026-12-13 红在依赖审计(测试全过),已修;12-15 起每天都成功(含三个 E2E 引擎与演示 E2E)。推送前先 `git fetch`,合进 CI 自动提交的 `chore(stats)`。
+- `main` 与 `demo` 同一提交。每日 CI(`ci.yml`)2026-12-18 红在 npm 依赖审计,之后几天因「24 小时无新提交则跳过」显示绿而实际仍红;12-27 已修掉漏洞,并把审计拆成独立 job、上一轮不绿就不跳过。12-27 手动触发的那轮是新 CI 写法(后端 4 分片、合并覆盖率、E2E 共用一次构建)的第一次运行,接手先看它的结果。推送前先 `git fetch`,合进 CI 自动提交的 `chore(stats)`。
 - 只用 `main`。另有 `archive/docs` 分支存放 2026-11-21 移出主线的过期文档与旧设计交接图,README / AGENTS.md / CHANGELOG 引用它,不要删。
 - 共享测试库已按文明分库(控制库 + 中国 / 欧洲 / 埃及 / 希腊四库),迁移到最新。测试环境,没有生产。
 - 演示站(Vercel,纯前端,`demo` 分支)的数据在 2026-11-27 重录;录制脚本会先按 `backend/requirements.lock` 补齐自己的 venv,巡检跳过判决书 PDF。
-- 2026-12-13:按维护者要求删掉了 `gates-host.lan` 上本项目的 docker 镜像与容器(门禁 / E2E / Metro / 手机测试后端 / 测试 PostgreSQL)。要在那台机器上恢复远端门禁,先重建镜像:`sl-gates-all:1`(Node 20.19.5 + Python 3.11 + git + redis)与 `sl-gates-e2e:1`(前者 + Playwright 1.63 的 chromium / firefox);第三台门禁机(Windows WSL)上的同名镜像还在,可从那里导出导入。在那之前门禁只能用 `GATES_REMOTE_WIN_FORCE=1` 走 Windows 门禁机,推送钩子会因为找不到镜像而拒绝,已证明过的改动用 `SKIP_PREPUSH=1` 推;演示站的 E2E 暂时跑不了。
+- `gates-host.lan` 上的门禁镜像 12-27 已按 `image-all` / `image-e2e` 的 Dockerfile 重建,测试 PostgreSQL 换了新密码重建;推送钩子、真 PG、E2E 都恢复在那台机器上跑。
 - Design 交接:最新是第六十七批,已回复并落地,没有待回的批次。提示词与回复在 `docs/design-handoff/`。
 
-## 2. 最近两轮做了什么
+## 2. 最近几轮做了什么
+
+2026-12-26 ~ 12-27(五路只读审查后的整理,共 52 个提交):
+- CI 与依赖:npm 的 critical / high 清零(vite、axios 升级;parse5 用 root `overrides` 强制 8.x);审计拆成独立 job;
+  上一轮定时运行不绿就不跳过;后端测试按文件哈希拆 4 片再合并覆盖率(`.github/ci_shard.py`);三个 E2E 共用一次构建;
+  加了只开安全更新的 `.github/dependabot.yml`(仓库设置里的 Dependabot 安全更新还没打开)。
+- 后端:几处直接读 `request.data` 的入口改走 serializer(坏 UUID 以前答 500,现在 400);审批决定收进
+  `apps/workflow/services.py` 的 `decide`,身份 / 当前站 / 加签检查进了行锁;补了 authentication / core / death_sync 的
+  `__init__.py`;新增三道只减不增的守卫(core 不新增对业务 app 的 import、核心域不新增对通知 / 推送等边缘域的 import、
+  每个文件的函数内 import 数);约定文档 `docs/CONVENTIONS-backend.md` 对齐代码。
+- 前端:15 个 API 模块的类型改成生成 schema 的别名(查出若干「读了后端不发的字段」);设计令牌把间距、圆角、控件高、
+  透明度、字号阶也并进 `packages/core/tokens`(只搬值,没改值);两个 App 加了 eslint 设计守卫(字号 / 十六进制色 / 间距,
+  现存违例记进只减不增的基线);动效补齐缺失的 easing 并加守卫、减少动态时问一问抽屉与栈转场改为淡入。
+- 门禁:`run-gates.sh` 从 1590 行减到 1174 行,内嵌 Python 移到 `scripts/gates_services.py`,事故经过移到
+  `docs/engineering-notes/README.md` 第 13 节;门禁测试里只查源码文字的断言删掉或改成跑脚本的行为测试。
+
 
 2026-12-15 ~ 12-16:
 - 依赖安全升级:Django 5.2.17 → 5.2.20(9 个 CVE);npm 修掉 critical(cross-spawn)与 high(ws),顺带 next 16.5.1 等。
@@ -38,7 +53,10 @@
 
 ## 3. 下一步(都在等外部条件或人)
 
-- 要不要在 `gates-host.lan` 上重建门禁镜像(见第 1 节)。
+- 看 12-27 手动触发的那轮 CI(新的分片、覆盖率合并、共用构建第一次真跑)。
+- 上模拟器验:灵魂端减少动态时栈转场改淡入是否引起页面重挂载;问一问抽屉 80ms 淡入;官员端滑卡的新缓动。
+- `tests/test_migrate_under_full_cut_over.py` 在 `gates-host.lan` 上超过 faulthandler 的 600 秒被杀(本机约 190 秒,改动前后一样),要改测试或超时设置。
+- 两端不一致、等 Design 定的:眉题字距(网页 0.1em / App 0.08em)、App 禁用按钮字色与次按钮边框、App 焦点环颜色、按钮字重、标签内距、通用行退出 240 还是 160。
 
 - 问数(ask-data)真模型:测试后端没配模型 key,配好后用 `manage.py ask_data` 试。
 - 推送通知相关(锁屏隐藏、通知渠道、点推送进 App):要等配了 EAS 的正式构建包。
