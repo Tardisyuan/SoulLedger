@@ -1,0 +1,23 @@
+{
+  "soul_accounts.rebirth_status.EXCEPTION": "Em Iri Tehi",
+  "soul_accounts.rebirth_status.RECONSIDERING": "Em Wehem Wedja",
+  "soul_accounts.rebirth_status.TERMINATED": "Fekh-N",
+  "soul_app.status.EXCEPTION": "Wedja Smen-N",
+  "soul_app.status.RECONSIDERING": "Em Wehem Wedja",
+  "soul_app.status.TERMINATED": "Khetem-N Em Wesekhet",
+  "soul_app.applications.state_note.EXCEPTION": "Wedja Gem Iri Tehi; Dbh Wehem Mesut-Ek Smen-N Em Sekhet Pen. Nen Iri Djes-Ek. Er Khet: Wedja Wehem; Sedjem Ba Hab-N.",
+  "soul_app.applications.state_note.RECONSIDERING": "Sab Djed Khet Er Sekhet Wa; Sekhet Pen Em Wehem Wedja. Nen Sepret-Ek Pen. Nen Iri Djes-Ek.",
+  "soul_app.applications.state_note.TERMINATED": "Wesekhet Fekh Dbh Wehem Mesut-Ek: Nen Wedja Mawy, Nen Sepret. Dbh Wehem Mesut Wenen.",
+  "soul_app.applications.state_note.TERMINATED_COOLDOWN": "Wesekhet Fekh Dbh Wehem Mesut-Ek: Nen Wedja Mawy, Nen Sepret. Tera Qebeh Er {{date}}; Er Khet: Dbh Wenen.",
+  "errors.permissions_load.title": "Nen Ini Was",
+  "errors.permissions_load.body": "Nen Khesef Pen: Was Nen Ini Em Per Hemsu. Wehem Ini; Ky: Wehem Er Khet.",
+  "soul_inbox.draft_load_failed": "Nen Ini Sesh Tepy. Nen Sesh Djer: Nen Fekh Sesh Tepy.",
+  "soul_app.data_export.failed_network": "Nen Demedj Per Hemsu; Nen Redi-N. Djes-Ek Rekh-N; Nen Henen Sekhem.",
+  "soul_app.data_export.failed_server": "Per Hemsu Iri Tehi; Nen Redi-N. Djes-Ek Rekh-N; Nen Henen Sekhem.",
+  "soul_app.push.register_failed": "Medjat Pen Wen Sedjem Ba; Nen Sesh-N Djer: Nen Shesep Sedjem Djer.",
+  "soul_app.settings.push_unregistered": "Nen Sesh-N · Nen Shesep Sedjem Ba",
+  "soul_app.stale.line": "Maa Er {{time}} · Nen Wehem Maa",
+  "judgment.claim.held_from": "Em Smen · Shesep Er {{date}}",
+  "judgment.claim.groups.held": "Em Smen · {{n}}",
+  "judgment.claim.held_reason.wangsi": "Em Nut Mut Nen Maat"
+}

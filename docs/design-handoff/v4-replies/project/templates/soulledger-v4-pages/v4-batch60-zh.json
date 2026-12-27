@@ -1,0 +1,11 @@
+{
+  "workflow.detail.deadline_line": "{{time}} 截止 · 还有 {{left}} · 到时转交上级",
+  "workflow.detail.deadline_overdue": "已过截止 {{late}} · 已转交上级",
+  "workflow.detail.deadline_line_auto_reject": "{{time}} 截止 · 还有 {{left}} · 到时自动驳回",
+  "workflow.detail.deadline_overdue_auto_reject": "已过截止 {{late}} · 已自动驳回",
+  "workflow.detail.deadline_line_notify": "{{time}} 截止 · 还有 {{left}} · 到时发提醒",
+  "workflow.detail.deadline_overdue_notify": "已过截止 {{late}} · 已发提醒，仍待处理",
+  "common.duration.minutes": "{{n}} 分钟",
+  "common.duration.hours": "{{n}} 小时",
+  "common.duration.days": "{{n}} 天"
+}

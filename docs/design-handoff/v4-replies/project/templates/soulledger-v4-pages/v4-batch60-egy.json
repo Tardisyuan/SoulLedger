@@ -1,0 +1,11 @@
+{
+  "workflow.detail.deadline_line": "Hru {{time}} · {{left}} Wenen · Er Khet: Hab Er It",
+  "workflow.detail.deadline_overdue": "Khet Hru {{late}} · Hab-N Er It",
+  "workflow.detail.deadline_line_auto_reject": "Hru {{time}} · {{left}} Wenen · Er Khet: Khesef Djes-Ef",
+  "workflow.detail.deadline_overdue_auto_reject": "Khet Hru {{late}} · Khesef-N Djes-Ef",
+  "workflow.detail.deadline_line_notify": "Hru {{time}} · {{left}} Wenen · Er Khet: Sedjem Sab",
+  "workflow.detail.deadline_overdue_notify": "Khet Hru {{late}} · Sedjem Sab-N · Nen Iri Djer",
+  "common.duration.minutes": "At {{n}}",
+  "common.duration.hours": "Unut {{n}}",
+  "common.duration.days": "Hru {{n}}"
+}

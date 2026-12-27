@@ -1,0 +1,11 @@
+{
+  "workflow.detail.deadline_line": "Due {{time}} · {{left}} left · then escalated",
+  "workflow.detail.deadline_overdue": "{{late}} past due · escalated",
+  "workflow.detail.deadline_line_auto_reject": "Due {{time}} · {{left}} left · then refused automatically",
+  "workflow.detail.deadline_overdue_auto_reject": "{{late}} past due · refused automatically",
+  "workflow.detail.deadline_line_notify": "Due {{time}} · {{left}} left · then a reminder is sent",
+  "workflow.detail.deadline_overdue_notify": "{{late}} past due · reminder sent, still waiting",
+  "common.duration.minutes": "{{n}} min",
+  "common.duration.hours": "{{n}} h",
+  "common.duration.days": "{{n}} d"
+}

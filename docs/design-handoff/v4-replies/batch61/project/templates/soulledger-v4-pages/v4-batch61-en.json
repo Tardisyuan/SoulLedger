@@ -1,0 +1,23 @@
+{
+  "soul_accounts.rebirth_status.EXCEPTION": "Exception being handled",
+  "soul_accounts.rebirth_status.RECONSIDERING": "Being reconsidered",
+  "soul_accounts.rebirth_status.TERMINATED": "Terminated",
+  "soul_app.status.EXCEPTION": "Review paused",
+  "soul_app.status.RECONSIDERING": "Being looked at again",
+  "soul_app.status.TERMINATED": "Ended by the hall",
+  "soul_app.applications.state_note.EXCEPTION": "Review ran into a problem that needs a person to sort out, so your application is paused at this step. You don't need to do anything; review picks up again once it's fixed, and you'll be told.",
+  "soul_app.applications.state_note.RECONSIDERING": "Someone in the review objected to one step, and that step is being decided again. This is not an appeal of yours; you don't need to do anything.",
+  "soul_app.applications.state_note.TERMINATED": "The hall has ended this application: it won't be reviewed further and can't be appealed. You can apply again.",
+  "soul_app.applications.state_note.TERMINATED_COOLDOWN": "The hall has ended this application: it won't be reviewed further and can't be appealed. The cooling-off period runs until {{date}}; you can apply again after that.",
+  "errors.permissions_load.title": "Couldn't load permissions",
+  "errors.permissions_load.body": "This is not a refusal: the permissions just didn't arrive from the server this time. Reload; if it still fails, come back a little later.",
+  "soul_inbox.draft_load_failed": "Couldn't fetch the saved draft. Editing is off until it loads, so it isn't overwritten.",
+  "soul_app.data_export.failed_network": "Couldn't reach the server, so nothing was exported. Your face was recognised; no password needed.",
+  "soul_app.data_export.failed_server": "Something went wrong on the server, so nothing was exported. Your face was recognised; no password needed.",
+  "soul_app.push.register_failed": "Your phone allows notifications, but registering it didn't go through, so nothing will arrive yet.",
+  "soul_app.settings.push_unregistered": "Not registered · notifications won't arrive",
+  "soul_app.stale.line": "Showing what was here at {{time}} · couldn't refresh",
+  "judgment.claim.held_from": "Not claimable yet · from {{date}}",
+  "judgment.claim.groups.held": "Held · {{n}}",
+  "judgment.claim.held_reason.wangsi": "Waiting in the City of the Wrongfully Dead"
+}
