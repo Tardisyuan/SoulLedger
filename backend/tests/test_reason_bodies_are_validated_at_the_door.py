@@ -25,11 +25,13 @@ LONG = "理" * 501
 PROBLEM = "application/problem+json"
 
 
-def _assert_problem(resp, field=None):
+def _assert_problem(resp, field=None, sent=None):
+    """A top-level array never reaches the view: the JSON parser refuses it (apps/core/parsers.py)."""
     assert resp.status_code == 400, (resp.status_code, getattr(resp, "data", resp.content[:300]))
     assert resp["Content-Type"].startswith(PROBLEM)
     body = resp.json()
-    assert body["status"] == 400 and body["code"] == "invalid"
+    expected = "json_body_not_an_object" if isinstance(sent, list) else "invalid"
+    assert body["status"] == 400 and body["code"] == expected, body
     if field:
         assert [e.get("field") for e in body["errors"]] == [field], body
 
@@ -68,7 +70,7 @@ def workflow(soul, cn_tenant):
 @pytest.mark.parametrize("body,field", [([1], None), ({"reason": {"x": 1}}, "reason"), ({"reason": ["a"]}, "reason"),
                                         ({"reason": "理" * 1001}, "reason")])
 def test_workflow_reason_bodies_are_400_not_500(client, workflow, verb, body, field):
-    _assert_problem(client.post(f"/api/v1/workflows/{workflow.pk}/{verb}/", body, format="json"), field)
+    _assert_problem(client.post(f"/api/v1/workflows/{workflow.pk}/{verb}/", body, format="json"), field, body)
 
 
 @pytest.mark.parametrize("verb", ["advance", "escalate", "terminate"])
@@ -106,7 +108,7 @@ def test_archive_and_delete_reasons_are_validated(client, targets, index, body, 
     if "/menus/" in url:  # menus are the global administrator's
         root = User.objects.create_user(username="reason_root", password="x", role="SYSTEM_ADMIN", tenant=None)
         client = sign_in(APIClient(raise_request_exception=False), root)
-    _assert_problem(getattr(client, method)(url, body, format="json"), field)
+    _assert_problem(getattr(client, method)(url, body, format="json"), field, body)
 
 
 def test_a_valid_archive_reason_is_kept(client, soul, judgment):
@@ -121,7 +123,7 @@ def test_a_valid_archive_reason_is_kept(client, soul, judgment):
 @pytest.mark.parametrize("body,field", [([1], None), ({"reason": {"x": 1}}, "reason"),
                                         ({"reason": "理" * 1001}, "reason")])
 def test_correct_settlement_reason_is_validated(client, soul, body, field):
-    _assert_problem(client.post(f"/api/v1/souls/{soul.pk}/correct_settlement/", body, format="json"), field)
+    _assert_problem(client.post(f"/api/v1/souls/{soul.pk}/correct_settlement/", body, format="json"), field, body)
 
 
 def test_correct_settlement_still_needs_a_reason(client, soul):
@@ -132,12 +134,12 @@ def test_correct_settlement_still_needs_a_reason(client, soul):
 @pytest.mark.parametrize("body,field", [([1], None), ({"location": {"x": 1}}, "location"), ({"location": 5}, "location"),
                                         ({"location": "地" * 256}, "location")])
 def test_die_body_is_validated(client, soul, body, field):
-    _assert_problem(client.post(f"/api/v1/souls/{soul.pk}/die/", body, format="json"), field)
+    _assert_problem(client.post(f"/api/v1/souls/{soul.pk}/die/", body, format="json"), field, body)
 
 
 @pytest.mark.parametrize("verb", ["transition", "add_record"])
 def test_transition_and_add_record_refuse_an_array_body(client, soul, verb):
-    _assert_problem(client.post(f"/api/v1/souls/{soul.pk}/{verb}/", [1], format="json"))
+    _assert_problem(client.post(f"/api/v1/souls/{soul.pk}/{verb}/", [1], format="json"), sent=[1])
 
 
 # ---- the schema says what these endpoints take and return -------------------------------------------------

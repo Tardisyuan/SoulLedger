@@ -58,7 +58,7 @@ def test_an_object_body_still_reaches_the_view(admin):
     assert (response.status_code, response.json()["code"]) == (400, "reason_required")
     response = client.post(urls["souls"], {"location": 5}, format="json")
     assert response.status_code == 400, response.content[:300]
-    assert "location must be text" in response.json()["detail"]
+    assert [e.get("field") for e in response.json().get("errors", [])] == ["location"], response.json()
     response = client.post(urls["authentication"], {"refresh": "not-a-token"}, format="json")
     assert response.status_code != 500 and response.json()["code"] != CODE, response.content[:300]
 
