@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { test, expect, deskOf, dossierOf, mockApi, OPENED_JUDGMENT, TEST_USER, zh } from "./fixtures";
+import { test, expect, deskOf, dossierOf, mockApi, OPENED_JUDGMENT, SOUL_DETAIL, SOUL_LEDGER, TEST_USER, zh } from "./fixtures";
 
 /**
  * 案卷台(Design 第三十批 第 2 步):判官登录就到 `/desk`;J 挪到下一件,↵ 打开卷宗(`/judgment/<id>`)。
@@ -73,5 +73,64 @@ test.describe("案卷台", () => {
     await expect(page).toHaveURL(/\/desk$/);
     await expect(desk).not.toHaveAttribute("data-open", "");
     await expect(desk.getByTestId(`desk-row-${UNCLAIMED.id}`)).toBeVisible();
+  });
+});
+
+/**
+ * 分诊(`/judgment/queue`)2026-12-28 并进案卷台:旧网址跳过来,`?at=` 换成 `?case=`;一件一件判、放进待定、看界域与账簿都在这里。
+ */
+test.describe("案卷台接过分诊", () => {
+  const JUDGED = { ...MINE, kind: "RETRIAL", claimed_by: JUDGE.id };
+  const judgable = (row: typeof MINE) => ({ ...dossierOf(row), actions: { claim: false, release: true, conclude: true, refusals: {} } });
+
+  test("the old address lands on the same case here", async ({ page }) => {
+    await signInAsJudge(page);
+    await page.goto(`/judgment/queue?at=${UNCLAIMED.id}`);
+    await expect(page).toHaveURL(new RegExp(`/desk\\?case=${UNCLAIMED.id}$`));
+    await expect(page.getByRole("heading", { level: 1, name: "哪吒" })).toBeVisible();
+    await page.goto("/judgment/queue");
+    await expect(page).toHaveURL(/\/desk$/);
+  });
+
+  test("1 selects, Ctrl+Enter seals, the next case is up at once and the verdict goes out after 5 s", async ({ page, isMobile }) => {
+    test.skip(isMobile, "393 judges on the dossier page");
+    const api = await signInAsJudge(page);
+    api.on("GET", "/dossiers/:id/", (call) => ({ body: call.path.includes(UNCLAIMED.id) ? dossierOf(UNCLAIMED) : judgable(JUDGED) }));
+    api.on("GET", "/dossiers/desk/", deskOf({ mine: [JUDGED], unclaimed: [UNCLAIMED] }));
+    api.on("POST", "/judgment/:id/conclude/", (call) => ({ body: { ...JUDGED, verdict: call.body?.verdict, is_final: true } }));
+    await page.goto("/desk");
+    await expect(page.getByTestId("desk-rail")).toHaveAttribute("data-state", "judge");
+    await expect(page.getByTestId("desk-progress")).toHaveText("第 1 / 2 件");
+    await page.keyboard.press("1");
+    await page.keyboard.press("Control+Enter");
+    await expect(page.getByRole("heading", { level: 1, name: "哪吒" })).toBeVisible();
+    await expect(page.getByTestId("desk-undo")).toBeVisible();
+    expect(api.countOf("POST", "/judgment/:id/conclude/")).toBe(0);
+    await expect.poll(() => api.countOf("POST", "/judgment/:id/conclude/"), { timeout: 10_000 }).toBe(1);
+    // No `create_workflow` at all (batch 43): the server decides, and an explicit false would be refused.
+    expect(api.lastCall("POST", "/judgment/:id/conclude/")?.body).toEqual({ verdict: "PASSED", notes: "" });
+  });
+
+  test("S asks for a reason and holds the case; the realms, past lives and ledger open on demand", async ({ page, isMobile }) => {
+    test.skip(isMobile, "the keys are the desktop desk's");
+    const api = await signInAsJudge(page);
+    api.on("GET", "/judgment/next/", {
+      total: 2, remaining: 2, skipped: 0, position: 1, judgment: MINE, soul: SOUL_DETAIL, ledger: SOUL_LEDGER, prior_cycles: [],
+      realm_options: [{ id: "realm-1", realm_code: "DY_01_HEAVEN", civilization: "CHINESE", display_name: "天道", name_local: "天道", realm_type: "HEAVEN", tier: 1, is_eternal: false }],
+    });
+    api.on("POST", "/judgment/:id/defer/", { ...MINE });
+    const evidence = page.getByTestId("desk-evidence");
+    await expect(evidence).toBeVisible();
+    expect(api.countOf("GET", "/judgment/next/")).toBe(0);
+    await evidence.locator("summary").click();
+    await expect(evidence.getByRole("heading", { name: "可去往的界域" })).toBeVisible();
+    await expect(evidence.getByText("天道")).toBeVisible();
+
+    await page.keyboard.press("s");
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("textbox").fill("等城隍补录");
+    await dialog.getByRole("button", { name: "放进待定" }).click();
+    await expect.poll(() => api.countOf("POST", "/judgment/:id/defer/")).toBe(1);
+    expect(api.lastCall("POST", "/judgment/:id/defer/")?.body).toEqual({ reason: "等城隍补录" });
   });
 });

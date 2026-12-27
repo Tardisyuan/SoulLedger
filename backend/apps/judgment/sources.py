@@ -8,8 +8,8 @@
   原属看暂居地的只读行),或这件案子挂着一场还没了结的跨殿联审(PROPOSED / ACTIVE)。
 * ``queue`` —— 其余的,普通审判队列。
 
-「分诊」不是来源:它是同一个未结队列一件一件过的模式(`/judgment/queue`,`GET /judgment/next/`,
-默认不含暂缓),件数 = `mine + unclaimed + others`。
+一件一件过同一个未结队列在案卷台(`/desk`;分诊页 2026-12-28 并了进去),游标是 `GET /judgment/next/`
+(默认不含暂缓),件数 = `mine + unclaimed + others`。
 
 **别处的数**(`elsewhere`,不是十殿队列里的行,不随队列的筛选走;调用者不持对应读码时是 null):
 

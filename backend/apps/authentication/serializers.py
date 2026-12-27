@@ -1235,7 +1235,7 @@ class UserPreferencesSerializer(_StrictSerializer):
 
     DEFAULT_VIEWS = ("operator", "admin")
 
-    #: 操作员 → /judgment/queue, 管理员 → /dashboard (`frontend/src/lib/defaultView.ts`).
+    #: 操作员 → /desk, 管理员 → /dashboard (`frontend/src/lib/defaultView.ts`).
     #: Null until the operator picks one.
     default_view = serializers.ChoiceField(choices=DEFAULT_VIEWS, allow_null=True, required=False)
     #: /welcome 的首次设置做完或跳过了没有(`WelcomeSetup.tsx`)。Unset reads as false;

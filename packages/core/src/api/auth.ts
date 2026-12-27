@@ -187,7 +187,7 @@ export interface PublicCivilization {
   civilization: string;
 }
 
-/** 操作员 → /judgment/queue, 管理员 → /dashboard. */
+/** 操作员 → /desk, 管理员 → /dashboard. */
 export type DefaultView = "operator" | "admin";
 
 /** `GET/PATCH /auth/profile/preferences/` — always the caller's own. */

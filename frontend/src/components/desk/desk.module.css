@@ -134,16 +134,14 @@
   color: inherit;
   opacity: 0.72;
 }
-.triage {
+.position {
+  font-family: var(--font-mono);
   font-size: var(--tai-label-size);
   color: oklch(var(--color-ink-muted));
-  text-decoration: none;
   white-space: nowrap;
 }
-@media (hover: hover) and (pointer: fine) {
-  .triage:hover {
-    color: oklch(var(--color-ink));
-  }
+.evidence > summary {
+  cursor: pointer;
 }
 
 .groupHead {

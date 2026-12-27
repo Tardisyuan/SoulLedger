@@ -19,7 +19,7 @@ export type { DefaultView };
 
 export const DEFAULT_VIEW_KEY = "soulledger_default_view";
 
-// 判官进来先到案卷台(Design 第三十批 第 2 步,2026-11-13);此前是 `/judgment/queue`(分诊),它照旧在。
+// 判官进来先到案卷台(Design 第三十批 第 2 步,2026-11-13);分诊(`/judgment/queue`)2026-12-28 并了进来。
 const ROUTES: Record<DefaultView, string> = {
   operator: "/desk",
   admin: "/dashboard",

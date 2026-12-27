@@ -1,38 +1,10 @@
-"use client";
-
-import { Suspense } from "react";
-import { useSearchParams } from "next/navigation";
-import { JudgmentQueueConsole } from "@/src/components/judgment/JudgmentQueueConsole";
-import { PermissionDenied } from "@/src/components/rbac/PermissionDenied";
-import { RequirePermission } from "@/src/components/rbac/RequirePermission";
+import { redirect } from "next/navigation";
 
 /**
- * `/judgment/queue` — the triage console (BRIEF §4.2).
- *
- * `?at=<judgmentId>` enters the queue on a named case; the soul lifecycle
- * spine's "open in the judgment queue" links here. The backend treats it as a
- * preference rather than a filter, so a case that has since been concluded
- * lands the operator at the head of the queue instead of on a dead link.
- *
- * Gated on `judgment.read` — the same codename `GET /judgment/next/` requires.
- * Rendering the console for someone the API will refuse is a worse experience
- * than saying so up front.
+ * 分诊并进了案卷台(2026-12-28,用户决定):一件一件判只在 `/desk`。旧网址(书签、邮件、已发出的链接)跳过去,
+ * `?at=<案子>` 换成案卷台的 `?case=`;那一件不在摞上时案卷台打开它的卷宗。权限门在 `/desk` 上。
  */
-function QueueRoute() {
-  const searchParams = useSearchParams();
-  const at = searchParams.get("at") ?? undefined;
-  return <JudgmentQueueConsole at={at} />;
-}
-
-export default function JudgmentQueuePage() {
-  // 身份带(题「分诊」、殿名是眼前那一案的殿)在 JudgmentQueueConsole 里报 —— 只有它知道是哪一案。
-  return (
-    <RequirePermission permissions="judgment.read" fallback={<PermissionDenied permission="judgment.read" />}>
-      {/* useSearchParams needs a Suspense boundary or the whole route opts out
-          of static rendering (Next.js App Router). */}
-      <Suspense fallback={null}>
-        <QueueRoute />
-      </Suspense>
-    </RequirePermission>
-  );
+export default async function TriageMovedToTheDesk({ searchParams }: { searchParams: Promise<{ at?: string | string[] }> }) {
+  const { at } = await searchParams;
+  redirect(typeof at === "string" && at ? `/desk?case=${encodeURIComponent(at)}` : "/desk");
 }

@@ -30,6 +30,7 @@ import { useTenant } from "@/src/contexts/TenantContext";
 import { usePermissions } from "@/src/hooks/usePermissions";
 import { useMenuButtonConfig } from "@/src/hooks/useMenuButtonConfig";
 import { Button } from "@/src/components/ui/Button";
+import { PageActions } from "@/src/components/ui/PageShell";
 import { ExportCsvButton } from "@/src/components/ExportCsvButton";
 import { useHall } from "@/src/components/plaque/useHall";
 import { ConfirmDialog } from "@/src/components/ui/Modal";
@@ -603,7 +604,7 @@ export function JudgmentClaimQueue({
             ))}
           </select>
         </label>
-        {/* 右端:改派(有权限时)与导出。导出带上面这组筛选(不分组、不带页码),与四组计数的和同一口径。 */}
+        {/* 右端:改派(有权限时)。导出在页头(`PageActions`),带上面这组筛选(不分组、不带页码),与四组计数的和同一口径。 */}
         <div className="flex items-center gap-2 sm:ml-auto">
           {canAssign && (
             <Button
@@ -624,12 +625,14 @@ export function JudgmentClaimQueue({
             </Button>
           )}
           {buttonOn("judgment.export") && hasPermission("judgment.export") && (
-            <ExportCsvButton
-              fetchCsv={() => judgmentApi.exportCsv({ ...filters, has_verdict: "false" })}
-              page={t("judgment.title")}
-              hall={hall}
-              count={counts.data?.total}
-            />
+            <PageActions>
+              <ExportCsvButton
+                fetchCsv={() => judgmentApi.exportCsv({ ...filters, has_verdict: "false" })}
+                page={t("judgment.title")}
+                hall={hall}
+                count={counts.data?.total}
+              />
+            </PageActions>
           )}
         </div>
       </div>

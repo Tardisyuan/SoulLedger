@@ -17,6 +17,8 @@ import { DossierSpine } from "@/src/components/dossier/DossierSpine";
 import { MeritMark, SignedNumber } from "@/src/components/dossier/MeritMark";
 import { spineCivOf, type SpineNow } from "@/src/components/dossier/spineModel";
 import { dossierWhere } from "@/src/components/dossier/dossierWhere";
+import { ActionsMenu } from "@/components/ui/data-grid/ActionsMenu";
+import { MoreEvidence } from "./MoreEvidence";
 import s from "./desk.module.css";
 
 type Action = { busy: boolean; run: () => void } | null;
@@ -39,6 +41,8 @@ export function OpenCase({
   onOpen,
   claim,
   release,
+  hold,
+  reassign,
 }: {
   row: DeskRow;
   group: JudgmentQueueGroup;
@@ -48,6 +52,9 @@ export function OpenCase({
   onOpen: () => void;
   claim: Action;
   release: Action;
+  /** 放进待定(S)、改派:收在「⋯」里,页头一屏只留一个主按钮。没有权限或这一件不能时是 null。 */
+  hold: Action;
+  reassign: Action;
 }) {
   const { t, locale } = useI18n();
   const k = useKeyLabel();
@@ -115,6 +122,15 @@ export function OpenCase({
               <Button className={s.phoneOnly} disabled={claim.busy} onClick={claim.run} data-testid="desk-claim">
                 {t("officer_app.queue.claim")}
               </Button>
+            ) : null}
+            {hold || reassign ? (
+              <ActionsMenu
+                menuLabel={t("souls.detail.more_actions")}
+                items={[
+                  ...(hold ? [{ key: "hold", label: t("judgment.claim.defer"), onSelect: hold.run, disabled: hold.busy, testId: "desk-hold" }] : []),
+                  ...(reassign ? [{ key: "reassign", label: t("judgment.claim.reassign"), onSelect: reassign.run, disabled: reassign.busy, testId: "desk-reassign" }] : []),
+                ]}
+              />
             ) : null}
             <Button className={s.hideNarrow} onClick={onNext} disabled={position.n >= position.total} data-testid="desk-next" aria-keyshortcuts="J">
               {t("caseDesk.actions.next")}
@@ -195,6 +211,7 @@ export function OpenCase({
           ) : (
             <p className={s.juanKey}>{soulUnread ? t("caseDesk.juan.unreadable") : so ? t("caseDesk.juan.recent_none") : t("common.loading")}</p>
           )}
+          <MoreEvidence key={row.id} judgmentId={row.id} civilization={j.civilization} />
         </div>
       </div>
 
@@ -207,6 +224,9 @@ export function OpenCase({
         </span>
         <span>
           <span className={s.kbd}>C</span> {t("caseDesk.keys.claim")}
+        </span>
+        <span>
+          <span className={s.kbd}>S</span> {t("judgment.claim.defer")}
         </span>
         <span>
           <span className={s.kbd}>1–4</span> · <span className={s.kbd}>{k("⌘⏎")}</span> {t("caseDesk.dossier.judge.seal")}

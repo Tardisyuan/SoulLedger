@@ -39,9 +39,9 @@ const VERDICTS: { code: VerdictCode; key: string }[] = [
  * - 我认领的、`actions.conclude`:判。
  * - 别的(他人手上、待定、候审、只读):一句为什么,与「打开卷宗」。
  *
- * 判决逻辑不在这里:落印交给 `onSeal`(CaseDesk 的撤回窗口,与快审同一个 `useStagedCommit`,同一个 `conclude/`)。
+ * 判决逻辑不在这里:落印交给 `onSeal`(CaseDesk 的撤回窗口 `useStagedCommit`)。
  * 要选理由的裁决(原审「不过」、希腊「通过」)这里没有理由面板:选中后栏底换成一句为什么与描边的「去卷宗整页写理由 →」,
- * ⌘⏎ 也是打开卷宗(`onOpen`),与快审一样。393 宽不画这一栏(`.side` 在 ≤768 隐藏),窄屏照旧「打开卷宗」。
+ * ⌘⏎ 也是打开卷宗(`onOpen`)。393 宽不画这一栏(`.side` 在 ≤768 隐藏),窄屏照旧「打开卷宗」。
  * 由 CaseDesk 以 `next/dynamic` 懒加载;`key={row.id}`,换一件就是一个新的判栏(判词与选中不带到下一件)。
  */
 export default function VerdictRail({
@@ -73,7 +73,7 @@ export default function VerdictRail({
   const readback = useSealReadback();
 
   const judging = group === "mine" && !!data?.actions.conclude && !heldBeforeClaim(row) && !row.is_final;
-  // 原审判「不过」(希腊判「通过」也一样)要先选理由 / 文书:这一栏没有理由面板,与快审一样送去卷宗整页,
+  // 原审判「不过」(希腊判「通过」也一样)要先选理由 / 文书:这一栏没有理由面板,送去卷宗整页,
   // 而不是发一个必然被 400 `fail_reason_required` 拒的请求。
   const needsReason = (code: VerdictCode) => (data?.judgment.kind ?? "ORIGINAL") === "ORIGINAL" && reasonsShown(row.civilization, code);
   const seal = () => {

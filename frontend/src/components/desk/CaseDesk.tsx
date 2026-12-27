@@ -10,6 +10,8 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { dossiersApi } from "@soulledger/core/api/dossiers";
 import { concludeRefusalOf, judgmentApi, type JudgmentQueueSource } from "@soulledger/core/api/judgment";
 import { UNDO_MS, useStagedCommit } from "@soulledger/core/hooks/useJudgmentQueue";
+import { useDeferJudgment, useReassignJudgment } from "@soulledger/core/hooks/useJudgments";
+import { QUEUE_SHORTCUTS } from "@/src/lib/queueShortcuts";
 import { judgmentKeys } from "@soulledger/core/query_keys";
 import { courtLabel } from "@soulledger/core/domain/courts";
 import { formatIsoDay } from "@soulledger/core/domain/dates";
@@ -26,7 +28,7 @@ import { isTypingTarget, useHotkeys, useShortcutHelp } from "@/src/lib/hotkeys";
 import { useOverflowEnd } from "@/src/hooks/useOverflowEnd";
 import { ActionsMenu } from "@/components/ui/data-grid/ActionsMenu";
 import { DESK_GROUPS, deskTag, heldBeforeClaim, matchesSearch, onDeskCount, overviewParts, rowNotes, sourceChips, sourceLabel, step } from "./deskRules";
-import { claimRefusalMessage } from "@/src/components/judgment/JudgmentClaimDialogs";
+import { DeferDialog, ReassignDialog, claimRefusalMessage } from "@/src/components/judgment/JudgmentClaimDialogs";
 import { SealReadbackDialog, sealReadbackEnabled } from "@/src/components/judgment/SealReadback";
 import { verdictNamespace } from "@/src/lib/domainNames";
 import { OpenCase } from "./OpenCase";
@@ -37,7 +39,8 @@ import s from "./desk.module.css";
 /**
  * 案卷台(Design 第三十批 第 2 步):门栏(AppLayout 的 `DoorRail`)右边,左是案卷摞(340,第四十六批),中间摊开的一份,右是判栏。
  * 摞:标题、概览行、来源 chip、搜索(`/`)、四组 —— 我认领 / 待定 / 待认领 / 他人手上(最后,只读)。
- * 键:J / K 上下一件、↵ 打开卷宗、C 认领、/ 搜索;打字时不接,单键总开关关掉时也不接(`lib/hotkeys.ts`)。
+ * 全站唯一一件一件判的地方(2026-12-28:分诊 `/judgment/queue` 并进来,旧网址跳到这里;批量与查找在 `/judgment`)。
+ * 键:J / K 上下一件、↵ 打开卷宗、C 认领、S 放进待定(只读的人是下一件)、/ 搜索;打字时不接,单键总开关关掉时也不接(`lib/hotkeys.ts`)。
  * 393:一栏;点开一件是整屏(一次导航,`?case=<id>`,系统返回回到摞),「‹ 案卷台」回来,「第 n / N 件」。
  *
  * 与官员端 `mobile-officer/src/screens/queue.tsx` 同一套规矩;来源读服务端的 `source`(`deskRules.sourceOf`)。
@@ -45,22 +48,11 @@ import s from "./desk.module.css";
  * 摞读一个请求:`GET /dossiers/desk/`(四组头几件 + 计数 + 本月已结;此前是四个分组列表、两次 queue-counts 与 hall-stats)。
  * 四组由服务端出自同一个快照、互斥,不再在前端去重。
  *
- * 就地判(用户 2026-11-14,fe-ia §3.5):右栏是判栏(`VerdictRail`,懒加载)。1–4 选、⌘⏎ 落印 —— 与快审同一个承诺:
+ * 就地判(用户 2026-11-14,fe-ia §3.5):右栏是判栏(`VerdictRail`,懒加载)。1–4 选、⌘⏎ 落印:
  * 落印即这一行划线滑出(400ms,减少动态时 120ms 淡出)、选中当场到下一件(第六十六批:不等滑完,紧接着的第二印照收),裁决在 5 秒撤回窗口(`useStagedCommit`)到点、落下一印、
  * 或离开本页时才发 `conclude/`;⌘Z(U 照旧)或撤回条收回。撤回条在判栏底部,盖住落印区(第四十六批第 4 条)。偏好「落印前先确认」打开时改走回读层(`SealReadback.tsx`),当场发、不计时。
  * 选中一件约 150ms 后预取下一件的卷宗,J 落下时不等。
  */
-const SHORTCUTS = [
-  { key: "J · K", label: "caseDesk.keys.move" },
-  { key: "↵", label: "caseDesk.keys.open" },
-  { key: "C", label: "caseDesk.keys.claim" },
-  { key: "1–4", label: "judgment.queue.key_select" },
-  { key: "⌘⏎", label: "judgment.queue.key_seal" },
-  { key: "⌘Z · U", label: "judgment.queue.key_undo" },
-  { key: "N", label: "judgment.queue.key_notes" },
-  { key: "/", label: "caseDesk.keys.search" },
-] as const;
-
 /** 判栏只在这一页、只在桌面用到:不进案卷台的首屏包(fe-perf:懒加载)。 */
 const VerdictRail = dynamic(() => import("./VerdictRail"), { ssr: false, loading: () => null });
 
@@ -246,7 +238,7 @@ export function CaseDesk() {
         showToast(`${t("caseDesk.verdict.commit_error", { name: v.name })} ${concludeFailure(t, e)}`, "error");
       },
     );
-  // W 不勾 = 不说(`create_workflow` 不带):原审由服务端按全部站生成审批流,与快审同一条(useJudgmentQueue 的 send)。
+  // W 不勾 = 不说(`create_workflow` 不带):原审由服务端按全部站生成审批流(第四十三批)。
   const sealWindow = useStagedCommit<DeskSeal>((v) => void sendSeal(v));
 
   /** 这一行停止滑出(滑完,或撤回):从 `leaving` 里拿掉,它的计时器作废。 */
@@ -303,7 +295,7 @@ export function CaseDesk() {
     select(v.id);
   };
 
-  // 窗口里关标签页,这一印就没发出去:先问(站内离开会把它发出去,见 `useStagedCommit`)。与快审同一条。
+  // 窗口里关标签页,这一印就没发出去:先问(站内离开会把它发出去,见 `useStagedCommit`)。
   useUnsavedGuard(Boolean(sealWindow.staged));
 
   // 选中一件 150ms 后预取下一件的卷宗(判栏与 OpenCase 读同一把键);已在缓存里且新鲜的不再发。
@@ -316,16 +308,78 @@ export function CaseDesk() {
     return () => window.clearTimeout(handle);
   }, [nextId, currentId, queryClient]);
 
-  useShortcutHelp(SHORTCUTS);
+  // ── 放进待定 · 改派(2026-12-28 分诊并进来时带过来的两样)────────────────────
+  // 两样都是真请求;成功后选中到下一件,这一件随摞重取去它的新一组(改派走的不再在我台上)。
+  const canAssign = hasPermission("judgment.assign");
+  const holdable = !!current && canClaim && (current.group === "mine" || current.group === "unclaimed");
+  const defer = useDeferJudgment();
+  const reassign = useReassignJudgment();
+  const [holding, setHolding] = useState<string | null>(null);
+  const [reassigning, setReassigning] = useState<{ id: string; name: string } | null>(null);
+  const nextAfter = (id: string) => {
+    if (currentRef.current === id) select(step(ids, id, ids.indexOf(id) === ids.length - 1 ? -1 : 1));
+  };
+  const refused = (e: unknown) => showToast(claimRefusalMessage(e, t), "error");
+  const confirmHold = (reason: string) => {
+    if (!holding) return;
+    const id = holding;
+    defer.mutate(
+      { id, reason },
+      {
+        onSuccess: () => {
+          setHolding(null);
+          nextAfter(id);
+          showToast(t("desk.deferred_toast"), "success");
+        },
+        onError: refused,
+      },
+    );
+  };
+  const confirmReassign = (to: number, toName: string) => {
+    if (!reassigning) return;
+    const { id, name } = reassigning;
+    reassign.mutate(
+      { id, to },
+      {
+        onSuccess: () => {
+          setReassigning(null);
+          nextAfter(id);
+          showToast(t("judgment.queue.reassigned", { name, to: toName }), "success");
+        },
+        onError: refused,
+      },
+    );
+  };
+
+  /** 有一层开着(回读、待定理由、改派):台上的单键归层。 */
+  const layerOpen = asking !== null || holding !== null || reassigning !== null;
+
+  // `?case=` 指的那一件不在摞上(结了案、被来源筛掉、排在每组头几件之后):打开它的卷宗,不拿别的一件顶替。
+  // 只看进来时的那一次:之后在台上落印、改派走的也会不在摞上,那时照常到下一件。
+  const [landing] = useState(caseParam);
+  const landed = useRef(false);
+  const deskGroups = desk.data?.groups;
+  useEffect(() => {
+    if (landed.current || !deskGroups) return;
+    landed.current = true;
+    if (landing && !deskGroups.some((g) => g.rows.some((r) => r.id === landing))) router.replace(`/judgment/${landing}`);
+  }, [deskGroups, landing, router]);
+
+  useShortcutHelp(QUEUE_SHORTCUTS);
   useHotkeys({
     j: () => select(step(ids, currentId, 1)),
     k: () => select(step(ids, currentId, -1)),
     c: () => {
       if (current && claimable && !move.isPending) move.mutate({ id: current.row.id, kind: "claim" });
     },
+    // 只读的人按 S 只是看下一件(用户 2026-11-14),能判的人是放进待定、要写理由。
+    s: () => {
+      if (!canClaim) select(step(ids, currentId, 1));
+      else if (current && holdable) setHolding(current.row.id);
+    },
     ...(sealWindow.staged ? { u: undo, "mod+z": undo } : {}),
     "/": () => searchRef.current?.focus(),
-  }, asking === null);
+  }, !layerOpen);
   // ↵ 不走 useHotkeys:它对所有按钮都会 preventDefault,而焦点在 chip、链接上时 ↵ 应当照常按下那个控件。
   // 只在焦点在页面本身或摞上的一行时打开卷宗。
   useEffect(() => {
@@ -427,10 +481,12 @@ export function CaseDesk() {
             <span className={s.kbd} aria-hidden="true">
               /
             </span>
-            {/* 分诊不是来源:是同一条队列的一件一件看(`/judgment/queue`)。 */}
-            <Link href="/judgment/queue" className={`${s.triage} ${s.hideNarrow}`}>
-              {`${t("caseDesk.triage")} ›`}
-            </Link>
+            {/* 走到第几件(分诊的进度);393 上在摊开那一份的顶条里。 */}
+            {position ? (
+              <span className={`${s.position} ${s.hideNarrow}`} data-testid="desk-progress">
+                {t("officer_app.desk.position", { n: String(position.n), total: String(position.total) })}
+              </span>
+            ) : null}
           </div>
         </div>
 
@@ -522,6 +578,8 @@ export function CaseDesk() {
             onNext={() => select(step(ids, currentId, 1), true)}
             onOpen={() => open(current.row.id)}
             claim={claimable ? { busy: move.isPending, run: () => move.mutate({ id: current.row.id, kind: "claim" }) } : null}
+            hold={holdable ? { busy: defer.isPending, run: () => setHolding(current.row.id) } : null}
+            reassign={canAssign ? { busy: reassign.isPending, run: () => setReassigning({ id: current.row.id, name: orEmpty(current.row.soul_name) }) } : null}
             release={releasable ? { busy: move.isPending, run: () => move.mutate({ id: current.row.id, kind: "release" }) } : null}
           />
         ) : (
@@ -545,7 +603,7 @@ export function CaseDesk() {
             group={current.group}
             claim={claimable ? { busy: move.isPending, run: () => move.mutate({ id: current.row.id, kind: "claim" }) } : null}
             draft={restored?.id === current.row.id ? restored : null}
-            paused={asking !== null}
+            paused={layerOpen}
             onSeal={seal}
             onOpen={() => open(current.row.id)}
           />
@@ -571,6 +629,15 @@ export function CaseDesk() {
       </aside>
 
       <SealReadbackDialog item={asking} onCancel={() => setAsking(null)} onConfirm={confirmAsked} />
+      <DeferDialog isOpen={holding !== null} count={1} pending={defer.isPending} onCancel={() => setHolding(null)} onConfirm={confirmHold} />
+      <ReassignDialog
+        isOpen={reassigning !== null}
+        ids={reassigning ? [reassigning.id] : []}
+        count={1}
+        pending={reassign.isPending}
+        onCancel={() => setReassigning(null)}
+        onConfirm={confirmReassign}
+      />
       <p className="sr-only" aria-live="polite" data-testid="desk-seal-announce">
         {sealNote}
       </p>

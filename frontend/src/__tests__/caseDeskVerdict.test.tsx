@@ -12,21 +12,25 @@ import { judgmentApi } from "@soulledger/core/api/judgment";
 import { dossiersApi } from "@soulledger/core/api/dossiers";
 import { UNDO_MS } from "@soulledger/core/hooks/useJudgmentQueue";
 import { CaseDesk, PREFETCH_DELAY_MS, SEAL_LEAVE_MS, SEAL_LEAVE_REDUCED_MS } from "@/src/components/desk/CaseDesk";
-import { SEAL_READBACK_STORAGE_KEY } from "@/src/components/judgment/SealReadback";
+import { SEAL_READBACK_STORAGE_KEY, SealReadbackToggle, sealReadbackEnabled } from "@/src/components/judgment/SealReadback";
 import { renderWithProviders } from "./support/render";
+import { tZh } from "./support/zhBundle";
 
 const mockPush = jest.fn();
+const mockReplace = jest.fn();
+let mockQuery = "";
+let mockCodes = ["judgment.read", "judgment.execute"];
 const mockShowToast = jest.fn();
 
 // next/dynamic never resolves its loader under jest; hand back the real rail synchronously.
 jest.mock("next/dynamic", () => () => require("@/src/components/desk/VerdictRail").default);
 jest.mock("next/navigation", () => ({
-  useRouter: () => ({ push: mockPush, replace: jest.fn(), back: jest.fn() }),
+  useRouter: () => ({ push: mockPush, replace: mockReplace, back: jest.fn() }),
   usePathname: () => "/desk",
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams(mockQuery),
 }));
 jest.mock("@/src/contexts/TenantContext", () => ({
-  useTenant: () => ({ user: { role: "JUDGE", permissions: ["judgment.read", "judgment.execute"] } }),
+  useTenant: () => ({ user: { id: 7, role: "JUDGE", permissions: mockCodes } }),
 }));
 jest.mock("@/src/contexts/ToastContext", () => ({
   useToast: () => ({ showToast: mockShowToast }),
@@ -37,6 +41,10 @@ jest.mock("@soulledger/core/api/judgment", () => ({
     claim: jest.fn().mockResolvedValue({ data: {} }),
     release: jest.fn().mockResolvedValue({ data: {} }),
     conclude: jest.fn().mockResolvedValue({ data: {} }),
+    defer: jest.fn().mockResolvedValue({ data: {} }),
+    reassign: jest.fn().mockResolvedValue({ data: {} }),
+    next: jest.fn(),
+    assignableOfficers: jest.fn().mockResolvedValue({ data: [{ id: 9, username: "zk", display_name: "钟馗", role: "JUDGE", in_hand: 2 }] }),
   },
 }));
 jest.mock("@soulledger/core/api/dossiers", () => ({
@@ -75,6 +83,8 @@ const MINE = ["1", "2"];
 beforeEach(() => {
   jest.useFakeTimers();
   jest.clearAllMocks();
+  mockQuery = "";
+  mockCodes = ["judgment.read", "judgment.execute"];
   localStorage.removeItem(SEAL_READBACK_STORAGE_KEY);
   const groups: Record<string, Judgment[]> = {
     mine: [row("1", { soul_name: "赵志强", claimed_by: 7 } as Partial<Judgment>), row("2", { soul_name: "哪吒", claimed_by: 7 } as Partial<Judgment>)],
@@ -439,5 +449,85 @@ describe("案卷台就地判", () => {
       expect(mockConclude).not.toHaveBeenCalled();
       expect(current()).toBe("desk-row-1");
     });
+  });
+});
+
+it("「落印前先确认」 is off by default and the toggle on 我的 page switches it", () => {
+  expect(sealReadbackEnabled()).toBe(false);
+  renderWithProviders(<SealReadbackToggle />);
+  fireEvent.click(screen.getByTestId("seal-readback-toggle"));
+  expect(sealReadbackEnabled()).toBe(true);
+  fireEvent.click(screen.getByTestId("seal-readback-toggle"));
+  expect(sealReadbackEnabled()).toBe(false);
+});
+
+// 2026-12-28:分诊(`/judgment/queue`)并进案卷台,它有而台上没有的几样跟过来。
+describe("分诊并进来的几样", () => {
+  it("S holds the case with a written reason, then moves to the next one", async () => {
+    await judging();
+    await press({ key: "s" });
+    expect(judgmentApi.defer).not.toHaveBeenCalled(); // the key only opens the layer
+    const layer = screen.getByRole("dialog");
+    await press({ key: "1" }); // the desk's single keys are the layer's while it is open
+    expect(document.querySelector('[data-verdict="PASSED"]')).toHaveAttribute("aria-pressed", "false");
+    fireEvent.change(within(layer).getByRole("textbox"), { target: { value: "等城隍补录" } });
+    const buttons = within(layer).getAllByRole("button");
+    await act(async () => fireEvent.click(buttons[buttons.length - 1]));
+    await waitFor(() => expect(judgmentApi.defer).toHaveBeenCalledWith("1", "等城隍补录"));
+    await waitFor(() => expect(current()).toBe("desk-row-2"));
+  });
+
+  it("read-only: S is just the next case — no layer, no request; J the same", async () => {
+    mockCodes = ["judgment.read"];
+    renderWithProviders(<CaseDesk />);
+    await waitFor(() => expect(current()).toBe("desk-row-1"));
+    await press({ key: "s" });
+    expect(current()).toBe("desk-row-2");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(judgmentApi.defer).not.toHaveBeenCalled();
+  });
+
+  it("改派 is offered only to a holder of judgment.assign", async () => {
+    await judging();
+    fireEvent.click(screen.getByRole("button", { name: "更多操作" }));
+    expect(screen.getByTestId("desk-hold")).toBeInTheDocument();
+    expect(screen.queryByTestId("desk-reassign")).toBeNull();
+  });
+
+  it("改派 sends the chosen officer and leaves the case", async () => {
+    mockCodes = ["judgment.read", "judgment.execute", "judgment.assign"];
+    await judging();
+    fireEvent.click(screen.getByRole("button", { name: "更多操作" }));
+    fireEvent.click(screen.getByTestId("desk-reassign"));
+    const layer = await screen.findByRole("dialog");
+    fireEvent.click(await within(layer).findByRole("radio", { name: /钟馗/ }));
+    await act(async () => fireEvent.click(within(layer).getByRole("button", { name: "改派" })));
+    await waitFor(() => expect(judgmentApi.reassign).toHaveBeenCalledWith("1", 9));
+    await waitFor(() => expect(current()).toBe("desk-row-2"));
+  });
+
+  it("the realms, past lives and ledger are fetched only when opened, and never another case's", async () => {
+    (judgmentApi.next as jest.Mock).mockResolvedValue({ data: { judgment: { id: "somebody-else" }, ledger: {}, realm_options: [], prior_cycles: [] } });
+    await judging();
+    expect(judgmentApi.next).not.toHaveBeenCalled();
+    const more = screen.getByTestId("desk-evidence") as HTMLDetailsElement;
+    more.open = true;
+    fireEvent(more, new Event("toggle"));
+    await waitFor(() => expect(judgmentApi.next).toHaveBeenCalledWith({ at: "1", includeDeferred: true }));
+    await waitFor(() => expect(more).toHaveTextContent(tZh("officer_app.case.load_failed")));
+    expect(within(more).queryByText("可去往的界域", { selector: "h3" })).toBeNull();
+  });
+
+  it("?case= for a case that is not on the desk opens its dossier instead of showing another one", async () => {
+    mockQuery = "case=99";
+    renderWithProviders(<CaseDesk />);
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith("/judgment/99"));
+  });
+
+  it("?case= for a case on the desk stays here", async () => {
+    mockQuery = "case=2";
+    renderWithProviders(<CaseDesk />);
+    await waitFor(() => expect(current()).toBe("desk-row-2"));
+    expect(mockReplace).not.toHaveBeenCalledWith(expect.stringContaining("/judgment/"));
   });
 });

@@ -1,22 +1,19 @@
 "use client";
 
-import { DataGrid, EnumBadge, type DataGridColumn, type EnumTone } from "@/components/ui/data-grid";
+import { DataGrid, EnumBadge, type DataGridColumn } from "@/components/ui/data-grid";
 import { formatListDate } from "@soulledger/core/domain/dates";
 import { MissingValue } from "@/src/components/ui/DomainValue";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { Figure } from "@/src/components/ledger/QuantityFigure";
-import { resolveEnumDisplay } from "@/src/lib/domainDisplay";
-import { formatHistoricalDate } from "@/lib/utils";
 import { SUMMARY_QUANTITIES } from "@soulledger/core/api/ledgerQuantities";
 import { civKey } from "@soulledger/core/domain/sentenceNodeStates";
 // Karma reads as a signed ledger, so the sign is part of the value, not decoration.
 import { signedNumber, signedTone } from "@soulledger/core/domain/signedNumber";
-import type { QueueLedger, QueueLedgerRecord, QueuePriorCycle, QueueRealm, QueueSoul } from "@soulledger/core/api";
+import type { QueueLedger, QueueLedgerRecord, QueuePriorCycle, QueueRealm } from "@soulledger/core/api";
 
 /**
- * The read-only half of the triage card: everything §4.2 says must be on
- * screen at the moment of decision — identity, the karma ledger, prior cycles,
- * and the realms this verdict can send the soul to.
+ * What a verdict is weighed against besides the case itself: the karma ledger, prior cycles, and the realms this
+ * verdict can send the soul to. Drawn under the open case on the case desk (`MoreEvidence`).
  *
  * Rendered through the shared data-grid rather than hand-rolled tables: the
  * column taxonomy already owns alignment, mono/sans, and — the part that
@@ -25,77 +22,6 @@ import type { QueueLedger, QueueLedgerRecord, QueuePriorCycle, QueueRealm, Queue
  * only place the 10% status tint is declared (see
  * src/__tests__/dataGridToneContract.test.ts).
  */
-
-const STATE_TONE: Record<string, EnumTone> = {
-  ALIVE: "success",
-  JUDGING: "warning",
-  DISPOSED: "info",
-  REINCARNATING: "info",
-  SETTLED: "neutral",
-  LOST: "error",
-};
-
-export function SoulIdentityPanel({ soul }: { soul: QueueSoul }) {
-  const { t, locale } = useI18n();
-  const birth = formatHistoricalDate(soul.birth_date, locale);
-  const death = formatHistoricalDate(soul.death_date, locale);
-
-  const rows: { label: string; value: string | null }[] = [
-    { label: t("judgment.queue.field_birth_name"), value: soul.birth_name || null },
-    { label: t("judgment.queue.field_birth"), value: birth },
-    { label: t("judgment.queue.field_death"), value: death },
-    { label: t("judgment.queue.field_origin"), value: soul.origin_location || null },
-  ];
-
-  return (
-    <section aria-labelledby="queue-identity-heading" className="v4-card rounded-panel border border-[oklch(var(--color-line))] bg-[oklch(var(--color-surface-1))] p-4">
-      <h3 id="queue-identity-heading" className="text-2xs uppercase text-[oklch(var(--color-ink-muted))] mb-3">
-        {t("judgment.queue.identity")}
-      </h3>
-      <div className="flex items-center gap-2 flex-wrap mb-3">
-        <span className="text-md font-semibold text-[oklch(var(--color-ink))]">{soul.name}</span>
-        {/* The state badge carries the translated label alone. §4.6: the raw
-            enum and its translation side by side ("ALIVE — 存活") is the leak
-            this codebase is trying to stop, so the machine value stays in the
-            tooltip.
-
-            `resolveEnumDisplay`, not a bare `t()` template. `t()` echoes its
-            key back on a miss, so a state or civilization the bundle does not
-            cover put the dotted path `souls.states.ASCENDED` on screen as the
-            badge's own text — the same leak in a different costume. The helper
-            returns translated "unrecognized" copy instead and keeps the raw
-            member in `title`, where it stays diagnosable. */}
-        <EnumBadge
-          value={{
-            tone: STATE_TONE[soul.current_state] ?? "neutral",
-            label: resolveEnumDisplay(t, "souls.states", soul.current_state).label,
-            title: soul.current_state,
-          }}
-        />
-        <EnumBadge
-          value={{
-            tone: "neutral",
-            label: resolveEnumDisplay(t, "souls.civilizations", soul.civilization).label,
-            title: soul.civilization,
-          }}
-        />
-      </div>
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
-        {rows.map((row) => (
-          <div key={row.label}>
-            <dt className="text-xs text-[oklch(var(--color-ink-muted))]">{row.label}</dt>
-            <dd className={row.value ? "text-[oklch(var(--color-ink))]" : "text-[oklch(var(--color-ink-subtle))]"}>
-              {row.value ?? t("judgment.queue.not_recorded")}
-            </dd>
-          </div>
-        ))}
-      </dl>
-      {soul.description && (
-        <p className="mt-3 text-sm text-[oklch(var(--color-ink-muted))] whitespace-pre-line">{soul.description}</p>
-      )}
-    </section>
-  );
-}
 
 /** `civilization`:灵魂的文明。埃及没有功德,同两个数读作羽侧 / 心侧(`_by_civ.eg`,用户 2026-11-08)。 */
 export function LedgerPanel({ ledger, civilization }: { ledger: QueueLedger; civilization?: string }) {

@@ -98,7 +98,7 @@ export function QueueBar({ judgmentId, onDefer }: { judgmentId: string; onDefer?
   const { data } = useQuery({
     queryKey: judgmentKeys.queue([], judgmentId),
     queryFn: () => judgmentApi.next({ at: judgmentId }).then((r) => r.data),
-    // The live worklist, same as useJudgmentQueue.
+    // A live worklist: a stale position is a wrong one.
     staleTime: 0,
   });
   const shown = !!data && data.judgment?.id === judgmentId && data.position !== null;
@@ -135,7 +135,7 @@ export function QueueBar({ judgmentId, onDefer }: { judgmentId: string; onDefer?
         </button>
       )}
       <Link
-        href={`/judgment/queue?at=${encodeURIComponent(judgmentId)}`}
+        href={`/desk?case=${encodeURIComponent(judgmentId)}`}
         className="underline hover:text-[oklch(var(--color-ink))]"
       >
         {t("judgment.queue.enter")}

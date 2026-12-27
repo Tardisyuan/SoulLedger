@@ -173,7 +173,7 @@ describe("本殿灵魂: one panel, four cells", () => {
     const cells = Array.from(statsPanel().querySelectorAll("a[data-stat]"));
     expect(cells.map((a) => [a.getAttribute("href"), a.querySelector("[data-kpi]")?.textContent])).toEqual([
       ["/souls", "77"],
-      ["/judgment/queue", "4"],
+      ["/desk", "4"],
       ["/souls?state=ALIVE", "60"],
       ["/souls?state=DISPOSED", "13"],
     ]);
@@ -224,7 +224,7 @@ describe("接着做: one primary button, entries from the user's own menus", () 
     await settled();
     const primary = await within(nextPanel()).findByTestId("welcome-primary");
     await waitFor(() => expect(primary).toHaveTextContent("welcome.next_judgment(4)"));
-    expect(primary).toHaveAttribute("href", "/judgment/queue");
+    expect(primary).toHaveAttribute("href", "/desk");
     const rows = within(nextPanel()).getAllByRole("listitem");
     expect(rows.map((r) => r.querySelector("a")?.getAttribute("href"))).toEqual(["/souls", "/workflow"]);
     expect(rows[0]).toHaveTextContent("souls.createwelcome.next_create_soul_hint");
@@ -522,7 +522,7 @@ describe("first-time setup: its own screen until `onboarded`", () => {
     });
   });
 
-  it("重看首次设置 comes back from 接着做; 所有快捷键 opens the shortcuts step — exactly the queue's table", async () => {
+  it("重看首次设置 comes back from 接着做; 所有快捷键 opens the shortcuts step — exactly the case desk's table", async () => {
     signedInJudge();
     renderPage();
     await settled();
@@ -534,9 +534,9 @@ describe("first-time setup: its own screen until `onboarded`", () => {
     expect(stepStates()).toEqual(["done", "done", "done", "current"]);
     // dt 按平台写(jsdom 不是 Mac:Ctrl,platformKeys.test.tsx);这里比 Mac 的拼法。
     const keys = Array.from(document.querySelectorAll("[data-shortcut] dt")).map((dt) => dt.textContent?.replace(/Ctrl /g, "⌘"));
-    // 2026-11-14: ⌘⏎ (the one submit) and U (the undo strip) joined the queue's table.
-    expect(keys).toEqual(["1–4", "⌘⏎", "U", "C", "S", "W", "R", "N", "?"]);
-    for (const invented of ["⌘K", "Q", "⌘Z"]) expect(keys).not.toContain(invented);
+    // The case desk's table (the triage queue was merged into it, 2026-12-28): its W and R went with the page.
+    expect(keys).toEqual(["J · K", "↵", "C", "1–4", "⌘⏎", "⌘Z · U", "S", "N", "/"]);
+    for (const invented of ["⌘K", "Q", "W", "R"]) expect(keys).not.toContain(invented);
   });
 
   it("step 1 shows the identity it asks you to confirm", async () => {
