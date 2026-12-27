@@ -7,8 +7,18 @@ array body was a 500 and an over-long one was cut or refused by the database; th
 from rest_framework import serializers
 
 
+class StrictTextField(serializers.CharField):
+    """A CharField that refuses a number instead of turning it into text (DRF's CharField takes `5` as "5",
+    so `{"reason": 0}` passed as the reason "0")."""
+
+    def to_internal_value(self, data):
+        if not isinstance(data, str):
+            self.fail("invalid")
+        return super().to_internal_value(data)
+
+
 class ReasonSerializer(serializers.Serializer):
-    reason = serializers.CharField(max_length=500, allow_blank=True, default="")
+    reason = StrictTextField(max_length=500, allow_blank=True, default="")
 
 
 def read_reason(request, serializer_class=ReasonSerializer) -> str:

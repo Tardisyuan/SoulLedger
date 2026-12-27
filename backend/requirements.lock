@@ -71,6 +71,9 @@
 # resolves identically.
 # 2026-12-15 security: pip-audit (daily CI) reported 9 CVEs in django 5.2.17; raised to 5.2.20
 # (requirements.txt floor too). Same command with the current lock as constraints; no other line moved.
+# 2026-12-27 security: pip-audit reported sqlparse 0.6.0 (CVE-2026-112307) and ujson 5.13.0 (CVE-2026-145573,
+# pulled in by autobahn, which needs >=4.0.2); raised to 0.6.1 and 6.0.0. Same command; no other line moved.
+# pillow 13.0.0 CVE-2026-137940 (ImageMath) has no fixed release yet; accepted in the audit, see ci.yml.
 amqp==5.3.1
 annotated-types==0.8.0
 anthropic==1.8.0
@@ -165,7 +168,7 @@ service-identity==26.1.0
 six==1.17.0
 sniffio==1.3.1
 sqlglot==30.29.0
-sqlparse==0.6.0
+sqlparse==0.6.1
 stack-data==0.6.3
 tomli==2.4.1
 traitlets==5.14.3
@@ -176,7 +179,7 @@ typing-extensions==4.15.0
 typing-inspection==0.4.4
 tzdata==2026.1
 tzlocal==5.4.4
-ujson==5.13.0
+ujson==6.0.0
 uritemplate==4.2.0
 urllib3==2.8.0
 vine==5.1.0

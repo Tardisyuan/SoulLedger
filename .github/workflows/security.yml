@@ -57,7 +57,8 @@ jobs:
       #     4.3.1 is the latest release, so there is no patched version.
       # Re-check with this same command; when the upstreams move, these go away.
       #
-      # Accepted advisories: none.
+      # Accepted advisories (2026-12-27): CVE-2026-137940, pillow 13.0.0 ImageMath — no fixed release, PIL.ImageMath
+      # not used here (same note as ci.yml audit-pip). Remove when pillow ships a fix.
       #
       # npm audit has no per-advisory ignore flag — `--audit-level` is the only
       # dial, and it is severity-wide. So if one specific advisory ever has to
@@ -106,4 +107,4 @@ jobs:
       #   pip-audit --strict --desc -r requirements.lock --no-deps --disable-pip \
       #     --ignore-vuln PYSEC-0000-0   # <reason it is not reachable here>
       - name: pip audit
-        run: cd backend && pip-audit --strict --desc -r requirements.lock --no-deps --disable-pip
+        run: cd backend && pip-audit --strict --desc -r requirements.lock --no-deps --disable-pip --ignore-vuln CVE-2026-137940

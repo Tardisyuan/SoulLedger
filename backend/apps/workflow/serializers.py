@@ -9,6 +9,7 @@ from rest_framework import serializers
 from rest_framework.exceptions import APIException
 
 from apps.core.problems import Problem
+from apps.core.reason import StrictTextField
 from apps.core.tenant_fields import tenant_scoped
 from apps.workflow.models import (
     ApprovalNode,
@@ -1169,7 +1170,7 @@ class WorkflowAdjustSerializer(serializers.Serializer):
 class WorkflowReasonSerializer(serializers.Serializer):
     """`POST /workflows/{id}/segments/{order}/use-default/` and `POST /workflows/{id}/advance/`."""
 
-    reason = serializers.CharField(max_length=1000)
+    reason = StrictTextField(max_length=1000)
 
 
 class WorkflowRemindSerializer(serializers.Serializer):

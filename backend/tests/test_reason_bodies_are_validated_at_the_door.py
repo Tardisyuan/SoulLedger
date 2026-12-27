@@ -68,6 +68,7 @@ def workflow(soul, cn_tenant):
 
 @pytest.mark.parametrize("verb", ["advance", "escalate", "terminate"])
 @pytest.mark.parametrize("body,field", [([1], None), ({"reason": {"x": 1}}, "reason"), ({"reason": ["a"]}, "reason"),
+                                        ({"reason": 0}, "reason"), ({"reason": 5}, "reason"),
                                         ({"reason": "理" * 1001}, "reason")])
 def test_workflow_reason_bodies_are_400_not_500(client, workflow, verb, body, field):
     _assert_problem(client.post(f"/api/v1/workflows/{workflow.pk}/{verb}/", body, format="json"), field, body)
@@ -102,7 +103,8 @@ def targets(soul, judgment, cn_tenant):
 
 
 @pytest.mark.parametrize("index", range(7))
-@pytest.mark.parametrize("body,field", [([1], None), ({"reason": {"x": 1}}, "reason"), ({"reason": LONG}, "reason")])
+@pytest.mark.parametrize("body,field", [([1], None), ({"reason": {"x": 1}}, "reason"), ({"reason": LONG}, "reason"),
+                                        ({"reason": 5}, "reason")])
 def test_archive_and_delete_reasons_are_validated(client, targets, index, body, field):
     method, url = targets[index]
     if "/menus/" in url:  # menus are the global administrator's

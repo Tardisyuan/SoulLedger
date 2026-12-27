@@ -356,7 +356,9 @@ jobs:
   # the bare `pip-audit --strict` this replaces also swept in pip and setuptools from the runner image (the one
   # standing finding then, PYSEC-2026-3447, was in setuptools, a build-time package this project neither declares
   # nor ships). --no-deps --disable-pip audits the pinned list as written, so the lock need not be installed.
-  # Accepted advisories: none. To accept one, name it — `--ignore-vuln <id>` with the reason beside it. Not
+  # Accepted advisories (2026-12-27): CVE-2026-137940, pillow 13.0.0 ImageMath integer-divide overflow — no fixed
+  # release yet, and nothing here calls PIL.ImageMath (grep apps/ config/). Drop the ignore when pillow ships a fix.
+  # To accept another, name it — `--ignore-vuln <id>` with the reason beside it. Not
   # `continue-on-error`, which accepts everything that ever lands.
   audit-pip:
     runs-on: ubuntu-latest
@@ -372,7 +374,7 @@ jobs:
         run: |
           cd backend
           pip install pip-audit
-          pip-audit --strict --desc -r requirements.lock --no-deps --disable-pip
+          pip-audit --strict --desc -r requirements.lock --no-deps --disable-pip --ignore-vuln CVE-2026-137940
 
   # The soul app (Expo). JS gates only: typecheck, lint, jest (jest-expo, no
   # simulator). Native builds are not part of CI — they need Xcode / the
