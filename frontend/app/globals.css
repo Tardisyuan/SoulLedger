@@ -923,7 +923,7 @@
     --bottom-bar: 0px;
     /* 屏底的安全区(iPhone 的 Home 指示条、安卓手势条)。只有 viewport 写了 `viewport-fit=cover`(app/layout.tsx)才非零。 */
     --safe-b: env(safe-area-inset-bottom, 0px);
-    /* 门内页签条(`DoorTabs`)的高:画出来时它把 45px(「司」两行,90px)写进 `--door-tabs-on`;≤ 768 不画那一条,下面归 0。 */
+    /* 门内页签条(`DoorTabs`)的高:画出来时它把 45px(「司」两行,89px)写进 `--door-tabs-on`;≤ 768 不画那一条,下面归 0。 */
     --door-tabs-h: var(--door-tabs-on, 0px);
     /* 状态标签的高(第三十批第 1 步第 2 条):触屏 28,精确指针 22(下面「精确指针的默认档」里覆盖)。
        28 由 scripts/build-tokens.mjs 从 component.tokens.json 的 `tag-h` 写入(App 的 `touch.tag` 同源)。 */

@@ -260,7 +260,7 @@ export function DoorTabs() {
 
   useEffect(() => {
     if (!show) return;
-    document.documentElement.style.setProperty("--door-tabs-on", twoRows ? "90px" : "45px");
+    document.documentElement.style.setProperty("--door-tabs-on", twoRows ? "89px" : "45px");
     return () => {
       document.documentElement.style.removeProperty("--door-tabs-on");
     };

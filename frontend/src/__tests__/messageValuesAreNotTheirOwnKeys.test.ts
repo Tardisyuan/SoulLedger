@@ -5,7 +5,7 @@
  *
  * WHY。约 40 个前端套件把 i18n 桩成 `t: (k) => k`,其中 13 个直接断言键:
  * `WorkflowPage.test.tsx:105` 写着 `getByText("workflow.no_description")`,另有
- * WelcomePage / AuditPage / NotificationsPage / LedgerPage / JudgmentQueueConsole /
+ * WelcomePage / AuditPage / NotificationsPage / LedgerPage / CaseDesk /
  * DataGrid / CommentThread / PostCard / ProfileCard / SoulEditModal /
  * PermissionDenied。那些断言的形状是 `key === key`,与 bundle 里写的是什么无关。
  *

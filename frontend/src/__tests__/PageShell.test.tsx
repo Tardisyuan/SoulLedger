@@ -649,7 +649,7 @@ describe("PageShell density", () => {
    * 不写**。读上下文之后,18 个落进的语义槽只有三个,而且**每一个槽都已经有
    * 一处逐字符吻合 `<h2>` 那一档的 `<h3>`**:
    *
-   *     区块标签    JudgmentQueueConsole:614 与 QueueContext 的四处,text-2xs uppercase
+   *     区块标签    JudgmentQueueContext 的几处,text-2xs uppercase
    *     面板标题    workflow/page/TemplatePreview.tsx:145,text-md(它的行注释就写着
    *                 「06 是区块标题那一档」)
    *     列表行标题  organizations:142 与 permissions/RolesGrid.tsx:40,text-sm font-medium

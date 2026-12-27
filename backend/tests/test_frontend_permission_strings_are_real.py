@@ -176,7 +176,7 @@ def test_the_scan_reads_hook_calls_as_well_as_props():
     for name, path in (
         ("system.settings", "frontend/app/permissions/page.tsx"),
         ("audit.read", "frontend/app/audit/page.tsx"),
-        ("judgment.execute", "frontend/src/components/judgment/JudgmentQueueConsole.tsx"),
+        ("judgment.execute", "frontend/src/components/desk/CaseDesk.tsx"),
     ):
         assert path in usages.get(name, set()), (
             f"hasPermission({name!r}) in {path} is not seen by the scan"

@@ -1581,11 +1581,12 @@ export class ApiMock {
 
     // ── Dispatch ──
     // The dispatch page asks for its two tables with `settled` (DispatchFilter).
-    this.on("GET", "/dispatch/records/", (call) => ({
-      body: paginated(
-        call.query.settled === "true" ? [EXECUTED_DISPATCH] : call.query.settled === "false" ? [PROPOSED_DISPATCH] : [PROPOSED_DISPATCH, EXECUTED_DISPATCH],
-      ),
-    }));
+    // One `{ body }` per answer: `test_e2e_fixtures_match_the_serializers.py` reads them.
+    this.on("GET", "/dispatch/records/", (call) => {
+      if (call.query.settled === "true") return { body: paginated([EXECUTED_DISPATCH]) };
+      if (call.query.settled === "false") return { body: paginated([PROPOSED_DISPATCH]) };
+      return { body: paginated([PROPOSED_DISPATCH, EXECUTED_DISPATCH]) };
+    });
     // Detail goes through `DispatchRecordSerializer`, which sends everything
     // the list serializer does *and* `reason`, `dispatched_by` and the
     // timestamps. The two fixtures are separate so that a list assertion
