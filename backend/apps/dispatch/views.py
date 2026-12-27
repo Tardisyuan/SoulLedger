@@ -13,7 +13,7 @@ from apps.actors.models import Actor
 from apps.core.exports import export_csv
 from apps.core.idempotency import idempotent
 from apps.core.permissions import CodenamePermission
-from apps.core.problems import Problem, problem
+from apps.core.problems import Problem, ProblemSerializer, problem
 from apps.core.request_local import clear_current_user, set_current_request, set_current_user
 from apps.core.shard_reads import with_fanout
 from apps.core.tenant import (
@@ -66,6 +66,11 @@ from apps.dispatch.services import (
 from apps.perm.filters import DataScopeFilter
 from apps.realms.serializers import RealmLocalizedSerializer
 from apps.tenants.models import Tenant
+
+
+def _problems(*codes):
+    """`{code: ProblemSerializer}` for an action's `responses=`: every refusal here is a problem body."""
+    return dict.fromkeys(codes, ProblemSerializer)
 
 
 def _refused(exc):
@@ -570,6 +575,7 @@ class DispatchRecordViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUs
             )
         return Response(DispatchRecordListSerializer(history, many=True, context=self.get_serializer_context()).data)
 
+    @extend_schema(request=None, responses={200: DispatchRecordSerializer, **_problems(400, 403, 404, 409, 422, 423)})
     @action(detail=True, methods=["post"])
     @idempotent
     def approve(self, request, pk=None):
@@ -589,6 +595,8 @@ class DispatchRecordViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUs
         except ValueError as e:
             return _refused(e)
 
+    @extend_schema(request=DispatchRejectSerializer,
+                   responses={200: DispatchRecordSerializer, **_problems(400, 403, 404)})
     @action(detail=True, methods=["post"])
     def reject(self, request, pk=None):
         """
@@ -654,6 +662,7 @@ class DispatchRecordViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUs
             return problem(status.HTTP_409_CONFLICT, exc.code, str(exc), dispatch_status=exc.status)
         return Response(DispatchRecordSerializer(dispatch_record, context=self.get_serializer_context()).data)
 
+    @extend_schema(request=None, responses={200: DispatchRecordSerializer, **_problems(400, 403, 404, 409, 422, 423)})
     @action(detail=True, methods=["post"])
     @idempotent
     def execute(self, request, pk=None):
@@ -922,6 +931,8 @@ class CrossTenantJudgmentViewSet(AuditUserViewSetMixin, CodenameViewSetMixin,
         refused = self._initiator_or_403(request, self.get_object())
         return refused if refused is not None else super().destroy(request, *args, **kwargs)
 
+    @extend_schema(request=CrossTenantJudgmentParticipateSerializer,
+                   responses={200: CrossTenantJudgmentSerializer, **_problems(400, 403, 404, 409, 423)})
     @action(detail=True, methods=["post"])
     def participate(self, request, pk=None):
         """
@@ -1072,6 +1083,8 @@ class CrossTenantJudgmentViewSet(AuditUserViewSetMixin, CodenameViewSetMixin,
         except ValueError as e:
             return problem(status.HTTP_400_BAD_REQUEST, None, str(e))
 
+    @extend_schema(request=CrossTenantJudgmentConcludeSerializer,
+                   responses={200: CrossTenantJudgmentSerializer, **_problems(400, 403, 404, 409)})
     @action(detail=True, methods=["post"])
     def conclude(self, request, pk=None):
         """

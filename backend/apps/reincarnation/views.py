@@ -8,7 +8,7 @@ from rest_framework.response import Response
 
 from apps.core.idempotency import idempotent
 from apps.core.permissions import CodenamePermission, TenantPermission
-from apps.core.problems import problem
+from apps.core.problems import ProblemSerializer, problem
 from apps.core.tenant import request_tenant
 from apps.core.viewsets import AuditUserViewSetMixin, CodenameViewSetMixin, DataScopeViewSetMixin
 from apps.reincarnation.models import Reincarnation
@@ -98,6 +98,9 @@ class ReincarnationViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUse
             return Response([])
         return Response([{"rebirth_form": form, **row} for form, row in quota_usage(tenant).items()])
 
+    @extend_schema(request=RebirthRequestSerializer,
+                   responses={201: ReincarnationSerializer,
+                              **dict.fromkeys((400, 403, 404, 409, 422, 423), ProblemSerializer)})
     @action(detail=False, methods=["post"])
     @idempotent
     def reborn(self, request):

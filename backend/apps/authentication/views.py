@@ -11,7 +11,7 @@ from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.db import transaction
 from drf_spectacular.types import OpenApiTypes
-from drf_spectacular.utils import OpenApiResponse, PolymorphicProxySerializer, extend_schema
+from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, PolymorphicProxySerializer, extend_schema
 from rest_framework import serializers, status, viewsets
 from rest_framework.decorators import (
     action,
@@ -412,6 +412,9 @@ class UserViewSet(AuditUserViewSetMixin, CodenameViewSetMixin, viewsets.ModelVie
             return problem(e.status, e.code, e.detail, **e.extra)
         return Response(UserManagementSerializer(user).data)
 
+    @extend_schema(request=SecondFactorProofSerializer,
+                   responses={200: UserManagementSerializer, 400: OpenApiTypes.OBJECT, 403: ProblemSerializer,
+                              404: ProblemSerializer, 429: OpenApiTypes.OBJECT})
     @action(detail=True, methods=['post'])
     def activate(self, request, pk=None):
         """激活指定用户。与停用同一条规则(`_target_refusal`,审计 2026-11-11 P-06):对另一位 ADMIN 只许无殿 ADMIN
@@ -533,13 +536,15 @@ class UserViewSet(AuditUserViewSetMixin, CodenameViewSetMixin, viewsets.ModelVie
             return Response({'updated': updated})
         return Response({'updated': updated, 'held': held})
 
-    @extend_schema(responses=UserBatchUpdateResultSerializer)
+    @extend_schema(request=UserBatchRequestSerializer,
+                   responses={200: UserBatchUpdateResultSerializer, 400: ProblemSerializer})
     @action(detail=False, methods=['post'])
     def batch_activate(self, request):
         """批量激活用户"""
         return self._batch_set_active(request, True)
 
-    @extend_schema(responses=UserBatchDeactivateResultSerializer)
+    @extend_schema(request=UserBatchRequestSerializer,
+                   responses={200: UserBatchDeactivateResultSerializer, 400: ProblemSerializer})
     @action(detail=False, methods=['post'])
     def batch_deactivate(self, request):
         """批量停用用户"""
@@ -652,7 +657,16 @@ class UserViewSet(AuditUserViewSetMixin, CodenameViewSetMixin, viewsets.ModelVie
         record_export(request, resource='user', rows=rows)
         return response
 
-    @extend_schema(responses=UserImportResultSerializer)
+    @extend_schema(
+        parameters=[OpenApiParameter('dry_run', str, OpenApiParameter.QUERY, required=False,
+                                     description='`1` / `true` / `yes`: check the rows, write nothing.')],
+        request={'multipart/form-data': {
+            'type': 'object',
+            'properties': {'file': {'type': 'string', 'format': 'binary'}, 'dry_run': {'type': 'string'}},
+            'required': ['file'],
+        }},
+        responses={200: UserImportResultSerializer, 400: ProblemSerializer},
+    )
     @action(detail=False, methods=['post'])
     def import_csv(self, request):
         """从CSV文件批量导入用户"""
