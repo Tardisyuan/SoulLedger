@@ -7,14 +7,14 @@ from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
-from rest_framework.exceptions import MethodNotAllowed
+from rest_framework.exceptions import MethodNotAllowed, ValidationError
 from rest_framework.response import Response
 
 from apps.core.client_ip import get_client_ip
 from apps.core.exports import export_csv
 from apps.core.mixins import TenantCreateMixin, TenantQuerySetMixin
 from apps.core.permissions import CodenamePermission, TenantPermission
-from apps.core.problems import problem
+from apps.core.problems import Problem, problem
 from apps.core.shard_reads import with_fanout
 from apps.core.tenant import request_tenant, scope_to_tenant
 from apps.core.viewsets import AuditUserViewSetMixin, CodenameViewSetMixin, DataScopeViewSetMixin
@@ -51,6 +51,19 @@ from apps.workflow.serializers import (
     refuse_started,
 )
 from apps.workflow.services import WorkflowInProgressError, WorkflowService, decide
+
+
+def _written_reason(request, detail):
+    """The reason `advance` / `escalate` / `terminate` demand, through `WorkflowReasonSerializer` (at most 1000
+    characters). Missing, null or blank answers 400 `reason_required` as before; any other bad body (a non-string
+    reason, an array body) the 400 validation problem — read raw, those were an AttributeError, a 500."""
+    body = WorkflowReasonSerializer(data=request.data)
+    if body.is_valid():
+        return body.validated_data["reason"]
+    codes = {e.code for e in body.errors.get("reason", ())}
+    if set(body.errors) == {"reason"} and codes <= {"required", "null", "blank"}:
+        raise Problem(status.HTTP_400_BAD_REQUEST, "reason_required", detail)
+    raise ValidationError(body.errors)
 
 
 class WorkflowTemplateViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, TenantQuerySetMixin, TenantCreateMixin, AuditUserViewSetMixin, viewsets.ModelViewSet):
@@ -568,9 +581,7 @@ class ApprovalWorkflowViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, Tenan
         moved the flow past which stop and why (2026-10-29).
         """
         workflow = self.get_object()
-        reason = (request.data.get("reason") or "").strip()
-        if not reason:
-            return problem(status.HTTP_400_BAD_REQUEST, "reason_required", "推进必须说明理由")
+        reason = _written_reason(request, "推进必须说明理由")
         node = workflow.current_node  # None on a hand-built flow with no pointer: advance only sets it
         try:
             advanced = workflow.advance_to_next(user=request.user, reason=reason)
@@ -602,6 +613,8 @@ class ApprovalWorkflowViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, Tenan
         )
         return Response(ApprovalWorkflowSerializer(workflow, context={"request": request}).data)
 
+    @extend_schema(request=WorkflowReasonSerializer, responses={200: ApprovalWorkflowSerializer,
+                                                                400: OpenApiTypes.OBJECT, 409: OpenApiTypes.OBJECT})
     @action(detail=True, methods=["post"])
     def escalate(self, request, pk=None):
         """
@@ -621,9 +634,7 @@ class ApprovalWorkflowViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, Tenan
         """
         workflow = self.get_object()
 
-        reason = (request.data.get("reason") or "").strip()
-        if not reason:
-            return problem(status.HTTP_400_BAD_REQUEST, "reason_required", "越级推进必须说明理由")
+        reason = _written_reason(request, "越级推进必须说明理由")
 
         node = workflow.current_node
         # Marks the node ESCALATED before moving on. Calling `advance_to_next`
@@ -676,9 +687,7 @@ class ApprovalWorkflowViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, Tenan
         409 `workflow_finished` when it had already ended.
         """
         workflow = self.get_object()
-        reason = (request.data.get("reason") or "").strip()
-        if not reason:
-            return problem(status.HTTP_400_BAD_REQUEST, "reason_required", "结束流程必须说明理由")
+        reason = _written_reason(request, "结束流程必须说明理由")
         from django.db import transaction
 
         from apps.audit.models import AuditAction

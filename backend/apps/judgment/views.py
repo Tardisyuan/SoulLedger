@@ -22,6 +22,7 @@ from apps.core.mixins import TenantCreateMixin, TenantQuerySetMixin
 from apps.core.permissions import CodenamePermission, TenantPermission
 from apps.core.problem_codes import ProblemCode
 from apps.core.problems import problem
+from apps.core.reason import ReasonSerializer, read_reason
 from apps.core.request_local import clear_current_user, set_current_request, set_current_user
 from apps.core.shard_search import ShardSearchFilter
 from apps.core.tenant import request_tenant, scope_to_tenant
@@ -351,25 +352,27 @@ class JudgmentViewSet(JudgmentAIActionsMixin, NegativeConfessionActionsMixin, Ca
         once it carries a verdict (Stage 4 §4.7: archivable instead)."""
         judgment = self.get_object()
         claims.assert_may_edit(judgment, request, "delete")
-        reason = request.data.get("reason", "") if hasattr(request, "data") else ""
+        reason = read_reason(request)
         try:
             judgment.delete_or_raise(user=request.user, reason=reason)
         except DeletionNotAllowedError as exc:
             return problem(status.HTTP_409_CONFLICT, None, str(exc), archivable=exc.archivable)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
+    @extend_schema(request=ReasonSerializer, responses={200: JudgmentSerializer, 400: OpenApiTypes.OBJECT})
     @action(detail=True, methods=["post"])
     def archive(self, request, pk=None):
         """Archive a judgment that carries a verdict and so cannot be
         deleted. See Judgment.can_delete."""
         judgment = self.get_object()
+        reason = read_reason(request)
         if judgment.can_delete:
             return problem(status.HTTP_400_BAD_REQUEST, None,
                            "This judgment has no verdict; delete it instead of archiving.")
-        reason = request.data.get("reason", "")
         judgment.archive(user=request.user, reason=reason)
         return Response(JudgmentSerializer(judgment).data)
 
+    @extend_schema(request=None, responses=JudgmentSerializer)
     @action(detail=True, methods=["post"])
     def unarchive(self, request, pk=None):
         """Undo archive(): the judgment returns to the lists."""

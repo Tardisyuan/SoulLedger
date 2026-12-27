@@ -9,6 +9,7 @@ from rest_framework.response import Response
 
 from apps.core.permissions import CodenamePermission, TenantPermission
 from apps.core.problems import problem
+from apps.core.reason import read_reason
 from apps.core.tenant import ADMIN_ROLES, is_tenant_exempt
 from apps.core.versioned import VersionedMemo
 from apps.core.viewsets import AuditUserViewSetMixin, CodenameViewSetMixin
@@ -146,7 +147,7 @@ class MenuViewSet(AuditUserViewSetMixin, CodenameViewSetMixin, viewsets.ModelVie
         # cascades over it for real (F-ADM-03). Delete the children first.
         if Menu.objects.filter(parent=menu).exists():
             return problem(status.HTTP_409_CONFLICT, "has_children", "Delete or move its sub-menus first.")
-        reason = request.data.get("reason", "") if hasattr(request, "data") else ""
+        reason = read_reason(request)
         menu.soft_delete(user=request.user, reason=reason)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
