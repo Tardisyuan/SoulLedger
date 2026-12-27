@@ -7104,14 +7104,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/Disposition'
+              $ref: '#/components/schemas/Reason'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/Disposition'
+              $ref: '#/components/schemas/Reason'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/Disposition'
-        required: true
+              $ref: '#/components/schemas/Reason'
       security:
       - jwtAuth: []
       responses:
@@ -7120,6 +7119,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Disposition'
+          description: ''
+        '400':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
           description: ''
   /api/v1/disposition/{id}/execute/:
     post:
@@ -7207,18 +7212,6 @@ paths:
         required: true
       tags:
       - v1
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/Disposition'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/Disposition'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/Disposition'
-        required: true
       security:
       - jwtAuth: []
       responses:
@@ -8238,14 +8231,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/Judgment'
+              $ref: '#/components/schemas/Reason'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/Judgment'
+              $ref: '#/components/schemas/Reason'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/Judgment'
-        required: true
+              $ref: '#/components/schemas/Reason'
       security:
       - jwtAuth: []
       responses:
@@ -8254,6 +8246,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Judgment'
+          description: ''
+        '400':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
           description: ''
   /api/v1/judgment/{id}/attachments/:
     get:
@@ -9433,18 +9431,6 @@ paths:
         required: true
       tags:
       - v1
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/Judgment'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/Judgment'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/Judgment'
-        required: true
       security:
       - jwtAuth: []
       responses:
@@ -21434,22 +21420,28 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/Soul'
+              $ref: '#/components/schemas/SoulRecord'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/Soul'
+              $ref: '#/components/schemas/SoulRecord'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/Soul'
+              $ref: '#/components/schemas/SoulRecord'
         required: true
       security:
       - jwtAuth: []
       responses:
-        '200':
+        '201':
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Soul'
+                $ref: '#/components/schemas/SoulRecord'
+          description: ''
+        '400':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
           description: ''
   /api/v1/souls/{id}/archive/:
     post:
@@ -21472,14 +21464,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/Soul'
+              $ref: '#/components/schemas/Reason'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/Soul'
+              $ref: '#/components/schemas/Reason'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/Soul'
-        required: true
+              $ref: '#/components/schemas/Reason'
       security:
       - jwtAuth: []
       responses:
@@ -21488,6 +21479,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Soul'
+          description: ''
+        '400':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
           description: ''
   /api/v1/souls/{id}/correct_settlement/:
     post:
@@ -21512,14 +21509,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/Soul'
+              $ref: '#/components/schemas/SettlementCorrection'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/Soul'
+              $ref: '#/components/schemas/SettlementCorrection'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/Soul'
-        required: true
+              $ref: '#/components/schemas/SettlementCorrection'
       security:
       - jwtAuth: []
       responses:
@@ -21528,6 +21524,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Soul'
+          description: ''
+        '400':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
           description: ''
   /api/v1/souls/{id}/die/:
     post:
@@ -21547,14 +21549,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/Soul'
+              $ref: '#/components/schemas/SoulDie'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/Soul'
+              $ref: '#/components/schemas/SoulDie'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/Soul'
-        required: true
+              $ref: '#/components/schemas/SoulDie'
       security:
       - jwtAuth: []
       responses:
@@ -21563,6 +21564,18 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Soul'
+          description: ''
+        '400':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: ''
+        '409':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
           description: ''
   /api/v1/souls/{id}/karma/:
     get:
@@ -21956,18 +21969,6 @@ paths:
         required: true
       tags:
       - v1
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/Soul'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/Soul'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/Soul'
-        required: true
       security:
       - jwtAuth: []
       responses:
@@ -21975,7 +21976,19 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Soul'
+                $ref: '#/components/schemas/SoulRecord'
+          description: ''
+        '400':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: ''
+        '404':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
           description: ''
   /api/v1/souls/{id}/records/{record_id}/unacknowledge-date-warning/:
     post:
@@ -22008,18 +22021,6 @@ paths:
         required: true
       tags:
       - v1
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/Soul'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/Soul'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/Soul'
-        required: true
       security:
       - jwtAuth: []
       responses:
@@ -22027,7 +22028,19 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Soul'
+                $ref: '#/components/schemas/SoulRecord'
+          description: ''
+        '400':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: ''
+        '404':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
           description: ''
   /api/v1/souls/{id}/station/:
     post:
@@ -22096,13 +22109,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/Soul'
+              $ref: '#/components/schemas/SoulTransition'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/Soul'
+              $ref: '#/components/schemas/SoulTransition'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/Soul'
+              $ref: '#/components/schemas/SoulTransition'
         required: true
       security:
       - jwtAuth: []
@@ -22112,6 +22125,24 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Soul'
+          description: ''
+        '400':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: ''
+        '403':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: ''
+        '409':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
           description: ''
   /api/v1/souls/{id}/unarchive/:
     post:
@@ -22127,18 +22158,6 @@ paths:
         required: true
       tags:
       - v1
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/Soul'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/Soul'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/Soul'
-        required: true
       security:
       - jwtAuth: []
       responses:
@@ -24060,13 +24079,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ApprovalWorkflow'
+              $ref: '#/components/schemas/WorkflowReason'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/ApprovalWorkflow'
+              $ref: '#/components/schemas/WorkflowReason'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/ApprovalWorkflow'
+              $ref: '#/components/schemas/WorkflowReason'
         required: true
       security:
       - jwtAuth: []
@@ -24076,6 +24095,18 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApprovalWorkflow'
+          description: ''
+        '400':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: ''
+        '409':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
           description: ''
   /api/v1/workflows/{id}/segments/{order}/pick/:
     post:
@@ -45488,6 +45519,13 @@ components:
         * `BLISS` - Heaven / Bliss
         * `NEUTRAL` - Neutral / Between
         * `ANNIHILATION` - Annihilation
+    Reason:
+      type: object
+      properties:
+        reason:
+          type: string
+          default: ''
+          maxLength: 500
     RebirthAppeal:
       type: object
       properties:
@@ -47370,6 +47408,15 @@ components:
       - code
       - email
       - new_password
+    SettlementCorrection:
+      type: object
+      description: '`POST /souls/{id}/correct_settlement/`: the reason goes into the
+        event payload, not a 500-wide column.'
+      properties:
+        reason:
+          type: string
+          default: ''
+          maxLength: 1000
     SeverityEnum:
       enum:
       - error
@@ -48398,6 +48445,19 @@ components:
       required:
       - credential
       - soul_code
+    SoulDie:
+      type: object
+      description: '`POST /souls/{id}/die/` (and `transition` to JUDGING, which hands
+        over to it).'
+      properties:
+        location:
+          type: string
+          default: ''
+          maxLength: 255
+        death_date:
+          nullable: true
+          description: '"YYYY-MM-DD" or {year, month?, day?} (BCE: negative year);
+            absent keeps the death date on file, else today.'
     SoulEvent:
       type: object
       properties:
@@ -49790,6 +49850,18 @@ components:
       required:
       - access
       - refresh
+    SoulTransition:
+      type: object
+      description: Serializer for state transition requests.
+      properties:
+        new_state:
+          $ref: '#/components/schemas/CurrentStateEnum'
+        reason:
+          type: string
+          default: ''
+          maxLength: 500
+      required:
+      - new_state
     SoulsByRealm:
       type: object
       description: Executed, non-archived dispositions with a destination realm.

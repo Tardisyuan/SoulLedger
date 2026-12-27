@@ -16,6 +16,7 @@ from apps.core.mixins import TenantCreateMixin, TenantQuerySetMixin
 from apps.core.pagination import TotalOrderPagination
 from apps.core.permissions import CodenamePermission, TenantPermission
 from apps.core.problems import problem
+from apps.core.reason import ReasonSerializer, read_reason
 from apps.core.viewsets import AuditUserViewSetMixin, CodenameViewSetMixin, DataScopeViewSetMixin
 from apps.disposition.expiry import term_end_sort_key
 from apps.disposition.models import SECTION_FILTERS, Disposition, DispositionSection
@@ -361,7 +362,7 @@ class DispositionViewSet(CodenameViewSetMixin, TenantQuerySetMixin, DataScopeVie
         in practice this is true of every Disposition, since one is only
         ever created once its Judgment has concluded)."""
         disposition = self.get_object()
-        reason = request.data.get("reason", "") if hasattr(request, "data") else ""
+        reason = read_reason(request)
         try:
             disposition.delete_or_raise(user=request.user, reason=reason)
         except DeletionNotAllowedError as exc:
@@ -388,18 +389,20 @@ class DispositionViewSet(CodenameViewSetMixin, TenantQuerySetMixin, DataScopeVie
             resource="disposition",
         )
 
+    @extend_schema(request=ReasonSerializer, responses={200: DispositionSerializer, 400: OpenApiTypes.OBJECT})
     @action(detail=True, methods=["post"])
     def archive(self, request, pk=None):
         """Archive a disposition tied to a concluded verdict. See
         Disposition.can_delete."""
         disposition = self.get_object()
+        reason = read_reason(request)
         if disposition.can_delete:
             return problem(status.HTTP_400_BAD_REQUEST, None,
                            "This disposition has no concluded verdict; delete it instead of archiving.")
-        reason = request.data.get("reason", "")
         disposition.archive(user=request.user, reason=reason)
         return Response(DispositionSerializer(disposition, context=self.get_serializer_context()).data)
 
+    @extend_schema(request=None, responses=DispositionSerializer)
     @action(detail=True, methods=["post"])
     def unarchive(self, request, pk=None):
         """Undo archive(): the disposition returns to the lists."""

@@ -20,6 +20,7 @@ from apps.core.exports import record_export, refuse_if_too_many
 from apps.core.pagination import total_order
 from apps.core.permissions import CodenamePermission, TenantPermission
 from apps.core.problems import problem
+from apps.core.reason import ReasonSerializer, read_reason
 from apps.core.tenant import is_tenant_exempt, residence_read_allowed, scope_to_tenant
 from apps.core.viewsets import AuditUserViewSetMixin, CodenameViewSetMixin, DataScopeViewSetMixin
 from apps.ledger.serializers import LedgerSummarySerializer
@@ -33,9 +34,11 @@ from apps.souls.record_models import SoulRecord
 from apps.souls.serializers import (
     SOUL_BATCH_RECYCLE_MAX,
     SOUL_EXPORT_COLUMNS,
+    SettlementCorrectionSerializer,
     SoulBatchRecycleErrorSerializer,
     SoulBatchRecycleResultSerializer,
     SoulBatchRecycleSerializer,
+    SoulDieSerializer,
     SoulImportCommitSerializer,
     SoulImportFileErrorSerializer,
     SoulImportPreviewSerializer,
@@ -223,7 +226,7 @@ class SoulViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUserViewSetM
         archivable instead of deletable once a verdict exists).
         """
         soul = self.get_object()
-        reason = request.data.get("reason", "") if hasattr(request, "data") else ""
+        reason = read_reason(request)
         try:
             soul.delete_with_cascade(user=request.user, reason=reason)
         except DeletionNotAllowedError as exc:
@@ -545,19 +548,21 @@ class SoulViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUserViewSetM
         return problem(status.HTTP_404_NOT_FOUND, "not_found", "These souls were not found. Nothing was deleted.",
                        ids=ids)
 
+    @extend_schema(request=ReasonSerializer, responses={200: SoulSerializer, 400: OpenApiTypes.OBJECT})
     @action(detail=True, methods=["post"])
     def archive(self, request, pk=None):
         """Archive a soul that has a concluded judgment and so cannot be
         deleted — removes it from normal lists without pretending the
         judicial history can be unwound. See Soul.has_concluded_judgment."""
         soul = self.get_object()
+        reason = read_reason(request)
         if not soul.has_concluded_judgment:
             return problem(status.HTTP_400_BAD_REQUEST, None,
                            "This soul has no concluded judgment; delete it instead of archiving.")
-        reason = request.data.get("reason", "")
         soul.archive(user=request.user, reason=reason)
         return Response(SoulSerializer(soul).data)
 
+    @extend_schema(request=None, responses=SoulSerializer)
     @action(detail=True, methods=["post"])
     def unarchive(self, request, pk=None):
         """Undo archive(): the soul returns to the lists."""
@@ -565,6 +570,7 @@ class SoulViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUserViewSetM
         soul.unarchive()
         return Response(SoulSerializer(soul).data)
 
+    @extend_schema(request=SettlementCorrectionSerializer, responses={200: SoulSerializer, 400: OpenApiTypes.OBJECT})
     @action(detail=True, methods=["post"])
     def correct_settlement(self, request, pk=None):
         """Revert a SETTLED soul to DISPOSED to fix a data-entry error.
@@ -574,7 +580,7 @@ class SoulViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUserViewSetM
         correction. See Soul.correct_settlement.
         """
         soul = self.get_object()
-        reason = request.data.get("reason", "")
+        reason = read_reason(request, SettlementCorrectionSerializer)
         if not reason:
             return problem(status.HTTP_400_BAD_REQUEST, None, "A reason is required to correct a settlement.")
         try:
@@ -583,20 +589,22 @@ class SoulViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUserViewSetM
             return problem(status.HTTP_400_BAD_REQUEST, None, str(exc))
         return Response(SoulSerializer(soul).data)
 
+    @extend_schema(request=SoulDieSerializer, responses={200: SoulSerializer, 400: OpenApiTypes.OBJECT,
+                                                         409: OpenApiTypes.OBJECT})
     @action(detail=True, methods=["post"])
     def die(self, request, pk=None):
         """Mark soul as dead and begin judgment."""
         soul = self.get_object()
         if soul.current_state != SoulState.ALIVE:
             return problem(status.HTTP_400_BAD_REQUEST, None, f"Cannot die: soul is already {soul.current_state}")
-        location = request.data.get("location", "")
-        if not isinstance(location, str) or len(location) > 255:  # Soul.death_location's width
-            return problem(status.HTTP_400_BAD_REQUEST, None, "location must be text of at most 255 characters")
+        body = SoulDieSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        location = body.validated_data["location"]
         # Absent = keep the death date on file (F-DEATH-01), else today. The cross-date rules (death before
         # birth, a lifespan past 150 years) are checked inside `Soul.die` against the date it will record, so
         # every door into a death — this one, death sync, 土地公, the capture hand-over — applies them alike;
         # `DeathDateError` and a malformed date are both ValueErrors and answer 400 below.
-        death_date = request.data.get("death_date")
+        death_date = body.validated_data.get("death_date")
         try:
             success = soul.die(death_date=death_date, location=location)
         except ValueError as exc:
@@ -605,6 +613,8 @@ class SoulViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUserViewSetM
             return Response(SoulSerializer(soul).data)
         return problem(status.HTTP_400_BAD_REQUEST, None, "Transition failed")
 
+    @extend_schema(request=SoulTransitionSerializer, responses={200: SoulSerializer, 400: OpenApiTypes.OBJECT,
+                                                                403: OpenApiTypes.OBJECT, 409: OpenApiTypes.OBJECT})
     @action(detail=True, methods=["post"])
     def transition(self, request, pk=None):
         """Manually trigger a state transition."""
@@ -689,6 +699,7 @@ class SoulViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUserViewSetM
         summary = LedgerService.get_ledger_summary(soul)
         return Response(ledger_body_for(request.user, summary))
 
+    @extend_schema(request=SoulRecordSerializer, responses={201: SoulRecordSerializer, 400: OpenApiTypes.OBJECT})
     @action(detail=True, methods=["post"])
     def add_record(self, request, pk=None):
         """Add a merit or demerit record to a soul."""
@@ -785,6 +796,8 @@ class SoulViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUserViewSetM
         return Response(SoulSerializer(soul, context=self.get_serializer_context()).data)
 
     @extend_schema(
+        request=None,
+        responses={200: SoulRecordSerializer, 400: OpenApiTypes.OBJECT, 404: OpenApiTypes.OBJECT},
         parameters=[
             OpenApiParameter(
                 "record_id",
@@ -848,6 +861,8 @@ class SoulViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUserViewSetM
         return Response(SoulRecordSerializer(record).data)
 
     @extend_schema(
+        request=None,
+        responses={200: SoulRecordSerializer, 400: OpenApiTypes.OBJECT, 404: OpenApiTypes.OBJECT},
         parameters=[
             OpenApiParameter(
                 "record_id",

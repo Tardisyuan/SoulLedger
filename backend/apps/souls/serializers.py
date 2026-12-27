@@ -10,6 +10,7 @@ from apps.core.archive import ARCHIVE_FIELDS, ArchiveSerializerMixin
 from apps.core.csv_safe import csv_safe
 from apps.core.field_permissions import DROP, FieldPermissionMixin, hidden_fields, withhold
 from apps.core.problems import ProblemSerializer
+from apps.core.reason import ReasonSerializer
 from apps.core.tenant import is_civilization_admin, is_hall_less_admin, request_civilization, request_tenant
 from apps.org.ownership import check_owner_org, owner_org_field
 from apps.souls import acheron
@@ -1088,6 +1089,31 @@ class SoulTransitionSerializer(serializers.Serializer):
     """Serializer for state transition requests."""
     new_state = serializers.ChoiceField(choices=SoulState.choices)
     reason = serializers.CharField(max_length=500, required=False, default="")
+
+
+class SettlementCorrectionSerializer(ReasonSerializer):
+    """`POST /souls/{id}/correct_settlement/`: the reason goes into the event payload, not a 500-wide column."""
+    reason = serializers.CharField(max_length=1000, allow_blank=True, default="")
+
+
+class _StrictTextField(serializers.CharField):
+    """A CharField that refuses a number instead of turning it into text (DRF's CharField takes `5` as "5")."""
+
+    def to_internal_value(self, data):
+        if not isinstance(data, str):
+            self.fail("invalid")
+        return super().to_internal_value(data)
+
+
+class SoulDieSerializer(serializers.Serializer):
+    """`POST /souls/{id}/die/` (and `transition` to JUDGING, which hands over to it)."""
+    location = _StrictTextField(max_length=255, allow_blank=True, default="",  # Soul.death_location's width
+                                     trim_whitespace=False)
+    # Passed through to `Soul.die` (parse_historical_date): "YYYY-MM-DD" or {year, month, day}, BCE as a negative
+    # year. A malformed one is its ValueError, answered 400 by the view.
+    death_date = serializers.JSONField(required=False, allow_null=True,
+                                       help_text="\"YYYY-MM-DD\" or {year, month?, day?} (BCE: negative year); "
+                                                 "absent keeps the death date on file, else today.")
 
 
 #: Upper bound on one `POST /souls/batch-recycle/`. Every id is a full
