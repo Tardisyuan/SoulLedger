@@ -71,6 +71,13 @@ This file is not.」
 | 根布局必须渲染 `PlatformProvider` | web 实现 `frontend/lib/platform/web.ts` | `[test:platformAdapterIsInstalled]`（读 `app/layout.tsx` 源码断言） |
 | `frontend/src/hooks/` 只剩视图层五个：`useChartColors` / `usePermissions` / `useRowTransitions` / `useSidebarMenus` / `useWideViewport`（2026-09-26 目录实况；数据 hook 十六个在 `packages/core/src/hooks/`） | 目录实况 | `[多数派]` |
 
+**两个 App 不用 TanStack Query**（决定，2026-12-28）：`mobile/`、`mobile-officer/`、`packages/mobile-ui/` 都不依赖它，
+`packages/core` 里基于它的数据 hook 只给网页用；App 直接调 `packages/core/src/api/*`。
+一次请求用 `useRemote`（`packages/mobile-ui/src/ui.tsx`：换 fetcher 就丢掉旧请求的回答、骨架最短停留、刷新失败时留着旧内容并记下时间），
+回到页面或重新联网的刷新用旁边的 `useReloadOnRefocus` / `useReloadOnReconnect`；翻页用 `usePaged`（灵魂端 `mobile/src/paged.tsx`）
+和 `useMoreRows`（官员端 `mobile-officer/src/paged.tsx`）；官员端断网时读 `mobile-officer/src/readCache.ts`。
+App 里没有跨页共享、按键失效的查询缓存，也就没有它要解决的问题。等真出现这种需要（两屏要读同一份、改一处要让多处失效）再重新谈。
+
 **2026-10-30 起的统一写法**（cq-web 一轮）：
 - **query key 一个资源一个工厂**，都在 `packages/core/src/query_keys.ts`：新加的有 `permKeys`（角色表 `permKeys.roles`，
   用户页与权限页都读 core 的 `useRoles()`，旧的 `permissionKeys` 已删）、`tenantKeys`、`organizationKeys`、
@@ -352,6 +359,9 @@ export default function XPage() {                    // 页级权限门包在默
 **权限未就绪画骨架，不画拒绝页**（2026-10-30）：见 §7 的 `permissionsReady`。
 
 ### 5.2 错误态五种
+
+渲染时抛错只有一份边界：根段的 `app/error.tsx`（`PageError`）。外壳在根布局里，出错时仍在；换一个 pathname，Next 会
+重置边界。各段照抄的 40 份 2026-12-28 删掉，新页面不再写 `error.tsx`，除非那一段真要换一种画法 `[test:PageError]`。
 
 `QueryError`（14 页 17 处）/ `DataTable isError`（8 页）/ 内联 `<p text-04 status-error>`（3 处）/
 页面私有 `SectionError`（ledger 3 处）/ 用 `EmptyState` + 重试按钮表达（corpus）。

@@ -1,10 +1,12 @@
 /**
  * Tests for PageError component
  */
+import { readdirSync } from "fs";
+import path from "path";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { PageError, QueryError, StatusCard, firstError } from "@/src/components/ui/PageError";
 import NotFound from "@/app/not-found";
-import WelcomeError from "@/app/welcome/error";
+import RouteError from "@/app/error";
 import zh from "@soulledger/core/messages/zh-Hans.json";
 import en from "@soulledger/core/messages/en.json";
 import egy from "@soulledger/core/messages/egy.json";
@@ -153,9 +155,16 @@ describe("StatusCard · 403 / 404 与 500 同一块卡", () => {
     expect(screen.getByText("/no-such-page").className).toMatch(/\bfont-mono\b/);
   });
 
-  it("welcome/error 走 PageError:同一块 500 卡,不再是自画的 status-error 与主按钮", () => {
+  // 各段那 40 份照抄的 error.tsx 于 2026-12-28 删掉:错误冒泡到 app/error.tsx,外壳在根布局里,仍然留着。
+  it("只有根段一份 error.tsx", () => {
+    const app = path.join(__dirname, "..", "..", "app");
+    const found = (readdirSync(app, { recursive: true }) as string[]).filter((f) => path.basename(f) === "error.tsx");
+    expect(found).toEqual(["error.tsx"]);
+  });
+
+  it("app/error 走 PageError:同一块 500 卡,不再是自画的 status-error 与主按钮", () => {
     const reset = jest.fn();
-    const { container } = render(<WelcomeError error={new Error("boom")} reset={reset} />);
+    const { container } = render(<RouteError error={new Error("boom")} reset={reset} />);
     expect(container.querySelector("[data-page-error]")).not.toBeNull();
     expect(container.querySelector("[data-page-error-code]")!.className).toContain("--color-danger");
     expect(container.innerHTML).not.toContain("--color-status-error");
