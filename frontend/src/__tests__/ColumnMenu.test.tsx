@@ -13,7 +13,7 @@ import type { DataGridColumn } from "@/components/ui/data-grid/columns";
 jest.mock("@/src/contexts/I18nContext", () =>
   require("./support/mocks").i18nMock({
     map: {
-      "common.export": "导出",
+      "common.export_csv": "导出 CSV",
     },
     locale: "zh-Hans",
     hydrated: true,
@@ -141,12 +141,12 @@ describe("列菜单", () => {
 
   it("导出请求不看隐藏的列:隐藏前后发出的参数相同", async () => {
     render(<Harness />);
-    fireEvent.click(screen.getByRole("button", { name: "导出" }));
-    await screen.findByRole("button", { name: "导出" });
+    fireEvent.click(screen.getByRole("button", { name: "导出 CSV" }));
+    await screen.findByRole("button", { name: "导出 CSV" });
     openMenu();
     fireEvent.click(screen.getByRole("menuitemcheckbox", { name: /状态/ }));
-    fireEvent.click(screen.getByRole("button", { name: "导出" }));
-    await screen.findByRole("button", { name: "导出" });
+    fireEvent.click(screen.getByRole("button", { name: "导出 CSV" }));
+    await screen.findByRole("button", { name: "导出 CSV" });
     expect(exportCsv.mock.calls).toEqual([[{ state: "x" }], [{ state: "x" }]]);
   });
 

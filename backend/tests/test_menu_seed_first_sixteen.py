@@ -131,7 +131,8 @@ def test_reverse_removes_only_untouched_seed_rows():
     Menu.all_objects.filter(path="/souls").update(version=2)       # 有人保存过
     Menu.all_objects.filter(path="/users").update(name="成员管理")  # 改过名
 
-    page_gate_module.backward(django_apps, SCHEMA_EDITOR)  # 真实回退里 0038 先退(它改了 /menus 的码)
+    rename_module.backward(django_apps, SCHEMA_EDITOR)  # 真实回退里 0040 最先退(它改了两条的名字)
+    page_gate_module.backward(django_apps, SCHEMA_EDITOR)  # 再退 0038 先退(它改了 /menus 的码)
     split_module.backward(django_apps, SCHEMA_EDITOR)  # 再退 0033(它给 /permissions 写了码)
     four_module.backward(django_apps, SCHEMA_EDITOR)  # 再退 0032
     codename_module.unfill(django_apps, SCHEMA_EDITOR)  # 再退 0029

@@ -12,7 +12,6 @@ import { Castle, Cloud, Flame, CircleDot } from "lucide-react";
 import { PageShell } from "@/src/components/ui/PageShell";
 import { EmptyState } from "@/src/components/ui/EmptyState";
 import { Badge } from "@/src/components/ui/Badge";
-import { useDoorPages } from "@/src/components/layout/DoorRail";
 import { MenuGloss } from "@/src/components/layout/MenuGloss";
 import { DomainEnum, MissingValue } from "@/src/components/ui/DomainValue";
 import { QueryError } from "@/src/components/ui/PageError";
@@ -125,7 +124,7 @@ function treeRows(unsorted: Realm[]): TreeRow[] {
 function RealmsPageContent() {
   const { t } = useI18n();
   const { user } = useTenant();
-  const { hasPermission } = usePermissions();
+  const { hasPermission, isAdmin } = usePermissions();
   const canManage = hasPermission("realms.manage");
   const [picked, setPicked] = useState<string | null>(null);
 
@@ -162,9 +161,8 @@ function RealmsPageContent() {
     meta: rootHeld ? t("plaque.held", { n: rootHeld }) : undefined,
   });
 
-  // 判官在「律」里只读这一页,门内标签叫「冥界图」;标题与面包屑跟着它(`useDoorPages` 的 `label` 同一条规则)。
-  const { door } = useDoorPages();
-  const borrowed = door !== null && door !== "office";
+  // 判官在「律」里只读这一页,门内标签叫「冥界图」;标题跟着它。「司」只有管理员有(`ROLE_DOORS`)。
+  const borrowed = !isAdmin;
 
   return (
     <PageShell

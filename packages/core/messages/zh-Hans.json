@@ -4862,7 +4862,7 @@
     "admin": "系统设置",
     "assistant": "助手管理",
     "usage": "实际用量",
-    "follows": "关注关系",
+    "follows": "关注",
     "propose": "发起调度"
   },
   "tenant": {

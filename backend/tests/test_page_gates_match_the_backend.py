@@ -46,6 +46,7 @@ SELF_SERVICE = {
     "/judgment/[id]": "页内 judgment.execute 门。",
     "/dispatch/[id]": "页内 dispatch.approve / reject / execute 三道门。",
     "/workflow/[id]": "页内 workflow.approve / advance 门。",
+    "/judgment/queue": "服务端重定向到 /desk,自己不画任何东西;门在 /desk 上。",
 }
 
 PUBLIC = public_paths()

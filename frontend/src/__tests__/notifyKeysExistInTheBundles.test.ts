@@ -237,7 +237,6 @@ describe("every key `notify` is given is a key the bundles have", () => {
     const files = [...new Set(CALL_SITES.map((c) => c.file))].sort();
     expect(files).toEqual([
       "packages/core/src/hooks/useDispositions.ts",
-      "packages/core/src/hooks/useJudgmentQueue.ts",
       "packages/core/src/hooks/useJudgments.ts",
       "packages/core/src/hooks/useOrganizations.ts",
       "packages/core/src/hooks/useSocial.ts",

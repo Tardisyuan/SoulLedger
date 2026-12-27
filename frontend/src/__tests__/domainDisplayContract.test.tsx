@@ -216,8 +216,6 @@ const ENUM_STRING_CONTEXTS: Record<string, string> = {
     "The list's status badge again, in the list's preview drawer; sets title={soul.current_state} inline.",
   [path.join("app", "souls", "[id]", "page.tsx")]:
     "Same status badge as the list; sets title={soul?.current_state} inline.",
-  [path.join("src", "components", "judgment", "JudgmentQueueContext.tsx")]:
-    "EnumBadge takes its label as a ReactNode prop on a value object, and the badge sets title from that same object; both call sites pass title={soul.current_state}/{soul.civilization} by hand.",
 };
 
 /**

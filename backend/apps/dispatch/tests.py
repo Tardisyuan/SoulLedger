@@ -251,9 +251,10 @@ class TestDispatchProposedHistory:
 
     def test_settled_splits_the_list_in_two_without_overlap(self):
         """The dispatch page's two tables: open (drafts, proposals either way) and settled. Same split on the export."""
-        for value in ("PROPOSED", "APPROVED", "REJECTED"):
+        for value in ("PROPOSED", "APPROVED", "REJECTED", "DRAFT"):
+            self.soul = Soul.objects.create(  # one live dispatch per soul (`unique_active_dispatch`)
+                name=f"Soul {value}", current_state=SoulState.JUDGING, tenant=self.tenant_a)
             self._create_dispatch(self.tenant_a, self.tenant_b, value)
-        self._create_dispatch(self.tenant_a, self.tenant_b, "DRAFT")
         for client, drafts in ((self.client_a, ["DRAFT"]), (self.client_b, [])):  # a draft is its author's alone
             rows = {v: [r["status"] for r in client.get(f"{BASE}/records/", {"settled": v}).data["results"]]
                     for v in ("false", "true")}
