@@ -20518,6 +20518,10 @@ export interface components {
          * @enum {string}
          */
         RealmTypeEnum: "HELL" | "PURGATORY" | "BLISS" | "NEUTRAL" | "ANNIHILATION";
+        Reason: {
+            /** @default  */
+            reason: string;
+        };
         RebirthAppeal: {
             /** @default  */
             statement: string;
@@ -21333,6 +21337,11 @@ export interface components {
             code: string;
             new_password: string;
         };
+        /** @description `POST /souls/{id}/correct_settlement/`: the reason goes into the event payload, not a 500-wide column. */
+        SettlementCorrection: {
+            /** @default  */
+            reason: string;
+        };
         /**
          * @description * `error` - error
          *     * `warning` - warning
@@ -21791,6 +21800,13 @@ export interface components {
             soul_code: string;
             credential: string;
             device_token?: string;
+        };
+        /** @description `POST /souls/{id}/die/` (and `transition` to JUDGING, which hands over to it). */
+        SoulDie: {
+            /** @default  */
+            location: string;
+            /** @description "YYYY-MM-DD" or {year, month?, day?} (BCE: negative year); absent keeps the death date on file, else today. */
+            death_date?: unknown;
         };
         SoulEvent: {
             /** Format: uuid */
@@ -22424,6 +22440,12 @@ export interface components {
         SoulTokenPair: {
             access: string;
             refresh: string;
+        };
+        /** @description Serializer for state transition requests. */
+        SoulTransition: {
+            new_state: components["schemas"]["CurrentStateEnum"];
+            /** @default  */
+            reason: string;
         };
         /** @description Executed, non-archived dispositions with a destination realm. */
         SoulsByRealm: {
@@ -29730,11 +29752,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody: {
+        requestBody?: {
             content: {
-                "application/json": components["schemas"]["Disposition"];
-                "application/x-www-form-urlencoded": components["schemas"]["Disposition"];
-                "multipart/form-data": components["schemas"]["Disposition"];
+                "application/json": components["schemas"]["Reason"];
+                "application/x-www-form-urlencoded": components["schemas"]["Reason"];
+                "multipart/form-data": components["schemas"]["Reason"];
             };
         };
         responses: {
@@ -29744,6 +29766,14 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Disposition"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -29816,13 +29846,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["Disposition"];
-                "application/x-www-form-urlencoded": components["schemas"]["Disposition"];
-                "multipart/form-data": components["schemas"]["Disposition"];
-            };
-        };
+        requestBody?: never;
         responses: {
             200: {
                 headers: {
@@ -30425,11 +30449,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody: {
+        requestBody?: {
             content: {
-                "application/json": components["schemas"]["Judgment"];
-                "application/x-www-form-urlencoded": components["schemas"]["Judgment"];
-                "multipart/form-data": components["schemas"]["Judgment"];
+                "application/json": components["schemas"]["Reason"];
+                "application/x-www-form-urlencoded": components["schemas"]["Reason"];
+                "multipart/form-data": components["schemas"]["Reason"];
             };
         };
         responses: {
@@ -30439,6 +30463,14 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Judgment"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -31295,13 +31327,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["Judgment"];
-                "application/x-www-form-urlencoded": components["schemas"]["Judgment"];
-                "multipart/form-data": components["schemas"]["Judgment"];
-            };
-        };
+        requestBody?: never;
         responses: {
             200: {
                 headers: {
@@ -41944,18 +41970,26 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Soul"];
-                "application/x-www-form-urlencoded": components["schemas"]["Soul"];
-                "multipart/form-data": components["schemas"]["Soul"];
+                "application/json": components["schemas"]["SoulRecord"];
+                "application/x-www-form-urlencoded": components["schemas"]["SoulRecord"];
+                "multipart/form-data": components["schemas"]["SoulRecord"];
             };
         };
         responses: {
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Soul"];
+                    "application/json": components["schemas"]["SoulRecord"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -41970,11 +42004,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody: {
+        requestBody?: {
             content: {
-                "application/json": components["schemas"]["Soul"];
-                "application/x-www-form-urlencoded": components["schemas"]["Soul"];
-                "multipart/form-data": components["schemas"]["Soul"];
+                "application/json": components["schemas"]["Reason"];
+                "application/x-www-form-urlencoded": components["schemas"]["Reason"];
+                "multipart/form-data": components["schemas"]["Reason"];
             };
         };
         responses: {
@@ -41984,6 +42018,14 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Soul"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -41998,11 +42040,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody: {
+        requestBody?: {
             content: {
-                "application/json": components["schemas"]["Soul"];
-                "application/x-www-form-urlencoded": components["schemas"]["Soul"];
-                "multipart/form-data": components["schemas"]["Soul"];
+                "application/json": components["schemas"]["SettlementCorrection"];
+                "application/x-www-form-urlencoded": components["schemas"]["SettlementCorrection"];
+                "multipart/form-data": components["schemas"]["SettlementCorrection"];
             };
         };
         responses: {
@@ -42012,6 +42054,14 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Soul"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -42026,11 +42076,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody: {
+        requestBody?: {
             content: {
-                "application/json": components["schemas"]["Soul"];
-                "application/x-www-form-urlencoded": components["schemas"]["Soul"];
-                "multipart/form-data": components["schemas"]["Soul"];
+                "application/json": components["schemas"]["SoulDie"];
+                "application/x-www-form-urlencoded": components["schemas"]["SoulDie"];
+                "multipart/form-data": components["schemas"]["SoulDie"];
             };
         };
         responses: {
@@ -42040,6 +42090,22 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Soul"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -42234,20 +42300,30 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["Soul"];
-                "application/x-www-form-urlencoded": components["schemas"]["Soul"];
-                "multipart/form-data": components["schemas"]["Soul"];
-            };
-        };
+        requestBody?: never;
         responses: {
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Soul"];
+                    "application/json": components["schemas"]["SoulRecord"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -42264,20 +42340,30 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["Soul"];
-                "application/x-www-form-urlencoded": components["schemas"]["Soul"];
-                "multipart/form-data": components["schemas"]["Soul"];
-            };
-        };
+        requestBody?: never;
         responses: {
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Soul"];
+                    "application/json": components["schemas"]["SoulRecord"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -42338,9 +42424,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Soul"];
-                "application/x-www-form-urlencoded": components["schemas"]["Soul"];
-                "multipart/form-data": components["schemas"]["Soul"];
+                "application/json": components["schemas"]["SoulTransition"];
+                "application/x-www-form-urlencoded": components["schemas"]["SoulTransition"];
+                "multipart/form-data": components["schemas"]["SoulTransition"];
             };
         };
         responses: {
@@ -42350,6 +42436,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Soul"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -42364,13 +42474,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["Soul"];
-                "application/x-www-form-urlencoded": components["schemas"]["Soul"];
-                "multipart/form-data": components["schemas"]["Soul"];
-            };
-        };
+        requestBody?: never;
         responses: {
             200: {
                 headers: {
@@ -43930,9 +44034,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ApprovalWorkflow"];
-                "application/x-www-form-urlencoded": components["schemas"]["ApprovalWorkflow"];
-                "multipart/form-data": components["schemas"]["ApprovalWorkflow"];
+                "application/json": components["schemas"]["WorkflowReason"];
+                "application/x-www-form-urlencoded": components["schemas"]["WorkflowReason"];
+                "multipart/form-data": components["schemas"]["WorkflowReason"];
             };
         };
         responses: {
@@ -43942,6 +44046,22 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApprovalWorkflow"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
