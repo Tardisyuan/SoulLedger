@@ -8,11 +8,9 @@ type Schemas = components["schemas"];
 /**
  * OrganizationSerializer (backend/apps/org/serializers.py). `parent` is the parent's id (null for a root);
  * `level` is computed from the hierarchy; `sort` orders siblings; `name_en` blank = show `name`. `tenant`: the
- * owning hall, stamped on create — the column is nullable, which the read-only field's schema does not say.
- * An ADMIN's list spans every tenant.
+ * owning hall, stamped on create (nullable). An ADMIN's list spans every tenant.
  */
-export type Organization = Omit<Required<Schemas["Organization"]>, "tenant"> & {
-  readonly tenant: number | null;
+export type Organization = Required<Schemas["Organization"]> & {
   /** Assembled client-side by buildTree; never sent by the API. */
   children?: Organization[];
 };

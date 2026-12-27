@@ -49,11 +49,14 @@ def resource_keys():
     return list(dict.fromkeys(e.resource for e in data_scope.REGISTRY.values()))
 
 
+#: 每项可单独设范围的业务;`settings.SPECTACULAR_SETTINGS` 把它钉成 `ResourceEnum`(资源列表的 `key` 与覆盖的 `resource` 同一组)。
+RESOURCE_KEYS = resource_keys()
+
 SCOPES = [c for c, _ in RoleDataScope.SCOPE_CHOICES]
 
 
 class DataScopeResourceSerializer(serializers.Serializer):
-    key = serializers.CharField()
+    key = serializers.ChoiceField(choices=RESOURCE_KEYS)
     label = serializers.CharField()
 
 
@@ -72,7 +75,7 @@ class DataScopeRuleSerializer(serializers.Serializer):
 
 
 class DataScopeOverrideSerializer(DataScopeRuleSerializer):
-    resource = serializers.ChoiceField(choices=resource_keys())
+    resource = serializers.ChoiceField(choices=RESOURCE_KEYS)
 
 
 class RoleDataScopeConfigSerializer(serializers.Serializer):

@@ -373,7 +373,7 @@ REST_FRAMEWORK = {
     "DEFAULT_RENDERER_CLASSES": [
         "rest_framework.renderers.JSONRenderer",
     ],
-    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+    "DEFAULT_SCHEMA_CLASS": "apps.core.schema.AutoSchema",
     # Every 4xx/5xx is an RFC 9457 problem (`application/problem+json`); see apps/core/problems.py.
     "EXCEPTION_HANDLER": "apps.core.problems.exception_handler",
     "DEFAULT_AUTHENTICATION_CLASSES": [
@@ -903,6 +903,13 @@ SPECTACULAR_SETTINGS = {
         "AssistPlatformEnum": "apps.soul_assist.platforms.PLATFORM_IDS",
         # 数据范围五种(B4 接口的 `scope`)。Role.scope 在 B7 删了;仍钉住,免得改名成带哈希的名字。
         "DataScopeEnum": "apps.perm.models.RoleDataScope.SCOPE_CHOICES",
+        # 资源列表的 `key` 与覆盖的 `resource` 是同一组:不钉住就是两个名字(多出一个 `KeyEnum`)。
+        "ResourceEnum": "apps.perm.data_scope_api.RESOURCE_KEYS",
+        # `state` 已撞过两次名、`record_type` 另有完整的一组(SoulRecord):钉住这两个子集。
+        "WorkflowSegmentStateEnum": "apps.workflow.segments.PHASES",
+        "LedgerJournalRecordTypeEnum": "apps.ledger.serializers.JOURNAL_RECORD_TYPES",
+        # 总账那组一出现,完整的四个就被改名成 `SoulRecordRecordTypeEnum`:钉在原名下。
+        "RecordTypeEnum": "apps.souls.record_models.RecordType.choices",
         # 两步验证:「确认是本人」(密码或动态码)与「关闭」(动态码或恢复码,2026-10-29)两组都叫 `method`。
         "MfaOwnerConfirmMethodEnum": "apps.authentication.mfa.OWNER_CONFIRM_METHODS",
         "MfaSecondFactorMethodEnum": "apps.authentication.mfa.SECOND_FACTOR_METHODS",

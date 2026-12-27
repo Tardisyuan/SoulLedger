@@ -18,6 +18,8 @@ consequences worth knowing:
     on any field the generator has to default to `string`. Plain typed fields
     only; no bare `SerializerMethodField`.
 """
+from django.core.exceptions import FieldDoesNotExist
+from drf_spectacular.openapi import AutoSchema as _SpectacularAutoSchema
 from rest_framework import serializers
 
 
@@ -106,3 +108,59 @@ def drop_engine_dependent_integer_bounds(result, generator, request, public):
         if schema.get("minimum") in ENGINE_INTEGER_LOWER_BOUNDS:
             schema.pop("minimum", None)
     return result
+
+
+# ---------------------------------------------------------------------------
+# What the field declarations cannot say
+# ---------------------------------------------------------------------------
+
+
+def _blank_by_default(field) -> bool:
+    """A model-backed `ChoiceField` whose column is `blank=True, default=""`.
+
+    `ModelSerializer` drops `allow_blank` from a read-only field's kwargs, so
+    the generator's enum loses `""` while every row written without a value
+    carries exactly that (`ApprovalNode.timeout_action`, seven `Judgment`
+    columns and `Report.resolution` when this was written). Read off the model
+    rather than listed: the next such column is covered without anyone
+    remembering to add it.
+
+    Read-only only. A writable field without `allow_blank` was declared that
+    way on purpose — `SensitiveWordCreateSerializer.category` refuses a blank
+    category on input — and its enum is about what may be sent.
+    """
+    if not (isinstance(field, serializers.ChoiceField) and field.read_only) or not field.source or "." in field.source:
+        return False
+    model = getattr(getattr(field.parent, "Meta", None), "model", None)
+    if model is None:
+        return False
+    try:
+        column = model._meta.get_field(field.source)
+    except FieldDoesNotExist:
+        return False
+    return column.blank and column.default == ""
+
+
+class AutoSchema(_SpectacularAutoSchema):
+    """`DEFAULT_SCHEMA_CLASS`. Two facts the stock generator cannot see:
+
+    * the blank member of a blank-by-default choice column (`_blank_by_default`);
+    * `schema_optional_fields` on a serializer: read-only fields its
+      `to_representation` pops for some readers (`SoulSerializer` for VIEWER).
+      The stock generator lists every read-only field as required.
+    """
+
+    def _map_serializer_field(self, field, direction, bypass_extensions=False):
+        schema = super()._map_serializer_field(field, direction, bypass_extensions)
+        if isinstance(schema, dict) and "" not in schema.get("enum", ("",)) and _blank_by_default(field):
+            schema["enum"] = [*schema["enum"], ""]
+        return schema
+
+    def _map_basic_serializer(self, serializer, direction):
+        schema = super()._map_basic_serializer(serializer, direction)
+        optional = set(getattr(serializer, "schema_optional_fields", ()))
+        if optional and "required" in schema:
+            schema["required"] = [name for name in schema["required"] if name not in optional]
+            if not schema["required"]:
+                del schema["required"]
+        return schema

@@ -788,7 +788,7 @@ class CooldownShorteningCreateSerializer(serializers.Serializer):
 class OfficerCooldownShorteningSerializer(serializers.ModelSerializer):
     soul_code = serializers.CharField(source="soul.soul_code", read_only=True)
     soul_name = serializers.CharField(source="soul.name", read_only=True)
-    decided_by_username = serializers.CharField(source="decided_by.username", read_only=True, default=None)
+    decided_by_username = serializers.CharField(source="decided_by.username", read_only=True, default=None, allow_null=True)
     #: 此刻这段冷却的截止(含已批准的缩短);结束了为 None —— 待决的申请到那时就不必决定了。
     cooldown_until = serializers.SerializerMethodField()
     remaining_days = serializers.SerializerMethodField()

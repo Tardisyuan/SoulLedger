@@ -143,7 +143,7 @@ export function CityGodCaseDrawer({ caseId, gods, canTransfer, onClose }: Props)
         <div className="space-y-4 p-4">
           <div className="flex items-center gap-2">
             <p className="font-title text-xl text-[oklch(var(--color-ink))]">{c.soul_name}</p>
-            <StatusBadge namespace="cityGodCases.status" value={c.city_god_status} tone={CITY_GOD_STATUS_TONES[c.city_god_status]} />
+            <StatusBadge namespace="cityGodCases.status" value={c.city_god_status} tone={c.city_god_status ? CITY_GOD_STATUS_TONES[c.city_god_status] : undefined} />
           </div>
           <div className="border-t border-[oklch(var(--color-rule))]">
             <div className={ROW}>

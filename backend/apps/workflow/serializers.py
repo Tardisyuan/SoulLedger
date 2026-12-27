@@ -19,6 +19,7 @@ from apps.workflow.models import (
     WorkflowTemplateVersion,
 )
 from apps.workflow.node_shape import normalize_template_node
+from apps.workflow.segments import PHASES
 
 
 class TemplateSignerSerializer(serializers.Serializer):
@@ -381,7 +382,7 @@ class WorkflowSegmentSerializer(serializers.Serializer):
     civilization = serializers.CharField()
     name = serializers.CharField()
     name_en = serializers.CharField(required=False, allow_blank=True)
-    state = serializers.CharField()
+    state = serializers.ChoiceField(choices=PHASES)
     go = serializers.IntegerField()
     total = serializers.IntegerField()
     default_node_count = serializers.IntegerField()
@@ -478,6 +479,48 @@ def _segment_nodes(node):
     return ApprovalNode.objects.using(node._state.db).filter(segment_id=node.segment_id)
 
 
+#: 一个节点决定可以取的裁决。命名成常量是为了 ENUM_NAME_OVERRIDES 能指到它:
+#: approve_node 的请求体进了 OpenAPI 之后,这组选项与 judgment 的 Verdict 同名为 `verdict`。
+NODE_DECISION_VERDICTS = ["PASSED", "FAILED", "CONFIRMED", "REJECTED", "SKIPPED"]
+
+
+class NodeSignerSerializer(TemplateSignerSerializer):
+    """One 会签 slot as instantiated (`WorkflowService.resolve_signer`): the template's signer plus the actor it
+    resolved to; the timeout's ESCALATE turns an unsigned slot into a ROLE one with no actor."""
+    approver_actor_id = serializers.CharField(allow_null=True)
+
+
+class NodeSignatureSerializer(serializers.Serializer):
+    """One signature on a 会签 node (`countersign.sign`). `signer` is the slot's index in `signers_json`. The
+    timeout's auto-reject writes one per unsigned slot with `user_id` null and `timeout: true`; another realm's
+    station has `user_id` / `user_name` null and `notes` blank (`_foreign_signature`)."""
+    signer = serializers.IntegerField()
+    user_id = serializers.IntegerField(allow_null=True)
+    user_name = serializers.CharField(allow_null=True, allow_blank=True)
+    verdict = serializers.CharField()
+    passed = serializers.BooleanField()
+    notes = serializers.CharField(required=False, allow_blank=True)
+    at = serializers.DateTimeField()
+    timeout = serializers.BooleanField(required=False)
+
+
+# The JSON columns of a node, typed for the schema (the `LedgerReadingField` pattern): read-only, rendered as stored.
+@extend_schema_field(NodeSignerSerializer(many=True))
+class NodeSignersField(serializers.JSONField):
+    pass
+
+
+@extend_schema_field(NodeSignatureSerializer(many=True))
+class NodeSignaturesField(serializers.JSONField):
+    pass
+
+
+#: Instantiated, a branch's `target` is the ApprovalNode pk as a string (`WorkflowService._create_nodes`).
+@extend_schema_field(TemplateBranchSerializer(many=True))
+class NodeBranchesField(serializers.JSONField):
+    pass
+
+
 class ApprovalNodeSerializer(serializers.ModelSerializer):
     """Serializer for ApprovalNode.
 
@@ -532,6 +575,14 @@ class ApprovalNodeSerializer(serializers.ModelSerializer):
     # the node is undecided or the account is gone.
     approver_username = serializers.CharField(source="approver.username", read_only=True, allow_null=True)
     approver_display_name = serializers.CharField(source="approver.display_name", read_only=True, allow_null=True)
+    signers_json = NodeSignersField(read_only=True)
+    signatures_json = NodeSignaturesField(read_only=True)
+    branches_json = NodeBranchesField(read_only=True)
+    #: `[]` = no constraint (`ApprovalWorkflow.complete_node`).
+    required_verdicts = serializers.ListField(
+        child=serializers.ChoiceField(choices=NODE_DECISION_VERDICTS), required=False,
+        help_text="可接受的裁决列表，如 ['PASSED', 'FAILED', 'CONFIRMED']",
+    )
     # 加签 (apps/workflow/cosign.py): who was added, and -- for the requester only -- the first signer
     # still owed when that holds back the requester's approval.
     cosigners = serializers.SerializerMethodField()
@@ -768,7 +819,7 @@ class ApprovalWorkflowSerializer(serializers.ModelSerializer):
     """
 
     nodes = ApprovalNodeSerializer(many=True, read_only=True)
-    current_node_detail = ApprovalNodeSerializer(source="current_node", read_only=True)
+    current_node_detail = ApprovalNodeSerializer(source="current_node", read_only=True, allow_null=True)
     soul_name = serializers.CharField(source="soul.name", read_only=True)
     judgment_verdict = serializers.CharField(source="judgment.verdict", read_only=True, allow_null=True)
     # 实例信息卡上的案号(人读的那个编号);没挂审判的流程是 null。
@@ -1039,11 +1090,6 @@ class ApprovalWorkflowExportSerializer(ApprovalWorkflowListSerializer):
         if obj.completed_at is None:
             return None
         return max(0, int((obj.completed_at - obj.created_at).total_seconds() // 60))
-
-
-#: 一个节点决定可以取的裁决。命名成常量是为了 ENUM_NAME_OVERRIDES 能指到它:
-#: approve_node 的请求体进了 OpenAPI 之后,这组选项与 judgment 的 Verdict 同名为 `verdict`。
-NODE_DECISION_VERDICTS = ["PASSED", "FAILED", "CONFIRMED", "REJECTED", "SKIPPED"]
 
 
 class WorkflowNodeActionSerializer(serializers.Serializer):

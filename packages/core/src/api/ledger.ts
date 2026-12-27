@@ -4,13 +4,6 @@ import type { components } from "./generated/schema";
 
 type Schemas = components["schemas"];
 
-/**
- * `T` with the keys `K` also `null`: the fields `apps/souls/serializers.py::ledger_body_for` nulls for a reader
- * the scores are withheld from (VIEWER, P-02, or a FieldPermission rule). The view writes the null after the
- * serializer, so the schema does not know about it.
- */
-type Withheld<T, K extends keyof T> = Omit<T, K> & { [P in K]: T[P] | null };
-
 export type LedgerTrendRange = Schemas["RangeEnum"];
 
 /** 一天的普查:三个 `{键: 数}` 映射(键集随数据变化)。 */
@@ -203,38 +196,27 @@ export const READING_KINDS_AGREE: KindsAgree<LedgerReading["kind"], LedgerReadin
  * One entry of `LedgerSummary.records` (LedgerRecordSummarySerializer, built by hand in
  * LedgerService.get_ledger_summary — NOT SoulRecordSerializer: `type` / `original_weight` plus the decay figures).
  * `statute_clause`: '<Statute.code>:<条款原文>',空串 = 没记。`occurrence_count`: null = 没记(不是 0 次)。
- * `statute_snapshot` is a JSONField (`unknown` in the schema): the statute as it read the day it was cited, null = 没引。
+ * `statute_snapshot`: the statute as it read the day it was cited, null = 没引。The two weights are null for a reader
+ * the scores are withheld from (`apps/souls/serializers.py::ledger_body_for`: VIEWER, P-02, or a FieldPermission rule).
  */
-export type LedgerRecord = Withheld<Omit<Schemas["LedgerRecordSummary"], "statute_snapshot">, "original_weight" | "effective_weight"> & {
-  statute_snapshot: StatuteSnapshot | null;
-};
+export type LedgerRecord = Schemas["LedgerRecordSummary"];
 
 /** `SoulRecord.statute_snapshot`(apps/judgment/snapshot.record_snapshot):引用时冻结的律条。 */
-export interface StatuteSnapshot {
-  statute_id: string;
-  code: string;
-  revision: number;
-  effective_from: string;
-  title: Record<string, string>;
-  text: Record<string, string>;
-  source: string;
-  hash: string;
-  at: string;
-}
+export type StatuteSnapshot = Schemas["StatuteSnapshot"];
 
 /**
- * 200 body of GET /souls/{id}/karma/ and GET /ledger/balance/{soul_id}/. The three totals are withheld
- * (`LEDGER_SCORE_KEYS`). `reading` keeps the discriminated union written below: the schema's reading
- * components have plain strings where this file lists members, and no withheld nulls.
+ * 200 body of GET /souls/{id}/karma/ and GET /ledger/balance/{soul_id}/. The three totals are null for a reader
+ * the scores are withheld from (`LEDGER_SCORE_KEYS`); a FieldPermission rule can null `soul_id` / `soul_name`.
+ * `reading` keeps the discriminated union written below: the schema's reading components have plain strings
+ * where this file lists members.
  */
-export type LedgerSummary = Withheld<Omit<Schemas["LedgerSummary"], "records" | "reading">, "merit_score" | "demerit_score" | "karmic_balance"> & {
-  records: LedgerRecord[];
+export type LedgerSummary = Omit<Schemas["LedgerSummary"], "reading"> & {
   reading: LedgerReading;
 };
 
-/** 200 body of GET /ledger/inheritance/{soul_id}/. The two inherited figures are withheld; the rates are not scores
- *  and stay (merit 0.2 today, unripened demerit 1.0 — deliberately not symmetric). */
-export type LedgerInheritance = Withheld<Schemas["LedgerInheritance"], "inherited_merit" | "inherited_demerit">;
+/** 200 body of GET /ledger/inheritance/{soul_id}/. The two inherited figures can be withheld (null); the rates are
+ *  not scores and stay (merit 0.2 today, unripened demerit 1.0 — deliberately not symmetric). */
+export type LedgerInheritance = Schemas["LedgerInheritance"];
 
 /** 409 body — the soul's cosmology is terminal (Aaru / Ammit, Heaven / Hell), so there is no next life to inherit into. */
 export type LedgerInheritanceNotApplicable = Schemas["RebirthNotApplicable"];
@@ -242,25 +224,19 @@ export type LedgerInheritanceNotApplicable = Schemas["RebirthNotApplicable"];
 /** 200 body of POST /ledger/calculate/{soul_id}/. */
 export type LedgerRecalculation = Schemas["LedgerRecalculateResult"];
 
-/** One category's weight inside the month. Withheld for VIEWER under a search (the sums are then the named souls' scores). */
-export type LedgerJournalCategory = Withheld<Schemas["LedgerJournalCategory"], "merit" | "demerit">;
+/** One category's weight inside the month. Null for VIEWER under a search (the sums are then the named souls' scores). */
+export type LedgerJournalCategory = Schemas["LedgerJournalCategory"];
 
 /** One MERIT / DEMERIT record of the month. `day` is the UTC date the month was cut on — group by it, never by
- *  the browser's local date. `weight` is withheld for VIEWER. `record_type` is a plain CharField on the
- *  serializer (no enum in the schema); the view selects MERIT and DEMERIT rows only. */
-export type LedgerJournalRow = Withheld<Omit<Schemas["LedgerJournalRow"], "record_type">, "weight"> & {
-  record_type: "MERIT" | "DEMERIT";
-};
+ *  the browser's local date. `weight` is null for VIEWER. */
+export type LedgerJournalRow = Schemas["LedgerJournalRow"];
 
 /**
  * 200 body of GET /ledger/journal/ — 功过总账 (backend/apps/ledger/journal.py). The four pillars are raw record
  * weight, not the decayed `karmic_balance` (`opening + received - disbursed === closing`), and withheld for VIEWER
  * under a search. `totals_whole_hall`: 明细按数据范围收窄、合计仍是全殿时为 true。
  */
-export type LedgerJournal = Withheld<
-  Omit<Schemas["LedgerJournal"], "categories" | "results">,
-  "opening" | "received" | "disbursed" | "closing"
-> & { categories: LedgerJournalCategory[]; results: LedgerJournalRow[] };
+export type LedgerJournal = Schemas["LedgerJournal"];
 
 /** 总账与其导出共用的筛选。`search`:灵魂姓名(包含)或整条灵魂 id。 */
 export interface LedgerJournalParams {

@@ -18,8 +18,7 @@ export type ApprovalWorkflowListItem = Required<Schemas["ApprovalWorkflowList"]>
 /**
  * ApprovalWorkflowSerializer — GET /workflows/{id}/ and every action that answers with the flow.
  * `end_reason`: RETURN_LIMIT / SOUL_DEVOURED / CROSS_CANCELLED / BRANCH_SKIPPED / CASE_REOPENED, "" otherwise.
- * `current_node_detail` is null when there is no current node: the nested serializer is not declared
- * `allow_null`, so the schema says it never is.
+ * `current_node_detail` is null when there is no current node.
  */
 export type ApprovalWorkflow = Omit<Required<Schemas["ApprovalWorkflow"]>, "current_node_detail" | "nodes" | "segments"> & {
   readonly current_node_detail: ApprovalNode | null;
@@ -31,9 +30,8 @@ export type ApprovalWorkflow = Omit<Required<Schemas["ApprovalWorkflow"]>, "curr
 export type WorkflowSegmentState = "AWAITING_PICK" | "PICKED" | "RUNNING" | "DONE" | "SKIPPED";
 
 /** WorkflowSegmentSerializer — one realm's run of stations. `go` / `total`: stations that run / all of them;
- *  `version` goes back with pick / adjust (409 `segment_changed`); `picked_by_name` is null for another realm.
- *  `state` is a plain CharField on the serializer, so the schema has no enum for it. */
-export type WorkflowSegment = Omit<Schemas["WorkflowSegment"], "state"> & { state: WorkflowSegmentState };
+ *  `version` goes back with pick / adjust (409 `segment_changed`); `picked_by_name` is null for another realm. */
+export type WorkflowSegment = Schemas["WorkflowSegment"];
 
 /** WorkflowHistoryEntrySerializer — 选站 / 加减站 records. `kind`: picked / adjusted / default. */
 export type WorkflowHistoryEntry = Schemas["WorkflowHistoryEntry"];
@@ -83,37 +81,26 @@ export type CrossJudgmentWorkflowSummary = Omit<Schemas["CrossJudgmentWorkflowSu
   segments: WorkflowSegment[];
 };
 
-/** One signature on a 会签 node (`signatures_json`). */
-export interface NodeSignature {
-  signer: number;
-  user_name: string;
-  verdict: string;
-  passed: boolean;
-  at: string;
-}
+/** One signature on a 会签 node (`signatures_json`); `user_name` is null on another realm's station. */
+export type NodeSignature = Schemas["NodeSignature"];
 
 /**
  * ApprovalNodeSerializer. `approver` is the deciding user's pk; `approver_username` / `approver_display_name` are
- * null while undecided. The JSONField columns are `unknown` in the schema; their stored shapes are spelled here:
- * `required_verdicts` (`[]` = no constraint), `decision_history` (re-opened decisions and timeouts, oldest first),
- * `signatures_json`, `signers_json` (user ids), `branches_json` (instantiated: `target` is a node id).
- * `timeout_action` is `""` when unset (the column is blank; a read-only field's schema drops the blank member).
- * The three enums are this file's unions, which `enumsMatchTheSchema.test.ts` holds equal to the schema's, so that
- * `domainDisplayContract.test.tsx` still sees these fields as enums.
+ * null while undecided. `required_verdicts`: `[]` = no constraint. `timeout_action` is `""` when unset.
+ * The two JSONField columns still `unknown` in the schema are spelled here: `evidence_json`, `decision_history`
+ * (re-opened decisions and timeouts, oldest first). `branches_json` is instantiated (`target` is a node id) and
+ * keeps this file's `TemplateBranch`: the schema's clause has `fact: string` and `value: unknown`.
+ * `kind` / `skip_kind` are this file's unions, which `enumsMatchTheSchema.test.ts` holds equal to the schema's,
+ * so that `domainDisplayContract.test.tsx` still sees these fields as enums.
  */
 export type ApprovalNode = Omit<
   Required<Schemas["ApprovalNode"]>,
-  | "required_verdicts" | "evidence_json" | "decision_history" | "signatures_json" | "signers_json" | "branches_json"
-  | "kind" | "timeout_action" | "skip_kind"
+  "evidence_json" | "decision_history" | "branches_json" | "kind" | "skip_kind"
 > & {
   readonly kind: WorkflowNodeKind;
-  readonly timeout_action: WorkflowTimeoutAction | "";
   readonly skip_kind: WorkflowSkipKind | null;
-  required_verdicts: string[];
   evidence_json: Record<string, unknown> | null;
   readonly decision_history: Record<string, unknown>[];
-  readonly signatures_json: NodeSignature[];
-  readonly signers_json: unknown[];
   readonly branches_json: TemplateBranch[];
 };
 

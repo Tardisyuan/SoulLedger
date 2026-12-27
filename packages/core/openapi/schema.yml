@@ -24974,7 +24974,10 @@ components:
           format: uuid
           nullable: true
         required_verdicts:
-          description: 可接受的裁决列表，如 ['PASSED', 'FAILED', 'RETRY']
+          type: array
+          items:
+            $ref: '#/components/schemas/NodeDecisionVerdictEnum'
+          description: 可接受的裁决列表，如 ['PASSED', 'FAILED', 'CONFIRMED']
         status:
           allOf:
           - $ref: '#/components/schemas/ApprovalNodeStatusEnum'
@@ -25029,9 +25032,10 @@ components:
           readOnly: true
           nullable: true
         timeout_action:
-          allOf:
-          - $ref: '#/components/schemas/ApprovalNodeTimeoutActionEnum'
           readOnly: true
+          oneOf:
+          - $ref: '#/components/schemas/ApprovalNodeTimeoutActionEnum'
+          - $ref: '#/components/schemas/BlankEnum'
         timeout_role:
           type: string
           readOnly: true
@@ -25050,14 +25054,23 @@ components:
           - $ref: '#/components/schemas/ApprovalNodeKindEnum'
           readOnly: true
         signers_json:
+          type: array
+          items:
+            $ref: '#/components/schemas/NodeSigner'
           readOnly: true
         threshold:
           type: integer
           readOnly: true
           nullable: true
         signatures_json:
+          type: array
+          items:
+            $ref: '#/components/schemas/NodeSignature'
           readOnly: true
         branches_json:
+          type: array
+          items:
+            $ref: '#/components/schemas/TemplateBranch'
           readOnly: true
         on_pass:
           type: string
@@ -25260,6 +25273,7 @@ components:
           allOf:
           - $ref: '#/components/schemas/ApprovalNode'
           readOnly: true
+          nullable: true
         is_appeal:
           type: boolean
         original_workflow:
@@ -26333,12 +26347,17 @@ components:
           type: string
         balance:
           type: integer
+          nullable: true
         merit:
           type: integer
+          nullable: true
         demerit:
           type: integer
+          nullable: true
         non_fungible:
-          $ref: '#/components/schemas/NonFungible'
+          allOf:
+          - $ref: '#/components/schemas/NonFungible'
+          nullable: true
       required:
       - balance
       - civilization
@@ -27151,9 +27170,10 @@ components:
           type: string
           readOnly: true
         city_god_status:
-          allOf:
-          - $ref: '#/components/schemas/CityGodStatusEnum'
           readOnly: true
+          oneOf:
+          - $ref: '#/components/schemas/CityGodStatusEnum'
+          - $ref: '#/components/schemas/BlankEnum'
         city_god_note:
           type: string
           readOnly: true
@@ -28511,7 +28531,7 @@ components:
       type: object
       properties:
         key:
-          type: string
+          $ref: '#/components/schemas/ResourceEnum'
         label:
           type: string
       required:
@@ -29414,9 +29434,10 @@ components:
           type: boolean
           readOnly: true
         duat_stage:
-          allOf:
-          - $ref: '#/components/schemas/DuatStageEnum'
           readOnly: true
+          oneOf:
+          - $ref: '#/components/schemas/DuatStageEnum'
+          - $ref: '#/components/schemas/BlankEnum'
         held_until:
           type: string
           format: date
@@ -31289,6 +31310,7 @@ components:
           type: string
         culpa:
           type: integer
+          nullable: true
         culpa_record_count:
           type: integer
         poena:
@@ -32061,9 +32083,10 @@ components:
           readOnly: true
           nullable: true
         duat_stage:
-          allOf:
-          - $ref: '#/components/schemas/DuatStageEnum'
           readOnly: true
+          oneOf:
+          - $ref: '#/components/schemas/DuatStageEnum'
+          - $ref: '#/components/schemas/BlankEnum'
         ferry_barred:
           type: string
           readOnly: true
@@ -32177,9 +32200,10 @@ components:
           readOnly: true
           nullable: true
         city_god_status:
-          allOf:
-          - $ref: '#/components/schemas/CityGodStatusEnum'
           readOnly: true
+          oneOf:
+          - $ref: '#/components/schemas/CityGodStatusEnum'
+          - $ref: '#/components/schemas/BlankEnum'
         city_god_note:
           type: string
           readOnly: true
@@ -32261,9 +32285,10 @@ components:
           - $ref: '#/components/schemas/GrievanceLevelEnum'
           - $ref: '#/components/schemas/BlankEnum'
         grievance_status:
-          allOf:
-          - $ref: '#/components/schemas/GrievanceStatusEnum'
           readOnly: true
+          oneOf:
+          - $ref: '#/components/schemas/GrievanceStatusEnum'
+          - $ref: '#/components/schemas/BlankEnum'
         grievance_plea:
           type: string
           readOnly: true
@@ -32289,13 +32314,15 @@ components:
           type: string
           readOnly: true
         greek_account:
-          allOf:
+          readOnly: true
+          oneOf:
           - $ref: '#/components/schemas/GreekAccountEnum'
-          readOnly: true
+          - $ref: '#/components/schemas/BlankEnum'
         greek_curability:
-          allOf:
-          - $ref: '#/components/schemas/GreekCurabilityEnum'
           readOnly: true
+          oneOf:
+          - $ref: '#/components/schemas/GreekCurabilityEnum'
+          - $ref: '#/components/schemas/BlankEnum'
         concluded_tz:
           type: string
           readOnly: true
@@ -33176,9 +33203,10 @@ components:
           readOnly: true
           nullable: true
         duat_stage:
-          allOf:
-          - $ref: '#/components/schemas/DuatStageEnum'
           readOnly: true
+          oneOf:
+          - $ref: '#/components/schemas/DuatStageEnum'
+          - $ref: '#/components/schemas/BlankEnum'
         ferry_barred:
           type: string
           readOnly: true
@@ -33292,9 +33320,10 @@ components:
           readOnly: true
           nullable: true
         city_god_status:
-          allOf:
-          - $ref: '#/components/schemas/CityGodStatusEnum'
           readOnly: true
+          oneOf:
+          - $ref: '#/components/schemas/CityGodStatusEnum'
+          - $ref: '#/components/schemas/BlankEnum'
         city_god_note:
           type: string
           readOnly: true
@@ -33376,9 +33405,10 @@ components:
           - $ref: '#/components/schemas/GrievanceLevelEnum'
           - $ref: '#/components/schemas/BlankEnum'
         grievance_status:
-          allOf:
-          - $ref: '#/components/schemas/GrievanceStatusEnum'
           readOnly: true
+          oneOf:
+          - $ref: '#/components/schemas/GrievanceStatusEnum'
+          - $ref: '#/components/schemas/BlankEnum'
         grievance_plea:
           type: string
           readOnly: true
@@ -33404,13 +33434,15 @@ components:
           type: string
           readOnly: true
         greek_account:
-          allOf:
+          readOnly: true
+          oneOf:
           - $ref: '#/components/schemas/GreekAccountEnum'
-          readOnly: true
+          - $ref: '#/components/schemas/BlankEnum'
         greek_curability:
-          allOf:
-          - $ref: '#/components/schemas/GreekCurabilityEnum'
           readOnly: true
+          oneOf:
+          - $ref: '#/components/schemas/GreekCurabilityEnum'
+          - $ref: '#/components/schemas/BlankEnum'
         concluded_tz:
           type: string
           readOnly: true
@@ -33845,9 +33877,10 @@ components:
           readOnly: true
           nullable: true
         duat_stage:
-          allOf:
-          - $ref: '#/components/schemas/DuatStageEnum'
           readOnly: true
+          oneOf:
+          - $ref: '#/components/schemas/DuatStageEnum'
+          - $ref: '#/components/schemas/BlankEnum'
         ferry_barred:
           type: string
           readOnly: true
@@ -33958,9 +33991,10 @@ components:
           readOnly: true
           nullable: true
         city_god_status:
-          allOf:
-          - $ref: '#/components/schemas/CityGodStatusEnum'
           readOnly: true
+          oneOf:
+          - $ref: '#/components/schemas/CityGodStatusEnum'
+          - $ref: '#/components/schemas/BlankEnum'
         city_god_note:
           type: string
           readOnly: true
@@ -34042,9 +34076,10 @@ components:
           - $ref: '#/components/schemas/GrievanceLevelEnum'
           - $ref: '#/components/schemas/BlankEnum'
         grievance_status:
-          allOf:
-          - $ref: '#/components/schemas/GrievanceStatusEnum'
           readOnly: true
+          oneOf:
+          - $ref: '#/components/schemas/GrievanceStatusEnum'
+          - $ref: '#/components/schemas/BlankEnum'
         grievance_plea:
           type: string
           readOnly: true
@@ -34070,13 +34105,15 @@ components:
           type: string
           readOnly: true
         greek_account:
-          allOf:
+          readOnly: true
+          oneOf:
           - $ref: '#/components/schemas/GreekAccountEnum'
-          readOnly: true
+          - $ref: '#/components/schemas/BlankEnum'
         greek_curability:
-          allOf:
-          - $ref: '#/components/schemas/GreekCurabilityEnum'
           readOnly: true
+          oneOf:
+          - $ref: '#/components/schemas/GreekCurabilityEnum'
+          - $ref: '#/components/schemas/BlankEnum'
         concluded_tz:
           type: string
           readOnly: true
@@ -34542,12 +34579,16 @@ components:
         soul_id:
           type: string
           format: uuid
+          nullable: true
         effective_merit:
           type: integer
+          nullable: true
         effective_demerit:
           type: integer
+          nullable: true
         effective_balance:
           type: integer
+          nullable: true
       required:
       - effective_balance
       - effective_demerit
@@ -34566,10 +34607,13 @@ components:
         soul_id:
           type: string
           format: uuid
+          nullable: true
         inherited_merit:
           type: integer
+          nullable: true
         inherited_demerit:
           type: integer
+          nullable: true
         inheritance_merit_rate:
           type: number
           format: double
@@ -34593,12 +34637,16 @@ components:
           type: string
         opening:
           type: integer
+          nullable: true
         received:
           type: integer
+          nullable: true
         disbursed:
           type: integer
+          nullable: true
         closing:
           type: integer
+          nullable: true
         soul_count:
           type: integer
         record_count:
@@ -34642,8 +34690,10 @@ components:
           type: string
         merit:
           type: integer
+          nullable: true
         demerit:
           type: integer
+          nullable: true
       required:
       - category
       - demerit
@@ -34680,6 +34730,14 @@ components:
       - status
       - title
       - type
+    LedgerJournalRecordTypeEnum:
+      enum:
+      - MERIT
+      - DEMERIT
+      type: string
+      description: |-
+        * `MERIT` - MERIT
+        * `DEMERIT` - DEMERIT
     LedgerJournalRow:
       type: object
       description: |-
@@ -34695,13 +34753,14 @@ components:
         soul_name:
           type: string
         record_type:
-          type: string
+          $ref: '#/components/schemas/LedgerJournalRecordTypeEnum'
         category:
           type: string
         description:
           type: string
         weight:
           type: integer
+          nullable: true
         statute_clause:
           type: string
         recorded_at:
@@ -34855,9 +34914,11 @@ components:
           type: string
         original_weight:
           type: integer
+          nullable: true
         effective_weight:
           type: number
           format: double
+          nullable: true
         years_elapsed:
           type: number
           format: double
@@ -34882,6 +34943,8 @@ components:
           minimum: 1
           nullable: true
         statute_snapshot:
+          allOf:
+          - $ref: '#/components/schemas/StatuteSnapshot'
           nullable: true
         life_stage:
           type: string
@@ -34925,14 +34988,19 @@ components:
         soul_id:
           type: string
           format: uuid
+          nullable: true
         soul_name:
           type: string
+          nullable: true
         merit_score:
           type: integer
+          nullable: true
         demerit_score:
           type: integer
+          nullable: true
         karmic_balance:
           type: integer
+          nullable: true
         record_count:
           type: integer
         records:
@@ -36423,17 +36491,20 @@ components:
           type: boolean
           readOnly: true
         wrongful_death_cause:
-          allOf:
+          readOnly: true
+          oneOf:
           - $ref: '#/components/schemas/WrongfulDeathCauseEnum'
-          readOnly: true
+          - $ref: '#/components/schemas/BlankEnum'
         grievance_level:
-          allOf:
+          readOnly: true
+          oneOf:
           - $ref: '#/components/schemas/GrievanceLevelEnum'
-          readOnly: true
+          - $ref: '#/components/schemas/BlankEnum'
         grievance_status:
-          allOf:
-          - $ref: '#/components/schemas/GrievanceStatusEnum'
           readOnly: true
+          oneOf:
+          - $ref: '#/components/schemas/GrievanceStatusEnum'
+          - $ref: '#/components/schemas/BlankEnum'
         grievance_plea:
           type: string
           readOnly: true
@@ -37458,6 +37529,62 @@ components:
         * `CONFIRMED` - CONFIRMED
         * `REJECTED` - REJECTED
         * `SKIPPED` - SKIPPED
+    NodeSignature:
+      type: object
+      description: |-
+        One signature on a 会签 node (`countersign.sign`). `signer` is the slot's index in `signers_json`. The
+        timeout's auto-reject writes one per unsigned slot with `user_id` null and `timeout: true`; another realm's
+        station has `user_id` / `user_name` null and `notes` blank (`_foreign_signature`).
+      properties:
+        signer:
+          type: integer
+        user_id:
+          type: integer
+          nullable: true
+        user_name:
+          type: string
+          nullable: true
+        verdict:
+          type: string
+        passed:
+          type: boolean
+        notes:
+          type: string
+        at:
+          type: string
+          format: date-time
+        timeout:
+          type: boolean
+      required:
+      - at
+      - passed
+      - signer
+      - user_id
+      - user_name
+      - verdict
+    NodeSigner:
+      type: object
+      description: |-
+        One 会签 slot as instantiated (`WorkflowService.resolve_signer`): the template's signer plus the actor it
+        resolved to; the timeout's ESCALATE turns an unsigned slot into a ROLE one with no actor.
+      properties:
+        label:
+          type: string
+          default: ''
+          maxLength: 255
+        approver_type:
+          type: string
+          default: ROLE
+          maxLength: 10
+        approver_role:
+          type: string
+          default: ''
+          maxLength: 20
+        approver_actor_id:
+          type: string
+          nullable: true
+      required:
+      - approver_actor_id
     NonFungible:
       type: object
       description: |-
@@ -37774,6 +37901,7 @@ components:
         decided_by_username:
           type: string
           readOnly: true
+          nullable: true
         decided_at:
           type: string
           format: date-time
@@ -38526,6 +38654,7 @@ components:
         tenant:
           type: integer
           readOnly: true
+          nullable: true
       required:
       - category
       - code
@@ -40139,7 +40268,10 @@ components:
           format: uuid
           nullable: true
         required_verdicts:
-          description: 可接受的裁决列表，如 ['PASSED', 'FAILED', 'RETRY']
+          type: array
+          items:
+            $ref: '#/components/schemas/NodeDecisionVerdictEnum'
+          description: 可接受的裁决列表，如 ['PASSED', 'FAILED', 'CONFIRMED']
         status:
           allOf:
           - $ref: '#/components/schemas/ApprovalNodeStatusEnum'
@@ -40194,9 +40326,10 @@ components:
           readOnly: true
           nullable: true
         timeout_action:
-          allOf:
-          - $ref: '#/components/schemas/ApprovalNodeTimeoutActionEnum'
           readOnly: true
+          oneOf:
+          - $ref: '#/components/schemas/ApprovalNodeTimeoutActionEnum'
+          - $ref: '#/components/schemas/BlankEnum'
         timeout_role:
           type: string
           readOnly: true
@@ -40215,14 +40348,23 @@ components:
           - $ref: '#/components/schemas/ApprovalNodeKindEnum'
           readOnly: true
         signers_json:
+          type: array
+          items:
+            $ref: '#/components/schemas/NodeSigner'
           readOnly: true
         threshold:
           type: integer
           readOnly: true
           nullable: true
         signatures_json:
+          type: array
+          items:
+            $ref: '#/components/schemas/NodeSignature'
           readOnly: true
         branches_json:
+          type: array
+          items:
+            $ref: '#/components/schemas/TemplateBranch'
           readOnly: true
         on_pass:
           type: string
@@ -40330,6 +40472,7 @@ components:
           allOf:
           - $ref: '#/components/schemas/ApprovalNode'
           readOnly: true
+          nullable: true
         is_appeal:
           type: boolean
         original_workflow:
@@ -41234,9 +41377,10 @@ components:
           readOnly: true
           nullable: true
         duat_stage:
-          allOf:
-          - $ref: '#/components/schemas/DuatStageEnum'
           readOnly: true
+          oneOf:
+          - $ref: '#/components/schemas/DuatStageEnum'
+          - $ref: '#/components/schemas/BlankEnum'
         ferry_barred:
           type: string
           readOnly: true
@@ -41350,9 +41494,10 @@ components:
           readOnly: true
           nullable: true
         city_god_status:
-          allOf:
-          - $ref: '#/components/schemas/CityGodStatusEnum'
           readOnly: true
+          oneOf:
+          - $ref: '#/components/schemas/CityGodStatusEnum'
+          - $ref: '#/components/schemas/BlankEnum'
         city_god_note:
           type: string
           readOnly: true
@@ -41434,9 +41579,10 @@ components:
           - $ref: '#/components/schemas/GrievanceLevelEnum'
           - $ref: '#/components/schemas/BlankEnum'
         grievance_status:
-          allOf:
-          - $ref: '#/components/schemas/GrievanceStatusEnum'
           readOnly: true
+          oneOf:
+          - $ref: '#/components/schemas/GrievanceStatusEnum'
+          - $ref: '#/components/schemas/BlankEnum'
         grievance_plea:
           type: string
           readOnly: true
@@ -41462,13 +41608,15 @@ components:
           type: string
           readOnly: true
         greek_account:
-          allOf:
+          readOnly: true
+          oneOf:
           - $ref: '#/components/schemas/GreekAccountEnum'
-          readOnly: true
+          - $ref: '#/components/schemas/BlankEnum'
         greek_curability:
-          allOf:
-          - $ref: '#/components/schemas/GreekCurabilityEnum'
           readOnly: true
+          oneOf:
+          - $ref: '#/components/schemas/GreekCurabilityEnum'
+          - $ref: '#/components/schemas/BlankEnum'
         concluded_tz:
           type: string
           readOnly: true
@@ -41670,6 +41818,7 @@ components:
         tenant:
           type: integer
           readOnly: true
+          nullable: true
     PatchedPost:
       type: object
       properties:
@@ -41843,6 +41992,7 @@ components:
         tenant:
           type: integer
           readOnly: true
+          nullable: true
         civilization:
           type: string
         home_tenant:
@@ -42164,11 +42314,10 @@ components:
           format: uuid
           nullable: true
         statute_snapshot:
-          readOnly: true
+          allOf:
+          - $ref: '#/components/schemas/StatuteSnapshot'
           nullable: true
-          description: 'The cited article as it read when cited: statute_id, code,
-            revision, effective_from, title/text per locale, source, hash, at. Taken
-            by save(); never updated when the article changes.'
+          readOnly: true
         life_stage:
           description: |-
             Which stage of the life the deed falls in; blank = unrecorded.
@@ -45695,9 +45844,10 @@ components:
           format: date-time
           readOnly: true
         resolution:
-          allOf:
-          - $ref: '#/components/schemas/SocialReportResolutionEnum'
           readOnly: true
+          oneOf:
+          - $ref: '#/components/schemas/SocialReportResolutionEnum'
+          - $ref: '#/components/schemas/BlankEnum'
         resolution_note:
           type: string
           readOnly: true
@@ -47338,6 +47488,7 @@ components:
         tenant:
           type: integer
           readOnly: true
+          nullable: true
         civilization:
           type: string
         home_tenant:
@@ -47545,21 +47696,16 @@ components:
       - create_time
       - current_state
       - date_problems
-      - demerit_score
       - desired_rebirth_form
       - diyu_station
       - ferry_century_passed
       - home_civilization
       - home_tenant
       - id
-      - inherited_demerit
-      - inherited_merit
       - is_archived
       - is_eval_identity
       - is_residing
-      - karmic_balance
       - life_index
-      - merit_score
       - name
       - owner_org_name
       - owner_org_name_en
@@ -49008,11 +49154,10 @@ components:
           format: uuid
           nullable: true
         statute_snapshot:
-          readOnly: true
+          allOf:
+          - $ref: '#/components/schemas/StatuteSnapshot'
           nullable: true
-          description: 'The cited article as it read when cited: statute_id, code,
-            revision, effective_from, title/text per locale, source, hash, at. Taken
-            by save(); never updated when the article changes.'
+          readOnly: true
         life_stage:
           description: |-
             Which stage of the life the deed falls in; blank = unrecorded.
@@ -49582,6 +49727,46 @@ components:
       - id
       - is_derived
       - revision
+    StatuteSnapshot:
+      type: object
+      description: |-
+        `SoulRecord.statute_snapshot` (`apps/judgment/snapshot.py::record_snapshot`): the statute as it read the day
+        it was cited. `title` / `text` are keyed by locale.
+      properties:
+        statute_id:
+          type: string
+        code:
+          type: string
+        revision:
+          type: integer
+        effective_from:
+          type: string
+          format: date
+        title:
+          type: object
+          additionalProperties:
+            type: string
+        text:
+          type: object
+          additionalProperties:
+            type: string
+        source:
+          type: string
+        hash:
+          type: string
+        at:
+          type: string
+          format: date-time
+      required:
+      - at
+      - code
+      - effective_from
+      - hash
+      - revision
+      - source
+      - statute_id
+      - text
+      - title
     StatuteSuggestion:
       type: object
       properties:
@@ -50023,6 +50208,7 @@ components:
           type: string
         heart_weight:
           type: integer
+          nullable: true
         counterweight:
           type: integer
         heavier_than_feather:
@@ -52220,7 +52406,7 @@ components:
         name_en:
           type: string
         state:
-          type: string
+          $ref: '#/components/schemas/WorkflowSegmentStateEnum'
         go:
           type: integer
         total:
@@ -52276,6 +52462,20 @@ components:
       - tenant_code
       - total
       - version
+    WorkflowSegmentStateEnum:
+      enum:
+      - AWAITING_PICK
+      - PICKED
+      - RUNNING
+      - DONE
+      - SKIPPED
+      type: string
+      description: |-
+        * `AWAITING_PICK` - AWAITING_PICK
+        * `PICKED` - PICKED
+        * `RUNNING` - RUNNING
+        * `DONE` - DONE
+        * `SKIPPED` - SKIPPED
     WorkflowStart:
       type: object
       description: |-

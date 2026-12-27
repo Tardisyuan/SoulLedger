@@ -11,6 +11,7 @@ from apps.core.csv_safe import csv_safe
 from apps.core.field_permissions import DROP, FieldPermissionMixin, hidden_fields, withhold
 from apps.core.problems import ProblemSerializer
 from apps.core.tenant import is_civilization_admin, is_hall_less_admin, request_civilization, request_tenant
+from apps.ledger.serializers import StatuteSnapshotField
 from apps.org.ownership import check_owner_org, owner_org_field
 from apps.souls import acheron
 from apps.souls.dates import ERROR, WARNING, check_birth_date, check_record_date, check_soul_dates, format_death_date
@@ -311,6 +312,7 @@ class SoulRecordSerializer(serializers.ModelSerializer):
     # Backed by event_year/event_month/event_day (BCE-capable) rather than a
     # single DateField — see apps.souls.fields.HistoricalDateField.
     event_date = HistoricalDateField(prefix="event")
+    statute_snapshot = StatuteSnapshotField(read_only=True, allow_null=True)
     # DateProblem is a NamedTuple, not a model row — there is no persistent
     # "problem" to serialize, so this is computed fresh from the record's
     # own dates against its soul's on every read. Includes `acknowledged`,
@@ -693,10 +695,15 @@ class SoulSerializer(ArchiveSerializerMixin, FieldPermissionMixin, serializers.M
 
     # A rule hiding `records` keeps the rows and nulls their weights (SoulRecordSerializer), 用户 2026-11-11.
     field_permission_redacted = ("records",)
+    #: Popped for VIEWER in `to_representation`, so absent rather than null: not `required` in the schema
+    #: (`apps/core/schema.py::AutoSchema`).
+    schema_optional_fields = VIEWER_POPPED_FIELDS = (
+        "merit_score", "demerit_score", "karmic_balance", "inherited_merit", "inherited_demerit",
+    )
     karmic_balance = serializers.IntegerField(read_only=True)
     tenant_code = serializers.CharField(source="tenant.code", read_only=True)
     records = SoulRecordSerializer(many=True, read_only=True)
-    tenant = serializers.PrimaryKeyRelatedField(read_only=True)
+    tenant = serializers.PrimaryKeyRelatedField(read_only=True, allow_null=True)
     # Backed by birth_year/birth_month/birth_day and death_year/death_month/
     # death_day (BCE-capable) rather than DateFields — see
     # apps.souls.fields.HistoricalDateField. Still accepts plain
@@ -981,16 +988,11 @@ class SoulSerializer(ArchiveSerializerMixin, FieldPermissionMixin, serializers.M
         return acheron.crossed(obj, timezone.localdate())
 
     def to_representation(self, instance):
-        # Remove karmic_balance from output for VIEWER (use the computed field name)
+        # VIEWER: the scores, and the starting point of this life (score data too), are removed entirely.
         data = super().to_representation(instance)
         if is_viewer(self.context):
-            # Remove karmic_balance field entirely for VIEWER
-            data.pop("merit_score", None)
-            data.pop("demerit_score", None)
-            data.pop("karmic_balance", None)
-            # The starting point of this life is score data too.
-            data.pop("inherited_merit", None)
-            data.pop("inherited_demerit", None)
+            for key in self.VIEWER_POPPED_FIELDS:
+                data.pop(key, None)
         return data
 
 
