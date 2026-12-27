@@ -1088,9 +1088,16 @@ class SoulListSerializer(serializers.ModelSerializer):
 
 
 class SoulTransitionSerializer(serializers.Serializer):
-    """Serializer for state transition requests."""
+    """Serializer for state transition requests. A move to JUDGING is a death and hands the same body to
+    `die` (SoulDieSerializer), so its `location` / `death_date` are part of this body too (2026-12-27: the
+    schema left them out, so a generated client could not send them)."""
     new_state = serializers.ChoiceField(choices=SoulState.choices)
-    reason = serializers.CharField(max_length=500, required=False, default="")
+    reason = StrictTextField(max_length=500, required=False, default="")
+    location = StrictTextField(max_length=255, allow_blank=True, required=False, trim_whitespace=False,
+                               help_text="Only with new_state=JUDGING (as for /die/).")
+    death_date = serializers.JSONField(required=False, allow_null=True,
+                                       help_text="Only with new_state=JUDGING: \"YYYY-MM-DD\" or "
+                                                 "{year, month?, day?} (BCE: negative year), as for /die/.")
 
 
 class SettlementCorrectionSerializer(ReasonSerializer):

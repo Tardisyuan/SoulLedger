@@ -8,7 +8,13 @@ from apps.core.field_permissions import SoulFieldRulesMixin
 from apps.core.tenant import request_tenant
 from apps.core.tenant_fields import tenant_scoped
 from apps.core.viewer import SEE_ALL, sees, viewer_tenant_id
-from apps.dispatch.models import CrossTenantJudgment, CrossTenantJudgmentParticipant, DispatchRecord, JudgmentStatus
+from apps.dispatch.models import (
+    CrossTenantJudgment,
+    CrossTenantJudgmentParticipant,
+    DispatchRecord,
+    JudgmentStatus,
+    ParticipantRole,
+)
 from apps.judgment.models import Judgment
 from apps.workflow.serializers import CrossJudgmentWorkflowSummarySerializer
 
@@ -579,10 +585,9 @@ class CrossTenantJudgmentParticipateSerializer(serializers.Serializer):
     # Actor 的主键是 UUID。这里曾是 IntegerField,于是任何神祇都选不上(见视图)。
     # 必须是被邀文明里可担任席位的神祇(`CrossTenantJudgmentService.seatable_actors`)。
     participant_actor = serializers.UUIDField(required=False, allow_null=True)
-    role = serializers.ChoiceField(
-        choices=["ADVISOR", "CO_JUDGE", "CHAIRMAN"],
-        default="ADVISOR"
-    )
+    # The participant model's own choices (2026-12-27): a hand-written copy of the same three made the schema
+    # publish a second, auto-named enum for them.
+    role = serializers.ChoiceField(choices=ParticipantRole.choices, default=ParticipantRole.ADVISOR)
     # 这一方在受刑计划里排第几站(原属恒为 1,所以从 2 起)。只对挂了审判的联审有意义;
     # 规则在 `CrossTenantJudgmentService.add_participant`。
     node_order = serializers.IntegerField(required=False, allow_null=True, min_value=2)

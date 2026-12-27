@@ -28692,22 +28692,12 @@ components:
           nullable: true
         role:
           allOf:
-          - $ref: '#/components/schemas/CrossTenantJudgmentParticipateRoleEnum'
+          - $ref: '#/components/schemas/CrossTenantJudgmentParticipantRoleEnum'
           default: ADVISOR
         node_order:
           type: integer
           minimum: 2
           nullable: true
-    CrossTenantJudgmentParticipateRoleEnum:
-      enum:
-      - ADVISOR
-      - CO_JUDGE
-      - CHAIRMAN
-      type: string
-      description: |-
-        * `ADVISOR` - ADVISOR
-        * `CO_JUDGE` - CO_JUDGE
-        * `CHAIRMAN` - CHAIRMAN
     CrossTenantJudgmentSentence:
       type: object
       description: |-
@@ -50002,7 +49992,10 @@ components:
       - refresh
     SoulTransition:
       type: object
-      description: Serializer for state transition requests.
+      description: |-
+        Serializer for state transition requests. A move to JUDGING is a death and hands the same body to
+        `die` (SoulDieSerializer), so its `location` / `death_date` are part of this body too (2026-12-27: the
+        schema left them out, so a generated client could not send them).
       properties:
         new_state:
           $ref: '#/components/schemas/CurrentStateEnum'
@@ -50010,6 +50003,14 @@ components:
           type: string
           default: ''
           maxLength: 500
+        location:
+          type: string
+          description: Only with new_state=JUDGING (as for /die/).
+          maxLength: 255
+        death_date:
+          nullable: true
+          description: 'Only with new_state=JUDGING: "YYYY-MM-DD" or {year, month?,
+            day?} (BCE: negative year), as for /die/.'
       required:
       - new_state
     SoulsByRealm:

@@ -442,6 +442,18 @@ class ReactionViewSet(CodenameViewSetMixin, AuditUserViewSetMixin, viewsets.Mode
         )
 
 
+def _user_param(request):
+    """`?user=<id>` as a user pk, or None when absent. User's pk is an integer, so `?user=abc` was a ValueError
+    inside the ORM filter — a 500 (2026-12-27); now a 400 on the parameter."""
+    raw = request.query_params.get("user")
+    if not raw:
+        return None
+    try:
+        return serializers.IntegerField(min_value=1).run_validation(raw)
+    except serializers.ValidationError as e:
+        raise serializers.ValidationError({"user": e.detail}) from None
+
+
 class FollowViewSet(CodenameViewSetMixin, AuditUserViewSetMixin, viewsets.ModelViewSet):
     """
     Follow/unfollow relationships.
@@ -505,12 +517,9 @@ class FollowViewSet(CodenameViewSetMixin, AuditUserViewSetMixin, viewsets.ModelV
         # every tenant's follow graph.
         qs = scope_to_tenant(qs, self.request)
         # Allow filtering by user
-        user_id = self.request.query_params.get("user")
+        user_id = _user_param(self.request)
         if user_id:
-            from django.db.models import Q
-            qs = qs.filter(
-                Q(follower_id=user_id) | Q(following_id=user_id)
-            )
+            qs = qs.filter(Q(follower_id=user_id) | Q(following_id=user_id))
         return qs
 
     def perform_create(self, serializer):
@@ -629,7 +638,7 @@ class UserProfileViewSet(
             super().get_queryset(), self.request, field="user__tenant"
         ).exclude(user__role="SOUL")  # souls have their own circle — see soul_circle.py
         # Allow filtering by user
-        user_id = self.request.query_params.get("user")
+        user_id = _user_param(self.request)
         if user_id:
             qs = qs.filter(user_id=user_id)
         return qs

@@ -12792,16 +12792,9 @@ export interface components {
             /** Format: uuid */
             participant_actor?: string | null;
             /** @default ADVISOR */
-            role: components["schemas"]["CrossTenantJudgmentParticipateRoleEnum"];
+            role: components["schemas"]["CrossTenantJudgmentParticipantRoleEnum"];
             node_order?: number | null;
         };
-        /**
-         * @description * `ADVISOR` - ADVISOR
-         *     * `CO_JUDGE` - CO_JUDGE
-         *     * `CHAIRMAN` - CHAIRMAN
-         * @enum {string}
-         */
-        CrossTenantJudgmentParticipateRoleEnum: "ADVISOR" | "CO_JUDGE" | "CHAIRMAN";
         /**
          * @description 参与方填自己文明那一站的处置内容(docs/ARCHITECTURE-sentence-plan.md §2.1)。
          *
@@ -22581,11 +22574,19 @@ export interface components {
             access: string;
             refresh: string;
         };
-        /** @description Serializer for state transition requests. */
+        /**
+         * @description Serializer for state transition requests. A move to JUDGING is a death and hands the same body to
+         *     `die` (SoulDieSerializer), so its `location` / `death_date` are part of this body too (2026-12-27: the
+         *     schema left them out, so a generated client could not send them).
+         */
         SoulTransition: {
             new_state: components["schemas"]["CurrentStateEnum"];
             /** @default  */
             reason: string;
+            /** @description Only with new_state=JUDGING (as for /die/). */
+            location?: string;
+            /** @description Only with new_state=JUDGING: "YYYY-MM-DD" or {year, month?, day?} (BCE: negative year), as for /die/. */
+            death_date?: unknown;
         };
         /** @description Executed, non-archived dispositions with a destination realm. */
         SoulsByRealm: {

@@ -867,6 +867,7 @@ SPECTACULAR_SETTINGS = {
         "ProblemCodeEnum": "apps.core.problem_codes.PROBLEM_CODE_CHOICES",
         "ApprovalWorkflowStatusEnum": "apps.workflow.models.ApprovalWorkflowStatus.choices",
         "CrossTenantJudgmentStatusEnum": "apps.dispatch.models.JudgmentStatus.choices",
+        "CrossTenantJudgmentParticipantRoleEnum": "apps.dispatch.models.ParticipantRole.choices",
         "DispatchStatusEnum": "apps.dispatch.models.DispatchStatus.choices",
         "JudgmentAppealStatusEnum": "apps.judgment.models.AppealStatus.choices",
         # 案卷台的来源(apps/judgment/sources.py):`source` 已有别的选项集(证据、价格、密钥状态),钉住免得互相改名。
