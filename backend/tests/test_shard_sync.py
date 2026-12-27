@@ -63,7 +63,9 @@ class World:
         if isinstance(f, models.IntegerField):  # every size; small ones meet range checks more often
             return rng.randint(1, 3) if rng.random() < 0.6 else rng.randint(0, 500)
         if isinstance(f, models.DecimalField):
-            return decimal.Decimal(rng.randint(0, 10 ** min(4, f.max_digits - f.decimal_places))) / 1
+            # Under 10^(integer digits): randint is inclusive, so 10**n itself overflowed a (9, 6) column on
+            # PostgreSQL (SHARD_SYNC_SEED=746044, 2026-12-27; SQLite does not check precision).
+            return decimal.Decimal(rng.randint(0, 10 ** min(4, f.max_digits - f.decimal_places) - 1)) / 1
         if isinstance(f, models.FloatField):
             return rng.random() * 100
         if isinstance(f, models.DateTimeField):
