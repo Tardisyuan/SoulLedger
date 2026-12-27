@@ -9,7 +9,7 @@
 
 ## 1. 现状
 
-- `main` 与 `demo` 同一提交。每日 CI(`ci.yml`)2026-12-18 红在 npm 依赖审计,之后几天因「24 小时无新提交则跳过」显示绿而实际仍红;12-27 已修掉漏洞,并把审计拆成独立 job、上一轮不绿就不跳过。12-27 手动触发的那轮是新 CI 写法(后端 4 分片、合并覆盖率、E2E 共用一次构建)的第一次运行,接手先看它的结果。推送前先 `git fetch`,合进 CI 自动提交的 `chore(stats)`。
+- `main` 与 `demo` 同一提交。每日 CI(`ci.yml`)2026-12-18 红在 npm 依赖审计,之后几天因「24 小时无新提交则跳过」显示绿而实际仍红;12-27 已修掉漏洞,并把审计拆成独立 job、上一轮不绿就不跳过。12-27 手动触发的那轮(新 CI 写法第一次真跑)后端 4 分片、合并覆盖率、共用构建与三个 E2E 引擎全绿,只有 pip 审计因新披露的漏洞红;sqlparse、ujson 已升级,pillow 13.0.0 的 CVE-2026-137940 暂无修复版,在两个审计 job 里按编号豁免(项目不用 `PIL.ImageMath`),出修复版后去掉。推送前先 `git fetch`,合进 CI 自动提交的 `chore(stats)`。
 - 只用 `main`。另有 `archive/docs` 分支存放 2026-11-21 移出主线的过期文档与旧设计交接图,README / AGENTS.md / CHANGELOG 引用它,不要删。
 - 共享测试库已按文明分库(控制库 + 中国 / 欧洲 / 埃及 / 希腊四库),迁移到最新。测试环境,没有生产。
 - 演示站(Vercel,纯前端,`demo` 分支)的数据在 2026-11-27 重录;录制脚本会先按 `backend/requirements.lock` 补齐自己的 venv,巡检跳过判决书 PDF。
@@ -29,6 +29,10 @@
 - 前端:15 个 API 模块的类型改成生成 schema 的别名(查出若干「读了后端不发的字段」);设计令牌把间距、圆角、控件高、
   透明度、字号阶也并进 `packages/core/tokens`(只搬值,没改值);两个 App 加了 eslint 设计守卫(字号 / 十六进制色 / 间距,
   现存违例记进只减不增的基线);动效补齐缺失的 easing 并加守卫、减少动态时问一问抽屉与栈转场改为淡入。
+- 接口入口(第二轮):约 20 处直接读 `request.data` / `query_params` 的坏输入以前答 500,现在 400;理由类字段统一用
+  `apps/core/reason.py`(限长、拒收数字);请求体顶层不是 JSON 对象时由 `apps/core/parsers.py` 统一答 400
+  `json_body_not_an_object`。schema 补了可空、枚举钉名、空白选项、5 个 JSON 字段的类型和约 27 个 action 的真实请求 / 响应,
+  `packages/core` 里对应的手补类型删掉了;`test_declared_response_shapes_match_the_views.py` 补了四个漏洞(内联形状、全名、状态码、请求体)。
 - 门禁:`run-gates.sh` 从 1590 行减到 1174 行,内嵌 Python 移到 `scripts/gates_services.py`,事故经过移到
   `docs/engineering-notes/README.md` 第 13 节;门禁测试里只查源码文字的断言删掉或改成跑脚本的行为测试。
 
@@ -53,9 +57,8 @@
 
 ## 3. 下一步(都在等外部条件或人)
 
-- 看 12-27 手动触发的那轮 CI(新的分片、覆盖率合并、共用构建第一次真跑)。
+- pillow 出修复版后升级,并去掉 `.github/workflows/ci.yml` 与 `security.yml` 里的 `--ignore-vuln CVE-2026-137940`。
 - 上模拟器验:灵魂端减少动态时栈转场改淡入是否引起页面重挂载;问一问抽屉 80ms 淡入;官员端滑卡的新缓动。
-- `tests/test_migrate_under_full_cut_over.py` 在 `gates-host.lan` 上超过 faulthandler 的 600 秒被杀(本机约 190 秒,改动前后一样),要改测试或超时设置。
 - 两端不一致、等 Design 定的:眉题字距(网页 0.1em / App 0.08em)、App 禁用按钮字色与次按钮边框、App 焦点环颜色、按钮字重、标签内距、通用行退出 240 还是 160。
 
 - 问数(ask-data)真模型:测试后端没配模型 key,配好后用 `manage.py ask_data` 试。
