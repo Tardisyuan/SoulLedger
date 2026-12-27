@@ -43532,6 +43532,7 @@ components:
       - invalid_verdict
       - invalid_word
       - invite_link_invalid
+      - json_body_not_an_object
       - judgment_has_workflow
       - judgment_not_concluded
       - judgment_not_found
@@ -44062,6 +44063,7 @@ components:
         * `invalid_verdict` - invalid_verdict
         * `invalid_word` - invalid_word
         * `invite_link_invalid` - invite_link_invalid
+        * `json_body_not_an_object` - json_body_not_an_object
         * `judgment_has_workflow` - judgment_has_workflow
         * `judgment_not_concluded` - judgment_not_concluded
         * `judgment_not_found` - judgment_not_found
