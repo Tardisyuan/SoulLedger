@@ -15,7 +15,7 @@ import { permission, registerDevice, requestPermission, unregisterDevice, hasReg
 import { hallLabel, mutedCount } from "../rules";
 import { needsMfaSetup, useSession } from "../session";
 import { SignOutButton } from "./signOut";
-import { GUTTER, Notice, OneLine, Screen, SectionLabel, SmallButton, SwitchMark, Txt, family, space, translate, useI18n, useRemote, useTheme, useToast, GONE_OPACITY } from "../shared";
+import { GUTTER, Notice, OneLine, Screen, SectionLabel, SmallButton, SwitchMark, Txt, family, space, translate, useI18n, useRemote, useTheme, useToast, GONE_OPACITY, typeScale } from "../shared";
 
 export type AccountScreen = "password" | "mfa" | "devices" | "notify" | "name" | "stats";
 
@@ -175,7 +175,7 @@ function UsernameRow({ username, emailWorks }: { username: string; emailWorks: b
           </Txt>
         ) : null}
       </View>
-      <Txt testID="me-username-value" selectable style={{ fontFamily: family.mono[400], fontSize: 14, lineHeight: 20, color: theme.inkMuted, flexShrink: 1 }}>
+      <Txt testID="me-username-value" selectable style={{ fontFamily: family.mono[400], ...typeScale.sm, color: theme.inkMuted, flexShrink: 1 }}>
         {username}
       </Txt>
     </View>

@@ -38,7 +38,7 @@ import {
 import { useSession } from "../session";
 import { OutlineSeal } from "../seal";
 import { entranceStyle, headerSeal } from "../entrance";
-import { radius, sealedTheme, type CivKey, GONE_OPACITY, withAlpha, RECEDE_OPACITY } from "@soulledger/mobile-ui/src/theme";
+import { radius, sealedTheme, type CivKey, GONE_OPACITY, withAlpha, RECEDE_OPACITY, typeScale, STATE_WORD } from "@soulledger/mobile-ui/src/theme";
 import {
   Block,
   Button,
@@ -1346,7 +1346,7 @@ const styles = StyleSheet.create({
   milestone: { borderWidth: 1, paddingHorizontal: 4, paddingVertical: 2 },
   milestoneLine: { flexDirection: "row" },
   /** A text-only fade takes `faintText`, not opacity (Design batch 67 三). */
-  recordDate: { fontSize: 12 },
+  recordDate: { fontSize: typeScale.xs.fontSize },
   basisLine: { flexDirection: "row", flexWrap: "wrap", columnGap: 12 },
   apps: { gap: 12 },
   appCard: { flexDirection: "row", alignItems: "center", gap: 12, borderWidth: 1, padding: 16 },
@@ -1354,7 +1354,7 @@ const styles = StyleSheet.create({
   /** v3 .life-identity: 116pt (meta line, seal row) → 48pt (one row) on scroll. */
   band: { overflow: "hidden", paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12, gap: 12 },
   bandSmall: { paddingVertical: 0, paddingLeft: 12, paddingRight: 4, justifyContent: "center" },
-  bandMeta: { fontFamily: family.mono[400], fontSize: 12, lineHeight: 16 },
+  bandMeta: { fontFamily: family.mono[400], ...typeScale.xs },
   bandRow: { flexDirection: "row", alignItems: "center", gap: 12 },
   bandText: { flex: 1, minWidth: 0, gap: 4 },
   // Sized to its words (not stretched), so its width is where the name ends: the head mark's clearance reads it.
@@ -1362,8 +1362,8 @@ const styles = StyleSheet.create({
   bandFrame: { overflow: "hidden" },
   // The soul's name: the title serif (Noto Serif SC 600) via `titleFamily(me.name)`, v4's big title 30/38
   // (the text column, 38 + 4 + the code's 16, still fits beside the 64pt seal).
-  name: { fontSize: 32, lineHeight: 40, flexShrink: 1 },
-  nameSmall: { fontSize: 14, lineHeight: 20, flexShrink: 1 },
+  name: { ...typeScale.xl, flexShrink: 1 },
+  nameSmall: { ...typeScale.sm, flexShrink: 1 },
   code: { flexDirection: "row", alignItems: "center", gap: 8, alignSelf: "flex-start" },
   /** 16 + 14 + 14 = 44. Full, the band has room below the row for the even split. */
   codeTarget: { paddingVertical: CODE_REACH / 2, marginVertical: -CODE_REACH / 2 },
@@ -1371,14 +1371,14 @@ const styles = StyleSheet.create({
   codeTargetSmall: { paddingTop: CODE_REACH - CODE_FOOT_SMALL, paddingBottom: CODE_FOOT_SMALL, marginTop: -(CODE_REACH - CODE_FOOT_SMALL), marginBottom: -CODE_FOOT_SMALL },
   /** Stacked the line is 16 × the text scale (≥ 27pt) and the band has no fixed height: no negative margins to push the box past the clipped edge, just a 44pt floor. */
   codeTargetStack: { minHeight: 44 },
-  codeText: { fontSize: 12, lineHeight: CODE_LINE, fontFamily: family.mono[500] },
+  codeText: { fontSize: typeScale.xs.fontSize, lineHeight: CODE_LINE, fontFamily: family.mono[500] },
   account: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   /** v3 .life-now. */
   now: { paddingTop: 24, paddingBottom: 24, alignItems: "center", gap: 8, borderBottomWidth: 1, overflow: "hidden" },
   /** v3 .life-current: the glyph over the word, both 56; the word in the title serif (Noto Serif SC 600). One line, shrinking to fit (a long English state). */
   nowState: { alignSelf: "stretch", alignItems: "center", marginTop: 8 },
-  nowGlyph: { fontSize: 56, lineHeight: 64 },
-  nowWord: { fontFamily: family.title, fontSize: 56, lineHeight: 64, textAlign: "center" },
+  nowGlyph: STATE_WORD,
+  nowWord: { fontFamily: family.title, ...STATE_WORD, textAlign: "center" },
   /** v4 「你现在在哪」: 12 / 600 in ink (第四十九批 B3; the metal is the dot's alone), the place at 30/38, its sentence 15/24, then the road. */
   here: { paddingTop: 24, paddingBottom: 24, borderBottomWidth: 1 },
   hereEyebrow: { fontFamily: family.ui[600] },
@@ -1397,7 +1397,7 @@ const styles = StyleSheet.create({
   stations: { paddingTop: 16, paddingBottom: 16, gap: 12, borderBottomWidth: 1 },
   stationsHead: { flexDirection: "row", alignItems: "center", gap: 12 },
   stationsStrip: { flexDirection: "row", justifyContent: "space-between" },
-  stationGlyph: { fontFamily: family.glyph, fontSize: 14, lineHeight: 20 },
+  stationGlyph: { fontFamily: family.glyph, ...typeScale.sm },
   path: { alignSelf: "stretch", flexDirection: "row", marginTop: 16 },
   /** The line behind the circles, centre to centre: walked in ink, ahead in the hairline. */
   segment: { position: "absolute", top: 14, height: 2 },
@@ -1405,15 +1405,15 @@ const styles = StyleSheet.create({
   stageRing: { width: 30, height: 30, borderRadius: radius.pill, borderWidth: 1, borderColor: "transparent", alignItems: "center", justifyContent: "center" },
   stageDot: { width: 30, height: 30, borderRadius: radius.pill, borderWidth: 1, alignItems: "center", justifyContent: "center" },
   stageHere: { width: 28, height: 28, borderWidth: 4 },
-  stageMark: { fontFamily: family.mono[400], fontSize: 12, lineHeight: 16 },
+  stageMark: { fontFamily: family.mono[400], ...typeScale.xs },
   /** ✓ from the status-glyph face: the mono face (Plex then, Geist Mono now) has none, so the OS fell back to a √-like mark. */
   stageGlyph: { fontFamily: family.glyph },
-  stageWord: { fontSize: 12, lineHeight: 16, textAlign: "center" },
+  stageWord: { ...typeScale.xs, textAlign: "center" },
   /** The balance panel (as applications' A11 panel): s1, a hairline, `radius.dialog`, 16 inside; the number title 32 / 40. */
   balanceWrap: { paddingTop: 16, paddingBottom: 16, borderBottomWidth: 1 },
   balance: { flexDirection: "row", alignItems: "center", gap: 24, borderWidth: 1, borderRadius: radius.dialog, padding: 16 },
   side: { alignItems: "flex-start", gap: 4 },
-  balanceValue: { marginTop: 4, fontFamily: family.title, fontSize: 32, lineHeight: 40 },
+  balanceValue: { marginTop: 4, fontFamily: family.title, ...typeScale.xl },
   ledgerHead: { minHeight: 56, flexDirection: "row", alignItems: "center", gap: 12, borderBottomWidth: 1 },
   ask: { position: "absolute", right: 16, bottom: 16, width: 48, height: 48, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
   residenceWrap: { paddingTop: 12, paddingBottom: 12, borderBottomWidth: 1 },
@@ -1433,6 +1433,6 @@ const styles = StyleSheet.create({
   sealed: { marginHorizontal: 16, marginBottom: 16, borderWidth: 1 },
   stampRow: { flexDirection: "row", justifyContent: "flex-end", paddingTop: 12, paddingHorizontal: 12 },
   stamp: { borderWidth: 1, paddingHorizontal: 8, paddingVertical: 4 },
-  stampText: { fontSize: 12 },
+  stampText: { fontSize: typeScale.xs.fontSize },
   sealedFoot: { paddingHorizontal: GUTTER, paddingVertical: 12 },
 });

@@ -26,7 +26,7 @@ import { Emblem, Icon, type IconName } from "@soulledger/mobile-ui/src/emblems";
 import { useToast } from "@soulledger/mobile-ui/src/feedback";
 import { useAskLogout } from "../logout";
 import { translate, useI18n } from "@soulledger/mobile-ui/src/i18n";
-import { radius, GONE_OPACITY } from "@soulledger/mobile-ui/src/theme";
+import { radius, GONE_OPACITY, typeScale } from "@soulledger/mobile-ui/src/theme";
 import { PRIMER_SEEN_KEY, easProjectId, hasRegisteredDevice, permission, registerDevice, requestPermission, type Permission } from "../push";
 import { useSession } from "../session";
 import {
@@ -720,7 +720,7 @@ const styles = StyleSheet.create({
   emailRow: { minHeight: 64, flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 8, borderBottomWidth: 1 },
   emailHint: { paddingTop: 4, paddingBottom: 4 },
   logout: { alignSelf: "center", minWidth: 160 },
-  version: { textAlign: "center", fontSize: 12 },
+  version: { textAlign: "center", fontSize: typeScale.xs.fontSize },
   primerHead: { alignItems: "center", gap: 12, paddingTop: 32, paddingBottom: 24, borderBottomWidth: 1 },
   primerList: { paddingBottom: 16, borderBottomWidth: 1, gap: 16 },
   primerItem: { flexDirection: "row", gap: 12, alignItems: "flex-start" },

@@ -67,6 +67,7 @@ import {
   useTheme,
   useToast,
   Press,
+  typeScale, LETTER_GROUP_GAP,
 } from "../shared";
 
 /** What `GET …/messages/` sends at most per page (`officer_messages`' limit): a full page means there may be more. */
@@ -413,7 +414,7 @@ export function LetterThread({
           </View>
         ) : null}
         <Screen edges={["left", "right"]} scrollRef={scroll} keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}>
-          <View style={{ padding: space[5], gap: 20 }}>
+          <View style={{ padding: space[5], gap: LETTER_GROUP_GAP }}>
             {older.more && older.state === "failed" ? (
               <Notice tone="neg" onRetry={loadEarlier} testID="letter-earlier-failed">
                 {t("officer_app.letter.earlier_failed")}
@@ -718,14 +719,14 @@ const styles = StyleSheet.create({
   group: { gap: 16, alignSelf: "stretch" },
   letter: { gap: 8 },
   head: { flexDirection: "row", alignItems: "baseline", gap: 8 },
-  headName: { fontSize: 13, lineHeight: 20 },
+  headName: { ...typeScale.sm },
   time: { fontVariant: ["tabular-nums"] },
   stamp: { textAlign: "right" },
-  body: { fontSize: 16, lineHeight: 24 },
+  body: { ...typeScale.md },
   dayRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  day: { fontSize: 11, lineHeight: 16 },
+  day: { ...typeScale["2xs"] },
   dayRule: { flex: 1, borderTopWidth: 1 },
-  status: { fontSize: 13, lineHeight: 20 },
+  status: { ...typeScale.sm },
   outboxLine: { flexDirection: "row", alignItems: "center" },
   link: { textDecorationLine: "underline" },
 });

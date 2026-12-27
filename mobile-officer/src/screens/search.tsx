@@ -31,7 +31,7 @@ import { type Page } from "../paged";
 import { clearRecent, readRecent, type RecentOpened } from "../recentOpened";
 import { caseNumberExample, hallLabel, isDenied } from "../rules";
 import { useSession } from "../session";
-import { Input, Screen, SectionLabel, Txt, family, space, useI18n, useTheme, Press } from "../shared";
+import { Input, Screen, SectionLabel, Txt, family, space, useI18n, useTheme, Press, typeScale } from "../shared";
 
 /**
  * `initialQuery` / `onSearch`: the last search, kept by the shell. Opening a soul unmounts this tab, and 返回 used to
@@ -243,7 +243,7 @@ function SoulLookup({
         ) : null}
         {nothing ? (
           <View testID="search-no-results" style={{ alignItems: "center", gap: space[2], paddingHorizontal: space[5], paddingVertical: space[6] }}>
-            <Txt accessibilityRole="header" style={{ fontFamily: family.title, fontSize: 20, lineHeight: 28, textAlign: "center" }}>
+            <Txt accessibilityRole="header" style={{ fontFamily: family.title, ...typeScale.lg, textAlign: "center" }}>
               {t("search.no_results_title", { q: query })}
             </Txt>
             <Txt variant="body" tone="muted" style={{ textAlign: "center" }}>
@@ -324,7 +324,7 @@ function HitRow({ testID, name, q, line, mono, right, onPress }: { testID: strin
       })}
     >
       <View style={{ flex: 1, gap: 2 }}>
-        <Txt numberOfLines={1} style={{ fontFamily: family.serifHan, fontSize: 20, lineHeight: 28 }}>
+        <Txt numberOfLines={1} style={{ fontFamily: family.serifHan, ...typeScale.lg }}>
           {marked(name, q).map((p, i) => hit(p, i, family.title))}
         </Txt>
         <Txt numberOfLines={1} variant="caption" tone="muted" style={mono ? { fontFamily: family.mono[400] } : undefined}>

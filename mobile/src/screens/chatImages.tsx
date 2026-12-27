@@ -25,7 +25,7 @@ import type { Outgoing } from "../chat";
 import { bubbleStamp } from "../chatRules";
 import { Icon } from "@soulledger/mobile-ui/src/emblems";
 import { useI18n } from "@soulledger/mobile-ui/src/i18n";
-import { ON_PLAQUE, radius } from "@soulledger/mobile-ui/src/theme";
+import { ON_PLAQUE, PHOTO_GROUND, radius, typeScale } from "@soulledger/mobile-ui/src/theme";
 import { AlertTxt, FadeModal, Loader, OneLine, PhotoPager, Txt, thumbRef, useFrontPhoto, useTheme, Press } from "@soulledger/mobile-ui/src/ui";
 
 /** 一次最多挑几张(规格;服务器按会话限制未发出的张数,同值)。 */
@@ -356,15 +356,15 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: "center", justifyContent: "center", padding: 8 },
   centered: { textAlign: "center" },
   mask: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, alignItems: "center", justifyContent: "center", gap: 8 },
-  progress: { fontSize: 12 },
+  progress: { fontSize: typeScale.xs.fontSize },
   meta: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 8 },
   metaMine: { justifyContent: "flex-end" },
   failedRow: { flexDirection: "row", alignItems: "center", marginTop: 8 },
   underline: { textDecorationLine: "underline" },
   reason: { marginTop: 2 },
-  viewer: { flex: 1, backgroundColor: "#000000" },
+  viewer: { flex: 1, backgroundColor: PHOTO_GROUND },
   viewerText: { color: ON_PLAQUE },
   counterWrap: { position: "absolute", left: 0, right: 0, alignItems: "center" },
-  counter: { color: ON_PLAQUE, fontSize: 14, lineHeight: 20 },
+  counter: { color: ON_PLAQUE, ...typeScale.sm },
   button: { borderWidth: 1, borderRadius: radius.control, alignItems: "center", justifyContent: "center" },
 });

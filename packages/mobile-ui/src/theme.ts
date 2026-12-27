@@ -56,6 +56,12 @@ export const NEUTRAL_PLAQUE = { light: NEUTRAL_CIV.tL, dark: NEUTRAL_CIV.tD } as
 
 /** v4's `--onSolid`, the same in both schemes. */
 export const ON_PLAQUE = "#FFFFFF";
+/** Behind a full-screen photo, both schemes: pure black (Design batch 67 六). */
+export const PHOTO_GROUND = "#000000";
+/** The scan page is drawn on the camera's picture, not on a theme: its ground before the picture, its words, and the ink on a lit capsule. */
+export const SCAN = { ground: "#2A2B28", text: "#FFFFFF", sub: "#D8D8D2", onLit: "#1A1A18" } as const;
+/** The lock-screen card's grounds; `liveProgress.ts` says why. */
+export const LOCK_GROUND: Record<ColorScheme, string> = { light: "#F8F8F6", dark: "#1C1D20" };
 
 /**
  * v4 第八批 `--faint-text`: text lighter than `--sub` that must still be read — a count beside a label,
@@ -95,6 +101,8 @@ export const seal = generated.seal;
  */
 export const space = generated.space;
 export const GUTTER_PT = 20;
+/** Between two groups of a letter thread, both apps (Design batch 64: 「组与组之间空 20」). Not the gutter: it does not narrow. */
+export const LETTER_GROUP_GAP = 20;
 
 /**
  * 第三十批「卷宗」 step 1, the touch sizes — the web's tokens of the same names, from the same JSON:
@@ -107,6 +115,10 @@ export const GUTTER_PT = 20;
 export const touch = generated.touch;
 /** The type steps, size and line height in pt (the web's --text-*); `TYPE` in ui.tsx maps each role to one. */
 export const typeScale = generated.typeScale;
+/** Not a type step but a glyph token: `door.glyph`, 18 / 24, the character over a bottom tab (Design batch 67 二 keeps it). */
+export const DOOR_GLYPH = { fontSize: 18, lineHeight: 24 } as const;
+/** 「此生」's state, glyph and word: the 56 step (the web's display-lg, a clamp(), so it is not in the generated steps). */
+export const STATE_WORD = { fontSize: 56, lineHeight: 64 } as const;
 /**
  * Design batch 67 三: fading takes three tiers, on a whole block only (a row, an image, a bubble) — a line
  * of text that must recede takes `faintText` instead, so its contrast stays computable in both schemes.

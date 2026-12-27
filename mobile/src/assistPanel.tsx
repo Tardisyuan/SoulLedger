@@ -26,7 +26,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AskGlyph, useAssist, type Assist } from "./assist";
 import { SHEET_CLOSE_DRAG_PT } from "@soulledger/mobile-ui/src/feedback";
-import { motion, radius, touch, withAlpha } from "@soulledger/mobile-ui/src/theme";
+import { motion, radius, touch, withAlpha, typeScale, GUTTER_PT } from "@soulledger/mobile-ui/src/theme";
 import { Icon } from "@soulledger/mobile-ui/src/emblems";
 import { quoteFamily } from "@soulledger/mobile-ui/src/fonts";
 import { useI18n } from "@soulledger/mobile-ui/src/i18n";
@@ -802,12 +802,12 @@ const styles = StyleSheet.create({
   headText: { flex: 1, paddingHorizontal: 4 },
   headButton: { minHeight: 44, minWidth: 44, paddingHorizontal: 12, alignItems: "center", justifyContent: "center" },
   icon: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
-  body: { padding: 20, gap: 16 },
+  body: { padding: GUTTER_PT, gap: 16 },
   gap: { gap: 12 },
   row: { flexDirection: "row", alignItems: "center", gap: 8 },
   suggestion: { borderWidth: 1, paddingHorizontal: 16, paddingVertical: 12 },
   question: { alignSelf: "flex-end", maxWidth: "85%", borderRightWidth: 2, paddingRight: 12, gap: 2 },
-  meta: { fontSize: 12, textAlign: "right" },
+  meta: { fontSize: typeScale.xs.fontSize, textAlign: "right" },
   answer: { gap: 8 },
   answerHead: { flexDirection: "row", alignItems: "center", gap: 8 },
   answerText: { flexShrink: 1 },
@@ -821,15 +821,15 @@ const styles = StyleSheet.create({
   stop: { minHeight: touch.controlMd, borderWidth: 1, paddingHorizontal: 12, alignItems: "center", justifyContent: "center" },
   jump: { position: "absolute", right: 12, bottom: 72, borderWidth: 1, paddingHorizontal: 8, paddingVertical: 4 },
   en: { borderWidth: 1, borderStyle: "dotted", paddingHorizontal: 4 },
-  enText: { fontSize: 12, lineHeight: 16 },
+  enText: { ...typeScale.xs },
   card: { borderWidth: 1, borderRadius: radius.dialog, padding: 16, gap: 12 },
   introItem: { flexDirection: "row", gap: 12, borderTopWidth: 1, paddingTop: 12 },
   composer: { borderTopWidth: 1, paddingHorizontal: 12, paddingVertical: 8, gap: 4 },
   // One empty line is 7 + 32 + 7 + the border twice = 48, level with send / stop; a serif line under ~1.8× is clipped on Android.
-  input: { flex: 1, minHeight: touch.controlMd, maxHeight: 120, borderWidth: 1, borderRadius: radius.control, paddingHorizontal: 12, paddingVertical: (touch.controlMd - 32 - 2) / 2, fontSize: 16, lineHeight: 32 }, // one empty line = the 48 send key
+  input: { flex: 1, minHeight: touch.controlMd, maxHeight: 120, borderWidth: 1, borderRadius: radius.control, paddingHorizontal: 12, paddingVertical: (touch.controlMd - 32 - 2) / 2, fontSize: typeScale.md.fontSize, lineHeight: 32 }, // one empty line = the 48 send key
   send: { width: touch.controlMd, height: touch.controlMd, borderWidth: 1, borderRadius: radius.control, alignItems: "center", justifyContent: "center" },
   historyRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 12, borderBottomWidth: 1 },
   screenTag: { borderLeftWidth: 2, paddingLeft: 8 },
   confirmScrim: { justifyContent: "flex-end" },
-  confirm: { borderTopWidth: 1, padding: 20, gap: 12 },
+  confirm: { borderTopWidth: 1, padding: GUTTER_PT, gap: 12 },
 });

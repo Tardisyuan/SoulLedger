@@ -11,7 +11,7 @@ import { StyleSheet, View } from "react-native";
 
 import { useToast } from "@soulledger/mobile-ui/src/feedback";
 import { family } from "@soulledger/mobile-ui/src/fonts";
-import { radius, PENDING_OPACITY } from "@soulledger/mobile-ui/src/theme";
+import { radius, PENDING_OPACITY, typeScale, GUTTER_PT } from "@soulledger/mobile-ui/src/theme";
 import { useI18n } from "@soulledger/mobile-ui/src/i18n";
 import { formatStamp } from "../rules";
 import { Button, Empty, FadeModal, OneLine, Press, Screen, SectionError, SectionLabel, Skeleton, StaleLine, Txt, useLayout, useReloadOnRefocus, useRemote, useTheme } from "@soulledger/mobile-ui/src/ui";
@@ -219,9 +219,9 @@ const styles = StyleSheet.create({
   dim: { opacity: PENDING_OPACITY },
   record: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, borderBottomWidth: 1 },
   recordTwoLine: { flexDirection: "column", alignItems: "stretch", gap: 4 },
-  stamp: { fontSize: 12 },
+  stamp: { fontSize: typeScale.xs.fontSize },
   bold: { fontFamily: family.ui[600] },
   scrim: { flex: 1, justifyContent: "flex-end" },
-  sheet: { borderTopWidth: 3, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, overflow: "hidden", padding: 20, gap: 12 },
+  sheet: { borderTopWidth: 3, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, overflow: "hidden", padding: GUTTER_PT, gap: 12 },
   stranger: { marginTop: 32, marginBottom: 32, borderWidth: 1, borderRadius: radius.dialog, padding: 16, gap: 12 },
 });

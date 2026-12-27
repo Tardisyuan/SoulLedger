@@ -2347,7 +2347,7 @@ export const styles = StyleSheet.create({
   center: { textAlign: "center" },
   pressed: { opacity: 0.8 },
   pullIndicator: { position: "absolute", top: 0, left: 0, right: 0, height: PULL_REFRESH_PT, alignItems: "center", justifyContent: "center" },
-  pullGlyph: { fontFamily: family.glyph, fontSize: 20, lineHeight: 24 },
+  pullGlyph: { fontFamily: family.glyph, fontSize: typeScale.lg.fontSize, lineHeight: 24 },
   block: { paddingHorizontal: GUTTER, paddingVertical: GUTTER },
   count: { marginLeft: space[3] },
   sectionRule: { position: "absolute", left: 0, top: 0, bottom: 0, width: 3 },
@@ -2357,7 +2357,7 @@ export const styles = StyleSheet.create({
   /** v3 .life-records: a 60pt row — number, title, count, ＋. */
   ledgerHeader: { minHeight: 60 },
   ledgerIndex: { width: 30 },
-  ledgerPlus: { width: 24, textAlign: "right", fontSize: 16, lineHeight: 24 },
+  ledgerPlus: { width: 24, textAlign: "right", ...typeScale.md },
   ledgerPlusOpen: { transform: [{ rotate: "45deg" }] },
   ledgerBody: { marginHorizontal: space[3], marginBottom: space[3], paddingHorizontal: space[4], paddingVertical: space[3], borderLeftWidth: 3 },
   empty: { alignItems: "center", gap: space[2], paddingVertical: space[4] },
@@ -2373,12 +2373,12 @@ export const styles = StyleSheet.create({
   // The ring sits 4pt outside the field, so its corner is the field's plus 4.
   ring: { margin: -4, padding: 2, borderWidth: 2, borderRadius: radius.control + 4 },
   inputBox: { flexDirection: "row", borderWidth: 1, minHeight: touch.controlMd, borderRadius: radius.control, overflow: "hidden" },
-  input: { flex: 1, minHeight: touch.controlMd - 2, paddingHorizontal: space[3], fontSize: 16 },
-  monoInput: { fontSize: 16, letterSpacing: 2.2 },
+  input: { flex: 1, minHeight: touch.controlMd - 2, paddingHorizontal: space[3], fontSize: typeScale.md.fontSize },
+  monoInput: { fontSize: typeScale.md.fontSize, letterSpacing: 2.2 },
   // Android clips the first line's top of a Noto Serif SC multiline field under about 1.8 x the size
   // (Huawei 10-31: 15/24 and 15/26 clip, 15/27 whole). Design batch 54 H3: 2 x the size (16/32, 14/28), off the
   // ten type steps on purpose, in multiline fields only; `inputFace.test.tsx` holds the ratio.
-  multiline: { minHeight: 128, paddingVertical: space[3], fontSize: 16, lineHeight: 32, textAlignVertical: "top" },
+  multiline: { minHeight: 128, paddingVertical: space[3], fontSize: typeScale.md.fontSize, lineHeight: 32, textAlignVertical: "top" },
   reveal: { width: 52, alignItems: "center", justifyContent: "center", borderLeftWidth: 1 },
   revealRow: { minHeight: 60, alignItems: "center", justifyContent: "center", borderWidth: 1, borderRadius: radius.control },
   iconRow: { flexDirection: "row", gap: space[2], alignItems: "flex-start" },
@@ -2396,12 +2396,12 @@ export const styles = StyleSheet.create({
     paddingHorizontal: space[4],
     paddingVertical: space[2],
   },
-  buttonText: { fontFamily: family.ui[500], fontSize: 14, lineHeight: 20, textAlign: "center" },
+  buttonText: { fontFamily: family.ui[500], ...typeScale.sm, textAlign: "center" },
   // M10: the busy line's track, along the button's inner foot.
   busyTrack: { position: "absolute", left: 0, right: 0, bottom: 0, height: touch.topline, overflow: "hidden" },
   notice: { flexDirection: "row", alignItems: "center", gap: space[2], borderWidth: 1, borderRadius: radius.dialog, borderLeftWidth: 3, paddingVertical: space[3], paddingHorizontal: space[3] },
   failed: { flexDirection: "row", alignItems: "center", gap: space[2] },
-  failedText: { fontFamily: family.ui[600], fontSize: 14, lineHeight: 20 },
+  failedText: { fontFamily: family.ui[600], ...typeScale.sm },
   small: { borderWidth: 1, borderRadius: radius.control, paddingHorizontal: space[3], paddingVertical: space[2] },
   screenError: { flex: 1, alignItems: "center", justifyContent: "center", gap: space[4], paddingHorizontal: space[6], paddingVertical: space[7] },
   retry: { alignSelf: "stretch", marginTop: space[1] },
@@ -2412,7 +2412,7 @@ export const styles = StyleSheet.create({
   // 第三十批 卷: the field names one column, 72 wide (two to four Han characters), on the value's 28 line.
   juanLabel: { width: 72 },
   juanLabelLine: { lineHeight: 24 },
-  juanMono: { fontSize: 14, lineHeight: 20 },
+  juanMono: { ...typeScale.sm },
   row: { flexDirection: "row", gap: space[4], alignItems: "flex-start" },
   rowStacked: { flexDirection: "column", gap: space[1] },
   rowLabel: { minWidth: 56, maxWidth: "45%" },
@@ -2431,12 +2431,12 @@ export const styles = StyleSheet.create({
     paddingVertical: space[1],
   },
   badgeWraps: { flexWrap: "wrap" },
-  badgeText: { fontFamily: family.ui[500], fontSize: 14, lineHeight: 20 },
+  badgeText: { fontFamily: family.ui[500], ...typeScale.sm },
   // Design E 组: every status glyph from the one bundled font, never a per-glyph OS fallback.
   badgeGlyph: { fontFamily: family.glyph },
-  badgeRaw: { fontFamily: family.mono[400], fontSize: 12, lineHeight: 16, opacity: 0.85 },
+  badgeRaw: { fontFamily: family.mono[400], ...typeScale.xs, opacity: 0.85 },
   quote: { borderLeftWidth: 2, paddingLeft: space[4], paddingVertical: 2 },
-  quoteText: { fontSize: 16, lineHeight: 24 },
+  quoteText: { ...typeScale.md },
   quoteCompact: { paddingLeft: space[3] },
   original: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space[2], marginTop: space[2] },
   originalTag: { borderWidth: 1, borderStyle: "dashed", borderRadius: radius.control, paddingHorizontal: space[1], paddingVertical: 2 },

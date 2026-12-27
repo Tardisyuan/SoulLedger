@@ -29,7 +29,7 @@ import { Appearance, Platform } from "react-native";
 import { useI18n } from "@soulledger/mobile-ui/src/i18n";
 import { PRIMER_SEEN_KEY, permission, registerDevice, requestPermission, type Permission } from "./push";
 import { liveContent, type LiveContent, type SoulRoute } from "@soulledger/core/domain/soulRoute";
-import { contrastRatio, seal, themeOf, type CivKey, type ColorScheme } from "@soulledger/mobile-ui/src/theme";
+import { LOCK_GROUND, contrastRatio, seal, themeOf, type CivKey, type ColorScheme } from "@soulledger/mobile-ui/src/theme";
 import { useTheme } from "@soulledger/mobile-ui/src/ui";
 
 interface LiveNative {
@@ -166,7 +166,7 @@ async function mayNotify(): Promise<boolean> {
  * The live card's own grounds (Design 第五十一批 D1), one neutral card for all four civilizations, following the system's
  * light / dark, not the app's. The widget paints them (plugins/liveActivity.js `CARD.ground`, which must equal this).
  */
-export const LOCK_GROUND: Record<ColorScheme, string> = { light: "#F8F8F6", dark: "#1C1D20" };
+export { LOCK_GROUND };
 
 /**
  * The tint the Live Activity gets (Design 第五十一批), four colours `markLight;markDark;barLight;barDark`, read by the

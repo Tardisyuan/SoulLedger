@@ -24,7 +24,7 @@ import { useI18n } from "@soulledger/mobile-ui/src/i18n";
 import { useCurrentHall } from "./useCurrentHall";
 import { OutlineSeal } from "./seal";
 import { SessionContext } from "./session";
-import { radius, type Theme } from "@soulledger/mobile-ui/src/theme";
+import { radius, type Theme, typeScale, DOOR_GLYPH } from "@soulledger/mobile-ui/src/theme";
 import { MAX_FONT_SCALE, Txt, enumText, useLayout, useTheme, Press } from "@soulledger/mobile-ui/src/ui";
 
 /**
@@ -344,7 +344,7 @@ const styles = StyleSheet.create({
   actionBadge: { position: "absolute", top: 4, right: 0, minWidth: 16, height: 16, paddingHorizontal: 4, alignItems: "center", justifyContent: "center" },
   title: { flex: 1, paddingHorizontal: 4 },
   /** 补足 A3: 20 / 28 — the simplified plaque's title. */
-  barTitle: { fontSize: 20, lineHeight: 28 },
+  barTitle: { ...typeScale.lg },
   /** 16 from the edge, as 1e draws it: the bar's 4 plus this. */
   titleStart: { paddingLeft: 12 },
   frame: { overflow: "hidden" },
@@ -357,13 +357,13 @@ const styles = StyleSheet.create({
   tabRow: { minHeight: 48, paddingVertical: 4, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 12, borderBottomWidth: 1 },
   tabGlyphBox: { alignItems: "center" },
   /** v4's title serif at the token `door.glyph`, 18 / 24 (Design batch 67 二). */
-  tabGlyph: { fontSize: 18, lineHeight: 24 },
+  tabGlyph: DOOR_GLYPH,
   /** The current item's 14 × 2 rule, 3 under its character. */
   tabCurrent: { position: "absolute", bottom: -3, width: 14, height: 2, borderRadius: 1 },
   /** The unread dot (第六十七批 五.2, as the officer app's): 8 of ink in a 2px ring of the bar's ground, so it stands off the glyph. */
   tabBadge: { position: "absolute", top: -4, right: -10, width: 12, height: 12, borderRadius: radius.pill, borderWidth: 2 },
   /** v4: 11 / 16 under a 22 icon. */
-  tabLabel: { fontSize: 11, lineHeight: 16, textAlign: "center" },
+  tabLabel: { ...typeScale["2xs"], textAlign: "center" },
   /** v4 page header: the seal, then the big title over its sub line. */
   plaque: { paddingTop: 12, paddingBottom: 16, paddingLeft: 16, paddingRight: 4 },
   plaqueRow: { flexDirection: "row", alignItems: "center", gap: 12 },

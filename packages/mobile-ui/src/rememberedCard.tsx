@@ -12,7 +12,7 @@ import type { ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
 import { family } from "./fonts";
-import { radius } from "./theme";
+import { radius, typeScale } from "./theme";
 import { Txt, useTheme, Press } from "./ui";
 
 export function RememberedCard({
@@ -88,12 +88,12 @@ export function RememberedCard({
 const styles = StyleSheet.create({
   card: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 64, paddingVertical: 12, paddingLeft: 16, paddingRight: 4 },
   avatar: { alignItems: "center", justifyContent: "center" },
-  initial: { fontFamily: family.serifHan, fontSize: 18, lineHeight: 24 },
+  initial: { fontFamily: family.serifHan, ...typeScale.md },
   fill: { flex: 1, gap: 2 },
-  name: { fontFamily: family.ui[500], fontSize: 16, lineHeight: 24 },
-  nameCompact: { fontSize: 16, lineHeight: 24 },
-  masked: { fontFamily: family.mono[400], fontSize: 14, lineHeight: 20 },
+  name: { fontFamily: family.ui[500], ...typeScale.md },
+  nameCompact: { ...typeScale.md },
+  masked: { fontFamily: family.mono[400], ...typeScale.sm },
   codeLine: { flexDirection: "row", alignItems: "center", gap: 8 },
   link: { minHeight: 44, minWidth: 44, justifyContent: "center", paddingHorizontal: 12 },
-  linkText: { textDecorationLine: "underline", fontSize: 14, lineHeight: 20 },
+  linkText: { textDecorationLine: "underline", ...typeScale.sm },
 });

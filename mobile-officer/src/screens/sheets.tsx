@@ -29,7 +29,7 @@ import {
 import { submitDecision } from "../decisions";
 import { useKeptText } from "../keptText";
 import { effectLine, objectLines } from "../todoFacts";
-import { Button, FieldError, Input, Notice, Sheet, SmallButton, Txt, radius, space, useI18n, useRemote, useTheme, useToast } from "../shared";
+import { Button, FieldError, Input, Notice, Sheet, SmallButton, Txt, radius, space, useI18n, useRemote, useTheme, useToast, typeScale } from "../shared";
 import { PEOPLE_SHOWN } from "./letterActions";
 
 /** How long the 加签 search waits after the last keystroke before it asks the server. */
@@ -224,10 +224,10 @@ export function DecisionSheet({
                   backgroundColor: pressed ? theme.hair : undefined,
                 })}
               >
-                <Txt testID={`decision-recent-${i}-icon`} style={{ color: theme.faint, fontSize: 14 }} accessibilityElementsHidden importantForAccessibility="no">
+                <Txt testID={`decision-recent-${i}-icon`} style={{ color: theme.faint, fontSize: typeScale.sm.fontSize }} accessibilityElementsHidden importantForAccessibility="no">
                   ↺
                 </Txt>
-                <Txt numberOfLines={1} style={{ flex: 1, color: theme.ink, fontSize: 14, lineHeight: 20 }}>
+                <Txt numberOfLines={1} style={{ flex: 1, color: theme.ink, ...typeScale.sm }}>
                   {r}
                 </Txt>
               </Pressable>

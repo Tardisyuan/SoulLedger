@@ -12,6 +12,9 @@ import { family, quoteFamily } from "./fonts";
 import { useI18n } from "./i18n";
 import { FAINT_TEXT, seal, v4, type CivKey } from "./theme";
 
+/** Letters drawn inside the marks, in each SVG's own units (the 16 grid; the 96 seals): geometry, not type steps. */
+const LETTER = { mark: 11, han: 26, wax: 30, shard: 20 } as const;
+
 /** 16 grid. 地府 draws the character itself (功 outlined, 过 filled); the others their own form. */
 export function MeritMark({
   civ,
@@ -38,7 +41,7 @@ export function MeritMark({
     body = demerit ? (
       <>
         <Circle cx={8} cy={8} r={7} fill={ink} />
-        <SvgText x={8} y={12} textAnchor="middle" fontSize={11} fontWeight="700" fill={ground} fontFamily={quoteFamily("P")}>
+        <SvgText x={8} y={12} textAnchor="middle" fontSize={LETTER.mark} fontWeight="700" fill={ground} fontFamily={quoteFamily("P")}>
           P
         </SvgText>
       </>
@@ -73,7 +76,7 @@ export function MeritMark({
     body = (
       <>
         {demerit ? <Rect x={0.5} y={0.5} width={15} height={15} rx={2} fill={ink} /> : <Rect x={1.1} y={1.1} width={13.8} height={13.8} rx={2} {...stroke} strokeWidth={1.2} />}
-        <SvgText x={8} y={12} textAnchor="middle" fontSize={11} fontWeight="600" fill={demerit ? ground : ink} fontFamily={locale === "zh-Hans" ? quoteFamily(ch) : family.ui[600]}>
+        <SvgText x={8} y={12} textAnchor="middle" fontSize={LETTER.mark} fontWeight="600" fill={demerit ? ground : ink} fontFamily={locale === "zh-Hans" ? quoteFamily(ch) : family.ui[600]}>
           {ch}
         </SvgText>
       </>
@@ -132,7 +135,7 @@ export function DossierSeal({
     ? { accessible: true, accessibilityRole: "image" as const, accessibilityLabel: label }
     : { accessibilityElementsHidden: true, importantForAccessibility: "no-hide-descendants" as const };
   const han = (x: number, y: number, c: string) => (
-    <SvgText key={`${x}${y}`} x={x} y={y} textAnchor="middle" fontSize={26} fontWeight="700" fill={cut} fontFamily={serif}>
+    <SvgText key={`${x}${y}`} x={x} y={y} textAnchor="middle" fontSize={LETTER.han} fontWeight="700" fill={cut} fontFamily={serif}>
       {c}
     </SvgText>
   );
@@ -159,7 +162,7 @@ export function DossierSeal({
         <Path d={WAX} fill={fill} />
         <Circle cx={48} cy={48} r={27} fill="none" stroke={cut} strokeOpacity={0.55} strokeWidth={2} />
         <Circle cx={48} cy={48} r={23} fill="none" stroke={cut} strokeOpacity={0.3} strokeWidth={1} />
-        <SvgText x={48} y={58} textAnchor="middle" fontSize={30} fontWeight="700" fill={cut} fillOpacity={0.8} fontFamily={latin}>
+        <SvgText x={48} y={58} textAnchor="middle" fontSize={LETTER.wax} fontWeight="700" fill={cut} fillOpacity={0.8} fontFamily={latin}>
           M
         </SvgText>
         <Path d="M48 26l1.6 3.4 3.4 1.6-3.4 1.6L48 36l-1.6-3.4-3.4-1.6 3.4-1.6z" fill={cut} fillOpacity={0.7} />
@@ -180,7 +183,7 @@ export function DossierSeal({
     );
   } else {
     const greek = (y: number, c: string) => (
-      <SvgText key={c} x={48} y={y} textAnchor="middle" fontSize={20} fontWeight="600" letterSpacing={2} fill={cut} fillOpacity={0.85} fontFamily={latin}>
+      <SvgText key={c} x={48} y={y} textAnchor="middle" fontSize={LETTER.shard} fontWeight="600" letterSpacing={2} fill={cut} fillOpacity={0.85} fontFamily={latin}>
         {c}
       </SvgText>
     );

@@ -13,7 +13,7 @@ import Svg, { Line } from "react-native-svg";
 import { family } from "@soulledger/mobile-ui/src/fonts";
 import { useI18n } from "@soulledger/mobile-ui/src/i18n";
 import { formatStamp } from "../rules";
-import { motion } from "@soulledger/mobile-ui/src/theme";
+import { motion, typeScale } from "@soulledger/mobile-ui/src/theme";
 import { EASE, SectionLabel, Txt, useLayout, useReducedMotion, useTheme } from "@soulledger/mobile-ui/src/ui";
 
 type Ferry = NonNullable<MeProfile["greek_ferry"]>;
@@ -333,7 +333,7 @@ const styles = StyleSheet.create({
   cell: { flex: 1, height: 20, borderWidth: 1, borderRadius: 2, overflow: "hidden" },
   ticks: { flexDirection: "row", justifyContent: "space-between", marginTop: 4, marginBottom: 4 },
   /** Design batch 67 二: a tick is a mark like an upper-case label, so 11 / 16, in tabular mono digits. */
-  tick: { fontFamily: family.mono[400], fontSize: 11, lineHeight: 16, fontVariant: ["tabular-nums"] },
+  tick: { fontFamily: family.mono[400], ...typeScale["2xs"], fontVariant: ["tabular-nums"] },
   swatch: { width: 8, height: 12, borderWidth: 1, borderRadius: 1, overflow: "hidden" },
   tally: { flexDirection: "row", flexWrap: "wrap", columnGap: 12, rowGap: 4 },
   tallyItem: { flexDirection: "row", alignItems: "center", gap: 4 },

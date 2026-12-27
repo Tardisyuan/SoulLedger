@@ -281,7 +281,7 @@ export function FeedbackScreen() {
 }
 
 const styles = StyleSheet.create({
-  form: { paddingVertical: 24, gap: 20 },
+  form: { paddingVertical: 24, gap: 24 },
   group: { gap: 8 },
   link: { minHeight: 44, justifyContent: "center", alignSelf: "flex-start" },
   underline: { textDecorationLine: "underline" },

@@ -17,7 +17,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 
 import { isDenied } from "./rules";
-import { BusyLine, EASE, Emblem, GONE_OPACITY, HIGHLIGHT_ALPHA, GUTTER, GlowTop, GoneState, Notice, OneLine, ScreenError, Topline, Txt, family, motion, radius, space, useI18n, useAfter, useLandingFade, useLayout, useReducedMotion, useReducedMotionDurations, useTheme, Press, sharedTouch } from "./shared";
+import { BusyLine, EASE, Emblem, GONE_OPACITY, HIGHLIGHT_ALPHA, GUTTER, GlowTop, GoneState, Notice, OneLine, ScreenError, Topline, Txt, family, motion, radius, space, useI18n, useAfter, useLandingFade, useLayout, useReducedMotion, useReducedMotionDurations, useTheme, Press, sharedTouch, typeScale, DOOR_GLYPH } from "./shared";
 
 /**
  * Touch sizes (Design 第三十批 三 / 四), the web's values (`frontend/app/globals.css` `--control-h-*`, `--topline`):
@@ -651,7 +651,7 @@ export function TabBar({ current, onSelect, unread, tabs }: { current: TabKey; o
           >
             <View style={styles.mark}>
               {zh ? (
-                <Txt maxFontSizeMultiplier={TAB_FONT_SCALE} style={{ color: colour, fontFamily: family.title, fontSize: 18, lineHeight: 24 }}>{tr(`officer_app.doors.${door}.glyph`)}</Txt>
+                <Txt maxFontSizeMultiplier={TAB_FONT_SCALE} style={{ color: colour, fontFamily: family.title, ...DOOR_GLYPH }}>{tr(`officer_app.doors.${door}.glyph`)}</Txt>
               ) : (
                 <Svg testID={`door-${door}-icon`} width={24} height={24} viewBox="0 0 24 24" fill="none" stroke={colour} strokeWidth={selected ? 1.8 : 1.6} strokeLinecap="round" strokeLinejoin="round">
                   {DOOR_ICON[door].map((d) => (
@@ -662,7 +662,7 @@ export function TabBar({ current, onSelect, unread, tabs }: { current: TabKey; o
               {selected ? <View testID={`door-${door}-current`} style={[styles.currentLine, { backgroundColor: t.ink }]} /> : null}
               {dot ? <View testID="door-me-unread" style={[styles.dot, { backgroundColor: t.ink, borderColor: t.s0 }]} /> : null}
             </View>
-            <Txt variant="caption" numberOfLines={1} maxFontSizeMultiplier={TAB_FONT_SCALE} style={{ color: colour, fontSize: 11, lineHeight: 16, fontFamily: family.ui[zh ? 400 : 500] }}>
+            <Txt variant="caption" numberOfLines={1} maxFontSizeMultiplier={TAB_FONT_SCALE} style={{ color: colour, ...typeScale["2xs"], fontFamily: family.ui[zh ? 400 : 500] }}>
               {tr(`officer_app.doors.${door}.label`)}
             </Txt>
           </Press>
@@ -836,7 +836,7 @@ const styles = StyleSheet.create({
   segmented: { flexDirection: "row", borderWidth: 1, borderRadius: radius.control, overflow: "hidden", marginHorizontal: GUTTER, marginVertical: space[3] },
   segment: { flex: 1, minHeight: 44, alignItems: "center", justifyContent: "center", paddingHorizontal: 2 },
   // tabular-nums (Design 第六十一批): a count going from 「· 0」 to 「· 12」 does not shift the segment widths.
-  segmentTight: { fontSize: 14, lineHeight: 20, fontVariant: ["tabular-nums"] },
+  segmentTight: { ...typeScale.sm, fontVariant: ["tabular-nums"] },
   chips: { flexDirection: "row", alignItems: "center", gap: space[2], paddingHorizontal: GUTTER, paddingVertical: space[2] },
   chipLg: { minHeight: 44, borderRadius: radius.control, paddingHorizontal: space[4] }, // 第五十六批：能点的东西一律 4,大号筛选签不再是胶囊
   chip: { minHeight: 36, paddingHorizontal: space[3], borderWidth: 1, borderRadius: radius.control, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: space[2] },

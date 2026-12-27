@@ -30,7 +30,7 @@ import { useToast } from "@soulledger/mobile-ui/src/feedback";
 import { family, quoteFamily } from "@soulledger/mobile-ui/src/fonts";
 import { useI18n } from "@soulledger/mobile-ui/src/i18n";
 import { SessionContext } from "../session";
-import { radius, touch } from "@soulledger/mobile-ui/src/theme";
+import { radius, touch, typeScale, GUTTER_PT } from "@soulledger/mobile-ui/src/theme";
 import { Button, Empty, FadeModal, Input, Notice, Press, RadioMark, Screen, SectionLabel, shade, Skeleton, SmallButton, StaleLine, Txt, useLayout, useReloadOnRefocus, useRemote, useTheme } from "@soulledger/mobile-ui/src/ui";
 import { fetchSocialStatus, invalidateSocialStatus } from "../socialStatus";
 import type { AppStackParams } from "../navTypes";
@@ -737,40 +737,40 @@ export function ReportScreen({ target, id, preview }: { target: SoulReportTarget
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  more: { alignItems: "center", paddingVertical: 20 },
+  more: { alignItems: "center", paddingVertical: 16 },
   center: { textAlign: "center" },
   stretch: { alignSelf: "stretch", marginTop: 12 },
   pad: { paddingVertical: 16 },
   row: { flexDirection: "row", alignItems: "center", gap: 16 },
   head: { paddingTop: 24, paddingBottom: 16, gap: 16, borderBottomWidth: 1 },
   civ: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 8 },
-  civText: { fontSize: 12, lineHeight: 16 },
+  civText: { ...typeScale.xs },
   counts: { flexDirection: "row", gap: 24 },
   countBox: { flexDirection: "row", borderWidth: 1 },
   countCell: { flex: 1, minHeight: 52, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, paddingHorizontal: 16, borderLeftWidth: 0 },
-  countLabel: { fontSize: 12, lineHeight: 16 },
+  countLabel: { ...typeScale.xs },
   countValue: { flexDirection: "row", alignItems: "center", gap: 8 },
-  countN: { fontSize: 16, lineHeight: 24 },
+  countN: { ...typeScale.md },
   reborn: { flexDirection: "row", gap: 12, alignItems: "flex-start", borderWidth: 1, paddingHorizontal: 16, paddingVertical: 12 },
   smallFollow: { minHeight: 34, paddingHorizontal: 12, alignItems: "center", justifyContent: "center" },
-  smallFollowText: { fontSize: 12 },
+  smallFollowText: { fontSize: typeScale.xs.fontSize },
   listRow: { minHeight: 62, flexDirection: "row", alignItems: "center", gap: 12, borderBottomWidth: 1, paddingVertical: 12 },
   scrim: { flex: 1 },
   sheet: { borderTopWidth: 1, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, overflow: "hidden" },
-  menuRow: { minHeight: 54, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 20, borderBottomWidth: 1 },
-  menuNote: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 12, borderBottomWidth: 1 },
+  menuRow: { minHeight: 54, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: GUTTER_PT, borderBottomWidth: 1 },
+  menuNote: { paddingHorizontal: GUTTER_PT, paddingTop: 12, paddingBottom: 12, borderBottomWidth: 1 },
   menuCancel: { minHeight: 54, alignItems: "center", justifyContent: "center" },
   searchBar: { paddingVertical: 12, borderBottomWidth: 1 },
   searchBox: { minHeight: touch.controlMd, borderWidth: 1, borderRadius: radius.control, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12 },
-  searchInput: { flex: 1, minHeight: touch.controlMd - 2, fontSize: 16 },
+  searchInput: { flex: 1, minHeight: touch.controlMd - 2, fontSize: typeScale.md.fontSize },
   resultsHead: { paddingTop: 12, paddingBottom: 8 },
   done: { flex: 1, alignItems: "center", gap: 12, paddingTop: 32 },
   form: { paddingVertical: 16 },
-  preview: { borderLeftWidth: 2, paddingLeft: 12, fontSize: 16, lineHeight: 24 },
-  formLabel: { marginTop: 20, marginBottom: 12 },
+  preview: { borderLeftWidth: 2, paddingLeft: 12, ...typeScale.md },
+  formLabel: { marginTop: 24, marginBottom: 12 },
   radios: { gap: 2, borderWidth: 1 },
   radio: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, borderLeftWidth: 2 },
-  detail: { minHeight: 86, borderWidth: 1, borderRadius: radius.control, padding: 12, fontSize: 14, lineHeight: 28, textAlignVertical: "top" },
+  detail: { minHeight: 86, borderWidth: 1, borderRadius: radius.control, padding: 12, fontSize: typeScale.sm.fontSize, lineHeight: 28, textAlignVertical: "top" },
   submit: { marginTop: 16 },
   rename: { gap: 8 },
 });

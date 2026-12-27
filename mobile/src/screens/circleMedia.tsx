@@ -28,7 +28,7 @@ import { Icon } from "@soulledger/mobile-ui/src/emblems";
 import { useI18n } from "@soulledger/mobile-ui/src/i18n";
 import { fileField } from "@soulledger/mobile-ui/src/platform";
 import { AlertTxt, FadeModal, PhotoPager, Txt, thumbRef, useFrontPhoto, useLayout, useReducedMotion, useTheme, Press } from "@soulledger/mobile-ui/src/ui";
-import { motion, radius, GONE_OPACITY } from "@soulledger/mobile-ui/src/theme";
+import { motion, radius, GONE_OPACITY, typeScale } from "@soulledger/mobile-ui/src/theme";
 
 const GAP = 3;
 /** 远端图载入时的淡入(只动透明度);减弱动态效果时为 0。与 ui.tsx 的 FadeIn 同一个时长(`motion.fade`)。 */
@@ -365,14 +365,14 @@ const styles = StyleSheet.create({
   dim: { opacity: GONE_OPACITY },
   broken: { textAlign: "center", paddingHorizontal: 8 },
   overlay: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, justifyContent: "flex-end", padding: 8, gap: 4 },
-  mono: { fontSize: 12 },
+  mono: { fontSize: typeScale.xs.fontSize },
   track: { height: 3, width: "100%" },
   bar: { height: 3 },
   actions: { flexDirection: "row", gap: 4, flexWrap: "wrap" },
   action: { borderWidth: 1, borderRadius: radius.control, paddingHorizontal: 8, paddingVertical: 2 },
   corner: { position: "absolute", top: 4, right: 4, width: 22, height: 22, borderWidth: 1, alignItems: "center", justifyContent: "center" },
   add: { borderStyle: "dashed", borderWidth: 1, gap: 4 },
-  count: { marginTop: 8, fontSize: 12 },
+  count: { marginTop: 8, fontSize: typeScale.xs.fontSize },
   viewer: { flex: 1 },
   viewerBar: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 16, height: 48, borderBottomWidth: 1 },
 });

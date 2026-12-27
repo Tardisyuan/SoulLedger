@@ -194,9 +194,12 @@ export function diyuMark(name: string | undefined, locale: Locale): { script: "h
 export const markFits = (textRight: number, markLeft: number) => textRight + MARK_CLEARANCE <= markLeft;
 
 /** The web's 80%: 地府 Han 20/23, its Latin 10 (the web's 12) with .28em; 欧洲 / 希腊 14 with .38em; 埃及's drawing 90 × 24. */
-const HAN = { fontSize: 20, lineHeight: 23 };
+/** Drawn sizes of the mark, not type steps. */
+const HAN_PT = 20;
+const WORD_PT = 14;
+const HAN = { fontSize: HAN_PT, lineHeight: 23 };
 const LATIN_V = { size: 10, spacing: 2.8, width: 13 };
-const WORD = { fontSize: 14, lineHeight: 17, letterSpacing: 14 * 0.38 };
+const WORD = { fontSize: WORD_PT, lineHeight: 17, letterSpacing: WORD_PT * 0.38 };
 
 /**
  * `names`: the hall's `hall_names` (the soul's `/me/` tenant, the officer's login tenant). `right`: from the head's right

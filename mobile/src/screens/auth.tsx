@@ -18,7 +18,7 @@ import { LAPSE_KEYS, canSubmitLogin, isFinalLapse, lapseOfReason, shouldAutoProm
 import { forgetDevice } from "../mfa";
 import { PasswordMatch, PasswordRules, usePasswordForm } from "@soulledger/mobile-ui/src/passwordRulesView";
 import { RememberedCard } from "@soulledger/mobile-ui/src/rememberedCard";
-import { radius, PENDING_OPACITY } from "@soulledger/mobile-ui/src/theme";
+import { radius, PENDING_OPACITY, typeScale } from "@soulledger/mobile-ui/src/theme";
 import { SoulCodeField } from "../soulCodeView";
 import { Block, Button, GUTTER, Interp, Input, Notice, Screen, SmallButton, Txt, useLayout, useTheme, Press } from "@soulledger/mobile-ui/src/ui";
 import { useBiometry } from "@soulledger/mobile-ui/src/deviceCredential";
@@ -729,13 +729,13 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   // 16 / 20, not 48 / 32: on a 6.3" phone the language row fell below the fold (iPhone 17, 2026-11-21). The cold
   // start's mark lands on this one: its size and top come from `LOGIN_MARK` (brandMark.ts), which the cold start reads.
-  brand: { alignItems: "center", paddingTop: LOGIN_MARK.top, paddingBottom: 20 },
+  brand: { alignItems: "center", paddingTop: LOGIN_MARK.top, paddingBottom: 16 },
   appName: { marginTop: 24, letterSpacing: 1.6 },
-  wordmark: { marginTop: 8, fontSize: 12 },
+  wordmark: { marginTop: 8, fontSize: typeScale.xs.fontSize },
   login: { borderTopWidth: 1, marginHorizontal: 24, paddingTop: 24 },
   lead: { marginTop: 8 },
   gapTop: { marginTop: 16 },
-  fields: { marginTop: 20, gap: 24 },
+  fields: { marginTop: 24, gap: 24 },
   dimmed: { opacity: PENDING_OPACITY },
   submit: { marginTop: 24 },
   forgot: { minHeight: 44, minWidth: 44, justifyContent: "center", alignItems: "flex-end" },
@@ -750,8 +750,8 @@ const styles = StyleSheet.create({
   language: { minWidth: 56, minHeight: 44, borderWidth: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 12 },
   stack: { gap: 16, paddingHorizontal: GUTTER + 8 },
   expiry: { borderWidth: 1, borderRadius: radius.dialog, borderLeftWidth: 3, paddingVertical: 12, paddingHorizontal: 16, gap: 4 },
-  expiryValue: { fontSize: 16, lineHeight: 24, fontFamily: family.mono[500] },
-  inlineMono: { fontSize: 12 },
+  expiryValue: { ...typeScale.md, fontFamily: family.mono[500] },
+  inlineMono: { fontSize: typeScale.xs.fontSize },
   network: { flexDirection: "row", alignItems: "center", gap: 8, borderWidth: 1, paddingVertical: 12, paddingHorizontal: 16 },
   lapsed: { flexDirection: "row", gap: 8, borderWidth: 1, paddingVertical: 12, paddingHorizontal: 16 },
   list: { borderWidth: 1, borderRadius: radius.sheet, overflow: "hidden" },

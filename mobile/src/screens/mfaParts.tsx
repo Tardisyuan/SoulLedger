@@ -11,7 +11,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { family } from "@soulledger/mobile-ui/src/fonts";
 import { useI18n } from "@soulledger/mobile-ui/src/i18n";
 import { clockOf, digitsOf, type StepState } from "../mfa";
-import { radius } from "@soulledger/mobile-ui/src/theme";
+import { radius, typeScale } from "@soulledger/mobile-ui/src/theme";
 import { FadeModal, GUTTER, Interp, Input, Txt, useTheme, Press } from "@soulledger/mobile-ui/src/ui";
 
 /** A plain hairline at the top of every screen in this flow (第四十八批 A10; it was 3px in the civilization's colour). */
@@ -230,10 +230,10 @@ const styles = StyleSheet.create({
   rule: { height: 1 },
   checkRow: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 12 },
   box: { width: 20, height: 20, borderWidth: 1.5, borderRadius: radius.control, alignItems: "center", justifyContent: "center" },
-  tick: { fontFamily: family.ui[600], fontSize: 14, lineHeight: 20 },
+  tick: { fontFamily: family.ui[600], ...typeScale.sm },
   link: { minHeight: 44, justifyContent: "center", alignSelf: "flex-start" },
   underline: { textDecorationLine: "underline" },
-  digits: { fontSize: 32, letterSpacing: 14, minHeight: 54 },
+  digits: { fontSize: typeScale.xl.fontSize, letterSpacing: 14, minHeight: 54 },
   card: { borderWidth: 1, borderRadius: radius.dialog, paddingVertical: 12, paddingHorizontal: 16, gap: 2 },
   cardTitle: { fontFamily: family.ui[600] },
   sheet: {

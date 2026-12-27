@@ -397,7 +397,7 @@ export function DataTable<T>({
                         type="button"
                         onClick={() => handleSort(column)}
                         className={cn(
-                          'group flex min-h-(--control-h-sm) w-full items-center gap-1.5 font-normal',
+                          'group flex min-h-(--control-h-sm) w-full items-center gap-1 font-normal',
                           cellPadding,
                           'hover:text-[oklch(var(--color-ink))] transition-colors',
                           // Focus ring comes from the global :focus-visible rule

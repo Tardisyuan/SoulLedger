@@ -15,7 +15,7 @@ import { useEffect, useState } from "react";
 import { Image, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { FadeModal, PhotoPager, Txt, radius, space, thumbRef, useFrontPhoto, useI18n, useOnline, useTheme, Press } from "../shared";
+import { FadeModal, PHOTO_GROUND, PhotoPager, Txt, radius, space, thumbRef, useFrontPhoto, useI18n, useOnline, useTheme, Press } from "../shared";
 
 export interface LetterImageRef {
   id: string;
@@ -118,5 +118,5 @@ const styles = StyleSheet.create({
   fill: { width: "100%", height: "100%" },
   broken: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: space[2] },
   retry: { textDecorationLine: "underline" },
-  viewer: { flex: 1, backgroundColor: "#000000" },
+  viewer: { flex: 1, backgroundColor: PHOTO_GROUND },
 });

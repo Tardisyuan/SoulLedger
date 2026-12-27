@@ -23,7 +23,7 @@ import { useI18n } from "@soulledger/mobile-ui/src/i18n";
 import { APPLICATION_BADGES, buildFlow, daysLeft, formatStamp, stateNote, wasAppealed, type FlowStep } from "../rules";
 import { SessionContext } from "../session";
 import { publishVoiceNumber } from "@soulledger/mobile-ui/src/voiceCache";
-import { radius, space, GONE_OPACITY } from "@soulledger/mobile-ui/src/theme";
+import { radius, space, GONE_OPACITY, typeScale } from "@soulledger/mobile-ui/src/theme";
 import { Block, Button, DataRow, DataRows, EnumBadge, enumText, EnumValue, FadeIn, GUTTER, Input, Interp, Notice, OneLine, PageEmptyArt, Quote, RadioMark, Screen, ScreenError, SectionLabel, Skeleton, StaleLine, Txt, useLandingFade, useLayout, useReducedMotion, useReloadOnRefocus, useRemote, useTheme, Press } from "@soulledger/mobile-ui/src/ui";
 import { CooldownShorteningBlock } from "./cooldown";
 import { useDiscardGuard } from "./discardGuard";
@@ -637,7 +637,7 @@ const styles = StyleSheet.create({
   /** A11 panel: radius 6 (`radius.dialog`), 16 inside, 12 between the eligibility items. */
   panel: { borderWidth: 1, borderRadius: radius.dialog, padding: space[4], gap: space[3] },
   untilRow: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", columnGap: space[2] },
-  untilDate: { fontSize: 16, lineHeight: 24 },
+  untilDate: { ...typeScale.md },
   /** 12 above and below from the panel's gap, plus 4 each: 16 either side of the hairline. */
   divider: { height: 1, marginVertical: space[1] },
   /** 24 high, 1px ink outline, 12 / 16 600 (the `label` variant is 12 / 18: the nearest on the type scale). */
@@ -649,12 +649,12 @@ const styles = StyleSheet.create({
   heading: { marginBottom: 12 },
   headingTight: { marginBottom: 12 },
   headingRow: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", columnGap: 8, marginBottom: 12 },
-  meta: { fontSize: 12 },
+  meta: { fontSize: typeScale.xs.fontSize },
   forms: { gap: 2 },
   formCard: { flexDirection: "row", alignItems: "flex-start", gap: 12, paddingVertical: 16, paddingHorizontal: 16, borderLeftWidth: 2 },
   dot: { marginTop: 4 },
   formName: { flexDirection: "row", alignItems: "baseline", flexWrap: "wrap", columnGap: 8 },
-  formCode: { fontSize: 12 },
+  formCode: { fontSize: typeScale.xs.fontSize },
   statement: { marginTop: 4 },
   formTitle: { marginTop: 16 },
   stateNote: { marginTop: 8 },
@@ -676,7 +676,7 @@ const styles = StyleSheet.create({
   empty: { alignItems: "center", gap: 12, paddingHorizontal: 24, paddingVertical: 32 },
   center: { textAlign: "center" },
   stepGap: { paddingBottom: 24 },
-  stepName: { fontSize: 16, lineHeight: 24 },
+  stepName: { ...typeScale.md },
   stepWhen: { marginTop: 4 },
   hint: { marginTop: 8 },
   appealBlock: { gap: 16, paddingBottom: 32 },

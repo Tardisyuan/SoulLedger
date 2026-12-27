@@ -519,7 +519,7 @@ const styles = StyleSheet.create({
   entry: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 12 },
   round: { paddingVertical: 8, gap: 4 },
   compensation: { gap: 2, marginTop: 4 },
-  form: { paddingVertical: 24, gap: 20 },
+  form: { paddingVertical: 24, gap: 24 },
   count: { alignSelf: "flex-end", marginTop: 4 },
   tag: { borderWidth: 2, borderRadius: radius.control, paddingHorizontal: 4 },
   ladder: { gap: 8, marginTop: 4 },

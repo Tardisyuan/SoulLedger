@@ -15,7 +15,7 @@ import { useI18n } from "@soulledger/mobile-ui/src/i18n";
 import { landOn, landingOf } from "../push";
 import { formatStamp } from "../rules";
 import { Button, Empty, Notice, OneLine, Screen, Skeleton, StaleLine, Txt, useLayout, useReloadOnRefocus, useRemote, useTheme, Press } from "@soulledger/mobile-ui/src/ui";
-import { GONE_OPACITY } from "@soulledger/mobile-ui/src/theme";
+import { GONE_OPACITY, typeScale } from "@soulledger/mobile-ui/src/theme";
 import type { AppStackParams } from "../navTypes";
 
 /** Statuses where the lock screen never showed it; the content is still readable. */
@@ -152,7 +152,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 16, borderBottomWidth: 1 },
   last: { borderBottomWidth: 0 },
   meta: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 4 },
-  stamp: { fontSize: 12 },
+  stamp: { fontSize: typeScale.xs.fontSize },
   flag: { borderWidth: 1, paddingHorizontal: 8, paddingVertical: 2 },
   more: { paddingVertical: 16 },
   reason: { marginTop: 8 },

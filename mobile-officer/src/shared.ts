@@ -93,6 +93,10 @@ export {
   space,
   themeFor,
   touch as sharedTouch,
+  typeScale,
+  DOOR_GLYPH,
+  LETTER_GROUP_GAP,
+  PHOTO_GROUND,
   withAlpha,
   type ColorScheme,
 } from "@soulledger/mobile-ui/src/theme";

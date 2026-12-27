@@ -10,7 +10,7 @@ import { useCallback, useState } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { ActionButton } from "../kit";
-import { Icon, Input, Sheet, Txt, family, radius, space, titleFamily, useI18n, useRemote, useTheme, Press, GONE_OPACITY } from "../shared";
+import { Icon, Input, Sheet, Txt, family, radius, space, titleFamily, useI18n, useRemote, useTheme, Press, GONE_OPACITY, typeScale } from "../shared";
 import {
   CN_TOP,
   DENIED_IMMORTALITY_CIRCLE,
@@ -369,9 +369,9 @@ export function SealReadbackSheet({
       <View testID="swipe-readback-sheet" style={{ padding: space[5], gap: space[3] }}>
         <Txt variant="title">{t("judgment.seal_readback.title")}</Txt>
         <View>
-          {line(t("judgment.seal_readback.soul"), name, "readback-name", { fontFamily: titleFamily(name), fontSize: 20, lineHeight: 28 })}
-          {line(t("judgment.seal_readback.case"), judgment.case_number ?? "", "readback-case", { fontFamily: family.mono[400], fontSize: 16, lineHeight: 24 })}
-          {line(t("judgment.seal_readback.verdict"), verdictLabel, "readback-verdict", { fontFamily: titleFamily(verdictLabel), fontSize: 24, lineHeight: 32 })}
+          {line(t("judgment.seal_readback.soul"), name, "readback-name", { fontFamily: titleFamily(name), ...typeScale.lg })}
+          {line(t("judgment.seal_readback.case"), judgment.case_number ?? "", "readback-case", { fontFamily: family.mono[400], ...typeScale.md })}
+          {line(t("judgment.seal_readback.verdict"), verdictLabel, "readback-verdict", { fontFamily: titleFamily(verdictLabel), ...typeScale.head })}
         </View>
         <Txt variant="caption" tone="muted">
           {t("judgment.seal_readback.note")}

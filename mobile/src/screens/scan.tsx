@@ -24,13 +24,13 @@ import Svg, { Path } from "react-native-svg";
 import { family } from "@soulledger/mobile-ui/src/fonts";
 import { useI18n } from "@soulledger/mobile-ui/src/i18n";
 import { INVALID_BANNER_MS } from "../loginRules";
-import { radius, v4 } from "@soulledger/mobile-ui/src/theme";
+import { SCAN, radius, v4, typeScale } from "@soulledger/mobile-ui/src/theme";
 import { Button, Screen, Txt, useTheme, Press } from "@soulledger/mobile-ui/src/ui";
 
 /** What the sign-in page receives: a fresh `at` per scan, so the same code twice still lands. */
 export type ScannedParams = { scanned: string; at: number };
 
-const WHITE = "#FFFFFF";
+const WHITE = SCAN.text;
 
 function Corner({ style }: { style: object }) {
   return <View style={[styles.corner, style]} />;
@@ -210,7 +210,7 @@ export function ScanScreen() {
             onPress={() => setTorch((v) => !v)}
             style={[styles.capsule, { borderColor: WHITE }, torch && { backgroundColor: WHITE }]}
           >
-            <Txt testID="scan-torch-label" variant="bodyLg" style={[{ color: torch ? "#1A1A18" : WHITE }, torch && { fontFamily: family.ui[600] }]}>
+            <Txt testID="scan-torch-label" variant="bodyLg" style={[{ color: torch ? SCAN.onLit : WHITE }, torch && { fontFamily: family.ui[600] }]}>
               {t(torch ? "soul_app.scan.torch_on" : "soul_app.scan.torch")}
             </Txt>
           </Press>
@@ -235,25 +235,25 @@ export function ScanScreen() {
 }
 
 const styles = StyleSheet.create({
-  dark: { flex: 1, backgroundColor: "#2A2B28" },
+  dark: { flex: 1, backgroundColor: SCAN.ground },
   bar: { position: "absolute", left: 0, right: 0, height: 56, flexDirection: "row", alignItems: "center", gap: 4, paddingLeft: 4, paddingRight: 16 },
   barFlow: { height: 56, flexDirection: "row", alignItems: "center", paddingLeft: 4 },
   close: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
-  closeGlyph: { fontSize: 24, lineHeight: 32 },
+  closeGlyph: { ...typeScale.head },
   title: { color: WHITE },
   invalid: { position: "absolute", left: 16, right: 16, borderWidth: 1, paddingVertical: 12, paddingHorizontal: 16, gap: 2 },
   aim: { position: "absolute", left: 24, right: 24, top: "28%", alignItems: "center", gap: 24 },
   frame: { width: 248, height: 248 },
   corner: { position: "absolute", width: 32, height: 32, borderColor: WHITE },
   hint: { alignItems: "center", gap: 4 },
-  hintTitle: { color: WHITE, fontFamily: family.ui[500], fontSize: 16, lineHeight: 24, textAlign: "center" },
-  hintSub: { color: "#D8D8D2", textAlign: "center" },
+  hintTitle: { color: WHITE, fontFamily: family.ui[500], ...typeScale.md, textAlign: "center" },
+  hintSub: { color: SCAN.sub, textAlign: "center" },
   bottom: { position: "absolute", left: 16, right: 16, alignItems: "center", gap: 16 },
   capsules: { flexDirection: "row", justifyContent: "center", gap: 12 },
   capsule: { height: 44, borderWidth: 1, borderRadius: 22, paddingHorizontal: 16, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, alignSelf: "center" },
   manual: { minHeight: 44, justifyContent: "center" },
   manualText: { color: WHITE, textDecorationLine: "underline" },
-  privacy: { color: "#D8D8D2", textAlign: "center" },
+  privacy: { color: SCAN.sub, textAlign: "center" },
   notice: { alignSelf: "stretch", backgroundColor: NOTICE.ground, borderRadius: radius.sheet, paddingVertical: 12, paddingHorizontal: 16, gap: 2 },
   denied: { padding: 24, gap: 16 },
 });

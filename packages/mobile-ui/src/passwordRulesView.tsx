@@ -23,6 +23,7 @@ import { AccessibilityInfo, Keyboard, StyleSheet, View, type ScrollView, type Te
 
 import { family } from "./fonts";
 import { useI18n } from "./i18n";
+import { typeScale } from "./theme";
 import { Txt, useTheme } from "./ui";
 
 const RULE_ORDER: readonly PasswordRule[] = ["min_length", "not_digits", "not_current"];
@@ -221,9 +222,9 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", gap: 8, alignItems: "baseline" },
   note: { paddingTop: 4 },
   common: { gap: 0, paddingBottom: 4 },
-  mark: { width: 16, textAlign: "center", fontSize: 13, lineHeight: 20, fontFamily: family.ui[400] },
+  mark: { width: 16, textAlign: "center", ...typeScale.sm, fontFamily: family.ui[400] },
   markStrong: { fontFamily: family.ui[600] },
-  text: { flex: 1, fontSize: 14, lineHeight: 20, fontFamily: family.ui[400] },
+  text: { flex: 1, ...typeScale.sm, fontFamily: family.ui[400] },
   textOk: { fontFamily: family.ui[500] },
   textBad: { fontFamily: family.ui[600] },
 });

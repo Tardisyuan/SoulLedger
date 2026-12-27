@@ -16,6 +16,7 @@ import Svg, { Path } from "react-native-svg";
 import { family } from "@soulledger/mobile-ui/src/fonts";
 import { useI18n } from "@soulledger/mobile-ui/src/i18n";
 import { SOUL_CODE_PROBLEM_KEY, isEmailEntry, soulCodeStep } from "./loginRules";
+import { typeScale } from "@soulledger/mobile-ui/src/theme";
 import { FocusRing, LATIN_KEYBOARD, Txt, useTheme, Press } from "@soulledger/mobile-ui/src/ui";
 import type { SoulCodeProblem } from "@soulledger/core/domain/soulCode";
 
@@ -234,7 +235,7 @@ const styles = StyleSheet.create({
   box: { flexDirection: "row", alignItems: "center", height: 56, borderWidth: 1, paddingLeft: 16, paddingRight: 4 },
   entry: { flex: 1, height: 56, justifyContent: "center" },
   groupRow: { flexDirection: "row", alignItems: "center", gap: 16 },
-  digits: { fontFamily: family.mono[500], fontSize: 24, lineHeight: 32, letterSpacing: 1.8 },
+  digits: { fontFamily: family.mono[500], ...typeScale.head, letterSpacing: 1.8 },
   groups: { letterSpacing: 1 },
   caret: { width: 2, height: 26, marginLeft: -12 },
   caretStart: { width: 2, height: 26, marginRight: -12 },
@@ -242,8 +243,8 @@ const styles = StyleSheet.create({
   // tapped into at all (iPhone 17 simulator, 2026-10-11; jest presses the node directly and cannot see it).
   // Android is the other way round: it does hit-test an alpha-0 view, and it drew the "transparent" text anyway,
   // on top of the groups (Medium_Phone emulator, 2026-10-11). So: transparent text on iOS, alpha 0 on Android.
-  hidden: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, color: "transparent", fontSize: 24, opacity: Platform.OS === "android" ? 0 : 1 },
-  email: { flex: 1, height: 56, fontFamily: family.ui[500], fontSize: 20 },
+  hidden: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, color: "transparent", fontSize: typeScale.head.fontSize, opacity: Platform.OS === "android" ? 0 : 1 },
+  email: { flex: 1, height: 56, fontFamily: family.ui[500], fontSize: typeScale.lg.fontSize },
   // The link keeps its 44 pt target, but the 12 pt above and below its words overlap their neighbours: 12 under the
   // hint (not 20), and 密码 24 below the link like every other field, not 36 (iPhone 17, 2026-11-21: 「太空」).
   switch: { alignSelf: "flex-start", minHeight: 44, justifyContent: "center", marginTop: -8, marginBottom: -12 },

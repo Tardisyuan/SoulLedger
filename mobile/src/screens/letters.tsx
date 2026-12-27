@@ -27,7 +27,7 @@ import { useI18n } from "@soulledger/mobile-ui/src/i18n";
 import { TAG_GLYPH } from "../rules";
 import { useCurrentHall } from "../useCurrentHall";
 import { useNow } from "../useNow";
-import { radius, touch, type Theme, RECEDE_OPACITY } from "@soulledger/mobile-ui/src/theme";
+import { radius, touch, type Theme, RECEDE_OPACITY, typeScale, GUTTER_PT } from "@soulledger/mobile-ui/src/theme";
 import { Button, Empty, FadeIn, Input, Notice, OneLine, PageEmptyArt, Screen, SectionLabel, Skeleton, Txt, pressedFace, shade, useLayout, usePullRefresh, useReloadOnReconnect, useTheme } from "@soulledger/mobile-ui/src/ui";
 import type { AppStackParams } from "../navTypes";
 
@@ -522,27 +522,27 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   shrink: { flexShrink: 1 },
   center: { textAlign: "center" },
-  pad: { padding: 20 },
+  pad: { padding: GUTTER_PT },
   sectionLabel: { paddingTop: 12, paddingBottom: 8, borderBottomWidth: 1 },
   row: { flexDirection: "row", gap: 12, alignItems: "flex-start", paddingVertical: 16, borderBottomWidth: 1, minHeight: 64 },
   rowHead: { flexDirection: "row", alignItems: "center", gap: 8 },
-  rowTitle: { fontSize: 16, lineHeight: 24, flexShrink: 1 },
-  preview: { fontSize: 16, lineHeight: 24, marginTop: 4 },
+  rowTitle: { ...typeScale.md, flexShrink: 1 },
+  preview: { ...typeScale.md, marginTop: 4 },
   hint: { marginTop: 4 },
   dot: { width: 8, height: 8, marginTop: 8 },
   glyph: { borderWidth: 1, alignItems: "center", justifyContent: "center" },
   glyphText: { fontFamily: family.ui[500] },
   tag: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: touch.tag, borderRadius: radius.control, paddingHorizontal: 8, paddingVertical: 4 },
-  tagText: { fontFamily: family.ui[500], fontSize: 14, lineHeight: 20 },
+  tagText: { fontFamily: family.ui[500], ...typeScale.sm },
   tagGlyph: { fontFamily: family.glyph },
   empty: { alignItems: "center", gap: 12, paddingHorizontal: 24, paddingTop: 48, paddingBottom: 48 },
   emptyButton: { alignSelf: "stretch", marginTop: 4 },
   fab: { position: "absolute", right: 16, bottom: 16, width: 56, height: 56, alignItems: "center", justifyContent: "center" },
   fabSpace: { height: 88 },
-  findBlock: { paddingHorizontal: 20, paddingVertical: 16, gap: 12, borderBottomWidth: 1, borderBottomColor: "transparent" },
+  findBlock: { paddingHorizontal: GUTTER_PT, paddingVertical: 16, gap: 12, borderBottomWidth: 1, borderBottomColor: "transparent" },
   card: { flexDirection: "row", alignItems: "center", gap: 12, borderWidth: 1, borderRadius: radius.dialog, padding: 16 },
   write: { minHeight: ANDROID ? 48 : 44, paddingHorizontal: 12, alignItems: "center", justifyContent: "center" },
-  writeText: { fontFamily: family.ui[600], fontSize: 12, lineHeight: 16 },
+  writeText: { fontFamily: family.ui[600], ...typeScale.xs },
   circle: { gap: 2 },
   circleRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, paddingHorizontal: 2, minHeight: ANDROID ? 48 : 44 },
 });

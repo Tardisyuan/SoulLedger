@@ -5,7 +5,7 @@ import { Animated, StyleSheet, View } from "react-native";
 import { useToast } from "@soulledger/mobile-ui/src/feedback";
 import { useI18n } from "@soulledger/mobile-ui/src/i18n";
 import { daysLeft, formatStamp } from "../rules";
-import { HIGHLIGHT_ALPHA, radius, space } from "@soulledger/mobile-ui/src/theme";
+import { HIGHLIGHT_ALPHA, radius, space, typeScale } from "@soulledger/mobile-ui/src/theme";
 import { Button, Input, Interp, Notice, Txt, useLandingFade, useReducedMotion, useTheme } from "@soulledger/mobile-ui/src/ui";
 
 /** Ink at `HIGHLIGHT_ALPHA` (10%, 第五十九批) over the page, as the alpha of an 8-digit hex (the theme's ink is `#RRGGBB`). */
@@ -213,7 +213,7 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   /** Under the glyph column and its gap: 16 + 8. */
   noteLine: { marginLeft: 16 + space[2] },
-  date: { fontSize: 16, lineHeight: 24 },
+  date: { ...typeScale.md },
   entry: { gap: space[2] },
   entryButton: { alignSelf: "flex-start" },
   form: { gap: space[3] },

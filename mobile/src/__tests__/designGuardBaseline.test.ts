@@ -91,9 +91,9 @@ describe.each(PACKAGES)("%s 的设计系统守卫", (pkg) => {
       expect(readFileSync(GUARD, "utf8")).toContain(`"${BASELINE_FILE}"`);
     });
 
-    it.each(Object.keys(baseline))("%s 仍然存在,而且是 git 已跟踪的遗留文件", (rel) => {
-      expect(existsSync(path.join(root, rel))).toBe(true);
-      expect(tracked.has(rel)).toBe(true);
+    // 2026-12-28 起三份基线都是空的(`it.each([])` 会抛,所以写成一条)。
+    it("每个键仍然存在,而且是 git 已跟踪的遗留文件", () => {
+      expect(Object.keys(baseline).filter((rel) => !existsSync(path.join(root, rel)) || !tracked.has(rel))).toEqual([]);
     });
 
     it("额度都是正整数,键只有 font / hex / space", () => {

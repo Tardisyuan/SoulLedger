@@ -158,5 +158,5 @@ export function PagedFooter({ list, testID, title }: { list: { more: (() => void
 
 const styles = StyleSheet.create({
   pad: { paddingVertical: 24 },
-  more: { alignItems: "center", paddingVertical: 20 },
+  more: { alignItems: "center", paddingVertical: 16 },
 });

@@ -34,7 +34,7 @@ import { MoreRow, useMoreRows, type Page } from "../paged";
 import { noteOpened } from "../recentOpened";
 import { hallLabel } from "../rules";
 import { useSession } from "../session";
-import { GUTTER, Notice, OneLine, SectionLabel, Txt, family, radius, space, useI18n, useRemote, useTheme, Press } from "../shared";
+import { GUTTER, Notice, OneLine, SectionLabel, Txt, family, radius, space, useI18n, useRemote, useTheme, Press, typeScale } from "../shared";
 import { SOUL_PAGE, deedScore, eventDetail, karmaView, planStops, signed, soulTabs, type SoulTab } from "../soulView";
 import { ServingFact } from "./servingFact";
 
@@ -206,7 +206,7 @@ function SoulHeader({ soul, code }: { soul: Soul; code: string | null }) {
             {figures.map(([label, n], i) => (
               <View key={label} style={{ flex: 1, paddingVertical: space[2], paddingHorizontal: space[3], borderLeftWidth: i ? 1 : 0, borderLeftColor: theme.hair }}>
                 <Txt variant="caption" tone="muted">{label}</Txt>
-                <Txt variant="value" style={{ fontSize: 20, lineHeight: 28 }}>{n == null ? "—" : signed(n)}</Txt>
+                <Txt variant="value" style={{ ...typeScale.lg }}>{n == null ? "—" : signed(n)}</Txt>
               </View>
             ))}
           </View>
@@ -441,7 +441,7 @@ function KarmaTab({ soul }: { soul: Soul }) {
                     {[when, source ? t("officer_app.soul.source", { source: source.state === "known" ? source.label : r.evidence_source! }) : null].filter(Boolean).join(" · ")}
                   </OneLine>
                 </View>
-                <OneLine variant="value" tone={r.record_type === "DEMERIT" ? "neg" : "pos"} style={{ fontSize: 16 }}>{deedScore(r)}</OneLine>
+                <OneLine variant="value" tone={r.record_type === "DEMERIT" ? "neg" : "pos"} style={{ fontSize: typeScale.md.fontSize }}>{deedScore(r)}</OneLine>
               </View>
             );
           })}

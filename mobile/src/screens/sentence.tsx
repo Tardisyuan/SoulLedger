@@ -624,7 +624,7 @@ const styles = StyleSheet.create({
   stationRow: { flexDirection: "row", gap: 16 },
   rail: { width: 13, alignItems: "center" },
   nodeNudge: { marginTop: 4 },
-  stationGap: { paddingBottom: 20 },
+  stationGap: { paddingBottom: 16 },
   here: { borderWidth: 1, paddingHorizontal: 16, paddingVertical: 12 },
   why: { marginTop: 12, borderLeftWidth: 2, paddingLeft: 12 },
   blocked: { borderWidth: 1, borderRadius: radius.dialog, borderLeftWidth: 3, padding: 16, gap: 8 },
