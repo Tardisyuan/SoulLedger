@@ -533,6 +533,12 @@ class AvatarUploadSerializer(serializers.Serializer):
         return image.file
 
 
+class FollowToggleRequestSerializer(serializers.Serializer):
+    """Body of `follows/toggle`: the target user's id (User's pk is a BigAutoField)."""
+
+    following = serializers.IntegerField(min_value=1)
+
+
 class FollowToggleResultSerializer(serializers.Serializer):
     """`{"following": true|false}` — the state `toggle` left the edge in.
 

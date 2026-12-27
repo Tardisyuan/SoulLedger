@@ -187,6 +187,9 @@ def update_delete_permission(request, pk):
         return problem(status.HTTP_404_NOT_FOUND, None, "Permission not found")
 
     requested_codename = request.data.get("codename", permission.codename) if request.method == "PUT" else None
+    # The catalogue checks below hash it (`in CATALOGUE_CODENAMES`): a list here was a TypeError, a 500.
+    if request.method == "PUT" and not isinstance(requested_codename, str):
+        raise ValidationError({"codename": ["Not a valid string."]})
     if permission.codename in CATALOGUE_CODENAMES and (
         request.method == "DELETE" or requested_codename != permission.codename
     ):

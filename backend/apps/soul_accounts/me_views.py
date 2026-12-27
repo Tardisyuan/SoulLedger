@@ -16,7 +16,7 @@ from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import TokenError
 
 from apps.core.idempotency import idempotent
-from apps.core.problems import problem
+from apps.core.problems import ProblemSerializer, problem
 from apps.soul_accounts import mfa as soul_mfa
 from apps.soul_accounts import rebirth
 from apps.soul_accounts import services as svc
@@ -231,8 +231,10 @@ class SoulRefreshView(APIView):
 
         # 灵魂在回收站里不续期(审计 2026-11-11 A2-01);恢复后旧的刷新令牌照常可用。
         # 在视图里答 401:这个视图没有认证类,序列化器里抛 AuthenticationFailed 会被 DRF 改成 403。
+        raw = request.data.get("refresh")
         try:
-            user_id = SoulRefreshToken(request.data.get("refresh", "")).payload.get(api_settings.USER_ID_CLAIM)
+            # Only a string: `SoulRefreshToken(None)` would mint a new token instead of reading one.
+            user_id = SoulRefreshToken(raw if isinstance(raw, str) else "").payload.get(api_settings.USER_ID_CLAIM)
         except TokenError:
             user_id = None  # 无效令牌交给下面的序列化器,答同一句 token_not_valid
         if user_id is not None and soul_is_recycled(SoulAccount.objects.filter(user_id=user_id).first()):
@@ -250,12 +252,15 @@ class SoulLogoutView(APIView):
     authentication_classes = []
     permission_classes = [AllowAny]
 
-    @extend_schema(request=SoulRefreshRequestSerializer, responses={204: None})
+    @extend_schema(request=SoulRefreshRequestSerializer, responses={204: None, 400: ProblemSerializer})
     def post(self, request):
+        # Not optional: `SoulRefreshToken(None)` mints a brand-new token, which the next line would blacklist.
+        body = SoulRefreshRequestSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
         try:
             from apps.authentication import signin_sessions
 
-            token = SoulRefreshToken(request.data.get("refresh", ""))
+            token = SoulRefreshToken(body.validated_data["refresh"])
             token.blacklist()
             signin_sessions.sign_out(token)
         except TokenError:

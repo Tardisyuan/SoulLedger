@@ -10,9 +10,11 @@ codebase otherwise reserves for ADMIN (menu.manage, user.manage, ...), and
 there is no scoped-down "restore only my tenant's souls" need described in
 the design doc.
 """
+from django.core.exceptions import ValidationError as DjangoValidationError
 from drf_spectacular.utils import extend_schema, extend_schema_field, extend_schema_serializer
 from rest_framework import serializers, status, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
 from apps.core import recycle_bin
@@ -25,7 +27,8 @@ from apps.core.viewsets import CodenameViewSetMixin
 #
 # The three methods below build their responses by hand, so drf-spectacular
 # has nothing to introspect and publishes the endpoints with no body at all
-# unless it is told. See apps/core/schema.py. Nothing here runs.
+# unless it is told. See apps/core/schema.py. The response shapes never run;
+# the two request serializers validate the bodies of restore and hard-delete.
 
 
 @extend_schema_field(
@@ -38,7 +41,15 @@ class BinEntryIdField(serializers.Field):
     types: `menu` is an auto integer, `soul` is a UUID. `row.pk` goes onto the
     wire as it is, so this is an integer for one entity type and a UUID string
     for the other — a single declared type would be wrong for half the list.
+    On the way in it only checks the shape; `hard_delete` converts it with the model's own pk field.
     """
+
+    default_error_messages = {"invalid": "Must be an integer or a string."}
+
+    def to_internal_value(self, data):
+        if isinstance(data, bool) or not isinstance(data, (int, str)):
+            self.fail("invalid")
+        return data
 
 
 #: 回收站条目的两类。具名是为了 `ENUM_NAME_OVERRIDES` 能把它钉在既有的 `KindEnum` 上:
@@ -127,8 +138,13 @@ class RecycleBinHardDeleteRequestSerializer(serializers.Serializer):
     """`entity_type` must name a *reference* type; a domain record is
     refused with 400 rather than silently ignored."""
 
-    entity_type = serializers.CharField()
+    entity_type = serializers.ChoiceField(choices=[])
     id = BinEntryIdField()
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # The registry fills from each app's ready(), after this module is imported.
+        self.fields["entity_type"].choices = [t.entity_type for t in recycle_bin.registered_types()]
 
 
 def _bin_scope(request):
@@ -203,15 +219,12 @@ class RecycleBinViewSet(CodenameViewSetMixin, viewsets.ViewSet):
         scope = _bin_scope(request)
         if scope is False:
             return _admin_only()
-        cascade_id = request.data.get("cascade_id")
-        if not cascade_id:
-            return problem(status.HTTP_400_BAD_REQUEST, None, "cascade_id is required")
+        body = RecycleBinRestoreRequestSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
         try:
-            restored = recycle_bin.restore_cascade(cascade_id, tenant=scope)
+            restored = recycle_bin.restore_cascade(body.validated_data["cascade_id"], tenant=scope)
         except recycle_bin.RestoreRefusedError as refused:
             return problem(status.HTTP_400_BAD_REQUEST, **refused.body)
-        except (ValueError, TypeError):
-            return problem(status.HTTP_400_BAD_REQUEST, None, "cascade_id is not a valid UUID")
         if restored == 0:
             return problem(status.HTTP_404_NOT_FOUND, None, "No soft-deleted rows found for this cascade_id")
         return Response({"restored": restored})
@@ -238,13 +251,14 @@ class RecycleBinViewSet(CodenameViewSetMixin, viewsets.ViewSet):
         scope = _bin_scope(request)
         if scope is False:
             return _admin_only()
-        entity_type = request.data.get("entity_type")
-        pk = request.data.get("id")
-        if not entity_type or pk is None:
-            return problem(status.HTTP_400_BAD_REQUEST, None, "entity_type and id are required")
+        body = RecycleBinHardDeleteRequestSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        entity_type = body.validated_data["entity_type"]
         bin_type = recycle_bin.get_bin_type(entity_type)
-        if bin_type is None:
-            return problem(status.HTTP_400_BAD_REQUEST, None, f"Unknown entity_type: {entity_type}")
+        try:
+            pk = bin_type.model._meta.pk.to_python(body.validated_data["id"])
+        except DjangoValidationError:
+            raise ValidationError({"id": [f"Not a valid {entity_type} id."]}) from None
         if bin_type.kind != "reference":
             return problem(status.HTTP_400_BAD_REQUEST, None,
                            f"{entity_type} is a domain record, not reference data — it has no hard "

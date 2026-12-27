@@ -93,6 +93,7 @@ from .serializers import (
     SetNewPasswordSerializer,
     TokenRefreshSerializer,
     UserBatchDeactivateResultSerializer,
+    UserBatchRequestSerializer,
     UserBatchUpdateResultSerializer,
     UserCreateSerializer,
     UserDeactivateSerializer,
@@ -502,9 +503,9 @@ class UserViewSet(AuditUserViewSetMixin, CodenameViewSetMixin, viewsets.ModelVie
         return qs
 
     def _batch_set_active(self, request, active):
-        user_ids = request.data.get('user_ids', [])
-        if not user_ids:
-            return problem(status.HTTP_400_BAD_REQUEST, None, 'user_ids is required')
+        body = UserBatchRequestSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        user_ids = body.validated_data['user_ids']
         # `.update()` fires no signals, so the audit row is written by hand
         # (one BATCH_UPDATE row naming every user), from the same list the
         # update runs on.
