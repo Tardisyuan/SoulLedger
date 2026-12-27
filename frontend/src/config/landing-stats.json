@@ -1,8 +1,8 @@
 {
   "measured": "2026-12-27",
   "tests": {
-    "backend": "11,939",
-    "web": "7,236",
+    "backend": "12,068",
+    "web": "7,237",
     "soul_app": "1,503",
     "officer_app": "1,357",
     "e2e": "≈ 270"
