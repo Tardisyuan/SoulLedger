@@ -237,6 +237,15 @@ class XViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUserViewSetMixi
 
 状态码语义：状态机拒绝 **409**、输入问题 **400**、跨租户/不存在统一 **404**（不给 403）`[文字]`。
 
+坏输入一律 400，不许 500（2026-12-27 一轮收口）：
+- 请求体必须是 JSON 对象：`DEFAULT_PARSER_CLASSES` 首位是 `apps.core.parsers.JSONObjectParser`，顶层数组 / 字符串 /
+  数字 / `null` 回 400 `json_body_not_an_object`。真要收数组的 view 自己设 `parser_classes` `[文字]`。
+- 文本字段不收数字：用 `apps.core.reason.StrictTextField`（DRF `CharField` 会把 `0` 收成 `"0"`）；archive / delete
+  的可选理由走 `read_reason(request)` `[文字]`。
+- 查询参数先过字段再进 queryset（例：`apps/social/views.py::_user_param` 用 `IntegerField(min_value=1)`）`[test:test_social_user_param_is_validated]`。
+- `@extend_schema` 声明的请求体 / 响应形状要与 view 实际一致 `[test:test_declared_response_shapes_match_the_views]`；
+  枚举名冲突在 `settings.py` 的 `ENUM_NAME_OVERRIDES` 里钉住，不接受 spectacular 生成的哈希名 `[test:test_schema_has_no_warnings]`（间接）。
+
 ---
 
 ## 7. Celery
@@ -376,7 +385,7 @@ fixture：全局在 `tests/conftest.py:13-152`（`api_client`、`cn_tenant`/`eu_
 | webhook 投递必须在 `on_commit` 之后 | — | `[test:test_webhooks_are_not_delivered_inside_the_transaction]` |
 | `X-Forwarded-For` 必须校验 | — | `[test:test_client_ip_is_validated]`（含 PG-only 的一半） |
 | CSV 导出不得携带公式 | — | `[test:test_ledger_export_cannot_carry_a_formula]` |
-| 依赖审计 | `pip-audit --strict --desc -r requirements.lock --no-deps --disable-pip` | `[CI]`。审锁文件而不是运行环境（IS-17）；本地 `uvx pip-audit` 同参数（2026-09-14 实跑 exit 0，"No known vulnerabilities found"） |
+| 依赖审计 | `pip-audit --strict --desc -r requirements.lock --no-deps --disable-pip --ignore-vuln CVE-2026-137940` | `[CI]` `audit-pip`。审锁文件而不是运行环境（IS-17）；本地 `uvx pip-audit` 同参数。豁免只按编号、理由写在 `ci.yml` 旁（2026-12-27：pillow 无修复版，代码不调 `PIL.ImageMath`；出修复版即删） |
 | 密钥不入库 | `.gitignore:4-8` | `[gitignore]`。**无 secret scanner，ruff 无 `S` 规则** |
 | 禁止在代码中输出 API Key / Token | 根 `AGENTS.md:270` | **`[文字]`** |
 | `manage.py check --deploy` | — | **任何地方都不跑** |

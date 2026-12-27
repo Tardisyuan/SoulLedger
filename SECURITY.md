@@ -31,8 +31,10 @@ If you discover a security vulnerability, please report it responsibly:
   deletes only; it does not isolate tenants.
 - **Audit Trail**: All mutations logged via AuditLog signals
 - **Dependency Scanning**: `pip-audit --strict --desc -r requirements.lock --no-deps --disable-pip` and
-  `npm audit --audit-level=high` in `ci.yml`; both block, and neither is
-  `continue-on-error`. **Neither runs on a push:** since 2026-10-30
+  `npm audit --audit-level=high` in `ci.yml` (their own jobs, `audit-pip` / `audit-npm`, so a red audit
+  does not skip the rest); both block, and neither is `continue-on-error`. One accepted advisory, by id:
+  `--ignore-vuln CVE-2026-137940` (pillow, no fixed release yet; nothing calls `PIL.ImageMath`), with the
+  reason beside it in `ci.yml` and `security.yml`, to drop when pillow ships a fix. **Neither runs on a push:** since 2026-10-30
   `security.yml` runs weekly (Monday 04:00 UTC) and by hand, and `ci.yml` daily,
   on a `v*` tag and by hand (GitHub Actions quota). A new advisory is caught within a week.
 - **Sentry**: Error tracking with PII masking

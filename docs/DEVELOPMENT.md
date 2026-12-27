@@ -445,28 +445,32 @@ unwatched gap.
 **One workflow checks code, and not on pull requests.** (`pr-checks.yml`, a cheap per-PR check added
 2026-11-14, never ran and was deleted on 2026-11-26.)
 
-- **`ci.yml` is the full suite**: daily on main at 03:00 UTC (skipped when main has no commit from the last
-  24 hours), on a pushed `v*` tag, and by hand. `security.yml` runs weekly (Monday 04:00 UTC) and by hand.
+- **`ci.yml` is the full suite**: daily on main at 03:00 UTC (skipped only when main has no commit from the last
+  24 hours *and* the previous scheduled run was green), on a pushed `v*` tag, and by hand. `security.yml` runs weekly (Monday 04:00 UTC) and by hand.
   The full suite does not run on pull requests or branch pushes: it once spent the whole Actions quota when
   nearly every push went to main. The repository is now public, so Linux runners bill no minutes; the
   daily cadence is a choice, not a limit.
 
 So a green `ci.yml` badge speaks for the last daily run at most. The maintainer's per-push check is the
 local gate, `scripts/run-gates.sh`, run on a separate build machine.
-`.github/workflows/ci.yml` defines five jobs:
+`.github/workflows/ci.yml` jobs (after a `changes` job that decides whether a scheduled run is skipped):
 
 | Job | Steps |
 |---|---|
-| **backend** | `makemigrations --check --dry-run`, `migrate`, `pytest`, `ruff check`, `pip-audit` |
-| **frontend** | `packages/core` typecheck / lint / vitest, then `tsc --noEmit`, `eslint`, `next build`, `npm run test:coverage`, `npm audit` |
-| **mobile** | `mobile/` typecheck / lint / test |
-| **officer** | `mobile-officer/` typecheck / lint / test (it imports `mobile/src` modules in place, hence its own job) |
-| **e2e** | Playwright matrix: one leg each for chromium / firefox / mobile-chrome, `fail-fast: false`, a separate report artifact per leg |
+| **backend** | 4 shards (`.github/ci_shard.py`): `makemigrations --check --dry-run`, `migrate`, `ruff check`, that shard's `pytest` |
+| **backend-coverage** | combines the shards' coverage and checks the floor |
+| **backend-sharded** | the multi-database (four civilization shards) tests under `settings_sharded` |
+| **frontend** | `packages/core` typecheck / lint / vitest, then `tsc --noEmit`, `eslint`, `next build`, `npm run test:coverage` |
+| **audit-pip** / **audit-npm** | `pip-audit` on `requirements.lock` / `npm audit --audit-level=high`, each its own job |
+| **mobile** / **officer** | `mobile/` and `mobile-officer/` typecheck / lint / test (officer imports `mobile/src` in place) |
+| **synapse** | the Matrix tests against a real Synapse |
+| **e2e-build** → **e2e** | one build artifact, then a Playwright leg each for chromium / firefox / mobile-chrome, `fail-fast: false` |
+| **e2e-demo** | the Vercel demo build and its E2E tests against recorded data |
+| **stats** | after a green run on main, the suite counts as the `landing-stats` artifact |
 
-Backend CI runs against real PostgreSQL 16 and Redis 7 service containers. Both
-`pip-audit` (scoped to `-r requirements.lock --no-deps`) and `npm audit --audit-level=high`
-**block**, with no accepted advisories on either side; read the comments next to each
-step in the workflow file before loosening anything.
+Backend CI runs against real PostgreSQL 16 and Redis 7 service containers. Both audits **block**.
+`npm audit` accepts nothing; `pip-audit` accepts one advisory by id (`CVE-2026-137940`, pillow, until a
+fixed release exists). Read the comments next to each step in the workflow file before loosening anything.
 
 **Local gates.** After `bash scripts/install-hooks.sh`, pre-commit runs ESLint on staged
 frontend files and pre-push calls [`scripts/run-gates.sh`](../scripts/run-gates.sh), which

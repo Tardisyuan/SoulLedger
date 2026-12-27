@@ -78,7 +78,7 @@ SECRET_KEY=ci-test-key-not-for-production-32-bytes-min DATABASE_URL="sqlite:///:
 # pre-push 另加:--no-cov -m "not migration" -n 2(覆盖率下限只在 CI 与 --full 查;迁移往返只在改了迁移时跑)
 DATABASE_URL="sqlite:///:memory:" .venv/bin/python manage.py makemigrations --check --dry-run
 .venv/bin/ruff check .
-uvx pip-audit --strict --desc -r requirements.lock --no-deps --disable-pip
+uvx pip-audit --strict --desc -r requirements.lock --no-deps --disable-pip --ignore-vuln CVE-2026-137940  # 豁免理由见 ci.yml audit-pip
 
 # Frontend(在 frontend/ 下)
 npx tsc --noEmit
@@ -128,9 +128,10 @@ sentence_plan / dispatch)对 `apps.chat` / `apps.social` 的 import 不得新增
 (`backend/tests/test_core_domains_do_not_reach_into_chat_and_social.py`)。
 
 **CI/Local Differences:**
-- `ci.yml` 每天 03:00 UTC 跑 main(24 小时无新提交则跳过)、推 `v*` tag 与手动;`security.yml` 每周一与手动。
+- `ci.yml` 每天 03:00 UTC 跑 main(24 小时无新提交**且**上一次定时运行是绿才跳过)、推 `v*` tag 与手动;`security.yml` 每周一与手动。
   不在分支推送与 PR 上跑。CI 兜底:覆盖率下限、真 PostgreSQL 全量(含迁移往返与多库守卫)、三个 E2E 引擎、
-  真 Synapse、npm / pip audit。守卫 `backend/tests/test_ci_runs_on_a_budget.py`。
+  真 Synapse、npm / pip audit(各自独立的 job,红了不连带跳过别的)。后端 pytest 分 4 片(`.github/ci_shard.py`),
+  `backend-coverage` 合并覆盖率再查下限。守卫 `backend/tests/test_ci_runs_on_a_budget.py`。
 - CI runs `python manage.py migrate` before tests; local uses a migrated template database.
 
 ## Verification & Root Cause
