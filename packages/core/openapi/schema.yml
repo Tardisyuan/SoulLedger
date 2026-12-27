@@ -5718,13 +5718,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/CrossTenantJudgment'
+              $ref: '#/components/schemas/CrossTenantJudgmentConclude'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/CrossTenantJudgment'
+              $ref: '#/components/schemas/CrossTenantJudgmentConclude'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/CrossTenantJudgment'
+              $ref: '#/components/schemas/CrossTenantJudgmentConclude'
         required: true
       security:
       - jwtAuth: []
@@ -5734,6 +5734,30 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/CrossTenantJudgment'
+          description: ''
+        '400':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: ''
+        '403':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: ''
+        '404':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: ''
+        '409':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
           description: ''
   /api/v1/dispatch/cross-tenant-judgments/{id}/order/:
     post:
@@ -5790,14 +5814,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/CrossTenantJudgment'
+              $ref: '#/components/schemas/CrossTenantJudgmentParticipate'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/CrossTenantJudgment'
+              $ref: '#/components/schemas/CrossTenantJudgmentParticipate'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/CrossTenantJudgment'
-        required: true
+              $ref: '#/components/schemas/CrossTenantJudgmentParticipate'
       security:
       - jwtAuth: []
       responses:
@@ -5806,6 +5829,36 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/CrossTenantJudgment'
+          description: ''
+        '400':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: ''
+        '403':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: ''
+        '404':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: ''
+        '409':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: ''
+        '423':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
           description: ''
   /api/v1/dispatch/cross-tenant-judgments/{id}/seatable-actors/:
     get:
@@ -6196,18 +6249,6 @@ paths:
         required: true
       tags:
       - v1
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/DispatchRecord'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/DispatchRecord'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/DispatchRecord'
-        required: true
       security:
       - jwtAuth: []
       responses:
@@ -6216,6 +6257,42 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DispatchRecord'
+          description: ''
+        '400':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: ''
+        '403':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: ''
+        '404':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: ''
+        '409':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: ''
+        '422':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: ''
+        '423':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
           description: ''
   /api/v1/dispatch/records/{id}/cancel/:
     post:
@@ -6309,18 +6386,6 @@ paths:
         required: true
       tags:
       - v1
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/DispatchRecord'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/DispatchRecord'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/DispatchRecord'
-        required: true
       security:
       - jwtAuth: []
       responses:
@@ -6329,6 +6394,42 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DispatchRecord'
+          description: ''
+        '400':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: ''
+        '403':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: ''
+        '404':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: ''
+        '409':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: ''
+        '422':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: ''
+        '423':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
           description: ''
   /api/v1/dispatch/records/{id}/reject/:
     post:
@@ -6348,14 +6449,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/DispatchRecord'
+              $ref: '#/components/schemas/DispatchReject'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/DispatchRecord'
+              $ref: '#/components/schemas/DispatchReject'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/DispatchRecord'
-        required: true
+              $ref: '#/components/schemas/DispatchReject'
       security:
       - jwtAuth: []
       responses:
@@ -6364,6 +6464,24 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DispatchRecord'
+          description: ''
+        '400':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: ''
+        '403':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: ''
+        '404':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
           description: ''
   /api/v1/dispatch/records/{id}/return-home/:
     post:
@@ -14870,17 +14988,6 @@ paths:
         required: true
       tags:
       - v1
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/UserNotification'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/UserNotification'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/UserNotification'
       security:
       - jwtAuth: []
       responses:
@@ -14889,6 +14996,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/UserNotification'
+          description: ''
+        '404':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
           description: ''
   /api/v1/notifications/batch-delete/:
     post:
@@ -14973,17 +15086,6 @@ paths:
         `batch-read` does (state-machine audit 2026-11-20 #20); read -> unread through PATCH stays allowed.
       tags:
       - v1
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/UserNotification'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/UserNotification'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/UserNotification'
       security:
       - jwtAuth: []
       responses:
@@ -16960,22 +17062,57 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/Reincarnation'
+              $ref: '#/components/schemas/RebirthRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/Reincarnation'
+              $ref: '#/components/schemas/RebirthRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/Reincarnation'
-        required: true
+              $ref: '#/components/schemas/RebirthRequest'
       security:
       - jwtAuth: []
       responses:
-        '200':
+        '201':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Reincarnation'
+          description: ''
+        '400':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: ''
+        '403':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: ''
+        '404':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: ''
+        '409':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: ''
+        '422':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: ''
+        '423':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
           description: ''
   /api/v1/scheduler/jobs/:
     get:
@@ -19300,13 +19437,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/Follow'
+              $ref: '#/components/schemas/FollowToggleRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/Follow'
+              $ref: '#/components/schemas/FollowToggleRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/Follow'
+              $ref: '#/components/schemas/FollowToggleRequest'
         required: true
       security:
       - jwtAuth: []
@@ -19316,6 +19453,18 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/FollowToggleResult'
+          description: ''
+        '400':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: ''
+        '404':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
           description: ''
   /api/v1/social/media/:
     get:
@@ -20901,6 +21050,12 @@ paths:
       responses:
         '204':
           description: No response body
+        '400':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: ''
   /api/v1/soul-auth/mfa/verify/:
     post:
       operationId: v1_soul_auth_mfa_verify_create
@@ -22769,14 +22924,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/UserManagement'
+              $ref: '#/components/schemas/SecondFactorProof'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/UserManagement'
+              $ref: '#/components/schemas/SecondFactorProof'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/UserManagement'
-        required: true
+              $ref: '#/components/schemas/SecondFactorProof'
       security:
       - jwtAuth: []
       responses:
@@ -22785,6 +22939,30 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/UserManagement'
+          description: ''
+        '400':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: ''
+        '403':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: ''
+        '404':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: ''
+        '429':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
           description: ''
   /api/v1/users/{id}/assign_roles/:
     post:
@@ -23090,13 +23268,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/UserManagement'
+              $ref: '#/components/schemas/UserBatchRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/UserManagement'
+              $ref: '#/components/schemas/UserBatchRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/UserManagement'
+              $ref: '#/components/schemas/UserBatchRequest'
         required: true
       security:
       - jwtAuth: []
@@ -23106,6 +23284,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/UserBatchUpdateResult'
+          description: ''
+        '400':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
           description: ''
   /api/v1/users/batch_deactivate/:
     post:
@@ -23117,13 +23301,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/UserManagement'
+              $ref: '#/components/schemas/UserBatchRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/UserManagement'
+              $ref: '#/components/schemas/UserBatchRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/UserManagement'
+              $ref: '#/components/schemas/UserBatchRequest'
         required: true
       security:
       - jwtAuth: []
@@ -23133,6 +23317,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/UserBatchDeactivateResult'
+          description: ''
+        '400':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
           description: ''
   /api/v1/users/export_csv/:
     get:
@@ -23155,20 +23345,27 @@ paths:
     post:
       operationId: v1_users_import_csv_create
       description: 从CSV文件批量导入用户
+      parameters:
+      - in: query
+        name: dry_run
+        schema:
+          type: string
+        description: '`1` / `true` / `yes`: check the rows, write nothing.'
       tags:
       - v1
       requestBody:
         content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/UserManagement'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/UserManagement'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/UserManagement'
-        required: true
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+                dry_run:
+                  type: string
+              required:
+              - file
       security:
       - jwtAuth: []
       responses:
@@ -23177,6 +23374,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/UserImportResult'
+          description: ''
+        '400':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
           description: ''
   /api/v1/users/invite/:
     post:
@@ -27519,6 +27722,14 @@ components:
       - my_reaction
       - post
       - reaction_count
+    ConclusionTypeEnum:
+      enum:
+      - PASS
+      - FAIL
+      type: string
+      description: |-
+        * `PASS` - PASS
+        * `FAIL` - FAIL
     ConditionClause:
       type: object
       description: |-
@@ -28251,6 +28462,17 @@ components:
           maxLength: 1000
       required:
       - reason
+    CrossTenantJudgmentConclude:
+      type: object
+      description: Serializer for concluding a cross-tenant judgment.
+      properties:
+        conclusion_type:
+          $ref: '#/components/schemas/ConclusionTypeEnum'
+        note:
+          type: string
+          maxLength: 1000
+      required:
+      - conclusion_type
     CrossTenantJudgmentList:
       type: object
       description: Lightweight serializer for listing cross-tenant judgments.
@@ -28399,6 +28621,43 @@ components:
         * `ADVISOR` - 顾问
         * `CO_JUDGE` - 联合审判官
         * `CHAIRMAN` - 主持
+    CrossTenantJudgmentParticipate:
+      type: object
+      description: |-
+        Serializer for participating in a cross-tenant judgment.
+
+        The seat's tenant by numeric id **or** by code, exactly one. `/tenants/` shows a
+        non-ADMIN caller only its own row, so the id of the tenant to be seated is not
+        something a JUDGE can look up; the code is (the four civilizations' codes are
+        public config, `TENANT_CIVILIZATION`). Added 2026-09-20 for the web seat form.
+      properties:
+        participant_tenant:
+          type: integer
+        participant_tenant_code:
+          type: string
+          maxLength: 50
+        participant_actor:
+          type: string
+          format: uuid
+          nullable: true
+        role:
+          allOf:
+          - $ref: '#/components/schemas/CrossTenantJudgmentParticipateRoleEnum'
+          default: ADVISOR
+        node_order:
+          type: integer
+          minimum: 2
+          nullable: true
+    CrossTenantJudgmentParticipateRoleEnum:
+      enum:
+      - ADVISOR
+      - CO_JUDGE
+      - CHAIRMAN
+      type: string
+      description: |-
+        * `ADVISOR` - ADVISOR
+        * `CO_JUDGE` - CO_JUDGE
+        * `CHAIRMAN` - CHAIRMAN
     CrossTenantJudgmentSentence:
       type: object
       description: |-
@@ -28983,6 +29242,14 @@ components:
       - source_tenant
       - source_tenant_code
       - target_tenant_code
+    DispatchReject:
+      type: object
+      description: Serializer for rejecting a dispatch.
+      properties:
+        reason:
+          type: string
+          default: ''
+          maxLength: 1000
     DispatchReturn:
       type: object
       description: 手动结束暂居。理由必填:这是一次越过「处置执行完毕」的决定,审计里要说得清为什么。
@@ -29859,6 +30126,24 @@ components:
       - error_kind
       - latency_ms
       - ok
+    EntityTypeEnum:
+      enum:
+      - soul
+      - workflow_template
+      - menu
+      - role
+      - dispatch_draft
+      - social_post
+      - social_comment
+      type: string
+      description: |-
+        * `soul` - soul
+        * `workflow_template` - workflow_template
+        * `menu` - menu
+        * `role` - role
+        * `dispatch_draft` - dispatch_draft
+        * `social_post` - social_post
+        * `social_comment` - social_comment
     ErrorKindEnum:
       enum:
       - auth
@@ -31178,6 +31463,16 @@ components:
       required:
       - following
       - id
+    FollowToggleRequest:
+      type: object
+      description: 'Body of `follows/toggle`: the target user''s id (User''s pk is
+        a BigAutoField).'
+      properties:
+        following:
+          type: integer
+          minimum: 1
+      required:
+      - following
     FollowToggleResult:
       type: object
       description: |-
@@ -45300,6 +45595,65 @@ components:
       - limit
       - rebirth_form
       - used
+    RebirthRequest:
+      type: object
+      description: |-
+        The write payload of /reborn/ (and of /complete/ until 2026-10-27).
+
+        Those actions were the only writes in this app that do not go through
+        a ModelSerializer: they read `request.data.get(...)` and hand the raw
+        strings to ReincarnationService.complete_rebirth, which calls
+        Reincarnation.objects.create(). `create()` runs no validators and never
+        checks `choices` — Django only enforces choices in `full_clean()`, which
+        the ORM does not call — so any string at all used to reach the column.
+        Driven, not inferred: POST /reincarnation/reborn/ with
+        rebirth_form="PASTA_MONSTER" answered 201 and stored "PASTA_MONSTER".
+
+        The CRUD route was never affected: ReincarnationSerializer is a
+        ModelSerializer, so its rebirth_form is a ChoiceField built from the same
+        model choices and already refused garbage. This restores that same
+        boundary for the two actions that stepped around it, at the same layer
+        the rest of the app validates at (cf. CommentCreateSerializer in
+        apps/social/serializers.py) rather than as hand-written ifs in the view.
+
+        Accepted values end up narrower than the model's: RebirthForm.OTHER
+        stays a legal *stored* value so rows written before the six paths existed
+        remain readable through the admin and the API filter, but nothing may
+        newly write it — it is not a seventh path. (`/complete/`, which fell back
+        to an existing record's form, was removed 2026-10-27: it wrote a second
+        record. `/reborn/` is the one action left; omitted, it is HUMAN for a soul
+        of Diyu and OTHER for a Greek one — see `rebirth_form_for`.)
+
+        OTHER is kept in the ChoiceField's own choices and refused one layer
+        later, in validate_rebirth_form. Narrowing the choices to SIX_PATHS would
+        have been shorter and would have made that method unreachable dead code —
+        a guard that can never fire, which is the failure mode this codebase has
+        been bitten by before. Here the two refusals are distinguishable and both
+        are exercised: garbage gets ChoiceField's "not a valid choice", OTHER
+        gets the sentence explaining why a value the database accepts is still
+        not something an operator may write.
+      properties:
+        soul_id:
+          type: string
+          format: uuid
+        disposition_id:
+          type: string
+          format: uuid
+          nullable: true
+        rebirth_form:
+          $ref: '#/components/schemas/RebirthFormEnum'
+        new_identity:
+          type: string
+          maxLength: 255
+        notes:
+          type: string
+        rebirth_continent:
+          oneOf:
+          - $ref: '#/components/schemas/ContinentEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        rebirth_form_reason:
+          type: string
+          maxLength: 500
     RebuildResult:
       type: object
       properties:
@@ -45458,7 +45812,7 @@ components:
         refused with 400 rather than silently ignored.
       properties:
         entity_type:
-          type: string
+          $ref: '#/components/schemas/EntityTypeEnum'
         id:
           oneOf:
           - type: integer
@@ -51158,6 +51512,21 @@ components:
       required:
       - held
       - updated
+    UserBatchRequest:
+      type: object
+      description: |-
+        Body of `batch_activate` / `batch_deactivate`. The web sends the selection as strings; IntegerField takes
+        both. 200 matches `perm/members.py`'s MAX_BATCH; the selection is kept across pages of 20, so ten pages fit.
+      properties:
+        user_ids:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+          maxItems: 200
+          minItems: 1
+      required:
+      - user_ids
     UserBatchUpdateResult:
       type: object
       description: |-

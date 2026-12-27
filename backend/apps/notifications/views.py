@@ -8,6 +8,7 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from apps.core.permissions import CodenamePermission, TenantPermission
+from apps.core.problems import ProblemSerializer
 from apps.core.tenant import scope_to_tenant
 from apps.core.viewsets import AuditUserViewSetMixin, CodenameViewSetMixin
 from apps.notifications.models import NotificationEmail, UserNotification
@@ -136,6 +137,7 @@ class NotificationViewSet(AuditUserViewSetMixin, CodenameViewSetMixin, viewsets.
         failure = {"error": last.error, "at": last.created_at} if last else None
         return Response(NotificationEmailStatusSerializer({"last_failure": failure}).data)
 
+    @extend_schema(request=None, responses={200: UserNotificationSerializer, 404: ProblemSerializer})
     @action(detail=True, methods=["post"])
     def mark_read(self, request, pk=None):
         """Mark a single notification as read."""
@@ -144,7 +146,7 @@ class NotificationViewSet(AuditUserViewSetMixin, CodenameViewSetMixin, viewsets.
         notification.save(update_fields=["is_read"])
         return Response(UserNotificationSerializer(notification).data)
 
-    @extend_schema(responses=MarkAllReadResultSerializer)
+    @extend_schema(request=None, responses=MarkAllReadResultSerializer)
     @action(detail=False, methods=["post"])
     def mark_all_read(self, request):
         """Mark all of the user's notifications as read. `marked_read` counts rows that were still unread, as

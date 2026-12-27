@@ -36,7 +36,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.core.permissions import TenantPermission
-from apps.core.problems import problem
+from apps.core.problems import ProblemSerializer, problem
 from apps.core.recycle_bin import cascade_soft_delete
 from apps.core.tenant import scope_to_tenant
 from apps.core.viewsets import AuditUserViewSetMixin, CodenameViewSetMixin
@@ -56,6 +56,7 @@ from apps.social.serializers import (
     CommentSerializer,
     FollowCreateSerializer,
     FollowSerializer,
+    FollowToggleRequestSerializer,
     FollowToggleResultSerializer,
     PostCreateSerializer,
     PostListSerializer,
@@ -540,13 +541,14 @@ class FollowViewSet(CodenameViewSetMixin, AuditUserViewSetMixin, viewsets.ModelV
         serializer = FollowSerializer(qs, many=True)
         return Response(serializer.data)
 
-    @extend_schema(responses=FollowToggleResultSerializer)
+    @extend_schema(request=FollowToggleRequestSerializer,
+                   responses={200: FollowToggleResultSerializer, 400: ProblemSerializer, 404: ProblemSerializer})
     @action(detail=False, methods=["post"])
     def toggle(self, request):
         """Toggle follow/unfollow for a target user."""
-        following_id = request.data.get("following")
-        if not following_id:
-            return problem(status.HTTP_400_BAD_REQUEST, None, "'following' field is required.")
+        body = FollowToggleRequestSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        following_id = body.validated_data["following"]
         from apps.authentication.models import User
         # Scoped, not `User.objects.get(pk=...)`. Unscoped, this action was
         # two bugs at once: a caller in tenant A could follow a user in

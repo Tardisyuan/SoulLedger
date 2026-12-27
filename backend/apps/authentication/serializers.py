@@ -1062,6 +1062,13 @@ class LogoutRequestSerializer(serializers.Serializer):
     refresh = serializers.CharField(required=False)
 
 
+class UserBatchRequestSerializer(serializers.Serializer):
+    """Body of `batch_activate` / `batch_deactivate`. The web sends the selection as strings; IntegerField takes
+    both. 200 matches `perm/members.py`'s MAX_BATCH; the selection is kept across pages of 20, so ten pages fit."""
+
+    user_ids = serializers.ListField(child=serializers.IntegerField(min_value=1), min_length=1, max_length=200)
+
+
 class UserBatchUpdateResultSerializer(serializers.Serializer):
     """`{"updated": N}` — what `batch_activate` and `batch_deactivate` return.
 
