@@ -217,6 +217,7 @@ class DispositionViewSet(CodenameViewSetMixin, TenantQuerySetMixin, DataScopeVie
         })
         return {key: counts[key] or 0 for key in counts}
 
+    @extend_schema(request=DispositionExecuteSerializer, responses={200: DispositionSerializer})
     @action(detail=True, methods=["post"])
     @idempotent
     def execute(self, request, pk=None):

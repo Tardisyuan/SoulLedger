@@ -308,9 +308,9 @@ def test_declared_response_shapes_match_the_views(schema, actions):
 
     for path, method, viewset, name in actions:
         operation = schema["paths"][path][method]
-        response = (operation.get("responses") or {}).get("200") or (
-            operation.get("responses") or {}
-        ).get("201")
+        responses = operation.get("responses") or {}
+        declared_codes = {code for code in responses if code in {"200", "201"}}
+        response = responses.get("200") or responses.get("201")
         if not response:
             continue
         declared = (
@@ -321,13 +321,15 @@ def test_declared_response_shapes_match_the_views(schema, actions):
 
         if "$ref" in declared:
             component, declared_many = declared["$ref"].split("/")[-1], False
+            spec = components.get(component, {})
         elif declared.get("type") == "array":
             component = (declared.get("items") or {}).get("$ref", "").split("/")[-1]
             declared_many = True
+            spec = components.get(component, {})
         else:
-            continue  # an inline shape was written on purpose; trust it
+            # An inline shape (2026-12-27: was skipped outright). Its own properties are the declaration.
+            component, declared_many, spec = "<inline object>", False, declared
 
-        spec = components.get(component, {})
         properties = set(spec.get("properties", {}))
         required = set(spec.get("required", []))
         handler = getattr(viewset, name)
@@ -343,6 +345,10 @@ def test_declared_response_shapes_match_the_views(schema, actions):
             if status not in SUCCESS_STATUSES:
                 continue
             where = f"{method.upper()} {path} ({viewset.__name__}.{name})"
+            returned_code = "201" if status in {"201", "status.HTTP_201_CREATED"} else "200"
+            if returned_code not in declared_codes:
+                problems.append(f"{where}: returns {returned_code}, the schema declares only "
+                                f"{sorted(declared_codes)}")
 
             if kind == "non-json":
                 problems.append(
@@ -379,21 +385,15 @@ def test_declared_response_shapes_match_the_views(schema, actions):
                     )
             elif kind == "serializer":
                 serializer, many = detail
-                stem = (
-                    serializer.replace("Serializer", "")
-                    .replace("List", "")
-                    .replace("Detail", "")
-                    .lower()
-                )
+                # drf-spectacular names a component after its serializer minus the suffix. Compared whole
+                # (2026-12-27: the first seven characters let `SoulRecord` pass for `Soul`).
+                stem = serializer.removesuffix("Serializer").lower()
                 if many and not declared_many:
                     problems.append(
                         f"{where}: declared a single `{component}`, returns "
                         f"`{serializer}(many=True)` — an array"
                     )
-                elif not (
-                    stem.startswith(component.lower()[:7])
-                    or component.lower().startswith(stem[:7])
-                ):
+                elif component != "<inline object>" and stem != component.lower():
                     problems.append(
                         f"{where}: declared `{component}`, returns "
                         f"`{serializer}`"
@@ -411,3 +411,59 @@ def test_declared_response_shapes_match_the_views(schema, actions):
         "Read the shape off the view's `return`, not off a client that "
         "consumes it."
     )
+
+
+def _declares_request(func):
+    """Whether an `@extend_schema(...)` on `func` names `request=` (None included)."""
+    tree = ast.parse(textwrap.dedent(inspect.getsource(func)))
+    for node in tree.body:
+        if isinstance(node, ast.FunctionDef):
+            for decorator in node.decorator_list:
+                if (isinstance(decorator, ast.Call)
+                        and getattr(decorator.func, "attr", getattr(decorator.func, "id", "")).startswith("extend_schema")
+                        and any(kw.arg == "request" for kw in decorator.keywords)):
+                    return True
+    return False
+
+
+def _feeds_request_data(func, default_name):
+    """Whether `func` validates the request with the viewset's own serializer: a call to `get_serializer(...)`
+    or `<DefaultSerializer>(...)` passing `data=` (returning an instance through it does not count)."""
+    tree = ast.parse(textwrap.dedent(inspect.getsource(func)))
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call) and any(kw.arg == "data" for kw in node.keywords):
+            target = getattr(node.func, "attr", getattr(node.func, "id", ""))
+            if target in {"get_serializer", default_name}:
+                return True
+    return False
+
+
+def test_a_write_action_declares_the_body_it_reads(schema, actions):
+    """The request side of the same fallback (2026-12-27: 27 actions were documented as taking the viewset's
+    serializer — `dispatch/approve` as a whole DispatchRecord — because nothing compared the request body).
+
+    A POST / PUT / PATCH action whose documented body is the viewset's own serializer must either say so on
+    purpose (`@extend_schema(request=...)`) or actually feed that serializer (`self.get_serializer(...)` /
+    `get_serializer_class`). Anything else is the silent fallback.
+    """
+    problems = []
+    for path, method, viewset, name in actions:
+        if method not in {"post", "put", "patch"}:
+            continue
+        body = ((schema["paths"][path][method].get("requestBody") or {}).get("content") or {})
+        ref = ((body.get("application/json") or {}).get("schema") or {}).get("$ref", "")
+        default = getattr(viewset, "serializer_class", None)
+        if not ref or default is None:
+            continue
+        component = ref.split("/")[-1]
+        if component.removeprefix("Patched") != default.__name__.removesuffix("Serializer"):
+            continue
+        handler = getattr(viewset, name)
+        if _declares_request(handler) or _feeds_request_data(handler, default.__name__):
+            continue
+        problems.append(f"{method.upper()} {path} ({viewset.__name__}.{name}): documented as taking "
+                        f"`{component}`, the viewset's serializer, which the action never reads")
+    assert problems == [], (
+        f"{len(problems)} write action(s) document the viewset serializer as their request body by fallback:\n"
+        + "\n".join(f"  - {p}" for p in sorted(problems))
+        + "\n\nDeclare the real body: `@extend_schema(request=TheSerializerItValidates)`, or `request=None`.")

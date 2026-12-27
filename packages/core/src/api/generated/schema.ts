@@ -13167,6 +13167,10 @@ export interface components {
             readonly archived_by_name: string | null;
             readonly archive_reason: string;
         };
+        DispositionExecute: {
+            /** @default  */
+            new_identity: string;
+        };
         /**
          * @description * `pending` - 待执行
          *     * `executing` - 执行中
@@ -30141,11 +30145,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody: {
+        requestBody?: {
             content: {
-                "application/json": components["schemas"]["Disposition"];
-                "application/x-www-form-urlencoded": components["schemas"]["Disposition"];
-                "multipart/form-data": components["schemas"]["Disposition"];
+                "application/json": components["schemas"]["DispositionExecute"];
+                "application/x-www-form-urlencoded": components["schemas"]["DispositionExecute"];
+                "multipart/form-data": components["schemas"]["DispositionExecute"];
             };
         };
         responses: {
