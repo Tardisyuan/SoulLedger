@@ -193,6 +193,7 @@ class ProblemCode(StrEnum):
     INVALID_VERDICT = "invalid_verdict"
     INVALID_WORD = "invalid_word"
     INVITE_LINK_INVALID = "invite_link_invalid"
+    JSON_BODY_NOT_AN_OBJECT = "json_body_not_an_object"  # apps/core/parsers.py
     JUDGMENT_HAS_WORKFLOW = "judgment_has_workflow"
     JUDGMENT_NOT_CONCLUDED = "judgment_not_concluded"
     JUDGMENT_NOT_FOUND = "judgment_not_found"
