@@ -168,7 +168,7 @@ export type DispatchRealmOption = components["schemas"]["RealmLocalized"];
 
 export const dispatchApi = {
   list: (params?: Record<string, string>) => api.get<PaginatedResponse<DispatchRecord>>("/dispatch/records/", { params }),
-  /** CSV of the list (or `section: "proposed" | "history"`, the page's two tables); same scope and filters, `dispatch.read`. */
+  /** CSV of the list ; same scope and filters (`settled` picks one of the page's two tables), `dispatch.read`. */
   exportCsv: (params?: Record<string, string>) =>
     api.get<Blob>("/dispatch/records/export/", { params, responseType: "blob" }),
   get: (id: string) => api.get<DispatchRecord>(`/dispatch/records/${id}/`),
@@ -231,7 +231,6 @@ export const dispatchApi = {
   // The predicate belongs on the server: expressing it here would mean the
   // client has to know its own tenant code to ask "what is waiting on me".
   proposed: (params?: Record<string, string>) => api.get<PaginatedResponse<DispatchRecord>>("/dispatch/records/proposed/", { params }),
-  history: (params?: Record<string, string>) => api.get<PaginatedResponse<DispatchRecord>>("/dispatch/records/", { params }),
 };
 
 /** `seatable-actors/`: a deity who may hold a seat, as the seat form needs it. */

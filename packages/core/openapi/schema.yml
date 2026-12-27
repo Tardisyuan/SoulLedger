@@ -6040,6 +6040,10 @@ paths:
         schema:
           type: string
       - in: query
+        name: settled
+        schema:
+          type: boolean
+      - in: query
         name: soul_name
         schema:
           type: string
@@ -6696,6 +6700,10 @@ paths:
         schema:
           type: string
       - in: query
+        name: settled
+        schema:
+          type: boolean
+      - in: query
         name: soul_name
         schema:
           type: string
@@ -6788,6 +6796,10 @@ paths:
         description: A search term.
         schema:
           type: string
+      - in: query
+        name: settled
+        schema:
+          type: boolean
       - in: query
         name: soul_name
         schema:

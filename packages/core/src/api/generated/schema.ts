@@ -29288,6 +29288,7 @@ export interface operations {
                 proposed_before?: string;
                 /** @description A search term. */
                 search?: string;
+                settled?: boolean;
                 soul_name?: string;
                 source_tenant?: number;
                 /**
@@ -29840,6 +29841,7 @@ export interface operations {
                 proposed_before?: string;
                 /** @description A search term. */
                 search?: string;
+                settled?: boolean;
                 soul_name?: string;
                 source_tenant?: number;
                 /**
@@ -29881,6 +29883,7 @@ export interface operations {
                 proposed_before?: string;
                 /** @description A search term. */
                 search?: string;
+                settled?: boolean;
                 soul_name?: string;
                 source_tenant?: number;
                 /**

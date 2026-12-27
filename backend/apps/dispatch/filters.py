@@ -23,6 +23,9 @@ class DispatchFilter(SearchFieldsMixin, filters.FilterSet):
     target_tenant = filters.NumberFilter()
     soul_name = filters.CharFilter(method="filter_soul_name")
 
+    # 调度页的两张表(2026-12-28):false = 还没有结果的(草稿、待审批),true = 其余。互不重叠,所以同一条不在两张表里各出现一次。
+    settled = filters.BooleanFilter(method="filter_settled")
+
     # Date range filters
     proposed_after = filters.DateTimeFilter(field_name="proposed_at", lookup_expr="gte")
     proposed_before = filters.DateTimeFilter(field_name="proposed_at", lookup_expr="lte")
@@ -34,6 +37,9 @@ class DispatchFilter(SearchFieldsMixin, filters.FilterSet):
     search_fields = ["soul__name", "reason"]
     ordering_fields = ["proposed_at", "status"]
 
+    def filter_settled(self, queryset, name, value):
+        unsettled = [DispatchStatus.DRAFT, DispatchStatus.PROPOSED]
+        return queryset.exclude(status__in=unsettled) if value else queryset.filter(status__in=unsettled)
 
     def filter_soul_name(self, queryset, name, value):
         """`soul__name` through the crossing key DispatchRecord.soul, read by ids (`crossing_q`)."""
