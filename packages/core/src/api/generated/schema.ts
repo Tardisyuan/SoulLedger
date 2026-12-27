@@ -12391,6 +12391,12 @@ export interface components {
             readonly create_time: string;
         };
         /**
+         * @description * `PASS` - PASS
+         *     * `FAIL` - FAIL
+         * @enum {string}
+         */
+        ConclusionTypeEnum: "PASS" | "FAIL";
+        /**
          * @description `{fact, op, value}` — see `apps/workflow/conditions.py`. Shape only here;
          *     whether the fact/op/value combine is checked at publish, so a half-edited
          *     condition can still be saved as a draft.
@@ -12713,6 +12719,11 @@ export interface components {
         CrossTenantJudgmentCancel: {
             reason: string;
         };
+        /** @description Serializer for concluding a cross-tenant judgment. */
+        CrossTenantJudgmentConclude: {
+            conclusion_type: components["schemas"]["ConclusionTypeEnum"];
+            note?: string;
+        };
         /** @description Lightweight serializer for listing cross-tenant judgments. */
         CrossTenantJudgmentList: {
             /** Format: uuid */
@@ -12767,6 +12778,30 @@ export interface components {
          * @enum {string}
          */
         CrossTenantJudgmentParticipantRoleEnum: "ADVISOR" | "CO_JUDGE" | "CHAIRMAN";
+        /**
+         * @description Serializer for participating in a cross-tenant judgment.
+         *
+         *     The seat's tenant by numeric id **or** by code, exactly one. `/tenants/` shows a
+         *     non-ADMIN caller only its own row, so the id of the tenant to be seated is not
+         *     something a JUDGE can look up; the code is (the four civilizations' codes are
+         *     public config, `TENANT_CIVILIZATION`). Added 2026-09-20 for the web seat form.
+         */
+        CrossTenantJudgmentParticipate: {
+            participant_tenant?: number;
+            participant_tenant_code?: string;
+            /** Format: uuid */
+            participant_actor?: string | null;
+            /** @default ADVISOR */
+            role: components["schemas"]["CrossTenantJudgmentParticipateRoleEnum"];
+            node_order?: number | null;
+        };
+        /**
+         * @description * `ADVISOR` - ADVISOR
+         *     * `CO_JUDGE` - CO_JUDGE
+         *     * `CHAIRMAN` - CHAIRMAN
+         * @enum {string}
+         */
+        CrossTenantJudgmentParticipateRoleEnum: "ADVISOR" | "CO_JUDGE" | "CHAIRMAN";
         /**
          * @description 参与方填自己文明那一站的处置内容(docs/ARCHITECTURE-sentence-plan.md §2.1)。
          *
@@ -13052,6 +13087,11 @@ export interface components {
             executed_at?: string | null;
             /** Format: date-time */
             returned_at?: string | null;
+        };
+        /** @description Serializer for rejecting a dispatch. */
+        DispatchReject: {
+            /** @default  */
+            reason: string;
         };
         /** @description 手动结束暂居。理由必填:这是一次越过「处置执行完毕」的决定,审计里要说得清为什么。 */
         DispatchReturn: {
@@ -13420,6 +13460,17 @@ export interface components {
             /** @description 要求的截断维度;null = 原生 */
             embedding_dims: number | null;
         };
+        /**
+         * @description * `soul` - soul
+         *     * `workflow_template` - workflow_template
+         *     * `menu` - menu
+         *     * `role` - role
+         *     * `dispatch_draft` - dispatch_draft
+         *     * `social_post` - social_post
+         *     * `social_comment` - social_comment
+         * @enum {string}
+         */
+        EntityTypeEnum: "soul" | "workflow_template" | "menu" | "role" | "dispatch_draft" | "social_post" | "social_comment";
         /**
          * @description * `auth` - auth
          *     * `model_not_found` - model_not_found
@@ -14024,6 +14075,10 @@ export interface components {
         FollowCreate: {
             /** Format: uuid */
             readonly id: string;
+            following: number;
+        };
+        /** @description Body of `follows/toggle`: the target user's id (User's pk is a BigAutoField). */
+        FollowToggleRequest: {
             following: number;
         };
         /**
@@ -20577,6 +20632,53 @@ export interface components {
             limit: number | null;
             used: number;
         };
+        /**
+         * @description The write payload of /reborn/ (and of /complete/ until 2026-10-27).
+         *
+         *     Those actions were the only writes in this app that do not go through
+         *     a ModelSerializer: they read `request.data.get(...)` and hand the raw
+         *     strings to ReincarnationService.complete_rebirth, which calls
+         *     Reincarnation.objects.create(). `create()` runs no validators and never
+         *     checks `choices` — Django only enforces choices in `full_clean()`, which
+         *     the ORM does not call — so any string at all used to reach the column.
+         *     Driven, not inferred: POST /reincarnation/reborn/ with
+         *     rebirth_form="PASTA_MONSTER" answered 201 and stored "PASTA_MONSTER".
+         *
+         *     The CRUD route was never affected: ReincarnationSerializer is a
+         *     ModelSerializer, so its rebirth_form is a ChoiceField built from the same
+         *     model choices and already refused garbage. This restores that same
+         *     boundary for the two actions that stepped around it, at the same layer
+         *     the rest of the app validates at (cf. CommentCreateSerializer in
+         *     apps/social/serializers.py) rather than as hand-written ifs in the view.
+         *
+         *     Accepted values end up narrower than the model's: RebirthForm.OTHER
+         *     stays a legal *stored* value so rows written before the six paths existed
+         *     remain readable through the admin and the API filter, but nothing may
+         *     newly write it — it is not a seventh path. (`/complete/`, which fell back
+         *     to an existing record's form, was removed 2026-10-27: it wrote a second
+         *     record. `/reborn/` is the one action left; omitted, it is HUMAN for a soul
+         *     of Diyu and OTHER for a Greek one — see `rebirth_form_for`.)
+         *
+         *     OTHER is kept in the ChoiceField's own choices and refused one layer
+         *     later, in validate_rebirth_form. Narrowing the choices to SIX_PATHS would
+         *     have been shorter and would have made that method unreachable dead code —
+         *     a guard that can never fire, which is the failure mode this codebase has
+         *     been bitten by before. Here the two refusals are distinguishable and both
+         *     are exercised: garbage gets ChoiceField's "not a valid choice", OTHER
+         *     gets the sentence explaining why a value the database accepts is still
+         *     not something an operator may write.
+         */
+        RebirthRequest: {
+            /** Format: uuid */
+            soul_id?: string;
+            /** Format: uuid */
+            disposition_id?: string | null;
+            rebirth_form?: components["schemas"]["RebirthFormEnum"];
+            new_identity?: string;
+            notes?: string;
+            rebirth_continent?: components["schemas"]["ContinentEnum"] | components["schemas"]["BlankEnum"];
+            rebirth_form_reason?: string;
+        };
         RebuildResult: {
             created: number;
             updated: number;
@@ -20655,7 +20757,7 @@ export interface components {
          *     refused with 400 rather than silently ignored.
          */
         RecycleBinHardDeleteRequest: {
-            entity_type: string;
+            entity_type: components["schemas"]["EntityTypeEnum"];
             id: number | string;
         };
         /**
@@ -23221,6 +23323,13 @@ export interface components {
         UserBatchDeactivateResult: {
             updated: number;
             held: components["schemas"]["HeldOfficer"][];
+        };
+        /**
+         * @description Body of `batch_activate` / `batch_deactivate`. The web sends the selection as strings; IntegerField takes
+         *     both. 200 matches `perm/members.py`'s MAX_BATCH; the selection is kept across pages of 20, so ten pages fit.
+         */
+        UserBatchRequest: {
+            user_ids: number[];
         };
         /**
          * @description `{"updated": N}` — what `batch_activate` and `batch_deactivate` return.
@@ -28835,9 +28944,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CrossTenantJudgment"];
-                "application/x-www-form-urlencoded": components["schemas"]["CrossTenantJudgment"];
-                "multipart/form-data": components["schemas"]["CrossTenantJudgment"];
+                "application/json": components["schemas"]["CrossTenantJudgmentConclude"];
+                "application/x-www-form-urlencoded": components["schemas"]["CrossTenantJudgmentConclude"];
+                "multipart/form-data": components["schemas"]["CrossTenantJudgmentConclude"];
             };
         };
         responses: {
@@ -28847,6 +28956,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CrossTenantJudgment"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -28889,11 +29030,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody: {
+        requestBody?: {
             content: {
-                "application/json": components["schemas"]["CrossTenantJudgment"];
-                "application/x-www-form-urlencoded": components["schemas"]["CrossTenantJudgment"];
-                "multipart/form-data": components["schemas"]["CrossTenantJudgment"];
+                "application/json": components["schemas"]["CrossTenantJudgmentParticipate"];
+                "application/x-www-form-urlencoded": components["schemas"]["CrossTenantJudgmentParticipate"];
+                "multipart/form-data": components["schemas"]["CrossTenantJudgmentParticipate"];
             };
         };
         responses: {
@@ -28903,6 +29044,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CrossTenantJudgment"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -29180,13 +29361,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DispatchRecord"];
-                "application/x-www-form-urlencoded": components["schemas"]["DispatchRecord"];
-                "multipart/form-data": components["schemas"]["DispatchRecord"];
-            };
-        };
+        requestBody?: never;
         responses: {
             200: {
                 headers: {
@@ -29194,6 +29369,54 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DispatchRecord"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -29264,13 +29487,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DispatchRecord"];
-                "application/x-www-form-urlencoded": components["schemas"]["DispatchRecord"];
-                "multipart/form-data": components["schemas"]["DispatchRecord"];
-            };
-        };
+        requestBody?: never;
         responses: {
             200: {
                 headers: {
@@ -29278,6 +29495,54 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DispatchRecord"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -29292,11 +29557,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody: {
+        requestBody?: {
             content: {
-                "application/json": components["schemas"]["DispatchRecord"];
-                "application/x-www-form-urlencoded": components["schemas"]["DispatchRecord"];
-                "multipart/form-data": components["schemas"]["DispatchRecord"];
+                "application/json": components["schemas"]["DispatchReject"];
+                "application/x-www-form-urlencoded": components["schemas"]["DispatchReject"];
+                "multipart/form-data": components["schemas"]["DispatchReject"];
             };
         };
         responses: {
@@ -29306,6 +29571,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DispatchRecord"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -36692,13 +36981,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["UserNotification"];
-                "application/x-www-form-urlencoded": components["schemas"]["UserNotification"];
-                "multipart/form-data": components["schemas"]["UserNotification"];
-            };
-        };
+        requestBody?: never;
         responses: {
             200: {
                 headers: {
@@ -36706,6 +36989,14 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserNotification"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -36786,13 +37077,7 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["UserNotification"];
-                "application/x-www-form-urlencoded": components["schemas"]["UserNotification"];
-                "multipart/form-data": components["schemas"]["UserNotification"];
-            };
-        };
+        requestBody?: never;
         responses: {
             200: {
                 headers: {
@@ -38373,20 +38658,68 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody: {
+        requestBody?: {
             content: {
-                "application/json": components["schemas"]["Reincarnation"];
-                "application/x-www-form-urlencoded": components["schemas"]["Reincarnation"];
-                "multipart/form-data": components["schemas"]["Reincarnation"];
+                "application/json": components["schemas"]["RebirthRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["RebirthRequest"];
+                "multipart/form-data": components["schemas"]["RebirthRequest"];
             };
         };
         responses: {
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["Reincarnation"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -40343,9 +40676,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Follow"];
-                "application/x-www-form-urlencoded": components["schemas"]["Follow"];
-                "multipart/form-data": components["schemas"]["Follow"];
+                "application/json": components["schemas"]["FollowToggleRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["FollowToggleRequest"];
+                "multipart/form-data": components["schemas"]["FollowToggleRequest"];
             };
         };
         responses: {
@@ -40355,6 +40688,22 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FollowToggleResult"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -41661,6 +42010,14 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
         };
     };
@@ -42988,11 +43345,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody: {
+        requestBody?: {
             content: {
-                "application/json": components["schemas"]["UserManagement"];
-                "application/x-www-form-urlencoded": components["schemas"]["UserManagement"];
-                "multipart/form-data": components["schemas"]["UserManagement"];
+                "application/json": components["schemas"]["SecondFactorProof"];
+                "application/x-www-form-urlencoded": components["schemas"]["SecondFactorProof"];
+                "multipart/form-data": components["schemas"]["SecondFactorProof"];
             };
         };
         responses: {
@@ -43002,6 +43359,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserManagement"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -43295,9 +43684,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["UserManagement"];
-                "application/x-www-form-urlencoded": components["schemas"]["UserManagement"];
-                "multipart/form-data": components["schemas"]["UserManagement"];
+                "application/json": components["schemas"]["UserBatchRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["UserBatchRequest"];
+                "multipart/form-data": components["schemas"]["UserBatchRequest"];
             };
         };
         responses: {
@@ -43307,6 +43696,14 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserBatchUpdateResult"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -43320,9 +43717,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["UserManagement"];
-                "application/x-www-form-urlencoded": components["schemas"]["UserManagement"];
-                "multipart/form-data": components["schemas"]["UserManagement"];
+                "application/json": components["schemas"]["UserBatchRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["UserBatchRequest"];
+                "multipart/form-data": components["schemas"]["UserBatchRequest"];
             };
         };
         responses: {
@@ -43332,6 +43729,14 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserBatchDeactivateResult"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -43358,16 +43763,21 @@ export interface operations {
     };
     v1_users_import_csv_create: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description `1` / `true` / `yes`: check the rows, write nothing. */
+                dry_run?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody: {
+        requestBody?: {
             content: {
-                "application/json": components["schemas"]["UserManagement"];
-                "application/x-www-form-urlencoded": components["schemas"]["UserManagement"];
-                "multipart/form-data": components["schemas"]["UserManagement"];
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                    dry_run?: string;
+                };
             };
         };
         responses: {
@@ -43377,6 +43787,14 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserImportResult"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
