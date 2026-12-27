@@ -113,13 +113,12 @@ export default function RecycleBinPage() {
            extra min-h-screen was 64px of dead scroll; and a user who cannot
            read this screen should still be told which screen refused them,
            which is what keeping the shell does. */
-        <PageShell title={t("recycle_bin.title")} variant="page">
+        <PageShell title={t("recycle_bin.title")} variant="full">
           <EmptyState title={t("recycle_bin.title")} reason={t("recycle_bin.no_access")} />
         </PageShell>
       }
     >
-      {/* variant="page" (1200), up from the hand-written 5xl max width (1024).
-          The intro sentence moves into the `subtitle` slot — it is one line
+      {/* The intro sentence moves into the `subtitle` slot — it is one line
           saying what this screen is, which is exactly what that slot is for,
           and it was the only child above the table.
 
@@ -129,7 +128,7 @@ export default function RecycleBinPage() {
           (PageShell.tsx:90). */}
       <PageShell
         title={t("recycle_bin.title")}
-        variant="page"
+        variant="full"
         subtitle={t("recycle_bin.intro")}
         // 回收站是空的就没有可筛的:不画筛选条(手机上它会把一屏就够的空页撑出滚动)。
         filters={

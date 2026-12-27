@@ -10,7 +10,7 @@ import { dispatchApi } from "@soulledger/core/api";
 import { renderWithProviders, createTestQueryClient } from "./support/render";
 
 jest.mock("@soulledger/core/api", () => ({
-  dispatchApi: { proposed: jest.fn(), history: jest.fn() },
+  dispatchApi: { list: jest.fn() },
   PAGE_SIZE: 20,
 }));
 
@@ -46,22 +46,23 @@ jest.mock("@/src/hooks/usePermissions", () => {
   };
 });
 
+/** The page's two tables read the same list, split by `settled`. */
+const serveTables = (open: unknown[], settled: unknown[] = []) =>
+  (dispatchApi.list as jest.Mock).mockImplementation(async (p: { settled: string }) => {
+    const results = p.settled === "true" ? settled : open;
+    return { data: { results, count: results.length } };
+  });
+
 const base = {
   source_tenant: 1, source_tenant_code: "CN_DIYU", target_tenant: 2, target_tenant_code: "EU_HEAVEN_HELL",
   target_realm: null, proposed_at: "2026-09-25T10:00:00Z", executed_at: null, returned_at: null, reason: "",
 };
 
 it("marks a draft 草稿 and links it back into the form; a proposal still opens its record", async () => {
-  (dispatchApi.proposed as jest.Mock).mockResolvedValue({ data: { results: [], count: 0 } });
-  (dispatchApi.history as jest.Mock).mockResolvedValue({
-    data: {
-      results: [
-        { ...base, id: "d1", status: "DRAFT", soul: null, soul_name: null, target_tenant: null, target_tenant_code: null },
-        { ...base, id: "p1", status: "PROPOSED", soul: "s1", soul_name: "沈青梧" },
-      ],
-      count: 2,
-    },
-  });
+  serveTables([
+    { ...base, id: "d1", status: "DRAFT", soul: null, soul_name: null, target_tenant: null, target_tenant_code: null },
+    { ...base, id: "p1", status: "PROPOSED", soul: "s1", soul_name: "沈青梧" },
+  ]);
   const client = createTestQueryClient();
   renderWithProviders(<DispatchPage />, { client, i18n: false });
 
@@ -81,8 +82,7 @@ describe("a withheld soul name", () => {
   const WITHHELD = "common.value.unrecorded — souls.field_withheld";
   const SOUL_ID = "9f1c2d3e-0000-4000-8000-00000000abcd";
   const serve = (r: Record<string, unknown>) => {
-    (dispatchApi.proposed as jest.Mock).mockResolvedValue({ data: { results: [], count: 0 } });
-    (dispatchApi.history as jest.Mock).mockResolvedValue({ data: { results: [r], count: 1 } });
+    serveTables([r]);
     renderWithProviders(<DispatchPage />, { client: createTestQueryClient(), i18n: false });
   };
 
@@ -106,8 +106,10 @@ describe("dispatch column menu", () => {
   const COLS = "soulledger.dispatch.columns";
   const headers = () => screen.queryAllByRole("columnheader").map((h) => h.textContent);
   const renderPage = async () => {
-    (dispatchApi.proposed as jest.Mock).mockResolvedValue({ data: { results: [{ ...base, id: "p9", status: "PROPOSED", soul: "s9", soul_name: "陆晚晴" }], count: 1 } });
-    (dispatchApi.history as jest.Mock).mockResolvedValue({ data: { results: [{ ...base, id: "h9", status: "PROPOSED", soul: "s8", soul_name: "沈青梧" }], count: 1 } });
+    serveTables(
+      [{ ...base, id: "p9", status: "PROPOSED", soul: "s9", soul_name: "陆晚晴" }],
+      [{ ...base, id: "h9", status: "EXECUTED", soul: "s8", soul_name: "沈青梧" }],
+    );
     const client = createTestQueryClient();
     const view = renderWithProviders(<DispatchPage />, { client, i18n: false });
     await screen.findByRole("link", { name: /陆晚晴/ });
@@ -140,4 +142,17 @@ describe("dispatch column menu", () => {
     expect(headers()).not.toContain("dispatch.status");
     expect(headers()).toContain("dispatch.soul");
   });
+});
+
+it("asks for two halves that cannot overlap, and the cancel column belongs to the pending one", async () => {
+  serveTables(
+    [{ ...base, id: "p1", status: "PROPOSED", soul: "s1", soul_name: "陆晚晴" }],
+    [{ ...base, id: "h1", status: "EXECUTED", soul: "s2", soul_name: "沈青梧" }],
+  );
+  renderWithProviders(<DispatchPage />, { client: createTestQueryClient(), i18n: false });
+  await screen.findByRole("link", { name: /沈青梧/ });
+  expect(new Set((dispatchApi.list as jest.Mock).mock.calls.map(([p]) => p.settled))).toEqual(new Set(["false", "true"]));
+  const [pending, history] = screen.getAllByRole("table");
+  expect(within(pending).getByRole("columnheader", { name: "dispatch.cancel_dispatch" })).toBeInTheDocument();
+  expect(within(history).queryByRole("columnheader", { name: "dispatch.cancel_dispatch" })).toBeNull();
 });

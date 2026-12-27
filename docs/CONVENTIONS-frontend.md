@@ -280,7 +280,7 @@ Negative Confession `§ n / 42`、Stephanus 页。`[test:civilizationSigilContra
 
 【实跑】`app/**/page.tsx` 共 **37** 个，**37/37 都是 `"use client"`**，33 个用 `<PageShell>`。
 不用的 4 个：`app/page.tsx`（公开首页，在 AppLayout 之外）、`(auth)/login`、
-`judgment/queue`（全屏控制台）、`admin/stats`（重定向壳）。
+`judgment/queue`（2026-12-28 起是跳到 `/desk` 的重定向：分诊并进了案卷台）、`admin/stats`（重定向壳）。
 
 > `BRIEF.md:277-278` 写「Server-rendered pages」—— 与实况 37/37 相反。
 
@@ -302,10 +302,10 @@ function XContent() {
 
   return (
     <PageShell
-      variant="page"                                 // prose 720 / page 1200 / full
+      variant="full"                                 // 列表页一律 full;详情、表单用 page 1200 / prose 720
       title={<>{t("x.title")}<MenuGloss path="/x" /></>}
       actions={<RequirePermission permissions="x.create"><Button variant="primary">+ …</Button></RequirePermission>}
-      filters={/* 裸 input/select 套 fieldControl({size:"md"}) + aria-label，无可见 label */}
+      filters={/* 搜索 → 下拉 / 签 → 日期 → 开关 → 清除 → 列设置;裸 input/select 套 fieldControl({size:"md"}) + aria-label，无可见 label */}
     >
       <DataTable columns data isLoading isError onRetry keyExtractor renderRow
                  sort onSortChange isFiltered onClearFilters emptyMessage
@@ -323,6 +323,17 @@ export default function XPage() {                    // 页级权限门包在默
 **`PageShell` 自己决定的事**（`src/components/ui/PageShell.tsx`）：`<h1 text-lg>` 唯一（`:315`）；
 页头不 sticky、只有 `filters` sticky `top-16`；列宽由 `variant` 决定；
 `skeleton`/`empty` 三选一且 loading 优先；不渲染面包屑（归 `AppLayout.tsx:330`）。
+
+**一样的东西放在一样的地方**（2026-12-28，用户决定；此前导出在三种位置、同门的页宽窄不一）：
+- **宽度**：门里的列表页都是 `variant="full"`，同门换页时内容不左右跳；详情、表单、个人页、仪表盘、年报用 `page` / `prose`。
+- **导出**：一页一张表时在页头 `actions` 的最前；一页几张表时各跟各的表（表自己的节头）。字只有一种「导出 CSV」
+  （`common.export_csv`，`ExportCsvButton`）。按钮要用正文面板自己的筛选时，从面板里经 `PageActions` 送上去。
+- **筛选**：在 `filters` 槽，不放进卡片；顺序 搜索 → 下拉 / 签 → 日期 → 开关 → 清除 → 列设置（`ml-auto`）。日期起止用
+  `ui/DateRange`，不再手写一对 `<input type="date">`。
+- **名字**：门内标签、面包屑、`<h1>` 是同一个词。标签与面包屑读菜单（`src/lib/menuI18n.ts`；中文读库里的 `Menu.name`），
+  标题键的值跟着它 `[test:pageNamesFollowTheMenu]`。改名要改语言包三份，中文名在库里的再写一条菜单迁移（例：`menus/0040`）。
+- **门内导航**：一扇门一行；「司」两行（节、节里的页）。已经是某一页标签的页在 `PAGES` 里写 `tabOf`，不再单列。
+- **没有权限**：只有 `PermissionDenied` 一种（403 + 出口），不自己画空状态。
 
 **不许 `min-h-screen`** —— `AppLayout` 的槽位已是 `calc(100vh-4rem)`。
 `[test:viewportHeightContract]`，仅豁免 `app/page.tsx` 与 `(auth)/*`。

@@ -253,7 +253,7 @@ function UsersRoute() {
     /* `page` (1200px), up from the `max-w-6xl` (1152) this page picked for
        itself. Six columns, one of which is a three-button action group. */
     <PageShell
-      variant="page"
+      variant="full"
       title={
         <>
           {t("users.title")}

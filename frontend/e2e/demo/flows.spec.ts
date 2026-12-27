@@ -313,21 +313,21 @@ test("an export downloads a CSV of the list", async ({ page, context }) => {
   clean(seen, "export");
 });
 
-test("the triage queue counts down as cases are ruled on", async ({ page, context }) => {
+test("the case desk counts down as cases are ruled on, and the old triage address leads there", async ({ page, context }) => {
   const seen = watch(context, page);
-  const total = (recording("judge").docs["/judgment/next/"].b as { total: number }).total;
   await enter(page, "judge");
   await page.goto("/judgment/queue");
-  await expect(page.locator("main")).toContainText(`第 1 / 共 ${total} 条`);
-  await expect(page.locator("main")).toContainText(`剩余 ${total}`);
-  // 1 selects, Ctrl/⌘+Enter seals (fast-track, 2026-11-14).
+  await expect(page).toHaveURL(/\/desk$/);
+  await expect(page.getByTestId("desk-rail")).toHaveAttribute("data-state", "judge");
+  const total = Number(/\/ (\d+)/.exec((await page.getByTestId("desk-progress").textContent()) ?? "")?.[1]);
+  expect(total).toBeGreaterThan(1);
+  // 1 selects, Ctrl/⌘+Enter seals (fast-track, 2026-11-14); the row leaves at once, the ruling is sent after 5 s.
   await page.keyboard.press("1");
   await page.keyboard.press("Control+Enter");
-  await expect(page.locator("main")).toContainText(`剩余 ${total - 1}`, { timeout: 15000 });
-  // The ruling counts once the 5 s undo strip has run out and the verdict is sent.
-  await expect(page.locator("main")).toContainText("已裁决 1", { timeout: 15000 });
-  await expect(page.locator("main")).toContainText(`第 2 / 共 ${total} 条`);
-  clean(seen, "triage queue");
+  await expect(page.getByTestId("desk-progress")).toContainText(`/ ${total - 1}`);
+  await expect(page.getByTestId("desk-undo")).toBeHidden({ timeout: 15000 });
+  await expect(page.getByTestId("desk-progress")).toContainText(`/ ${total - 1}`);
+  clean(seen, "case desk");
 });
 
 test("the bell lists unread notifications, and reading them clears the badge", async ({ page, context }) => {

@@ -53,7 +53,7 @@ function TudiGodsContent() {
 
   return (
     <PageShell
-      variant="page"
+      variant="full"
       title={
         <>
           {t("earthGods.title")}

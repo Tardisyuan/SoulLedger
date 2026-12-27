@@ -388,7 +388,7 @@ describe("DashboardPage 更多 (the v3 overview, moved)", () => {
     it("links into the queue when something is waiting", async () => {
       mockedNext.mockResolvedValue({ data: { total: 2 } });
       renderPage();
-      expect(await screen.findByRole("link", { name: "dashboard.todo.enter" })).toHaveAttribute("href", "/judgment/queue");
+      expect(await screen.findByRole("link", { name: "dashboard.todo.enter" })).toHaveAttribute("href", "/desk");
     });
 
     it("a failed count is an error, not a zero", async () => {

@@ -52,8 +52,8 @@ describe("WorkflowPage instances tab", () => {
     expect(button).toHaveTextContent("common.export_csv");
     expect(button).toHaveAttribute("title", "common.export_scope(3)");
     expect(screen.queryByText("common.export_too_many")).not.toBeInTheDocument();
-    // 右端:装按钮的那一行靠右,在列表之前。
-    expect(button.parentElement).toHaveClass("justify-end");
+    // 页头的动作区(经 `PageActions` 送上去),与别的列表页同一个位置。
+    expect(button.closest("[data-page-shell-actions]")).not.toBeNull();
     fireEvent.click(button);
     await waitFor(() => expect(mockedWorkflowExport).toHaveBeenCalledTimes(1));
     expect(mockedWorkflowExport).toHaveBeenCalledWith({});

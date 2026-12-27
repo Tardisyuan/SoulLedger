@@ -72,7 +72,7 @@ it("shows the user with their own hall, the before → after table and the trace
 it("does not fetch without audit.read", async () => {
   mockPermissions = [];
   renderPage();
-  await waitFor(() => expect(screen.getByText("audit.access_denied")).toBeTruthy());
+  await waitFor(() => expect(screen.getByTestId("permission-denied")).toBeTruthy());
   expect(mockedGet).not.toHaveBeenCalled();
 });
 

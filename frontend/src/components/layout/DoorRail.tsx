@@ -239,44 +239,73 @@ export function useDoorPages() {
   }, []);
   /** 只有一页的门不画(没得选)。 */
   const show = !!door && tabs.length > 1;
-  return { door, show, sections, label, active: pageOf(pathname)?.path };
+  // 收进别的页当标签的那一页(在线会话):门里没有它自己的一格时,点亮它所在的那一页。
+  const here = pageOf(pathname);
+  const active = here?.tabOf && !tabs.some((p) => p.path === here.path) ? here.tabOf : here?.path;
+  return { door, show, sections, label, active };
 }
 
 /**
- * 门内的二级导航:当前门里、这个人看得见的页,一行,放不下横滑;门里不止一节时节前写节名。
+ * 门内的二级导航:当前门里、这个人看得见的页,一行,放不下横滑;门里不止一节时节前写节名。「司」是两行:节、节里的页。
  * 只有一页的门不画(没得选)。画出来时把自己的高写进 `--door-tabs-on`;globals.css 由它算 `--door-tabs-h`
  * (≤ 768 归 0:那里不画这一条,门内换页是顶栏的「页名 ▾」抽屉,`DoorPagePicker`)。内容槽位与案卷台照它让出高度。
  */
 export function DoorTabs() {
   const { t } = useI18n();
   const { door, show, sections, label, active } = useDoorPages();
-  const tabsRef = useOverflowEnd<HTMLElement>();
+  const sectionsRef = useOverflowEnd<HTMLDivElement>();
+  const tabsRef = useOverflowEnd<HTMLDivElement>();
+  // 「司」有六节近二十页,一行排不下:第一行是节,第二行是当前这一节的页(2026-12-28)。别的门照旧一行。
+  const twoRows = door === "office" && sections.length > 1;
 
   useEffect(() => {
     if (!show) return;
-    document.documentElement.style.setProperty("--door-tabs-on", "45px");
+    document.documentElement.style.setProperty("--door-tabs-on", twoRows ? "90px" : "45px");
     return () => {
       document.documentElement.style.removeProperty("--door-tabs-on");
     };
-  }, [show]);
+  }, [show, twoRows]);
 
   if (!show || !door) return null;
+  const pages = (group: DoorPage[]) =>
+    group.map((p) => (
+      <Link key={p.path} href={p.path} className={s.tab} aria-current={active === p.path ? "page" : undefined}>
+        {label(p)}
+      </Link>
+    ));
+  const nav = { "aria-label": t(`nav.doors.${DOORS[door].nav}.label`), "data-testid": "door-tabs", "data-door": door };
+  if (twoRows) {
+    const open = sections.find((group) => group.some((p) => p.path === active)) ?? sections[0];
+    return (
+      <nav {...nav} className={s.tabRows}>
+        <div ref={sectionsRef} className={s.tabs} data-testid="door-sections">
+          {/* 点一节去它的第一页。当前节是 `true` 不是 `page`:它说的是「在这一节里」,当前页在第二行。 */}
+          {sections.map((group) => (
+            <Link key={group[0].section} href={group[0].path} className={s.tab} aria-current={group === open ? "true" : undefined}>
+              {t(`doors.section.${group[0].section}`)}
+            </Link>
+          ))}
+        </div>
+        <div ref={tabsRef} className={s.tabs} data-testid="door-section-pages">
+          {pages(open)}
+        </div>
+      </nav>
+    );
+  }
   return (
-    <nav ref={tabsRef} className={s.tabs} aria-label={t(`nav.doors.${DOORS[door].nav}.label`)} data-testid="door-tabs" data-door={door}>
+    <nav {...nav} className={s.tabRows}>
+      <div ref={tabsRef} className={s.tabs}>
       {sections.map((group) => {
         const name = t(`doors.section.${group[0].section}`);
         return (
         <div key={group[0].section} className={s.section}>
           {/* 节名与它的第一页同名(「案卷台 · 案卷台」)时不写:读起来是重复,分节靠节间的竖线已经看得出。 */}
           {sections.length > 1 && name !== label(group[0]) ? <span className={s.sectionName}>{name}</span> : null}
-          {group.map((p) => (
-            <Link key={p.path} href={p.path} className={s.tab} aria-current={active === p.path ? "page" : undefined}>
-              {label(p)}
-            </Link>
-          ))}
+          {pages(group)}
         </div>
         );
       })}
+      </div>
     </nav>
   );
 }

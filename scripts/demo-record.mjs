@@ -40,7 +40,7 @@ const ROLES = { admin: "demo_admin", judge: "demo_judge", judge_eu: "demo_judge_
 const STATIC_ROUTES = `/dashboard /dashboard?tab=more /dashboard/annual /about /actors /admin/assistant /admin/assistant/usage /admin/stats /audit /audit/logins
   /audit/permissions /audit/sessions /audit/stats /city-god-cases /city-gods /corpus /cross-judgments /death-sync
   /death-sync/api-keys /death-sync/tudi-gods /death-sync/webhooks /desk /desk/overview /dispatch /dispatch/propose /disposition /events /halls
-  /judgment /judgment/appeals /judgment/capture-due /judgment/queue /judgment/wangsi /ledger /menus /menus/buttons /moderation
+  /judgment /judgment/appeals /judgment/capture-due /judgment/wangsi /ledger /menus /menus/buttons /moderation
   /notifications /organizations /permissions /profile /realms /rebirth-applications /rebirths /recycle-bin /scheduler
   /sentence-plans /sentence-requests /social /social/follows /soul-credentials /soul-inbox /souls /tenants /users /welcome
   /workflow`.split(/\s+/);

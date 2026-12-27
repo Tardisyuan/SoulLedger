@@ -444,7 +444,7 @@ function AuditPageContent() {
       actions={
         hasPermission("audit.export") ? (
           <Button type="button" variant="secondary" loading={exporting} onClick={exportCsv}>
-            {t("audit.export")}
+            {t("common.export_csv")}
           </Button>
         ) : undefined
       }

@@ -67,7 +67,7 @@ beforeEach(() => {
 it("without audit.read: refused, and no request", () => {
   mockUser = { id: 2, username: "judge", role: "JUDGE", permissions: [] };
   renderRoute();
-  expect(screen.getByText(tZh("audit.needs_audit_read"))).toBeInTheDocument();
+  expect(screen.getByTestId("permission-denied")).toBeInTheDocument();
   expect(auditApi.stats).not.toHaveBeenCalled();
 });
 

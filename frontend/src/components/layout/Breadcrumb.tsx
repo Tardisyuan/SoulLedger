@@ -9,7 +9,7 @@ import { FROM_PARAM, sourceFrom } from "@/src/lib/backSource";
 import { isDirectory, type SidebarMenu } from "@/src/hooks/useSidebarMenus";
 import { menuGlossParts } from "@/src/lib/menuI18n";
 import { useHallCivilization } from "@/src/components/plaque/useHall";
-import { DOORS, PAGES, pageOf } from "@/src/lib/doors";
+import { DOORS, PAGES, pageOf, type DoorId } from "@/src/lib/doors";
 
 /**
  * 页头里那一条面包屑。原先长在 AppLayout.tsx 里，随文件一起越过 500 行的上限
@@ -73,7 +73,7 @@ const linkable = (href: string) => (PAGELESS_PREFIXES.has(href) ? undefined : hr
 export type Crumb = { label: string; gloss?: string; href?: string };
 
 /** 当前路由的面包屑各段。面包屑画全部;末段与页面 `<h1>` 相同时 `Breadcrumb` 省掉它(第三十批)。 */
-export function useBreadcrumbs(menus: SidebarMenu[]): Crumb[] {
+export function useBreadcrumbs(menus: SidebarMenu[], door?: DoorId | null): Crumb[] {
   const pathname = usePathname();
   const { t, locale } = useI18n();
   const hallCiv = useHallCivilization();
@@ -96,8 +96,7 @@ export function useBreadcrumbs(menus: SidebarMenu[]): Crumb[] {
         ? t(PATH_LABELS[path])
         : label(`breadcrumb.${segment}`, label(`breadcrumb.menu.${segment.replace(/-/g, "_")}`, segment));
 
-  // 不是菜单项的门内页(案卷台、分诊、总簿)按门写:门 › 门的首页 › 这一页(Design 第三十六批 第一节第 2 条、
-  // 第三十七批第 1 条:「审 › 案卷台 › 分诊」)。菜单树里它们只能借住到前缀的菜单项下(/judgment/queue 曾读作「审判队列 / 分诊队列」)。
+  // 不是菜单项的门内页(案卷台、枉死申诉、总簿)按门写:门 › 门的首页 › 这一页(Design 第三十六批 第一节第 2 条)。菜单树里它们只能借住到前缀的菜单项下。
   // 门在中文里写门上的字(审),别的语言写门名(Cases,`nav.doors.*.label`;第三十八批:文字里提到门写门名,不画图标)。
   const gated = pageOf(pathname);
   if (gated?.gate && gated.labelKey && gated.path === pathname) {
@@ -113,7 +112,9 @@ export function useBreadcrumbs(menus: SidebarMenu[]): Crumb[] {
 
   if (trail.length > 0) {
     for (const node of trail) {
-      const { primary, gloss } = menuGlossParts(node, locale, t, hallCiv);
+      // 借住在别的门里的页用它在那扇门里的名字(界域在「律」里叫「冥界图」),与门内标签、标题同一个。
+      const alt = node.path === gated?.path && door && gated.door !== door ? gated.altLabelKey : undefined;
+      const { primary, gloss } = alt ? { primary: t(alt), gloss: undefined } : menuGlossParts(node, locale, t, hallCiv);
       crumbs.push({
         // 分组目录没有页面，不给链接
         label: primary,
@@ -180,9 +181,9 @@ function BackToSource({ crumbs, label }: { crumbs: Crumb[]; label: string }) {
  * `heading`:页面此刻的 `<h1>` 文字(PageShell 经 AppLayout 报上来)。末段与它相同时不画末段 —— 第三十批
  * 「卷宗」只有一个标题,同一句话不在工具条上再说一遍(Design v4 第三十批第一节第 1 条)。返回键仍按全部各段找上级。
  */
-export function Breadcrumb({ menus, heading }: { menus: SidebarMenu[]; heading?: string | null }) {
+export function Breadcrumb({ menus, heading, door }: { menus: SidebarMenu[]; heading?: string | null; /** 这一页此刻落在哪扇门里(`useDoorPages`)。 */ door?: DoorId | null }) {
   const { t } = useI18n();
-  const all = useBreadcrumbs(menus);
+  const all = useBreadcrumbs(menus, door);
   const crumbs = heading && all.length > 1 && all[all.length - 1].label === heading ? all.slice(0, -1) : all;
   const label = (key: string, fallback: string) => {
     const value = t(key);

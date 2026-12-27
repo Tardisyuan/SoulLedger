@@ -149,8 +149,7 @@ describe("AuditPage access control", () => {
 
     renderPage();
 
-    expect(await screen.findByText("audit.access_denied")).toBeInTheDocument();
-    expect(screen.getByText("audit.needs_audit_read")).toBeInTheDocument();
+    expect(await screen.findByTestId("permission-denied")).toBeInTheDocument();
     expect(mockedList).not.toHaveBeenCalled();
   });
 
@@ -164,13 +163,13 @@ describe("AuditPage access control", () => {
     const { rerender } = renderPage();
 
     expect(screen.getByTestId("permissions-pending")).toBeInTheDocument();
-    expect(screen.queryByText("audit.access_denied")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("permission-denied")).not.toBeInTheDocument();
     expect(mockedList).not.toHaveBeenCalled();
 
     // The codes arrive without audit.read: now it is a refusal.
     mockReady = true;
     rerender(<AuditPage />);
-    expect(await screen.findByText("audit.access_denied")).toBeInTheDocument();
+    expect(await screen.findByTestId("permission-denied")).toBeInTheDocument();
     expect(screen.queryByTestId("permissions-pending")).not.toBeInTheDocument();
   });
 
@@ -188,7 +187,7 @@ describe("AuditPage access control", () => {
 
     renderPage();
 
-    await screen.findByText("audit.access_denied");
+    await screen.findByTestId("permission-denied");
     expect(screen.queryByPlaceholderText("audit.search_placeholder")).not.toBeInTheDocument();
     expect(screen.queryByText("created a soul")).not.toBeInTheDocument();
   });
@@ -203,7 +202,7 @@ describe("AuditPage access control", () => {
     renderPage();
 
     await screen.findByPlaceholderText("audit.search_placeholder");
-    expect(screen.queryByText("audit.access_denied")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("permission-denied")).not.toBeInTheDocument();
     expect(mockedList).toHaveBeenCalled();
   });
 
@@ -585,7 +584,7 @@ describe("AuditPage export", () => {
     await pickOption("audit.filter_action", "DELETE");
     fireEvent.change(screen.getByPlaceholderText("audit.search_placeholder"), { target: { value: "soul" } });
     await waitFor(() => expect(lastParams().search).toBe("soul"));
-    fireEvent.click(screen.getByRole("button", { name: "audit.export" }));
+    fireEvent.click(screen.getByRole("button", { name: "common.export_csv" }));
 
     await waitFor(() => expect(saveBlob).toHaveBeenCalledWith("csv", "audit_logs.csv"));
     expect(exportCsv).toHaveBeenCalledWith({ action: "DELETE", search: "soul" });
@@ -595,7 +594,7 @@ describe("AuditPage export", () => {
     exportCsv.mockRejectedValue(new Error("400"));
     renderPage();
     await screen.findByText("created a soul");
-    fireEvent.click(screen.getByRole("button", { name: "audit.export" }));
+    fireEvent.click(screen.getByRole("button", { name: "common.export_csv" }));
 
     await waitFor(() => expect(exportCsv).toHaveBeenCalled());
     expect(saveBlob).not.toHaveBeenCalled();
@@ -606,8 +605,8 @@ describe("AuditPage export", () => {
     mockRole = "VIEWER";
     mockPermissions = [];
     renderPage();
-    await screen.findByText("audit.access_denied");
-    expect(screen.queryByRole("button", { name: "audit.export" })).not.toBeInTheDocument();
+    await screen.findByTestId("permission-denied");
+    expect(screen.queryByRole("button", { name: "common.export_csv" })).not.toBeInTheDocument();
   });
 
   it("offers no export to a reader without audit.export (its own code since 2026-10-29), and one to a holder", async () => {
@@ -616,12 +615,12 @@ describe("AuditPage export", () => {
     mockPermissions = ["audit.read"];
     const { unmount } = renderPage();
     await screen.findByText("created a soul");
-    expect(screen.queryByRole("button", { name: "audit.export" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "common.export_csv" })).not.toBeInTheDocument();
     unmount();
     mockPermissions = ["audit.read", "audit.export"];
     renderPage();
     await screen.findByText("created a soul");
-    expect(screen.getByRole("button", { name: "audit.export" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "common.export_csv" })).toBeInTheDocument();
   });
 });
 
@@ -709,7 +708,7 @@ describe("AuditPage column menu", () => {
     localStorage.setItem(COLS, JSON.stringify({ hidden: "user,action" }));
     renderPage();
     await screen.findByText("created a soul");
-    fireEvent.click(screen.getByRole("button", { name: "audit.export" }));
+    fireEvent.click(screen.getByRole("button", { name: "common.export_csv" }));
     await waitFor(() => expect(auditApi.exportCsv).toHaveBeenCalledTimes(1));
     expect(auditApi.exportCsv).toHaveBeenCalledWith({});
   });

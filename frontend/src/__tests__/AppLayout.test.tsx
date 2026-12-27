@@ -156,8 +156,7 @@ describe("Breadcrumb", () => {
           "audit.tabs.stats": "Statistics",
           "audit.tabs.logins": "Login log",
           "breadcrumb.menu.judgment": "Judgment queue",
-          "breadcrumb.queue": "Triage",
-          "caseDesk.triage": "Triage",
+          "judgment.wangsi.queue_title": "Wrongful deaths",
           "officer_app.desk.title": "Case desk",
           "nav.doors.desk.label": "Cases",
           "caseDesk.rail.desk_glyph": "审",
@@ -240,10 +239,10 @@ describe("Breadcrumb", () => {
   });
 
   it.each([
-    ["en", ["Cases", "Case desk", "Triage"]],
-    ["zh-Hans", ["审", "Case desk", "Triage"]],
-  ] as const)("/judgment/queue (%s) reads door › case desk › Triage, not the /judgment page's name (batch 37 §1)", (locale, trail) => {
-    mockPathname = "/judgment/queue";
+    ["en", ["Cases", "Case desk", "Wrongful deaths"]],
+    ["zh-Hans", ["审", "Case desk", "Wrongful deaths"]],
+  ] as const)("/judgment/wangsi (%s) reads door › case desk › its own name, not the /judgment page's (batch 37 §1)", (locale, trail) => {
+    mockPathname = "/judgment/wangsi";
     mockLocale = locale;
     render(<Breadcrumb menus={menus} />);
     expect(screen.getAllByRole("listitem").map((li) => li.textContent?.replace("/", "").trim())).toEqual(trail);
@@ -288,9 +287,9 @@ describe("Breadcrumb", () => {
 
     it("链接上写了 ?from= 就回到那里(审判台 ← 审判队列)", () => {
       mockPathname = "/audit/12";
-      mockSearch = "from=%2Fjudgment%2Fqueue";
+      mockSearch = "from=%2Fjudgment";
       render(<Breadcrumb menus={menus} />);
-      expect(back()).toHaveAttribute("href", "/judgment/queue");
+      expect(back()).toHaveAttribute("href", "/judgment");
     });
 
     it.each(["//evil.example/x", "https://evil.example/", "/\\evil.example"])("站外的 from(%s)不认,退回上级", (from) => {

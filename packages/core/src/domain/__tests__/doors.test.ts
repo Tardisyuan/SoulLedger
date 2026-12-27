@@ -90,7 +90,7 @@ describe("纯函数", () => {
 
   it("不是菜单项的页按读码,不看菜单;总簿只给管理员", () => {
     const paths = (v: Viewer, door: "desk" | "office") => doorTabs(door, v, [door]).map((p) => p.path);
-    expect(paths(viewer({ perms: ["judgment.read"] }), "desk")).toEqual(["/desk", "/judgment/queue"]);
+    expect(paths(viewer({ perms: ["judgment.read"] }), "desk")).toEqual(["/desk"]);
     expect(paths(viewer({ menu: ["/desk"] }), "desk")).toEqual([]);
     expect(paths(viewer({ isAdmin: true }), "office")).toEqual(["/desk/overview"]);
     expect(paths(viewer({ perms: ["judgment.read"] }), "office")).toEqual([]);

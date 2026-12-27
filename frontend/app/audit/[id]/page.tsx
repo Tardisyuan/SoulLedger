@@ -64,7 +64,7 @@ export default function AuditDetailPage() {
   // The gate (`tests/test_page_gates_match_the_backend.py` reads it from the default export).
   const { hasPermission } = usePermissions();
   const canReadAudit = hasPermission("audit.read");
-  if (!canReadAudit) return <AuditRefusal backLink={<BackLink />} />;
+  if (!canReadAudit) return <AuditRefusal />;
   return <AuditDetailContent />;
 }
 

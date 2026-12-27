@@ -52,7 +52,7 @@ function TenantsPageContent() {
 
   return (
     <PageShell
-      variant="page"
+      variant="full"
       title={
         <>
           {t("tenants.title") || "Tenants"}

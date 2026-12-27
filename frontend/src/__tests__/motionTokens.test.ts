@@ -6,10 +6,9 @@
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { fireEvent, render, renderHook } from "@testing-library/react";
+import { fireEvent, render } from "@testing-library/react";
 
 import { MOTION_DURATIONS, MOTION_EASINGS, MOTION_STAGGER } from "@/lib/motion";
-import { useReducedMotionDurations } from "@/src/hooks/useReducedMotionDurations";
 import { FRONTEND_ROOT, GLOBALS_CSS } from "./support/globalsCssTokens";
 import { createElement, type ReactNode } from "react";
 import Template from "@/app/template";
@@ -178,25 +177,6 @@ describe("v3 general motion rows", () => {
 // The hook's own decision is what is under test: given motion's answer to "does the
 // operator want less motion", every duration goes to 0. motion's reading of the media
 // query is motion's to test.
-const mockReduce = jest.fn<boolean | null, []>();
-jest.mock("motion/react", () => ({ useReducedMotion: () => mockReduce() }));
-
-describe("useReducedMotionDurations", () => {
-  it("returns the spec durations when motion is allowed (and on the first, unknown frame)", () => {
-    for (const answer of [false, null]) {
-      mockReduce.mockReturnValue(answer);
-      expect(renderHook(() => useReducedMotionDurations()).result.current).toEqual(MOTION_DURATIONS);
-    }
-  });
-
-  it("returns 0 for every duration under prefers-reduced-motion", () => {
-    mockReduce.mockReturnValue(true);
-    const d = renderHook(() => useReducedMotionDurations()).result.current;
-    expect(Object.keys(d).sort()).toEqual(Object.keys(MOTION_DURATIONS).sort());
-    expect(Object.values(d)).toEqual([0, 0, 0, 0]);
-  });
-});
-
 const mockPathname = jest.fn<string, []>();
 jest.mock("next/navigation", () => ({ usePathname: () => mockPathname() }));
 

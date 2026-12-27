@@ -2,7 +2,7 @@
  * /judgment 的 CSV 导出(Design 第二十八批 W5):「待审」一面的按钮在筛选条右端,带搜索 / 殿 / 灵魂这组筛选;
  * 「已结案」一面没有筛选条,按钮在表上方右端。两边都不带页码,行数超过 1 万按钮置灰。
  */
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import JudgmentListPage from "@/app/judgment/page";
 import { renderWithProviders } from "./support/render";
 
@@ -98,14 +98,15 @@ describe("审判队列导出", () => {
 });
 
 describe("导出按钮的文案与位置(W5)", () => {
-  it("待审:「导出 CSV」,提示与读屏名带行数,在筛选条右端那一组里、排在最后", async () => {
+  it("待审:「导出 CSV」,提示与读屏名带行数,在页头的动作区、排在最前", async () => {
     renderPage();
     const button = await exportButton();
     expect(button).toHaveTextContent("导出 CSV");
     expect(button).toHaveAccessibleName("按当前筛选导出，共 12 条");
     expect(button).toHaveAttribute("title", "按当前筛选导出，共 12 条");
-    expect(button.parentElement).toHaveClass("sm:ml-auto");
-    expect(button.parentElement?.lastElementChild).toBe(button);
+    const head = button.closest("[data-page-shell-actions]");
+    expect(head).not.toBeNull();
+    expect(within(head as HTMLElement).getAllByRole("button")[0]).toBe(button);
     expect(screen.queryByText("超过 1 万条，请缩小筛选")).not.toBeInTheDocument();
   });
 
@@ -119,11 +120,12 @@ describe("导出按钮的文案与位置(W5)", () => {
     expect(button).toHaveAccessibleDescription("超过 1 万条，请缩小筛选");
   });
 
-  it("已结案:按钮在表上方右端", async () => {
+  it("已结案:按钮同样在页头的动作区,只有一个", async () => {
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: /已结案/ }));
     const button = await screen.findByRole("button", { name: "按当前筛选导出，共 148 条" });
     expect(button).toHaveTextContent("导出 CSV");
-    expect(button.parentElement).toHaveClass("justify-end");
+    expect(button.closest("[data-page-shell-actions]")).not.toBeNull();
+    expect(screen.getAllByText("导出 CSV")).toHaveLength(1);
   });
 });

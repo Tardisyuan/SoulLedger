@@ -282,7 +282,7 @@ describe("搜索与导出:同一组筛选", () => {
     await screen.findByTestId("four-pillars");
     fireEvent.change(screen.getByRole("searchbox", { name: "灵魂姓名或 ID" }), { target: { value: "周" } });
     await waitFor(() => expect(mockedJournal).toHaveBeenLastCalledWith(expect.objectContaining({ search: "周" })));
-    fireEvent.click(screen.getByRole("button", { name: "导出" }));
+    fireEvent.click(screen.getByRole("button", { name: "导出 CSV" }));
     await waitFor(() => expect(mockedSave).toHaveBeenCalledWith("csv", `ledger_journal_${currentMonth()}.csv`));
     expect(mockedExport).toHaveBeenCalledWith({ month: currentMonth(), search: "周" });
   });
@@ -292,7 +292,7 @@ describe("搜索与导出:同一组筛选", () => {
     mockedJournal.mockResolvedValue({ data: JOURNAL });
     renderPage();
     await screen.findByTestId("four-pillars");
-    expect(screen.queryByRole("button", { name: "导出" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "导出 CSV" })).toBeNull();
   });
 
   it("says so when the export fails, and saves nothing", async () => {
@@ -300,9 +300,9 @@ describe("搜索与导出:同一组筛选", () => {
     mockedExport.mockRejectedValue(new Error("boom"));
     renderPage();
     await screen.findByTestId("four-pillars");
-    fireEvent.click(screen.getByRole("button", { name: "导出" }));
+    fireEvent.click(screen.getByRole("button", { name: "导出 CSV" }));
     await waitFor(() => expect(mockedExport).toHaveBeenCalled());
-    await waitFor(() => expect(screen.getByRole("button", { name: "导出" })).not.toBeDisabled());
+    await waitFor(() => expect(screen.getByRole("button", { name: "导出 CSV" })).not.toBeDisabled());
     expect(mockedSave).not.toHaveBeenCalled();
   });
 });

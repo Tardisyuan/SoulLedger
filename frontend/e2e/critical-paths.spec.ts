@@ -41,7 +41,7 @@ test.describe("Critical path: login and create a soul", () => {
     // ── Souls list renders server data ──
     await page.goto("/souls");
     await expect(page).toHaveURL(/\/souls/);
-    await expect(page.locator("h1")).toHaveText("灵魂");
+    await expect(page.locator("h1")).toHaveText("灵魂管理");
 
     const rows = page.locator("tbody tr");
     await expect(rows).toHaveCount(SOULS.length);
@@ -180,9 +180,7 @@ test.describe("Critical path: cross-civilization dispatch approval", () => {
     await expect(page.locator("h1")).toHaveText("调度管理");
     await expect(page.getByRole("heading", { name: "待处理提案" })).toBeVisible();
 
-    // Scoped to the pending section: dispatchApi.history() hits the same
-    // unfiltered endpoint, so a PROPOSED record legitimately appears in both
-    // lists and an unscoped locator is ambiguous.
+    // Scoped to the pending section; the history table beside it lists settled records only (2026-12-28).
     // Located by STRUCTURE, not by a decorative class. This was
     // `div.rounded-lg`, and it stopped matching anything when the design
     // system moved these panels to `<PageSection>` and squared the corners —

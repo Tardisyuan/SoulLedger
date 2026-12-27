@@ -14,6 +14,8 @@ import { FilterBar, filterChipClass } from "@/src/components/ui/FilterChip";
 import { Pagination } from "@/src/components/ui/Pagination";
 import { Button } from "@/src/components/ui/Button";
 import { QueryError } from "@/src/components/ui/PageError";
+import { DateRange } from "@/src/components/ui/DateRange";
+import { PageActions } from "@/src/components/ui/PageShell";
 import { ExportCsvButton } from "@/src/components/ExportCsvButton";
 import { RequirePermission } from "@/src/components/rbac/RequirePermission";
 import { StartWorkflowDialog } from "@/src/components/workflow/StartWorkflowDialog";
@@ -92,6 +94,16 @@ export function WorkflowInstancesPanel({ hall }: { hall?: string }) {
 
   return (
     <>
+      <PageActions>
+        <RequirePermission permissions="workflow.export">
+          <ExportCsvButton
+            fetchCsv={() => workflowApi.exportCsv(filterParams)}
+            page={t("workflow.title")}
+            hall={hall}
+            count={data?.count}
+          />
+        </RequirePermission>
+      </PageActions>
       {/* 待我选站(W-2):审批页最上面一组,有才显示。 */}
       <PickNodesGroup />
       {/* 「发起审批」自成一行,不进筛选条:FilterBar 在窄屏把 `trailing` 收进抽屉,主动作不能藏在那里(用户 2026-11-14)。
@@ -161,71 +173,44 @@ export function WorkflowInstancesPanel({ hall }: { hall?: string }) {
         ]}
         fields={(where) => {
           const suffix = where === "wide" ? "" : "-narrow";
-          const fromInput = (
-            <input
-              type="date"
-              data-testid={`workflow-from${suffix}`}
-              aria-label={t("workflow.filter.from")}
-              title={t("workflow.filter.from")}
-              value={from}
-              max={to || undefined}
-              onChange={(e) => changeFilter(() => setFrom(e.target.value))}
-              className={cn(fieldControl({ size: "md" }), where === "wide" ? undefined : "ml-auto min-w-0")}
-            />
-          );
-          const toInput = (
-            <input
-              type="date"
-              data-testid={`workflow-to${suffix}`}
-              aria-label={t("workflow.filter.to")}
-              title={t("workflow.filter.to")}
-              value={to}
-              min={from || undefined}
-              onChange={(e) => changeFilter(() => setTo(e.target.value))}
-              className={cn(fieldControl({ size: "md" }), where === "wide" ? undefined : "ml-auto min-w-0")}
+          const range = (
+            <DateRange
+              testId="workflow"
+              suffix={suffix}
+              from={from}
+              to={to}
+              fromLabel={t("workflow.filter.from")}
+              toLabel={t("workflow.filter.to")}
+              onChange={(start, end) => changeFilter(() => { setFrom(start); setTo(end); })}
             />
           );
           if (where === "wide") {
             const set = Boolean(from || to);
-            const range = set ? `${from.slice(5)} – ${to.slice(5)}`.trim() : t("workflow.filter.all");
+            const shown = set ? `${from.slice(5)} – ${to.slice(5)}`.trim() : t("workflow.filter.all");
             const muted = set ? undefined : "text-[oklch(var(--color-ink-subtle))]";
             return (
               <Popover.Root>
                 <Popover.Trigger data-testid="workflow-dates" data-filter-chip="" data-active={set || undefined} className={filterChipClass(set)}>
                   {set ? <span aria-hidden="true">✓</span> : null}
                   <span className={muted}>{t("workflow.filter.created")} ·</span>
-                  <span className="font-mono tabular-nums">{range}</span>
+                  <span className="font-mono tabular-nums">{shown}</span>
                   <span aria-hidden="true" className={muted}>▾</span>
                 </Popover.Trigger>
                 <Popover.Portal>
                   <Popover.Positioner sideOffset={6} align="start" className="z-drawer">
-                    <Popover.Popup className="grid gap-3 rounded-panel border border-[oklch(var(--color-line))] bg-[oklch(var(--color-surface-1))] p-3 shadow-overlay focus:outline-hidden">
-                      <label className="grid gap-1 text-xs text-[oklch(var(--color-ink-muted))]">
-                        <span aria-hidden="true">{t("workflow.filter.from")}</span>
-                        {fromInput}
-                      </label>
-                      <label className="grid gap-1 text-xs text-[oklch(var(--color-ink-muted))]">
-                        <span aria-hidden="true">{t("workflow.filter.to")}</span>
-                        {toInput}
-                      </label>
+                    <Popover.Popup className="rounded-panel border border-[oklch(var(--color-line))] bg-[oklch(var(--color-surface-1))] p-3 shadow-overlay focus:outline-hidden">
+                      {range}
                     </Popover.Popup>
                   </Popover.Positioner>
                 </Popover.Portal>
               </Popover.Root>
             );
           }
-          const row = "flex min-h-(--control-h-md) items-center gap-3 border-b border-[oklch(var(--color-line))] text-md";
           return (
-            <>
-              <div className={row}>
-                <span aria-hidden="true" className="text-[oklch(var(--color-ink))]">{t("workflow.filter.from")}</span>
-                {fromInput}
-              </div>
-              <div className={row}>
-                <span aria-hidden="true" className="text-[oklch(var(--color-ink))]">{t("workflow.filter.to")}</span>
-                {toInput}
-              </div>
-            </>
+            <div className="flex min-h-(--control-h-md) flex-wrap items-center gap-3 border-b border-[oklch(var(--color-line))] py-2 text-md">
+              <span aria-hidden="true" className="text-[oklch(var(--color-ink))]">{t("workflow.filter.created")}</span>
+              {range}
+            </div>
           );
         }}
         fieldsActive={(from ? 1 : 0) + (to ? 1 : 0)}
@@ -251,15 +236,6 @@ export function WorkflowInstancesPanel({ hall }: { hall?: string }) {
                 {t("workflow.filter.clear")}
               </Button>
             ) : null}
-            <RequirePermission permissions="workflow.export">
-              <ExportCsvButton
-                size="sm"
-                fetchCsv={() => workflowApi.exportCsv(filterParams)}
-                page={t("workflow.title")}
-                hall={hall}
-                count={data?.count}
-              />
-            </RequirePermission>
           </>
         }
       />

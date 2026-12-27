@@ -143,8 +143,7 @@
    *             只有盖印,所以沿用 drop 这个名字而不是再造一个。
    *   standard  v3 没有定义「同一元素 A→B」这一条,而这里有 6 处在用,原样保留。
    *
-   * 减少动态效果:默认仍是全部归 0(下面的 @media prefers-reduced-motion 把一切压到 1ms,
-   * `useReducedMotionDurations` 把 JS 侧五档全给 0)。2026-10-01 通用动效那一轮按 v3 B3
+   * 减少动态效果:默认仍是全部归 0(下面的 @media prefers-reduced-motion 把一切压到 1ms)。2026-10-01 通用动效那一轮按 v3 B3
    * 加了一个例外:整页、弹窗 / 抽屉、Toast、骨架后的内容保留 80ms 淡入、不带位移 ——
    * 见那个块后面紧跟的第二个 @media。 */
   /* `@kind other`:Claude Design 的 design-sync 令牌分类器认不出动效令牌(缓动、时长、动画),
@@ -924,7 +923,7 @@
     --bottom-bar: 0px;
     /* 屏底的安全区(iPhone 的 Home 指示条、安卓手势条)。只有 viewport 写了 `viewport-fit=cover`(app/layout.tsx)才非零。 */
     --safe-b: env(safe-area-inset-bottom, 0px);
-    /* 门内页签条(`DoorTabs`)的高:画出来时它把 45px 写进 `--door-tabs-on`;≤ 768 不画那一条,下面归 0。 */
+    /* 门内页签条(`DoorTabs`)的高:画出来时它把 45px(「司」两行,90px)写进 `--door-tabs-on`;≤ 768 不画那一条,下面归 0。 */
     --door-tabs-h: var(--door-tabs-on, 0px);
     /* 状态标签的高(第三十批第 1 步第 2 条):触屏 28,精确指针 22(下面「精确指针的默认档」里覆盖)。
        28 由 scripts/build-tokens.mjs 从 component.tokens.json 的 `tag-h` 写入(App 的 `touch.tag` 同源)。 */

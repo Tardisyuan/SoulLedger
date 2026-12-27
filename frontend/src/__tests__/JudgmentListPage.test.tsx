@@ -116,7 +116,7 @@ describe("审判队列", () => {
     fireEvent.keyDown(field, { key: "q" });
     expect(mockPush).not.toHaveBeenCalled();
     fireEvent.keyDown(document.body, { key: "q" });
-    expect(mockPush).toHaveBeenCalledWith("/judgment/queue");
+    expect(mockPush).toHaveBeenCalledWith("/desk");
     field.remove();
   });
 

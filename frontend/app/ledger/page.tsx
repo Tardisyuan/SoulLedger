@@ -134,23 +134,23 @@ function LedgerPageContent() {
       variant="full"
       title={t("ledger.journal.title")}
       subtitle={t("ledger.journal.subtitle")}
+      actions={
+        <RequirePermission permissions="ledger.export">
+          <Button type="button" variant="secondary" loading={exporting} onClick={exportCsv}>
+            {t("common.export_csv")}
+          </Button>
+        </RequirePermission>
+      }
       filters={
         <>
-          <span className="flex shrink-0 items-center h-(--control-h-sm) border border-[oklch(var(--color-line-strong))] bg-[oklch(var(--color-surface-1))] font-mono text-sm">
-            <button type="button" aria-label={t("ledger.journal.month_prev")} onClick={() => setMonth(shiftMonth(month, -1))} className={MONTH_STEP}>
-              ◂
-            </button>
-            <input
-              type="month"
-              aria-label={t("ledger.journal.month")}
-              value={month}
-              onChange={(e) => e.target.value && setMonth(e.target.value)}
-              className="bg-transparent px-1 h-full font-mono text-sm text-[oklch(var(--color-ink))]"
-            />
-            <button type="button" aria-label={t("ledger.journal.month_next")} onClick={() => setMonth(shiftMonth(month, 1))} className={MONTH_STEP}>
-              ▸
-            </button>
-          </span>
+          <input
+            type="search"
+            placeholder={t("ledger.journal.search")}
+            aria-label={t("ledger.journal.search")}
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            className={cn(fieldControl({ size: "md" }), "flex-1 min-w-40")}
+          />
           <FilterChipSelect
             label={t("ledger.journal.category")}
             value={category}
@@ -171,19 +171,21 @@ function LedgerPageContent() {
             clearLabel={t("filter.clear_one", { name: t("souls.filter_civilization") })}
             onChange={setCivilization}
           />
-          <input
-            type="search"
-            placeholder={t("ledger.journal.search")}
-            aria-label={t("ledger.journal.search")}
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            className={cn(fieldControl({ size: "md" }), "flex-1 min-w-40")}
-          />
-          <RequirePermission permissions="ledger.export">
-            <Button type="button" variant="secondary" loading={exporting} onClick={exportCsv}>
-              {t("ledger.journal.export")}
-            </Button>
-          </RequirePermission>
+          <span className="flex shrink-0 items-center h-(--control-h-sm) border border-[oklch(var(--color-line-strong))] bg-[oklch(var(--color-surface-1))] font-mono text-sm">
+            <button type="button" aria-label={t("ledger.journal.month_prev")} onClick={() => setMonth(shiftMonth(month, -1))} className={MONTH_STEP}>
+              ◂
+            </button>
+            <input
+              type="month"
+              aria-label={t("ledger.journal.month")}
+              value={month}
+              onChange={(e) => e.target.value && setMonth(e.target.value)}
+              className="bg-transparent px-1 h-full font-mono text-sm text-[oklch(var(--color-ink))]"
+            />
+            <button type="button" aria-label={t("ledger.journal.month_next")} onClick={() => setMonth(shiftMonth(month, 1))} className={MONTH_STEP}>
+              ▸
+            </button>
+          </span>
         </>
       }
     >

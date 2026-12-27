@@ -31,7 +31,7 @@ test("a visitor's choice of language sticks", async ({ page }) => {
 });
 
 const PAGES: [Role, string][] = [
-  ["judge", "/desk"], ["judge", "/judgment"], ["judge", "/judgment/queue"], ["judge", "/souls"], ["judge", "/disposition"], ["judge", "/sentence-plans"], ["judge", "/rebirths"], ["judge", "/realms"], ["judge", "/social"], ["judge", "/dashboard"],
+  ["judge", "/desk"], ["judge", "/judgment"], ["judge", "/souls"], ["judge", "/disposition"], ["judge", "/sentence-plans"], ["judge", "/rebirths"], ["judge", "/realms"], ["judge", "/social"], ["judge", "/dashboard"],
   ["judge_eu", "/judgment"], ["judge_eu", "/disposition"], ["judge_eu", "/realms"],
   ["judge_eg", "/judgment"], ["judge_eg", "/disposition"], ["judge_eg", "/realms"],
   ["judge_gr", "/judgment"], ["judge_gr", "/disposition"], ["judge_gr", "/realms"],

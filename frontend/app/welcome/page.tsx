@@ -77,7 +77,7 @@ function StatsPanel({ load, asOf, onRetry }: { load: Load<LedgerStatsOverview>; 
   // 空的时候数字照样写 0,不隐藏格子(和 DomainNumber 一致)。
   const cells = [
     { key: "total", glyph: "", label: t("dashboard.total_souls"), value: data?.total_souls ?? 0, href: "/souls", go: t("welcome.stats_roster") },
-    { key: "JUDGING", glyph: "◇", label: t("dashboard.under_judgment"), value: count("JUDGING"), href: "/judgment/queue", go: t("welcome.stats_go_judging") },
+    { key: "JUDGING", glyph: "◇", label: t("dashboard.under_judgment"), value: count("JUDGING"), href: "/desk", go: t("welcome.stats_go_judging") },
     { key: "ALIVE", glyph: "○", label: t("dashboard.alive"), value: count("ALIVE"), href: "/souls?state=ALIVE", go: t("welcome.stats_filter") },
     { key: "DISPOSED", glyph: "▣", label: t("dashboard.disposed"), value: count("DISPOSED"), href: "/souls?state=DISPOSED", go: t("welcome.stats_filter") },
   ];
@@ -160,7 +160,7 @@ function NextPanel({
   const primary = admin
     ? { href: "/dashboard", label: t("welcome.next_dashboard") }
     : {
-        href: "/judgment/queue",
+        href: "/desk",
         label:
           judging === null
             ? t("dashboard.todo.judgment_queue")

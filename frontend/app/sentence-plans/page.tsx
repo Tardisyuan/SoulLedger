@@ -69,7 +69,7 @@ function SentencePlansContent() {
 
   return (
     <PageShell
-      variant="page"
+      variant="full"
       title={
         <>
           {listTitle}

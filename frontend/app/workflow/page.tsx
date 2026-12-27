@@ -158,7 +158,7 @@ function WorkflowPageContent() {
        itself. */
     <PageShell
       /* The editor tab is a three-pane canvas (200 · canvas · 360, v4 第十四批) and takes the full width; the other two tabs keep the page column. */
-      variant={tab === "editor" ? "full" : "page"}
+      variant="full"
       title={
         <>
           {t("workflow.title")}

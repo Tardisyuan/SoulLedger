@@ -15,7 +15,7 @@ import { renderWithProviders } from "./support/render";
 import { mockShowToast } from "./support/mocks";
 
 jest.mock("@soulledger/core/api", () => ({
-  dispatchApi: { proposed: jest.fn(), history: jest.fn(), exportCsv: jest.fn() },
+  dispatchApi: { list: jest.fn(), exportCsv: jest.fn() },
   dispositionApi: { list: jest.fn(), execute: jest.fn(), exportCsv: jest.fn() },
   crossTenantJudgmentsApi: { list: jest.fn(), exportCsv: jest.fn() },
   PAGE_SIZE: 20,
@@ -42,8 +42,7 @@ function renderWith(node: ReactNode) {
 beforeEach(() => {
   jest.clearAllMocks();
   mockPermissions = [];
-  (dispatchApi.proposed as jest.Mock).mockResolvedValue(page);
-  (dispatchApi.history as jest.Mock).mockResolvedValue(page);
+  (dispatchApi.list as jest.Mock).mockResolvedValue(page);
   (dispatchApi.exportCsv as jest.Mock).mockResolvedValue(csv);
   (crossTenantJudgmentsApi.list as jest.Mock).mockResolvedValue(page);
   (crossTenantJudgmentsApi.exportCsv as jest.Mock).mockResolvedValue(csv);
@@ -59,30 +58,30 @@ beforeEach(() => {
 });
 
 describe("/dispatch", () => {
-  it("exports each of its two tables with that table's section, and saves the file", async () => {
+  it("exports each of its two tables with that table's half of the list, and saves the file", async () => {
     mockPermissions = ["dispatch.read", "dispatch.export"];
     renderWith(<DispatchPage />);
-    const buttons = await screen.findAllByRole("button", { name: "common.export" });
+    const buttons = await screen.findAllByRole("button", { name: "common.export_csv" });
     expect(buttons).toHaveLength(2);
     fireEvent.click(buttons[0]);
-    await waitFor(() => expect(dispatchApi.exportCsv).toHaveBeenCalledWith({ section: "proposed" }));
+    await waitFor(() => expect(dispatchApi.exportCsv).toHaveBeenCalledWith({ settled: "false", ordering: "proposed_at" }));
     await waitFor(() => expect(saveBlob).toHaveBeenCalledWith(csv.data, expect.stringMatching(/^dispatch\.title-\d{8}-\d{4}\.csv$/)));
     fireEvent.click(buttons[1]);
-    await waitFor(() => expect(dispatchApi.exportCsv).toHaveBeenLastCalledWith({ section: "history" }));
+    await waitFor(() => expect(dispatchApi.exportCsv).toHaveBeenLastCalledWith({ settled: "true" }));
   });
 
   it("says so, and saves nothing, when the export fails", async () => {
     mockPermissions = ["dispatch.read", "dispatch.export"];
     (dispatchApi.exportCsv as jest.Mock).mockRejectedValue(new Error("boom"));
     renderWith(<DispatchPage />);
-    fireEvent.click((await screen.findAllByRole("button", { name: "common.export" }))[0]);
+    fireEvent.click((await screen.findAllByRole("button", { name: "common.export_csv" }))[0]);
     await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith("common.export_failed", "error"));
     expect(saveBlob).not.toHaveBeenCalled();
   });
 
   it("has no export without dispatch.read (the page itself is refused)", () => {
     renderWith(<DispatchPage />);
-    expect(screen.queryByRole("button", { name: "common.export" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "common.export_csv" })).toBeNull();
   });
 });
 
@@ -90,22 +89,22 @@ describe("export codes are their own (2026-10-29)", () => {
   it("dispatch.read alone: the tables, no export", async () => {
     mockPermissions = ["dispatch.read"];
     renderWith(<DispatchPage />);
-    await waitFor(() => expect(dispatchApi.proposed).toHaveBeenCalled());
-    expect(screen.queryByRole("button", { name: "common.export" })).toBeNull();
+    await waitFor(() => expect(dispatchApi.list).toHaveBeenCalled());
+    expect(screen.queryByRole("button", { name: "common.export_csv" })).toBeNull();
   });
 
   it("cross_judgment.read alone: the list, no export", async () => {
     mockPermissions = ["cross_judgment.read"];
     renderWith(<CrossJudgmentsPage />);
     await waitFor(() => expect(crossTenantJudgmentsApi.list).toHaveBeenCalled());
-    expect(screen.queryByRole("button", { name: "common.export" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "common.export_csv" })).toBeNull();
   });
 
   it("disposition.read alone: the sections, no export", async () => {
     mockPermissions = ["disposition.read"];
     renderWith(<DispositionPage />);
     await waitFor(() => expect(dispositionApi.list).toHaveBeenCalled());
-    expect(screen.queryByRole("button", { name: "common.export" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "common.export_csv" })).toBeNull();
   });
 });
 
@@ -113,7 +112,7 @@ describe("/cross-judgments", () => {
   it("offers the export to a reader and sends the list's filters (none by default)", async () => {
     mockPermissions = ["cross_judgment.read", "cross_judgment.export"];
     renderWith(<CrossJudgmentsPage />);
-    fireEvent.click(await screen.findByRole("button", { name: "common.export" }));
+    fireEvent.click(await screen.findByRole("button", { name: "common.export_csv" }));
     await waitFor(() => expect(crossTenantJudgmentsApi.exportCsv).toHaveBeenCalledWith({}));
     expect(saveBlob).toHaveBeenCalledWith(csv.data, expect.stringMatching(/^crossJudgments\.title-plaque\.office\.trials-\d{8}-\d{4}\.csv$/));
   });
@@ -128,7 +127,7 @@ describe("/cross-judgments", () => {
     await waitFor(() =>
       expect(crossTenantJudgmentsApi.list).toHaveBeenLastCalledWith({ page: "1", side: "participating", status: "ACTIVE" })
     );
-    fireEvent.click(screen.getByRole("button", { name: "common.export" }));
+    fireEvent.click(screen.getByRole("button", { name: "common.export_csv" }));
     await waitFor(() => expect(crossTenantJudgmentsApi.exportCsv).toHaveBeenCalledWith({ side: "participating", status: "ACTIVE" }));
   });
 
@@ -138,7 +137,7 @@ describe("/cross-judgments", () => {
     // The page's gate: the 403 state, and the list (a 403 on the server) is not asked for.
     expect(await screen.findByTestId("permission-denied")).toBeInTheDocument();
     expect(crossTenantJudgmentsApi.list).not.toHaveBeenCalled();
-    expect(screen.queryByRole("button", { name: "common.export" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "common.export_csv" })).toBeNull();
   });
 });
 
@@ -146,7 +145,7 @@ describe("/disposition", () => {
   it("exports each section under the filters its own table uses", async () => {
     mockPermissions = ["disposition.read", "disposition.export"];
     renderWith(<DispositionPage />);
-    const buttons = await screen.findAllByRole("button", { name: "common.export" });
+    const buttons = await screen.findAllByRole("button", { name: "common.export_csv" });
     expect(buttons).toHaveLength(3);
     for (const b of buttons) fireEvent.click(b);
     await waitFor(() => expect(dispositionApi.exportCsv).toHaveBeenCalledTimes(3));
@@ -162,7 +161,7 @@ describe("/disposition", () => {
     renderWith(<DispositionPage />);
     // 页级门(rbac-web L-1):没有 disposition.read 整页就是 403,三段一个请求都不发。
     expect(await screen.findByTestId("permission-denied")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "common.export" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "common.export_csv" })).toBeNull();
     expect(dispositionApi.list).not.toHaveBeenCalled();
   });
 });

@@ -1002,7 +1002,7 @@ export default function SoulDetailPage() {
               onLoadMore={() => setExtraPages((n) => n + 1)}
               birthDisplay={birthDisplay}
               deathDisplay={deathDisplay}
-              onOpenJudgmentQueue={(judgmentId) => router.push(`/judgment/queue?at=${judgmentId}`)}
+              onOpenJudgmentQueue={(judgmentId) => router.push(`/desk?case=${judgmentId}`)}
             />
           </div>
 

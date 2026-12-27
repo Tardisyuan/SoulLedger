@@ -138,7 +138,7 @@ describe("门内换页 on a phone: 「页名 ▾」 and its sheet", () => {
   it("the page-tab strip is not drawn at ≤ 768 and gives no height there", () => {
     const doors = read("src/components/layout/doors.module.css");
     const narrow = doors.slice(doors.indexOf("@media (max-width: 768px)"));
-    expect(narrow).toMatch(/\.tabs\s*\{\s*display:\s*none;/);
+    expect(narrow).toMatch(/\.tabRows\s*\{\s*display:\s*none;/);
     expect(narrow).toMatch(/\.picker\s*\{\s*display:\s*flex;/);
     // DoorTabs publishes its height under another name; globals.css derives --door-tabs-h and zeroes it on a phone.
     const globals = read("app/globals.css");

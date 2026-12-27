@@ -42,7 +42,7 @@ export default function FollowsPage() {
 
   return (
     <PageShell
-      variant="prose"
+      variant="full"
       title={
         <>
           {t("social.follows")}

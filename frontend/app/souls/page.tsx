@@ -290,7 +290,7 @@ function SoulsList() {
        with the rows — so the wider column is what stops a page of dead souls
        from being narrower per-column than a page of living ones. */
     <PageShell
-      variant="page"
+      variant="full"
       title={t("souls.title")}
       actions={
         <>

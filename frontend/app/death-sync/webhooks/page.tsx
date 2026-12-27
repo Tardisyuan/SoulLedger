@@ -27,7 +27,7 @@ function DeathSyncWebhooksRouteContent() {
   usePlaque({ hall: useHall(t("plaque.office.records")) });
   return (
     <PageShell
-      variant="page"
+      variant="full"
       title={
         <>
           {t("death_sync.title")}

@@ -12,6 +12,7 @@ import { Castle, Cloud, Flame, CircleDot } from "lucide-react";
 import { PageShell } from "@/src/components/ui/PageShell";
 import { EmptyState } from "@/src/components/ui/EmptyState";
 import { Badge } from "@/src/components/ui/Badge";
+import { useDoorPages } from "@/src/components/layout/DoorRail";
 import { MenuGloss } from "@/src/components/layout/MenuGloss";
 import { DomainEnum, MissingValue } from "@/src/components/ui/DomainValue";
 import { QueryError } from "@/src/components/ui/PageError";
@@ -161,13 +162,17 @@ function RealmsPageContent() {
     meta: rootHeld ? t("plaque.held", { n: rootHeld }) : undefined,
   });
 
+  // 判官在「律」里只读这一页,门内标签叫「冥界图」;标题与面包屑跟着它(`useDoorPages` 的 `label` 同一条规则)。
+  const { door } = useDoorPages();
+  const borrowed = door !== null && door !== "office";
+
   return (
     <PageShell
       variant="full"
       title={
         <>
-          {t("realms.title")}
-          <MenuGloss path="/realms" />
+          {borrowed ? t("overview.map.title") : t("realms.title")}
+          {borrowed ? null : <MenuGloss path="/realms" />}
         </>
       }
       subtitle={t("realms.subtitle")}

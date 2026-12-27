@@ -48,7 +48,7 @@ test.describe("Content-Security-Policy", () => {
     await setupAuthenticatedPage(page);
     const violations = await recordViolations(page);
     await page.goto("/souls");
-    await expect(page.locator("h1")).toHaveText("灵魂");
+    await expect(page.locator("h1")).toHaveText("灵魂管理");
     await expect(page.locator("tbody tr").first()).toBeVisible();
     expect(await violations()).toEqual([]);
   });

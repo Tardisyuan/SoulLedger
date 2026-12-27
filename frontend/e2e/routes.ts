@@ -35,6 +35,7 @@ const NOWHERE: Record<string, string> = {
   "/accept-invite": "要邀请信里的一次性 uid / token;没有夹具",
   "/goodbye": "要退出前留在 sessionStorage 的便条(名字与文明),没有就回首页;sign-out-farewell.spec 走真的登出过来",
   "/verdict-print": "只给无头渲染器打开的打印页,要一次性键;按纸面排版,不按视口",
+  "/judgment/queue": "只做跳转(分诊并进了 /desk,case-desk.spec 走这一跳)",
   "/admin/stats": "只做跳转(到 /dashboard),量到的是 /dashboard,那一条已在表里",
   "/admin/assistant/usage": "fixture missing: GET /assist-admin/usage/(Usage 是十六个字段的嵌套结构,ApiMock 还没有)",
 };

@@ -84,6 +84,11 @@ export type DoorPage = {
   labelKey?: string;
   /** 借住在 `alt` 门里时的标签键(同一份数据的另一面,如律里只读的「冥界图」)。 */
   altLabelKey?: string;
+  /**
+   * 这一页已经是那一页里的一个标签:看得见那一页的人,门内导航不再单列它(2026-12-28,「在线会话」在审计日志里)。
+   * 只持这一页的码、进不去那一页的人,门里仍有它。
+   */
+  tabOf?: string;
   /** 只有地府有这一页(同 Web 菜单的 `hideOutsideDiyu`):别的文明的殿不摆。 */
   diyu?: true;
 };
@@ -100,8 +105,6 @@ export const PAGES: readonly DoorPage[] = [
   { path: "/dashboard", door: "desk", section: "desk" },
   // 审 · 来源(案卷台的 chip 也去这几页)。转生申请是第七个来源(用户决定)。
   { path: "/judgment", door: "desk", section: "sources" },
-  // 这一页叫「分诊」:标题、面包屑、门内标签同一个名字;「审判队列」是 /judgment(第三十七批第 1 条,改正第三十六批)。
-  { path: "/judgment/queue", door: "desk", section: "sources", gate: { permission: "judgment.read" }, labelKey: "caseDesk.triage" },
   { path: "/judgment/appeals", door: "desk", section: "sources" },
   { path: "/cross-judgments", door: "desk", section: "sources" },
   { path: "/city-god-cases", door: "desk", section: "sources" },
@@ -141,7 +144,7 @@ export const PAGES: readonly DoorPage[] = [
   { path: "/permissions", door: "office", section: "permissions" },
   { path: "/menus", door: "office", section: "permissions" },
   { path: "/audit", door: "office", section: "audit" },
-  { path: "/audit/sessions", door: "office", section: "audit" },
+  { path: "/audit/sessions", door: "office", section: "audit", tabOf: "/audit" },
   { path: "/recycle-bin", door: "office", section: "audit" },
   // 司 · 系统
   { path: "/death-sync", door: "office", section: "system" },
@@ -182,6 +185,7 @@ export type Viewer = {
 /** 这个人能看见表里这一页吗:菜单项看菜单,不是菜单项的看它自己的读码。 */
 export function canSee(page: DoorPage, v: Viewer): boolean {
   if (page.diyu && v.civilization && v.civilization !== "CHINESE") return false;
+  if (page.tabOf && v.menuPaths.has(page.tabOf)) return false;
   if (page.gate === "admin") return v.isAdmin;
   if (page.gate) return v.hasPermission(page.gate.permission);
   return v.menuPaths.has(page.path);

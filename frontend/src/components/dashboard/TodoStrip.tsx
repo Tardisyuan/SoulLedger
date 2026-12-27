@@ -219,7 +219,7 @@ export function TodoStrip() {
         <TodoCell
           label={t("dashboard.todo.judgment_queue")}
           query={queueQ}
-          href="/judgment/queue"
+          href="/desk"
           linkText={t("dashboard.todo.enter")}
           clearText={t("dashboard.todo.none")}
         />

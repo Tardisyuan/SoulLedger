@@ -50,7 +50,7 @@ function CityGodsContent() {
 
   return (
     <PageShell
-      variant="page"
+      variant="full"
       title={
         <>
           {t("cityGods.title")}

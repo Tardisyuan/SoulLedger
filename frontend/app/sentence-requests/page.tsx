@@ -50,7 +50,7 @@ function SentenceRequestsContent() {
   const inboxTitle = t(civKey(t, "sentence_plan.inbox_title", hallCiv));
 
   return (
-    <PageShell variant="page" title={inboxTitle} subtitle={t("sentence_plan.inbox_subtitle")}>
+    <PageShell variant="full" title={inboxTitle} subtitle={t("sentence_plan.inbox_subtitle")}>
       {soul && (
         <p className="mb-3 text-sm">
           <Link href="/sentence-requests" className="underline underline-offset-2">

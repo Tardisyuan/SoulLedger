@@ -45,8 +45,8 @@ export function ExportCsvButton({
       setBusy(false);
     }
   };
-  // 列表页给了行数(`count`)就按第二十八批 W5 的写法:「导出 CSV」,悬停提示与读屏名是「按当前筛选导出,共 n 条」,
-  // 超过上限置灰、旁边写原因。没给行数的调用(分段列表、没有计数的页)保持原样「导出」。
+  // 字全站一种:「导出 CSV」(2026-12-28)。给了行数(`count`,第二十八批 W5)的,悬停提示与读屏名是
+  // 「按当前筛选导出,共 n 条」,超过上限置灰、旁边写原因。
   const counted = count !== undefined;
   const tooMany = counted && count > EXPORT_DISABLE_ABOVE;
   const scope = counted ? t("common.export_scope", { n: String(count) }) : undefined;
@@ -64,7 +64,7 @@ export function ExportCsvButton({
         aria-label={scope}
         aria-describedby={tooMany ? noteId : undefined}
       >
-        {counted ? t("common.export_csv") : t("common.export")}
+        {t("common.export_csv")}
       </Button>
       {tooMany ? (
         <span id={noteId} className="text-sm text-[oklch(var(--color-ink-muted))]">

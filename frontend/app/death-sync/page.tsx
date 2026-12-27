@@ -11,11 +11,11 @@ import { usePlaque } from "@/src/components/plaque/Plaque";
 import { useHall } from "@/src/components/plaque/useHall";
 import { deathSyncApi, PAGE_SIZE, type DeathRegistration } from "@soulledger/core/api";
 import { DataTable } from "@/components/ui/data-table";
-import { PageSection } from "@/components/ui/page-section";
 import { MenuGloss } from "@/src/components/layout/MenuGloss";
 import { DomainEnum, IdentifierChip, MissingValue } from "@/src/components/ui/DomainValue";
 import { Button } from "@/src/components/ui/Button";
 import { ConfirmDialog } from "@/src/components/ui/Modal";
+import { DateRange } from "@/src/components/ui/DateRange";
 import { PageShell } from "@/src/components/ui/PageShell";
 import { type BadgeTone } from "@/src/components/ui/Badge";
 import { StatusBadge } from "@/src/components/ui/StatusBadge";
@@ -176,7 +176,7 @@ function DeathSyncRoute() {
 
   return (
     <PageShell
-      variant="page"
+      variant="full"
       title={
         <>
           {t("death_sync.title")}
@@ -185,10 +185,25 @@ function DeathSyncRoute() {
       }
       subtitle={t("death_sync.subtitle")}
       tabs={<DeathSyncTabs />}
-    >
-      {/* 规范 v3 面板:surface-1 底 + 结构线,20 px 面板标题;v2 的分节纹撤掉。 */}
-      <PageSection title={t("death_sync.registrations")}>
-        <div className="mb-3 flex flex-wrap items-center gap-3">
+      actions={
+        <ExportCsvButton
+          fetchCsv={() => deathSyncApi.exportCsv(filterParams)}
+          page={t("death_sync.title")}
+          hall={hall}
+          count={data?.count}
+        />
+      }
+      filters={
+        <>
+          <input
+            type="text"
+            data-testid="death-sync-search"
+            placeholder={t("death_sync.filter.search")}
+            aria-label={t("death_sync.filter.search")}
+            value={search}
+            onChange={(e) => changeFilter(() => setSearch(e.target.value))}
+            className={cn(fieldControl({ size: "md" }), "flex-1 min-w-[200px]")}
+          />
           <FilterChipSelect
             label={t("death_sync.status_label")}
             value={status}
@@ -199,56 +214,28 @@ function DeathSyncRoute() {
             clearLabel={t("filter.clear_one", { name: t("death_sync.status_label") })}
             onChange={setStatus}
           />
-          <input
-            type="text"
-            data-testid="death-sync-search"
-            placeholder={t("death_sync.filter.search")}
-            aria-label={t("death_sync.filter.search")}
-            value={search}
-            onChange={(e) => changeFilter(() => setSearch(e.target.value))}
-            className={cn(fieldControl({ size: "md" }), "flex-1 min-w-[200px]")}
-          />
-          <input
-            type="date"
-            data-testid="death-sync-from"
-            aria-label={t("death_sync.filter.from")}
-            title={t("death_sync.filter.from")}
-            value={from}
-            max={to || undefined}
-            onChange={(e) => changeFilter(() => setFrom(e.target.value))}
-            className={fieldControl({ size: "md" })}
-          />
-          <input
-            type="date"
-            data-testid="death-sync-to"
-            aria-label={t("death_sync.filter.to")}
-            title={t("death_sync.filter.to")}
-            value={to}
-            min={from || undefined}
-            onChange={(e) => changeFilter(() => setTo(e.target.value))}
-            className={fieldControl({ size: "md" })}
+          <DateRange
+            testId="death-sync"
+            from={from}
+            to={to}
+            fromLabel={t("death_sync.filter.from")}
+            toLabel={t("death_sync.filter.to")}
+            onChange={(start, end) => changeFilter(() => { setFrom(start); setTo(end); })}
           />
           {summary.data && summary.data.anomaly_count > 0 && (
             <button
               type="button"
               data-testid="death-sync-anomalies"
               onClick={() => setStatus(summary.data.anomaly_status)}
-              className="text-sm text-[oklch(var(--color-danger))] underline"
+              className="shrink-0 text-sm text-[oklch(var(--color-danger))] underline"
             >
               <span aria-hidden="true">! </span>
               {t("death_sync.anomaly_count", { count: String(summary.data.anomaly_count) })}
             </button>
           )}
-          <div className="ml-auto">
-            <ExportCsvButton
-              size="sm"
-              fetchCsv={() => deathSyncApi.exportCsv(filterParams)}
-              page={t("death_sync.title")}
-              hall={hall}
-              count={data?.count}
-            />
-          </div>
-        </div>
+        </>
+      }
+    >
         {/* 账页表格(规范 v1 §2)。没有详情路由,所以不是整行链接。
             失败与空仍分开:DataTable 的失败行是「! 加载失败」+ 重试。 */}
         <DataTable<DeathRegistration>
@@ -348,7 +335,6 @@ function DeathSyncRoute() {
           onConfirm={() => retrying && retry.mutate(retrying.id)}
           onCancel={() => setRetrying(null)}
         />
-      </PageSection>
     </PageShell>
   );
 }

@@ -213,12 +213,12 @@ for (const [role, name] of [["judge", "屈原"], ["judge_eu", "Francesca da Rimi
   });
 }
 
-for (const route of ["queue", "open"]) {
+for (const route of ["desk", "open"]) {
   test(`1280x800: the tour card does not cover the verdict keys (${route})`, async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await enter(page, "judge_eg");
     const open = rows(recording("judge_eg"), "/judgment/").find((j) => j.verdict == null && j.claimed_by != null)?.id;
-    await page.goto(route === "queue" ? "/judgment/queue" : `/judgment/${open}`);
+    await page.goto(route === "desk" ? "/desk" : `/judgment/${open}`);
     await page.waitForLoadState("networkidle");
     const key = page.getByText("重审", { exact: true }).filter({ visible: true }).first();
     await key.scrollIntoViewIfNeeded();

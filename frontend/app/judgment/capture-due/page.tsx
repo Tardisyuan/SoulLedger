@@ -45,7 +45,7 @@ function CaptureDueContent() {
 
   return (
     <PageShell
-      variant="page"
+      variant="full"
       title={
         <>
           {t("captureDue.title")}

@@ -129,11 +129,4 @@ describe("M9: load-more in progress draws two skeleton rows; the button neither 
     expect(src).toMatch(/onClick=\{loadingMore \? undefined : onLoadMore\}/);
     expect(src).not.toMatch(/loading=\{loadingMore\}/);
   });
-
-  it("my claimed cases", () => {
-    const src = read("src/components/judgment/QueueMinePanel.tsx");
-    expect(src).toMatch(/query\.isFetchingNextPage \? <LoadMoreSkeleton \/> : null/);
-    expect(src).toMatch(/if \(!query\.isFetchingNextPage\) void query\.fetchNextPage\(\);/);
-    expect(src).not.toMatch(/disabled=\{query\.isFetchingNextPage\}|disabled:text-/);
-  });
 });

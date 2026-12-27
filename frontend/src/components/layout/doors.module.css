@@ -203,7 +203,7 @@
     color: oklch(var(--color-ink));
   }
 }
-.tab[aria-current="page"] {
+.tab[aria-current] {
   color: oklch(var(--color-ink));
   font-weight: 600;
   box-shadow: inset 0 -2px 0 oklch(var(--color-ink));
@@ -320,7 +320,7 @@ button.sheetLink {
     border-radius: 0;
   }
   /* 门内页签条在窄屏不画(`--door-tabs-h` 在 globals.css 里同时归 0);换页走顶栏的「页名 ▾」抽屉。 */
-  .tabs {
+  .tabRows {
     display: none;
   }
   .picker {

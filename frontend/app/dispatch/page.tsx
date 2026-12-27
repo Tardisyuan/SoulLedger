@@ -14,6 +14,7 @@ import { useMenuButtonConfig } from "@/src/hooks/useMenuButtonConfig";
 import { PageSection } from "@/components/ui/page-section";
 import { MenuGloss } from "@/src/components/layout/MenuGloss";
 import { MissingValue } from "@/src/components/ui/DomainValue";
+import { DateRange } from "@/src/components/ui/DateRange";
 import { PageShell } from "@/src/components/ui/PageShell";
 import { DataTable, ROW_LINK, type DataTableColumn } from "@/components/ui/data-table";
 import { ColumnMenu, useColumnVisibility, type ColumnVisibility } from "@/components/ui/data-grid";
@@ -23,7 +24,8 @@ import { fieldControl } from "@/src/components/ui/Field";
 import { FilterChipSelect } from "@/src/components/ui/FilterChip";
 import { useRememberedFilters } from "@/src/lib/rememberedFilters";
 import { cn } from "@/lib/utils";
-import { type BadgeTone } from "@/src/components/ui/Badge";
+import { Badge, type BadgeTone } from "@/src/components/ui/Badge";
+import { usePermissions } from "@/src/hooks/usePermissions";
 import { StatusBadge } from "@/src/components/ui/StatusBadge";
 import { RequirePermission } from "@/src/components/rbac/RequirePermission";
 import { ExportCsvButton } from "@/src/components/ExportCsvButton";
@@ -113,13 +115,15 @@ function DispatchPageContent() {
     setHistoryPage(1);
   };
 
+  // 两张表按「有没有结果」分,不重叠(2026-12-28):待处理 = 本殿收到的、发出的待批提案,加自己的草稿,先到的在前;
+  // 历史 = 其余(已批准、驳回、执行、回归、取消)。服务端筛(`settled`),所以件数、翻页与导出对得上。
   const {
     data: proposedData, isLoading: loadingProposed,
     isPlaceholderData: proposedStale,
     isError: proposedError, error: proposedFailure, refetch: refetchProposed,
   } = useQuery({
     queryKey: [...dispatchKeys.all, "proposed", proposedPage, filterKey],
-    queryFn: () => dispatchApi.proposed({ page: String(proposedPage), ...filterParams }).then(r => r.data),
+    queryFn: () => dispatchApi.list({ page: String(proposedPage), settled: "false", ordering: "proposed_at", ...filterParams }).then(r => r.data),
     enabled: !!user,
     // Pushed: dispatch events invalidate ["dispatch"].
     staleTime: 0,
@@ -133,7 +137,7 @@ function DispatchPageContent() {
     isError: historyError, error: historyFailure, refetch: refetchHistory,
   } = useQuery({
     queryKey: [...dispatchKeys.all, "history", historyPage, filterKey],
-    queryFn: () => dispatchApi.history({ page: String(historyPage), ...filterParams }).then(r => r.data),
+    queryFn: () => dispatchApi.list({ page: String(historyPage), settled: "true", ...filterParams }).then(r => r.data),
     enabled: !!user,
     staleTime: 0,
     placeholderData: (previous) => previous,
@@ -187,25 +191,13 @@ function DispatchPageContent() {
             clearLabel={t("filter.clear_one", { name: t("dispatch.target_tenant") })}
             onChange={(v) => changeFilter(() => setTargetTenant(v))}
           />
-          <input
-            type="date"
-            data-testid="dispatch-from"
-            aria-label={t("dispatch.filter.from")}
-            title={t("dispatch.filter.from")}
-            value={proposedFrom}
-            max={proposedTo || undefined}
-            onChange={(e) => changeFilter(() => setProposedFrom(e.target.value))}
-            className={fieldControl({ size: "md" })}
-          />
-          <input
-            type="date"
-            data-testid="dispatch-to"
-            aria-label={t("dispatch.filter.to")}
-            title={t("dispatch.filter.to")}
-            value={proposedTo}
-            min={proposedFrom || undefined}
-            onChange={(e) => changeFilter(() => setProposedTo(e.target.value))}
-            className={fieldControl({ size: "md" })}
+          <DateRange
+            testId="dispatch"
+            from={proposedFrom}
+            to={proposedTo}
+            fromLabel={t("dispatch.filter.from")}
+            toLabel={t("dispatch.filter.to")}
+            onChange={(from, to) => changeFilter(() => { setProposedFrom(from); setProposedTo(to); })}
           />
           {isFiltered ? (
             <Button
@@ -226,14 +218,9 @@ function DispatchPageContent() {
               {t("dispatch.filter.clear")}
             </Button>
           ) : null}
-        </>
-      }
-      actions={
-        /* `buttonVariants` and not `<Button>`: this navigates, so it has to be
-           an anchor. The skin is shared; the element is not. */
-        <div className="flex items-center gap-3">
-          {/* 两张表(待批、历史)共用一份列偏好;「取消移交」列只在历史一张里有。 */}
+          {/* 两张表(待批、历史)共用一份列偏好;「取消移交」列只在待批一张里有。 */}
           <ColumnMenu
+            className="ml-auto"
             columns={dispatchColumns(t).map((c) => ({ key: c.key, header: String(c.header), pinned: c.pinned }))}
             visibility={columnVis}
             buttonLabel={t("list.columns.button", { shown: String(columnVis.shown), total: String(columnVis.total) })}
@@ -241,10 +228,14 @@ function DispatchPageContent() {
             hintLabel={t("list.columns.hint")}
             resetLabel={t("list.columns.reset")}
           />
-          <Link href="/dispatch/propose" className={buttonVariants({ variant: "primary" })}>
-            {t("dispatch.propose")}
-          </Link>
-        </div>
+        </>
+      }
+      actions={
+        /* `buttonVariants` and not `<Button>`: this navigates, so it has to be
+           an anchor. The skin is shared; the element is not. */
+        <Link href="/dispatch/propose" className={buttonVariants({ variant: "primary" })}>
+          {t("dispatch.propose")}
+        </Link>
       }
     >
       {/* 账页表格(规范 v1 §2):整行点进详情,不再是一叠卡片。加载、失败、空与分页交给
@@ -253,7 +244,7 @@ function DispatchPageContent() {
         title={t("dispatch.pending")}
         isRefreshing={proposedStale}
         className="mb-6"
-        actions={buttonOn("dispatch.export") ? <RequirePermission permissions="dispatch.export"><ExportCsvButton size="sm" fetchCsv={() => dispatchApi.exportCsv({ section: "proposed", ...filterParams })} page={t("dispatch.title")} hall={hall} /></RequirePermission> : undefined}
+        actions={buttonOn("dispatch.export") ? <RequirePermission permissions="dispatch.export"><ExportCsvButton size="sm" fetchCsv={() => dispatchApi.exportCsv({ settled: "false", ordering: "proposed_at", ...filterParams })} page={t("dispatch.title")} hall={hall} /></RequirePermission> : undefined}
       >
         <DispatchTable
           rows={proposed}
@@ -267,13 +258,14 @@ function DispatchPageContent() {
           onPageChange={setProposedPage}
           caption={t("dispatch.pending")}
           columnVis={columnVis}
+          cancelable
         />
       </PageSection>
 
       <PageSection
         title={t("dispatch.history")}
         isRefreshing={historyStale}
-        actions={buttonOn("dispatch.export") ? <RequirePermission permissions="dispatch.export"><ExportCsvButton size="sm" fetchCsv={() => dispatchApi.exportCsv({ section: "history", ...filterParams })} page={t("dispatch.title")} hall={hall} /></RequirePermission> : undefined}
+        actions={buttonOn("dispatch.export") ? <RequirePermission permissions="dispatch.export"><ExportCsvButton size="sm" fetchCsv={() => dispatchApi.exportCsv({ settled: "true", ...filterParams })} page={t("dispatch.title")} hall={hall} /></RequirePermission> : undefined}
       >
         <DispatchTable
           rows={history}
@@ -287,7 +279,6 @@ function DispatchPageContent() {
           onPageChange={setHistoryPage}
           caption={t("dispatch.history")}
           columnVis={columnVis}
-          cancelable
         />
       </PageSection>
     </PageShell>
@@ -323,10 +314,11 @@ function DispatchTable({
   onPageChange: (_page: number) => void;
   caption: string;
   columnVis: ColumnVisibility;
-  /** 「我方发起的」那一段:本殿发起、还没被批准的行末尾有「取消移交」。 */
+  /** 待处理的那一张:本殿发起、还没被批准的行末尾有「取消移交」。 */
   cancelable?: boolean;
 }) {
   const { t, formatDateTime } = useI18n();
+  const { hasPermission, ownsHall } = usePermissions();
   return (
     <DataTable<DispatchRecord>
       linkedRows
@@ -370,7 +362,13 @@ function DispatchTable({
             {d.proposed_at ? formatDateTime(d.proposed_at) : <MissingValue kind="unrecorded" />}
           </td>}
           {columnVis.isVisible("status") && <td className="px-3 py-2 whitespace-nowrap">
-            <StatusBadge namespace="dispatch.states" value={d.status} tone={STATUS_TONES[d.status] ?? "neutral"} />
+            <span className="inline-flex items-center gap-2">
+              <StatusBadge namespace="dispatch.states" value={d.status} tone={STATUS_TONES[d.status] ?? "neutral"} />
+              {/* 待处理里收到的与发出的混在一起:只有目标殿能批,轮到本殿批的那几行标出来。 */}
+              {cancelable && d.status === "PROPOSED" && ownsHall(d.target_tenant_code) && hasPermission("dispatch.approve") ? (
+                <Badge tone="accent" glyph="→">{t("sentence_plan.awaiting_you")}</Badge>
+              ) : null}
+            </span>
           </td>}
           {cancelable && (
             <td className="px-3 py-2 whitespace-nowrap">

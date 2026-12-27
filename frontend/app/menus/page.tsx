@@ -201,7 +201,7 @@ function MenusPageContent() {
     /* `page` (1200px), up from `5xl max width` (1024). Seven columns, one of them a
        wrapping list of role chips. */
     <PageShell
-      variant="page"
+      variant="full"
       title={
         <>
           {t("menus.title")}

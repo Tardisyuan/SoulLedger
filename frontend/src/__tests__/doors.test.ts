@@ -106,16 +106,17 @@ describe("旧页落到哪一门", () => {
 describe("门内看到哪几页:菜单决定", () => {
   it("只列菜单里有的;不是菜单项的按读码", () => {
     const judge = viewer({ role: "JUDGE", perms: ["judgment.read"], menu: ["/soul-inbox", "/judgment", "/judgment/appeals"] });
-    expect(doorTabs("desk", judge).map((p) => p.path)).toEqual(["/desk", "/soul-inbox", "/judgment", "/judgment/queue", "/judgment/appeals"]);
+    expect(doorTabs("desk", judge).map((p) => p.path)).toEqual(["/desk", "/soul-inbox", "/judgment", "/judgment/appeals"]);
     // Absence: 殿信箱 drops out when the menu no longer grants it.
     const noInbox = viewer({ role: "JUDGE", perms: ["judgment.read"], menu: ["/judgment"] });
     expect(doorTabs("desk", noInbox).map((p) => p.path)).not.toContain("/soul-inbox");
   });
 
-  it("/judgment/queue 的门内标签是「分诊」,不与 /judgment 的「审判队列」同名(第三十七批第 1 条)", () => {
-    const page = pageOf("/judgment/queue");
-    expect(page?.labelKey).toBe("caseDesk.triage");
-    expect(page?.labelKey).not.toBe("breadcrumb.menu.judgment");
+  it("在线会话是审计日志里的一个标签:看得见审计日志的人门里不单列,只持 session.manage 的人仍有入口(2026-12-28)", () => {
+    const both = viewer({ role: "ADMIN", menu: ["/audit", "/audit/sessions"] });
+    expect(doorTabs("office", both).map((p) => p.path)).not.toContain("/audit/sessions");
+    const sessionsOnly = viewer({ role: "CUSTOM", menu: ["/audit/sessions"] });
+    expect(doorTabs("office", sessionsOnly).map((p) => p.path)).toEqual(["/audit/sessions"]);
   });
 
   it("界域:管理员在 司 · 殿司;判官在「律」里只读,叫「冥界图」(第三十六批 第一节第 4 条)", () => {

@@ -68,7 +68,7 @@ function HallsOverviewContent() {
 
   return (
     <PageShell
-      variant="page"
+      variant="full"
       title={
         <>
           {t("halls.overview.title")}

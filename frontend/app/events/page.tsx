@@ -196,7 +196,7 @@ function SoulEventsContent() {
             onChange={(e) => setSearchInput(e.target.value)}
             placeholder={t("events.search_soul")}
             aria-label={t("events.search_soul")}
-            className={cn(fieldControl({ size: "md" }), "w-60")}
+            className={cn(fieldControl({ size: "md" }), "flex-1 min-w-[200px]")}
           />
           <EventTypeFilter value={eventType} onChange={(v) => { setEventType(v); setPage(1); }} />
           <FilterChipSelect
@@ -220,7 +220,7 @@ function SoulEventsContent() {
             clearLabel={t("filter.clear_one", { name: t("events.col_time") })}
             onChange={(v) => { setDatePreset(v as DatePreset); setPage(1); }}
           />
-          <label className="ml-auto flex items-center gap-2 text-sm text-[oklch(var(--color-ink-muted))] cursor-pointer select-none">
+          <label className="flex shrink-0 items-center gap-2 text-sm text-[oklch(var(--color-ink-muted))] cursor-pointer select-none">
             <input
               type="checkbox"
               checked={includeSystem}

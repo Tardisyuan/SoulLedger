@@ -261,13 +261,20 @@ test.describe("Authenticated shell", () => {
     }
     const tabs = page.getByTestId(narrow ? "door-page-sheet" : "door-tabs");
     await expect(tabs).toHaveAttribute("data-door", "office");
-    for (const [name, href] of [
-      ["调度管理", "/dispatch"],
-      ["权限管理", "/permissions"],
-      ["回收站", "/recycle-bin"],
-      ["定时任务", "/scheduler"],
+    // 「司」在宽屏是两行(2026-12-28):第一行六节,点一节去它的第一页;第二行只有当前这一节的页。窄屏抽屉照旧全列。
+    for (const [page_, section, href] of [
+      ["调度管理", "殿司", "/dispatch"],
+      ["回收站", "审计", "/recycle-bin"],
+      ["定时任务", "系统", "/scheduler"],
     ]) {
-      await expect(tabs.getByRole("link", { name })).toHaveAttribute("href", href);
+      await expect(tabs.getByRole("link", { name: narrow ? page_ : section, exact: true })).toHaveAttribute("href", href);
+      if (!narrow) await expect(tabs.getByRole("link", { name: page_ })).toHaveCount(0);
+    }
+    await expect(tabs.getByRole("link", { name: "权限管理" })).toHaveAttribute("href", "/permissions");
+    if (!narrow) {
+      // 两行的高写进 `--door-tabs-on`,内容按它让位:量出来的要等于写的。
+      const said = await page.evaluate(() => parseInt(getComputedStyle(document.documentElement).getPropertyValue("--door-tabs-on"), 10));
+      expect(Math.abs((await tabs.boundingBox())!.height - said)).toBeLessThanOrEqual(2);
     }
     await expect(tabs.getByRole("link", { name: "权限管理" })).toHaveAttribute("aria-current", "page");
     // Absence: a page of another door is not a tab here.

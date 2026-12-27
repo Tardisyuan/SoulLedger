@@ -81,9 +81,7 @@ const BASE_URL = process.env.PLAYWRIGHT_BASE_URL || "http://localhost:3333";
  * `<div hidden>`, so an unfiltered locator intermittently matches twice.
  *
  * `scope` takes a Locator as well as the Page, and usually should: the same
- * enum member legitimately renders more than once per screen (a PROPOSED
- * dispatch appears in both the pending and history lists, since
- * dispatchApi.history() hits the same unfiltered endpoint), so a page-wide
+ * enum member legitimately renders more than once per screen (two rows of a list in the same state), so a page-wide
  * getByTitle would be ambiguous. Scope it to the row or card under test.
  */
 export function domainEnum(scope: Page | Locator, rawMember: string) {
@@ -1582,8 +1580,11 @@ export class ApiMock {
     }));
 
     // ── Dispatch ──
-    this.on("GET", "/dispatch/records/", () => ({
-      body: paginated([PROPOSED_DISPATCH, EXECUTED_DISPATCH]),
+    // The dispatch page asks for its two tables with `settled` (DispatchFilter).
+    this.on("GET", "/dispatch/records/", (call) => ({
+      body: paginated(
+        call.query.settled === "true" ? [EXECUTED_DISPATCH] : call.query.settled === "false" ? [PROPOSED_DISPATCH] : [PROPOSED_DISPATCH, EXECUTED_DISPATCH],
+      ),
     }));
     // Detail goes through `DispatchRecordSerializer`, which sends everything
     // the list serializer does *and* `reason`, `dispatched_by` and the

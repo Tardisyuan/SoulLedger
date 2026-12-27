@@ -6,7 +6,6 @@ import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Popover } from "@base-ui/react/popover";
-import { LazyMotion } from "motion/react";
 import { notificationsApi, type Notification } from "@soulledger/core/api";
 import { notificationKeys } from "@soulledger/core/query_keys";
 import { useI18n } from "@/src/contexts/I18nContext";
@@ -60,8 +59,6 @@ import { announceSession } from "@/src/lib/sessionChannel";
  *   胶囊,加工具条下沿一条 2px 状态色线;≤ 768 浮在工具条下沿正中。工具条高度不变,内容不动、不被盖住。
  * - 语言 / 主题 / 设置 / 退出在用户菜单里(brief §4.4)。
  */
-/** domMax arrives after first paint (`motionFeatures.ts`); an `m` element renders unanimated until then. */
-const loadMotionFeatures = () => import("./motionFeatures").then((mod) => mod.default);
 
 /*
  * The overlays that are closed on arrival come by `next/dynamic` (B3, 2026-10-30), out of the bundle every page pays
@@ -152,7 +149,7 @@ export function AppLayout({ children, bare = false }: { children: React.ReactNod
     "flex min-h-11 items-center justify-center text-xs text-[oklch(var(--color-ink-muted))] hover:bg-[oklch(var(--color-surface-2))] hover:text-[oklch(var(--color-ink))] aria-expanded:bg-[oklch(var(--color-surface-2))] aria-expanded:text-[oklch(var(--color-ink))]";
 
   return (
-    <LazyMotion features={loadMotionFeatures}>
+    <>
     {/* 跳到正文(WCAG 2.4.1):第一个可聚焦的东西,只在聚焦时出现,把焦点交给 `<main id="main">`,
         越过导航、工具条与身份带。点击时自己挪焦点:只靠 `#main` 的锚点,有的浏览器只滚动不移焦。 */}
     <a
@@ -191,7 +188,7 @@ export function AppLayout({ children, bare = false }: { children: React.ReactNod
               data-testid="topbar-crumbs"
               className={`flex min-w-0 flex-1 items-center ${doorPages.show ? "max-[768px]:flex-none max-[768px]:[&_ol]:hidden" : ""}`}
             >
-              <Breadcrumb menus={menus} heading={heading} />
+              <Breadcrumb menus={menus} heading={heading} door={doorPages.door} />
             </div>
             <DoorPagePicker />
             <ConnectionBanner />
@@ -367,6 +364,6 @@ export function AppLayout({ children, bare = false }: { children: React.ReactNod
         onConfirm={handleLogout}
       />
     </div>
-    </LazyMotion>
+    </>
   );
 }

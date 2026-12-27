@@ -1038,6 +1038,14 @@ export function derived(rec: Recording, path: string, query: URLSearchParams): A
     const rows = rowsNow(rec, "/dispatch/records/").filter((d) => (d.status === "PROPOSED") === pending && d.status !== "DRAFT");
     return listOf(rows, query, {});
   }
+  // `DispatchFilter.settled`: the dispatch page's two tables (open = drafts and proposals; the rest is history).
+  if (path === "/dispatch/records/" && query.has("settled")) {
+    const settled = query.get("settled") === "true";
+    const rows = rowsNow(rec, path).filter((d) => (d.status !== "PROPOSED" && d.status !== "DRAFT") === settled);
+    const rest = new URLSearchParams(query);
+    rest.delete("settled");
+    return listOf(rows, rest, {});
+  }
   if (path === "/disposition/") {
     const all = rowsNow(rec, path);
     const counts: Record<string, number> = {};

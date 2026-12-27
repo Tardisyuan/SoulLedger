@@ -13,7 +13,6 @@ import { tenantLabel } from "@/src/lib/domainNames";
 import { usePlaque } from "@/src/components/plaque/Plaque";
 import { useHall } from "@/src/components/plaque/useHall";
 import { useMenuButtonConfig } from "@/src/hooks/useMenuButtonConfig";
-import { PageSection } from "@/components/ui/page-section";
 import { DataTable, ROW_LINK, type DataTableColumn } from "@/components/ui/data-table";
 import { ColumnMenu, useColumnVisibility } from "@/components/ui/data-grid";
 import { MenuGloss } from "@/src/components/layout/MenuGloss";
@@ -123,26 +122,15 @@ function CrossJudgmentsList() {
         </>
       }
       subtitle={t("crossJudgments.subtitle")}
-    >
-      <PageSection
-        title={t("crossJudgments.list_title")}
-        actions={
-          <div className="flex items-center gap-3">
-            {buttonOn("crossJudgments.export") && <RequirePermission permissions="cross_judgment.export">
-              <ExportCsvButton size="sm" fetchCsv={() => crossTenantJudgmentsApi.exportCsv(filterParams)} page={t("crossJudgments.title")} hall={hall} />
-            </RequirePermission>}
-            <ColumnMenu
-              columns={allColumns.map((c) => ({ key: c.key, header: String(c.header), pinned: c.pinned }))}
-              visibility={columnVis}
-              buttonLabel={t("list.columns.button", { shown: String(columnVis.shown), total: String(columnVis.total) })}
-              pinnedLabel={t("list.columns.pinned")}
-              hintLabel={t("list.columns.hint")}
-              resetLabel={t("list.columns.reset")}
-            />
-          </div>
-        }
-      >
-        <div className="flex flex-wrap items-center gap-3 pb-3">
+      actions={
+        buttonOn("crossJudgments.export") ? (
+          <RequirePermission permissions="cross_judgment.export">
+            <ExportCsvButton fetchCsv={() => crossTenantJudgmentsApi.exportCsv(filterParams)} page={t("crossJudgments.title")} hall={hall} />
+          </RequirePermission>
+        ) : undefined
+      }
+      filters={
+        <>
           <input
             type="text"
             data-testid="cross-judgment-search"
@@ -178,7 +166,18 @@ function CrossJudgmentsList() {
               {t("filter.clear_all")}
             </Button>
           )}
-        </div>
+          <ColumnMenu
+            className="ml-auto"
+            columns={allColumns.map((c) => ({ key: c.key, header: String(c.header), pinned: c.pinned }))}
+            visibility={columnVis}
+            buttonLabel={t("list.columns.button", { shown: String(columnVis.shown), total: String(columnVis.total) })}
+            pinnedLabel={t("list.columns.pinned")}
+            hintLabel={t("list.columns.hint")}
+            resetLabel={t("list.columns.reset")}
+          />
+        </>
+      }
+    >
         {/* 账页表格(规范 v1 §2):整行点进 /cross-judgments/[id]。失败与空仍分开 ——
             DataTable 的失败行是「! 加载失败」+ 重试,不会落到「暂无」。
             `placeholderData` 让翻页时 `isLoading` 不再为真,所以翻页中的那一段交给
@@ -218,7 +217,6 @@ function CrossJudgmentsList() {
           totalCount={pageData?.count ?? 0}
           onPageChange={setPage}
         />
-      </PageSection>
     </PageShell>
   );
 }

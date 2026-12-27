@@ -195,7 +195,7 @@ function JudgmentQueuePageContent() {
   const judgments = judgmentData?.results ?? [];
   const totalPages = judgmentData ? Math.ceil(judgmentData.count / PAGE_SIZE) : 0;
 
-  useHotkeys({ q: () => router.push("/judgment/queue") });
+  useHotkeys({ q: () => router.push("/desk") });
 
   const pending = tab === "pending";
   // 只有「已结案」一面是按列排的表;「待审」是认领队列(卡片行),没有列可选。
@@ -227,9 +227,20 @@ function JudgmentQueuePageContent() {
       actions={
         <div className="flex items-center gap-4">
           {pending && <QueueShortcuts />}
+          {/* 「待审」那一面的导出带队列自己的筛选,由 `JudgmentClaimQueue` 经 `PageActions` 送上来。 */}
+          {!pending && buttonOn("judgment.export") && (
+            <RequirePermission permissions="judgment.export">
+              <ExportCsvButton
+                fetchCsv={() => judgmentApi.exportCsv(exportParams)}
+                page={t("judgment.title")}
+                hall={hall}
+                count={judgmentData?.count}
+              />
+            </RequirePermission>
+          )}
           {/* The list answers "which judgments exist"; the queue (§4.2) answers
               "what do I decide next". An anchor, not a Button — it navigates. */}
-          <Link href="/judgment/queue" className={`${buttonVariants({ variant: "primary", size: "md" })} gap-2`}>
+          <Link href="/desk" className={`${buttonVariants({ variant: "primary", size: "md" })} gap-2`}>
             {t("judgment.queue.enter")}
             <Kbd>Q</Kbd>
           </Link>
@@ -271,7 +282,7 @@ function JudgmentQueuePageContent() {
         />
       ) : (
       <>
-      {/* 「已结案」的筛选条:搜索 / 裁决 / 文明;导出在右端,带同一组筛选与灵魂、排序(不带页码)。
+      {/* 「已结案」的筛选条:搜索 / 裁决 / 文明;导出在页头,带同一组筛选与灵魂、排序(不带页码)。
           第三十批起走共享的 `FilterBar`:桌面照旧一行;393 窄屏是 搜索 +「筛选 · N」、裁决的快捷 chip 横滑、其余进底部抽屉。 */}
       <FilterBar
         testId="concluded-filters"
@@ -318,17 +329,6 @@ function JudgmentQueuePageContent() {
         }))}
         trailing={
           <>
-            {buttonOn("judgment.export") && (
-              <RequirePermission permissions="judgment.export">
-                <ExportCsvButton
-                  size="sm"
-                  fetchCsv={() => judgmentApi.exportCsv(exportParams)}
-                  page={t("judgment.title")}
-                  hall={hall}
-                  count={judgmentData?.count}
-                />
-              </RequirePermission>
-            )}
             <ColumnMenu
               columns={allColumns.map((c) => ({ key: c.key, header: String(c.header), pinned: c.pinned }))}
               visibility={columnVis}

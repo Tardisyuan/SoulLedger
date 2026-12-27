@@ -221,11 +221,11 @@ function fitsInside(
  *     replacing it, and replacing it also costs the arrow-key node nudging it
  *     implements in the same function.
  *   - A single letter, because that is the scheme this app already has:
- *     `JudgmentQueueConsole.tsx` rules a verdict on 1/2/3/4 and takes U, W, R,
- *     N, S and H. `E` collides with none of them, and the two surfaces are
+ *     the case desk (`CaseDesk.tsx`) rules a verdict on 1/2/3/4 and takes U,
+ *     N, S, C, J and K. `E` collides with none of them, and the two surfaces are
  *     never on screen together anyway.
  *
- * The guards below are `JudgmentQueueConsole.tsx`'s, deliberately the same
+ * The guards below are the case desk's, deliberately the same
  * shape rather than a second convention: modifiers out first, then text entry.
  */
 const EDIT_NODE_KEY = "e";
@@ -1097,7 +1097,7 @@ export default function WorkflowEditor({
    */
   const onCanvasKeyDown = useCallback(
     (event: KeyboardEvent) => {
-      // Modifiers first, exactly as JudgmentQueueConsole does it: Cmd/Ctrl+E
+      // Modifiers first, exactly as the case desk does it: Cmd/Ctrl+E
       // belongs to the browser and Alt+E to the OS menu bar. Shift is NOT
       // listed — `event.key` is then "E", which lowercases to the same key.
       if (event.metaKey || event.ctrlKey || event.altKey) return;

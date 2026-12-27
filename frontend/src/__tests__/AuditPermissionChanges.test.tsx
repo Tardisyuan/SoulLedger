@@ -86,7 +86,7 @@ beforeEach(() => {
 it("without audit.read: refused, and no request", () => {
   mockUser = { id: 2, username: "judge", role: "JUDGE", permissions: [] };
   renderRoute();
-  expect(screen.getByText(tZh("audit.needs_audit_read"))).toBeInTheDocument();
+  expect(screen.getByTestId("permission-denied")).toBeInTheDocument();
   expect(auditApi.timeline).not.toHaveBeenCalled();
   expect(screen.queryByTestId("permissions-pending")).not.toBeInTheDocument();
 });
@@ -97,7 +97,7 @@ it("while permissions are still on their way, a skeleton — not the refusal, an
   mockReady = false;
   const { rerender } = renderRoute();
   expect(screen.getByTestId("permissions-pending")).toBeInTheDocument();
-  expect(screen.queryByText(tZh("audit.needs_audit_read"))).not.toBeInTheDocument();
+  expect(screen.queryByTestId("permission-denied")).not.toBeInTheDocument();
   expect(auditApi.timeline).not.toHaveBeenCalled();
 
   // The codes arrive without audit.read: now it is a refusal.
@@ -107,7 +107,7 @@ it("while permissions are still on their way, a skeleton — not the refusal, an
       <PermissionChangesPage />
     </QueryClientProvider>
   );
-  expect(screen.getByText(tZh("audit.needs_audit_read"))).toBeInTheDocument();
+  expect(screen.getByTestId("permission-denied")).toBeInTheDocument();
   expect(screen.queryByTestId("permissions-pending")).not.toBeInTheDocument();
 });
 

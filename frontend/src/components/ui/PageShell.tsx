@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { createPortal } from "react-dom";
 import { useSkeletonHold } from "@/components/ui/skeleton";
 import { useTopLineRuns } from "@/lib/topLine";
 import { cn } from "@/lib/utils";
@@ -233,7 +234,7 @@ export interface PageShellProps {
   tabs?: React.ReactNode;
   /** 副标题，`text-sm` + `text-ink-subtle`。 */
   subtitle?: React.ReactNode;
-  /** 标题行右侧的动作区（「+ 创建灵魂」一类）。 */
+  /** 标题行右侧的动作区:导出在最前、主按钮在最后(「+ 创建灵魂」一类)。一页多张表时导出跟着各自的表。 */
   actions?: React.ReactNode;
   /**
    * 页头最左、跨 eyebrow / 标题 / 副标题三行的一格(v3 灵魂详情的首字方块)。
@@ -245,7 +246,7 @@ export interface PageShellProps {
    * 放不下时(393)整格换到标题下面占满一行,而不是把标题挤窄。
    */
   aside?: React.ReactNode;
-  /** 筛选栏。唯一 sticky 的一段，`top-(--below-band)`(工具条 52 + 身份带此刻的高度)，高 64（上下各 8 padding + 48 控件）。 */
+  /** 筛选栏。从左到右:搜索、下拉 / 签、日期、开关、清除、列设置。唯一 sticky 的一段，`top-(--below-band)`(工具条 52 + 身份带此刻的高度)，高 64（上下各 8 padding + 48 控件）。 */
   filters?: React.ReactNode;
   /**
    * 分页位。见 `PageShellPagination`。
@@ -497,6 +498,23 @@ export function PageHead({
   );
 }
 
+/**
+ * 正文里的面板往页头动作区送按钮(2026-12-28):导出要用面板自己的筛选(审判队列的「待审」、审批实例),而导出的位置全站在页头。
+ * 不在 PageShell 里时就地画。
+ */
+const ActionsSlotContext = React.createContext<{ slot: HTMLElement | null; use: (_on: boolean) => void } | null>(null);
+
+export function PageActions({ children }: { children: React.ReactNode }) {
+  const shell = React.useContext(ActionsSlotContext);
+  const use = shell?.use;
+  React.useEffect(() => {
+    use?.(true);
+    return () => use?.(false);
+  }, [use]);
+  if (!shell) return <>{children}</>;
+  return shell.slot ? createPortal(children, shell.slot) : null;
+}
+
 export function PageShell({
   title,
   kind = "gate",
@@ -520,6 +538,9 @@ export function PageShell({
   className,
 }: PageShellProps) {
   const width = WIDTH_CLASS[variant];
+  const [slot, setSlot] = React.useState<HTMLElement | null>(null);
+  const [slotUsed, setSlotUsed] = React.useState(false);
+  const actionsSlot = React.useMemo(() => ({ slot, use: setSlotUsed }), [slot]);
   const filtersRef = useOverflowEnd<HTMLDivElement>();
   const tabsRef = useOverflowEnd<HTMLDivElement>();
   const plaque = usePlaqueValue();
@@ -550,7 +571,7 @@ export function PageShell({
         kind={kind}
         meta={meta}
         subtitle={sub}
-        actions={actions}
+        actions={slotUsed ? <><span ref={setSlot} className="contents" />{actions}</> : actions}
         backLink={backLink}
         leading={leading}
         aside={aside}
@@ -622,7 +643,7 @@ export function PageShell({
         aria-busy={showingSkeleton || undefined}
         className={cn(width, BODY_CLASS[density], skeleton && !showingSkeleton && "animate-content-in")}
       >
-        {body}
+        <ActionsSlotContext.Provider value={actionsSlot}>{body}</ActionsSlotContext.Provider>
       </div>
 
       {pagination ? (

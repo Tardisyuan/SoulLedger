@@ -93,7 +93,7 @@ function RebirthsContent({ sixPaths }: { sixPaths: boolean }) {
 
   return (
     <PageShell
-      variant="page"
+      variant="full"
       title={
         <>
           {t("rebirths.title")}
@@ -101,40 +101,42 @@ function RebirthsContent({ sixPaths }: { sixPaths: boolean }) {
         </>
       }
       subtitle={data ? t("rebirths.total", { n: String(count) }) : undefined}
+      filters={
+        <>
+          {sixPaths ? (
+            <FilterChipSelect
+              label={t("rebirths.col_form")}
+              value={form}
+              options={[
+                { value: "", label: t("rebirths.all_forms") },
+                // 六道之外(OTHER)不是第七道,但旧记录里有 —— 筛得出它们(配额条同样有这一格)。
+                ...[...SIX_PATHS, "OTHER"].map((f) => ({ value: f, label: t(`reincarnation.forms.${f}`) })),
+              ]}
+              clearLabel={t("filter.clear_one", { name: t("rebirths.col_form") })}
+              onChange={(v) => change(() => setForm(v))}
+            />
+          ) : null}
+          <input
+            type="number"
+            min={1}
+            inputMode="numeric"
+            data-testid="rebirths-life"
+            aria-label={t("rebirths.col_life")}
+            placeholder={t("rebirths.col_life")}
+            value={life}
+            onChange={(e) => change(() => setLife(e.target.value))}
+            className={cn(fieldControl({ size: "md" }), "w-32")}
+          />
+          {isFiltered && (
+            <Button type="button" variant="ghost" size="sm" onClick={() => change(() => { setForm(""); setLife(""); })}>
+              {t("filter.clear_all")}
+            </Button>
+          )}
+        </>
+      }
     >
       {/* 本月配额(第五十一批 Q-2):表格上方一行,每道一格。希腊没有六道,不显示。 */}
       {sixPaths ? <RebirthQuotaStrip /> : null}
-      <div className="flex flex-wrap items-center gap-3 pb-3">
-        {sixPaths ? (
-          <FilterChipSelect
-            label={t("rebirths.col_form")}
-            value={form}
-            options={[
-              { value: "", label: t("rebirths.all_forms") },
-              // 六道之外(OTHER)不是第七道,但旧记录里有 —— 筛得出它们(配额条同样有这一格)。
-              ...[...SIX_PATHS, "OTHER"].map((f) => ({ value: f, label: t(`reincarnation.forms.${f}`) })),
-            ]}
-            clearLabel={t("filter.clear_one", { name: t("rebirths.col_form") })}
-            onChange={(v) => change(() => setForm(v))}
-          />
-        ) : null}
-        <input
-          type="number"
-          min={1}
-          inputMode="numeric"
-          data-testid="rebirths-life"
-          aria-label={t("rebirths.col_life")}
-          placeholder={t("rebirths.col_life")}
-          value={life}
-          onChange={(e) => change(() => setLife(e.target.value))}
-          className={cn(fieldControl({ size: "md" }), "w-32")}
-        />
-        {isFiltered && (
-          <Button type="button" variant="ghost" size="sm" onClick={() => change(() => { setForm(""); setLife(""); })}>
-            {t("filter.clear_all")}
-          </Button>
-        )}
-      </div>
       <DataTable<Reincarnation>
         linkedRows
         caption={t("rebirths.title")}

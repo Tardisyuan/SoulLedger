@@ -87,7 +87,7 @@ describe("菜单按钮配置页", () => {
   it("已有行只改 is_active", async () => {
     renderPage();
     const group = await soulsGroup();
-    const exportToggle = toggleFor(group, "common.export");
+    const exportToggle = toggleFor(group, "common.export_csv");
     expect(exportToggle).not.toBeChecked();
     fireEvent.click(exportToggle);
     await waitFor(() => expect(menuButtonsApi.update).toHaveBeenCalledWith(5, { is_active: true }));
@@ -104,7 +104,7 @@ describe("菜单按钮配置页", () => {
   it("改不成说出来", async () => {
     menuButtonsApi.update.mockRejectedValue({ response: { status: 500 } });
     renderPage();
-    fireEvent.click(toggleFor(await soulsGroup(), "common.export"));
+    fireEvent.click(toggleFor(await soulsGroup(), "common.export_csv"));
     await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith(tZh("menu_buttons.update_error"), "error"));
   });
 });
