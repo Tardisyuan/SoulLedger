@@ -5,6 +5,7 @@
  *   的人出现 —— 这是后端强制的同一个码名;
  * - 删除于 / 删除人 各占一列,数据来自 API 已有字段。
  */
+import { formatListDate } from "@soulledger/core/domain/dates";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import RecycleBinPage from "@/app/recycle-bin/page";
 import { recycleBinApi, type RecycleBinEntry } from "@soulledger/core/api";
@@ -144,7 +145,7 @@ describe("RecycleBinPage columns", () => {
 
     await screen.findByText("旧菜单");
     const [, first] = screen.getAllByRole("row");
-    expect(within(first).getByText("fmt:2026-09-01T10:00:00Z")).toBeInTheDocument();
+    expect(within(first).getByText(formatListDate("2026-09-01T10:00:00Z", "en")!)).toBeInTheDocument();
     expect(first).not.toHaveTextContent(new Date("2026-09-01T10:00:00Z").toLocaleString());
   });
 

@@ -76,6 +76,7 @@ jest.mock("@/src/contexts/ToastContext", () => ({
 jest.mock("@/src/contexts/I18nContext", () => ({
   useI18n: () => ({
     t: (key: string, params?: Record<string, string>) => mockT(key, params),
+    formatDate: (v: string) => `dt(${v})`,
     formatDateTime: (v: string) => `dt(${v})`,
     locale: "en",
     hydrated: true,

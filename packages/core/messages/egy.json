@@ -2413,7 +2413,6 @@
         "others": "Maa Wa · Hab Ky"
       },
       "search": "Hehy Ren / ID",
-      "court_all": "Wesekhet · Neb",
       "select": "Setep",
       "select_row": "Setep «{{name}}»",
       "selected": "Setep-N {{n}}",
@@ -2456,10 +2455,9 @@
       },
       "held_short": "Shesep Er Khet Hru Pen",
       "held": "Em Smen Er {{date}}: Ba Em Nut Mut Nen Maat; Nen Shesep Er Hru Pen.",
-      "civilization_all": "Taui · Neb",
       "sort": "Hesb",
-      "sort_oldest": "Hesb · Tera Tepy",
-      "sort_newest": "Hesb · Smen Pehwy",
+      "sort_oldest": "Tera Tepy",
+      "sort_newest": "Smen Pehwy",
       "reassign_search": "Hehy Sab",
       "reassign_count": "Hab Ky Er {{n}}",
       "in_hand": "Shesep",
@@ -2587,7 +2585,6 @@
     "stale": {
       "label": "Nen Shem",
       "hint": "Nen Shem Hru 30",
-      "filter_all": "Nen Shem · Neb",
       "filter_only": "Nen Shem Wa"
     },
     "error": {

@@ -45,9 +45,9 @@ const button = cva(
           "hover:bg-[color-mix(in_oklab,var(--main-fill)_88%,black)]",
           "active:bg-[color-mix(in_oklab,var(--main-fill)_76%,black)]",
         ],
-        /** The default (A1 幽灵). No fill, ink3 border; s2 on hover, line pressed. */
+        /** The default (A1 幽灵). No fill (the page head sets `--button-fill`: its watermark showed through), ink3 border; s2 on hover, line pressed. */
         secondary: [
-          "bg-transparent text-[oklch(var(--color-ink))] border-[oklch(var(--color-line-strong))]",
+          "bg-[var(--button-fill,transparent)] text-[oklch(var(--color-ink))] border-[oklch(var(--color-line-strong))]",
           "hover:bg-[oklch(var(--color-surface-2))]",
           "active:bg-[oklch(var(--color-line))]",
         ],
@@ -81,7 +81,7 @@ const button = cva(
         ],
         /** Hard to take back but not destructive: the secondary shape in the warning colour. */
         warning: [
-          "bg-transparent text-[oklch(var(--color-warning))] border-[oklch(var(--color-warning))]",
+          "bg-[var(--button-fill,transparent)] text-[oklch(var(--color-warning))] border-[oklch(var(--color-warning))]",
           "hover:bg-[oklch(var(--color-surface-2))]",
           "active:bg-[oklch(var(--color-line))]",
         ],

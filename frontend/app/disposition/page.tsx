@@ -29,6 +29,7 @@ import { useMenuButtonConfig } from "@/src/hooks/useMenuButtonConfig";
 import { ExportCsvButton } from "@/src/components/ExportCsvButton";
 import { MenuGloss } from "@/src/components/layout/MenuGloss";
 import { formatHistoricalDate } from "@/lib/utils";
+import { formatIsoDay, localDateString } from "@soulledger/core/domain/dates";
 import { termState, type TermState } from "@/src/lib/dispositionTerm";
 import { VerdictBadge as DomainVerdictBadge } from "@/src/components/ui/StatusBadge";
 import { PermissionDenied } from "@/src/components/rbac/PermissionDenied";
@@ -344,7 +345,7 @@ function DispositionPageContent() {
       {/* ── 丙 · 期满(已转世的不在此列):行尾「安排轮回」(规则 15 例外) ── */}
       <Section {...sectionProps("expired")}>
         {expired.map((d) => {
-          const end = formatHistoricalDate(d.term_end ?? null, locale) ?? (d.expired_at ? formatDate(d.expired_at) : null);
+          const end = formatHistoricalDate(d.term_end ?? null, locale) ?? (d.expired_at ? formatIsoDay(localDateString(new Date(d.expired_at)), locale) : null);
           return (
             <Row key={d.id} archived={d.is_archived} testId="disposition-expired-row" cols="md:grid-cols-[1.3fr_1.3fr_1fr_8rem]">
               {soulLink(d)}

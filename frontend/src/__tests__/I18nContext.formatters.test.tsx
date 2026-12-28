@@ -46,7 +46,7 @@ describe('I18nContext — formatters', () => {
       const { result } = renderI18n();
       const formatted = result.current.formatDate(FIXED_DATE);
       expect(formatted).toBe(
-        new Intl.DateTimeFormat('zh-Hans').format(FIXED_DATE)
+        new Intl.DateTimeFormat('zh-Hans', { dateStyle: 'medium' }).format(FIXED_DATE)
       );
     });
 
@@ -54,7 +54,7 @@ describe('I18nContext — formatters', () => {
       const { result } = renderI18n();
       act(() => result.current.setLocale('en'));
       const formatted = result.current.formatDate(FIXED_DATE);
-      expect(formatted).toBe(new Intl.DateTimeFormat('en').format(FIXED_DATE));
+      expect(formatted).toBe(new Intl.DateTimeFormat('en', { dateStyle: 'medium' }).format(FIXED_DATE));
     });
 
     it('falls back to en formatting for the egy pseudo-locale', () => {
@@ -62,7 +62,7 @@ describe('I18nContext — formatters', () => {
       act(() => result.current.setLocale('egy'));
       const formatted = result.current.formatDate(FIXED_DATE);
       // "egy" is not a valid BCP-47 tag, so Intl calls must use "en" under the hood.
-      expect(formatted).toBe(new Intl.DateTimeFormat('en').format(FIXED_DATE));
+      expect(formatted).toBe(new Intl.DateTimeFormat('en', { dateStyle: 'medium' }).format(FIXED_DATE));
     });
 
     it('accepts string and number inputs, not just Date objects', () => {

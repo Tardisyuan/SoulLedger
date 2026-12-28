@@ -41,7 +41,7 @@ import { useCountUpOnce } from "./useCountUpOnce";
  *
  * 大数字是 88(`text-display-xl`,v4 加的一档,只给这里与年报),墨色(第四十五批第七节:这么大的文明色会把一屏染成文明色);进页时它从 0 滚上来、「本月已结」环从 0 扫到实际值
  * (`.v4-roll` / `.v4-ring-sweep`,globals.css,减少动态效果时直接是终态)。第六十六批:只在本会话第一次进概览时滚;之后再进直接是终值,
- * 两个数里变了的那格挂「行变更」提示(`useCountUpOnce`)。「其中 n 件已过期限」的 n 是金属色。
+ * 两个数里变了的那格挂「行变更」提示(`useCountUpOnce`)。「其中 n 件已过期限」的 n 是 danger 色。
  */
 
 const CARD =
@@ -93,7 +93,7 @@ function RollingCount({ n, roll }: { n: number; roll: boolean }) {
 }
 
 /**
- * `overview.count_unit`「件 · 其中 {n} 件已过期限」:n 用金属色(定稿 `.metal`,600)。按占位符把句子切开,词序归语言包。
+ * `overview.count_unit`「件 · 其中 {n} 件已过期限」:n 用 danger 色(用户 2026-12-28:过期处处是红;原为金属色),600。按占位符把句子切开,词序归语言包。
  * 第三十批:没有超期时写「件 · 无超期」(`overview.count_unit_none`),不标色、不写一个 0。
  */
 function OverdueLine({ t, n }: { t: (k: string, p?: Record<string, string>) => string; n: number }) {
@@ -108,7 +108,7 @@ function OverdueLine({ t, n }: { t: (k: string, p?: Record<string, string>) => s
   return (
     <div data-overview-overdue="" className="mt-1 text-md font-normal text-[oklch(var(--color-ink))]">
       {before}
-      <span data-overdue-count="" className="font-semibold text-[oklch(var(--color-metal))]">{n}</span>
+      <span data-overdue-count="" className="font-semibold text-[oklch(var(--color-danger))]">{n}</span>
       {after}
     </div>
   );
@@ -138,6 +138,7 @@ function HeroCard({ stats, loading, failed }: { stats?: JudgmentHallStats; loadi
   const name = user?.display_name || user?.username || "";
   // 右上角是本殿文明的主视觉(v4 S04,250 宽,压出卡右沿一点);中性皮(管理员、没有文明的殿)不画。
   const skin = civSkinOf(user?.tenant?.code ?? null);
+  const mapCiv = useMapCiv();
 
   // 认领下一件:取队列游标的第一件,不是自己手上的就认领,然后进审判台。队列空了说一句 `empty.body`。
   const { mutate: claimNext, isPending: claiming } = useMutation({
@@ -166,7 +167,7 @@ function HeroCard({ stats, loading, failed }: { stats?: JudgmentHallStats; loadi
     loading ? <Skeleton as="span" className="inline-block h-6 w-10" /> : n == null ? <MissingValue kind={failed ? "unrecorded" : "inapplicable"} /> : render(n);
 
   return (
-    <section data-overview-hero="" className={`${CARD} flex flex-col overflow-hidden p-6 lg:row-span-3 lg:min-h-105`}>
+    <section data-overview-hero="" className={`${CARD} flex flex-col overflow-hidden p-6 ${mapCiv ? "lg:row-span-3 lg:min-h-105" : ""}`}>
       <span aria-hidden="true" className="v4-corner" />
       {skin !== "neutral" && <CivEmblem civ={skin as SealCiv} size={250} className="absolute -right-1.5 top-7.5 max-md:hidden" />}
       <div className="relative max-w-xs">
@@ -203,7 +204,7 @@ function HeroCard({ stats, loading, failed }: { stats?: JudgmentHallStats; loadi
           </Link>
         </div>
       </div>
-      <MapThumb />
+      {mapCiv && <MapThumb civ={mapCiv} />}
       <div className="relative mt-auto flex flex-wrap gap-8 pt-6">
         <Figure
           label={t("overview.stat.concluded")}
@@ -447,14 +448,18 @@ function TodoCard() {
   );
 }
 
-/** 本殿文明的冥界图缩略;认不出文明(管理员、新殿没填文明)或进不了 /realms(没有 `realms.read`)就不画。整张是去 /realms 的链接。 */
-function MapThumb() {
-  const { t } = useI18n();
+/** 主卡画哪个文明的冥界图;认不出文明(管理员、新殿没填文明)或进不了 /realms(没有 `realms.read`)是 null:不画图,主卡只占一格。 */
+function useMapCiv() {
   const { user } = useTenant();
   const { hasPermission } = usePermissions();
   const code = user?.tenant?.code ?? null;
   const civ = user?.tenant?.civilization || (code ? getCivilizationFromTenantCode(code) : null);
-  if (!civ || !mapSkinOf(civ) || !hasPermission("realms.read")) return null;
+  return civ && mapSkinOf(civ) && hasPermission("realms.read") ? civ : null;
+}
+
+/** 本殿文明的冥界图缩略。整张是去 /realms 的链接。 */
+function MapThumb({ civ }: { civ: string }) {
+  const { t } = useI18n();
   return (
     <Link
       href="/realms"

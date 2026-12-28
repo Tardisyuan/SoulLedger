@@ -22,7 +22,8 @@ import { StartWorkflowDialog } from "@/src/components/workflow/StartWorkflowDial
 import { workflowTitle } from "@/src/components/workflow/workflowTitle";
 import { ListSkeleton } from "@/components/ui/skeleton";
 import { DomainEnum, MissingValue } from "@/src/components/ui/DomainValue";
-import { Badge } from "@/src/components/ui/Badge";
+import { Badge, type BadgeTone } from "@/src/components/ui/Badge";
+import { DOSSIER_TAG, StatusBadge } from "@/src/components/ui/StatusBadge";
 import { EmptyState } from "@/src/components/ui/EmptyState";
 import { PickNodesGroup } from "@/src/components/workflow/segments/PickNodesGroup";
 
@@ -31,6 +32,7 @@ import { PickNodesGroup } from "@/src/components/workflow/segments/PickNodesGrou
 // are declared and never written, and the list filter now refuses them.
 // CANCELLED (2026-10-29, review C): ended by a cancelled joint judgment — neither completed nor rejected.
 const STATUSES = ["PENDING", "IN_PROGRESS", "REJECTED", "COMPLETED", "CANCELLED"] as const;
+const STATUS_TONE: Record<string, BadgeTone> = { IN_PROGRESS: "warning", REJECTED: "error", COMPLETED: "success" };
 const CASE_TYPES = [
   "ROUTINE", "APPEAL", "CROSS_REALM", "SPECIAL", "CANONIZATION", "PURGATORY_REVIEW", "HERESY_TRIAL",
   "HEART_WEIGHING", "DIVINE_TRIAL", "REBIRTH_APPLICATION",
@@ -312,33 +314,10 @@ export function WorkflowInstanceList({
                 </div>
               </div>
               <div className="flex items-center gap-2">
-                {/* Tints unchanged, geometry moved onto Badge — which is
-                    also what keeps the row's `py-0.5` legal, since that
-                    class is granted to Badge.tsx alone. <DomainEnum>
-                    still renders the inner span carrying title={raw},
-                    which `WorkflowPage.test.tsx` selects on
-                    (`getByTitle("IN_PROGRESS")`). */}
-                <Badge
-                  className={
-                    wf.status === "COMPLETED"
-                      ? "bg-[oklch(var(--color-status-success)/0.1)] text-[oklch(var(--color-status-success))]"
-                      : wf.status === "IN_PROGRESS"
-                      ? "bg-[oklch(var(--color-accent))]/20 text-[oklch(var(--color-ink))]"
-                      : "bg-[oklch(var(--color-surface-3))] text-[oklch(var(--color-ink-muted))]"
-                  }
-                >
-                  <DomainEnum namespace="workflow.status" value={wf.status} />
-                </Badge>
-                {wf.is_overdue && (
-                  <Badge className="bg-[oklch(var(--color-status-warning)/0.1)] text-[oklch(var(--color-status-warning))]">
-                    {t("workflow.overdue_badge")}
-                  </Badge>
-                )}
-                {wf.is_appeal && (
-                  <Badge className="bg-[oklch(var(--color-verdict-retry)/0.1)] text-[oklch(var(--color-verdict-retry))]">
-                    {t("workflow.appeal_badge")}
-                  </Badge>
-                )}
+                {/* `StatusBadge` keeps the inner span with title={raw}, which `WorkflowPage.test.tsx` selects on. */}
+                <StatusBadge namespace="workflow.status" value={wf.status} tone={STATUS_TONE[wf.status] ?? "neutral"} />
+                {wf.is_overdue && <Badge {...DOSSIER_TAG.overdue}>{t("workflow.overdue_badge")}</Badge>}
+                {wf.is_appeal && <Badge {...DOSSIER_TAG.retry}>{t("workflow.appeal_badge")}</Badge>}
               </div>
             </div>
           </Link>

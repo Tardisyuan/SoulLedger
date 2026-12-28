@@ -9,7 +9,7 @@ import { Button } from "@/src/components/ui/Button";
 import { Switch } from "@/src/components/ui/Switch";
 import { DomainEnum, MissingValue } from "@/src/components/ui/DomainValue";
 import { durationParts, jobCron, runStatusBadgeClass, runStatusGlyph } from "./schedulerView";
-import { pad2 } from "@soulledger/core/domain/dates";
+import { pad2, formatListDate } from "@soulledger/core/domain/dates";
 
 export const JOB_DESCRIPTION_NAMESPACE = "scheduler.jobs";
 
@@ -39,8 +39,10 @@ export function useJobName() {
   );
 }
 
-/** Grid track list shared by the column header and every row, md and up. */
-export const JOB_ROW_GRID = "md:grid md:grid-cols-[minmax(0,2.2fr)_minmax(0,1.6fr)_minmax(0,1.4fr)_minmax(0,1.2fr)_auto] md:items-center md:gap-4";
+/** The one grid of a group, md and up. The header and every row are subgrids of it: the `auto` action column is as wide
+ *  as the widest row's buttons, so a header that sized its own tracks (an empty last cell) stood off its columns. */
+export const JOB_GRID = "md:grid md:grid-cols-[minmax(0,2.2fr)_minmax(0,1.6fr)_minmax(0,1.4fr)_minmax(0,1.2fr)_auto] md:gap-x-4";
+export const JOB_ROW_GRID = "md:col-span-full md:grid md:grid-cols-subgrid md:items-center";
 
 interface Props {
   job: ScheduledJob;
@@ -59,7 +61,7 @@ interface Props {
  * copy of the markup.
  */
 export function SchedulerJobRow({ job, canManage, onToggle, onRun, onEdit, onShowRuns, togglePending }: Props) {
-  const { t, formatDateTime } = useI18n();
+  const { t, formatDateTime, locale } = useI18n();
   const cron = jobCron(job);
   const preset = cron ? presetFromCron(cron) : null;
   const readable =
@@ -126,7 +128,7 @@ export function SchedulerJobRow({ job, canManage, onToggle, onRun, onEdit, onSho
           <>
             <RunStatusBadge status={last.status} />
             <p className="font-mono text-xs text-[oklch(var(--color-ink-muted))]">
-              {formatDateTime(last.started_at ?? last.queued_at)}
+              {formatListDate(last.started_at ?? last.queued_at, locale)}
               {lastDuration && ` · ${t(lastDuration.key, { value: lastDuration.value })}`}
             </p>
           </>
@@ -139,7 +141,7 @@ export function SchedulerJobRow({ job, canManage, onToggle, onRun, onEdit, onSho
         <p className={label}>{t("scheduler.fields.next_run")}</p>
         <p className="font-mono text-xs text-[oklch(var(--color-ink))]">
           {job.next_run_at ? (
-            formatDateTime(job.next_run_at)
+            formatListDate(job.next_run_at, locale)
           ) : (
             <MissingValue kind={job.enabled ? "unrecorded" : "inapplicable"} reason={job.enabled ? undefined : t("scheduler.flags.not_scheduled")} />
           )}

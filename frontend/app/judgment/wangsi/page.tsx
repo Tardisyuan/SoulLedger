@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { officerAppApi, type TodoItem } from "@soulledger/core/api/officer-app";
 import { todoKeys } from "@soulledger/core/query_keys";
+import { formatListDate } from "@soulledger/core/domain/dates";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { usePlaque } from "@/src/components/plaque/Plaque";
 import { useHall } from "@/src/components/plaque/useHall";
@@ -25,7 +26,7 @@ const PAGE = 10;
 const SUBTLE = "text-[oklch(var(--color-ink-subtle))]";
 
 function WangsiContent() {
-  const { t, formatDateTime } = useI18n();
+  const { t, locale } = useI18n();
   usePlaque({ hall: useHall(t("plaque.office.trials")) });
   const [page, setPage] = useState(1);
   const list = useQuery({
@@ -73,7 +74,7 @@ function WangsiContent() {
                 <span className={SUBTLE}>{t("judgment.wangsi.unset")}</span>
               )}
             </td>
-            <td className={`px-3 py-2 font-mono text-xs whitespace-nowrap ${SUBTLE}`}>{formatDateTime(r.created_at)}</td>
+            <td className={`px-3 py-2 font-mono text-xs whitespace-nowrap ${SUBTLE}`}>{formatListDate(r.created_at, locale)}</td>
           </>
         )}
         page={page}

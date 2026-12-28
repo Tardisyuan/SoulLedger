@@ -437,7 +437,7 @@ export function PageHead({
           <h1 className="font-title text-head text-[oklch(var(--color-ink))] flex-1 min-w-0 basis-60 [overflow-wrap:anywhere]">{title}</h1>
         )}
         {actions ? (
-          <div data-page-shell-actions="" className="max-w-full shrink-0 ml-auto flex flex-wrap items-center gap-2">
+          <div data-page-shell-actions="" className="[--button-fill:oklch(var(--color-canvas))] max-w-full shrink-0 ml-auto flex flex-wrap items-center gap-2">
             {actions}
           </div>
         ) : null}

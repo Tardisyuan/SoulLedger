@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { PAGE_SIZE } from "@soulledger/core/api/client";
 import { cityGodCasesApi, cityGodKeys, cityGodsApi, type CityGodCase } from "@soulledger/core/api";
-import { formatIsoDay, isHeldUntilFatedDate } from "@soulledger/core/domain/dates";
+import { formatIsoDay, isHeldUntilFatedDate, formatListDate } from "@soulledger/core/domain/dates";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { useTenant } from "@/src/contexts/TenantContext";
 import { usePermissions } from "@/src/hooks/usePermissions";
@@ -36,7 +36,7 @@ type Tab = "open" | "SENT_ON";
 const SUBTLE = "text-[oklch(var(--color-ink-subtle))]";
 
 function CityGodCasesContent() {
-  const { t, locale, formatDateTime } = useI18n();
+  const { t, locale } = useI18n();
   usePlaque({ hall: useHall(t("plaque.office.trials")) });
   const { user } = useTenant();
   const { hasPermission } = usePermissions();
@@ -165,7 +165,7 @@ function CityGodCasesContent() {
               <td className={cn("px-3 py-2 whitespace-nowrap", c.city_god_status === "RETURNED" && "font-semibold")}>
                 <StatusBadge namespace="cityGodCases.status" value={c.city_god_status} tone={c.city_god_status ? CITY_GOD_STATUS_TONES[c.city_god_status] : undefined} />
               </td>
-              <td className={cn("px-3 py-2 font-mono text-xs whitespace-nowrap", SUBTLE)}>{formatDateTime(c.created_at)}</td>
+              <td className={cn("px-3 py-2 font-mono text-xs whitespace-nowrap", SUBTLE)}>{formatListDate(c.created_at, locale)}</td>
             </>
           );
         }}

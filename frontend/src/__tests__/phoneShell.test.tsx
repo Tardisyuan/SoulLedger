@@ -222,7 +222,7 @@ describe("tokens, safe area and the coarse-pointer rule", () => {
     expect(narrow).not.toContain("height: 64px");
   });
 
-  it("matches batch 38's size table: cells ≥ 64 wide; icon 24 + gap 3, Chinese glyph 18/22 + gap 2; word 11/16 since batch 54 H3 (500 for en / egy); line 3 under the mark in ink (batch 47)", () => {
+  it("matches batch 38's size table: cells ≥ 64 wide; icon 24 + gap 3, Chinese glyph 18/22 + gap 2; word 11/16 since batch 54 H3 (500 for en / egy); line above the mark in ink (用户 2026-12-28)", () => {
     const doors = read("src/components/layout/doors.module.css");
     const narrow = doors.slice(doors.indexOf("@media (max-width: 768px)"), doors.indexOf("@media (min-width: 769px)"));
     expect(narrow).toContain("min-width: 64px;");
@@ -230,7 +230,7 @@ describe("tokens, safe area and the coarse-pointer rule", () => {
     expect(narrow).toMatch(/\.door:has\(\.doorIcon\)\s*\{\s*--door-gap:\s*3px;\s*--door-mark-h:\s*24px;/);
     // The Chinese glyph's 22 px leading on a phone is the register token, overridden on the cell (no hand-written px).
     expect(narrow).toMatch(/\.door\s*\{\s*--door-mark-h:\s*22px;\s*--door-glyph-leading:\s*22px;/);
-    expect(narrow).toContain("top: calc(50% - (var(--door-mark-h) + var(--door-gap) + var(--door-label-leading)) / 2 + var(--door-mark-h) + 3px);");
+    expect(narrow).toContain("top: calc(50% - (var(--door-mark-h) + var(--door-gap) + var(--door-label-leading)) / 2 - 4px);");
     // Batch 47 (5–9): the current-door line is ink, not civT.
     expect(narrow).toContain("background: oklch(var(--color-ink));");
     expect(doors).not.toContain("main-ink");

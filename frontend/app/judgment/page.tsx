@@ -216,7 +216,7 @@ function JudgmentQueuePageContent() {
   return (
     <PageShell
       variant="full"
-      /* v3 页头:眉题「审判」+ 标题「审判队列」(与侧栏、匾同一个名字),右侧快捷键条与主按钮。 */
+      /* v3 页头:眉题「审判」+ 标题「审判队列」(与侧栏、匾同一个名字),右侧主按钮;快捷键条在页脚(用户 2026-12-28)。 */
       eyebrow={t("judgment.title")}
       title={
         <>
@@ -226,7 +226,6 @@ function JudgmentQueuePageContent() {
       }
       actions={
         <div className="flex items-center gap-4">
-          {pending && <QueueShortcuts />}
           {/* 「待审」那一面的导出带队列自己的筛选,由 `JudgmentClaimQueue` 经 `PageActions` 送上来。 */}
           {!pending && buttonOn("judgment.export") && (
             <RequirePermission permissions="judgment.export">
@@ -270,6 +269,7 @@ function JudgmentQueuePageContent() {
       {soul && <SoulFilterChip soulId={soul} onClear={clearSoul} />}
       {pending && reassignRequested && <ReassignRequestedChip onClear={() => setReassignRequested("")} />}
       {pending ? (
+        <>
         <JudgmentClaimQueue
           key={`${q}|${soul}|${reassignRequested}`}
           initialSearch={q}
@@ -280,6 +280,8 @@ function JudgmentQueuePageContent() {
             setPage(1);
           }}
         />
+        <QueueShortcuts />
+        </>
       ) : (
       <>
       {/* 「已结案」的筛选条:搜索 / 裁决 / 文明;导出在页头,带同一组筛选与灵魂、排序(不带页码)。
@@ -421,7 +423,7 @@ function QueueShortcuts() {
     ["R", t("judgment.claim.key_restore")],
   ];
   return (
-    <p data-testid="queue-shortcuts" className="flex gap-3 text-2xs text-[oklch(var(--color-ink-muted))] max-lg:hidden">
+    <p data-testid="queue-shortcuts" className="mt-6 flex gap-3 text-2xs text-[oklch(var(--color-ink-muted))] max-lg:hidden">
       {keys.map(([key, label]) => (
         <span key={key} className="flex items-center gap-1 whitespace-nowrap">
           <Kbd>{key}</Kbd>

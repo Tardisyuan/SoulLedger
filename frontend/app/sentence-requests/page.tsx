@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useSentencePlans } from "@soulledger/core/hooks/useSentencePlans";
 import { PAGE_SIZE } from "@soulledger/core/api/client";
+import { formatListDate } from "@soulledger/core/domain/dates";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { usePlaque } from "@/src/components/plaque/Plaque";
 import { useHall, useHallCivilization } from "@/src/components/plaque/useHall";
@@ -36,7 +37,7 @@ import { SentenceRequestActions } from "@/src/components/sentence-plan/SentenceR
 const MUTED = "text-xs text-[oklch(var(--color-ink-subtle))]";
 
 function SentenceRequestsContent() {
-  const { t, formatDateTime } = useI18n();
+  const { t, locale } = useI18n();
   usePlaque({ hall: useHall(t("plaque.office.trials")) });
   const { user } = useTenant();
   const [page, setPage] = useState(1);
@@ -89,7 +90,7 @@ function SentenceRequestsContent() {
                       {" · "}
                       {t("sentence_plan.home")} <TenantName code={plan.tenant_code} />
                       {" · "}
-                      <span className="font-mono">{formatDateTime(request.create_time)}</span>
+                      <span className="font-mono">{formatListDate(request.create_time, locale)}</span>
                     </span>
                   </p>
                   <RequestChanges request={request} plan={plan} />

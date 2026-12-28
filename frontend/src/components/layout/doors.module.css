@@ -340,7 +340,7 @@ button.sheetLink {
   .tip {
     display: none;
   }
-  /* 窄屏选中:不铺底,图形墨色,图形盒下 3 处一条 14 × 2 的墨色短线(中文同一位置)。 */
+  /* 窄屏选中:不铺底,图形墨色,图形盒上方一条 14 × 2 的墨色短线(中文同一位置)。 */
   .door[aria-current="page"],
   .door[aria-current="true"],
   .door:hover {
@@ -357,9 +357,9 @@ button.sheetLink {
     margin-left: -7px;
     border-radius: 1px;
     background: oklch(var(--color-ink));
-    /* 图形盒(`--door-mark-h`:图标 24、中文字 22)在格里居中排在词(行高 `--door-label-leading`,第五十四批 H3 起 16)上面:
-       盒底 = 格中线 - (盒高 + gap + 词行高)/2 + 盒高,短线再往下 3。格高 56 不变,多出的 2 从上下留白里扣。 */
-    top: calc(50% - (var(--door-mark-h) + var(--door-gap) + var(--door-label-leading)) / 2 + var(--door-mark-h) + 3px);
+    /* 用户 2026-12-28:短线移到图形上面。原来在图形盒下 3 处,中文字与词只隔 2,线压在词上。
+       盒顶 = 格中线 - (盒高 + gap + 词行高)/2;线高 2,离盒顶 2。 */
+    top: calc(50% - (var(--door-mark-h) + var(--door-gap) + var(--door-label-leading)) / 2 - 4px);
   }
 }
 @media (min-width: 769px) {

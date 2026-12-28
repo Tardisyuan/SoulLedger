@@ -1039,6 +1039,47 @@
     }
   }
 
+  /* 灵魂事件的窄屏行(用户 2026-12-28):五列挤在 393 里,灵魂与事件各只剩一两个字。一条两行:灵魂 + 事件 / 时间 + 操作人;
+     细节有才另起一行。列可以被用户隐藏,所以按 `data-col` 认,不按序号。 */
+  @media (max-width: 768px) {
+    .event-rows thead {
+      display: none;
+    }
+    .event-rows :is(table, tbody) {
+      display: block;
+    }
+    .event-rows tbody tr {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      column-gap: 12px;
+      height: auto;
+      padding: 10px 4px;
+    }
+    .event-rows td {
+      grid-column: 1 / -1;
+      padding: 0;
+    }
+    .event-rows td:is([data-col="soul"], [data-col="time"]) {
+      grid-column: 1;
+    }
+    .event-rows td:is([data-col="event"], [data-col="actor"]) {
+      grid-column: 2;
+    }
+    .event-rows td:is([data-col="soul"], [data-col="event"]) {
+      grid-row: 1;
+      font-size: var(--text-md);
+      line-height: 24px;
+    }
+    .event-rows td:is([data-col="time"], [data-col="actor"]) {
+      grid-row: 2;
+      font-size: var(--text-xs);
+      line-height: 20px;
+    }
+    .event-rows td[data-col="detail"]:has([data-missing]) {
+      display: none;
+    }
+  }
+
   /* 393 窄屏筛选条的快捷 chip 一行(`FilterBar`,第三十批第 1 步第 4 条):横滑,右缘 40px 渐隐,告诉人后面还有。 */
   .chip-scroll {
     scrollbar-width: none;

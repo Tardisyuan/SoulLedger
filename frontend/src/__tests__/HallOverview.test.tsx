@@ -128,7 +128,7 @@ describe("主卡", () => {
     expect(Number(ring.style.getPropertyValue("--ring-c"))).toBeCloseTo(2 * Math.PI * 26, 0);
     const overdue = hero.querySelector("[data-overdue-count]") as HTMLElement;
     expect(overdue).toHaveTextContent(/^3$/);
-    expect(overdue.className).toContain("--color-metal");
+    expect(overdue.className).toContain("--color-danger");
   });
 
   it("本月既没结也没待审:不写百分比,不画进度环;两个 0 写成句子,不是大号的 0(第三十批)", async () => {

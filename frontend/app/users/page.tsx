@@ -16,7 +16,7 @@ import { UserModal } from "@/src/components/users/UserModal";
 import { UserDeleteDialog } from "@/src/components/users/UserDeleteDialog";
 import { UserRolesDialog } from "@/src/components/users/UserRolesDialog";
 import { UserRoleChips } from "@/src/components/users/UserRoleChips";
-import { UserOrgFilter } from "@/src/components/users/UserOrgFilter";
+import { UserOrgFilter, UserOrgFilterChip } from "@/src/components/users/UserOrgFilter";
 import { UserBatchBar, useUserSelection, type HeldOfficer } from "@/src/components/users/UserBatchBar";
 import { MfaResetDialog } from "@/src/components/users/MfaResetDialog";
 import { PasswordResetDialog } from "@/src/components/users/PasswordResetDialog";
@@ -249,6 +249,14 @@ function UsersRoute() {
   const columnVis = useColumnVisibility(USERS_COLUMNS_KEY, allColumns);
   const show = (key: string) => columnVis.isVisible(key);
 
+  const orgFilter = {
+    value: organization ? Number(organization) : null,
+    onChange: (id: number | null) => {
+      setOrganization(id == null ? "" : String(id));
+      setPage(1);
+    },
+  };
+
   return (
     /* `page` (1200px), up from the `max-w-6xl` (1152) this page picked for
        itself. Six columns, one of which is a three-button action group. */
@@ -296,6 +304,7 @@ function UsersRoute() {
             }}
             className={cn(fieldControl({ size: "md" }), "flex-1 min-w-[200px]")}
           />
+          <UserOrgFilterChip {...orgFilter} />
           {/* 筛选签(规范 v1 §2)。选项仍来自角色表,不是写死的清单:
               MODERATOR 曾经从一份手写清单里漏掉,整行无法筛选。 */}
           <FilterChipSelect
@@ -356,16 +365,10 @@ function UsersRoute() {
           is looking for a row, not deciding on each one. Decision surfaces
           (the judgment list) stay `comfortable`. */}
       {/* 机构树放在表格左边只从 1440 起:1280 时两栏留给表格 869px,而八列要 1067(中文),「机构·职务」被压成一字一行、
-          「两步验证」截在右边。更窄时树在表格上面,表格拿到整行。 */}
+          「两步验证」截在右边。更窄时树在表格上面,表格拿到整行;手机上收进筛选行的「机构」签(用户 2026-12-28)。 */}
       <div className="grid gap-4 min-[1440px]:grid-cols-[240px_minmax(0,1fr)]">
-      <aside aria-label={t("users.org_filter.label")}>
-        <UserOrgFilter
-          value={organization ? Number(organization) : null}
-          onChange={(id) => {
-            setOrganization(id == null ? "" : String(id));
-            setPage(1);
-          }}
-        />
+      <aside aria-label={t("users.org_filter.label")} className="max-[768px]:hidden">
+        <UserOrgFilter {...orgFilter} />
       </aside>
       <div className="min-w-0">
       <DataTable<User>
@@ -383,28 +386,28 @@ function UsersRoute() {
             <td
               data-located={user.username === located ? "" : undefined}
               className={cn(
-                "px-4 py-3 text-[oklch(var(--color-ink))] font-medium",
+                "px-3 py-3 text-[oklch(var(--color-ink))] font-medium",
                 (user.username === located || user.id === justMoved) && LOCATED_BG
               )}
             >
               {user.username}
             </td>
-            {show("email") && <td className={cn("px-4 py-3 text-[oklch(var(--color-ink-muted))]", (user.username === located || user.id === justMoved) && LOCATED_BG)}>
+            {show("email") && <td title={user.email || undefined} className={cn("max-w-44 truncate px-3 py-3 text-[oklch(var(--color-ink-muted))]", (user.username === located || user.id === justMoved) && LOCATED_BG)}>
               {user.email}
             </td>}
-            {show("role") && <td className={cn("whitespace-nowrap px-4 py-3", (user.username === located || user.id === justMoved) && LOCATED_BG)}>
+            {show("role") && <td className={cn("whitespace-nowrap px-3 py-3", (user.username === located || user.id === justMoved) && LOCATED_BG)}>
               {/* 规范 v1 §2「徽章 · 只有常态」:无底色,字与 1 px 边同色。角色是身份,
                   不是系统状态,所以不借反馈色 —— 一律中性,名字本身区分。 */}
               <UserRoleChips role={user.role} extraRoles={user.extra_roles} customLabelOf={customRoleLabel} />
             </td>}
-            {show("tenant") && <td className={cn("whitespace-nowrap px-4 py-3 text-[oklch(var(--color-ink-muted))]", (user.username === located || user.id === justMoved) && LOCATED_BG)}>
+            {show("tenant") && <td className={cn("whitespace-nowrap px-3 py-3 text-[oklch(var(--color-ink-muted))]", (user.username === located || user.id === justMoved) && LOCATED_BG)}>
               {tenantLabel(t, user.tenant, locale) || "-"}
             </td>}
             {/* 机构与职务只由管理员在编辑弹层里设(`PATCH /users/{id}/`);此前列表上没有,机构页的「查看人员」因此总是空的也没人看得出。 */}
-            {show("organization") && <td data-testid="user-organization" className={cn("whitespace-nowrap px-4 py-3 text-[oklch(var(--color-ink-muted))]", (user.username === located || user.id === justMoved) && LOCATED_BG)}>
+            {show("organization") && <td data-testid="user-organization" className={cn("whitespace-nowrap px-3 py-3 text-[oklch(var(--color-ink-muted))]", (user.username === located || user.id === justMoved) && LOCATED_BG)}>
               {[localName(user.organization, locale), user.position].filter(Boolean).join(" · ") || "-"}
             </td>}
-            {show("status") && <td className={cn("px-4 py-3", (user.username === located || user.id === justMoved) && LOCATED_BG)}>
+            {show("status") && <td className={cn("px-3 py-3", (user.username === located || user.id === justMoved) && LOCATED_BG)}>
               {/* 状态 = 颜色 + 字形(规范 v1 §1.2),不只靠颜色。 */}
               <Badge tone={user.is_active ? "success" : "neutral"} glyph={user.is_active ? "✓" : "○"}>
                 {user.is_active ? t("users.active") : t("users.inactive")}
@@ -428,13 +431,13 @@ function UsersRoute() {
                 </span>
               ) : null}
             </td>}
-            {show("mfa") && <td className={cn("px-4 py-3", (user.username === located || user.id === justMoved) && LOCATED_BG)}>
+            {show("mfa") && <td className={cn("px-3 py-3", (user.username === located || user.id === justMoved) && LOCATED_BG)}>
               {/* 三态,字形 + 文字(A12):✓ 已开启 + 日期 / ○ 未开启 · 角色不要求 / ! 要求开启 · 未开启。 */}
               {user.mfa ? (
                 <MfaCell mfa={user.mfa} />
               ) : null}
             </td>}
-            <td className={cn("px-4 py-3 text-right", (user.username === located || user.id === justMoved) && LOCATED_BG)}>
+            <td className={cn("px-3 py-3 text-right", (user.username === located || user.id === justMoved) && LOCATED_BG)}>
               {/* 一行九颗按钮(review-2026-11-01 Web 6)→ 一个主动作「编辑」+「⋯」菜单。
                   出现条件与原来逐颗相同;删除、停用照旧走各自的确认框。 */}
               <ActionsMenu

@@ -2403,7 +2403,6 @@
     "stale": {
       "label": "滞留",
       "hint": "30 天无进展",
-      "filter_all": "滞留 · 全部",
       "filter_only": "只看滞留"
     },
     "claim": {
@@ -2419,7 +2418,6 @@
         "others": "只读，可改派"
       },
       "search": "搜索姓名或 ID",
-      "court_all": "殿 · 全部",
       "select": "勾选",
       "select_row": "勾选「{{name}}」",
       "selected": "已选 {{n}}",
@@ -2462,11 +2460,10 @@
       },
       "held_short": "到期后可认领",
       "held": "这桩审判候至 {{date}}：灵魂在枉死城，到那天才能认领。",
-      "civilization_all": "文明 · 全部",
       "sort": "排序",
-      "sort_oldest": "排序 · 等待最久",
+      "sort_oldest": "等待最久",
       "stale_soon": "即将标记为滞留",
-      "sort_newest": "排序 · 最近入队",
+      "sort_newest": "最近入队",
       "reassign_search": "搜索判官",
       "reassign_count": "可改派 {{n}}",
       "in_hand": "在手",

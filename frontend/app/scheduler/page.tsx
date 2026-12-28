@@ -31,7 +31,7 @@ import { FilterChipToggle } from "@/src/components/ui/FilterChip";
 import { QueryError } from "@/src/components/ui/PageError";
 import { ConfirmDialog } from "@/src/components/ui/Modal";
 import { ListSkeleton } from "@/components/ui/skeleton";
-import { JOB_ROW_GRID, SchedulerJobRow, useJobName } from "@/src/components/scheduler/SchedulerJobRow";
+import { JOB_GRID, JOB_ROW_GRID, SchedulerJobRow, useJobName } from "@/src/components/scheduler/SchedulerJobRow";
 import { ScheduleEditorModal } from "@/src/components/scheduler/ScheduleEditorModal";
 import { TaskRunsDrawer } from "@/src/components/scheduler/TaskRunsDrawer";
 import { RunHistoryPanel } from "@/src/components/scheduler/RunHistoryPanel";
@@ -271,6 +271,7 @@ function SchedulerPageContent() {
                   </button>
                 </h2>
                 <Collapse open={open} id={bodyId} rows={group.jobs.length}>
+                  <div className={JOB_GRID}>
                     <div
                       aria-hidden="true"
                       className={`hidden px-4 py-2 font-mono text-2xs text-[oklch(var(--color-ink-subtle))] border-b border-[oklch(var(--color-block))] ${JOB_ROW_GRID}`}
@@ -281,7 +282,7 @@ function SchedulerPageContent() {
                       <span>{t("scheduler.fields.next_run")}</span>
                       <span />
                     </div>
-                    <ul>
+                    <ul className="md:col-span-full md:grid md:grid-cols-subgrid">
                       {group.jobs.map((job) => (
                         <SchedulerJobRow
                           key={job.id}
@@ -295,6 +296,7 @@ function SchedulerPageContent() {
                         />
                       ))}
                     </ul>
+                  </div>
                 </Collapse>
               </section>
             );

@@ -6,6 +6,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { reincarnationApi, type Reincarnation } from "@soulledger/core/api";
 import { PAGE_SIZE } from "@soulledger/core/api/client";
 import { formatSoulCode } from "@soulledger/core/domain/soulCode";
+import { formatListDate } from "@soulledger/core/domain/dates";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { useTenant } from "@/src/contexts/TenantContext";
 import { hasRebirth } from "@/src/lib/hasRebirth";
@@ -69,7 +70,7 @@ function NoRebirthHere({ civilization }: { civilization: string }) {
 }
 
 function RebirthsContent({ sixPaths }: { sixPaths: boolean }) {
-  const { t, formatDateTime } = useI18n();
+  const { t, locale } = useI18n();
   usePlaque({ hall: useHall(t("plaque.office.trials")) });
   const [page, setPage] = useState(1);
   const [form, setForm] = useState("");
@@ -179,7 +180,7 @@ function RebirthsContent({ sixPaths }: { sixPaths: boolean }) {
               {r.target_realm || <MissingValue kind="unrecorded" />}
             </td>
             <td className="px-3 py-2 whitespace-nowrap text-right font-mono text-xs tabular-nums">
-              {formatDateTime(r.reincarnated_at)}
+              {formatListDate(r.reincarnated_at, locale)}
             </td>
           </>
         )}

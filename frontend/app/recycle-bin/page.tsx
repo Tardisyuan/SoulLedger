@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { recycleBinApi, type RecycleBinEntry } from "@soulledger/core/api";
+import { formatListDate } from "@soulledger/core/domain/dates";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { usePlaque } from "@/src/components/plaque/Plaque";
 import { useHall } from "@/src/components/plaque/useHall";
@@ -34,7 +35,7 @@ import { responseCode, responseData } from "@soulledger/core/api/client";
  * administrative screen in this app.
  */
 export default function RecycleBinPage() {
-  const { t, formatDateTime } = useI18n();
+  const { t, locale } = useI18n();
   usePlaque({ hall: useHall(t("plaque.office.records")) });
   const { showToast } = useToast();
   const queryClient = useQueryClient();
@@ -222,7 +223,7 @@ export default function RecycleBinPage() {
                   : <DomainNumber value={entry.dependent_count} />}
               </td>
               <td className="px-4 py-3 font-mono text-xs text-[oklch(var(--color-ink-subtle))]">
-                <DomainText value={entry.deleted_at ? formatDateTime(entry.deleted_at) : null} />
+                <DomainText value={entry.deleted_at ? formatListDate(entry.deleted_at, locale) : null} />
               </td>
               {/* 删除人 is its own column now (第三类 D 组答复). `deleted_by` is the
                   username or null — null is a row no session deleted (a cascade,

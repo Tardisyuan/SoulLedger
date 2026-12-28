@@ -2,6 +2,7 @@
  * 枉死申诉列表(2026-11-16):官员端 App「待我处理 · 枉死申诉」那一组在网页上的表。读同一个接口
  * (`/officer-app/todo/?kind=wangsi&offset=…`,一页 10 条),每行到审判页去审;门里按 `wangsi.execute` 给,只在地府。
  */
+import { formatListDate } from "@soulledger/core/domain/dates";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 
 const mockTodoGroup = jest.fn();
@@ -40,7 +41,7 @@ describe("枉死申诉 page", () => {
     expect(screen.getByTestId("wangsi-row-2")).toHaveAttribute("href", "/judgment/j2");
     expect(mockTodoGroup).toHaveBeenCalledWith("wangsi", 0);
     expect(screen.getAllByText("常熟县城隍")).toHaveLength(2);
-    expect(screen.getByText("@2026-11-01T08:00:00Z")).toBeInTheDocument();
+    expect(screen.getByText(formatListDate("2026-11-01T08:00:00Z", "zh-Hans")!)).toBeInTheDocument();
     const rows = screen.getAllByRole("row").slice(1);
     expect(rows[1]).toHaveTextContent("judgment.wangsi.unset");
     expect(rows[0]).not.toHaveTextContent("judgment.wangsi.unset");

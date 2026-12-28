@@ -2403,7 +2403,6 @@
     "stale": {
       "label": "Stale",
       "hint": "No progress in 30 days",
-      "filter_all": "Stale · all",
       "filter_only": "Stale only"
     },
     "claim": {
@@ -2419,7 +2418,6 @@
         "others": "Read-only; can be reassigned"
       },
       "search": "Search name or ID",
-      "court_all": "Court · all",
       "select": "Select",
       "select_row": "Select {{name}}",
       "selected": "{{n}} selected",
@@ -2462,11 +2460,10 @@
       },
       "held_short": "Can be claimed after that date",
       "held": "This judgment is held until {{date}}: the soul is in the City of Wrongful Death and can’t be claimed before then.",
-      "civilization_all": "Civilization · all",
       "sort": "Sort",
-      "sort_oldest": "Sort · longest waiting",
+      "sort_oldest": "Longest waiting",
       "stale_soon": "Will be flagged as stale soon",
-      "sort_newest": "Sort · newest first",
+      "sort_newest": "Newest first",
       "reassign_search": "Search judges",
       "reassign_count": "{{n}} can take it",
       "in_hand": "In hand",

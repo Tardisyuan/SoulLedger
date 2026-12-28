@@ -30,4 +30,11 @@ describe("formatListDate: a list's date, without this year and without seconds",
     expect(formatListDate("")).toBeNull();
     expect(formatListDate("not a date")).toBeNull();
   });
+
+  it("keeps the era on a year before the common era, which Intl drops", () => {
+    const bce = new Date(0);
+    bce.setFullYear(-202, 3, 27);
+    expect(formatListDate(bce, "zh-Hans")).toBe("前202年4月27日");
+    expect(formatListDate(bce, "en")).toBe("202 BCE · April 27");
+  });
 });

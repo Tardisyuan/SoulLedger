@@ -279,7 +279,7 @@ describe("behaviour", () => {
   it("defaults to secondary/md", () => {
     render(<Button>label</Button>);
     const classes = screen.getByRole("button").className.split(/\s+/);
-    expect(classes).toEqual(expect.arrayContaining(["bg-transparent", "border-[oklch(var(--color-line-strong))]", "h-(--control-h-md)", "px-3", "text-sm"]));
+    expect(classes).toEqual(expect.arrayContaining(["bg-[var(--button-fill,transparent)]", "border-[oklch(var(--color-line-strong))]", "h-(--control-h-md)", "px-3", "text-sm"]));
   });
 
   it("disables and marks itself busy while loading", () => {

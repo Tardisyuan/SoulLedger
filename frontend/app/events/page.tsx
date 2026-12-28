@@ -242,6 +242,7 @@ function SoulEventsContent() {
       }
     >
       <DataGrid<SoulEventRow>
+        className="event-rows"
         caption={t("nav.soul_events")}
         columns={columns}
         hiddenColumns={columnVis.hidden}

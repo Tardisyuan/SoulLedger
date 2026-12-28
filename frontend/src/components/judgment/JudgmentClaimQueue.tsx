@@ -30,6 +30,8 @@ import { useTenant } from "@/src/contexts/TenantContext";
 import { usePermissions } from "@/src/hooks/usePermissions";
 import { useMenuButtonConfig } from "@/src/hooks/useMenuButtonConfig";
 import { Button } from "@/src/components/ui/Button";
+import { FilterChipSelect } from "@/src/components/ui/FilterChip";
+import { fieldControl } from "@/src/components/ui/Field";
 import { PageActions } from "@/src/components/ui/PageShell";
 import { ExportCsvButton } from "@/src/components/ExportCsvButton";
 import { useHall } from "@/src/components/plaque/useHall";
@@ -40,7 +42,7 @@ import { StaleBadge } from "@/src/components/ui/StatusBadge";
 import { QueryError } from "@/src/components/ui/PageError";
 import { DeferDialog, ReassignDialog, ReleaseForDialog, claimRefusalMessage } from "@/src/components/judgment/JudgmentClaimDialogs";
 import { OfficerHandoverDialog } from "@/src/components/users/OfficerHandoverDialog";
-import { formatIsoDay, isDuatBarred, isHeldUntilFatedDate } from "@soulledger/core/domain/dates";
+import { formatIsoDay, formatListDate, isDuatBarred, isHeldUntilFatedDate } from "@soulledger/core/domain/dates";
 import { Badge } from "@/src/components/ui/Badge";
 import { BATCH_BAR, ROW_HOVER, ROW_LINK, ROW_SELECTED } from "@/components/ui/data-table";
 import { ActionsMenu } from "@/components/ui/data-grid/ActionsMenu";
@@ -115,8 +117,6 @@ const CLAIM_SHORTCUTS = [
   { key: "S", label: "judgment.queue.key_defer" },
   { key: "R", label: "judgment.queue.key_restore" },
 ] as const;
-/** 认领时间只要到分(v3 写「14:12」);年份与秒在这一格里是噪音。 */
-const CLAIMED_AT_FORMAT: Intl.DateTimeFormatOptions = { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" };
 /** 「本次会话」延后:浏览器会话内有效,去审判台再回来还在;关掉标签页就没了。 */
 const SESSION_DEFERRED_KEY = "soulledger-queue-session-deferred";
 /** 最后打开的那一件(v3 焦点恢复:从审判台回到队列时焦点落回原案卷行)。读一次就删。 */
@@ -132,14 +132,12 @@ function readSessionDeferred(): string[] {
   }
 }
 
-const SELECT_CLASS =
-  "rounded-control h-(--control-h-sm) border border-[oklch(var(--color-line))] bg-[oklch(var(--color-canvas))] px-2 text-sm text-[oklch(var(--color-ink))]";
 /** 分段按钮(全部案卷 / 我认领的):当前一段 ink 框 + 600,不用文明色。 */
 const SEGMENT = (on: boolean) =>
-  `rounded-control h-(--control-h-sm) border px-3 text-sm ${
+  `rounded-control h-(--control-h-sm) border px-3 text-xs ${
     on
       ? "border-[oklch(var(--color-ink))] font-semibold text-[oklch(var(--color-ink))]"
-      : "border-[oklch(var(--color-line))] text-[oklch(var(--color-ink-muted))] hover:text-[oklch(var(--color-ink))]"
+      : "border-[oklch(var(--color-line-strong))] text-[oklch(var(--color-ink-muted))] hover:text-[oklch(var(--color-ink))]"
   }`;
 
 /**
@@ -182,7 +180,7 @@ export function JudgmentClaimQueue({
   reassignRequested = false,
   onViewConcluded,
 }: { initialSearch?: string; soul?: string; reassignRequested?: boolean; onViewConcluded?: () => void } = {}) {
-  const { t, locale, formatDateTime } = useI18n();
+  const { t, locale } = useI18n();
   const { showToast } = useToast();
   const { user } = useTenant();
   const { hasPermission, isAdmin } = usePermissions();
@@ -497,7 +495,7 @@ export function JudgmentClaimQueue({
             value={term}
             onChange={(e) => setTerm(e.target.value)}
             placeholder={t("judgment.claim.search")}
-            className="w-full rounded-control h-(--control-h-sm) border border-[oklch(var(--color-line))] bg-[oklch(var(--color-canvas))] px-2 text-sm text-[oklch(var(--color-ink))] placeholder:text-[oklch(var(--color-ink-subtle))]"
+            className={fieldControl({ size: "md" })}
           />
         </label>
         <div className="flex" data-testid="queue-scope">
@@ -536,74 +534,50 @@ export function JudgmentClaimQueue({
             </button>
           ))}
         </div>
-        <label>
-          <span className="sr-only">{t("judgment.court")}</span>
-          <select
-            value={court}
-            onChange={(e) => {
-              setCourt(e.target.value);
-              resetPages();
-            }}
-            className={SELECT_CLASS}
-          >
-            <option value="">{t("judgment.claim.court_all")}</option>
-            {courts.map((c) => (
-              <option key={c.court} value={c.court}>
-                {c.pending === undefined ? courtLabel(t, c.court, locale) : `${courtLabel(t, c.court, locale)} · ${c.pending}`}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          <span className="sr-only">{t("judgment.civilization")}</span>
-          <select
-            value={civilization}
-            onChange={(e) => {
-              setCivilization(e.target.value);
-              resetPages();
-            }}
-            className={SELECT_CLASS}
-          >
-            <option value="">{t("judgment.claim.civilization_all")}</option>
-            {civilizationOptions.map((c) => (
-              <option key={c} value={c}>
-                {t(`souls.civilizations.${c}`)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          <span className="sr-only">{t("judgment.stale.label")}</span>
-          <select
-            value={stale}
-            onChange={(e) => {
-              setStale(e.target.value);
-              resetPages();
-            }}
-            className={SELECT_CLASS}
-            data-testid="stale-filter"
-          >
-            <option value="">{t("judgment.stale.filter_all")}</option>
-            <option value="true">{t("judgment.stale.filter_only")}</option>
-          </select>
-        </label>
-        <label>
-          <span className="sr-only">{t("judgment.claim.sort")}</span>
-          <select
-            value={ordering}
-            onChange={(e) => {
-              setOrdering(e.target.value as QueueOrdering);
-              resetPages();
-            }}
-            className={SELECT_CLASS}
-          >
-            {ORDERINGS.map((o) => (
-              <option key={o} value={o}>
-                {t(`judgment.claim.sort_${o === "created_at" ? "oldest" : "newest"}`)}
-              </option>
-            ))}
-          </select>
-        </label>
+        <FilterChipSelect
+          label={t("judgment.court")}
+          value={court}
+          options={[
+            { value: "", label: t("filter.all") },
+            ...courts.map((c) => {
+              const name = courtLabel(t, c.court, locale) ?? c.court;
+              return { value: c.court, label: c.pending === undefined ? name : `${name} · ${c.pending}` };
+            }),
+          ]}
+          clearLabel={t("filter.clear_one", { name: t("judgment.court") })}
+          onChange={(v) => { setCourt(v); resetPages(); }}
+        />
+        <FilterChipSelect
+          label={t("judgment.civilization")}
+          value={civilization}
+          options={[
+            { value: "", label: t("filter.all") },
+            ...civilizationOptions.map((c) => ({ value: c, label: t(`souls.civilizations.${c}`) })),
+          ]}
+          clearLabel={t("filter.clear_one", { name: t("judgment.civilization") })}
+          onChange={(v) => { setCivilization(v); resetPages(); }}
+        />
+        <FilterChipSelect
+          label={t("judgment.stale.label")}
+          value={stale}
+          options={[
+            { value: "", label: t("filter.all") },
+            { value: "true", label: t("judgment.stale.filter_only") },
+          ]}
+          clearLabel={t("filter.clear_one", { name: t("judgment.stale.label") })}
+          onChange={(v) => { setStale(v); resetPages(); }}
+        />
+        {/* 默认的「等待最久」是签的常态(空值);换了排序才亮,× 回到默认。 */}
+        <FilterChipSelect
+          label={t("judgment.claim.sort")}
+          value={ordering === ORDERINGS[0] ? "" : ordering}
+          options={ORDERINGS.map((o, i) => ({
+            value: i ? o : "",
+            label: t(`judgment.claim.sort_${o === "created_at" ? "oldest" : "newest"}`),
+          }))}
+          clearLabel={t("filter.clear_one", { name: t("judgment.claim.sort") })}
+          onChange={(v) => { setOrdering((v || ORDERINGS[0]) as QueueOrdering); resetPages(); }}
+        />
         {/* 右端:改派(有权限时)。导出在页头(`PageActions`),带上面这组筛选(不分组、不带页码),与四组计数的和同一口径。 */}
         <div className="flex items-center gap-2 sm:ml-auto">
           {canAssign && (
@@ -776,7 +750,7 @@ export function JudgmentClaimQueue({
                     <span
                       data-testid="deadline-inline"
                       className={`sm:hidden block whitespace-nowrap text-2xs font-mono tabular-nums ${
-                        deadlineOf(j).over ? "text-[oklch(var(--color-warning))]" : "text-[oklch(var(--color-ink-subtle))]"
+                        deadlineOf(j).over ? "text-[oklch(var(--color-danger))]" : "text-[oklch(var(--color-ink-subtle))]"
                       }`}
                     >
                       {`${t("queue.col.deadline")} · ${deadlineOf(j).text}`}
@@ -837,7 +811,7 @@ export function JudgmentClaimQueue({
                           </span>
                           {j.claimed_at && (
                             <span className="block font-mono text-2xs tabular-nums text-[oklch(var(--color-ink-subtle))]">
-                              {formatDateTime(j.claimed_at, CLAIMED_AT_FORMAT)}
+                              {formatListDate(j.claimed_at, locale)}
                             </span>
                           )}
                         </span>
@@ -904,7 +878,7 @@ export function JudgmentClaimQueue({
                   <td
                     data-testid="deadline-cell"
                     className={`px-2 text-right font-mono text-xs tabular-nums whitespace-nowrap max-sm:hidden ${
-                      deadlineOf(j).over ? "text-[oklch(var(--color-warning))]" : "text-[oklch(var(--color-ink-muted))]"
+                      deadlineOf(j).over ? "text-[oklch(var(--color-danger))]" : "text-[oklch(var(--color-ink-muted))]"
                     }`}
                   >
                     {deadlineOf(j).text}

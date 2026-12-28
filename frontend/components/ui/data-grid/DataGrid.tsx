@@ -167,6 +167,7 @@ export function DataGrid<T>({
     const cells = columns.map((column) => (
       <td
         key={column.key}
+        data-col={column.key}
         className={cn(cellPadding, 'align-top', columnAlign(column.type) === 'right' && 'text-right', column.className)}
       >
         {renderGridCell(column, row)}

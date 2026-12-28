@@ -10,6 +10,7 @@ import { PAGE_SIZE, type OfficerRebirthApplication } from "@soulledger/core/api"
 import { soulAccountKeys } from "@soulledger/core/query_keys";
 import { useCooldownShorteningCounts, useRebirthApplications } from "@soulledger/core/hooks/useSoulAccounts";
 import { useRememberedFilters } from "@/src/lib/rememberedFilters";
+import { formatListDate } from "@soulledger/core/domain/dates";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { usePlaque } from "@/src/components/plaque/Plaque";
 import { useCourtOffice, useHall } from "@/src/components/plaque/useHall";
@@ -39,7 +40,7 @@ const ROW_GRID = "md:grid md:grid-cols-[minmax(0,2fr)_minmax(0,0.6fr)_minmax(0,1
 const REBIRTH_FILTERS_KEY = "soulledger.rebirth-applications.filters";
 
 function RebirthApplicationsContent({ tabs }: { tabs: ReactNode }) {
-  const { t, formatDateTime } = useI18n();
+  const { t, locale } = useI18n();
   usePlaque({ hall: useHall(useCourtOffice()) });
   const queryClient = useQueryClient();
   const [status, setStatus] = useState("");
@@ -168,7 +169,7 @@ function RebirthApplicationsContent({ tabs }: { tabs: ReactNode }) {
               </div>
               <div className="min-w-0">
                 <p className={label}>{t("soul_accounts.rebirth.fields.created_at")}</p>
-                <p className="font-mono text-xs">{formatDateTime(a.created_at)}</p>
+                <p className="font-mono text-xs">{formatListDate(a.created_at, locale)}</p>
               </div>
               <div className="flex md:justify-end">
                 <Button type="button" size="sm" variant="ghost" onClick={() => setSelected(a)}>

@@ -29,7 +29,7 @@ import { MenuGloss } from "@/src/components/layout/MenuGloss";
 import { DomainEnum, MissingValue } from "@/src/components/ui/DomainValue";
 import { resolveEnumDisplay } from "@/src/lib/domainDisplay";
 import { PageShell } from "@/src/components/ui/PageShell";
-import { formatAsOf } from "@soulledger/core/domain/dates";
+import { formatAsOf, formatListDate } from "@soulledger/core/domain/dates";
 import { saveBlob } from "@/src/lib/saveBlob";
 import { usePlaque } from "@/src/components/plaque/Plaque";
 import { useCourtOffice, useHall } from "@/src/components/plaque/useHall";
@@ -78,7 +78,7 @@ function Occupancy({ held, capacity }: { held: number; capacity: number | null }
 
 
 function DashboardContent() {
-  const { t, formatDateTime } = useI18n();
+  const { t, locale, formatDate, formatDateTime } = useI18n();
   const { user } = useTenant();
   const { showToast } = useToast();
   const router = useRouter();
@@ -103,7 +103,7 @@ function DashboardContent() {
   // 「数据截至」读统计接口的 `as_of`(这份聚合算出来的时刻,接口不缓存,所以就是这次请求的时刻);
   // 接口没给就整句不写,不放占位。
   const hall = useHall(useCourtOffice());
-  const today = formatDateTime(new Date(), { year: "numeric", month: "2-digit", day: "2-digit" });
+  const today = formatDate(new Date());
   const asOf = formatAsOf(stats?.as_of, new Date(), formatDateTime);
   usePlaque({
     hall,
@@ -268,7 +268,7 @@ function DashboardContent() {
   const formatTimestamp = (ts: string) => {
     const d = new Date(ts);
     const today = !Number.isNaN(d.getTime()) && d.toDateString() === new Date().toDateString();
-    return formatDateTime(ts, today ? { hour: "2-digit", minute: "2-digit" } : { month: "numeric", day: "numeric" });
+    return today ? formatDateTime(ts, { hour: "2-digit", minute: "2-digit" }) : (formatListDate(ts, locale, { time: false }) ?? "");
   };
 
   // 账本页的平均余额:服务端算的精确均值(此前按七格的中点估,两端开口的格还各硬加 ±10)。

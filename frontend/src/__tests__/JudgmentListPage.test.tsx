@@ -254,7 +254,7 @@ describe("审判队列", () => {
   it("滞留筛选:选「只看滞留」后,列表与四组计数都带 `stale=true`", async () => {
     renderPage();
     await screen.findByRole("link", { name: "沈青梧" });
-    fireEvent.change(screen.getByTestId("stale-filter"), { target: { value: "true" } });
+    fireEvent.change(screen.getByRole("combobox", { name: tZh("judgment.stale.label") }), { target: { value: "true" } });
     await waitFor(() =>
       expect(judgmentApi.list).toHaveBeenCalledWith(expect.objectContaining({ stale: "true", group: "unclaimed" })),
     );
@@ -525,7 +525,7 @@ describe("审判队列", () => {
     const select = screen.getByRole("combobox", { name: tZh("judgment.court") });
     await waitFor(() => expect(within(select).getAllByRole("option")).toHaveLength(3));
     const labels = within(select).getAllByRole("option").map((o) => o.textContent);
-    expect(labels).toEqual([tZh("judgment.claim.court_all"), "第五殿 · 9", "第九殿 · 0"]);
+    expect(labels).toEqual([tZh("filter.all"), "第五殿 · 9", "第九殿 · 0"]);
     // 反面:只在行里出现的米诺斯不是选项。
     expect(within(select).queryByRole("option", { name: /米诺斯/ })).toBeNull();
     fireEvent.change(select, { target: { value: "第九殿" } });

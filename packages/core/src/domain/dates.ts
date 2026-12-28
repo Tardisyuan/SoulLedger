@@ -155,6 +155,12 @@ export function formatHistoricalDate(
   return yearStr;
 }
 
+/** The same date set beside `Intl` ones in a list: zh-Hans without the dot, 「前202年4月27日」 under 「2026年12月27日」. */
+export function joinedHistoricalDate(date: HistoricalDate, locale: Locale = DEFAULT_LOCALE): string {
+  const text = formatHistoricalDate(date, locale) ?? "";
+  return locale === "zh-Hans" ? text.replace(" · ", "") : text;
+}
+
 /**
  * An ISO calendar day (`YYYY-MM-DD`, the shape `Judgment.held_until` comes in) in the same words as
  * `formatHistoricalDate` — 「2027年 · 12月1日」, not the raw string. Anything else comes back as given.
@@ -251,6 +257,10 @@ export function formatListDate(
   if (value === null || value === undefined || value === "") return null;
   const date = value instanceof Date ? value : new Date(value);
   if (!Number.isFinite(date.getTime())) return null;
+  // `Intl` 写公元前的年份不带纪元:「前202年」会印成「202年」。
+  if (date.getFullYear() <= 0) {
+    return joinedHistoricalDate({ year: date.getFullYear(), month: date.getMonth() + 1, day: date.getDate() }, locale);
+  }
   const options: Intl.DateTimeFormatOptions = {
     ...(date.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }),
     month: "short",

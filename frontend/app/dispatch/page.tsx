@@ -6,6 +6,7 @@ import { dispatchApi, type DispatchRecord } from "@soulledger/core/api";
 import { useTenantNames } from "@soulledger/core/hooks/useTenants";
 import { useDebouncedValue } from "@soulledger/core/hooks/useDebouncedValue";
 import { useTenant } from "@/src/contexts/TenantContext";
+import { formatListDate } from "@soulledger/core/domain/dates";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { tenantLabel } from "@/src/lib/domainNames";
 import { usePlaque } from "@/src/components/plaque/Plaque";
@@ -317,7 +318,7 @@ function DispatchTable({
   /** 待处理的那一张:本殿发起、还没被批准的行末尾有「取消移交」。 */
   cancelable?: boolean;
 }) {
-  const { t, formatDateTime } = useI18n();
+  const { t, locale } = useI18n();
   const { hasPermission, ownsHall } = usePermissions();
   return (
     <DataTable<DispatchRecord>
@@ -359,7 +360,7 @@ function DispatchTable({
               not be triaged by age. Mono + tabular-nums so the timestamps line
               up digit for digit down the column. */}
           {columnVis.isVisible("proposed_at") && <td className="px-3 py-2 font-mono text-xs tabular-nums whitespace-nowrap text-[oklch(var(--color-ink-subtle))]">
-            {d.proposed_at ? formatDateTime(d.proposed_at) : <MissingValue kind="unrecorded" />}
+            {d.proposed_at ? formatListDate(d.proposed_at, locale) : <MissingValue kind="unrecorded" />}
           </td>}
           {columnVis.isVisible("status") && <td className="px-3 py-2 whitespace-nowrap">
             <span className="inline-flex items-center gap-2">

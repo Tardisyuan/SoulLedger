@@ -8,6 +8,7 @@ import type { SentencePlanFilters, SentencePlanStatus } from "@soulledger/core/a
 import { civKey, nodeStateNamespace } from "@soulledger/core/domain/sentenceNodeStates";
 import { PAGE_SIZE } from "@soulledger/core/api/client";
 import { useDebouncedValue } from "@soulledger/core/hooks/useDebouncedValue";
+import { formatListDate } from "@soulledger/core/domain/dates";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { usePlaque } from "@/src/components/plaque/Plaque";
 import { useHall, useHallCivilization } from "@/src/components/plaque/useHall";
@@ -40,7 +41,7 @@ const STATUSES: SentencePlanStatus[] = ["ACTIVE", "RETRIAL", "HELD", "COMPLETED"
 const MUTED = "text-xs text-[oklch(var(--color-ink-subtle))]";
 
 function SentencePlansContent() {
-  const { t, formatDateTime } = useI18n();
+  const { t, locale } = useI18n();
   usePlaque({ hall: useHall(t("plaque.office.trials")) });
   const urlParams = useSearchParams();
   const [page, setPage] = useState(1);
@@ -168,7 +169,7 @@ function SentencePlansContent() {
                     {" · "}
                     {t("sentence_plan.home")} <TenantName code={plan.tenant_code} />
                     {" · "}
-                    <span className="font-mono">{formatDateTime(plan.create_time)}</span>
+                    <span className="font-mono">{formatListDate(plan.create_time, locale)}</span>
                   </p>
                 </li>
               );
