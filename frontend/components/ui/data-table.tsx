@@ -386,7 +386,8 @@ export function DataTable<T>({
                     aria-sort={ariaSort(column)}
                     className={cn(
                       TH_CLASS,
-                      'font-normal',
+                      // 列头不折行:中文的最小宽度是一个字,挤的时候「机构 · 职务」会竖成一列。放不下由外面的框横滚。
+                      'font-normal whitespace-nowrap',
                       align,
                       isSortable ? 'p-0' : cellPadding,
                       column.headerClassName

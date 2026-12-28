@@ -68,6 +68,7 @@ function TenantsPageContent() {
         ) : undefined
       }
     >
+      {/* 单元格不折行:手机宽度上中文会被挤成一字一行,放不下由表格自己横滚。 */}
       {/* 账页(规范 v1 §2):卡片列换成表格 —— 名称、编号(等宽)、状态徽章。
           加载 / 失败 / 空三种状态交给 DataTable:失败时是「! 加载失败」加重试,
           空时是一句话,两者字面不同(2026-08-29 量过:此前 500 与空列表逐字相同)。
@@ -91,7 +92,7 @@ function TenantsPageContent() {
         renderRow={(tenant) => (
           <>
             {/* 停用的殿整行灰字(K-1)。 */}
-            <td className={`px-4 py-3 font-medium ${tenant.is_active === false ? "text-[oklch(var(--color-ink-subtle))]" : "text-[oklch(var(--color-ink))]"}`}>
+            <td className={`whitespace-nowrap px-4 py-3 font-medium ${tenant.is_active === false ? "text-[oklch(var(--color-ink-subtle))]" : "text-[oklch(var(--color-ink))]"}`}>
               {tenantLabel(t, tenant, locale)}
             </td>
             <td className="px-4 py-3 font-mono text-xs text-[oklch(var(--color-ink-muted))]">{tenant.code}</td>
@@ -103,10 +104,10 @@ function TenantsPageContent() {
                 {tenant.is_active ? t("tenants.active") : t("tenants.inactive")}
               </Badge>
             </td>
-            <td className="px-4 py-3">
+            <td className="whitespace-nowrap px-4 py-3">
               <SealGlyphsCell tenant={tenant} />
             </td>
-            <td className="px-4 py-3 text-right">
+            <td className="whitespace-nowrap px-4 py-3 text-right">
               {!mayToggle(tenant) ? null : tenant.is_active === false ? (
                 <Button
                   type="button"
