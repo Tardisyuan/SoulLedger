@@ -534,9 +534,9 @@ describe("first-time setup: its own screen until `onboarded`", () => {
     expect(stepStates()).toEqual(["done", "done", "done", "current"]);
     // dt 按平台写(jsdom 不是 Mac:Ctrl,platformKeys.test.tsx);这里比 Mac 的拼法。
     const keys = Array.from(document.querySelectorAll("[data-shortcut] dt")).map((dt) => dt.textContent?.replace(/Ctrl /g, "⌘"));
-    // The case desk's table (the triage queue was merged into it, 2026-12-28): its W and R went with the page.
-    expect(keys).toEqual(["J · K", "↵", "C", "1–4", "⌘⏎", "⌘Z · U", "S", "N", "/"]);
-    for (const invented of ["⌘K", "Q", "W", "R"]) expect(keys).not.toContain(invented);
+    // The case desk's table. The triage queue was merged into it on 2026-12-28, and its R and W came along.
+    expect(keys).toEqual(["J · K", "↵", "C", "1–4", "⌘⏎", "⌘Z · U", "S", "R", "W", "N", "/"]);
+    for (const invented of ["⌘K", "Q"]) expect(keys).not.toContain(invented);
   });
 
   it("step 1 shows the identity it asks you to confirm", async () => {
