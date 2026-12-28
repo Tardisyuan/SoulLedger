@@ -1068,12 +1068,12 @@
     .event-rows td:is([data-col="soul"], [data-col="event"]) {
       grid-row: 1;
       font-size: var(--text-md);
-      line-height: 24px;
+      line-height: var(--text-md--line-height);
     }
     .event-rows td:is([data-col="time"], [data-col="actor"]) {
       grid-row: 2;
       font-size: var(--text-xs);
-      line-height: 20px;
+      line-height: var(--text-xs--line-height);
     }
     .event-rows td[data-col="detail"]:has([data-missing]) {
       display: none;
