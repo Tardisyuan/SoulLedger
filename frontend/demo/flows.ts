@@ -205,7 +205,7 @@ function dossier(rec: Recording, id: string): Answer {
         realmCode,
       }),
     },
-    actions: { claim: !closed && group === "unclaimed", release: !closed && group === "mine", conclude: !closed && group === "mine", refusals: {} },
+    actions: { claim: !closed && group === "unclaimed", release: !closed && group === "mine", conclude: !closed && (group === "mine" || group === "unclaimed"), refusals: {} },
   });
 }
 

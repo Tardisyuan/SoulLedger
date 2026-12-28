@@ -140,6 +140,16 @@
   color: oklch(var(--color-ink-muted));
   white-space: nowrap;
 }
+/* 本次已裁决 / 本次延后,在搜索下面;什么都没做时不画。 */
+.sitting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  font-size: var(--tai-label-size);
+  line-height: var(--tai-label-leading);
+  color: oklch(var(--color-ink-muted));
+}
 .evidence > summary {
   cursor: pointer;
 }
@@ -412,6 +422,20 @@
   display: grid;
   gap: 6px;
 }
+.railClaim {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.railFlow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--tai-label-size);
+  line-height: var(--tai-label-leading);
+  color: oklch(var(--color-ink));
+}
 /* 第 7 条:要写理由的判决,选项右侧一行小字。 */
 .optHint {
   margin-left: auto;
@@ -555,6 +579,20 @@
     min-height: 0;
     height: 52px;
     resize: none;
+  }
+  /* 认领在判决键上面一行,W 在最下一行:挤进同一行时判决键会放不下字。 */
+  .rail {
+    flex-wrap: wrap;
+  }
+  .railClaim,
+  .railFlow {
+    flex: 1 0 100%;
+  }
+  .railClaim {
+    justify-content: flex-start;
+  }
+  .railFlow {
+    order: 1;
   }
   .railFoot {
     margin: 0;

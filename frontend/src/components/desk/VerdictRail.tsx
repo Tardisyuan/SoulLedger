@@ -19,7 +19,7 @@ import { hallOf, spineCivOf } from "@/src/components/dossier/spineModel";
 import { heldBeforeClaim } from "./deskRules";
 import s from "./desk.module.css";
 
-export type DeskVerdictDraft = { verdict: VerdictCode; notes: string };
+export type DeskVerdictDraft = { verdict: VerdictCode; notes: string; createWorkflow: boolean };
 
 const VERDICTS: { code: VerdictCode; key: string }[] = [
   { code: "PASSED", key: "1" },
@@ -35,8 +35,9 @@ const VERDICTS: { code: VerdictCode; key: string }[] = [
  * 栏底:印(64)与「落印 ⌘⏎」。
  *
  * 三种状态,都读服务端的 `actions`(`GET /dossiers/{id}/`,与 OpenCase 同一把缓存键,不多发请求):
- * - 待认领、能认领:整栏只有「认领 C」—— 未认领的先认领(用户决定)。
- * - 我认领的、`actions.conclude`:判。
+ * - 我认领的或还没人认领的、`actions.conclude`:判。没人认领的不必先认领(用户 2026-12-28,取代 11-14 的「先认领」),
+ *   栏顶另有一个次要的「认领 C」;同时被别人认领了,服务端 409,这一件回到摞上并说是谁。
+ * - 没人认领、这里又不能判的:整栏只有「认领 C」。
  * - 别的(他人手上、待定、候审、只读):一句为什么,与「打开卷宗」。
  *
  * 判决逻辑不在这里:落印交给 `onSeal`(CaseDesk 的撤回窗口 `useStagedCommit`)。
@@ -66,23 +67,26 @@ export default function VerdictRail({
   const { t } = useI18n();
   // OpenCase already fetched this dossier; the rail mounts later (lazy), so it reads the cache instead of
   // refetching on mount (caseDeskRequests: one cold open = two requests).
-  const { data } = useQuery({ queryKey: judgmentKeys.dossier(row.id), queryFn: async () => (await dossiersApi.get(row.id)).data, staleTime: 30_000 });
+  const { data, isPending } = useQuery({ queryKey: judgmentKeys.dossier(row.id), queryFn: async () => (await dossiersApi.get(row.id)).data, staleTime: 30_000 });
   const [selected, setSelected] = useState<VerdictCode | null>(draft?.verdict ?? null);
   const [notes, setNotes] = useState(draft?.notes ?? "");
+  const [createWorkflow, setCreateWorkflow] = useState(draft?.createWorkflow ?? false);
   const civ = spineCivOf(row.civilization);
   const readback = useSealReadback();
 
-  const judging = group === "mine" && !!data?.actions.conclude && !heldBeforeClaim(row) && !row.is_final;
+  const judging = (group === "mine" || group === "unclaimed") && !!data?.actions.conclude && !heldBeforeClaim(row) && !row.is_final;
   // 原审判「不过」(希腊判「通过」也一样)要先选理由 / 文书:这一栏没有理由面板,送去卷宗整页,
   // 而不是发一个必然被 400 `fail_reason_required` 拒的请求。
-  const needsReason = (code: VerdictCode) => (data?.judgment.kind ?? "ORIGINAL") === "ORIGINAL" && reasonsShown(row.civilization, code);
+  const original = (data?.judgment.kind ?? "ORIGINAL") === "ORIGINAL";
+  const needsReason = (code: VerdictCode) => original && reasonsShown(row.civilization, code);
   const seal = () => {
     if (!judging || !selected) return;
     if (needsReason(selected)) {
       onOpen();
       return;
     }
-    onSeal({ verdict: selected, notes });
+    // 原审不说(服务端一律按全部站生成审批流),别的案由照勾选(W)。
+    onSeal({ verdict: selected, notes, createWorkflow: !original && createWorkflow });
   };
 
   // 393 宽这一栏不画(`.side` 隐藏),键也不接:窄屏照旧「打开卷宗」(用户决定)。在按下时问,不在渲染时问。
@@ -91,12 +95,13 @@ export default function VerdictRail({
     {
       ...Object.fromEntries(VERDICTS.map((v) => [v.key, () => wide() && setSelected(v.code)])),
       "mod+Enter": () => wide() && seal(),
+      w: () => wide() && !original && setCreateWorkflow((on) => !on),
       n: () => wide() && document.getElementById("desk-verdict-notes")?.focus(),
     },
     judging && !paused,
   );
 
-  if (claim) {
+  if (claim && !judging && !isPending) {
     return (
       <div className={s.rail} data-testid="desk-rail" data-state="claim">
         <p className={s.railNote}>{t("caseDesk.verdict.claim_first")}</p>
@@ -144,6 +149,15 @@ export default function VerdictRail({
   const toDossier = !!selected && needsReason(selected);
   return (
     <section className={s.rail} data-testid="desk-rail" data-state="judge" aria-labelledby="desk-rail-head">
+      {claim ? (
+        <div className={s.railClaim}>
+          <span className={s.railNote}>{t("caseDesk.juan.unclaimed")}</span>
+          <Button variant="secondary" size="sm" className="gap-2" disabled={claim.busy} onClick={claim.run} data-testid="desk-rail-claim" aria-keyshortcuts="C">
+            {t("officer_app.queue.claim")}
+            <Kbd>C</Kbd>
+          </Button>
+        </div>
+      ) : null}
       <div className={s.railOpts} role="group" aria-labelledby="desk-rail-head">
         {VERDICTS.map((v) => (
           <button
@@ -178,6 +192,25 @@ export default function VerdictRail({
             placeholder={t("caseDesk.dossier.judge.words")}
             className={s.railWords}
           />
+          {/* 原审固定带审批流:写一句,不画点不动的勾选框(禁用色下看着像没勾)。 */}
+          {original ? (
+            <p className={`${s.railNote} ${s.railFlow}`} data-testid="desk-rail-workflow-forced">
+              {t("judgment.detail.workflow_forced_original")}
+            </p>
+          ) : (
+            <label className={s.railFlow}>
+              <input
+                type="checkbox"
+                checked={createWorkflow}
+                onChange={(e) => setCreateWorkflow(e.target.checked)}
+                aria-keyshortcuts="W"
+                data-testid="desk-rail-workflow"
+                className="h-4 w-4 shrink-0 accent-[oklch(var(--color-accent))]"
+              />
+              {t("judgment.detail.create_workflow")}
+              <Kbd>W</Kbd>
+            </label>
+          )}
         </>
       )}
       <div className={s.railFoot}>

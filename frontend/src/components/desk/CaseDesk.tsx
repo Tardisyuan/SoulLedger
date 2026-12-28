@@ -10,7 +10,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { dossiersApi } from "@soulledger/core/api/dossiers";
 import { concludeRefusalOf, judgmentApi, type JudgmentQueueSource } from "@soulledger/core/api/judgment";
 import { UNDO_MS, useStagedCommit } from "@soulledger/core/hooks/useJudgmentQueue";
-import { useDeferJudgment, useReassignJudgment } from "@soulledger/core/hooks/useJudgments";
+import { useDeferJudgment, useReassignJudgment, useUndeferJudgment } from "@soulledger/core/hooks/useJudgments";
 import { QUEUE_SHORTCUTS } from "@/src/lib/queueShortcuts";
 import { judgmentKeys } from "@soulledger/core/query_keys";
 import { courtLabel } from "@soulledger/core/domain/courts";
@@ -40,7 +40,7 @@ import s from "./desk.module.css";
  * 案卷台(Design 第三十批 第 2 步):门栏(AppLayout 的 `DoorRail`)右边,左是案卷摞(340,第四十六批),中间摊开的一份,右是判栏。
  * 摞:标题、概览行、来源 chip、搜索(`/`)、四组 —— 我认领 / 待定 / 待认领 / 他人手上(最后,只读)。
  * 全站唯一一件一件判的地方(2026-12-28:分诊 `/judgment/queue` 并进来,旧网址跳到这里;批量与查找在 `/judgment`)。
- * 键:J / K 上下一件、↵ 打开卷宗、C 认领、S 放进待定(只读的人是下一件)、/ 搜索;打字时不接,单键总开关关掉时也不接(`lib/hotkeys.ts`)。
+ * 键:J / K 上下一件、↵ 打开卷宗、C 认领、S 放进待定(只读的人是下一件)、R 放回本次待定的、W 发起审批流程(非原审)、/ 搜索;打字时不接,单键总开关关掉时也不接(`lib/hotkeys.ts`)。
  * 393:一栏;点开一件是整屏(一次导航,`?case=<id>`,系统返回回到摞),「‹ 案卷台」回来,「第 n / N 件」。
  *
  * 与官员端 `mobile-officer/src/screens/queue.tsx` 同一套规矩;来源读服务端的 `source`(`deskRules.sourceOf`)。
@@ -230,7 +230,7 @@ export function CaseDesk() {
   });
 
   const sendSeal = (v: DeskSeal) =>
-    judgmentApi.conclude(v.id, { verdict: v.verdict, notes: v.notes }).then(
+    judgmentApi.conclude(v.id, { verdict: v.verdict, notes: v.notes, ...(v.createWorkflow ? { create_workflow: true } : {}) }).then(
       () => void queryClient.invalidateQueries({ queryKey: judgmentKeys.all }),
       (e: unknown) => {
         // 没落下(或说不清):这一件回到摞上,说清是哪一件、为什么。
@@ -238,7 +238,7 @@ export function CaseDesk() {
         showToast(`${t("caseDesk.verdict.commit_error", { name: v.name })} ${concludeFailure(t, e)}`, "error");
       },
     );
-  // W 不勾 = 不说(`create_workflow` 不带):原审由服务端按全部站生成审批流(第四十三批)。
+  // W 不勾 = 不说(`create_workflow` 不带),从不发 false:原审由服务端按全部站生成审批流(第四十三批)。
   const sealWindow = useStagedCommit<DeskSeal>((v) => void sendSeal(v));
 
   /** 这一行停止滑出(滑完,或撤回):从 `leaving` 里拿掉,它的计时器作废。 */
@@ -315,6 +315,9 @@ export function CaseDesk() {
   const defer = useDeferJudgment();
   const reassign = useReassignJudgment();
   const [holding, setHolding] = useState<string | null>(null);
+  /** 本次在台上放进待定的(R 全部放回)。只记在这一页,刷新即清;待定本身在服务端。 */
+  const undefer = useUndeferJudgment();
+  const [heldHere, setHeldHere] = useState<readonly string[]>([]);
   const [reassigning, setReassigning] = useState<{ id: string; name: string } | null>(null);
   const nextAfter = (id: string) => {
     if (currentRef.current === id) select(step(ids, id, ids.indexOf(id) === ids.length - 1 ? -1 : 1));
@@ -328,12 +331,23 @@ export function CaseDesk() {
       {
         onSuccess: () => {
           setHolding(null);
+          setHeldHere((prev) => [...prev.filter((x) => x !== id), id]);
           nextAfter(id);
           showToast(t("desk.deferred_toast"), "success");
         },
         onError: refused,
       },
     );
+  };
+  const restoreHeld = async () => {
+    if (undefer.isPending || heldHere.length === 0) return;
+    const results = await Promise.allSettled(heldHere.map((id) => undefer.mutateAsync(id)));
+    // 已经不在待定里的(别人先放回了)也算放回;别的失败留在名单里,可以再按一次。
+    const code = (e: unknown) => (e as { response?: { data?: { code?: string } } })?.response?.data?.code;
+    const failed = results.flatMap((r, i) => (r.status === "rejected" && code(r.reason) !== "not_deferred" ? [{ id: heldHere[i], reason: r.reason as unknown }] : []));
+    setHeldHere(failed.map((f) => f.id));
+    if (failed.length) refused(failed[0].reason);
+    else showToast(t("judgment.claim.done_restore", { n: String(heldHere.length) }), "success");
   };
   const confirmReassign = (to: number, toName: string) => {
     if (!reassigning) return;
@@ -377,6 +391,7 @@ export function CaseDesk() {
       if (!canClaim) select(step(ids, currentId, 1));
       else if (current && holdable) setHolding(current.row.id);
     },
+    r: () => void restoreHeld(),
     ...(sealWindow.staged ? { u: undo, "mod+z": undo } : {}),
     "/": () => searchRef.current?.focus(),
   }, !layerOpen);
@@ -488,6 +503,23 @@ export function CaseDesk() {
               </span>
             ) : null}
           </div>
+          {/* 本次在台上做了多少(分诊的「已裁决」与「本次延后」)。落印即计,撤回或没提交成的减回去(`gone`)。 */}
+          {gone.length || heldHere.length ? (
+            <div className={s.sitting} data-testid="desk-sitting">
+              {gone.length ? <span data-testid="desk-decided">{t("judgment.queue.session_decided", { n: String(gone.length) })}</span> : null}
+              {heldHere.length ? (
+                <>
+                  <span>{t("judgment.queue.session_deferred", { n: String(heldHere.length) })}</span>
+                  <Button size="sm" variant="secondary" className="gap-2" disabled={undefer.isPending} onClick={() => void restoreHeld()} aria-keyshortcuts="R" data-testid="desk-restore">
+                    {t("judgment.claim.key_restore")}
+                    <span className={s.kbd} aria-hidden="true">
+                      R
+                    </span>
+                  </Button>
+                </>
+              ) : null}
+            </div>
+          ) : null}
         </div>
 
         {failed && !desk.data ? (

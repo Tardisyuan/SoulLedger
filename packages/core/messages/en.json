@@ -2255,6 +2255,8 @@
       "key_restore": "Bring every deferred case back",
       "key_notes": "Focus the notes field",
       "session_deferred": "{{n}} set aside this sitting",
+      "session_decided": "{{n}} ruled this sitting",
+      "key_workflow": "Toggle “Start approval workflow”",
       "restore_all": "Put all back in the queue",
       "key_claim": "Claim this case",
       "reassigned": "Reassigned · {{name}} → {{to}}",

@@ -1,6 +1,6 @@
 /**
  * 案卷台就地判(用户 2026-11-14,fe-ia §3.5):右栏的判栏。按界面测 —— 1–4 只选中、⌘⏎ 落印、这一行滑出、选中到下一件、
- * 5 秒到点才发 `conclude/`、U 收回;未认领的先认领;要理由的裁决送去卷宗整页;393 宽不接键;选中后预取下一件;
+ * 5 秒到点才发 `conclude/`、U 收回;没人认领的也能直接判(2026-12-28);要理由的裁决送去卷宗整页;393 宽不接键;选中后预取下一件;
  * 偏好「落印前先确认」打开时走回读层、当场发、没有撤回条。
  * 第四十六批第一节:判栏是最右一栏(栏头「判栏」),页头只有幽灵的「打开卷宗 ↗」、认领只在判栏;行滑出 400ms(第六十批 P5,此前 440;减少动态 120ms),
  * 选中不等它滑完、落印当场到下一件,紧接着的第二印照收(第六十六批);卷宗淡入只在鼠标点选时播(第六十六批);
@@ -40,6 +40,7 @@ jest.mock("@soulledger/core/api/judgment", () => ({
   judgmentApi: {
     claim: jest.fn().mockResolvedValue({ data: {} }),
     release: jest.fn().mockResolvedValue({ data: {} }),
+    undefer: jest.fn().mockResolvedValue({ data: {} }),
     conclude: jest.fn().mockResolvedValue({ data: {} }),
     defer: jest.fn().mockResolvedValue({ data: {} }),
     reassign: jest.fn().mockResolvedValue({ data: {} }),
@@ -114,6 +115,14 @@ afterEach(() => {
   localStorage.removeItem(SEAL_READBACK_STORAGE_KEY);
 });
 
+/** Every dossier from here on, with these fields changed. */
+const dossierOf = (over: { kind?: string; actions?: object }) => {
+  const base = mockDossier.getMockImplementation()!;
+  mockDossier.mockImplementation(async (id: string) => {
+    const { data } = await base(id);
+    return { data: { ...data, ...(over.actions ? { actions: over.actions } : {}), judgment: { ...data.judgment, ...(over.kind ? { kind: over.kind } : {}) } } };
+  });
+};
 const press = async (init: { key: string; metaKey?: boolean; ctrlKey?: boolean }) => {
   await act(async () => {
     fireEvent.keyDown(window, init);
@@ -266,7 +275,7 @@ describe("案卷台就地判", () => {
     renderWithProviders(<CaseDesk />);
     await screen.findByTestId("desk-row-3");
     fireEvent.click(screen.getByTestId("desk-row-3"));
-    await waitFor(() => expect(screen.getByTestId("desk-rail")).toHaveAttribute("data-state", "claim"));
+    await waitFor(() => expect(screen.getByTestId("desk-rail")).toHaveAttribute("data-state", "judge"));
     expect(screen.getByTestId("desk-open")).toHaveTextContent("↗");
     expect(screen.getByTestId("desk-claim")).toHaveClass("phoneOnly");
     expect(screen.getByTestId("desk-rail-claim")).not.toHaveClass("phoneOnly");
@@ -307,19 +316,28 @@ describe("案卷台就地判", () => {
     expect(screen.getByTestId("desk-row-1")).toBeInTheDocument();
   });
 
-  it("an unclaimed case: the rail is only 认领 C — no verdict keys until it is claimed", async () => {
+  it("an unclaimed case can be ruled on as it is; 认领 C sits above as the secondary button", async () => {
     renderWithProviders(<CaseDesk />);
-    await screen.findByTestId("desk-row-3");
-    fireEvent.click(screen.getByTestId("desk-row-3"));
+    fireEvent.click(await screen.findByTestId("desk-row-3"));
+    await waitFor(() => expect(screen.getByTestId("desk-rail")).toHaveAttribute("data-state", "judge"));
+    fireEvent.click(screen.getByTestId("desk-rail-claim"));
+    await waitFor(() => expect(judgmentApi.claim).toHaveBeenCalledWith("3"));
+    await press({ key: "1" });
+    await press({ key: "Enter", metaKey: true });
+    await run(UNDO_MS);
+    expect(mockConclude).toHaveBeenCalledWith("3", { verdict: "PASSED", notes: "" });
+  });
+
+  it("an unclaimed case the server would not let be concluded: only 认领 C, and the verdict keys do nothing", async () => {
+    dossierOf({ actions: { claim: true, release: false, conclude: false, refusals: {} } });
+    renderWithProviders(<CaseDesk />);
+    fireEvent.click(await screen.findByTestId("desk-row-3"));
     await waitFor(() => expect(screen.getByTestId("desk-rail")).toHaveAttribute("data-state", "claim"));
     expect(document.querySelector('[data-testid="desk-rail"] [data-verdict]')).toBeNull();
-    // 1 / ⌘⏎ do nothing here.
     await press({ key: "1" });
     await press({ key: "Enter", metaKey: true });
     await run(UNDO_MS);
     expect(mockConclude).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByTestId("desk-rail-claim"));
-    await waitFor(() => expect(judgmentApi.claim).toHaveBeenCalledWith("3"));
   });
 
   it("a verdict that needs a reason (原审「不过」) goes to the dossier page instead of sending a refused request", async () => {
@@ -475,6 +493,60 @@ describe("分诊并进来的几样", () => {
     await act(async () => fireEvent.click(buttons[buttons.length - 1]));
     await waitFor(() => expect(judgmentApi.defer).toHaveBeenCalledWith("1", "等城隍补录"));
     await waitFor(() => expect(current()).toBe("desk-row-2"));
+  });
+
+  const hold = async () => {
+    await press({ key: "s" });
+    const layer = screen.getByRole("dialog");
+    fireEvent.change(within(layer).getByRole("textbox"), { target: { value: "等城隍补录" } });
+    const buttons = within(layer).getAllByRole("button");
+    await act(async () => fireEvent.click(buttons[buttons.length - 1]));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  };
+
+  it("R puts back what was held here this sitting; one that is refused stays on the list", async () => {
+    await judging();
+    await press({ key: "r" }); // nothing held: nothing sent
+    expect(judgmentApi.undefer).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("desk-sitting")).toBeNull();
+    await hold();
+    expect(screen.getByTestId("desk-sitting")).toHaveTextContent("本次延后 1 件");
+    (judgmentApi.undefer as jest.Mock).mockRejectedValueOnce({ response: { data: { code: "claimed_by_other" } } });
+    await press({ key: "r" });
+    await waitFor(() => expect(judgmentApi.undefer).toHaveBeenCalledWith("1"));
+    await waitFor(() => expect(mockShowToast).toHaveBeenLastCalledWith(expect.any(String), "error"));
+    expect(screen.getByTestId("desk-sitting")).toHaveTextContent("本次延后 1 件");
+    await act(async () => fireEvent.click(screen.getByTestId("desk-restore")));
+    await waitFor(() => expect(screen.queryByTestId("desk-sitting")).toBeNull());
+    expect(judgmentApi.undefer).toHaveBeenCalledTimes(2);
+  });
+
+  it("counts what was ruled this sitting; an undone seal is taken off again", async () => {
+    await judging();
+    expect(screen.queryByTestId("desk-decided")).toBeNull();
+    await press({ key: "1" });
+    await press({ key: "Enter", metaKey: true });
+    expect(screen.getByTestId("desk-decided")).toHaveTextContent("本次裁决 1 件");
+    await press({ key: "u" });
+    expect(screen.queryByTestId("desk-decided")).toBeNull();
+  });
+
+  it("W: an original case always gets its workflow, so there is a sentence and no box", async () => {
+    await judging();
+    expect(screen.getByTestId("desk-rail-workflow-forced")).toBeInTheDocument();
+    expect(screen.queryByTestId("desk-rail-workflow")).toBeNull();
+  });
+
+  it("W on a reopened case toggles it, and the verdict carries it", async () => {
+    dossierOf({ kind: "REOPEN" });
+    await judging();
+    expect(screen.getByTestId("desk-rail-workflow")).not.toBeChecked();
+    await press({ key: "w" });
+    expect(screen.getByTestId("desk-rail-workflow")).toBeChecked();
+    await press({ key: "1" });
+    await press({ key: "Enter", metaKey: true });
+    await run(UNDO_MS);
+    expect(mockConclude).toHaveBeenCalledWith("1", { verdict: "PASSED", notes: "", create_workflow: true });
   });
 
   it("read-only: S is just the next case — no layer, no request; J the same", async () => {
