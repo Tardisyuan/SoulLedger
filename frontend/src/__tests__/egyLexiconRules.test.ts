@@ -846,7 +846,8 @@ describe("egy 词表规则", () => {
     // 731 → 703:同日复查其余无人引用的键，删 93 个，其中 28 个在修订表里。
     // 703 → 698:2026-12-28 分诊并进案卷台、审计无权限页改用 403,五个键没有代码读了,删掉;同日「一页一个名字」,
     // 标题跟菜单走,realms.title 随包回填为菜单的 Iri Ta。
-    expect(Object.keys(table)).toHaveLength(698);
+    // 698 → 697:同日定时任务页改用共用的殿名写法,scheduler.groups.tenant 没有代码读了,删掉。
+    expect(Object.keys(table)).toHaveLength(697);
     const drift = Object.entries(table)
       .filter(([k, v]) => EGY[k] !== v)
       .map(([k, v]) => `${k}: 表=${v} 包=${EGY[k]}`);

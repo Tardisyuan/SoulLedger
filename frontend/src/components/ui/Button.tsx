@@ -53,7 +53,7 @@ const button = cva(
         ],
         /** Inline and dialog "cancel": no border at rest. */
         ghost: [
-          "bg-transparent text-[oklch(var(--color-ink))] border-transparent",
+          "bg-[var(--button-fill,transparent)] text-[oklch(var(--color-ink))] border-transparent",
           "hover:bg-[oklch(var(--color-surface-2))]",
           "active:bg-[oklch(var(--color-line))]",
         ],

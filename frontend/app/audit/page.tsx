@@ -554,6 +554,7 @@ function AuditPageContent() {
           its own <Pagination> off the four props below, and filling both would
           put two pagination bars on the page. */}
       <DataGrid<AuditRow>
+        className="audit-rows"
         caption={t("audit.title")}
         columns={columns}
         hiddenColumns={columnVis.hidden}

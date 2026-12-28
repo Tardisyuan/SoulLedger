@@ -353,8 +353,8 @@ function DispatchTable({
               <p className="max-w-80 truncate text-xs font-normal text-[oklch(var(--color-ink-muted))]" title={d.reason}>{d.reason}</p>
             )}
           </td>
-          {columnVis.isVisible("route") && <td className="px-3 py-2 font-mono text-xs whitespace-nowrap text-[oklch(var(--color-ink-muted))]">
-            {d.source_tenant_code} → {d.target_tenant_code ?? <MissingValue kind="unrecorded" />}
+          {columnVis.isVisible("route") && <td className="px-3 py-2 text-xs whitespace-nowrap text-[oklch(var(--color-ink-muted))]" title={`${d.source_tenant_code} → ${d.target_tenant_code ?? ""}`}>
+            {tenantLabel(t, { code: d.source_tenant_code })} → {d.target_tenant_code ? tenantLabel(t, { code: d.target_tenant_code }) : <MissingValue kind="unrecorded" />}
           </td>}
           {/* `proposed_at` was in the response and unread, so the queue could
               not be triaged by age. Mono + tabular-nums so the timestamps line

@@ -112,9 +112,15 @@ function Monthly({ data }: { data: JudgmentAnnual }) {
           style={{ stroke: `oklch(var(${TREND_TOKENS.current}))` }}
         />
       </svg>
-      <div aria-hidden="true" className="mt-2 grid grid-cols-12 font-mono text-xs text-[oklch(var(--color-ink-muted))]">
+      <div aria-hidden="true" className="relative mt-2 h-4 font-mono text-xs text-[oklch(var(--color-ink-muted))]">
         {data.monthly.map((_, k) => (
-          <span key={k} className={k === 0 ? "text-left" : k === 11 ? "text-right" : "text-center"}>{k + 1}</span>
+          <span
+            key={k}
+            className={`absolute ${k === 0 ? "" : k === 11 ? "-translate-x-full" : "-translate-x-1/2"}`}
+            style={{ left: `${(x(k) / W) * 100}%` }}
+          >
+            {k + 1}
+          </span>
         ))}
       </div>
       <figcaption className="mt-2 flex gap-4 text-xs text-[oklch(var(--color-ink-muted))]">

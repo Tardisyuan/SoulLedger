@@ -7,6 +7,7 @@ import { CIVILIZATION_OPTIONS } from "@soulledger/core/config/civilizations";
 import { useDebouncedValue } from "@soulledger/core/hooks/useDebouncedValue";
 import { useRememberedFilters } from "@/src/lib/rememberedFilters";
 import { useTenant } from "@/src/contexts/TenantContext";
+import { formatListDate } from "@soulledger/core/domain/dates";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { usePlaque } from "@/src/components/plaque/Plaque";
 import { useHall, useHallCivilization } from "@/src/components/plaque/useHall";
@@ -336,7 +337,7 @@ function Journal({ rows, closing }: { rows: LedgerJournalRow[]; closing: number 
 
 /** 整行可点:一条 `Link` 用 `::after` 盖住整行,进入该户详情的「乙 · 功过」。 */
 function JournalRow({ row, balance }: { row: LedgerJournalRow; balance: number | null }) {
-  const { t, formatDateTime } = useI18n();
+  const { t, locale, formatDateTime } = useI18n();
   const merit = row.record_type === "MERIT";
   // VIEWER 拿到的 `weight` 是 null(P-02):收 / 支 / 结余三格都空着,不把 null 画成 0、不从期末倒推结余。
   const weight = row.weight;
@@ -350,7 +351,7 @@ function JournalRow({ row, balance }: { row: LedgerJournalRow; balance: number |
       className={`${JOURNAL_COLS} relative items-center min-h-(--table-row-h) max-md:py-2 border-b border-[oklch(var(--color-line))] hover:bg-[oklch(var(--color-surface-2))] [grid-template-areas:'s_r_p_b'_'m_m_m_m'] md:[grid-template-areas:'d_s_c_m_r_p_b']`}
     >
       <span className={`[grid-area:d] max-md:hidden ${MONO_LABEL}`} title={formatDateTime(row.recorded_at)}>
-        {row.day.slice(5)}
+        {formatListDate(row.day, locale)}
       </span>
       <span className="[grid-area:s] text-sm truncate" title={row.soul_name}>
         <Link href={`/souls/${row.soul_id}#soul-karma`} className={ROW_LINK}>
@@ -364,7 +365,7 @@ function JournalRow({ row, balance }: { row: LedgerJournalRow; balance: number |
       </span>
       <span className="[grid-area:m] text-xs text-[oklch(var(--color-ink-muted))] truncate" title={summary}>
         <span className="md:hidden font-mono">
-          {row.day.slice(5)} · {category} ·{" "}
+          {formatListDate(row.day, locale)} · {category} ·{" "}
         </span>
         {summary}
       </span>

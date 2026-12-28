@@ -6,6 +6,7 @@
  * the API module is the only thing stubbed.
  */
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { formatListDate } from "@soulledger/core/domain/dates";
 import SoulInboxPage from "@/app/soul-inbox/page";
 import { tZh } from "./support/zhBundle";
 import { renderWithProviders } from "./support/render";
@@ -380,7 +381,7 @@ it("the draft is restored from the server after a reload", async () => {
   renderPage(); // 新的 QueryClient = 重新加载页面
   thread = await openThread();
   await waitFor(() => expect(box().value).toBe("上次没写完"));
-  expect(within(thread).getByText(tZh("soul_inbox.draft_saved", { time: "dt(2026-09-18T02:00:00Z)" }))).toBeInTheDocument();
+  expect(within(thread).getByText(tZh("soul_inbox.draft_saved", { time: formatListDate("2026-09-18T02:00:00Z", "zh-Hans")! }))).toBeInTheDocument();
   // 恢复不是一次保存。
   expect(apiMock.saveDraft).not.toHaveBeenCalled();
 });
@@ -433,7 +434,7 @@ it("typing saves the draft after a pause, and blur saves at once", async () => {
   fireEvent.focusOut(box); // React 的 onBlur 听的是 focusout
   // 失焦立即存,不等 1 秒:超时比防抖短,于是这里绿只能是失焦存的。
   await waitFor(() => expect(apiMock.saveDraft).toHaveBeenLastCalledWith("c1", "来信收悉,依律"), { timeout: 500 });
-  await within(thread).findByText(tZh("soul_inbox.draft_saved", { time: "dt(2026-09-18T03:00:00Z)" }));
+  await within(thread).findByText(tZh("soul_inbox.draft_saved", { time: formatListDate("2026-09-18T03:00:00Z", "zh-Hans")! }));
 });
 
 it("a closed thread asks for no draft and saves none", async () => {

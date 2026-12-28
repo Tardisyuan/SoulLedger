@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useDebouncedValue } from "@soulledger/core/hooks/useDebouncedValue";
 import { useTenant } from "@/src/contexts/TenantContext";
+import { formatListDate } from "@soulledger/core/domain/dates";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { useToast } from "@/src/contexts/ToastContext";
 import { usePlaque } from "@/src/components/plaque/Plaque";
@@ -104,7 +105,7 @@ export default function DeathSyncPage() {
 }
 
 function DeathSyncRoute() {
-  const { t, formatDateTime } = useI18n();
+  const { t, locale } = useI18n();
   const hall = useHall(t("plaque.office.records"));
   usePlaque({ hall });
   const { user } = useTenant();
@@ -302,7 +303,7 @@ function DeathSyncRoute() {
                 )}
               </td>
               <td className="px-3 py-2 font-mono text-xs whitespace-nowrap text-[oklch(var(--color-ink-muted))]">
-                {formatDateTime(reg.request_timestamp)}
+                {formatListDate(reg.request_timestamp, locale)}
               </td>
               <td className="px-3 py-2 text-right font-mono text-xs tabular-nums text-[oklch(var(--color-ink-muted))]">
                 {/* `!= null`,不是真值判断:`processing_duration_ms` 是 `number | null`,

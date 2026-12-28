@@ -108,13 +108,13 @@ function MenuButtonsPageContent() {
                 <summary className="cursor-pointer py-2 text-sm font-medium text-[oklch(var(--color-ink))]">
                   {t("menu_buttons.count", { menu: menuName, n: String(buttons.length) })}
                 </summary>
-                <table className="w-full text-sm">
+                <table className="w-full text-sm md:table-fixed">
                   <thead>
                     <tr className="text-left text-2xs text-[oklch(var(--color-ink-subtle))]">
                       <th scope="col" className="w-16 px-3 py-1 font-normal">{t("menu_buttons.col_show")}</th>
                       <th scope="col" className="px-3 py-1 font-normal">{t("menu_buttons.name")}</th>
-                      <th scope="col" className="px-3 py-1 font-normal">{t("menu_buttons.col_where")}</th>
-                      <th scope="col" className="px-3 py-1 font-normal">{t("menu_buttons.col_perm")}</th>
+                      <th scope="col" className="md:w-1/4 px-3 py-1 font-normal">{t("menu_buttons.col_where")}</th>
+                      <th scope="col" className="md:w-1/3 px-3 py-1 font-normal">{t("menu_buttons.col_perm")}</th>
                     </tr>
                   </thead>
                   <tbody>

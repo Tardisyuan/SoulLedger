@@ -1078,6 +1078,33 @@
     .event-rows td[data-col="detail"]:has([data-missing]) {
       display: none;
     }
+    /* 审计日志同一种窄屏行:操作 + 用户 / 影响对象 / 时间 + IP(2026-12-28:影响对象原来在屏外)。 */
+    .audit-rows thead {
+      display: none;
+    }
+    .audit-rows :is(table, tbody, tr[data-group-head], tr[data-group-head] > th) {
+      display: block;
+    }
+    .audit-rows tbody tr:has([data-col]) {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: 4px 12px;
+      height: auto;
+      padding: 10px 4px;
+    }
+    .audit-rows td[data-col] {
+      padding: 0;
+    }
+    .audit-rows td:is([data-col="action"], [data-col="user"]) {
+      grid-row: 1;
+    }
+    .audit-rows td[data-col="affected"] {
+      grid-row: 2;
+      grid-column: 1 / -1;
+    }
+    .audit-rows td:is([data-col="timestamp"], [data-col="ip"]) {
+      grid-row: 3;
+    }
   }
 
   /* 393 窄屏筛选条的快捷 chip 一行(`FilterBar`,第三十批第 1 步第 4 条):横滑,右缘 40px 渐隐,告诉人后面还有。 */

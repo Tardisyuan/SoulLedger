@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { crossTenantJudgmentsApi, judgmentApi, judgmentAppealsApi, officerAppApi } from "@soulledger/core/api";
-import { pad2 } from "@soulledger/core/domain/dates";
+import { formatListDate } from "@soulledger/core/domain/dates";
 import type { JudgmentHallStats } from "@soulledger/core/api/judgment";
 import { localName } from "@soulledger/core/domain/localName";
 import { getCivilizationFromTenantCode } from "@soulledger/core/config/civilizations";
@@ -230,7 +230,7 @@ const H = 80;
 
 /** 近 12 周结案:本季墨色 2px 实线、上季 faint 1.5px 虚线(`TREND_TOKENS` / `TREND_STROKE`,第四十七批);十字线停在指着的那一周,默认本周。 */
 function TrendCard({ stats, loading }: { stats?: JudgmentHallStats; loading: boolean }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const weeks = stats?.weeks ?? [];
   const [at, setAt] = useState<number | null>(null);
   const last = weeks.length - 1;
@@ -280,7 +280,7 @@ function TrendCard({ stats, loading }: { stats?: JudgmentHallStats; loading: boo
             aria-valuemin={1}
             aria-valuemax={weeks.length}
             aria-valuenow={i + 1}
-            aria-valuetext={t("overview.trend.week", { n: String(i + 1), date: week.week_start.slice(5) })}
+            aria-valuetext={t("overview.trend.week", { n: String(i + 1), date: formatListDate(week.week_start, locale) ?? "" })}
             className="relative h-20"
             onPointerMove={(e) => pick(e.clientX, e.currentTarget.getBoundingClientRect())}
             onPointerLeave={() => setAt(null)}
@@ -322,7 +322,7 @@ function TrendCard({ stats, loading }: { stats?: JudgmentHallStats; loading: boo
               style={i > last / 2 ? { right: `calc(${100 - (x(i) / W) * 100}% + 12px)` } : { left: `calc(${left} + 12px)` }}
             >
               <div className="text-[oklch(var(--color-ink-muted))]">
-                {t("overview.trend.week", { n: String(i + 1), date: week.week_start.slice(5) })}
+                {t("overview.trend.week", { n: String(i + 1), date: formatListDate(week.week_start, locale) ?? "" })}
               </div>
               <div className="text-[oklch(var(--color-ink))]">
                 <span aria-hidden="true" style={{ color: `oklch(var(${TREND_TOKENS.current}))` }}>━ </span>
@@ -481,7 +481,7 @@ function MapThumb({ civ }: { civ: string }) {
  * 不放个人中心:那里是账号设置,官员每天进的是概览。代看时不取(接口拒绝代看令牌,数也不是被代看的那个人的)。
  */
 function MyStatsCard() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const viewing = useImpersonation() !== null;
   const q = useQuery({
     queryKey: [...judgmentKeys.all, "officer-stats"],
@@ -492,7 +492,7 @@ function MyStatsCard() {
   if (viewing) return null;
   const s = q.data;
   const now = new Date();
-  const since = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-01`;
+  const since = formatListDate(new Date(now.getFullYear(), now.getMonth(), 1), locale, { time: false }) ?? "";
   return (
     <section data-overview-mine="" className={`${CARD} p-4`}>
       <h2 className="font-title text-lg text-[oklch(var(--color-ink))]">{t("officer_app.stats.title")}</h2>

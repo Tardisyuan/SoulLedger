@@ -112,7 +112,7 @@ export function WebhooksPanel() {
   });
 
   return (
-    <>
+    <div className="space-y-6">
       <PageSection
         title={t("death_sync.webhooks.title")}
         actions={
@@ -140,7 +140,7 @@ export function WebhooksPanel() {
           keyExtractor={(hook) => hook.id}
           renderRow={(hook) => (
             <>
-              <td className="px-3 py-2 font-mono text-xs break-all text-[oklch(var(--color-ink))]">{hook.url}</td>
+              <td className="px-3 py-2 min-w-60 font-mono text-xs break-all text-[oklch(var(--color-ink))]">{hook.url}</td>
               <td className="px-3 py-2 text-sm text-[oklch(var(--color-ink-muted))]">{hook.api_key_name}</td>
               <td data-testid="webhook-events" className="px-3 py-2 text-xs text-[oklch(var(--color-ink-muted))]">
                 {(hook.events ?? []).length === 0
@@ -220,7 +220,7 @@ export function WebhooksPanel() {
       </PageSection>
 
       <DeliveriesSection key={deliveriesFor?.id ?? "all"} webhook={deliveriesFor} onClear={() => setDeliveriesFor(null)} />
-    </>
+    </div>
   );
 }
 

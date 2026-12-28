@@ -9,6 +9,7 @@ import { HallOverview } from "@/src/components/dashboard/HallOverview";
 import { StatCard } from "@/src/components/dashboard/StatCard";
 import { renderWithProviders } from "./support/render";
 import { tZh } from "./support/zhBundle";
+import { formatListDate } from "@soulledger/core/domain/dates";
 
 const mockPush = jest.fn();
 const mockShowToast = jest.fn();
@@ -273,11 +274,11 @@ describe("近 12 周结案", () => {
     expect(week).toHaveClass("text-[oklch(var(--color-ink))]");
     expect(week.className).not.toMatch(/main-ink/);
     const tip = card.querySelector("[data-trend-tip]") as HTMLElement;
-    expect(tip).toHaveTextContent(`第 12 周 · ${weeks[11].week_start.slice(5)}`);
+    expect(tip).toHaveTextContent(`第 12 周 · ${formatListDate(weeks[11].week_start)}`);
     expect(tip).toHaveTextContent("本季 31");
     expect(tip).toHaveTextContent("上季 21");
     fireEvent.keyDown(within(card).getByRole("slider"), { key: "ArrowLeft" });
-    expect(tip).toHaveTextContent(`第 11 周 · ${weeks[10].week_start.slice(5)}`);
+    expect(tip).toHaveTextContent(`第 11 周 · ${formatListDate(weeks[10].week_start)}`);
     expect(tip).toHaveTextContent("本季 30");
   });
 

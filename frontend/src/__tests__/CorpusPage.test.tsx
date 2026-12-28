@@ -305,9 +305,9 @@ describe("the right rail", () => {
     await screen.findByTestId("corpus-reading");
     const rail = screen.getByTestId("corpus-rail");
     expect(rail).not.toHaveTextContent("接口不能按律条查判决");
-    expect(within(rail).getByTestId("corpus-versions")).toHaveTextContent(/^第 1 版自 2026-08-27 起施行$/);
+    expect(within(rail).getByTestId("corpus-versions")).toHaveTextContent(/^第 1 版自 8月27日 起施行$/);
     await open("VII");
-    expect(screen.getByTestId("corpus-versions")).toHaveTextContent(/^第 3 版自 2026-09-30 起施行$/);
+    expect(screen.getByTestId("corpus-versions")).toHaveTextContent(/^第 3 版自 9月30日 起施行$/);
     await open("IX · XXVI");
     const miss = screen.getByTestId("corpus-versions");
     expect(miss.querySelector('[data-missing="unrecorded"]')).not.toBeNull();
@@ -333,7 +333,7 @@ describe("the right rail", () => {
     const rows = within(list).getAllByRole("listitem");
     expect(rows[0]).toHaveTextContent("魂-j2");
     expect(rows[0]).toHaveTextContent("✕");
-    expect(rows[0]).toHaveTextContent("2026-03-02");
+    expect(rows[0]).toHaveTextContent("3月2日");
     expect(within(rows[0]).getByRole("link")).toHaveAttribute("href", "/judgment/j2");
     // An open case has no verdict glyph, and says it is open.
     expect(rows[1]).toHaveTextContent("未结");

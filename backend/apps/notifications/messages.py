@@ -53,6 +53,7 @@ MESSAGES = {
         "workflow_pick_overdue": {"title": "{{realm}}超过 3 天未选站", "body": "{{soul}} · 审批流程停在{{realm}}门口已 {{n}} 天。可以再提醒，或按默认流程走。"},
         "workflow_nodes_adjusted": {"title": "审批流程的站有变动", "body": "{{soul}} · {{by}}:加回 {{added}},跳过 {{skipped}}。理由:{{reason}}"},
         "workflow_pick_withdrawn": {"title": "选站待办已撤回", "body": "跨域审判「{{title}}」已取消,{{soul}}的选站不用再做。"},
+        "cross_judgment_joined": {"title": "跨域审判有新席位", "body": "{{tenant}}已加入跨域审判「{{title}}」。"},
         "cross_judgment_concluded": {"title": "跨域审判已结案", "body": "跨域审判「{{title}}」已结案，结论：通过。"},
         "cross_judgment_concluded_fail": {"title": "跨域审判已结案", "body": "跨域审判「{{title}}」已结案，结论：不过。"},
         "cross_judgment_cancelled": {"title": "跨域审判已取消", "body": "跨域审判「{{title}}」已取消。理由：{{reason}}"},
@@ -124,6 +125,7 @@ MESSAGES = {
         "workflow_pick_overdue": {"title": "{{realm}} hasn’t picked in 3 days", "body": "{{soul}} · the flow has waited at {{realm}} for {{n}} days. Remind again, or go with the default flow."},
         "workflow_nodes_adjusted": {"title": "Stations changed in an approval flow", "body": "{{soul}} · {{by}}: restored {{added}}, skipped {{skipped}}. Reason: {{reason}}"},
         "workflow_pick_withdrawn": {"title": "Pick-stations task withdrawn", "body": "The cross-realm judgment “{{title}}” was cancelled; no need to pick stations for {{soul}}."},
+        "cross_judgment_joined": {"title": "A hall joined a cross-realm judgment", "body": "{{tenant}} has joined the cross-realm judgment {{title}}."},
         "cross_judgment_concluded": {"title": "Cross-realm judgment concluded", "body": "The cross-realm judgment {{title}} has concluded: passed."},
         "cross_judgment_concluded_fail": {"title": "Cross-realm judgment concluded", "body": "The cross-realm judgment {{title}} failed."},
         "cross_judgment_cancelled": {"title": "Cross-realm judgment cancelled", "body": "The cross-realm judgment {{title}} was cancelled. Reason: {{reason}}"},
@@ -240,6 +242,7 @@ KIND_BY_TYPE = {
     "DEATH_SYNC_RETRY_FAILED": "death_sync_retry_failed",
     "WORKFLOW_ASSIGNED": "workflow_assigned",
     "JUDGMENT_CONCLUDED": "cross_judgment_concluded",
+    "CROSS_JUDGMENT_INVITED": "cross_judgment_joined",
     "JUDGMENT_CLAIM_CHANGED": "judgment_reassigned_away",
     # 城隍初审:收案(给这位城隍名下的官员,没有就给本殿管理员)与退回补正(给本殿管理员),`apps/judgment/city_gods.py`。
     "CITY_GOD_CASE_RECEIVED": "city_god_case_received",

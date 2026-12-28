@@ -37,4 +37,8 @@ describe("formatListDate: a list's date, without this year and without seconds",
     expect(formatListDate(bce, "zh-Hans")).toBe("前202年4月27日");
     expect(formatListDate(bce, "en")).toBe("202 BCE · April 27");
   });
+
+  it("a date-only value is that day and never prints a time", () => {
+    expect(formatListDate("2026-08-27", "zh-Hans", { now: NOW })).toBe("8月27日");
+  });
 });

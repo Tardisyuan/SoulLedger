@@ -112,7 +112,7 @@ export function JudgmentEvidenceAdmission({
                 key={record.id}
                 data-testid="evidence-row"
                 data-admitted={admitted ? "true" : "false"}
-                className={`grid grid-cols-[24px_minmax(0,1fr)_60px] md:grid-cols-[24px_88px_minmax(0,1fr)_96px_60px] items-center gap-x-3 min-h-(--control-h-sm) py-1 border-b border-[oklch(var(--color-rule))] focus-within:bg-[oklch(var(--color-surface-2))] ${
+                className={`grid grid-cols-[24px_minmax(0,1fr)_60px] md:grid-cols-[24px_120px_minmax(0,1fr)_96px_60px] items-center gap-x-3 min-h-(--control-h-sm) py-1 border-b border-[oklch(var(--color-rule))] focus-within:bg-[oklch(var(--color-surface-2))] ${
                   admitted ? "" : "opacity-65"
                 }`}
               >
@@ -137,7 +137,7 @@ export function JudgmentEvidenceAdmission({
                     {admitted ? "✓" : "✕"}
                   </span>
                 )}
-                <span className="font-mono text-xs tabular-nums text-[oklch(var(--color-ink-subtle))] max-md:hidden">{when}</span>
+                <span className="font-mono text-xs tabular-nums whitespace-nowrap text-[oklch(var(--color-ink-subtle))] max-md:hidden">{when}</span>
                 <span className="min-w-0">
                   <span className="flex min-w-0 items-center gap-2">
                     {/* 功过记号(第三十批第 3 步第 4 条):形状答「功还是过」,颜色只在右边的数上。 */}

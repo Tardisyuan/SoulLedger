@@ -2,6 +2,7 @@
 
 import { Fragment, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
+import { formatListDate } from "@soulledger/core/domain/dates";
 import { useI18n } from "@/src/contexts/I18nContext";
 import type { Statute, StatuteCorpus } from "@soulledger/core/api";
 import { useAllStatutes } from "@soulledger/core/hooks/useStatutes";
@@ -462,7 +463,7 @@ function CorpusRoute({ linkedArticle, linkedQuery }: { linkedArticle: string; li
                   <>
                     <span className="text-[oklch(var(--color-ink))]">{t("judgment.corpus.revision", { n: String(selected.statute.revision) })}</span>
                     <span className="block pt-1 text-2xs text-[oklch(var(--color-ink-subtle))]">
-                      {t("judgment.corpus.effective_from", { date: selected.statute.effective_from })}
+                      {t("judgment.corpus.effective_from", { date: formatListDate(selected.statute.effective_from, locale) ?? "" })}
                     </span>
                   </>
                 ) : (

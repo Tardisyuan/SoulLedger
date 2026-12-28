@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { judgmentApi, PAGE_SIZE } from "@soulledger/core/api";
 import { judgmentKeys } from "@soulledger/core/query_keys";
+import { formatListDate } from "@soulledger/core/domain/dates";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { Button } from "@/src/components/ui/Button";
 import { DomainText } from "@/src/components/ui/DomainValue";
@@ -18,7 +19,7 @@ import { VerdictBadge } from "@/src/components/ui/StatusBadge";
  * 父组件按律条 `key` 挂它,换一条律条时页码归一。
  */
 export function CorpusCitedBy({ statuteId }: { statuteId: string }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [page, setPage] = useState(1);
   const { data, isLoading, isError } = useQuery({
     queryKey: [...judgmentKeys.all, "cited-by", statuteId, page],
@@ -45,7 +46,7 @@ export function CorpusCitedBy({ statuteId }: { statuteId: string }) {
               <span className="justify-self-end font-mono text-2xs whitespace-nowrap">{t("judgment.corpus.cited_by_open")}</span>
             )}
             <span className="col-span-2 font-mono text-2xs text-[oklch(var(--color-ink-subtle))]">
-              {(j.concluded_at ?? j.created_at).slice(0, 10)}
+              {formatListDate(j.concluded_at ?? j.created_at, locale, { time: false })}
             </span>
           </li>
         ))}

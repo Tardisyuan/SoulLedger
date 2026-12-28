@@ -2957,7 +2957,18 @@
       "loginlog": "登录日志",
       "post": "帖子",
       "auth": "登录",
-      "disposition": "处置"
+      "disposition": "处置",
+      "approvalworkflow": "审批流程",
+      "approvalnode": "审批节点",
+      "negativeconfession": "否定供述",
+      "judgmentcitation": "援引律条",
+      "judgmentcomment": "审判评议",
+      "usernotification": "通知",
+      "sentenceplan": "去处计划",
+      "sentencenode": "去处计划的站",
+      "capturewarrant": "勾魂牒",
+      "soul_account": "灵魂账号",
+      "follow": "关注"
     },
     "timeline": {
       "all_resources": "全部权限资源",
@@ -4893,7 +4904,6 @@
     "manage_hint": "需要「管理定时任务」权限才能启停、编辑或运行",
     "groups": {
       "global": "全局任务",
-      "tenant": "租户 {{code}}",
       "count": "{{count}} 项"
     },
     "filters": {
@@ -7110,6 +7120,10 @@
     "rebirth_status_terminated": {
       "title": "转生申请状态更新",
       "body": "你的转生申请状态：已终止。"
+    },
+    "cross_judgment_joined": {
+      "title": "跨域审判有新席位",
+      "body": "{{tenant}}已加入跨域审判「{{title}}」。"
     }
   },
   "social_moderation": {
@@ -9202,7 +9216,6 @@
     "title": "城隍初审",
     "empty": "没有在初审的案子",
     "only_mine": "只看我的城隍",
-    "filter_city_god": "城隍 · 全部",
     "status": {
       "PENDING": "待初审",
       "RETURNED": "退回补正",

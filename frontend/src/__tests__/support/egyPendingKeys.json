@@ -1,1 +1,15 @@
-[]
+[
+  "audit.resources.approvalnode",
+  "audit.resources.approvalworkflow",
+  "audit.resources.capturewarrant",
+  "audit.resources.follow",
+  "audit.resources.judgmentcitation",
+  "audit.resources.judgmentcomment",
+  "audit.resources.negativeconfession",
+  "audit.resources.sentencenode",
+  "audit.resources.sentenceplan",
+  "audit.resources.soul_account",
+  "audit.resources.usernotification",
+  "official_notify.cross_judgment_joined.body",
+  "official_notify.cross_judgment_joined.title"
+]

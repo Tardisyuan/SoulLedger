@@ -204,7 +204,8 @@ export default function NotificationsPage() {
     }
   };
 
-  const formatDate = (dateString: string) => formatDateTime(dateString);
+  // 日期写在组头上,行里只写时分。
+  const formatTime = (value: string) => formatDateTime(value, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
   const unreadCount = notifications.filter((n) => !n.is_read).length;
   const allSelected = notifications.length > 0 && notifications.every((n) => selectedIds.has(String(n.id)));
@@ -398,7 +399,7 @@ export default function NotificationsPage() {
                     {notification.title}
                   </h2>
                   <span className="text-xs font-mono text-[oklch(var(--color-ink-subtle))] shrink-0">
-                    {formatDate(notification.created_at)}
+                    {formatTime(notification.created_at)}
                   </span>
                 </div>
                 <p

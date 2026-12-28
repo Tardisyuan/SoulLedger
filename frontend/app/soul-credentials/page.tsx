@@ -16,6 +16,7 @@ import {
   useRetryCredential,
   useSoulCredentials,
 } from "@soulledger/core/hooks/useSoulAccounts";
+import { formatListDate } from "@soulledger/core/domain/dates";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { usePlaque } from "@/src/components/plaque/Plaque";
 import { useHall } from "@/src/components/plaque/useHall";
@@ -63,7 +64,7 @@ const ROW_GRID = "md:grid md:grid-cols-[minmax(0,2fr)_minmax(0,0.6fr)_minmax(0,2
 
 
 function CredentialsPageContent() {
-  const { t, formatDateTime } = useI18n();
+  const { t, locale } = useI18n();
   usePlaque({ hall: useHall(t("plaque.office.rules")) });
   const { showToast } = useToast();
   const queryClient = useQueryClient();
@@ -308,18 +309,18 @@ function CredentialsPageContent() {
                   {c.email_not_synced === "taken" && <EmailNotSyncedNote />}
                   {c.revealed_at && (
                     <p className="text-xs text-[oklch(var(--color-ink-subtle))] break-words">
-                      {t("soul_accounts.credentials.revealed_by", { by: c.revealed_by ?? "", time: formatDateTime(c.revealed_at) })}
+                      {t("soul_accounts.credentials.revealed_by", { by: c.revealed_by ?? "", time: formatListDate(c.revealed_at, locale) ?? "" })}
                     </p>
                   )}
                   {c.delivered_at && (
                     <p className="text-xs text-[oklch(var(--color-ink-subtle))] break-words">
-                      {t("soul_accounts.credentials.delivered_by", { by: c.delivered_by ?? "", time: formatDateTime(c.delivered_at) })}
+                      {t("soul_accounts.credentials.delivered_by", { by: c.delivered_by ?? "", time: formatListDate(c.delivered_at, locale) ?? "" })}
                     </p>
                   )}
                 </div>
                 <div className="min-w-0">
                   <p className={label}>{t("soul_accounts.fields.expires_at")}</p>
-                  <p className="font-mono text-xs">{formatDateTime(c.expires_at)}</p>
+                  <p className="font-mono text-xs">{formatListDate(c.expires_at, locale)}</p>
                   {expired && c.status !== "DELIVERED" && <Badge tone="error" glyph="✕">{t("soul_accounts.credentials.expired")}</Badge>}
                 </div>
                 <div className="flex flex-wrap items-center gap-1 md:justify-end">

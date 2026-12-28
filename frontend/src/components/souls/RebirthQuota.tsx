@@ -43,16 +43,16 @@ export function quotaUsedText(row: Pick<RebirthQuotaUsage, "limit" | "used">, t:
  * 不用 danger:满额是正常状态,不是错误。没拿到数(加载中 / 出错)就不画这一行。
  */
 export function RebirthQuotaStrip() {
-  const { t } = useI18n();
+  const { t, formatDate } = useI18n();
   const { data } = useRebirthQuota();
   if (!data) return null;
   const byForm = new Map(data.map((r) => [r.rebirth_form, r]));
   return (
     <section aria-labelledby="rebirth-quota-title" data-testid="rebirth-quota-strip" className="pb-4">
       <h2 id="rebirth-quota-title" className="mb-2 text-2xs uppercase text-[oklch(var(--color-ink-muted))]">
-        {t("rebirths.quota.title", { month: utcMonth() })}
+        {t("rebirths.quota.title", { month: formatDate(`${utcMonth()}-01T00:00`, { year: "numeric", month: "long" }) })}
       </h2>
-      <ul className="m-0 grid list-none grid-cols-2 gap-2 p-0 sm:grid-cols-4 lg:grid-cols-7">
+      <ul className="m-0 grid list-none gap-2 p-0 max-sm:grid-flow-col max-sm:auto-cols-[9.5rem] max-sm:overflow-x-auto sm:grid-cols-4 lg:grid-cols-7">
         {STRIP_FORMS.map((form) => {
           const row = byForm.get(form) ?? { rebirth_form: form, limit: null, used: 0 };
           const full = quotaIsFull(row);

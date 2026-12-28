@@ -76,13 +76,14 @@ export function useHeadMarkAvoidance(headRef: RefObject<HTMLElement | null>) {
       mark.hidden = false;
       const markLeft = box.right - right - mark.getBoundingClientRect().width;
       // 标题的字(不是 flex-1 撑开的 <h1> 盒)的右缘。
-      const h1 = head.querySelector("h1");
       let titleRight = -Infinity;
-      if (h1?.textContent) {
+      // 标题上方那行小字(案号、殿)也算:手机上它比人名长,记号压在它上面。
+      for (const el of head.querySelectorAll("h1, [data-page-shell-eyebrow]")) {
+        if (!el.textContent) continue;
         const range = document.createRange();
-        range.selectNodeContents(h1);
+        range.selectNodeContents(el);
         // jsdom 的 Range 没有这个方法;那里本来也不排版。
-        titleRight = range.getBoundingClientRect?.().right ?? -Infinity;
+        titleRight = Math.max(titleRight, range.getBoundingClientRect?.().right ?? -Infinity);
       }
       mark.hidden = titleRight + HEAD_MARK_MIN_GAP_TO_TITLE > markLeft;
     };

@@ -36,9 +36,9 @@ export function MenuRowCells({
       <td className={`px-4 py-3 ${isDeleted ? "text-[oklch(var(--color-ink-subtle))]" : ""}`}>
         <TreeName depth={depth}>
           {MenuIcon ? (
-            <MenuIcon className="w-4 h-4 text-[oklch(var(--color-accent-ink))]" />
+            <MenuIcon className="w-4 h-4 shrink-0 text-[oklch(var(--color-accent-ink))]" />
           ) : null}
-          <span className={`font-medium ${isDeleted ? "line-through text-[oklch(var(--color-ink-subtle))]" : "text-[oklch(var(--color-ink))]"}`}>
+          <span className={`font-medium whitespace-nowrap ${isDeleted ? "line-through text-[oklch(var(--color-ink-subtle))]" : "text-[oklch(var(--color-ink))]"}`}>
             {menuGlossParts(menu, locale, t).primary}
           </span>
           {isDeleted && (

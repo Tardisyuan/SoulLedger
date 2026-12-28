@@ -618,7 +618,8 @@ function ordered(rows: Row[], ordering: string | null): Row[] {
 }
 
 function pageOf(rows: Row[], query: URLSearchParams, extra: Row): Answer {
-  const size = Number(query.get("page_size")) || 20;
+  // `all=1` (the ledger journal): the whole month in one page, as the server answers it.
+  const size = query.get("all") === "1" ? Math.max(rows.length, 1) : Number(query.get("page_size")) || 20;
   const page = Number(query.get("page")) || 1;
   const hasNext = page * size < rows.length;
   const next = new URLSearchParams(query);

@@ -33,7 +33,14 @@ from apps.realms.models import REALM_TYPE_DISPLAY_ORDER, RETIRED_REALM_CODES, Re
 from apps.realms.path import SoulPathService
 from apps.sentence_plan.models import SentenceNode
 from apps.sentence_plan.requests import PlanChangeRefusedError, append_cross_stops
-from apps.sentence_plan.services import SentencePlanService, in_progress_plan, notify_judges, pardon_served, soul_params
+from apps.sentence_plan.services import (
+    SentencePlanService,
+    hall_params,
+    in_progress_plan,
+    notify_judges,
+    pardon_served,
+    soul_params,
+)
 from apps.souls.models import UNKNOWN_CIVILIZATION, Soul
 from apps.tenants import shard_saga
 from apps.workflow import segments
@@ -1046,7 +1053,10 @@ class CrossTenantJudgmentService:
         # Notify initiating tenant, through the bus so the row lands in the
         # model the notification API actually serves.
         target_users = _holders([judgment.initiating_tenant], "cross_judgment.read")
-        title, joined, judgment_id = f"Participant Joined: {judgment.title}", f"{participant_tenant.code} has joined as {role}.", str(judgment.id)
+        # 存 zh-Hans 与 params,读时按请求语言重渲染(apps/notifications/messages.py);此前是写死的英文加租户代码。
+        params = {"title": judgment.title, **hall_params([participant_tenant.code])}
+        title, joined = messages.render(messages.DEFAULT_LOCALE, messages.kind_for("CROSS_JUDGMENT_INVITED", params), params)
+        judgment_id = str(judgment.id)
 
         def send():
             for user in target_users:
@@ -1057,6 +1067,7 @@ class CrossTenantJudgmentService:
                     notification_type="CROSS_JUDGMENT_INVITED",
                     related_resource="CrossTenantJudgment",
                     related_id=judgment_id,
+                    params=params,
                 )
 
         _after_commit(send)

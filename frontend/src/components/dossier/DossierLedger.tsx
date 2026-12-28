@@ -58,7 +58,7 @@ export function DossierLedger({
             const when = r.event_date ? formatHistoricalDate(r.event_date, locale) : formatListDate(r.recorded_at, locale, { time: false });
             return (
               <div key={r.id} className={s.ledgerRow} data-kind={kind}>
-                <span className={s.juanKey}>{when ?? <MissingValue kind="unrecorded" />}</span>
+                <span className={`${s.juanKey} whitespace-nowrap`}>{when ?? <MissingValue kind="unrecorded" />}</span>
                 <MeritMark civilization={civilization} kind={kind} />
                 <span className={s.juanVal}>{r.description}</span>
                 <span>{r.original_weight == null ? <MissingValue kind="unrecorded" /> : <SignedNumber value={r.original_weight} sign={kind === "merit" ? 1 : -1} />}</span>

@@ -12,7 +12,7 @@ import { Badge } from "@/src/components/ui/Badge";
 import { Button } from "@/src/components/ui/Button";
 import { PageHead } from "@/src/components/ui/PageShell";
 import { MissingValue } from "@/src/components/ui/DomainValue";
-import { deadlineText, deskTag, sourceLabel } from "./deskRules";
+import { deadlineText, deskTag, heldBeforeClaim, sourceLabel } from "./deskRules";
 import { DossierSpine } from "@/src/components/dossier/DossierSpine";
 import { MeritMark, SignedNumber } from "@/src/components/dossier/MeritMark";
 import { spineCivOf, type SpineNow } from "@/src/components/dossier/spineModel";
@@ -174,7 +174,9 @@ export function OpenCase({
               )}
             </JuanRow>
             <JuanRow label={t("caseDesk.juan.confession")}>{full?.confession?.trim() || t("caseDesk.juan.confession_none")}</JuanRow>
-            <JuanRow label={t("caseDesk.juan.deadline")}>{deadlineText(t, j)}</JuanRow>
+            <JuanRow label={t("caseDesk.juan.deadline")}>
+              <span className={j.is_overdue && !heldBeforeClaim(j) ? "text-[oklch(var(--color-danger))]" : undefined}>{deadlineText(t, j)}</span>
+            </JuanRow>
             <JuanRow label={t("caseDesk.juan.handler")}>
               {j.claimed_by_name ? (
                 full?.claimed_at ? (

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { PAGE_SIZE, type ScheduledJob, type TaskRunStatus, type TaskRunTrigger } from "@soulledger/core/api";
 import { useTaskRuns } from "@soulledger/core/hooks/useScheduler";
+import { tenantLabel } from "@/src/lib/domainNames";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { Button } from "@/src/components/ui/Button";
 import { FilterChipToggle } from "@/src/components/ui/FilterChip";
@@ -203,7 +204,7 @@ export function RunHistoryPanel({ jobs, jobName, showTenant, realtimeConnected }
                       {" · "}
                       {run.tenant === null
                         ? t("scheduler.groups.global")
-                        : t("scheduler.groups.tenant", { code: codeOfTenant.get(run.tenant) ?? String(run.tenant) })}
+                        : tenantLabel(t, { code: codeOfTenant.get(run.tenant) ?? String(run.tenant) })}
                     </span>
                   </p>
                 }

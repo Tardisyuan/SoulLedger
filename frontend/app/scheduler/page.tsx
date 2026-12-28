@@ -13,6 +13,7 @@ import {
   useScheduledJobs,
   useUpdateScheduledJob,
 } from "@soulledger/core/hooks/useScheduler";
+import { tenantLabel } from "@/src/lib/domainNames";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { usePlaque } from "@/src/components/plaque/Plaque";
 import { useHall } from "@/src/components/plaque/useHall";
@@ -263,7 +264,7 @@ function SchedulerPageContent() {
                     className="flex w-full items-center justify-between gap-2 px-3 py-3 text-left hover:bg-[oklch(var(--color-surface-2))] transition-colors"
                   >
                     <span className="min-w-0 break-words">
-                      {group.tenantCode === null ? t("scheduler.groups.global") : t("scheduler.groups.tenant", { code: group.tenantCode })}
+                      {group.tenantCode === null ? t("scheduler.groups.global") : tenantLabel(t, { code: group.tenantCode })}
                       {" · "}
                       {t("scheduler.groups.count", { count: String(group.jobs.length) })}
                     </span>

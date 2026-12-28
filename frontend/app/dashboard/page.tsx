@@ -559,12 +559,14 @@ function DashboardContent() {
               <ChartCard title={t("dashboard.top_realms")}>
                 <DataTable<LedgerStatsOverview["souls_by_realm"][number]>
                   caption={t("dashboard.top_realms")}
+                  // 窄屏收起「类型」:留着它,数量与占容量就在屏外。
+                  className="max-md:[&_:is(td,th)]:px-2 max-md:[&_:is(td,th):nth-child(3)]:hidden"
                   columns={[
-                    { key: "rank", header: "#", width: "40px" },
+                    { key: "rank", header: "#" },
                     { key: "realm_name", header: t("admin.realm") },
-                    { key: "realm_type", header: t("realms.table.col_kind"), width: "160px" },
-                    { key: "count", header: t("admin.soul_count"), align: "right", width: "140px" },
-                    { key: "occupancy", header: t("dashboard.occupancy"), align: "right", width: "140px" },
+                    { key: "realm_type", header: t("realms.table.col_kind") },
+                    { key: "count", header: t("admin.soul_count"), align: "right" },
+                    { key: "occupancy", header: t("dashboard.occupancy"), align: "right" },
                   ]}
                   data={topRealms}
                   // DataTable suppresses its own empty state when isError is set, so a
@@ -575,21 +577,21 @@ function DashboardContent() {
                   renderRow={(realm, idx) => (
                     <>
                       <td className="px-4 font-mono text-[oklch(var(--color-ink-muted))]">{idx + 1}</td>
-                      <td className="px-4 text-[oklch(var(--color-ink))]">
+                      <td className="px-4 whitespace-nowrap text-[oklch(var(--color-ink))]">
                         {realm.realm_name || realm.realm_code}
                         <span className="text-[oklch(var(--color-ink-muted))]">
                           {" · "}
                           <DomainEnum namespace="souls.civilizations" value={realm.civilization} />
                         </span>
                       </td>
-                      <td className="px-4">
+                      <td className="px-4 whitespace-nowrap">
                         <span className="flex items-center gap-2">
                           <span aria-hidden="true" className={`block size-3 ${PATTERN_CLASS[patternOf(realm.realm_type)]}`} />
                           <DomainEnum namespace={realmTypeNamespace(t, realm.civilization, realm.realm_type)} value={realm.realm_type} />
                         </span>
                       </td>
                       <td className="px-4 text-right font-mono">{realm.count}</td>
-                      <td className="px-4 text-right font-mono tabular-nums">
+                      <td className="px-4 text-right font-mono tabular-nums whitespace-nowrap">
                         <Occupancy held={realm.held} capacity={realm.capacity} />
                       </td>
                     </>

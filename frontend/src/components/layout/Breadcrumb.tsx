@@ -25,6 +25,9 @@ const PATH_LABELS: Record<string, string> = {
   "/events": "nav.soul_events",
   "/sentence-plans": "breadcrumb.menu.sentence_plans",
   "/rebirths": "rebirths.title",
+  "/death-sync/api-keys": "death_sync.api_keys.title",
+  "/death-sync/webhooks": "death_sync.webhooks.title",
+  "/about/system": "about.system_title",
 };
 
 const ID_SEGMENT = /^(\d+|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-)/i;

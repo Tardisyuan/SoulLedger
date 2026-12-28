@@ -18,6 +18,7 @@ import {
   useResolveReport,
   useSensitiveWords,
 } from "@soulledger/core/hooks/useSocialModeration";
+import { formatListDate } from "@soulledger/core/domain/dates";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { useToast } from "@/src/contexts/ToastContext";
 import { useTenant } from "@/src/contexts/TenantContext";
@@ -181,7 +182,7 @@ function Initial({ name }: { name: string }) {
 }
 
 export function ReportsReview() {
-  const { t, formatDateTime } = useI18n();
+  const { t, locale, formatDateTime } = useI18n();
   const { showToast } = useToast();
   const fail = useFailureToast();
   const { user } = useTenant();
@@ -426,7 +427,7 @@ export function ReportsReview() {
                 <span className="min-w-0 flex-1">
                   <span className="flex flex-wrap items-baseline gap-2">
                     <b className="font-medium text-[oklch(var(--color-ink))]">{it.author}</b>
-                    <span className="font-mono text-2xs text-[oklch(var(--color-ink-subtle))]">{formatDateTime(it.time)}</span>
+                    <span className="font-mono text-2xs text-[oklch(var(--color-ink-subtle))]">{formatListDate(it.time, locale)}</span>
                   </span>
                   <span title={it.excerpt} className="mt-1 block truncate font-serif text-sm text-[oklch(var(--color-ink))]">{it.excerpt}</span>
                   <span className="mt-1 flex flex-wrap gap-3 font-mono text-2xs">
@@ -460,7 +461,7 @@ export function ReportsReview() {
               <div className="font-mono text-2xs text-[oklch(var(--color-ink-subtle))]">
                 {selected.report ? <DomainEnum namespace="social_moderation.target_type" value={selected.report.target_type} /> : t(`social_moderation.kind.${selected.pending!.kind}`)}
                 {" · "}
-                {formatDateTime(full?.create_time ?? selected.time)}
+                {formatListDate(full?.create_time ?? selected.time, locale)}
                 {full && "edited_at" in full && full.edited_at && (
                   <>
                     {" · "}
@@ -534,7 +535,7 @@ export function ReportsReview() {
                         </span>
                       )}
                     </span>
-                    <span className="flex-none font-mono text-2xs text-[oklch(var(--color-ink-subtle))]">{formatDateTime(e.created_at)}</span>
+                    <span className="flex-none font-mono text-2xs text-[oklch(var(--color-ink-subtle))]">{formatListDate(e.created_at, locale)}</span>
                   </li>
                 ))}
               </ul>
@@ -696,7 +697,7 @@ export function ReportsReview() {
               </p>
             )}
             {/* Only the keys this item answers to: W needs a report, H a target, A someone else's content. */}
-            <p data-shortcuts="" className="mt-2 font-mono text-2xs text-[oklch(var(--color-ink-subtle))]">
+            <p data-shortcuts="" className="max-md:hidden mt-2 font-mono text-2xs text-[oklch(var(--color-ink-subtle))]">
               {[
                 t("social_moderation.review.shortcut_move"),
                 canApprove && `A ${t("social_moderation.review.approve")}`,

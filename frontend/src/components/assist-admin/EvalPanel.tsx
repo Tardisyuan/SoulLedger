@@ -19,6 +19,7 @@ import {
   useEvalRuns,
   useStartEval,
 } from "@soulledger/core/hooks/useAssistAdmin";
+import { formatListDate } from "@soulledger/core/domain/dates";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { Button } from "@/src/components/ui/Button";
 import { Collapse } from "@/src/components/ui/Collapse";
@@ -44,7 +45,7 @@ export function EvalPanel({
   draftConnection: AssistAdminCandidate;
   afterIdentities?: ReactNode;
 }) {
-  const { t, formatDateTime } = useI18n();
+  const { t, locale } = useI18n();
   const ensure = useEnsureEvalIdentities();
   const preview = useEvalPreview();
   const start = useStartEval();
@@ -175,7 +176,7 @@ export function EvalPanel({
                 onClick={() => setSelected(run.id)}
                 className={`w-full text-left text-xs rounded-control px-2 py-1 border ${selected === run.id ? "border-[oklch(var(--color-accent))]" : "border-[oklch(var(--color-line))]"}`}
               >
-                <span className={MONO}>{formatDateTime(run.created_at)}</span> · {t(`assist_admin.eval.status.${run.status ?? "queued"}`)} ·{" "}
+                <span className={MONO}>{formatListDate(run.created_at, locale)}</span> · {t(`assist_admin.eval.status.${run.status ?? "queued"}`)} ·{" "}
                 <span className={MONO}>
                   {run.done ?? 0}/{run.total ?? 0}
                 </span>{" "}

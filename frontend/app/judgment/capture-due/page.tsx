@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { captureWarrantsApi, type CaptureDueSoul } from "@soulledger/core/api";
+import { formatListDate } from "@soulledger/core/domain/dates";
 import { soulKeys } from "@soulledger/core/query_keys";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { usePermissions } from "@/src/hooks/usePermissions";
@@ -22,11 +23,11 @@ import { CaptureIssueStep, daysOverdue } from "@/src/components/souls/detail/Cap
 /*
  * 待发勾魂牒(Design 第五十七批 S-7):侧栏「灵魂业务」里排在「城隍初审」前面(流程:勾魂 → 初审 → 十殿)。
  * `capture-warrants/due/`:阳寿已到、还在世、没有未了结勾魂牒的本殿地府灵魂,后端已按阳寿先后排(最多 200 行;页头的数是 `count`,全部待发的数)。
- * 过期写「超 N 天」,灰字,不用红色。行尾「发牒」是次按钮,打开勾魂卡的发牒步骤(右侧抽屉),不在列表里直接发。
+ * 过期写「超 N 天」,红字(2026-12-28,与案卷台、队列的超期同一个写法)。行尾「发牒」是次按钮,打开勾魂卡的发牒步骤(右侧抽屉),不在列表里直接发。
  */
 
 function CaptureDueContent() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   usePlaque({ hall: useHall(t("plaque.office.trials")) });
   const { hasPermission } = usePermissions();
   const canIssue = hasPermission("capture.issue");
@@ -76,11 +77,11 @@ function CaptureDueContent() {
               <td className="px-3 py-2 text-sm whitespace-nowrap">
                 <Link href={`/souls/${s.id}`} className="underline underline-offset-2 text-[oklch(var(--color-ink))]">{s.name}</Link>
               </td>
-              <td className="px-3 py-2 text-sm">{s.origin_location || <MissingValue kind="unrecorded" />}</td>
+              <td className="px-3 py-2 text-sm whitespace-nowrap">{s.origin_location || <MissingValue kind="unrecorded" />}</td>
               <td className="px-3 py-2 text-sm whitespace-nowrap font-mono tabular-nums" data-testid={`capture-due-fated-${s.id}`}>
-                {s.fated_death_date}
+                {formatListDate(s.fated_death_date, locale)}
                 {over > 0 && (
-                  <span className="ml-1 font-sans text-[oklch(var(--color-ink-muted))]">· {t("souls.capture.overdue", { n: String(over) })}</span>
+                  <span className="ml-1 max-sm:ml-0 max-sm:block font-sans text-[oklch(var(--color-danger))]"><span className="max-sm:hidden">· </span>{t("souls.capture.overdue", { n: String(over) })}</span>
                 )}
               </td>
               <td className="px-3 py-2 text-sm whitespace-nowrap"><DomainEnum namespace="souls.capture.escort" value={s.suggested_escort} /></td>
@@ -98,7 +99,7 @@ function CaptureDueContent() {
       {issuing && (
         <Drawer isOpen onClose={() => setIssuing(null)} title={`${t("souls.capture.title")} · ${issuing.name}`}>
           <div className="p-4">
-            <p className="text-xs text-[oklch(var(--color-ink-muted))]">{t("souls.capture.due_on", { date: issuing.fated_death_date })}</p>
+            <p className="text-xs text-[oklch(var(--color-ink-muted))]">{t("souls.capture.due_on", { date: formatListDate(issuing.fated_death_date, locale) ?? "" })}</p>
             <CaptureIssueStep soul={issuing} suggested={issuing.suggested_escort} onIssued={() => setIssuing(null)} />
           </div>
         </Drawer>

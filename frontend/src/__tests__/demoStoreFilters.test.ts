@@ -37,3 +37,11 @@ it("start_date / end_date bound the day, both ends inclusive, BCE included", () 
   expect(ids("start_date=2026-11-07&end_date=2026-11-07")).toEqual(["a", "b", "c"]);
   expect(ids("end_date=2026-10-01")).toEqual(["d", "e"]);
 });
+
+it("all=1 answers every row in one page; without it a page is 20", () => {
+  const many: Recording = { ...rec, lists: { "/events/": { rows: Array.from({ length: 25 }, (_, i) => ev(`r${i}`, "x", "2026-11-07T10:00:00Z")), extra: {} } } };
+  const page = (q: string) => read(many, "/events/", new URLSearchParams(q)).data as { results: unknown[]; next: unknown };
+  expect(page("").results).toHaveLength(20);
+  expect(page("all=1").results).toHaveLength(25);
+  expect(page("all=1").next).toBeNull();
+});

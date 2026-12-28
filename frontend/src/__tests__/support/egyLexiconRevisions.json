@@ -145,7 +145,6 @@
   "scheduler.rebuild_failed": "Nen Wehem Iri Tera",
   "scheduler.manage_hint": "Wen, Semawy Tera, Iri: Was “Iri Baku Tera”",
   "scheduler.groups.global": "Baku Ta Neb",
-  "scheduler.groups.tenant": "Per {{code}}",
   "scheduler.groups.count": "Baku {{count}}",
   "scheduler.filters.label": "Setep",
   "scheduler.filters.all": "Neb",

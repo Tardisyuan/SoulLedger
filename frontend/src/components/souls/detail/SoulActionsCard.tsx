@@ -89,7 +89,7 @@ export function SoulActionsCard({
   const reasonMissing = needsReason && !formReason.trim();
 
   return (
-    <section aria-labelledby="soul-actions-title" data-print-hide="" className="min-w-0 space-y-4 bg-[oklch(var(--color-surface-1))] p-6">
+    <section aria-labelledby="soul-actions-title" data-print-hide="" className="has-[>[data-soul-actions]:empty]:hidden min-w-0 space-y-4 bg-[oklch(var(--color-surface-1))] p-6">
       <h2 id="soul-actions-title" className="text-2xs uppercase tracking-label text-[oklch(var(--color-ink-subtle))]">
         {t("souls.detail.actions")}
       </h2>
@@ -99,7 +99,8 @@ export function SoulActionsCard({
           <Skeleton className="h-8 w-full" />
         </div>
       ) : (
-        <div className="space-y-2">
+        /* 此刻没有可办的(阳寿未到、已终结、没有权限):这一格是空的,整张卡不画(上面的 has-[…:empty])。 */
+        <div data-soul-actions="" className="space-y-2">
           {/* 地府:阳寿未到不记身故(用户 2026-10-29),阳寿到了走勾魂牒或这里;别的文明照旧。 */}
           {soul?.current_state === "ALIVE" && !(soul.civilization === "CHINESE" && lifespanNotYet(soul)) && (
             <RequirePermission permissions="soul.die">

@@ -109,11 +109,11 @@ function OrganizationsPageContent() {
      下接区块边界,行与行之间是行线。层级靠名称列的缩进和 └ 肘线说,不靠框。
      机构没有详情路由,所以不是整行链接。 */
   const renderTable = (orgs: Organization[]) => (
-    <table className="w-full text-sm">
+    <table className="w-full text-sm md:table-fixed">
       <thead className="font-mono text-2xs text-[oklch(var(--color-ink-subtle))]">
         <tr className="h-(--control-h-sm) border-b-2 border-[oklch(var(--color-ink))]">
           <th scope="col" className="px-3 py-2 text-left font-normal">{t("menus.name")}</th>
-          <th scope="col" className="px-3 py-2 text-left font-normal">{t("tenants.code")}</th>
+          <th scope="col" className="md:w-2/5 px-3 py-2 text-left font-normal">{t("tenants.code")}</th>
           {canManage && (
             <th scope="col" className="w-11 px-3 py-2"><span className="sr-only">{t("common.row_actions")}</span></th>
           )}

@@ -10,6 +10,8 @@ from rest_framework.test import APIRequestFactory
 from apps.notifications import messages
 from apps.notifications.models import UserNotification
 from apps.notifications.serializers import UserNotificationListSerializer
+from apps.sentence_plan.services import hall_params
+from apps.tenants.models import Tenant
 
 pytestmark = pytest.mark.django_db
 
@@ -52,6 +54,14 @@ def test_cross_judgment_conclusion_names_its_result(judge_user):
     failed = _row(judge_user, "JUDGMENT_CONCLUDED", {"title": "冥河之案", "kind": "cross_judgment_concluded_fail"})
     assert _read(passed, "zh-Hans")[1] == "跨域审判「冥河之案」已结案，结论：通过。"
     assert _read(failed, "en")[1] == "The cross-realm judgment 冥河之案 failed."
+
+
+def test_a_joined_seat_is_told_in_the_request_language(judge_user):
+    Tenant.objects.get_or_create(code="EG_DUAT", defaults={"display_name": "杜阿特", "display_name_en": "Duat"})
+    row = _row(judge_user, "CROSS_JUDGMENT_INVITED", {"title": "冥河之案", **hall_params(["EG_DUAT"])})
+    zh, en = _read(row, "zh-Hans"), _read(row, "en")
+    assert "冥河之案" in " ".join(zh) and "冥河之案" in " ".join(en)
+    assert zh != en and "EG_DUAT" not in " ".join(zh + en)
 
 
 def test_system_rows_render_only_the_kinds_listed_for_system(judge_user):

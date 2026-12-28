@@ -111,7 +111,7 @@ function CityGodCasesContent() {
           <FilterChipSelect
             label={t("cityGods.title")}
             value={cityGod}
-            options={[{ value: "", label: t("cityGodCases.filter_city_god") }, ...godList.map((g) => ({ value: g.id, label: g.name }))]}
+            options={[{ value: "", label: t("filter.all") }, ...godList.map((g) => ({ value: g.id, label: g.name }))]}
             clearLabel={t("filter.clear_one", { name: t("cityGods.title") })}
             onChange={(v) => change(() => setCityGod(v))}
           />

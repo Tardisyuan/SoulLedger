@@ -2957,7 +2957,18 @@
       "loginlog": "Login log",
       "post": "Post",
       "auth": "Sign-in",
-      "disposition": "Disposition"
+      "disposition": "Disposition",
+      "approvalworkflow": "Approval workflow",
+      "approvalnode": "Approval step",
+      "negativeconfession": "Negative confession",
+      "judgmentcitation": "Cited statute",
+      "judgmentcomment": "Judgment comment",
+      "usernotification": "Notification",
+      "sentenceplan": "Placement plan",
+      "sentencenode": "Placement plan stop",
+      "capturewarrant": "Capture warrant",
+      "soul_account": "Soul account",
+      "follow": "Follow"
     },
     "timeline": {
       "all_resources": "All permission resources",
@@ -4893,7 +4904,6 @@
     "manage_hint": "Enabling, editing or running a job needs “Manage scheduled tasks”",
     "groups": {
       "global": "Global jobs",
-      "tenant": "Tenant {{code}}",
       "count": "{{count}} jobs"
     },
     "filters": {
@@ -7110,6 +7120,10 @@
     "rebirth_status_terminated": {
       "title": "Rebirth application update",
       "body": "Your rebirth application was ended by the hall."
+    },
+    "cross_judgment_joined": {
+      "title": "A hall joined a cross-realm judgment",
+      "body": "{{tenant}} has joined the cross-realm judgment {{title}}."
     }
   },
   "social_moderation": {
@@ -9202,7 +9216,6 @@
     "title": "City God review",
     "empty": "No cases in first review",
     "only_mine": "My City Gods only",
-    "filter_city_god": "City God · all",
     "status": {
       "PENDING": "Awaiting review",
       "RETURNED": "Returned for correction",

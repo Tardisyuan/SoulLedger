@@ -132,7 +132,7 @@ function readSessionDeferred(): string[] {
   }
 }
 
-/** 分段按钮(全部案卷 / 我认领的):当前一段 ink 框 + 600,不用文明色。 */
+/** 筛选按钮(全部案卷 / 我认领的;已过期限 / 退回重审):各自一枚,之间留 8px,边框不相叠。当前一段 ink 框 + 600,不用文明色。 */
 const SEGMENT = (on: boolean) =>
   `rounded-control h-(--control-h-sm) border px-3 text-xs ${
     on
@@ -498,7 +498,7 @@ export function JudgmentClaimQueue({
             className={fieldControl({ size: "md" })}
           />
         </label>
-        <div className="flex" data-testid="queue-scope">
+        <div className="flex gap-2" data-testid="queue-scope">
           {([false, true] as const).map((mine) => (
             <button
               key={String(mine)}
@@ -508,14 +508,14 @@ export function JudgmentClaimQueue({
                 setMineOnly(mine);
                 setFocused(null);
               }}
-              className={`${SEGMENT(mineOnly === mine)} ${mine ? "-ml-px" : ""}`}
+              className={SEGMENT(mineOnly === mine)}
             >
               {t(mine ? "judgment.claim.filter_mine" : "judgment.claim.filter_all")}
             </button>
           ))}
         </div>
-        <div className="flex" data-testid="queue-tabs">
-          {QUEUE_TABS.map((tab, i) => (
+        <div className="flex gap-2" data-testid="queue-tabs">
+          {QUEUE_TABS.map((tab) => (
             <button
               key={tab}
               type="button"
@@ -525,7 +525,7 @@ export function JudgmentClaimQueue({
                 resetPages();
                 setFocused(null);
               }}
-              className={`${SEGMENT(queueTab === tab)} ${i ? "-ml-px" : ""}`}
+              className={SEGMENT(queueTab === tab)}
             >
               {t(`queue.tab.${tab}`)}
               <span className="ml-2 font-mono text-2xs tabular-nums" data-testid={`tab-count-${tab}`}>
@@ -662,10 +662,10 @@ export function JudgmentClaimQueue({
           <thead>
             {/* 补足 B9 表头:11 等宽 ink3、下沿 2px ink;高 44(v3 `.queue-head`)。 */}
             <tr className="h-(--control-h-sm) font-mono text-2xs text-[oklch(var(--color-ink-subtle))] border-b-2 border-[oklch(var(--color-ink))]">
-              {canExecute && <th scope="col" className="w-6"><span className="sr-only">{t("judgment.claim.select")}</span></th>}
+              {canExecute && <th scope="col" className="w-9"><span className="sr-only">{t("judgment.claim.select")}</span></th>}
               <th scope="col" className="px-2 py-1 text-left font-normal">{t("judgment.claim.col_case_soul")}</th>
               <th scope="col" className="px-2 py-1 text-left font-normal max-md:hidden">{t("judgment.court")}</th>
-              <th scope="col" className="px-2 py-1 text-right font-normal">
+              <th scope="col" className="px-2 max-sm:px-1 py-1 text-right font-normal whitespace-nowrap">
                 {/* Egypt has no merit (docs/02): the same two numbers are the feather's pan and the heart's, in the soul
                     app's words (用户 2026-11-08). Only when every row is Egyptian. */}
                 {t(civKey(t, "judgment.claim.col_merit_demerit", civilization || ownCivilization))}
@@ -713,11 +713,12 @@ export function JudgmentClaimQueue({
                 >
                   {canExecute && waiting ? (
                     /* 候着的行没有选择框:第一列是字形(有日期 ‖,到不了殿 ⊘)。 */
-                    <td data-testid="held-glyph" aria-hidden="true" className="w-6 px-1 text-center text-xs">
+                    <td data-testid="held-glyph" aria-hidden="true" className="w-9 pl-3 pr-1 text-xs">
                       {barred ? "⊘" : "‖"}
                     </td>
                   ) : canExecute && (
-                    <td className="w-6 px-1 relative z-10">
+                    /* 左边让出 12px:行首的 3px 认领竖条(RowMark)原来贴着勾选框。 */
+                    <td className="w-9 pl-3 pr-1 relative z-10">
                       <input
                         type="checkbox"
                         checked={isSel && !held && !barred}
@@ -728,7 +729,7 @@ export function JudgmentClaimQueue({
                       />
                     </td>
                   )}
-                  <td className="px-2 max-w-56">
+                  <td className="px-2 max-sm:pl-1 max-w-56">
                     {/* 一直挂着、由 on 切换:取消认领时竖条反着退场(scaleY 1→0,140ms)。 */}
                     <RowMark on={marked} />
                     <span className={`block truncate text-sm font-medium ${waiting ? "" : "text-[oklch(var(--color-ink))]"}`} title={j.soul_name || undefined}>
@@ -749,7 +750,7 @@ export function JudgmentClaimQueue({
                     {/* <640px 期限一列收起(用户 2026-11-07),同一句以小字并到案号下面,「不计」照写。 */}
                     <span
                       data-testid="deadline-inline"
-                      className={`sm:hidden block whitespace-nowrap text-2xs font-mono tabular-nums ${
+                      className={`sm:hidden block text-2xs font-mono tabular-nums ${
                         deadlineOf(j).over ? "text-[oklch(var(--color-danger))]" : "text-[oklch(var(--color-ink-subtle))]"
                       }`}
                     >
@@ -784,7 +785,7 @@ export function JudgmentClaimQueue({
                   <td className="px-2 text-xs text-[oklch(var(--color-ink-muted))] whitespace-nowrap max-w-48 truncate max-md:hidden" title={[courtLabel(t, j.court, locale), localName(j, locale, "judge_name")].filter(Boolean).join(" · ") || undefined}>
                     {[courtLabel(t, j.court, locale), localName(j, locale, "judge_name")].filter(Boolean).join(" · ") || <MissingValue kind="unrecorded" />}
                   </td>
-                  <td className="px-2 text-right text-xs whitespace-nowrap" data-testid="merit-demerit-cell">
+                  <td className="px-2 max-sm:px-1 text-right text-xs whitespace-nowrap" data-testid="merit-demerit-cell">
                     {/* 功 / 过分开写(v3 `<b>功</b> / 过`),不是净值;VIEWER 两个字段都不在,写「未记录」。 */}
                     <DomainNumber value={j.merit_score} className="font-semibold text-[oklch(var(--color-ink))]" />
                     <span className="text-[oklch(var(--color-ink-muted))]"> / </span>
@@ -801,7 +802,7 @@ export function JudgmentClaimQueue({
                       <span className="text-[oklch(var(--color-ink-subtle))]">{t("judgment.claim.draft_none")}</span>
                     )}
                   </td>
-                  <td className="px-2 relative z-10 whitespace-nowrap">
+                  <td className="px-2 max-sm:px-1 relative z-10 whitespace-nowrap">
                     {j.claimed_by != null ? (
                       <span className="flex items-center gap-2">
                         <ClaimAvatar name={j.claimed_by_name ?? ""} mine={mine} />
@@ -818,12 +819,12 @@ export function JudgmentClaimQueue({
                       </span>
                     ) : waiting && held && !barred ? (
                       /* 第六十一批 二:有日期的写「暂不能认领 · {日期} 起可认领」;到期后它不在这一组,认领按钮回来。 */
-                      <span data-testid="claim-held" className="text-2xs">
+                      <span data-testid="claim-held" className="text-2xs max-md:block max-md:w-20 max-md:whitespace-normal">
                         {t("judgment.claim.held_from", { date: formatIsoDay(j.held_until, locale) })}
                       </span>
                     ) : (canExecute || waiting) && group !== "deferred" && barred ? (
                       /* 点了必然被拒的按钮不放(第五十七批 G-1);认领被拒的 toast 仍在 claimOne 里兜底。 */
-                      <span data-testid="claim-held" className="text-2xs text-[oklch(var(--color-ink-subtle))]">
+                      <span data-testid="claim-held" className="text-2xs max-md:block max-md:w-20 max-md:whitespace-normal text-[oklch(var(--color-ink-subtle))]">
                         {j.ferry_barred
                           ? t(j.ferry_barred === "NO_FARE" ? "judgment.ferry.barred_no_fare" : "judgment.ferry.barred_unburied")
                           : t("judgment.claim.duat_barred_short")}

@@ -652,7 +652,8 @@ export function PageShell({
             <div data-page-shell-pagination-count="" className="min-w-0">
               {pagination.count}
             </div>
-            <div data-page-shell-pagination-controls="" className="shrink-0">
+            {/* 窄屏可收缩:不收缩时翻页控件按一行的宽度撑到 434 px,整页跟着变宽、底栏缺一格。 */}
+            <div data-page-shell-pagination-controls="" className="shrink-0 max-sm:shrink max-sm:grow">
               {pagination.controls}
             </div>
           </div>

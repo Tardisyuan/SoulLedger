@@ -29,7 +29,7 @@ import { useMenuButtonConfig } from "@/src/hooks/useMenuButtonConfig";
 import { ExportCsvButton } from "@/src/components/ExportCsvButton";
 import { MenuGloss } from "@/src/components/layout/MenuGloss";
 import { formatHistoricalDate } from "@/lib/utils";
-import { formatIsoDay, localDateString } from "@soulledger/core/domain/dates";
+import { formatListDate, formatIsoDay, localDateString } from "@soulledger/core/domain/dates";
 import { termState, type TermState } from "@/src/lib/dispositionTerm";
 import { VerdictBadge as DomainVerdictBadge } from "@/src/components/ui/StatusBadge";
 import { PermissionDenied } from "@/src/components/rbac/PermissionDenied";
@@ -73,7 +73,7 @@ export default function DispositionPage() {
 }
 
 function DispositionPageContent() {
-  const { t, formatDate, locale } = useI18n();
+  const { t, locale } = useI18n();
   const hall = useHall(useCourtOffice());
   usePlaque({ hall });
   const { user } = useTenant();
@@ -279,7 +279,7 @@ function DispositionPageContent() {
                 </span>
               )}
             </span>
-            <span className="font-mono text-xs tabular-nums text-[oklch(var(--color-ink-subtle))]">{formatDate(d.created_at)}</span>
+            <span className="font-mono text-xs tabular-nums text-[oklch(var(--color-ink-subtle))]">{formatListDate(d.created_at, locale, { time: false })}</span>
             <span className="flex items-center justify-end gap-2">
               {archivedMark(d)}
               {d.is_archived ? null : d.is_eternal ? (

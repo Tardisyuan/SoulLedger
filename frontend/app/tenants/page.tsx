@@ -165,9 +165,11 @@ function SealGlyphsCell({ tenant }: { tenant: Tenant }) {
   }
   const skin = civSkinOf(tenant.code);
   const fallback = skin in DEFAULT_SEAL_GLYPHS ? DEFAULT_SEAL_GLYPHS[skin as SealCiv].join("") : null;
+  // 印字用 ink、大一号:埃及的默认是一枚细长的圣书体羽毛,小字淡色时看不见。
+  const [before, after] = t("tenants.seal.default", { glyph: "\n" }).split("\n");
   return (
     <span className="text-xs text-[oklch(var(--color-ink-subtle))]">
-      {fallback ? t("tenants.seal.default", { glyph: fallback }) : <MissingValue kind="inapplicable" />}
+      {fallback ? <>{before}<span className="text-md text-[oklch(var(--color-ink))]">{fallback}</span>{after}</> : <MissingValue kind="inapplicable" />}
     </span>
   );
 }

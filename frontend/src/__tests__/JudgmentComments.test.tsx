@@ -35,7 +35,7 @@ test("lists author, time and body, oldest first", async () => {
   await renderIt();
   expect(await screen.findByText("第一条")).toBeInTheDocument();
   expect(screen.getByText("第二条")).toBeInTheDocument();
-  expect(screen.getByTestId("comment-c1")).toHaveTextContent("阎罗 · at:2026-10-10T01:00:00Z");
+  expect(screen.getByTestId("comment-c1")).toHaveTextContent("阎罗 · 10月10日");
   expect(screen.queryByText("officer_app.comment.empty")).not.toBeInTheDocument();
 });
 

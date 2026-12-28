@@ -437,7 +437,7 @@ function useDraft(conversationId: string, enabled: boolean) {
 }
 
 function Thread({ conversation }: { conversation: InboxConversation }) {
-  const { t, locale, formatDateTime } = useI18n();
+  const { t, locale } = useI18n();
   const k = useKeyLabel();
   const { showToast } = useToast();
   const { hasPermission } = usePermissions();
@@ -538,7 +538,7 @@ function Thread({ conversation }: { conversation: InboxConversation }) {
       : draft.status?.kind === "failed"
         ? t("soul_inbox.draft_failed")
         : draft.status?.kind === "saved"
-          ? t("soul_inbox.draft_saved", { time: draft.status.at ? formatDateTime(draft.status.at) : "" })
+          ? t("soul_inbox.draft_saved", { time: draft.status.at ? formatListDate(draft.status.at, locale) ?? "" : "" })
           : null;
 
   return (
@@ -744,7 +744,7 @@ function Thread({ conversation }: { conversation: InboxConversation }) {
 }
 
 function SoulInboxContent() {
-  const { t, formatDateTime, locale } = useI18n();
+  const { t, locale } = useI18n();
   // 身份带殿名:这一页此前没报,带上落回租户展示名(「中国地府」),与其余各页的「酆都 · 第十殿」不是一个写法。
   usePlaque({ hall: useHall(useCourtOffice()) });
   const queryClient = useQueryClient();
@@ -891,7 +891,7 @@ function SoulInboxContent() {
                           {r.unread && <span className="sr-only">{t("soul_inbox.unread")}</span>}
                           <span title={hallOf(r, locale)} className="text-xs text-[oklch(var(--color-ink-subtle))] truncate">{hallOf(r, locale)}</span>
                           <span className="ml-auto shrink-0 font-mono text-2xs text-[oklch(var(--color-ink-subtle))]">
-                            {r.last_message_at ? formatDateTime(r.last_message_at) : t("soul_inbox.no_messages")}
+                            {r.last_message_at ? formatListDate(r.last_message_at, locale) : t("soul_inbox.no_messages")}
                           </span>
                         </span>
                         <span className="mt-1 flex items-center gap-2">
@@ -917,7 +917,7 @@ function SoulInboxContent() {
             )}
           </div>
 
-          <div className={`min-w-0 max-lg:border-t ${LINE}`}>
+          <div className={`min-w-0 max-lg:border-t ${LINE} ${selected ? "" : "max-lg:hidden"}`}>
             {selected ? (
               <Thread key={selected.id} conversation={selected} />
             ) : (

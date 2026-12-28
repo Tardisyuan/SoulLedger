@@ -222,7 +222,7 @@ export default function RecycleBinPage() {
                     })
                   : <DomainNumber value={entry.dependent_count} />}
               </td>
-              <td className="px-4 py-3 font-mono text-xs text-[oklch(var(--color-ink-subtle))]">
+              <td className="px-4 py-3 font-mono text-xs whitespace-nowrap text-[oklch(var(--color-ink-subtle))]">
                 <DomainText value={entry.deleted_at ? formatListDate(entry.deleted_at, locale) : null} />
               </td>
               {/* 删除人 is its own column now (第三类 D 组答复). `deleted_by` is the

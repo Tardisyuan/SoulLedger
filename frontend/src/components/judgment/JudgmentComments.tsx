@@ -3,6 +3,7 @@
 import { useId, useState } from "react";
 import { JUDGMENT_COMMENT_MAX } from "@soulledger/core/api/judgment";
 import { useAddJudgmentComment, useJudgmentComments } from "@soulledger/core/hooks/useJudgments";
+import { formatListDate } from "@soulledger/core/domain/dates";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { Button } from "@/src/components/ui/Button";
 import { Collapse } from "@/src/components/ui/Collapse";
@@ -22,7 +23,7 @@ import { usePrinting } from "@/src/hooks/usePrinting";
 export const COMMENTS_SHOWN = 3;
 
 export function JudgmentComments({ id, canWrite, concludedAt }: { id: string; canWrite: boolean; concludedAt?: string | null }) {
-  const { t, formatDateTime } = useI18n();
+  const { t, locale } = useI18n();
   const regionId = useId();
   // null = not chosen yet: open when there are comments, closed when there are none.
   const [chosen, setChosen] = useState<boolean | null>(null);
@@ -91,7 +92,7 @@ export function JudgmentComments({ id, canWrite, concludedAt }: { id: string; ca
                     </div>
                   )}
                   <p className="text-xs text-[oklch(var(--color-ink-subtle))]">
-                    {c.author_name || <MissingValue kind="unrecorded" />} · {formatDateTime(c.created_at)}
+                    {c.author_name || <MissingValue kind="unrecorded" />} · {formatListDate(c.created_at, locale)}
                   </p>
                   <p className="whitespace-pre-wrap text-sm text-[oklch(var(--color-ink))]">{c.body}</p>
                 </li>

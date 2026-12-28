@@ -115,7 +115,7 @@ export function ApiKeysPanel() {
                 </p>
               )}
             </td>
-            <td className="px-3 py-2 text-sm text-[oklch(var(--color-ink-muted))]">
+            <td className="px-3 py-2 text-sm whitespace-nowrap text-[oklch(var(--color-ink-muted))]">
               {GRANTS.filter((g) => key[g]).map((g) => t(`death_sync.api_keys.${g}`)).join(" · ") || (
                 <MissingValue kind="inapplicable" />
               )}

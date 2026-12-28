@@ -4883,7 +4883,6 @@
     "manage_hint": "Wen, Semawy Tera, Iri: Was “Iri Baku Tera”",
     "groups": {
       "global": "Baku Ta Neb",
-      "tenant": "Per {{code}}",
       "count": "Baku {{count}}"
     },
     "filters": {
@@ -9202,7 +9201,6 @@
     "title": "Chenghuang · Maa Tepy",
     "empty": "Nen Sep Em Maa Tepy",
     "only_mine": "Chenghuang Djes Wa",
-    "filter_city_god": "Chenghuang · Neb",
     "status": {
       "PENDING": "Nen Maa Djer",
       "RETURNED": "Khesef Er Semawy",

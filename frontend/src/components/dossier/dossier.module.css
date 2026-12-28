@@ -97,7 +97,7 @@
     gap: 12px;
   }
   .ledgerRow {
-    grid-template-columns: 76px 16px minmax(0, 1fr) 44px;
+    grid-template-columns: 96px 16px minmax(0, 1fr) 40px;
     gap: 8px;
   }
 }

@@ -255,7 +255,9 @@ export function formatListDate(
   { time = true, now = new Date() }: { time?: boolean; now?: Date } = {},
 ): string | null {
   if (value === null || value === undefined || value === "") return null;
-  const date = value instanceof Date ? value : new Date(value);
+  // 只有日期的值(`2026-12-01`)是日历上的一天,没有时刻:按本地零点读(`new Date` 会当成 UTC,西半球印成前一天),也不写时分。
+  const day = typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
+  const date = value instanceof Date ? value : new Date(day ? `${value}T00:00` : value);
   if (!Number.isFinite(date.getTime())) return null;
   // `Intl` 写公元前的年份不带纪元:「前202年」会印成「202年」。
   if (date.getFullYear() <= 0) {
@@ -265,7 +267,7 @@ export function formatListDate(
     ...(date.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }),
     month: "short",
     day: "numeric",
-    ...(time ? { hour: "2-digit", minute: "2-digit", hourCycle: "h23" } : {}),
+    ...(time && !day ? { hour: "2-digit", minute: "2-digit", hourCycle: "h23" } : {}),
   };
   return new Intl.DateTimeFormat(BCP47_FOR_LOCALE[isLocale(locale) ? locale : DEFAULT_LOCALE], options).format(date);
 }

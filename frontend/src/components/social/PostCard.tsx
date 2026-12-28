@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { formatListDate } from "@soulledger/core/domain/dates";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { useTenant } from "@/src/contexts/TenantContext";
 import { useDeletePost, useRefreshPosts } from "@soulledger/core/hooks/useSocial";
@@ -29,7 +30,7 @@ import { DomainEnum } from "@/src/components/ui/DomainValue";
  * 「◌ 链接已过期 · 重新获取」,重新获取 = 重拉帖子列表拿新签的地址(`useRefreshPosts`)。
  */
 export function PostCard({ post }: { post: Post }) {
-  const { t, formatDate } = useI18n();
+  const { t, locale, formatDate } = useI18n();
   const { user } = useTenant();
   const deletePost = useDeletePost();
   const refreshPosts = useRefreshPosts();
@@ -58,8 +59,8 @@ export function PostCard({ post }: { post: Post }) {
           >
             {name}
           </Link>
-          <p title={`${formatDate(post.create_time)} · ${t(`social.visibility.${post.visibility}`)}`} className="truncate whitespace-nowrap text-xs text-[oklch(var(--color-ink-muted))]">
-            <span className="font-mono tabular-nums">{formatDate(post.create_time)}</span>
+          <p title={`${formatListDate(post.create_time, locale, { time: false })} · ${t(`social.visibility.${post.visibility}`)}`} className="truncate whitespace-nowrap text-xs text-[oklch(var(--color-ink-muted))]">
+            <span className="font-mono tabular-nums">{formatListDate(post.create_time, locale, { time: false })}</span>
             {" · "}
             <DomainEnum namespace="social.visibility" value={post.visibility} />
             {post.edited_at && (
@@ -111,7 +112,7 @@ export function PostCard({ post }: { post: Post }) {
         media={post.media ?? []}
         onRefetch={refreshPosts}
         author={name}
-        time={formatDate(post.create_time)}
+        time={formatListDate(post.create_time, locale, { time: false }) ?? ""}
       />
 
       <div className="border-t border-[oklch(var(--color-line))] pt-2">

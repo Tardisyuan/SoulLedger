@@ -164,7 +164,7 @@ export function TemplatePreview({
         {t("workflow.nodes_count", { count: String(model.nodeCount) })}
       </div>
       {model.nodes ? (
-        <div className="space-y-2 max-h-80 overflow-y-auto">
+        <div className="space-y-2">
           {model.nodes.map((node, idx) => (
             <div key={idx} className="flex items-center gap-3 p-2 bg-[oklch(var(--color-surface-2))]">
               {/* `` survives the corner purge: a round mark is an

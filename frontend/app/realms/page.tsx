@@ -147,13 +147,15 @@ function RealmsPageContent() {
     [occupancyData, realmsQuery.data, civilization],
   );
   const rows = treeRows(own);
-  // 身份带(A2):题「界域 · <所看文明的界域根>」,右栏「在押 <根的在押数>」。根取树的第一行;
+  // 身份带(A2):题「界域 · <所看文明的界域根>」,右栏「在押 <这一界全部站的在押合计>」(2026-12-28;此前只读根那一行,几乎总是 0)。根取树的第一行;
   // 在押没取到就不写右栏。
   const root = rows[0]?.realm;
   const rootName = root
     ? realmStationLabel(t, { id: root.id, code: root.realm_code, realm: root, state: "pending" }) ?? root.realm_code
     : undefined;
-  const rootHeld = root && occupancyQuery.isSuccess ? String(occupancy.get(root.id) ?? 0) : undefined;
+  const rootHeld = root && occupancyQuery.isSuccess
+    ? String(own.filter((r) => !isTerminalRealm(r)).reduce((n, r) => n + (occupancy.get(r.id) ?? 0), 0))
+    : undefined;
   const hall = useHall(t("plaque.office.rules"));
   usePlaque({
     hall,
@@ -356,7 +358,7 @@ function RealmTree({
   const th = "text-2xs font-normal uppercase tracking-label text-[oklch(var(--color-ink-subtle))] text-left";
 
   /** 在押 / 容量 —— 容量可改时容量数字本身是按钮(1px 点线)。 */
-  const heldCap = (realm: Realm, interactive: boolean) => {
+  const heldCap = (realm: Realm, interactive: boolean, reserve = false) => {
     const held = occupancy.get(realm.id) ?? 0;
     const cap = realm.capacity ?? null;
     const load = occupancyFailed ? null : loadOf(held, cap);
@@ -380,10 +382,11 @@ function RealmTree({
           )}
           {cap === null && <span className="sr-only"> · {t("realms.table.capacity_unrecorded")}</span>}
         </span>
-        {/* min-w,不是 w:11 是给「◐ 将满」留齐的位;英文「◐ nearly full」约 79px,定宽时字溢出框外,393 宽的界域卡片
+        {/* min-w,不是 w:16 是给「◐ 将满」留齐的位;英文「◐ nearly full」约 79px,定宽时字溢出框外,393 宽的界域卡片
             把整页撑到 399(手机的布局视口跟着变宽,底栏落到屏外,2026-11-14)。 */}
+        {!load && reserve && <span aria-hidden="true" className="inline-block min-w-16 ml-2" />}
         {load && (
-          <span data-load={load} className="inline-block min-w-11 ml-2 text-left font-sans font-semibold">
+          <span data-load={load} className="inline-block min-w-16 ml-2 text-left font-sans font-semibold">
             <span aria-hidden="true">{load === "full" ? "■ " : "◐ "}</span>
             {t(load === "full" ? "realms.table.full" : "realms.table.near")}
           </span>
@@ -408,7 +411,7 @@ function RealmTree({
         <caption className="sr-only">{t("realms.title")}</caption>
         <colgroup>
           <col />
-          <col className="w-[120px]" />
+          <col className="w-60" />
           <col className="w-20" />
           <col className="w-[230px]" />
           <col className="w-24" />
@@ -452,7 +455,7 @@ function RealmTree({
                     ) : inline ? (
                       editor(realm)
                     ) : (
-                      heldCap(realm, canManage)
+                      heldCap(realm, canManage, true)
                     )}
                   </td>
                   <td className={`pr-4 ${MUTED}`}>{eternal(realm)}</td>

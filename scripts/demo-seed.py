@@ -643,7 +643,7 @@ def seed_death_sync(tenants):
         key = ExternalApiKey.objects.create(tenant=t, name=f"{code} 阳间户籍同步", system_type="GOVERNMENT",
                                             key_hash=f"demo-{code}", key_prefix="sl_demo_")
         WebhookConfig.objects.create(tenant=t, api_key=key, url=f"https://registry.underworld.example/{code.lower()}/hook",
-                                     events=["DEATH_REGISTERED"], signing_secret="demo")
+                                     events=["DEATH_SYNC_PROCESSED"], signing_secret="demo")
         for i, soul in enumerate(Soul.all_objects.filter(tenant=t, current_state="JUDGING")[:3]):
             DeathRegistrationRequest.objects.create(tenant=t, api_key=key, idempotency_key=f"demo-{code}-{i}", source_system="阳间户籍",
                                                     source_reference_id=f"R-{1000 + i}", source_payload={}, status="PROCESSED", soul=soul,
