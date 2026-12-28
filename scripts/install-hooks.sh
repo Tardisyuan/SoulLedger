@@ -90,6 +90,9 @@ if [ -z "${PREPUSH_CHANGED+x}" ]; then
         else
             ONE="$remote_sha..$local_sha"
         fi
+        # main and demo pushed together are one range twice: counted once, so the runner can still see that
+        # this tree already passed. Only an identical range; any other second range turns that off below.
+        [ "$ONE" = "$RANGE" ] && continue
         # FAIL CLOSED (2026-11-13). --no-renames: a rename is its old path deleted plus its new path
         # added, and a deleted path is one of the things that forces a full jest run. When the diff
         # itself fails (the remote's commit is not in this clone: someone else pushed and nobody

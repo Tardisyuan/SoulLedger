@@ -1221,6 +1221,18 @@ class TestWhatTheHookHandsTheRunner:
         proc = self._push_lines(hook, wt, f"refs/heads/a {c2} refs/heads/a {missing}\nrefs/heads/b {c1} refs/heads/b {c0}\n")
         assert proc.returncode != 0 and "push refused" in proc.stdout and "classify:" not in proc.stdout, proc.stdout
 
+    def test_two_refs_with_one_range_are_one_range(self, hook, checkouts):
+        """2026-12-29: `git push origin S:main S:demo` sends one range twice. It was written as two, so "this
+        tree already passed" was off and every such push ran the gates again (538 s that day)."""
+        _, wt = checkouts
+        self._commit_a_frontend_file(wt)
+        old, new = self._rev(wt, "HEAD~1"), self._rev(wt, "HEAD")
+        both = f"refs/heads/wt {new} refs/heads/demo {old}\nrefs/heads/wt {new} refs/heads/main {old}\n"
+        proc = self._push_lines(hook, wt, both)
+        assert proc.returncode == 0, proc.stdout + proc.stderr
+        assert f"{old}..{new} " in proc.stdout and " to " not in proc.stdout.split(" — ")[0], proc.stdout
+        assert "classify: core=0 frontend=1 backend=0" in proc.stdout, proc.stdout
+
     def test_a_checkout_without_the_runner_uses_the_installed_copy(self, hook, checkouts):
         main, wt = checkouts
         subprocess.run(
