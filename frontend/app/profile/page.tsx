@@ -20,6 +20,7 @@ import { MfaSection } from "@/src/components/profile/MfaSection";
 import { DevicesSection } from "@/src/components/profile/DevicesSection";
 import { NotificationPreferences, NOTIFICATION_PREFS_ANCHOR } from "@/src/components/profile/NotificationPreferences";
 import { EmailVerificationRow } from "@/src/components/profile/EmailVerificationRow";
+import { MissingValue } from "@/src/components/ui/DomainValue";
 import { cn } from "@/lib/utils";
 import { SingleKeyShortcutsToggle } from "@/src/components/layout/ShortcutHelp";
 import { SealReadbackToggle } from "@/src/components/judgment/SealReadback";
@@ -250,7 +251,7 @@ export default function ProfilePage() {
                 {/* /auth/profile/ is UserSerializer, which has no `tenant`
                     field at all — the two leading branches this expression
                     used to start with were dead. */}
-                {tenantLabel(t, user?.tenant, locale) || "-"}
+                {tenantLabel(t, user?.tenant, locale) || <MissingValue kind="unrecorded" />}
               </span>
             )}
           </dd>
@@ -455,7 +456,7 @@ function EditableRow({
               <Skeleton className={`h-4 ${skeletonClass}`} />
             ) : (
               <span className="truncate max-md:whitespace-normal max-md:break-all" title={value || undefined}>
-                {value || "-"}
+                {value || <MissingValue kind="unrecorded" />}
               </span>
             )}
             {!loading && (

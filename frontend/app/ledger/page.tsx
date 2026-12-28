@@ -22,7 +22,7 @@ import { PageShell } from "@/src/components/ui/PageShell";
 import { EmptyState } from "@/src/components/ui/EmptyState";
 import { Button } from "@/src/components/ui/Button";
 import { QueryError } from "@/src/components/ui/PageError";
-import { FilterChipSelect } from "@/src/components/ui/FilterChip";
+import { FilterRow, FilterChipSelect } from "@/src/components/ui/FilterChip";
 import { currentMonth, runningBalances, shiftMonth, signed } from "@/src/lib/ledgerJournal";
 import { RequirePermission } from "@/src/components/rbac/RequirePermission";
 import { PermissionDenied } from "@/src/components/rbac/PermissionDenied";
@@ -143,15 +143,19 @@ function LedgerPageContent() {
         </RequirePermission>
       }
       filters={
-        <>
-          <input
-            type="search"
-            placeholder={t("ledger.journal.search")}
-            aria-label={t("ledger.journal.search")}
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            className={cn(fieldControl({ size: "md" }), "flex-1 min-w-40")}
-          />
+        <FilterRow
+          active={[category, civilization].filter(Boolean).length}
+          search={
+            <input
+              type="search"
+              placeholder={t("ledger.journal.search")}
+              aria-label={t("ledger.journal.search")}
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              className={cn(fieldControl({ size: "md" }), "flex-1 min-w-40")}
+            />
+          }
+        >
           <FilterChipSelect
             label={t("ledger.journal.category")}
             value={category}
@@ -187,7 +191,7 @@ function LedgerPageContent() {
               ▸
             </button>
           </span>
-        </>
+        </FilterRow>
       }
     >
       {tooLarge ? (

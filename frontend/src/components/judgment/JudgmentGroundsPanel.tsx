@@ -11,6 +11,7 @@ import {
   type StatuteRef,
 } from "@soulledger/core/config/civilizationSigil";
 import type { JudgmentCitation, Statute, StatutePolarity } from "@soulledger/core/api";
+import { readerNote } from "@/src/lib/readerNote";
 import { sectionMark } from "@/src/lib/sectionMark";
 
 /**
@@ -183,7 +184,7 @@ function GroundRow({ citation }: { citation: JudgmentCitation }) {
   const snap = citation.snapshot ?? null;
   const title = snap ? snap.display_title : statute.display_title;
   const text = snap ? snap.display_text : statute.display_text;
-  const source = snap ? snap.source : statute.source;
+  const source = readerNote(snap ? snap.source : statute.source);
 
   /**
    * `formatSigil` THROWS for a civilization it has no numbering system for,
@@ -297,16 +298,16 @@ function GroundRow({ citation }: { citation: JudgmentCitation }) {
 
       {/* 出处 */}
       <div className="min-w-0 text-xs text-[oklch(var(--color-ink-subtle))]">
-        <p>
+        {(source || statute.is_derived) && <p>
           <span className="text-2xs uppercase text-[oklch(var(--color-ink-subtle))] block">
             {statute.is_derived ? t("judgment.grounds.derived") : t("judgment.grounds.source")}
           </span>
           {source}
-        </p>
+        </p>}
         {/* The caveat is prose, not a Latin title, so it separates from the
             source by ink and not by `italic` — this page reserves italic for
             what italic is for. */}
-        {statute.source_notes?.map((note, index) => (
+        {statute.source_notes?.map(readerNote).filter(Boolean).map((note, index) => (
           <p key={index} className="text-[oklch(var(--color-ink-subtle))] mt-2">
             {t("judgment.grounds.caveat")} {note}
           </p>

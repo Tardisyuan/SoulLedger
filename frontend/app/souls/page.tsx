@@ -27,7 +27,7 @@ import { PhoneFold } from "@/src/components/ui/PhoneFold";
 import { Badge } from "@/src/components/ui/Badge";
 import { fieldControl } from "@/src/components/ui/Field";
 import { soulStateBadgeClass, soulStateGlyph } from "@/src/lib/soulStateBadge";
-import { FilterChipSelect, FilterChipToggle } from "@/src/components/ui/FilterChip";
+import { FilterRow, FilterChipSelect, FilterChipToggle } from "@/src/components/ui/FilterChip";
 import { SoulPreviewDrawer } from "@/src/components/souls/SoulPreviewDrawer";
 import { SoupCell } from "@/src/components/souls/SoupCell";
 import { SoulImportDialog } from "@/src/components/souls/SoulImportDialog";
@@ -320,7 +320,7 @@ function SoulsList() {
         <RequirePermission permissions="soul.create">
           {buttonOn("souls.create") && (
             <Button type="button" variant="primary" onClick={() => setIsCreateModalOpen(true)}>
-              + {t("souls.create")}
+              {t("souls.create")}
             </Button>
           )}
         </RequirePermission>
@@ -335,15 +335,19 @@ function SoulsList() {
            every form control, so this row and `app/users/page.tsx` no longer
            disagree about the surface (`surface-2` vs `surface-1`), the corner
            (`` vs ``) or the gap (3 vs 4). */
-        <>
-          <input
-            type="text"
-            placeholder={t("souls.search_placeholder")}
-            aria-label={t("souls.search_placeholder")}
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            className={cn(fieldControl({ size: "md" }), "flex-1 min-w-[160px]")}
-          />
+        <FilterRow
+          active={[stateFilter, civilizationFilter, balanceMin || balanceMax, problemsOnly, showArchived, batch].filter(Boolean).length}
+          search={
+            <input
+              type="text"
+              placeholder={t("souls.search_placeholder")}
+              aria-label={t("souls.search_placeholder")}
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              className={cn(fieldControl({ size: "md" }), "flex-1 min-w-[160px]")}
+            />
+          }
+        >
           {/* 筛选签(规范 v1 §2):「状态 · 审判中 ×」。在生效的那一枚有
               下 2 px 强调线和清除用的 ×,不只靠颜色说「这条筛选开着」。 */}
           <FilterChipSelect
@@ -367,6 +371,8 @@ function SoulsList() {
             }}
           />
           <div className="flex items-center gap-1 shrink-0">
+            {/* 抽屉里单独一行,「最小 / 最大」要写明是功过;桌面那一行放不下,由读屏名说。 */}
+            <span aria-hidden="true" className="min-[769px]:hidden mr-2 text-md">{t("souls.balance_range")}</span>
             <input
               type="number"
               placeholder={t("souls.balance_min")}
@@ -433,7 +439,7 @@ function SoulsList() {
             hintLabel={t("list.columns.hint")}
             resetLabel={t("list.columns.reset")}
           />
-        </>
+        </FilterRow>
       }
     >
       {/* No `pagination` slot — DataTable renders its own <Pagination>

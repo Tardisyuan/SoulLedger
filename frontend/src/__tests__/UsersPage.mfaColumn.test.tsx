@@ -192,6 +192,6 @@ describe("UsersPage · 机构 column", () => {
     expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toContain("users.organization_column");
     expect(within(withOrg).getByTestId("user-organization")).toHaveTextContent("第一殿 · 判官");
     const without = screen.getByText("off-user").closest("tr")!;
-    expect(within(without).getByTestId("user-organization").textContent).toBe("-");
+    expect(within(without).getByTestId("user-organization").textContent).toBe("—");
   });
 });

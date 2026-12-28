@@ -164,7 +164,7 @@ function Round({
   onWithdrawn: () => void;
 }) {
   const { t, locale } = useI18n();
-  // 2026年 · 11月28日 / Abed, like 卒 in the same cell -- never the ISO value (phone QA 10-29b).
+  // 2026年11月28日 / Abed, like 卒 in the same cell -- never the ISO value (phone QA 10-29b).
   const day = useDay();
   const toast = useToast();
   const verdict = useVerdict();
@@ -313,7 +313,7 @@ export function AppealLine({
   onChanged: () => void;
 }) {
   const { t, locale } = useI18n();
-  // 2026年 · 11月28日 / Abed, like 卒 in the same cell -- never the ISO value (phone QA 10-29b).
+  // 2026年11月28日 / Abed, like 卒 in the same cell -- never the ISO value (phone QA 10-29b).
   const day = useDay();
   const theme = useTheme();
   const navigation = useNavigation<NavigationProp<AppStackParams>>();
@@ -418,7 +418,7 @@ export type JudgmentAppealParams = {
 /** A-2: the form, a whole page — a 2000-character reason does not fit a sheet with the keyboard up. */
 export function JudgmentAppealScreen() {
   const { t, enumLabel } = useI18n();
-  // 2026年 · 11月28日 / Abed, like 卒 in the same cell -- never the ISO value (phone QA 10-29b).
+  // 2026年11月28日 / Abed, like 卒 in the same cell -- never the ISO value (phone QA 10-29b).
   const day = useDay();
   const toast = useToast();
   const { gutter } = useLayout();

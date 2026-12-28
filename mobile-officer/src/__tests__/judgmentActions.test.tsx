@@ -126,7 +126,7 @@ describe("JudgmentActionBar", () => {
   it("unclaimed but held in 枉死城: no 认领, a line saying when it can be claimed (第五十一批)", () => {
     bar({ untimely: true, held_until: "2999-11-03" });
     expect(screen.queryByTestId("judgment-claim")).toBeNull();
-    expect(screen.getByTestId("judgment-claim-held")).toHaveTextContent("‖ 暂不能认领 · 2999年 · 11月3日 起可认领");
+    expect(screen.getByTestId("judgment-claim-held")).toHaveTextContent("‖ 暂不能认领 · 2999年11月3日 起可认领");
     expect(screen.getByTestId("judgment-claim-held")).not.toHaveTextContent("2999-11-03"); // 日期写成字,不是 ISO 原值
     screen.unmount();
     bar({ untimely: true, held_until: "2000-01-01" });

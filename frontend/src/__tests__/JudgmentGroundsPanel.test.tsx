@@ -40,7 +40,7 @@ function statute(overrides: Partial<Statute> = {}): Statute {
     display_title: "杀生",
     display_text: "故意杀害人/动物。",
     is_derived: false,
-    source: "docs/11 §4.1",
+    source: "刑律 §4.1",
     source_notes: [],
     payload_json: {},
     ...overrides,
@@ -143,14 +143,16 @@ describe("JudgmentGroundsPanel", () => {
     renderPanel([
       citation({
         statute: statute({
-          source: "docs/03 §1/§4/§5",
+          source: "Longfellow 1867 translation. docs/03 §1/§4/§5.",
           source_notes: [
-            "docs/03 §4 states that the Inferno's circles and the Catholic seven do not correspond one-to-one.",
+            "The Inferno's circles and the Catholic seven do not correspond one-to-one. See docs/03 §4.",
           ],
         }),
       }),
     ]);
-    expect(screen.getByText(/docs\/03 §1/)).toBeInTheDocument();
+    expect(screen.getByText(/Longfellow 1867 translation/)).toBeInTheDocument();
+    // 仓库路径是写给开发者的,不给判官看(readerNote)。
+    expect(document.body.textContent).not.toContain("docs/03");
     expect(screen.getByText(/do not correspond one-to-one/)).toBeInTheDocument();
   });
 
@@ -248,7 +250,7 @@ describe("JudgmentGroundsPanel", () => {
  * 未结案 `snapshot` 为 null,读现行文本。
  */
 describe("the snapshot a concluded judgment carries", () => {
-  const revised = statute({ display_title: "杀生(修订)", display_text: "修订后的条文。", source: "docs/11 §4.2" });
+  const revised = statute({ display_title: "杀生(修订)", display_text: "修订后的条文。", source: "刑律 §4.2" });
 
   it("shows the snapshot, not today's article, and tags it 结案时文本", () => {
     renderPanel([
@@ -259,13 +261,13 @@ describe("the snapshot a concluded judgment carries", () => {
           taken_at: "2026-01-01T00:00:00Z",
           display_title: "杀生",
           display_text: "故意杀害人/动物。",
-          source: "docs/11 §4.1",
+          source: "刑律 §4.1",
           current_differs: true,
         },
       }),
     ]);
     expect(screen.getByText("故意杀害人/动物。")).toBeInTheDocument();
-    expect(screen.getByText("docs/11 §4.1")).toBeInTheDocument();
+    expect(screen.getByText("刑律 §4.1")).toBeInTheDocument();
     // Absence: the revised text is not on the page until the reader asks for it.
     expect(screen.queryByText("修订后的条文。")).toBeNull();
     expect(screen.queryByText("杀生(修订)")).toBeNull();
@@ -285,7 +287,7 @@ describe("the snapshot a concluded judgment carries", () => {
           taken_at: "2026-01-01T00:00:00Z",
           display_title: "杀生",
           display_text: "故意杀害人/动物。",
-          source: "docs/11 §4.1",
+          source: "刑律 §4.1",
           current_differs: false,
         },
       }),

@@ -106,7 +106,9 @@ describe("WorkflowPage instances tab", () => {
       },
     });
     await openInstances();
-    await screen.findByText("Trial A");
+    await screen.findByText("Meng");
+    // 标题是灵魂名,流程名在下面那行。
+    expect(screen.getByText(/Trial A/)).toBeInTheDocument();
     const numbers = document.querySelectorAll("[data-workflow-number]");
     expect([...numbers].map((n) => n.textContent)).toEqual(["WF-0582"]);
     expect(screen.queryByText("undefined", { exact: false })).not.toBeInTheDocument();
@@ -329,7 +331,7 @@ describe("WorkflowPage editor tab", () => {
   it("opens the editor with no template id when creating a new one", async () => {
     renderPage();
 
-    fireEvent.click(await screen.findByText("+ workflow.new_template"));
+    fireEvent.click(await screen.findByText("workflow.new_template"));
 
     expect(screen.getByTestId("editor")).toHaveTextContent("new");
   });
@@ -386,7 +388,7 @@ describe("WorkflowPage editor tab", () => {
     expect(screen.getByTestId("editor-priority")).toHaveTextContent("0");
 
     fireEvent.click(screen.getByText("workflow.existing"));
-    fireEvent.click(screen.getByText("+ workflow.new_template"));
+    fireEvent.click(screen.getByText("workflow.new_template"));
 
     expect(screen.getByTestId("editor")).toHaveTextContent("new");
     expect(screen.getByTestId("editor-priority")).toHaveTextContent("none");
@@ -396,7 +398,7 @@ describe("WorkflowPage editor tab", () => {
   it("returns to the template list when the editor tab is left", async () => {
     renderPage();
 
-    fireEvent.click(await screen.findByText("+ workflow.new_template"));
+    fireEvent.click(await screen.findByText("workflow.new_template"));
     expect(screen.getByTestId("editor")).toBeInTheDocument();
 
     fireEvent.click(screen.getByText("workflow.existing"));

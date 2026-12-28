@@ -45,7 +45,7 @@ function usePermissionCodes(): readonly string[] {
   return state.status === "signedIn" ? (state.user.permissions ?? NO_PERMISSIONS) : NO_PERMISSIONS;
 }
 
-/** A historical date in core's words (「前44年 · 3月15日」); it was `[year, month, day].join("-")`, so 44 BC read `-44-3-15`. */
+/** A historical date in core's words (「前44年3月15日」); it was `[year, month, day].join("-")`, so 44 BC read `-44-3-15`. */
 export function dateText(d: HistoricalDate | null | undefined, locale: Locale): string {
   return formatHistoricalDate(d, locale) ?? "—";
 }

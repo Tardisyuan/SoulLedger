@@ -22,12 +22,12 @@ import { ColumnMenu, useColumnVisibility, type ColumnVisibility } from "@/compon
 import { PAGE_SIZE } from "@soulledger/core/api/client";
 import { Button, buttonVariants } from "@/src/components/ui/Button";
 import { fieldControl } from "@/src/components/ui/Field";
-import { FilterChipSelect } from "@/src/components/ui/FilterChip";
+import { FilterRow, FilterChipSelect } from "@/src/components/ui/FilterChip";
 import { useRememberedFilters } from "@/src/lib/rememberedFilters";
 import { cn } from "@/lib/utils";
 import { Badge, type BadgeTone } from "@/src/components/ui/Badge";
 import { usePermissions } from "@/src/hooks/usePermissions";
-import { StatusBadge } from "@/src/components/ui/StatusBadge";
+import { FLOW_GLYPH, StatusBadge } from "@/src/components/ui/StatusBadge";
 import { RequirePermission } from "@/src/components/rbac/RequirePermission";
 import { ExportCsvButton } from "@/src/components/ExportCsvButton";
 import { CancelDispatchButton } from "@/src/components/dispatch/CancelDispatchButton";
@@ -158,16 +158,20 @@ function DispatchPageContent() {
       }
       subtitle={t("dispatch.subtitle")}
       filters={
-        <>
-          <input
-            type="text"
-            data-testid="dispatch-search"
-            placeholder={t("dispatch.filter.search")}
-            aria-label={t("dispatch.filter.search")}
-            value={search}
-            onChange={(e) => changeFilter(() => setSearch(e.target.value))}
-            className={cn(fieldControl({ size: "md" }), "flex-1 min-w-[200px]")}
-          />
+        <FilterRow
+          active={[status, sourceTenant, targetTenant, proposedFrom || proposedTo].filter(Boolean).length}
+          search={
+            <input
+              type="text"
+              data-testid="dispatch-search"
+              placeholder={t("dispatch.filter.search")}
+              aria-label={t("dispatch.filter.search")}
+              value={search}
+              onChange={(e) => changeFilter(() => setSearch(e.target.value))}
+              className={cn(fieldControl({ size: "md" }), "flex-1 min-w-[200px]")}
+            />
+          }
+        >
           <FilterChipSelect
             label={t("dispatch.status")}
             value={status}
@@ -229,7 +233,7 @@ function DispatchPageContent() {
             hintLabel={t("list.columns.hint")}
             resetLabel={t("list.columns.reset")}
           />
-        </>
+        </FilterRow>
       }
       actions={
         /* `buttonVariants` and not `<Button>`: this navigates, so it has to be
@@ -364,7 +368,7 @@ function DispatchTable({
           </td>}
           {columnVis.isVisible("status") && <td className="px-3 py-2 whitespace-nowrap">
             <span className="inline-flex items-center gap-2">
-              <StatusBadge namespace="dispatch.states" value={d.status} tone={STATUS_TONES[d.status] ?? "neutral"} />
+              <StatusBadge namespace="dispatch.states" value={d.status} tone={STATUS_TONES[d.status] ?? "neutral"} glyph={FLOW_GLYPH[d.status]} />
               {/* 待处理里收到的与发出的混在一起:只有目标殿能批,轮到本殿批的那几行标出来。 */}
               {cancelable && d.status === "PROPOSED" && ownsHall(d.target_tenant_code) && hasPermission("dispatch.approve") ? (
                 <Badge tone="accent" glyph="→">{t("sentence_plan.awaiting_you")}</Badge>

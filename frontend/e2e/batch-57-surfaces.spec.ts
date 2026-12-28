@@ -356,7 +356,7 @@ test.describe("审判台 · 地府", () => {
   test("枉死城块:冤情不到「重」不能判属实;「属实 · 提前释放…」先二次确认再发", async ({ page }) => {
     const api = await setupAuthenticatedPage(page);
     const HELD = "2099-12-31";
-    const HELD_DAY = "2099年 · 12月31日";
+    const HELD_DAY = "2099年12月31日";
     const state = liveJudgment(api, {
       ...OPENED_JUDGMENT, untimely: true, held_until: HELD, wrongful_death_cause: "VICTIM", grievance_level: "MINOR",
       grievance_status: "FILED", grievance_plea: "被人推下河", grievance_note: "", grievance_decided_at: null,

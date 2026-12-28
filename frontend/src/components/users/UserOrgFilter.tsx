@@ -49,6 +49,7 @@ export function UserOrgFilterChip({ value, onChange }: Props) {
       <button
         type="button"
         aria-haspopup="dialog"
+        data-filter-chip=""
         onClick={() => setOpen(true)}
         className={cn(filterChipClass(value !== null), "min-[1440px]:hidden")}
       >

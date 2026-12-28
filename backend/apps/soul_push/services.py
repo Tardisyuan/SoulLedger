@@ -424,7 +424,7 @@ SOCIAL_MUTED_EVENT = "SOCIAL_MUTED"
 
 
 def record_social_muted(user_id, mute, days):
-    """被禁言的若是灵魂(有本世账号),记一条「你被禁言 N 日(:理由)」;官员、已转世的:不记。dedupe 用禁言 id。"""
+    """被禁言的若是灵魂(有本世账号),记一条「你被禁言 N 天(:理由)」;官员、已转世的:不记。dedupe 用禁言 id。"""
     from apps.soul_accounts.models import SoulAccount
 
     account = SoulAccount.objects.filter(user_id=user_id, retired_at__isnull=True).first()

@@ -238,7 +238,7 @@ describe("枉死申诉 review", () => {
     judge({ wangsi_held: true });
     review();
     const held = await screen.findByTestId("wangsi-held");
-    expect(held.props.children).toContain("2999年 · 11月3日");
+    expect(held.props.children).toContain("2999年11月3日");
     expect(held.props.children).not.toContain(FUTURE);
   });
 

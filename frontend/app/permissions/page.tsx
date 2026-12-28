@@ -360,12 +360,12 @@ function PermissionsPageContent() {
       actions={
         <div className="flex flex-wrap items-center justify-end gap-2">
           {!canManagePermissions ? undefined : segment === "roles" ? (
-          <Button type="button" variant="secondary" onClick={() => setIsRoleCreateOpen(true)}>
-            + {t("permissions.create_role")}
+          <Button type="button" variant="primary" onClick={() => setIsRoleCreateOpen(true)}>
+            {t("permissions.create_role")}
           </Button>
         ) : segment === "definitions" && !permsQuery.isLoading ? (
-          <Button type="button" variant="secondary" onClick={() => setIsCreateOpen(true)}>
-            + {t("permissions.create")}
+          <Button type="button" variant="primary" onClick={() => setIsCreateOpen(true)}>
+            {t("permissions.create")}
           </Button>
         ) : undefined}
           <PermissionConfigTransfer />

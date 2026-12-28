@@ -127,7 +127,7 @@ describe("十三站卡折叠", () => {
     const arrived = new Date(Date.now() - 3 * 86_400_000 - 3_600_000).toISOString();
     mockEvents.mockResolvedValue({ data: { results: [{ payload: { to: "FENGDU_CITY" }, create_time: arrived }] } });
     const { unmount } = renderWithProviders(<DiyuStationStrip soul={soul} canMove={false} />, { retryOff: false, i18n: false });
-    expect(await screen.findByTestId("diyu-card-stay")).toHaveTextContent("到此 3 日");
+    expect(await screen.findByTestId("diyu-card-stay")).toHaveTextContent("到此 3 天");
     expect(mockEvents).toHaveBeenCalledWith(expect.objectContaining({ soul: "s2", event_type: "DIYU_STATION_CHANGED" }));
     unmount();
     mockEvents.mockResolvedValue({ data: { results: [] } });

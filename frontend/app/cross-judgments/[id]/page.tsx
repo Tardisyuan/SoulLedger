@@ -22,6 +22,7 @@ import { QueryError } from "@/src/components/ui/PageError";
 import { fetchFailureOf } from "@soulledger/core/api/client";
 import { Button } from "@/src/components/ui/Button";
 import { badgeVariants, type BadgeTone } from "@/src/components/ui/Badge";
+import { FLOW_GLYPH } from "@/src/components/ui/StatusBadge";
 import { LedgerHeading } from "@/src/components/souls/detail/SoulLedgerSections";
 import { CrossJudgmentStops } from "@/src/components/cross-judgments/CrossJudgmentStops";
 import { CrossJudgmentSeatForm } from "@/src/components/cross-judgments/CrossJudgmentSeatForm";
@@ -44,14 +45,6 @@ const STATUS_TONES: Record<string, BadgeTone> = {
   ACTIVE: "info",
   CONCLUDED: "success",
   CANCELLED: "neutral",
-};
-
-/** 规范 v1 §1.2:状态 = 颜色 + 字形。未知状态给「?」。 */
-const STATUS_GLYPH: Record<string, string> = {
-  PROPOSED: "◐",
-  ACTIVE: "▸",
-  CONCLUDED: "■",
-  CANCELLED: "×",
 };
 
 /** 结论的字形与字色,与灵魂详情「丙 · 审判」的判决同一套(✓ / ✕)。 */
@@ -241,7 +234,7 @@ function CrossJudgmentDetail() {
             {/* 结束 / 取消(第四十批 W-a):只给召集人与发起殿的管理员,`can_end` 由服务端算。 */}
             {judgment && <CrossJudgmentEndControls judgment={judgment} />}
             <span className={badgeVariants({ tone: STATUS_TONES[judgment?.status ?? ""] ?? "neutral" })}>
-              <span aria-hidden="true">{STATUS_GLYPH[judgment?.status ?? ""] ?? "?"}</span>
+              <span aria-hidden="true">{FLOW_GLYPH[judgment?.status ?? ""] ?? "?"}</span>
               <DomainEnum namespace="crossJudgments.states" value={judgment?.status} />
             </span>
           </div>

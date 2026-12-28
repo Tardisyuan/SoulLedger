@@ -15,7 +15,7 @@ import { QueryError } from "@/src/components/ui/PageError";
 import { ListSkeleton } from "@/components/ui/skeleton";
 import { Button } from "@/src/components/ui/Button";
 import { DomainEnum, MissingValue } from "@/src/components/ui/DomainValue";
-import { FilterChipSelect } from "@/src/components/ui/FilterChip";
+import { FilterRow, FilterChipSelect } from "@/src/components/ui/FilterChip";
 import { MenuGloss } from "@/src/components/layout/MenuGloss";
 import { Segments } from "@/src/components/dashboard/TrendsPanel";
 import { AuditTabs } from "@/src/components/audit/AuditTabs";
@@ -78,6 +78,9 @@ function TimelineEntry({ log }: { log: AuditLogEntry }) {
         <DomainEnum namespace="audit.actions" value={log.action} className="font-semibold" />
         <span title={log.resource}>{auditResourceLabel(t, log.resource)}</span>
         {log.resource_id && <span className="font-mono text-xs text-[oklch(var(--color-ink-subtle))]">{`#${log.resource_id}`}</span>}
+        <Link href={`/audit/${log.id}`} className="text-xs max-md:ml-auto text-[oklch(var(--color-accent-ink))] underline underline-offset-2">
+          {t("audit.timeline.details")}
+        </Link>
       </div>
       {shown.length > 0 &&
         (isCreate ? (
@@ -103,14 +106,9 @@ function TimelineEntry({ log }: { log: AuditLogEntry }) {
             ))}
           </dl>
         ))}
-      <p className="mt-1 text-xs">
-        {more > 0 && (
-          <span className="text-[oklch(var(--color-ink-muted))]">{t("audit.timeline.more_fields", { n: String(more) })} · </span>
-        )}
-        <Link href={`/audit/${log.id}`} className="text-[oklch(var(--color-accent-ink))] underline underline-offset-2">
-          {t("audit.timeline.details")}
-        </Link>
-      </p>
+      {more > 0 && (
+        <p className="mt-1 text-xs text-[oklch(var(--color-ink-muted))]">{t("audit.timeline.more_fields", { n: String(more) })}</p>
+      )}
     </li>
   );
 }
@@ -218,7 +216,7 @@ function PermissionChangesContent() {
       isLoading={isPending}
       skeleton={<ListSkeleton count={5} />}
       filters={
-        <>
+        <FilterRow active={[resource, action, datePreset].filter(Boolean).length}>
           <FilterChipSelect
             label={t("audit.filter_resource")}
             value={resource}
@@ -249,7 +247,7 @@ function PermissionChangesContent() {
             ]}
             onChange={changeFilter(setDatePreset)}
           />
-        </>
+        </FilterRow>
       }
     >
       {body}

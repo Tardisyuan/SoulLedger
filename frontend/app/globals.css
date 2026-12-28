@@ -1137,6 +1137,12 @@
       display: flex;
       height: auto;
     }
+    /* 表头只剩两三列,下沿那条线接着画到行尾,与下面每块的线一样长(用户 2026-12-29)。 */
+    .phone-rows thead tr::after {
+      content: "";
+      flex: 1;
+      box-shadow: inset 0 -1px 0 oklch(var(--color-line));
+    }
     .phone-rows thead th:not([aria-sort]):not(:has(input)) {
       display: none;
     }

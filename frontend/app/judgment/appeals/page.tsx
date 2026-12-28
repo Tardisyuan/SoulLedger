@@ -131,7 +131,7 @@ function AppealQueueContent() {
               </td>
               {tab === "PENDING" && (
                 <td className="px-3 py-2 text-sm whitespace-nowrap" data-testid={`appeal-current-${a.id}`}>
-                  {a.workflow ? (ladderCurrentText(a.ladder, t, locale) ?? <MissingValue kind="unrecorded" />) : t("appeals.status.PENDING")}
+                  {a.workflow ? (ladderCurrentText(a.ladder, t, locale) ?? <MissingValue kind="unrecorded" />) : <StatusBadge namespace="appeals.status" value={a.status} tone={APPEAL_STATUS_TONES[a.status]} glyph={APPEAL_STATUS_GLYPHS[a.status]} />}
                 </td>
               )}
               <td className="px-3 py-2 font-mono text-xs whitespace-nowrap text-[oklch(var(--color-ink-muted))]">{formatListDate(a.create_time, locale)}</td>

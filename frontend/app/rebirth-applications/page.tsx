@@ -26,7 +26,7 @@ import { Pagination } from "@/src/components/ui/Pagination";
 import { ListSkeleton } from "@/components/ui/skeleton";
 import { RebirthApplicationDetail } from "@/src/components/soul-accounts/RebirthApplicationDetail";
 import { REBIRTH_FILTERS, lifeNumber, rebirthTone } from "@/src/components/soul-accounts/soulAccountsView";
-import { StatusBadge } from "@/src/components/ui/StatusBadge";
+import { FLOW_GLYPH, StatusBadge } from "@/src/components/ui/StatusBadge";
 import { FilterChipToggle } from "@/src/components/ui/FilterChip";
 import { CooldownShorteningsContent } from "@/src/components/soul-accounts/CooldownShorteningsContent";
 import { TAB_BASE, TAB_OFF, TAB_ON } from "@/src/lib/tabClasses";
@@ -73,7 +73,9 @@ function RebirthApplicationsContent({ tabs }: { tabs: ReactNode }) {
     />
   );
 
-  const label = "md:hidden text-2xs text-[oklch(var(--color-ink-muted))]";
+  // 手机上一格 =「列名 值」一行,几格并排折行。
+  const cell = "min-w-0 max-md:flex max-md:items-baseline max-md:gap-2";
+  const label = "md:hidden shrink-0 text-2xs text-[oklch(var(--color-ink-muted))]";
 
   return (
     <PageShell
@@ -145,9 +147,9 @@ function RebirthApplicationsContent({ tabs }: { tabs: ReactNode }) {
             <li
               key={a.id}
               data-application-id={a.id}
-              className={`px-3 py-3 md:py-2 md:min-h-(--table-row-h) space-y-3 md:space-y-0 border-b border-[oklch(var(--color-rule))] ${ROW_GRID}`}
+              className={`px-3 py-3 md:py-2 md:min-h-(--table-row-h) max-md:flex max-md:flex-wrap max-md:items-center max-md:gap-x-4 max-md:gap-y-1 border-b border-[oklch(var(--color-rule))] ${ROW_GRID}`}
             >
-              <div className="min-w-0 space-y-1">
+              <div className="min-w-0 max-md:flex max-md:w-full max-md:flex-wrap max-md:items-baseline max-md:gap-x-2 md:space-y-1">
                 <Link href={`/souls/${a.soul}`} className="text-sm font-medium text-[oklch(var(--color-ink))] hover:underline break-words">
                   {a.soul_name}
                 </Link>
@@ -155,23 +157,23 @@ function RebirthApplicationsContent({ tabs }: { tabs: ReactNode }) {
                   <SoulCode code={a.soul_code} />
                 </p>
               </div>
-              <div className="min-w-0">
+              <div className={cell}>
                 <p className={label}>{t("soul_accounts.fields.cycle")}</p>
                 <p className="text-sm">{t("soul_accounts.life", { n: lifeNumber(a.cycle) })}</p>
               </div>
-              <div className="min-w-0">
+              <div className={cell}>
                 <p className={label}>{t("soul_accounts.rebirth.fields.desired_form")}</p>
                 <DomainEnum namespace="reincarnation.forms" value={a.desired_form} className="text-sm" />
               </div>
-              <div className="min-w-0 space-y-1">
+              <div className={cell}>
                 <p className={label}>{t("soul_accounts.fields.status")}</p>
-                <StatusBadge namespace="soul_accounts.rebirth_status" value={a.status} tone={rebirthTone(a.status)} />
+                <StatusBadge namespace="soul_accounts.rebirth_status" value={a.status} tone={rebirthTone(a.status)} glyph={FLOW_GLYPH[a.status]} />
               </div>
-              <div className="min-w-0">
+              <div className={cell}>
                 <p className={label}>{t("soul_accounts.rebirth.fields.created_at")}</p>
                 <p className="font-mono text-xs">{formatListDate(a.created_at, locale)}</p>
               </div>
-              <div className="flex md:justify-end">
+              <div className="flex justify-end max-md:ml-auto">
                 <Button type="button" size="sm" variant="ghost" onClick={() => setSelected(a)}>
                   {t("soul_accounts.rebirth.view")}
                 </Button>

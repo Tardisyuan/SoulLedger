@@ -2324,7 +2324,7 @@
     },
     "corpus": {
       "title": "Medu Sesh",
-      "subtitle": "Medu Neb Er Medu Hep. {{n}} Em Duat 4.",
+      "subtitle": "Medu Neb Er Medu Hep.",
       "article_count": "Medu {{n}}",
       "empty_reason": "Nen Medu Em Sesh Pen.",
       "citations_absent": "Nen Djed Em Weshed Pen.",
@@ -7261,7 +7261,7 @@
       "term_label": "Ger {{name}} · Sepy",
       "confirm_title": "Fekh Ger {{name}}?",
       "confirm_body": "Wen Min; Sedjem Ba. Nen Wehem Djer; Ger Wehem Iri Wenen.",
-      "new": "+ Ger…",
+      "new": "Ger…",
       "new_title": "Ger Ba",
       "search": "Hehy Ren Ba",
       "pick_label": "Setep Ba",
@@ -8849,7 +8849,7 @@
     }
   },
   "org": {
-    "create": "＋ Iri Per Mawy",
+    "create": "Iri Per Mawy",
     "create_child": "Iri Per Khery",
     "edit": "Sesh Mawy",
     "move": "Nehem Er…",
@@ -9292,7 +9292,6 @@
     "resent_toast": "{{email}}: Wehem Nis-N",
     "pending_badge": "Nis Em Smen",
     "resend": "Wehem Nis",
-    "resend_hint": "Nen Iyi: Wehem Hab",
     "error": {
       "email_invalid": "Djeret Nen Maat",
       "role_invalid": "Sab Wa · Nen Ba, Nen Iaut Em Tepy",

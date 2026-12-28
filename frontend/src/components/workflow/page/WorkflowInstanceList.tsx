@@ -21,9 +21,9 @@ import { RequirePermission } from "@/src/components/rbac/RequirePermission";
 import { StartWorkflowDialog } from "@/src/components/workflow/StartWorkflowDialog";
 import { workflowTitle } from "@/src/components/workflow/workflowTitle";
 import { ListSkeleton } from "@/components/ui/skeleton";
-import { DomainEnum, MissingValue } from "@/src/components/ui/DomainValue";
+import { DomainEnum } from "@/src/components/ui/DomainValue";
 import { Badge, type BadgeTone } from "@/src/components/ui/Badge";
-import { DOSSIER_TAG, StatusBadge } from "@/src/components/ui/StatusBadge";
+import { DOSSIER_TAG, FLOW_GLYPH, StatusBadge } from "@/src/components/ui/StatusBadge";
 import { EmptyState } from "@/src/components/ui/EmptyState";
 import { PickNodesGroup } from "@/src/components/workflow/segments/PickNodesGroup";
 
@@ -300,22 +300,22 @@ export function WorkflowInstanceList({
           >
             <div className="flex items-center justify-between">
               <div>
-                <div className="text-sm font-medium text-[oklch(var(--color-ink))]">{workflowTitle(wf, t, locale)}</div>
+                <div className="text-sm font-medium text-[oklch(var(--color-ink))]">{wf.soul_name || workflowTitle(wf, t, locale)}</div>
                 <div className="text-xs text-[oklch(var(--color-ink-muted))] mt-1">
                   {wf.number ? (
                     <>
                       <span data-workflow-number="" className="font-mono">{wf.number}</span>{" · "}
                     </>
                   ) : null}
-                  <DomainEnum namespace="workflow.case_types" value={wf.case_type} />{" · "}
-                  {/* `wf.soul` is the primary key. This row used to print the
-                      UUID as though it were the soul's name. */}
-                  {wf.soul_name || <MissingValue kind="unrecorded" />}
+                  {/* 标题写灵魂名(用户 2026-12-29:此前几乎每张都叫「十殿审判流程」),流程名退到这一行;
+                      转生申请的流程名就是案件类型,不写两遍。没有灵魂名时标题仍是流程名。 */}
+                  {wf.soul_name && wf.case_type !== "REBIRTH_APPLICATION" ? `${workflowTitle(wf, t, locale)} · ` : null}
+                  <DomainEnum namespace="workflow.case_types" value={wf.case_type} />
                 </div>
               </div>
               <div className="flex items-center gap-2">
                 {/* `StatusBadge` keeps the inner span with title={raw}, which `WorkflowPage.test.tsx` selects on. */}
-                <StatusBadge namespace="workflow.status" value={wf.status} tone={STATUS_TONE[wf.status] ?? "neutral"} />
+                <StatusBadge namespace="workflow.status" value={wf.status} tone={STATUS_TONE[wf.status] ?? "neutral"} glyph={FLOW_GLYPH[wf.status]} />
                 {wf.is_overdue && <Badge {...DOSSIER_TAG.overdue}>{t("workflow.overdue_badge")}</Badge>}
                 {wf.is_appeal && <Badge {...DOSSIER_TAG.retry}>{t("workflow.appeal_badge")}</Badge>}
               </div>

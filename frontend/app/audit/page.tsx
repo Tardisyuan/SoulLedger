@@ -26,7 +26,7 @@ import {
 import { TreeName } from "@/src/components/ui/TreeRow";
 import { usePermissions } from "@/src/hooks/usePermissions";
 import { AuditRefusal } from "@/src/components/audit/AuditGate";
-import { FilterChipSelect } from "@/src/components/ui/FilterChip";
+import { FilterRow, FilterChipSelect } from "@/src/components/ui/FilterChip";
 import { fieldControl } from "@/src/components/ui/Field";
 import { Button } from "@/src/components/ui/Button";
 import { cn } from "@/lib/utils";
@@ -454,15 +454,19 @@ function AuditPageContent() {
            原来还有一枚「紧凑」开关签:v2 规定紧凑行高只给审判队列,2026-09-30 撤掉。
            这里原来是 data-grid 的 `FilterBar` —— 一块自带边框和底色的面板,
            里面的签是自绘的 listbox。 */
-        <>
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-            placeholder={t("audit.search_placeholder")}
-            aria-label={t("audit.search_placeholder")}
-            className={cn(fieldControl({ size: "md" }), "flex-1 min-w-[200px]")}
-          />
+        <FilterRow
+          active={[operator, actionFilter, resourceFilter, hallFilter, datePreset].filter(Boolean).length}
+          search={
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+              placeholder={t("audit.search_placeholder")}
+              aria-label={t("audit.search_placeholder")}
+              className={cn(fieldControl({ size: "md" }), "flex-1 min-w-[200px]")}
+            />
+          }
+        >
           <input
             type="text"
             list="audit-operators"
@@ -536,7 +540,7 @@ function AuditPageContent() {
             hintLabel={t("list.columns.hint")}
             resetLabel={t("list.columns.reset")}
           />
-        </>
+        </FilterRow>
       }
     >
       {/* 自己一行,不在筛选栏里:那一栏高 64、不折行,1440 宽放不下全部条件,而它的建议签还要往下长。 */}

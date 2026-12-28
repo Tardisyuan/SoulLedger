@@ -75,8 +75,8 @@ it("court numerals are Han in Chinese and digits elsewhere", () => {
 
 it("deadline and days waited", () => {
   expect(deadlineText(t, { deadline_remaining_seconds: null })).toBe("不计");
-  expect(deadlineText(t, { deadline_remaining_seconds: 86_400 * 2 + 5 })).toBe("3 日");
-  expect(deadlineText(t, { deadline_remaining_seconds: -86_400 })).toBe("超 1 日");
+  expect(deadlineText(t, { deadline_remaining_seconds: 86_400 * 2 + 5 })).toBe("3 天");
+  expect(deadlineText(t, { deadline_remaining_seconds: -86_400 })).toBe("超 1 天");
   // 候审中:期限还没开始,不按「从候至那天起」的剩余天数写。
   expect(deadlineText(t, { deadline_remaining_seconds: 86_400 * 10_956, held_until: "2056-11-01" })).toBe("候审中 · 不计期限");
   expect(deadlineText(t, { deadline_remaining_seconds: 86_400, conclude_refusal: "at_city_god" })).toBe("候审中 · 不计期限");

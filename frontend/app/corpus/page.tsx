@@ -24,6 +24,7 @@ import { RequirePermission } from "@/src/components/rbac/RequirePermission";
 import { PermissionDenied } from "@/src/components/rbac/PermissionDenied";
 import { usePlaque } from "@/src/components/plaque/Plaque";
 import { useHall } from "@/src/components/plaque/useHall";
+import { readerNote } from "@/src/lib/readerNote";
 import { cn } from "@/lib/utils";
 
 /**
@@ -315,7 +316,8 @@ function CorpusRoute({ linkedArticle, linkedQuery }: { linkedArticle: string; li
           </button>
         )}
       </div>
-      {data && (
+      {/* 不检索时不写条数:页头的「N 部 · N 条」已经写了。 */}
+      {data && trimmed && (
         <span className="text-xs text-[oklch(var(--color-ink-muted))]" data-testid="corpus-hit-count">
           {highlight
             ? t("judgment.corpus.hits_summary", { c: String(hitCorpora), n: String(occurrences.length) })
@@ -496,7 +498,7 @@ function CorpusRoute({ linkedArticle, linkedQuery }: { linkedArticle: string; li
          prose to be read rather than rows to be scanned. */
       density="document"
       title={t("breadcrumb.menu.corpus")}
-      subtitle={t("judgment.corpus.subtitle", { n: String(articles.length) })}
+      subtitle={t("judgment.corpus.subtitle")}
       filters={searchBar}
     >
       {unknownCode && (
@@ -642,9 +644,11 @@ function Reading({
   const inTitle = countHits(s.display_title, q);
   const inOriginal = countHits(original, q);
   const serif = "font-serif text-md leading-7 font-normal max-w-[34em] text-pretty text-[oklch(var(--color-ink))]";
-  const notes = s.source_notes?.length ? (
+  const readerNotes = (s.source_notes ?? []).map(readerNote).filter(Boolean);
+  const source = s.source ? readerNote(s.source) : "";
+  const notes = readerNotes.length ? (
     <ul className="space-y-2 max-w-[40em] text-sm text-[oklch(var(--color-ink-muted))]">
-      {s.source_notes.map((note, i) => (
+      {readerNotes.map((note, i) => (
         <li key={i}>{note}</li>
       ))}
     </ul>
@@ -717,9 +721,9 @@ function Reading({
           </details>
         </>
       )}
-      {s.source && (
+      {source && (
         <p className="text-xs text-[oklch(var(--color-ink-muted))]">
-          {t("judgment.corpus.source")} <span className="font-mono">{s.source}</span>
+          {t("judgment.corpus.source")} <span className="font-mono">{source}</span>
         </p>
       )}
 

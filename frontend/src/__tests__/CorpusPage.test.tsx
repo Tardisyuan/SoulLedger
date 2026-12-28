@@ -126,7 +126,9 @@ describe("loading the corpus", () => {
       { ordering: "code", page: "1" },
       { ordering: "code", page: "2" },
     ]);
-    expect(screen.getByTestId("corpus-hit-count")).toHaveTextContent("5 条");
+    // 五条都载入了;不检索时搜索框旁不再写条数(页头已经写了一次)。
+    expect(document.querySelectorAll("optgroup option")).toHaveLength(5);
+    expect(screen.queryByTestId("corpus-hit-count")).toBeNull();
   });
 
   it("opens on the first article of the first rulebook", async () => {

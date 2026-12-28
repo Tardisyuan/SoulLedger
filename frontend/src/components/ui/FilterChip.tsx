@@ -106,6 +106,57 @@ export function FilterChipToggle({ pressed, onPressedChange, children, disabled 
 }
 
 /**
+ * `PageShell` 筛选栏里的一行条件(用户 2026-12-29)。桌面照旧一行;≤ 768 只留搜索框与「筛选 · N」,其余条件进底部抽屉 ——
+ * 此前手机上横滑,第二枚签以后的条件在屏外看不到。
+ *
+ * 与 `FilterBar` 的分工:那一个自己画桌面的排法并带快捷 chip;这一个不动各页原有的条件,只决定手机上放哪。
+ * 搜索框只画一份(同名的输入框在 DOM 里出现两次,读屏与测试都会认错);`children` 在抽屉打开时才有第二份。
+ */
+export function FilterRow({ search, active, children }: {
+  search?: ReactNode;
+  /** 抽屉里已生效的条件数,写进「筛选 · N」。搜索词看得见,不算。 */
+  active: number;
+  children: ReactNode;
+}) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      {search}
+      <button
+        type="button"
+        data-filter-row-open=""
+        aria-haspopup="dialog"
+        onClick={() => setOpen(true)}
+        className="min-[769px]:hidden inline-flex h-(--control-h-md) shrink-0 items-center whitespace-nowrap rounded-control border border-[oklch(var(--color-line-strong))] px-4 text-md font-medium text-[oklch(var(--color-ink))]"
+      >
+        {active > 0 ? t("filter.bar.open_n", { n: String(active) }) : t("filter.bar.open")}
+      </button>
+      <div className="contents max-[768px]:hidden">{children}</div>
+      <Drawer
+        isOpen={open}
+        onClose={() => setOpen(false)}
+        variant="layer"
+        title={t("filter.bar.title")}
+        footer={
+          <Button type="button" variant="primary" size="lg" className="w-full" onClick={() => setOpen(false)}>
+            {t("filter.bar.done")}
+          </Button>
+        }
+      >
+        {/* 签在抽屉里占整行、字放大一档,下拉铺满:手指点得准。 */}
+        <div
+          data-filter-row-sheet=""
+          className="grid grid-cols-[minmax(0,1fr)] justify-items-start gap-3 [&>input:not([type=checkbox])]:w-full [&>[data-filter-chip]]:h-(--control-h-md) [&>[data-filter-chip]]:w-full [&>[data-filter-chip]]:text-md [&>[data-filter-chip]>select]:min-w-0 [&>[data-filter-chip]>select]:flex-1 [&>[data-filter-chip]>select]:text-md"
+        >
+          {children}
+        </div>
+      </Drawer>
+    </>
+  );
+}
+
+/**
  * 快捷 chip(第三十批「卷宗」第 1 步第 4 条,393 窄屏):高 44(`--control-h-sm`,触屏档)、不压缩、不截字。
  * 2026-11-15(设计参照 §6,用户采纳):胶囊改方签,圆角 4(`rounded-control`,与上面的筛选签同一档);
  * 选中 = 墨底纸色字,与 `FilterChipSelect` 的选中同一个样子;常态 line-strong 描边 + ink-muted 字。

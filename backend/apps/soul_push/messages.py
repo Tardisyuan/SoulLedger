@@ -59,8 +59,8 @@ MESSAGES = {
         "comment": {"title": "{{name}} 评论了你的帖子", "body": "{{text}}"},
         "reply": {"title": "{{name}} 回复了你的评论", "body": "{{text}}"},
         # 禁言(2026-11-01 审查 P3):殿司说了理由就带上,没写理由的用前一条。
-        "social_muted": {"title": "你已被禁言", "body": "你被禁言 {{days}} 日，期间朋友圈只读，也不能与灵魂通信。"},
-        "social_muted_reason": {"title": "你已被禁言", "body": "你被禁言 {{days}} 日：{{reason}}"},
+        "social_muted": {"title": "你已被禁言", "body": "你被禁言 {{days}} 天，期间朋友圈只读，也不能与灵魂通信。"},
+        "social_muted_reason": {"title": "你已被禁言", "body": "你被禁言 {{days}} 天：{{reason}}"},
     },
     "en": {
         "sentence_pardoned": {"title": "Remaining term pardoned", "body": "Part of your term was pardoned. Open Soul Ledger to see it.", "title_by_civ": {"eu": {"PURGATORY": "Remaining cleansing remitted"}}, "body_by_civ": {"eu": {"PURGATORY": "Part of your cleansing was remitted. Open Soul Ledger to see it."}}},

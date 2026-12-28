@@ -231,7 +231,7 @@ test("the admin creates a user and a role", async ({ page, context }) => {
   const seen = watch(context, page);
   await enter(page, "admin");
   await page.goto("/users");
-  await page.getByRole("button", { name: /创建用户/ }).click();
+  await page.getByRole("button", { name: /新建用户/ }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel(/用户名/).fill("demo_new_officer");
   await dialog.getByLabel(/邮箱/).fill("new@underworld.example");
@@ -243,7 +243,7 @@ test("the admin creates a user and a role", async ({ page, context }) => {
 
   await page.goto("/permissions");
   await page.getByRole("radio", { name: /^角色/ }).first().click();
-  await page.getByRole("button", { name: /创建角色/ }).click();
+  await page.getByRole("button", { name: /新建角色/ }).click();
   const roleDialog = page.getByRole("dialog");
   await roleDialog.locator("input").first().fill("FERRYMAN");
   await roleDialog.locator("input").nth(1).fill("摆渡人");

@@ -20,7 +20,7 @@ import { DateRange } from "@/src/components/ui/DateRange";
 import { PageShell } from "@/src/components/ui/PageShell";
 import { type BadgeTone } from "@/src/components/ui/Badge";
 import { StatusBadge } from "@/src/components/ui/StatusBadge";
-import { FilterChipSelect } from "@/src/components/ui/FilterChip";
+import { FilterRow, FilterChipSelect } from "@/src/components/ui/FilterChip";
 import { DeathSyncTabs } from "@/src/components/death-sync/DeathSyncTabs";
 import { ExportCsvButton } from "@/src/components/ExportCsvButton";
 import { fieldControl } from "@/src/components/ui/Field";
@@ -195,16 +195,20 @@ function DeathSyncRoute() {
         />
       }
       filters={
-        <>
-          <input
-            type="text"
-            data-testid="death-sync-search"
-            placeholder={t("death_sync.filter.search")}
-            aria-label={t("death_sync.filter.search")}
-            value={search}
-            onChange={(e) => changeFilter(() => setSearch(e.target.value))}
-            className={cn(fieldControl({ size: "md" }), "flex-1 min-w-[200px]")}
-          />
+        <FilterRow
+          active={[status, from || to].filter(Boolean).length}
+          search={
+            <input
+              type="text"
+              data-testid="death-sync-search"
+              placeholder={t("death_sync.filter.search")}
+              aria-label={t("death_sync.filter.search")}
+              value={search}
+              onChange={(e) => changeFilter(() => setSearch(e.target.value))}
+              className={cn(fieldControl({ size: "md" }), "flex-1 min-w-[200px]")}
+            />
+          }
+        >
           <FilterChipSelect
             label={t("death_sync.status_label")}
             value={status}
@@ -234,7 +238,7 @@ function DeathSyncRoute() {
               {t("death_sync.anomaly_count", { count: String(summary.data.anomaly_count) })}
             </button>
           )}
-        </>
+        </FilterRow>
       }
     >
         {/* 账页表格(规范 v1 §2)。没有详情路由,所以不是整行链接。

@@ -171,12 +171,12 @@ describe("the other tabs have the same four states", () => {
     );
     renderOfficer(<QueueTab onOpen={() => {}} />);
     const late = await screen.findByTestId("queue-row-j1");
-    expect(within(late).getByText("! 超期 1 日")).toBeTruthy();
+    expect(within(late).getByText("! 超期 1 天")).toBeTruthy();
     expect(within(late).getByText("CN-2026-0007")).toBeTruthy();
     expect(within(late).getByText("李白")).toBeTruthy();
     expect(within(late).queryByText(/期限/)).toBeNull(); // the tag says it already
     expect(within(screen.getByTestId("queue-row-j2")).getByText("◇ 待宣判")).toBeTruthy();
-    expect(within(screen.getByTestId("queue-row-j2")).getByText(/ · 期限 3 日$/)).toBeTruthy();
+    expect(within(screen.getByTestId("queue-row-j2")).getByText(/ · 期限 3 天$/)).toBeTruthy();
     expect(within(screen.getByTestId("queue-row-j2")).queryByText(/超期/)).toBeNull();
   });
 
@@ -251,7 +251,7 @@ describe("the other tabs have the same four states", () => {
     const held = await screen.findByTestId("queue-row-j7");
     // The date's parts carry word joiners (U+2060) so a narrow row wraps at a space, never inside 「11月3日」.
     const joined = (part: string) => [...part].join("\u2060");
-    expect(within(held).getByText(`‖ 暂不能认领 · ${joined("2999年")} · ${joined("11月3日")} 起可认领`)).toBeTruthy();
+    expect(within(held).getByText(`‖ 暂不能认领 · ${joined("2999年11月3日")} 起可认领`)).toBeTruthy();
     expect(within(held).getByText(/ · 在枉死城候着$/)).toBeTruthy();
     expect(within(held).queryByText(/候至/)).toBeNull();
     expect(screen.queryByTestId("queue-claim-j7")).toBeNull();

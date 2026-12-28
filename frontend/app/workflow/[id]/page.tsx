@@ -29,6 +29,7 @@ import { Badge } from "@/src/components/ui/Badge";
 import { TextAreaField } from "@/src/components/ui/Field";
 import { ConfirmDialog } from "@/src/components/ui/Modal";
 import { PageSpinner } from "@/src/components/ui/Spinner";
+import { FLOW_GLYPH } from "@/src/components/ui/StatusBadge";
 import { CaseAttachments } from "@/src/components/judgment/CaseAttachments";
 import { WorkflowInfoCard } from "@/src/components/workflow/detail/WorkflowInfoCard";
 import { WorkflowNodeHistory } from "@/src/components/workflow/detail/WorkflowNodeHistory";
@@ -80,14 +81,10 @@ const VERDICT_BADGE: Record<string, string> = {
  * 判决的 ✓ / ✕ 与灵魂详情「丙 · 审判」同形(src/lib/verdictGlyph.ts)。
  */
 const STATUS_GLYPH: Record<string, string> = {
-  // 审批流本身的状态(页头徽章)与节点状态共用这张表;前四个只出现在审批流上。
-  IN_PROGRESS: "▸",
+  // 审批流本身的状态(页头徽章)与节点状态共用这张表;与列表同名的状态读 `FLOW_GLYPH`。
+  ...FLOW_GLYPH,
   APPEAL: "↺",
   EXCEPTION: "!",
-  COMPLETED: "■",
-  PENDING: "◐",
-  APPROVED: "✓",
-  REJECTED: "✕",
   SKIPPED: "»",
   ESCALATED: "↑",
   TRAVERSED: "→",

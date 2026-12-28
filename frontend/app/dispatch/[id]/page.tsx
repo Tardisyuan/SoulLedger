@@ -24,6 +24,7 @@ import { QueryError } from "@/src/components/ui/PageError";
 import { BaseModal } from "@/src/components/ui/Modal";
 import { badgeVariants } from "@/src/components/ui/Badge";
 import { HandledBy } from "@/src/components/ui/HandledBy";
+import { FLOW_GLYPH } from "@/src/components/ui/StatusBadge";
 import { PageSection } from "@/components/ui/page-section";
 import { CancelDispatchButton } from "@/src/components/dispatch/CancelDispatchButton";
 import { responseCode } from "@soulledger/core/api/client";
@@ -43,19 +44,6 @@ const STATUS_COLORS: Record<string, string> = {
   EXECUTED: "text-[oklch(var(--color-status-info))] border-[oklch(var(--color-status-info))]",
   RETURNED: "text-[oklch(var(--color-status-success))] border-[oklch(var(--color-status-success))]",
   CANCELLED: "text-[oklch(var(--color-status-lost))] border-[oklch(var(--color-status-lost))]",
-};
-
-/**
- * 规范 v1 §1.2:状态 = 颜色 + 字形。APPROVED 与 RETURNED 同色,只有字形分得开。
- * 未知状态给「?」,不猜。
- */
-const STATUS_GLYPH: Record<string, string> = {
-  PROPOSED: "◐",
-  APPROVED: "✓",
-  REJECTED: "✕",
-  EXECUTED: "→",
-  RETURNED: "↩",
-  CANCELLED: "×",
 };
 
 const STATUS_LABELS: Record<string, string> = {
@@ -270,7 +258,7 @@ export default function DispatchDetailPage({ params }: { params: Promise<{ id: s
      is exactly as ambiguous to a reader as to the regex. */
   const statusBadge = (
     <span title={dispatch.status} className={statusBadgeClass(dispatch.status)}>
-      <span aria-hidden="true">{STATUS_GLYPH[dispatch.status] ?? "?"}</span>
+      <span aria-hidden="true">{FLOW_GLYPH[dispatch.status] ?? "?"}</span>
       {statusLabel}
     </span>
   );

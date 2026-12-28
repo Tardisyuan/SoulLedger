@@ -13,6 +13,7 @@ import { BaseModal } from "@/src/components/ui/Modal";
 import { CodeInput } from "@/src/components/auth/CodeInput";
 import { RecoveryCodesPanel } from "@/src/components/auth/RecoveryCodesPanel";
 import { MfaSetupWizard } from "@/src/components/profile/MfaSetupWizard";
+import { MissingValue } from "@/src/components/ui/DomainValue";
 import { cn } from "@/lib/utils";
 import { responseCode, responseStatus } from "@soulledger/core/api/client";
 
@@ -81,7 +82,7 @@ export function MfaSection() {
           ) : (
             <dl className="grid grid-cols-[8rem_1fr] max-sm:grid-cols-[6rem_1fr] text-sm">
               <dt className={DT}>{t("mfa.manage.enabled_at")}</dt>
-              <dd className={DD}>{data.confirmed_at ? formatDateTime(data.confirmed_at) : "-"}</dd>
+              <dd className={DD}>{data.confirmed_at ? formatDateTime(data.confirmed_at) : <MissingValue kind="unrecorded" />}</dd>
               <dt className={DT}>{t("mfa.manage.last_used")}</dt>
               <dd className={DD}>
                 {data.last_used_at

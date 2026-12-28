@@ -410,12 +410,12 @@ describe("historical dates", () => {
     mockRecords.mockResolvedValue({ data: [{ ...record(1), event_date: { year: -500, month: 6, day: null } }] });
     await openSoul();
     const identity = await screen.findByTestId("soul-identity");
-    expect(within(identity).getByText("前44年 · 3月15日 · 湖州")).toBeTruthy();
+    expect(within(identity).getByText("前44年3月15日 · 湖州")).toBeTruthy();
     expect(within(identity).getByText("12年")).toBeTruthy();
     expect(within(identity).queryByText(/-44-3-15/)).toBeNull();
     fireEvent.press(screen.getByTestId("soul-tab-karma"));
     const row = await screen.findByTestId("soul-karma-row-r1");
-    expect(within(row).getByText(/前500年 · 6月/)).toBeTruthy();
+    expect(within(row).getByText(/前500年6月/)).toBeTruthy();
     expect(within(row).queryByText(/-500-6/)).toBeNull();
   });
 });

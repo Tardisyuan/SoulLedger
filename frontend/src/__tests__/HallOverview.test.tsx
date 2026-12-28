@@ -102,7 +102,7 @@ describe("主卡", () => {
     expect(hero).toHaveTextContent("件 · 其中 3 件已过期限");
     expect(hero).toHaveTextContent("本月已结 62%");
     expect(hero).toHaveTextContent("138");
-    expect(hero).toHaveTextContent("2.4 日");
+    expect(hero).toHaveTextContent("2.4 天");
     expect(hero).toHaveTextContent("退回重审");
     expect(hero.querySelector("[data-done-ring]")).not.toBeNull();
   });
@@ -311,8 +311,8 @@ describe("待经手", () => {
     const rows = within(card).getAllByRole("link");
     expect(rows.map((r) => r.textContent)).toEqual([
       "◆退回重审 · DY-2026-0391今天到期",
-      "◆退回重审 · DY-2026-03922 日后到期",
-      "◆退回重审 · DY-2026-0393超 2 日",
+      "◆退回重审 · DY-2026-03922 天后到期",
+      "◆退回重审 · DY-2026-0393超 2 天",
       "◆申诉 · 赵小满",
       "◆跨域审判邀请 · 欧洲米诺斯庭待回复",
     ]);

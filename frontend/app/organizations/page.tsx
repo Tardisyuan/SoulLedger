@@ -165,7 +165,7 @@ function OrganizationsPageContent() {
       subtitle={t("organization.subtitle")}
       actions={
         canManage ? (
-          <Button type="button" variant="secondary" onClick={() => setFormMode({ kind: "create", parent: null })}>
+          <Button type="button" variant="primary" onClick={() => setFormMode({ kind: "create", parent: null })}>
             {t("org.create")}
           </Button>
         ) : undefined

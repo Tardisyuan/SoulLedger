@@ -18,13 +18,13 @@ import { ColumnMenu, useColumnVisibility } from "@/components/ui/data-grid";
 import { MenuGloss } from "@/src/components/layout/MenuGloss";
 import { PageShell } from "@/src/components/ui/PageShell";
 import { type BadgeTone } from "@/src/components/ui/Badge";
-import { StatusBadge } from "@/src/components/ui/StatusBadge";
+import { FLOW_GLYPH, StatusBadge } from "@/src/components/ui/StatusBadge";
 import { RequirePermission } from "@/src/components/rbac/RequirePermission";
 import { PermissionDenied } from "@/src/components/rbac/PermissionDenied";
 import { ExportCsvButton } from "@/src/components/ExportCsvButton";
 import { Button } from "@/src/components/ui/Button";
 import { fieldControl } from "@/src/components/ui/Field";
-import { FilterChipSelect } from "@/src/components/ui/FilterChip";
+import { FilterRow, FilterChipSelect } from "@/src/components/ui/FilterChip";
 import { cn } from "@/lib/utils";
 
 /**
@@ -130,16 +130,20 @@ function CrossJudgmentsList() {
         ) : undefined
       }
       filters={
-        <>
-          <input
-            type="text"
-            data-testid="cross-judgment-search"
-            placeholder={t("crossJudgments.filter.search")}
-            aria-label={t("crossJudgments.filter.search")}
-            value={search}
-            onChange={(e) => change(() => setSearch(e.target.value))}
-            className={cn(fieldControl({ size: "md" }), "flex-1 min-w-[200px]")}
-          />
+        <FilterRow
+          active={[status, side].filter(Boolean).length}
+          search={
+            <input
+              type="text"
+              data-testid="cross-judgment-search"
+              placeholder={t("crossJudgments.filter.search")}
+              aria-label={t("crossJudgments.filter.search")}
+              value={search}
+              onChange={(e) => change(() => setSearch(e.target.value))}
+              className={cn(fieldControl({ size: "md" }), "flex-1 min-w-[200px]")}
+            />
+          }
+        >
           <FilterChipSelect
             label={t("crossJudgments.status_label")}
             value={status}
@@ -175,7 +179,7 @@ function CrossJudgmentsList() {
             hintLabel={t("list.columns.hint")}
             resetLabel={t("list.columns.reset")}
           />
-        </>
+        </FilterRow>
       }
     >
         {/* 账页表格(规范 v1 §2):整行点进 /cross-judgments/[id]。失败与空仍分开 ——
@@ -208,7 +212,7 @@ function CrossJudgmentsList() {
                 {tenantLabel(t, { code: j.initiating_tenant_code, display_name: localName(j, locale, "initiating_tenant_display_name") })}
               </td>}
               {columnVis.isVisible("status") && <td className="px-3 py-2 whitespace-nowrap">
-                <StatusBadge namespace="crossJudgments.states" value={j.status} tone={STATUS_TONES[j.status] ?? "neutral"} />
+                <StatusBadge namespace="crossJudgments.states" value={j.status} tone={STATUS_TONES[j.status] ?? "neutral"} glyph={FLOW_GLYPH[j.status]} />
               </td>}
             </>
           )}

@@ -2324,7 +2324,7 @@
     },
     "corpus": {
       "title": "Corpus",
-      "subtitle": "The articles a verdict may rest on. {{n}} transcribed across four cosmologies.",
+      "subtitle": "The articles a verdict may rest on, from four cosmologies.",
       "article_count": "{{n}} articles",
       "empty_reason": "No article in this corpus has been transcribed.",
       "citations_absent": "This response does not carry a citation count.",
@@ -7287,7 +7287,7 @@
       "term_label": "Mute remaining for {{name}}",
       "confirm_title": "Lift the mute on {{name}}?",
       "confirm_body": "Takes effect at once and the soul is notified. It cannot be undone, but the soul can be muted again.",
-      "new": "+ Mute…",
+      "new": "Mute…",
       "new_title": "Mute a soul",
       "search": "Search souls by name",
       "pick_label": "Choose a soul",
@@ -8864,7 +8864,7 @@
     }
   },
   "org": {
-    "create": "＋ New unit",
+    "create": "New unit",
     "create_child": "New sub-unit",
     "edit": "Edit",
     "move": "Move to…",
@@ -9048,7 +9048,7 @@
     "col": {
       "round": "Round",
       "filed_at": "Filed",
-      "deadline": "To deadline",
+      "deadline": "Deadline",
       "reviewer": "Reviewer"
     },
     "claim": "Claim review",
@@ -9307,7 +9307,6 @@
     "resent_toast": "{{email}} was already invited; the invite was sent again",
     "pending_badge": "Invite pending",
     "resend": "Resend invite",
-    "resend_hint": "If the email didn’t arrive, send it again",
     "error": {
       "email_invalid": "That isn’t a valid email",
       "role_invalid": "Invite officer roles only, not Soul or Administrator",

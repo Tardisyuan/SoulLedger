@@ -108,7 +108,7 @@ const MONTH_DAY: Record<Locale, (monthName: string, day: number) => string> = {
  *
  * @example
  * formatHistoricalDate({ year: -44, month: 3, day: 15 }, "en") // "44 BCE · March 15"
- * formatHistoricalDate({ year: -44, month: 3, day: 15 }) // "前44年 · 3月15日"
+ * formatHistoricalDate({ year: -44, month: 3, day: 15 }) // "前44年3月15日"
  * formatHistoricalDate({ year: 1066, month: null, day: null }) // "1066年"
  */
 export function formatHistoricalDate(
@@ -140,30 +140,26 @@ export function formatHistoricalDate(
 
   // Add month if present
   if (month !== null) {
+    // 中文「2026年11月22日」一气写完(用户 2026-12-29);英文、埃及文照旧隔一个「 · 」。
+    const joint = locale === "zh-Hans" ? "" : " · ";
     // A month outside 1-12 is a malformed payload, not a date: fall back to the
     // year alone rather than printing `undefined`. The old `new Date(2000, 12)`
     // silently rolled over into the next January.
     const monthName = MONTH_NAMES[locale][month - 1];
     if (monthName === undefined) return yearStr;
     if (day !== null) {
-      return `${yearStr} · ${MONTH_DAY[locale](monthName, day)}`;
+      return `${yearStr}${joint}${MONTH_DAY[locale](monthName, day)}`;
     }
-    return `${yearStr} · ${monthName}`;
+    return `${yearStr}${joint}${monthName}`;
   }
 
   // Just year
   return yearStr;
 }
 
-/** The same date set beside `Intl` ones in a list: zh-Hans without the dot, 「前202年4月27日」 under 「2026年12月27日」. */
-export function joinedHistoricalDate(date: HistoricalDate, locale: Locale = DEFAULT_LOCALE): string {
-  const text = formatHistoricalDate(date, locale) ?? "";
-  return locale === "zh-Hans" ? text.replace(" · ", "") : text;
-}
-
 /**
  * An ISO calendar day (`YYYY-MM-DD`, the shape `Judgment.held_until` comes in) in the same words as
- * `formatHistoricalDate` — 「2027年 · 12月1日」, not the raw string. Anything else comes back as given.
+ * `formatHistoricalDate` — 「2027年12月1日」, not the raw string. Anything else comes back as given.
  */
 export function formatIsoDay(iso: string | null | undefined, locale: Locale = DEFAULT_LOCALE): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso ?? "");
@@ -261,7 +257,7 @@ export function formatListDate(
   if (!Number.isFinite(date.getTime())) return null;
   // `Intl` 写公元前的年份不带纪元:「前202年」会印成「202年」。
   if (date.getFullYear() <= 0) {
-    return joinedHistoricalDate({ year: date.getFullYear(), month: date.getMonth() + 1, day: date.getDate() }, locale);
+    return formatHistoricalDate({ year: date.getFullYear(), month: date.getMonth() + 1, day: date.getDate() }, locale) ?? "";
   }
   const options: Intl.DateTimeFormatOptions = {
     ...(date.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }),

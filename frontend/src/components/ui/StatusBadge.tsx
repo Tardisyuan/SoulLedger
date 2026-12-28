@@ -24,6 +24,26 @@ export const TONE_GLYPH: Record<BadgeTone, string> = {
 };
 
 /**
+ * 审批流、调拨、会审、转生申请的状态字形:列表与详情读这一张,同一个状态只有一种符号(用户 2026-12-29)。
+ * 此前「审批中」在列表是 ◐、详情是 ▸、转生申请是 ↻。
+ */
+export const FLOW_GLYPH: Record<string, string> = {
+  PENDING: "○",
+  PROPOSED: "○",
+  IN_PROGRESS: "◐",
+  UNDER_REVIEW: "◐",
+  RECONSIDERING: "◐",
+  ACTIVE: "↻",
+  APPROVED: "✓",
+  COMPLETED: "✓",
+  CONCLUDED: "✓",
+  REJECTED: "✕",
+  EXECUTED: "→",
+  RETURNED: "↩",
+  CANCELLED: "×",
+};
+
+/**
  * 第三十批「卷宗」的十个状态标签:形状前缀与色(Design v4 第三十批第一节第 2 条)。灵魂状态与判决仍各读自己的表
  * (`soulStateBadge.ts` / `verdictGlyph.ts`,同样的字形);这张给案卷台、卷宗这类不经那两张表的标签用 ——
  * `<Badge tone={DOSSIER_TAG.overdue.tone} glyph={DOSSIER_TAG.overdue.glyph}>`。

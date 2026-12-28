@@ -234,8 +234,8 @@ function MenusPageContent() {
             {t("menu_buttons.title")}
           </Link>
           <RequirePermission permissions="menu.manage">
-            <Button type="button" variant="secondary" onClick={openCreate}>
-              + {t("menus.create")}
+            <Button type="button" variant="primary" onClick={openCreate}>
+              {t("menus.create")}
             </Button>
           </RequirePermission>
         </div>

@@ -190,7 +190,7 @@ describe("SYSTEM_ADMIN only", () => {
     mockTenant.user.role = role;
     if (role === "ADMIN") mockTenant.user.civilization = "CHINESE";
     const { container } = renderRoute(ConfigRoute);
-    expect(await screen.findByText("您没有权限访问此页面或执行此操作。")).toBeInTheDocument();
+    expect(await screen.findByText("你没有权限访问此页面或执行此操作。")).toBeInTheDocument();
     expect(get).not.toHaveBeenCalled();
     expect(container.textContent).not.toContain("8f3c");
     expect(container.textContent).not.toContain("assist-medium");

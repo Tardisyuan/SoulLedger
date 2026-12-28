@@ -19,7 +19,7 @@ import { EASE, SectionLabel, Txt, useLayout, useReducedMotion, useTheme } from "
 type Ferry = NonNullable<MeProfile["greek_ferry"]>;
 type Confession = NonNullable<MeProfile["negative_confession"]>;
 
-/** 时刻(ISO date-time)按本机的日子,写成第六十批的日期:「2026年 · 10月28日」/ `2026 · Abed 10 Hru 28`。 */
+/** 时刻(ISO date-time)按本机的日子,写成第六十批的日期:「2026年10月28日」/ `2026 · Abed 10 Hru 28`。 */
 export function useDay(): (iso: string | null | undefined) => string {
   const { locale } = useI18n();
   return (iso) => formatIsoDay(/^\d{4}-\d{2}-\d{2}$/.test(iso ?? "") ? iso : formatStamp(iso)?.slice(0, 10), locale);

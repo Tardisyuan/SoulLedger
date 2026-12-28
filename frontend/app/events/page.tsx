@@ -13,7 +13,7 @@ import { useHall, useHallCivilization } from "@/src/components/plaque/useHall";
 import { ColumnMenu, DataGrid, useColumnVisibility, type DataGridColumn } from "@/components/ui/data-grid";
 import { MenuGloss } from "@/src/components/layout/MenuGloss";
 import { PageShell } from "@/src/components/ui/PageShell";
-import { FilterChipSelect } from "@/src/components/ui/FilterChip";
+import { FilterRow, FilterChipSelect } from "@/src/components/ui/FilterChip";
 import { fieldControl } from "@/src/components/ui/Field";
 import { cn } from "@/lib/utils";
 import { ActorCell } from "@/src/components/events/ActorCell";
@@ -189,15 +189,19 @@ function SoulEventsContent() {
       variant="full"
       title={title}
       filters={
-        <>
-          <input
-            type="search"
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            placeholder={t("events.search_soul")}
-            aria-label={t("events.search_soul")}
-            className={cn(fieldControl({ size: "md" }), "flex-1 min-w-[200px]")}
-          />
+        <FilterRow
+          active={[eventType, actor, datePreset, includeSystem].filter(Boolean).length}
+          search={
+            <input
+              type="search"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder={t("events.search_soul")}
+              aria-label={t("events.search_soul")}
+              className={cn(fieldControl({ size: "md" }), "flex-1 min-w-[200px]")}
+            />
+          }
+        >
           <EventTypeFilter value={eventType} onChange={(v) => { setEventType(v); setPage(1); }} />
           <FilterChipSelect
             label={t("events.col_actor")}
@@ -238,7 +242,7 @@ function SoulEventsContent() {
             hintLabel={t("list.columns.hint")}
             resetLabel={t("list.columns.reset")}
           />
-        </>
+        </FilterRow>
       }
     >
       <DataGrid<SoulEventRow>

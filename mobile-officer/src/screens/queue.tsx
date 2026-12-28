@@ -417,7 +417,7 @@ const styles = StyleSheet.create({
   groupRight: { flexDirection: "row", alignItems: "center", gap: space[4] },
   row: { minHeight: touch.row, flexDirection: "row", alignItems: "center", gap: space[3], paddingHorizontal: GUTTER, paddingVertical: space[2], borderBottomWidth: 1 },
   rowText: { flex: 1, minWidth: 0, gap: space[1] },
-  // At most 60% of the row: a held case's tag (「‖ 暂不能认领 · 2056年 · 10月28日 起可认领」) used to take it all and leave the
+  // At most 60% of the row: a held case's tag (「‖ 暂不能认领 · 2056年10月28日 起可认领」) used to take it all and leave the
   // name as 「QA··」 (simulator 2026-11-21). The tag wraps to a second line instead.
   rowRight: { alignItems: "flex-end", gap: space[1], flexShrink: 1, maxWidth: "60%" },
   // Serif 16/24 (Design 第三十批 二.2). A Text, not a TextInput: the Android clipping of serif lines is TextInput's.

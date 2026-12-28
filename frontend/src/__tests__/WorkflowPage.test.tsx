@@ -204,7 +204,7 @@ describe("WorkflowPage permission gates", () => {
 
     fireEvent.click(await screen.findByText("Custom Tribunal"));
 
-    expect(screen.getByText("+ workflow.new_template")).toBeInTheDocument();
+    expect(screen.getByText("workflow.new_template")).toBeInTheDocument();
     expect(screen.getByText("common.edit")).toBeInTheDocument();
     expect(screen.getByText("common.delete")).toBeInTheDocument();
   });
@@ -214,7 +214,7 @@ describe("WorkflowPage permission gates", () => {
     renderPage();
 
     await screen.findByText("Custom Tribunal");
-    expect(screen.queryByText("+ workflow.new_template")).not.toBeInTheDocument();
+    expect(screen.queryByText("workflow.new_template")).not.toBeInTheDocument();
   });
 
   it("hides the edit button from a user without workflow.update", async () => {
@@ -245,7 +245,7 @@ describe("WorkflowPage permission gates", () => {
     expect(screen.getByText("workflow.view")).toBeInTheDocument();
     expect(screen.queryByText("common.edit")).not.toBeInTheDocument();
     expect(screen.queryByText("common.delete")).not.toBeInTheDocument();
-    expect(screen.queryByText("+ workflow.new_template")).not.toBeInTheDocument();
+    expect(screen.queryByText("workflow.new_template")).not.toBeInTheDocument();
   });
 });
 

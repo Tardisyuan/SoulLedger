@@ -37,7 +37,7 @@ const shifted = (years: number, days = 0) => {
 };
 const zhDay = (s: string) => {
   const [y, m, d] = s.split("-").map(Number);
-  return `${y}年 · ${m}月${d}日`;
+  return `${y}年${m}月${d}日`;
 };
 
 function wangsiRow(over: Record<string, unknown> = {}) {
@@ -138,7 +138,7 @@ describe("勾魂牒", () => {
     expect(steps.getByText("→ ▪ 拘到")).toBeTruthy();
     expect(steps.getByText("→ □ 交城隍")).toBeTruthy();
     expect(screen.getByTestId("life-capture-status")).toHaveTextContent("阳寿已到，鬼差已经出发。");
-    expect(screen.getByTestId("life-capture-date")).toHaveTextContent("发牒 · 2026年 · 10月27日");
+    expect(screen.getByTestId("life-capture-date")).toHaveTextContent("发牒 · 2026年10月27日");
     expect(screen.getByTestId("life-capture")).not.toHaveTextContent("ISSUED");
   });
 
@@ -154,7 +154,7 @@ describe("勾魂牒", () => {
     await openAs({ capture_warrant: { status: "HANDED_OVER", issued_at: "2026-10-27T12:00:00Z" } });
     expect(screen.queryByTestId("life-capture-steps")).toBeNull();
     expect(screen.getByTestId("life-capture-status")).toHaveTextContent("鬼差已把你交给城隍。");
-    expect(screen.getByTestId("life-capture-date")).toHaveTextContent("发牒 · 2026年 · 10月27日");
+    expect(screen.getByTestId("life-capture-date")).toHaveTextContent("发牒 · 2026年10月27日");
     expect(screen.getByTestId("life-capture")).not.toHaveTextContent("HANDED_OVER");
     expect(screen.queryByTestId("life-capture-line")).toBeNull();
   });
@@ -164,7 +164,7 @@ describe("勾魂牒", () => {
     // v4: the station is the road under 「你现在在哪」 (the thirteen-glyph card is not drawn beside it).
     expect(screen.getByTestId("route-TUDI_TEMPLE")).toBeTruthy();
     expect(screen.queryByTestId("life-capture")).toBeNull();
-    expect(screen.getByTestId("life-capture-line")).toHaveTextContent("勾魂牒 · 交城隍 · 2026年 · 10月27日");
+    expect(screen.getByTestId("life-capture-line")).toHaveTextContent("勾魂牒 · 交城隍 · 2026年10月27日");
   });
 
   it("HANDED_OVER, a wangsi case on the page: folded too", async () => {
@@ -240,7 +240,7 @@ describe("地狱前庭", () => {
   it("a sentence and the day it entered — no steps, line, countdown or number in the corner", async () => {
     await openAs({ civilization: "EUROPEAN", home_civilization: "EUROPEAN", european_vestibule: { entered_at: "2026-04-08T12:00:00Z" } });
     expect(screen.getByTestId("life-vestibule-body")).toHaveTextContent("你留在地狱前庭，不进九圈。这里是归处，没有下一站。");
-    expect(screen.getByTestId("life-vestibule-date")).toHaveTextContent("进入 · 2026年 · 4月8日");
+    expect(screen.getByTestId("life-vestibule-date")).toHaveTextContent("进入 · 2026年4月8日");
     expect(screen.queryByTestId("life-vestibule-count")).toBeNull();
     expect(within(screen.getByTestId("life-vestibule")).queryByText(/[■▪□]/)).toBeNull();
   });
@@ -328,8 +328,8 @@ describe("已超度", () => {
   it("one status row with the day, when the 枉死城 line does not say it", async () => {
     await openAs({ wangsi_delivered_at: "2026-10-28T12:00:00Z" }, { "/me/wangsi/": { status: 200, data: [] } });
     expect(screen.getByTestId("life-delivered")).toHaveTextContent(/已超度/);
-    expect(screen.getByTestId("life-delivered-date")).toHaveTextContent("2026年 · 10月28日");
-    expect(screen.getByTestId("life-delivered").props.accessibilityLabel).toBe("已超度 · 2026年 · 10月28日 · 申诉属实 · 已超度，往莲花台");
+    expect(screen.getByTestId("life-delivered-date")).toHaveTextContent("2026年10月28日");
+    expect(screen.getByTestId("life-delivered").props.accessibilityLabel).toBe("已超度 · 2026年10月28日 · 申诉属实 · 已超度，往莲花台");
   });
 
   it("the 枉死城 line of this life's case already says it: the day joins that line, and no second row", async () => {
@@ -340,7 +340,7 @@ describe("已超度", () => {
     );
     fireEvent.press(screen.getByTestId("section-judgments-toggle"));
     expect(screen.queryByTestId("life-delivered")).toBeNull();
-    expect(screen.getByTestId(`wangsi-status-${J}`).props.children).toBe("申诉属实 · 已超度，往莲花台 · 2026年 · 10月28日");
+    expect(screen.getByTestId(`wangsi-status-${J}`).props.children).toBe("申诉属实 · 已超度，往莲花台 · 2026年10月28日");
   });
 
   it("an undelivered 枉死城 line carries no date; no delivery, no row", async () => {

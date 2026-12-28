@@ -66,7 +66,7 @@ test.describe("Critical path: login and create a soul", () => {
     await expect(rows.nth(1).locator('[data-missing="inapplicable"]')).toHaveText("不适用");
 
     // ── Create ──
-    await page.getByRole("button", { name: "+ 创建灵魂" }).click();
+    await page.getByRole("button", { name: "新建灵魂" }).click();
     // Headless UI's outer [role=dialog] is a zero-size wrapper; the form is
     // the thing that actually renders, and it unmounts when the modal closes.
     const form = page.locator("#soul-create-form");
@@ -76,7 +76,7 @@ test.describe("Critical path: login and create a soul", () => {
     // A hall-bound officer creates in their own hall: no civilization select, and none is sent.
     await expect(form.getByLabel("文明")).toHaveCount(0);
     await form.getByLabel("出生日期").fill("1901-05-06");
-    await page.getByRole("button", { name: "创建灵魂", exact: true }).click();
+    await page.getByRole("button", { name: "新建灵魂", exact: true }).click();
 
     // The payload the form built, field by field.
     await expect.poll(() => api.countOf("POST", "/souls/")).toBe(1);
@@ -138,11 +138,11 @@ test.describe("Critical path: login and create a soul", () => {
     api.on("POST", "/souls/", () => ({ status: 500, body: { detail: "ledger unavailable" } }));
 
     await page.goto("/souls");
-    await page.getByRole("button", { name: "+ 创建灵魂" }).click();
+    await page.getByRole("button", { name: "新建灵魂" }).click();
 
     const form = page.locator("#soul-create-form");
     await form.getByLabel("名称 *").fill("不会被写入的灵魂");
-    await page.getByRole("button", { name: "创建灵魂", exact: true }).click();
+    await page.getByRole("button", { name: "新建灵魂", exact: true }).click();
 
     await expect(page.getByText("创建失败")).toBeVisible();
     // Still open, so the operator does not lose what they typed.

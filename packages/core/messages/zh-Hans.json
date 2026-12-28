@@ -307,7 +307,7 @@
   },
   "souls": {
     "title": "灵魂管理",
-    "create": "创建灵魂",
+    "create": "新建灵魂",
     "search_placeholder": "按名称搜索…",
     "search": "搜索",
     "filter_state": "状态",
@@ -485,7 +485,7 @@
       "birth_date_label": "出生日期",
       "location_label": "籍贯",
       "location_placeholder": "如：成都",
-      "submit": "创建灵魂",
+      "submit": "新建灵魂",
       "submitting": "创建中…",
       "create_success": "灵魂创建成功",
       "create_error": "创建失败",
@@ -1011,7 +1011,7 @@
     "deleting": "删除中…",
     "back": "← 返回",
     "submitting": "提交中…",
-    "create": "创建",
+    "create": "新建",
     "retry": "重试",
     "confirm": "确认",
     "back_to_list": "返回列表",
@@ -1052,7 +1052,7 @@
   },
   "menus": {
     "title": "菜单管理",
-    "create": "创建菜单",
+    "create": "新建菜单",
     "edit": "编辑菜单",
     "delete": "移入回收站",
     "save": "保存",
@@ -1182,7 +1182,7 @@
     "deleting": "删除中…",
     "confirm_delete_action": "确认删除",
     "roles_title": "角色管理",
-    "create_role": "创建角色",
+    "create_role": "新建角色",
     "role_name_label": "角色名称 *",
     "role_name_placeholder": "如: MODERATOR",
     "role_name_builtin_hint": "内置角色,名称固定(代码按字面量比较);显示名称可改",
@@ -2324,7 +2324,7 @@
     },
     "corpus": {
       "title": "语料条文",
-      "subtitle": "判决可以据以成立的条文。四套体系共转录 {{n}} 条。",
+      "subtitle": "判决可以据以成立的条文，出自四套体系。",
       "article_count": "{{n}} 条",
       "empty_reason": "这套语料尚无转录条文。",
       "citations_absent": "本次响应不带引用计数。",
@@ -3374,7 +3374,7 @@
       "walked_n": "已行 {{n}} 站",
       "ahead_n": "待行 {{n}} 站",
       "left_to": "余 {{n}} 站到{{name}}",
-      "days_here": "到此 {{n}} 日",
+      "days_here": "到此 {{n}} 天",
       "two_roads": "之后两条路之一",
       "schematic_suffix": "（示意）",
       "off_route": "不在此路",
@@ -3631,7 +3631,7 @@
   },
   "users": {
     "title": "用户管理",
-    "create_user": "创建用户",
+    "create_user": "新建用户",
     "edit_user": "编辑用户",
     "search_placeholder": "搜索用户名或邮箱…",
     "all_roles": "所有角色",
@@ -3891,7 +3891,7 @@
   },
   "permission": {
     "denied_title": "这一页不归这个身份",
-    "denied_message": "您没有权限访问此页面或执行此操作。",
+    "denied_message": "你没有权限访问此页面或执行此操作。",
     "ask_admin": "请找本殿管理员。",
     "go_back": "返回上一页",
     "needs": "这一页需要「{{names}}」权限。",
@@ -5688,14 +5688,14 @@
         "failed": "没能解除，稍后再试"
       },
       "muted": {
-        "banner": "你被禁言 {{days}} 日。{{time}} 起可再与灵魂通信。此间仍可读，仍可写信给殿司。",
+        "banner": "你被禁言 {{days}} 天。{{time}} 起可再与灵魂通信。此间仍可读，仍可写信给殿司。",
         "to_hall": "写信给{{hall}} · 殿司"
       },
       "closed": {
         "peer_reborn": "她已转生去了。这段话留着，不能再添。",
         "peer_retired": "这个账号已停用。这段话留着，不能再添。",
         "marker": "{{date}} 转生 · 会话止于此",
-        "declined": "对方没有接受这次申请。这段话留着；一日之后可以再写一封。",
+        "declined": "对方没有接受这次申请。这段话留着；一天之后可以再写一封。",
         "undeliverable": "无法送达。",
         "peer_blocked": "你已拉黑对方。在设置 › 已拉黑 里可以解除。"
       },
@@ -6798,11 +6798,11 @@
     },
     "social_muted": {
       "title": "你已被禁言",
-      "body": "你被禁言 {{days}} 日，期间朋友圈只读，也不能与灵魂通信。"
+      "body": "你被禁言 {{days}} 天，期间朋友圈只读，也不能与灵魂通信。"
     },
     "social_muted_reason": {
       "title": "你已被禁言",
-      "body": "你被禁言 {{days}} 日：{{reason}}"
+      "body": "你被禁言 {{days}} 天：{{reason}}"
     }
   },
   "official_notify": {
@@ -7287,7 +7287,7 @@
       "term_label": "{{name}} 禁言剩余",
       "confirm_title": "解除「{{name}}」的禁言？",
       "confirm_body": "即时生效，灵魂端会收到通知。这一步不能撤销，但可以重新禁言。",
-      "new": "+ 禁言…",
+      "new": "禁言…",
       "new_title": "禁言灵魂",
       "search": "搜索灵魂姓名",
       "pick_label": "选择灵魂",
@@ -8365,7 +8365,7 @@
         "awaiting": "待宣判",
         "reviewing": "审判中",
         "returned": "退回重审",
-        "overdue": "超期 {{n}} 日"
+        "overdue": "超期 {{n}} 天"
       },
       "release": "放回",
       "chips": {
@@ -8864,7 +8864,7 @@
     }
   },
   "org": {
-    "create": "＋ 新建机构",
+    "create": "新建机构",
     "create_child": "新建下级机构",
     "edit": "编辑",
     "move": "移到…",
@@ -9048,7 +9048,7 @@
     "col": {
       "round": "轮次",
       "filed_at": "提出时间",
-      "deadline": "距截止",
+      "deadline": "截止日期",
       "reviewer": "复核人"
     },
     "claim": "认领复核",
@@ -9307,7 +9307,6 @@
     "resent_toast": "{{email}} 已邀请过，这次是重发",
     "pending_badge": "待接受邀请",
     "resend": "重发邀请",
-    "resend_hint": "对方没收到邮件时，可以再发一次",
     "error": {
       "email_invalid": "邮箱格式不对",
       "role_invalid": "只能邀请官员角色，不能是灵魂或全局管理员",
@@ -10113,7 +10112,7 @@
     },
     "claim_next": "认领下一件",
     "count_unit": "件 · 其中 {{n}} 件已过期限",
-    "days": "{{n}} 日",
+    "days": "{{n}} 天",
     "greet": "{{name}} · 今日待审",
     "month_done_pct": "本月已结 {{pct}}%",
     "open_queue": "打开队列",
@@ -10124,7 +10123,7 @@
     },
     "todo": {
       "appeal": "申诉 · {{soul}}",
-      "due_in": "{{n}} 日后到期",
+      "due_in": "{{n}} 天后到期",
       "due_today": "今天到期",
       "joint": "跨域审判邀请 · {{hall}}",
       "returned": "退回重审 · {{case}}",
@@ -10158,10 +10157,10 @@
       "trend": "近 12 周"
     },
     "deadline": {
-      "days": "{{n}} 日",
+      "days": "{{n}} 天",
       "held": "候审中 · 不计期限",
       "none": "不计",
-      "over": "超 {{n}} 日"
+      "over": "超 {{n}} 天"
     },
     "deferred_hint": "仍归本人，不计期限",
     "tab": {

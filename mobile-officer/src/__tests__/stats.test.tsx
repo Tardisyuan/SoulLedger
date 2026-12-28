@@ -74,7 +74,7 @@ it("shows the hall's numbers from hall-stats, and nothing of them when it fails"
   // 全殿那一格是「本殿本月结案」,不借「我的数」的「本月结案」。
   expect(within(screen.getByTestId("hall-month")).getByText("本殿本月结案")).toBeTruthy();
   expect(within(screen.getByTestId("hall-month")).queryByText("本月结案")).toBeNull();
-  expect(screen.getByText("3.5 日")).toBeTruthy();
+  expect(screen.getByText("3.5 天")).toBeTruthy();
   expect(screen.getByTestId("hall-overdue")).toBeTruthy();
 });
 

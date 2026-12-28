@@ -54,7 +54,7 @@ const row = (over: Partial<MeWangsiCase> = {}): MeWangsiCase =>
 
 it("a held case says until when and offers 「申诉 ›」, which opens the form", () => {
   wrap(<WangsiLine row={row()} />);
-  expect(screen.getByTestId(`wangsi-status-${J}`).props.children).toBe("押在枉死城 · 阳寿到 2027年 · 12月1日 才受审");
+  expect(screen.getByTestId(`wangsi-status-${J}`).props.children).toBe("押在枉死城 · 阳寿到 2027年12月1日 才受审");
   fireEvent.press(screen.getByTestId(`wangsi-file-${J}`));
   expect(mockNavigate).toHaveBeenCalledWith("WangsiGrievance", { judgment: J, caseNumber: "CN-2026-0011", heldUntil: "2027-12-01" });
 });
@@ -77,7 +77,7 @@ it("the note's day is written like 卒 in the same cell, never ISO; egy in Abed 
   const decided = row({ held: false, held_until: null, grievance_status: "DELIVERED", grievance_note: "查实", grievance_decided_at: "2026-10-29", can_file: false, refusal_code: "not_in_wangsi" });
   const first = wrap(<WangsiLine row={decided} />);
   const label = screen.getByTestId(`wangsi-note-label-${J}`).props.children as string;
-  expect(label).toBe("城隍批语 · 2026年 · 10月29日");
+  expect(label).toBe("城隍批语 · 2026年10月29日");
   expect(label).not.toMatch(/\d{4}-\d{2}-\d{2}/);
   expect(screen.getByTestId(`wangsi-status-${J}`).props.children).not.toMatch(/\d{4}-\d{2}-\d{2}/);
   first.unmount();

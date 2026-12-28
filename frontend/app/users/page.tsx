@@ -39,9 +39,10 @@ import { Button } from "@/src/components/ui/Button";
 import { PhoneFold } from "@/src/components/ui/PhoneFold";
 import { Badge } from "@/src/components/ui/Badge";
 import { fieldControl } from "@/src/components/ui/Field";
+import { MissingValue } from "@/src/components/ui/DomainValue";
 import { cn } from "@/lib/utils";
 import { useInitialUrlFilters, useUrlFilters, type UrlFieldRule } from "@/src/lib/useUrlFilters";
-import { FilterChipSelect } from "@/src/components/ui/FilterChip";
+import { FilterRow, FilterChipSelect } from "@/src/components/ui/FilterChip";
 import { EvalIdentityTag } from "@/src/components/assist-admin/parts";
 import { PermissionDenied } from "@/src/components/rbac/PermissionDenied";
 import { isAdminRole } from "@soulledger/core/api/perm";
@@ -283,8 +284,8 @@ function UsersRoute() {
             {t("officerInvite.action")}
           </Button>
           </PhoneFold>
-          <Button type="button" variant="secondary" onClick={() => setIsModalOpen(true)}>
-            + {t("users.create_user")}
+          <Button type="button" variant="primary" onClick={() => setIsModalOpen(true)}>
+            {t("users.create_user")}
           </Button>
         </RequirePermission>
       }
@@ -297,18 +298,22 @@ function UsersRoute() {
            documents for its own filter row, now spelled the same way in both
            places instead of two (`bg-surface-1` here, `bg-surface-2
            ` there). */
-        <>
-          <input
-            type="text"
-            placeholder={t("users.search_placeholder")}
-            aria-label={t("users.search_placeholder")}
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setPage(1);
-            }}
-            className={cn(fieldControl({ size: "md" }), "flex-1 min-w-[200px]")}
-          />
+        <FilterRow
+          active={[organization, roleFilter, mfaFilter, statusFilter].filter(Boolean).length}
+          search={
+            <input
+              type="text"
+              placeholder={t("users.search_placeholder")}
+              aria-label={t("users.search_placeholder")}
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
+              className={cn(fieldControl({ size: "md" }), "flex-1 min-w-[200px]")}
+            />
+          }
+        >
           <UserOrgFilterChip {...orgFilter} />
           {/* 筛选签(规范 v1 §2)。选项仍来自角色表,不是写死的清单:
               MODERATOR 曾经从一份手写清单里漏掉,整行无法筛选。 */}
@@ -361,7 +366,7 @@ function UsersRoute() {
             hintLabel={t("list.columns.hint")}
             resetLabel={t("list.columns.reset")}
           />
-        </>
+        </FilterRow>
       }
     >
       {/* No `pagination` slot — DataTable renders its own <Pagination>
@@ -407,33 +412,24 @@ function UsersRoute() {
               <UserRoleChips role={user.role} extraRoles={user.extra_roles} customLabelOf={customRoleLabel} />
             </td>}
             {show("tenant") && <td data-phone-hide={tenantLabel(t, user.tenant, locale) ? undefined : ""} className={cn(WIDE_ONLY, "whitespace-nowrap px-3 py-3 text-[oklch(var(--color-ink-muted))]", (user.username === located || user.id === justMoved) && LOCATED_BG)}>
-              {tenantLabel(t, user.tenant, locale) || "-"}
+              {tenantLabel(t, user.tenant, locale) || <MissingValue kind="unrecorded" />}
             </td>}
             {/* 机构与职务只由管理员在编辑弹层里设(`PATCH /users/{id}/`);此前列表上没有,机构页的「查看人员」因此总是空的也没人看得出。 */}
             {show("organization") && <td data-testid="user-organization" data-phone-hide={user.organization || user.position ? undefined : ""} className={cn("whitespace-nowrap px-3 py-3 text-[oklch(var(--color-ink-muted))]", (user.username === located || user.id === justMoved) && LOCATED_BG)}>
-              {[localName(user.organization, locale), user.position].filter(Boolean).join(" · ") || "-"}
+              {[localName(user.organization, locale), user.position].filter(Boolean).join(" · ") || <MissingValue kind="unrecorded" />}
             </td>}
             {show("status") && <td className={cn("px-3 py-3", (user.username === located || user.id === justMoved) && LOCATED_BG)}>
               {/* 状态 = 颜色 + 字形(规范 v1 §1.2),不只靠颜色。 */}
-              <Badge tone={user.is_active ? "success" : "neutral"} glyph={user.is_active ? "✓" : "○"}>
-                {user.is_active ? t("users.active") : t("users.inactive")}
-              </Badge>
+              {/* 等着接受邀请的人还登录不了:只写「待接受邀请」,不再先写一个「启用」。 */}
+              {user.invite_pending && user.is_active ? null : (
+                <Badge tone={user.is_active ? "success" : "neutral"} glyph={user.is_active ? "✓" : "○"}>
+                  {user.is_active ? t("users.active") : t("users.inactive")}
+                </Badge>
+              )}
               {user.is_eval_identity && <EvalIdentityTag />}
               {user.invite_pending ? (
-                <span className="ml-2 inline-flex flex-wrap items-center gap-1" data-testid="invite-pending">
+                <span className={cn("inline-flex items-center gap-1 whitespace-nowrap", !user.is_active && "ml-2")} data-testid="invite-pending">
                   <Badge tone="neutral" glyph="✉">{t("officerInvite.pending_badge")}</Badge>
-                  <RequirePermission permissions="user.manage">
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      title={t("officerInvite.resend_hint")}
-                      data-testid="invite-resend"
-                      onClick={() => resendMutation.mutate(user)}
-                    >
-                      {t("officerInvite.resend")}
-                    </Button>
-                  </RequirePermission>
                 </span>
               ) : null}
             </td>}
@@ -450,6 +446,8 @@ function UsersRoute() {
                 menuLabel={t("users.row_menu", { name: user.username })}
                 primary={canManage ? { label: t("common.edit"), onSelect: () => setEditingUser(user) } : undefined}
                 items={[
+                  // 「重发邀请」在菜单里:放在状态格里会把 1440 的八列撑出表格,「编辑」被切在屏外。
+                  ...(canManage && user.invite_pending ? [{ key: "resend", label: t("officerInvite.resend"), onSelect: () => resendMutation.mutate(user) }] : []),
                   ...(canManage && user.mfa?.enabled ? [{ key: "mfa", label: t("mfa.admin.reset"), onSelect: () => setResetMfaUser(user) }] : []),
                   // 以此人身份查看(W6):只给管理员(ADMIN / SYSTEM_ADMIN);另一位管理员、自己、停用与灵魂账号的行不出现。
                   ...(isAdmin && !isAdminRole(user.role) && user.role !== "SOUL" && user.is_active && user.id !== myId

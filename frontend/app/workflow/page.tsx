@@ -193,7 +193,7 @@ function WorkflowPageContent() {
               <RequirePermission permissions="workflow.create">
                 <Button
                   type="button"
-                  variant="secondary"
+                  variant="primary"
                   className="shrink-0"
                   onClick={() => {
                     setEditingTemplateId(null);
@@ -206,7 +206,7 @@ function WorkflowPageContent() {
                     setTab("editor");
                   }}
                 >
-                  + {t("workflow.new_template")}
+                  {t("workflow.new_template")}
                 </Button>
               </RequirePermission>
             </div>
