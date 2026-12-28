@@ -149,7 +149,7 @@ describe("the Han serif", () => {
     expect(flat(screen.getByText("灵魂簿")).fontFamily).toBe("NotoSerifSC_600");
   });
 
-  it("bundles exactly the two Han serif weights and the three interface weights, each within the 1.5 MB budget (scripts/build-cjk-fonts.py)", () => {
+  it("bundles exactly the two Han serif weights and the three interface weights, each within the 1.75 MB budget (scripts/build-cjk-fonts.py)", () => {
     const fs = jest.requireActual<typeof import("fs")>("fs");
     const path = jest.requireActual<typeof import("path")>("path");
     const dir = path.join(__dirname, "..", "..", "..", "packages", "mobile-ui", "assets", "fonts");
@@ -164,8 +164,9 @@ describe("the Han serif", () => {
       "SoulLedgerSans-500.ttf",
       "SoulLedgerSans-600.ttf",
     ]);
+    // 1.5 MB held the 3500 level-1 characters alone (1.49 MB). The 387 others the repository shows (酆, 哪, 吒 …) take the serif to 1.69 MB.
     for (const f of ["NotoSerifSC-Subset-500", "NotoSerifSC-Subset-600", "SoulLedgerSans-400", "SoulLedgerSans-500", "SoulLedgerSans-600"])
-      expect([f, fs.statSync(path.join(dir, `${f}.ttf`)).size <= 1_500_000]).toEqual([f, true]);
+      expect([f, fs.statSync(path.join(dir, `${f}.ttf`)).size <= 1_750_000]).toEqual([f, true]);
     // what App.tsx hands to useFonts must resolve — a require of a deleted file fails the import above
     for (const k of ["NotoSerifSC_500", "NotoSerifSC_600", "SoulLedgerSans_400", "SoulLedgerSans_500", "SoulLedgerSans_600"] as const) expect(FONT_ASSETS[k]).toBeTruthy();
   });
