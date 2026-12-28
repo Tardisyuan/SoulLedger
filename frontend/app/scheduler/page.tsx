@@ -66,8 +66,8 @@ function SchedulerPageContent() {
   useRememberedFilters(SCHEDULER_FILTERS_KEY, ["filter"] as const, { filter: filter === "all" ? "" : filter }, (saved) => {
     if (saved.filter && (JOB_FILTERS as readonly string[]).includes(saved.filter)) setFilter(saved.filter as JobFilter);
   });
-  /** 与缺省相反的那几组。缺省:电脑全展开;手机只展开第一组(四十行全展开有十八屏长)。 */
-  const [toggled, setToggled] = useState<Set<string>>(new Set());
+  /** 人点过的组:开还是收。没点过的走缺省:电脑全展开;手机只展开第一组(四十行全展开有十八屏长)。 */
+  const [chosen, setChosen] = useState<Record<string, boolean>>({});
   const [editing, setEditing] = useState<ScheduledJob | null>(null);
   const [confirmRun, setConfirmRun] = useState<ScheduledJob | null>(null);
   const [runsFor, setRunsFor] = useState<ScheduledJob | null>(null);
@@ -243,7 +243,7 @@ function SchedulerPageContent() {
       ) : (
         <div className="space-y-6">
           {groups.map((group, i) => {
-            const open = toggled.has(group.key) !== (i === 0 || !narrow);
+            const open = chosen[group.key] ?? (i === 0 || !narrow);
             const bodyId = `scheduler-group-${group.key.replace(/[^\w-]/g, "_")}`;
             return (
               <section
@@ -257,14 +257,7 @@ function SchedulerPageContent() {
                     type="button"
                     aria-expanded={open}
                     aria-controls={bodyId}
-                    onClick={() =>
-                      setToggled((current) => {
-                        const next = new Set(current);
-                        if (next.has(group.key)) next.delete(group.key);
-                        else next.add(group.key);
-                        return next;
-                      })
-                    }
+                    onClick={() => setChosen((current) => ({ ...current, [group.key]: !open }))}
                     className="flex w-full items-center justify-between gap-2 px-3 py-3 text-left hover:bg-[oklch(var(--color-surface-2))] transition-colors"
                   >
                     <span className="min-w-0 break-words">

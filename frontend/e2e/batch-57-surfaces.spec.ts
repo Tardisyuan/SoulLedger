@@ -19,6 +19,9 @@ function localIso(daysAgo: number): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
+/** 列表里的写法:「12月18日」(不是今年时前面还有年份)。 */
+const listDate = (iso: string) => `${Number(iso.slice(5, 7))}月${Number(iso.slice(8, 10))}日`;
+
 const SOUL_ID = SOULS[0].id;
 const SOUL_PATH = `/souls/${SOUL_ID}/`;
 
@@ -52,9 +55,9 @@ test.describe("待发勾魂牒", () => {
     // 次序就是后端给的阳寿先后(页面不另排);第一行阳寿最早。
     const fated = page.locator('[data-testid^="capture-due-fated-"]');
     await expect(fated).toHaveCount(3);
-    await expect(fated.nth(0)).toContainText(DUE[0].fated_death_date);
-    await expect(fated.nth(1)).toContainText(DUE[1].fated_death_date);
-    await expect(fated.nth(2)).toContainText(DUE[2].fated_death_date);
+    await expect(fated.nth(0)).toContainText(listDate(DUE[0].fated_death_date));
+    await expect(fated.nth(1)).toContainText(listDate(DUE[1].fated_death_date));
+    await expect(fated.nth(2)).toContainText(listDate(DUE[2].fated_death_date));
     await expect(fated.nth(0)).toContainText("超 10 天");
     await expect(fated.nth(1)).toContainText("超 3 天");
     // 今天才到的不写「超 0 天」。

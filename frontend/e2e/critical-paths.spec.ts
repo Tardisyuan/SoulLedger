@@ -206,7 +206,7 @@ test.describe("Critical path: cross-civilization dispatch approval", () => {
     const pendingCard = pendingSection.locator("tr", {
       has: page.locator(`a[href="/dispatch/${PROPOSED_DISPATCH.id}"]`),
     });
-    await expect(pendingCard).toContainText("CN_DIYU → EG_DUAT");
+    await expect(pendingCard).toContainText("中国地府 → 埃及冥界");
     // §4.6, both halves. The badge carries the translated copy in its text
     // node and the raw member in `title`; asserting the title is what makes
     // this survive a translation edit, and the absence assertion is the half
@@ -443,6 +443,8 @@ test.describe("Critical path: permission matrix save", () => {
   test("at 393 px: pick a role, then toggle its rows", async ({ page, isMobile }) => {
     test.skip(!isMobile, "the role-first list is the phone layout");
     await page.getByLabel("角色", { exact: true }).selectOption("GUARDIAN");
+    // Categories start folded on a phone.
+    await page.locator("details", { hasText: "dispatch.approve" }).locator("summary").click();
     const toggle = page.getByRole("switch", { name: "批准调度 dispatch.approve" });
     await expect(toggle).toHaveAttribute("aria-checked", "false");
     await toggle.click();

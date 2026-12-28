@@ -1,4 +1,4 @@
-import { test, expect, setupAuthenticatedPage, SOULS } from "./fixtures";
+import { test, expect, openJobGroups, setupAuthenticatedPage, SOULS } from "./fixtures";
 
 /**
  * 规范 v3「页面切换」与「表格交互 · 展开」在真浏览器里跑起来了没有。jsdom 不算 CSS 动画,
@@ -37,6 +37,7 @@ test.describe("v3 motion", () => {
       await page.emulateMedia({ reducedMotion: reduced ? "reduce" : "no-preference" });
       await setupAuthenticatedPage(page);
       await page.goto("/scheduler");
+      await openJobGroups(page);
       await page.locator('li[data-job-id="2"]').getByRole("button", { name: "执行记录" }).click();
       const failure = page.getByRole("dialog").locator('[data-run-status="FAILURE"]');
       await recordAnimations(page);

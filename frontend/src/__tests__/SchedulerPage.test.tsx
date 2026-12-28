@@ -219,6 +219,28 @@ describe("grouping and filters", () => {
     expect([...container.querySelectorAll("[data-job-id]")].map((li) => li.getAttribute("data-job-id"))).toEqual(["7"]);
   });
 
+  it("on a phone only the first group starts open, and a group someone opened stays open under a filter", async () => {
+    const original = window.matchMedia;
+    window.matchMedia = ((query: string) => ({ matches: query.includes("max-width"), addEventListener: jest.fn(), removeEventListener: jest.fn() })) as never;
+    try {
+      asAdmin();
+      schedulerApi.jobs.mockResolvedValue({ data: [GLOBAL_JOB, job({ consecutive_failures: 2 })] });
+      const { container } = renderPage();
+      await screen.findAllByText(tZh("scheduler.jobs.events_retry_pending_webhooks"));
+      const head = (key: string) => container.querySelector(`section[data-group="${key}"] h2 button`)!;
+      expect(head("global")).toHaveAttribute("aria-expanded", "true");
+      expect(head("tenant:CN_DIYU")).toHaveAttribute("aria-expanded", "false");
+      fireEvent.click(head("tenant:CN_DIYU"));
+      expect(head("tenant:CN_DIYU")).toHaveAttribute("aria-expanded", "true");
+      // The filter leaves this group first in the list; its default flips, the person's choice does not.
+      fireEvent.click(screen.getByRole("button", { name: tZh("scheduler.filters.failing") }));
+      expect(head("global")).toBeNull();
+      expect(head("tenant:CN_DIYU")).toHaveAttribute("aria-expanded", "true");
+    } finally {
+      window.matchMedia = original;
+    }
+  });
+
   it("says the filter hid everything, which is not the same as nothing registered", async () => {
     asAdmin();
     renderPage();

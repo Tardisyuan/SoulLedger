@@ -90,6 +90,14 @@ export function domainEnum(scope: Page | Locator, rawMember: string) {
 
 // ── Identity ──────────────────────────────────────────────────────────────
 
+/** /scheduler: open every folded group. On a phone only the first starts open; on a desk this clicks nothing. */
+export async function openJobGroups(page: Page): Promise<void> {
+  await baseExpect(page.locator("section[data-group]").first()).toBeVisible();
+  const folded = page.locator('section[data-group] h2 button[aria-expanded="false"]');
+  for (let n = await folded.count(); n > 0; n--) await folded.first().click();
+  await baseExpect(folded).toHaveCount(0);
+}
+
 /**
  * Shape of TenantContext's AuthUser (src/contexts/TenantContext.tsx:29).
  * ADMIN matters: usePermissions.hasPermission short-circuits to true for

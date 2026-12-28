@@ -1,4 +1,4 @@
-import { test, expect, domainEnum, setupAuthenticatedPage, SCHEDULER_JOBS, SCHEDULER_RUNS } from "./fixtures";
+import { test, expect, domainEnum, openJobGroups, setupAuthenticatedPage, SCHEDULER_JOBS, SCHEDULER_RUNS } from "./fixtures";
 
 /**
  * /scheduler against the route mock, as ADMIN (see fixtures.ts TEST_USER).
@@ -16,12 +16,13 @@ test.describe("Scheduler page", () => {
     await expect(page.locator("h1")).toContainText("定时任务");
     const groups = page.locator("section[data-group]");
     await expect(groups).toHaveCount(3);
+    await openJobGroups(page);
     expect(await groups.evaluateAll((els) => els.map((el) => el.getAttribute("data-group")))).toEqual([
       "global",
       "tenant:CN_DIYU",
       "tenant:EU_HEAVEN_HELL",
     ]);
-    await expect(groups.nth(1)).toContainText("租户 CN_DIYU");
+    await expect(groups.nth(1)).toContainText("中国地府");
 
     const failing = row(page, 2);
     await expect(failing).toContainText("重算功过格");
@@ -39,6 +40,7 @@ test.describe("Scheduler page", () => {
     await setupAuthenticatedPage(page);
     await page.goto("/scheduler");
     await expect(row(page, 1)).toBeVisible();
+    await openJobGroups(page);
 
     await page.getByRole("button", { name: "连续失败", exact: true }).click();
     await expect(page.locator("li[data-job-id]")).toHaveCount(1);
@@ -54,6 +56,7 @@ test.describe("Scheduler page", () => {
   test("edits a schedule: preset fields, time zone, preview, and a PATCH carrying only the changes", async ({ page }) => {
     const api = await setupAuthenticatedPage(page);
     await page.goto("/scheduler");
+    await openJobGroups(page);
     await row(page, 2).getByRole("button", { name: "编辑调度" }).click();
 
     const dialog = page.getByRole("dialog");
@@ -83,6 +86,7 @@ test.describe("Scheduler page", () => {
     const api = await setupAuthenticatedPage(page);
     api.on("PATCH", "/scheduler/jobs/:id/", () => ({ status: 400, body: { type: "about:blank", title: "Bad Request", status: 400, code: "invalid", detail: "invalid crontab: Invalid end range: 61 > 59.", errors: [{ field: "cron", code: "invalid", detail: "invalid crontab: Invalid end range: 61 > 59." }] } }));
     await page.goto("/scheduler");
+    await openJobGroups(page);
     await row(page, 2).getByRole("button", { name: "编辑调度" }).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("分钟", { exact: true }).fill("15");
@@ -97,6 +101,7 @@ test.describe("Scheduler page", () => {
     const api = await setupAuthenticatedPage(page);
     await page.goto("/scheduler");
 
+    await openJobGroups(page);
     await row(page, 2).getByRole("button", { name: "立即运行" }).click();
     const confirm = page.getByRole("alertdialog");
     await expect(confirm).toContainText("重算功过格");
@@ -114,6 +119,7 @@ test.describe("Scheduler page", () => {
   test("opens run history in a drawer: filtered by job, status filter, expandable error, Escape closes", async ({ page }) => {
     const api = await setupAuthenticatedPage(page);
     await page.goto("/scheduler");
+    await openJobGroups(page);
     await row(page, 2).getByRole("button", { name: "执行记录" }).click();
 
     const drawer = page.getByRole("dialog");
