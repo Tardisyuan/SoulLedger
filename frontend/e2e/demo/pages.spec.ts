@@ -57,7 +57,7 @@ for (const route of ["/cross-judgments", "/corpus", "/dashboard?tab=more"]) {
     await enter(page, "moderator");
     await page.goto(route);
     await expect(page.getByTestId("permission-denied")).toBeVisible();
-    await expect(page.getByTestId("permission-denied")).toContainText("您没有权限访问此页面");
+    await expect(page.getByTestId("permission-denied")).toContainText("你没有权限访问此页面");
     expect((await page.locator("main").innerText()).trim()).not.toMatch(BROKEN);
     await expect(page.getByText("加载统计数据失败")).toHaveCount(0);
     clean(seen, route);

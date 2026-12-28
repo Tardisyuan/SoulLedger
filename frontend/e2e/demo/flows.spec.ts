@@ -236,7 +236,7 @@ test("the admin creates a user and a role", async ({ page, context }) => {
   await dialog.getByLabel(/用户名/).fill("demo_new_officer");
   await dialog.getByLabel(/邮箱/).fill("new@underworld.example");
   await dialog.getByLabel(/^密码|初始密码/).first().fill("Demo-Only-Passw0rd!");
-  await dialog.getByRole("button", { name: /创建|保存|确定/ }).last().click();
+  await dialog.getByRole("button", { name: /新建|保存|确定/ }).last().click();
   await expect(page.locator("main")).toContainText("demo_new_officer");
   await page.reload();
   await expect(page.locator("main")).toContainText("demo_new_officer");
@@ -247,7 +247,7 @@ test("the admin creates a user and a role", async ({ page, context }) => {
   const roleDialog = page.getByRole("dialog");
   await roleDialog.locator("input").first().fill("FERRYMAN");
   await roleDialog.locator("input").nth(1).fill("摆渡人");
-  await roleDialog.getByRole("button", { name: /创建|保存|确定/ }).last().click();
+  await roleDialog.getByRole("button", { name: /新建|保存|确定/ }).last().click();
   await expect(page.locator("main")).toContainText("摆渡人");
   clean(seen, "users and roles");
 });
