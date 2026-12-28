@@ -74,13 +74,10 @@ function sourceOf(rec: Recording, row: Row, openCross: Set<string>): string {
   return row.source === "cross" || away || openCross.has(String(row.id)) ? "cross" : "queue";
 }
 
-/** A soul on the bank of Acheron runs no deadline (`deadline.deadline_at`, 2026-12-28); the recording predates the rule. */
-const NO_DEADLINE = { deadline_at: null, deadline_remaining_seconds: null, is_overdue: false };
-
 /** Every judgment as it stands, each with its `source`. */
 function judgmentsNow(rec: Recording): Row[] {
   const openCross = openCrossJudgments(rec);
-  return rowsNow(rec, "/judgment/").map((row) => ({ ...row, ...(row.ferry_barred ? NO_DEADLINE : {}), source: sourceOf(rec, row, openCross) }));
+  return rowsNow(rec, "/judgment/").map((row) => ({ ...row, source: sourceOf(rec, row, openCross) }));
 }
 
 /** 「退回重审」: opened because its first case was ruled RETRY (`RETURNED` in views.py), or recorded under `?returned=true`. */

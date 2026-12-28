@@ -97,6 +97,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - 手机表格的表头下线画满整行
+- 演示站数据 12-29 重录：仪表盘的超期件数与总簿一致，总账的月份跟着日期顺延；录制脚本改为构建之后才清旧数据
 - 同一提交一次推到 main 与 demo 时，推送钩子认得「这棵树已经跑过」，不再整套重跑
 
 ## [2026-12-28] — 分诊并进案卷台、列表页布局统一、App 样式清理

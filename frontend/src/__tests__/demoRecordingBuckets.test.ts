@@ -178,4 +178,13 @@ describe("moving the stamps", () => {
     };
     expect(shiftStamps(sample, mockRecordedAt)).toEqual(old(sample));
   });
+
+  it("a bare month moves by calendar months, across the year; an old one and a year-month in a sentence stay", () => {
+    const today = new Date(Date.now()); // the file's fixed clock
+    const back = (n: number) => new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - n, 1)).toISOString();
+    const [made, before, now, previous] = [back(3), back(4), back(0), back(1)].map((d) => d.slice(0, 7));
+    expect(shiftStamps({ month: made, last: before, old: "1283-05", s: `${made} is a month` }, back(3))).toEqual({
+      month: now, last: previous, old: "1283-05", s: `${made} is a month`,
+    });
+  });
 });

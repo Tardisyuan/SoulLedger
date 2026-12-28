@@ -129,6 +129,7 @@ function shifted(raw: Recording): Recording {
 
 const yearsSince = (recordedAt: string) => new Date(Date.now()).getUTCFullYear() - new Date(recordedAt).getUTCFullYear();
 const WHOLE_DATE = /^\d{4}-\d\d-\d\d$/;
+const WHOLE_MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 /**
  * The stamp mover for a recording made at `recordedAt`: a copy of a value with every stamp in it moved. It walks the
@@ -142,7 +143,11 @@ function stampMover(recordedAt: string): <T>(value: T) => T {
   // `day`), and only dates near the recording: 1283-05-01 is someone's birthday, not a stamp.
   const days = Math.round(delta / 86400000) * 86400000;
   const recent = new Date(recordedAt).getUTCFullYear() - 2;
+  // A bare month (the ledger's `month`) moves by whole calendar months: December's rows stay under 「12月」 in January.
+  const made = new Date(recordedAt), now = new Date(Date.now());
+  const months = (now.getUTCFullYear() - made.getUTCFullYear()) * 12 + now.getUTCMonth() - made.getUTCMonth();
   const text = (s: string): string => {
+    if (WHOLE_MONTH.test(s) && Number(s.slice(0, 4)) >= recent) return new Date(Date.UTC(+s.slice(0, 4), +s.slice(5) - 1 + months, 1)).toISOString().slice(0, 7);
     // A stamp from long ago is a life's history, not "two hours ago": it stays put.
     const out = s.includes("T") ? s.replace(STAMP, (t) => (Number(t.slice(0, 4)) < recent ? t : new Date(Date.parse(t) + delta).toISOString())) : s;
     if (out.length !== 10 || !WHOLE_DATE.test(out) || Number(out.slice(0, 4)) < recent) return out;

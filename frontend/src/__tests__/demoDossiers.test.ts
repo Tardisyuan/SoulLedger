@@ -13,8 +13,9 @@ beforeEach(() => resetOverlay());
 
 it("a soul on the bank of Acheron is held, not overdue (deadline.deadline_at)", async () => {
   const rec = await recording("admin", "zh");
-  // The recording itself says overdue: it was made before the rule.
-  expect(rec.lists["/judgment/"]!.rows.filter((r) => r.ferry_barred && r.is_overdue)).toHaveLength(1);
+  // The server's own answer, recorded under the rule (2026-12-29); what the demo derives must say the same.
+  const held = rec.lists["/judgment/"]!.rows.filter((r) => r.ferry_barred && !r.is_final);
+  expect(held.map((r) => [r.is_overdue, r.deadline_at])).toEqual([[false, null]]);
   const open = (ask(rec, "/judgment/", { civilization: "GREEK", group: "unclaimed" }).data as { results: Row[] }).results;
   expect(open.filter((r) => r.ferry_barred).map((r) => [r.is_overdue, r.deadline_at])).toEqual([[false, null]]);
   expect((ask(rec, "/judgment/queue-counts/", { civilization: "GREEK" }).data as Row).overdue).toBe(2);

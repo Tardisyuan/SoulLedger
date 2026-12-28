@@ -5,10 +5,6 @@ set -u
 source /app/scripts/demo-backend-up.sh || exit 1
 trap 'demo_pg "DROP DATABASE IF EXISTS sl_demo_record WITH (FORCE)"' EXIT
 
-# Only what this script writes: the assistant's answers (assist-*.json) are recorded by scripts/demo-record-assist.py,
-# against the test environment with a real model.
-rm -f /app/frontend/demo/data/*.zh.json /app/frontend/demo/data/*.en.json
-rm -rf /app/frontend/demo/data/*.zh /app/frontend/demo/data/*.en
 cd /app/backend || exit 1
 "$PY" manage.py spectacular --format openapi-json --file /sl-tmp/schema.json >/dev/null 2>&1 || exit 1
 export DEMO_SCHEMA=/sl-tmp/schema.json
@@ -28,6 +24,11 @@ done
 cd /app/frontend || exit 1
 NEXT_PUBLIC_API_URL=http://localhost:8000/api/v1 NEXT_PUBLIC_DEMO_MODE= npx next build >/sl-tmp/record-build.log 2>&1 \
   || { tail -30 /sl-tmp/record-build.log; exit 1; }
+# After the build, whose type check reads test files that import the data (pageNamesFollowTheMenu.test.ts).
+# Only what this script writes: the assistant's answers (assist-*.json) are recorded by scripts/demo-record-assist.py,
+# against the test environment with a real model.
+rm -f /app/frontend/demo/data/*.zh.json /app/frontend/demo/data/*.en.json
+rm -rf /app/frontend/demo/data/*.zh /app/frontend/demo/data/*.en
 PORT=3333 npx next start >/sl-tmp/next.log 2>&1 &
 for _ in $(seq 60); do curl -sf -o /dev/null http://localhost:3333/login && break; sleep 1; done
 
