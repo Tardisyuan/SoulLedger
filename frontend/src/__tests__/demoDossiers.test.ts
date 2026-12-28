@@ -11,6 +11,15 @@ const ask = (rec: Recording, path: string, query: Record<string, string> = {}) =
 
 beforeEach(() => resetOverlay());
 
+it("a soul on the bank of Acheron is held, not overdue (deadline.deadline_at)", async () => {
+  const rec = await recording("admin", "zh");
+  // The recording itself says overdue: it was made before the rule.
+  expect(rec.lists["/judgment/"]!.rows.filter((r) => r.ferry_barred && r.is_overdue)).toHaveLength(1);
+  const open = (ask(rec, "/judgment/", { civilization: "GREEK", group: "unclaimed" }).data as { results: Row[] }).results;
+  expect(open.filter((r) => r.ferry_barred).map((r) => [r.is_overdue, r.deadline_at])).toEqual([[false, null]]);
+  expect((ask(rec, "/judgment/queue-counts/", { civilization: "GREEK" }).data as Row).overdue).toBe(2);
+});
+
 describe.each<DemoRole>(["judge", "judge_eu"])("%s", (role) => {
   let rec: Recording;
   beforeAll(async () => {

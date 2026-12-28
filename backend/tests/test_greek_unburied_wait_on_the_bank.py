@@ -4,15 +4,16 @@ Il. 23.71-74: Patroclus' shade, unburied, cannot cross the river. Aen. 6.298-330
 Lucian, De luctu 10: an obol for the ferryman. `Soul.ferry_passage` records either; while it is set the soul waits on
 the bank of Acheron (where the death put it) and its first-instance case can be neither claimed nor concluded.
 """
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
+from django.utils import timezone
 
 from apps.authentication.models import User
 from apps.core.problems import field_errors
 from apps.judgment import claims
 from apps.judgment.claims import ClaimRefusedError
-from apps.judgment.models import JudgmentKind
+from apps.judgment.models import Judgment, JudgmentKind
 from apps.souls.models import Soul, SoulState
 from apps.tenants.models import Tenant
 from apps.tenants.overview import hall_row
@@ -54,6 +55,37 @@ def test_an_unferried_soul_waits_on_the_bank(gr_tenant, judge, admin_user, passa
     assert client.get(f"/api/v1/judgment/{case.pk}/").data["ferry_barred"] == ""
     claims.claim(case.pk, judge)
     assert hall_row(gr_tenant)["judgments"]["held"] == 0
+
+
+def test_no_deadline_runs_on_the_bank(gr_tenant, admin_user):
+    """User 2026-12-28. The row, the filter, the queue count and the hall's count agree: a case on the bank is not
+    overdue; its days start when the burial is recorded. Mutations: drop `ferry_barred` from `deadline_at`, or
+    `ferry_barred_q` from `overdue_q`, or `follow_ferry_passage` from the serializer -> red."""
+    client = officer_client(admin_user)
+    long_ago = timezone.now() - timedelta(days=30)
+    soul, waiting = _dead(gr_tenant, "UNBURIED")
+    _other, late = _dead(gr_tenant)
+    Judgment.all_objects.filter(pk__in=[waiting.pk, late.pk]).update(claimable_since=long_ago)
+
+    def overdue():
+        ids = {row["id"] for row in client.get("/api/v1/judgment/", {"overdue": "true"}).data["results"]}
+        assert client.get("/api/v1/judgment/queue-counts/").data["overdue"] == len(ids)
+        assert client.get("/api/v1/judgment/hall-stats/").data["overdue"] == len(ids)
+        return ids
+
+    row = client.get(f"/api/v1/judgment/{waiting.pk}/").data
+    assert (row["deadline_at"], row["deadline_remaining_seconds"], row["is_overdue"]) == (None, None, False)
+    assert overdue() == {str(late.pk)}
+
+    res = client.patch(f"/api/v1/souls/{soul.pk}/", {"ferry_passage": ""}, format="json")
+    assert res.status_code == 200, res.data
+    row = client.get(f"/api/v1/judgment/{waiting.pk}/").data
+    assert row["is_overdue"] is False and row["deadline_remaining_seconds"] > 6 * 86400
+    assert overdue() == {str(late.pk)}
+    # Any other edit of a soul past the river leaves the start alone.
+    client.patch(f"/api/v1/souls/{late.soul_id}/", {"name": "Hector"}, format="json")
+    late.refresh_from_db()
+    assert late.claimable_since == long_ago
 
 
 def test_a_buried_soul_crosses_as_before(gr_tenant, judge):

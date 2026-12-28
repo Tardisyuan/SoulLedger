@@ -83,7 +83,7 @@ def ferry_barred(judgment) -> str:
     """
     soul = judgment.soul
     if (judgment.civilization == "GREEK" and judgment.kind == JudgmentKind.ORIGINAL
-            and soul.ferry_passage and not acheron.crossed(soul, timezone.localdate())):
+            and acheron.waiting(soul, timezone.localdate())):
         return soul.ferry_passage
     return ""
 
@@ -92,7 +92,12 @@ def held_q(today, queryset) -> Q:
     """`_assert_not_held` as a filter on Judgment: the cases nobody can claim yet — barred from the hall, held on
     the bank of Acheron (`ferry_barred`), or held until a day still ahead. 待认领的组头只数能认领的(第六十三批 二 f,
     `queue_counts_of` 的 `claimable_count` / `held_count`);`tests/test_queue_claimable_count.py` holds the two
-    readers to the same answer.
+    readers to the same answer."""
+    return Q(duat_stage__in=DUAT_BARRED) | ferry_barred_q(today, queryset) | Q(held_until__gt=today)
+
+
+def ferry_barred_q(today, queryset) -> Q:
+    """`ferry_barred` as a filter on Judgment (`held_q`, and `deadline.overdue_q`: no deadline runs on the bank).
 
     `queryset`: the judgments the filter will run on. The souls on Acheron's bank are read by id -- the Greek
     originals' souls first, then those souls from every leg -- not `soul__ferry_passage`, a join through the
@@ -106,7 +111,7 @@ def held_q(today, queryset) -> Q:
     souls = list(queryset.filter(greek_original).order_by().values_list("soul_id", flat=True))
     waiting = list(with_fanout(Soul._base_manager.filter(pk__in=souls).exclude(ferry_passage="")
                                .exclude(acheron.crossed_q(today))).values_list("pk", flat=True))
-    return Q(duat_stage__in=DUAT_BARRED) | (greek_original & Q(soul_id__in=waiting)) | Q(held_until__gt=today)
+    return greek_original & Q(soul_id__in=waiting)
 
 
 def _assert_not_held(judgment: Judgment) -> None:

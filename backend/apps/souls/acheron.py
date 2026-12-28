@@ -39,6 +39,11 @@ def crossed(soul, today: datetime.date) -> bool:
     return whole_years_between((soul.death_year, month, day), (today.year, today.month, today.day)) >= YEARS
 
 
+def waiting(soul, today: datetime.date) -> bool:
+    """True while the soul is held on the bank: a recorded `ferry_passage`, and the hundred years not yet passed."""
+    return bool(soul.ferry_passage) and not crossed(soul, today)
+
+
 def crossed_q(today: datetime.date, prefix: str = "") -> Q:
     """`crossed` as a filter on Soul (`prefix` e.g. "soul__" from Judgment).
 

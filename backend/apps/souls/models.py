@@ -17,6 +17,7 @@ from apps.core.civilization import (  # noqa: F401  re-exported
     Civilization,
 )
 from apps.core.models import AuditUserFields
+from apps.souls import acheron
 from apps.souls.dates import ERROR, check_soul_dates, parse_historical_date, to_legacy_date
 from apps.souls.querysets import SoulManager, SoulQuerySet
 
@@ -1072,6 +1073,19 @@ class Soul(ArchivableMixin, AuditUserFields, models.Model):
             for name, value in fields.items():
                 setattr(case, name, value)
             case.save(update_fields=list(fields))
+
+    def follow_ferry_passage(self, waited: bool):
+        """The soul left the bank of Acheron (an officer recorded the burial or the fare): the open first-instance
+        case's deadline runs from now, not from the day it was opened (user 2026-12-28). `waited`: `acheron.waiting`
+        before the edit."""
+        from apps.judgment.models import OPEN_Q, Judgment, JudgmentKind
+
+        if not waited or acheron.waiting(self, timezone.localdate()):
+            return
+        for case in Judgment.objects.select_for_update(of=("self",)).filter(
+                OPEN_Q, soul=self, kind=JudgmentKind.ORIGINAL):
+            case.claimable_since = None  # `Judgment.save` sets the new start (`refresh_claimable_since`)
+            case.save(update_fields=["claimable_since"])
 
     def _arrive_in_the_hall(self, judgment):
         """埃及:亡者穿过杜阿特,抵达两真之殿受审(docs/02 §1.1、01 §2.1)。案子挂在殿上,行程从杜阿特入口

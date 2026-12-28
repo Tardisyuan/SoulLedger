@@ -937,6 +937,7 @@ class SoulSerializer(ArchiveSerializerMixin, FieldPermissionMixin, serializers.M
 
         old = instance.duat_passage
         old_dates = instance.death_dates()
+        waited = acheron.waiting(instance, timezone.localdate())
         self._require_assign_to_move_an_open_case(instance, old, validated_data.get("duat_passage", old))
         field = "duat_passage"
         try:
@@ -947,6 +948,7 @@ class SoulSerializer(ArchiveSerializerMixin, FieldPermissionMixin, serializers.M
                 # death, and a correction afterwards left the soul page and the case disagreeing.
                 field = "death_date"
                 soul.follow_death_dates(old_dates)
+                soul.follow_ferry_passage(waited)
         except DjangoValidationError as exc:
             raise serializers.ValidationError({field: exc.messages}) from exc
         return soul

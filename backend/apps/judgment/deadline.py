@@ -13,8 +13,10 @@ docs/ 里没有审判期限:地府的七七斋期是《十王经》的时间表,
   剩余时间停在放进待定的那一刻,也不算过期(v4 `queue.deferred_hint`「仍归本人，不计期限」)。
 * 期限不存:`claimable_since + deferred_total + 殿的天数`。殿改了天数,未结的案子当场按新天数算。
 
-已知的边:希腊未葬 / 无渡资的亡魂(`claims.ferry_barred`)读的是灵魂此刻的记录,补记「已葬」不经过案子的
-`save()`,所以它的起点仍是开案那一刻。ponytail: 要精确就在补记时也 `save()` 一次案子。
+* **希腊未葬 / 无渡资、还没渡阿刻戎的不计期限**(`claims.ferry_barred`,用户 2026-12-28):读灵魂此刻的记录,
+  不冻在案子上。官员补记「已葬」那一刻起算(`Soul.follow_ferry_passage`)。
+
+ponytail: 等满一百年自己渡河的没有写入经过,起点仍是开案那一刻;要精确就让两个读法都从 `acheron.crosses_on` 起算。
 """
 from datetime import datetime, time, timedelta
 from zoneinfo import ZoneInfo
@@ -54,8 +56,10 @@ def refresh_claimable_since(judgment, now=None) -> bool:
 
 
 def deadline_at(judgment):
-    """截止时刻;不计期限(未到可认领、已结案、殿没有天数)是 None。"""
-    if judgment.claimable_since is None or judgment.is_concluded:
+    """截止时刻;不计期限(未到可认领、还没渡河、已结案、殿没有天数)是 None。"""
+    from apps.judgment.claims import ferry_barred
+
+    if judgment.claimable_since is None or judgment.is_concluded or ferry_barred(judgment):
         return None
     days = judgment.tenant.judgment_deadline_days if judgment.tenant_id is not None else None
     if days is None:
@@ -84,6 +88,7 @@ def with_due_base(queryset):
 def overdue_q(queryset, now=None) -> Q:
     """「已过期限」的谓词,给 `with_due_base(queryset)` 用。天数按每一行所在的殿:queryset 里出现几个殿,
     就 OR 几段(一个殿的官员只有一段;跨殿的 ADMIN 才多)。与 `is_overdue` 同一条规则。"""
+    from apps.judgment.claims import ferry_barred_q
     from apps.tenants.models import Tenant
 
     now = now or timezone.now()
@@ -95,4 +100,5 @@ def overdue_q(queryset, now=None) -> Q:
             per_hall |= Q(tenant_id=tenant.pk, **{f"{DUE_BASE}__lt": now - timedelta(days=days)})
     from apps.judgment.models import NOT_CONCLUDED_Q
 
-    return NOT_CONCLUDED_Q & Q(deferred_at__isnull=True, claimable_since__isnull=False) & per_hall
+    ticking = Q(deferred_at__isnull=True, claimable_since__isnull=False)
+    return NOT_CONCLUDED_Q & ticking & per_hall & ~ferry_barred_q(timezone.localdate(), queryset)
