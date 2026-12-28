@@ -738,6 +738,23 @@ def _template_switch(hook, cwd, python, changed, **extra):
 
 
 class TestWhatPytestIsInvokedWith:
+    def test_a_selection_by_app_adds_the_readers_of_the_other_changes(self, hook, checkouts, fake_backend):
+        """2026-12-28: the list's variable had gone in a refactor and `2>/dev/null` hid it, so for a month a push with
+        backend and other changes ran without its readers, green. Mutations: an unset variable for the path, or no
+        `|| fail` -> red."""
+        main, _ = checkouts
+        (main / "scripts" / "select-backend-tests.py").write_text("print('tests/test_souls.py')\n")
+        args, _ = _pytest_line(hook, main, fake_backend, ["backend/apps/souls/views.py", "docs/x.md"])
+        want = {p for p, e in _listed_readers().items() if "docs" in e or "*" in e}
+        listed = set(_listed_readers()) & {word for arg in args for word in arg.split()}
+        assert want and want <= listed, args
+        assert "apps/ledger/test_readings.py" not in listed, args  # reads packages/ only
+
+        (main / "backend" / "tests" / READERS.name).unlink()
+        proc = _run(hook, main, ["backend/apps/souls/views.py"], PYTHON_BIN=fake_backend,
+                    RUFF_BIN=shutil.which("true"), REDIS_URL=os.environ.get("REDIS_URL", ""))
+        assert proc.returncode != 0 and "reads-outside-backend.txt" in proc.stdout + proc.stderr
+
     def test_each_test_has_a_time_limit_that_ends_its_worker(self, hook, checkouts, fake_backend):
         """2026-10-19 a run hung for hours holding the gate lock, and every session waited."""
         main, _ = checkouts

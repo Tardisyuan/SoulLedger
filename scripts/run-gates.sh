@@ -859,7 +859,7 @@ backend_paths() {
         case "$SELECTED" in
             FULL*) echo "    (whole suite: ${SELECTED#FULL	})" ;;
             *)
-                READERS=$(readers_for "$READERS_LIST" 2>/dev/null)
+                READERS=$(readers_for "$ROOT/backend/tests/reads-outside-backend.txt") || fail "could not read backend/tests/reads-outside-backend.txt"
                 META_RUN=$(echo "$META_TESTS" | grep -vxF "${META_SKIP:-(none skipped)}" | sed 's|^backend/||' || true)
                 PYTEST_PATHS=$(printf '%s\n%s\n%s\n' "$SELECTED" "$READERS" "$META_RUN" | grep -v '^$' | sort -u)
                 [ -n "$META_SKIP" ] && PYTEST_PATHS=$(echo "$PYTEST_PATHS" | grep -vxF "$(echo "$META_SKIP" | sed 's|^backend/||')" || true)

@@ -311,6 +311,8 @@ def main(argv):
         v = classify(sys.stdin.read().split("\n"), args[0], "--full" in args, "--gates-full" in args)
         print("\n".join(f"{k}={shlex.quote(str(x))}" for k, x in v.items()))
     elif cmd == "readers":
+        if _read(args[0]) is None:
+            sys.exit(f"gates_classify: cannot read {args[0]}")
         print("\n".join(readers_for(args[0], set(sys.stdin.read().split("\n")))))
     elif cmd == "proves":
         print(proves(_read(args[0]) or "", args[1], sys.stdin.read()))
