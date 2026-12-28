@@ -16,7 +16,7 @@
  *
  * React Native picks no file by `fontWeight` for a custom family, so each weight is its own family
  * name. Han in `mono` falls back to the OS's CJK sans. The Han faces are subsets — 通用规范汉字表
- * 一级 3500 字 + punctuation (SIL OFL 1.1, `assets/fonts/OFL.txt`, `Geist-OFL.txt`); a rarer
+ * 一级 3500 字 + every other Han the repository's own text and data use + punctuation (SIL OFL 1.1, `assets/fonts/OFL.txt`, `Geist-OFL.txt`); a rarer
  * character falls back to the system font, glyph by glyph. GFS Didot draws only the Greek document's
  * ΚΡΙΣΙΣ on the web; no App screen has it, so it is not bundled (add it with the screen that does).
  */
@@ -26,14 +26,14 @@ import { GeistMono_500Medium } from "@expo-google-fonts/geist-mono/500Medium";
 import { NotoSansEgyptianHieroglyphs_400Regular } from "@expo-google-fonts/noto-sans-egyptian-hieroglyphs/400Regular";
 
 export const FONT_ASSETS = {
-  // 1.18 MB each: Geist (~90 KB) and the Noto Sans SC subset.
+  // 1.31 MB each: Geist (~90 KB) and the Noto Sans SC subset.
   SoulLedgerSans_400: require("../assets/fonts/SoulLedgerSans-400.ttf"),
   SoulLedgerSans_500: require("../assets/fonts/SoulLedgerSans-500.ttf"),
   SoulLedgerSans_600: require("../assets/fonts/SoulLedgerSans-600.ttf"),
   GeistMono_400Regular,
   GeistMono_500Medium,
   EBGaramond_400Regular,
-  // Quoted words 500, titles and display text 600 (1.49 MB each, the same charset).
+  // Quoted words 500, titles and display text 600 (1.69 MB each, the same charset).
   NotoSerifSC_500: require("../assets/fonts/NotoSerifSC-Subset-500.ttf"),
   NotoSerifSC_600: require("../assets/fonts/NotoSerifSC-Subset-600.ttf"),
   // Status glyphs (Design E 组): ✓✕◇↺◌○▣↻◎≡?◐⇄■□ from ONE font. The interface face has only ◌ ○ ? (from Noto Sans SC), so each

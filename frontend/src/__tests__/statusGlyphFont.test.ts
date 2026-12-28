@@ -123,3 +123,19 @@ describe("status glyphs come from one bundled font (Design E 组)", () => {
     expect(stack.trim().startsWith("'SoulLedger Glyphs',")).toBe(true);
   });
 });
+
+/**
+ * The Apps' Han subsets carry every Han the zh-Hans bundle shows, and 酆 / 哪 / 吒 from the shipped data (2026-12-28: they
+ * were level-1 characters only, so 「酆都」「哪吒」 were drawn half in the system's sans). Red: re-run
+ * mobile/scripts/build-cjk-fonts.py.
+ */
+it.each(["NotoSerifSC-Subset-500", "NotoSerifSC-Subset-600", "SoulLedgerSans-400", "SoulLedgerSans-500", "SoulLedgerSans-600"])(
+  "%s has every Han the Chinese bundle uses",
+  (name) => {
+    const has = cmapCodepoints(readFileSync(path.join(REPO, `packages/mobile-ui/assets/fonts/${name}.ttf`)));
+    const bundle = readFileSync(path.join(REPO, "packages/core/messages/zh-Hans.json"), "utf8");
+    const han = [...new Set(`${bundle}酆哪吒`)].filter((c) => /[\u3400-\u9fff]/.test(c));
+    expect(han.length).toBeGreaterThan(1000);
+    expect(han.filter((c) => !has.has(c.codePointAt(0)!))).toEqual([]);
+  },
+);

@@ -19,7 +19,9 @@ Writes to packages/mobile-ui/assets/fonts/:
   Geist-OFL.txt                      Geist's licence (SIL OFL 1.1, no Reserved Font Name).
 
 Charset for every CJK face: 《通用规范汉字表》一级 3500 字 (table-of-general-standard-chinese-characters,
-key `tier1`, refused unless exactly 3500 distinct) + ASCII, Latin-1 punctuation, × ÷, general and CJK
+key `tier1`, refused unless exactly 3500 distinct) + every other Han this repository itself puts on screen
+(`shipped_han`: the zh-Hans bundle, the backend's own data, the demo's recordings — 酆都, 哪吒 — guarded by
+frontend/src/__tests__/statusGlyphFont.test.ts; re-run this when it goes red) + ASCII, Latin-1 punctuation, × ÷, general and CJK
 punctuation, fullwidth forms; the sans also takes Greek (U+0370–03FF). A rarer character falls back to
 the system font, glyph by glyph. Until 2026-11-06 this was subset-serif-sc.sh (400 / 600, serif only).
 
@@ -61,6 +63,18 @@ def fetch(work: str) -> dict:
     return dirs
 
 
+def shipped_han() -> str:
+    root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
+    files = subprocess.run(["git", "ls-files", "packages/core/messages/zh-Hans.json", "backend/apps", "frontend/demo/data"],
+                           cwd=root, check=True, capture_output=True, text=True).stdout.splitlines()
+    out = set()
+    for name in files:
+        if name.endswith((".py", ".json")) and "test" not in name:
+            with open(os.path.join(root, name), encoding="utf-8") as f:
+                out.update(c for c in f.read() if "\u3400" <= c <= "\u9fff")
+    return "".join(sorted(out))
+
+
 def cut(src: str, text: str, unicodes: str) -> TTFont:
     opts = subset.Options()
     opts.layout_features = ["kern", "liga", "locl", "ccmp", "halt", "palt"]
@@ -97,7 +111,7 @@ def main() -> None:
         tier1 = json.load(open(os.path.join(d["table"], "table-of-general-standard-chinese-characters.json"), encoding="utf-8"))["tier1"]
         if len(tier1) != 3500 or len(set(tier1)) != 3500:
             sys.exit("tier1 is not 3500 distinct characters")
-        han = "".join(tier1)
+        han = "".join(tier1) + shipped_han()
 
         for weight, name in WEIGHTS.items():
             geist = os.path.join(d["geist"], name, f"Geist_{name}.ttf")
