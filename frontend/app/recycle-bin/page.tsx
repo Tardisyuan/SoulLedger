@@ -165,7 +165,7 @@ export default function RecycleBinPage() {
           caption={t("recycle_bin.title")}
           columns={[
             { key: "type", header: t("recycle_bin.col_type") },
-            { key: "label", header: t("recycle_bin.col_item") },
+            { key: "label", header: t("recycle_bin.col_item"), phoneTitle: true },
             { key: "location", header: t("recycle_bin.col_location") },
             { key: "dependents", header: t("recycle_bin.col_dependents") },
             { key: "deleted", header: t("recycle_bin.col_deleted") },

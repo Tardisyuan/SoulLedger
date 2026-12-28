@@ -71,3 +71,21 @@ it("the editor's role chips are the role table, 殿主 and custom roles included
   expect(within(group).getByRole("button", { name: "GONE_ROLE" })).toHaveAttribute("aria-pressed", "true");
   expect(within(group).queryByRole("button", { name: "users.roles.GUARDIAN" })).toBeNull();
 });
+
+it("on a phone only the roots are drawn until one is opened", async () => {
+  const original = window.matchMedia;
+  window.matchMedia = ((query: string) => ({ matches: query.includes("max-width"), addEventListener: jest.fn(), removeEventListener: jest.fn() })) as never;
+  try {
+    (menusApi.listAll as jest.Mock).mockResolvedValue([menu(1, "root1", null), menu(2, "root2", null), menu(100, "child_of_1", 1)]);
+    renderPage();
+    await screen.findByText("root1");
+    expect(screen.queryByText("child_of_1")).toBeNull();
+    // root2 has no children, so there is exactly one fold.
+    fireEvent.click(screen.getByRole("button", { name: /audit\.repeat_expand/ }));
+    expect(screen.getByText("child_of_1")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /audit\.repeat_collapse/ }));
+    expect(screen.queryByText("child_of_1")).toBeNull();
+  } finally {
+    window.matchMedia = original;
+  }
+});

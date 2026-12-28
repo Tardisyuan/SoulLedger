@@ -297,7 +297,7 @@ function dispatchColumns(t: (key: string) => string): DataTableColumn[] {
     { key: "route", header: `${t("dispatch.source_tenant")} → ${t("dispatch.target_tenant")}` },
     { key: "proposed_at", header: t("dispatch.proposed_at") },
     { key: "status", header: t("dispatch.status") },
-    { key: "cancel", header: t("dispatch.cancel_dispatch"), pinned: true },
+    { key: "cancel", header: t("dispatch.cancel_dispatch"), srOnlyHeader: true, pinned: true },
   ];
 }
 

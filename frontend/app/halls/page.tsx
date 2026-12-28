@@ -97,7 +97,7 @@ function HallsOverviewContent() {
           { key: "judgments", header: t("halls.overview.col_judgments") },
           { key: "rebirth", header: t("halls.overview.col_rebirth") },
           { key: "appeals", header: t("halls.overview.col_appeals"), align: "right" },
-          { key: "enter", header: t("halls.overview.col_enter"), align: "right" },
+          { key: "enter", header: t("halls.overview.col_enter"), align: "right", srOnlyHeader: true },
         ]}
         data={rows}
         isLoading={isLoading}

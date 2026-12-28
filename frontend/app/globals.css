@@ -1105,6 +1105,110 @@
     .audit-rows td:is([data-col="timestamp"], [data-col="ip"]) {
       grid-row: 3;
     }
+    /* 共用表格的窄屏行(`DataTable` 的 `phone="rows"`,用户 2026-12-28「全部做了」):一条一块。首列是标题,其余格写成
+       「列名 值」依次排开、放不下就换行,操作跟在块里 —— 此前关键列与操作按钮在屏外,没有任何提示。
+       列名来自表格写在 <table> 上的 `--label-n`。表头只留能排序的列与全选框。 */
+    .phone-rows :is(table, thead, tbody, tr[data-group-head], tr[data-group-head] > th) {
+      display: block;
+    }
+    .phone-rows thead tr {
+      display: flex;
+      height: auto;
+    }
+    .phone-rows thead th:not([aria-sort]):not(:has(input)) {
+      display: none;
+    }
+    .phone-rows tr[data-row] {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px 16px;
+      height: auto;
+      padding: 10px 4px;
+    }
+    /* 标题(与操作)占满第一行,其余格从第二行起。 */
+    .phone-rows tr[data-row]::after {
+      content: "";
+      order: 3;
+      flex: 0 0 100%;
+      margin-top: -4px;
+    }
+    .phone-rows tr[data-row] > td {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      order: 4;
+      width: auto;
+      min-width: 0;
+      max-width: 100%;
+      padding: 0;
+      text-align: left;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+    .phone-rows tr[data-row] > td:is(:empty, [data-phone-hide]) {
+      display: none;
+    }
+    .phone-rows tr[data-row] > td::before {
+      flex: none;
+      max-width: 12rem;
+      font-family: var(--font-sans);
+      font-size: var(--text-2xs);
+      color: oklch(var(--color-ink-subtle));
+    }
+    .phone-rows tr[data-row] > td:nth-child(2)::before {
+      content: var(--label-2);
+    }
+    .phone-rows tr[data-row] > td:nth-child(3)::before {
+      content: var(--label-3);
+    }
+    .phone-rows tr[data-row] > td:nth-child(4)::before {
+      content: var(--label-4);
+    }
+    .phone-rows tr[data-row] > td:nth-child(5)::before {
+      content: var(--label-5);
+    }
+    .phone-rows tr[data-row] > td:nth-child(6)::before {
+      content: var(--label-6);
+    }
+    .phone-rows tr[data-row] > td:nth-child(7)::before {
+      content: var(--label-7);
+    }
+    .phone-rows tr[data-row] > td:nth-child(8)::before {
+      content: var(--label-8);
+    }
+    .phone-rows tr[data-row] > td:nth-child(9)::before {
+      content: var(--label-9);
+    }
+    .phone-rows tr[data-row] > td:nth-child(10)::before {
+      content: var(--label-10);
+    }
+    .phone-rows tr[data-row] > td:nth-child(11)::before {
+      content: var(--label-11);
+    }
+    .phone-rows tr[data-row] > td:nth-child(12)::before {
+      content: var(--label-12);
+    }
+    .phone-rows[data-title-cell="2"] tr[data-row] > td:first-child {
+      order: 0;
+    }
+    .phone-rows[data-title-cell="1"] tr[data-row] > td:nth-child(1),
+    .phone-rows[data-title-cell="2"] tr[data-row] > td:nth-child(2) {
+      display: block;
+      order: 1;
+      flex: 1 1 45%;
+    }
+    /* 操作:一两枚就在标题那一行的右端,三枚以上在块尾另起一行。 */
+    .phone-rows[data-actions] tr[data-row] > td:last-child {
+      display: block;
+      order: 2;
+      margin-left: auto;
+    }
+    .phone-rows[data-actions] tr[data-row] > td:last-child:has(:is(button, a) ~ :is(button, a) ~ :is(button, a)) {
+      order: 5;
+      flex-basis: 100%;
+      margin-left: 0;
+    }
   }
 
   /* 393 窄屏筛选条的快捷 chip 一行(`FilterBar`,第三十批第 1 步第 4 条):横滑,右缘 40px 渐隐,告诉人后面还有。 */
@@ -1823,6 +1927,22 @@ html.theme-switching *::after {
      在 base 层,所以调用点写的 `tracking-*` 照样赢。 */
   .text-2xs.uppercase {
     letter-spacing: var(--tracking-label);
+  }
+
+  /* 触屏:行内小按钮(复制案号、预览)的点按区撑到 44,看上去不变。 */
+  @media (pointer: coarse) {
+    .tap {
+      position: relative;
+    }
+    .tap::after {
+      content: "";
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: max(100%, 44px);
+      height: 44px;
+      transform: translate(-50%, -50%);
+    }
   }
 
   /* 触屏输入框 16 / 24(设计参照 §8,用户采纳):iOS 对小于 16px 的输入框聚焦时整页放大。只在粗指针下,桌面不变;

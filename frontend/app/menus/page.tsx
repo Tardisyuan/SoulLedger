@@ -80,7 +80,27 @@ function MenusPageContent() {
     return groups;
   }, [menus]);
   const totalPages = Math.ceil(roots.length / PAGE_SIZE);
-  const treeRows = useMemo(() => roots.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).flat(), [roots, page]);
+  // 手机上缺省只画根,点开才画它的下级(全部展开有七十来行)。
+  const [openRoots, setOpenRoots] = useState<ReadonlySet<number>>(new Set());
+  const narrow = typeof window !== "undefined" && !!window.matchMedia?.("(max-width: 767px)")?.matches;
+  const treeRows = useMemo(
+    () =>
+      roots
+        .slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
+        .flatMap((group) => (narrow && !openRoots.has(group[0].item.id) ? group.slice(0, 1) : group)),
+    [roots, page, narrow, openRoots],
+  );
+  const foldOf = (id: number) => {
+    const count = (roots.find((group) => group[0].item.id === id)?.length ?? 1) - 1;
+    if (!narrow || count < 1) return undefined;
+    const onToggle = () =>
+      setOpenRoots((current) => {
+        const next = new Set(current);
+        if (!next.delete(id)) next.add(id);
+        return next;
+      });
+    return { count, open: openRoots.has(id), onToggle };
+  };
 
   // GET /perm/permissions/ — used only to check whether a codename (typed or
   // derived) actually exists, so the editor can flag a guess that won't
@@ -250,7 +270,7 @@ function MenusPageContent() {
         error={error}
         keyExtractor={({ item }) => String(item.id)}
         renderRow={({ item, depth }) => (
-          <MenuRowCells menu={item} depth={depth} onEdit={openEdit} onDelete={setPendingDelete} />
+          <MenuRowCells menu={item} depth={depth} fold={depth === 0 ? foldOf(item.id) : undefined} onEdit={openEdit} onDelete={setPendingDelete} />
         )}
         emptyMessage={t("menus.no_menus")}
         page={page}

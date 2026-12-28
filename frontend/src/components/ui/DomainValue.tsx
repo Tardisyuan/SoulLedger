@@ -248,7 +248,7 @@ export function IdentifierChip({ id, ariaLabel, variant = "chip" }: IdentifierCh
       onClick={handleCopy}
       title={id}
       aria-label={ariaLabel ?? t("common.value.copy_id")}
-      className={IDENTIFIER_VARIANT_CLASSES[variant]}
+      className={`tap ${IDENTIFIER_VARIANT_CLASSES[variant]}`}
       data-identifier-variant={variant}
     >
       {copied
@@ -331,7 +331,7 @@ export function CaseNumber({
       onClick={handleCopy}
       title={value}
       aria-label={t("common.value.copy_case_number", { value })}
-      className={`${variant === "band" ? CASE_NUMBER_BAND_CLASS : IDENTIFIER_VARIANT_CLASSES[variant]} whitespace-nowrap`}
+      className={`tap ${variant === "band" ? CASE_NUMBER_BAND_CLASS : IDENTIFIER_VARIANT_CLASSES[variant]} whitespace-nowrap`}
       data-identifier-variant={variant}
       data-case-number={value}
     >

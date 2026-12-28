@@ -90,6 +90,8 @@ export interface DataTableColumn {
    * Omit for the one column that should absorb remaining space.
    */
   width?: string
+  /** 窄屏块的标题列(见 `phone`);缺省是首列。只能是首列或第二列 —— 第二列时首列排在它前面、同一行。 */
+  phoneTitle?: boolean
   /** 列菜单(`ColumnMenu`)里不能隐藏的列;DataTable 自己不读它,页面据此过滤 `columns`。 */
   pinned?: boolean
 }
@@ -202,6 +204,13 @@ export interface DataTableProps<T> {
    */
   transitionKey?: string
 
+  /**
+   * ≤768 px. `rows` (default): each record is one block — the first column is its title, every other cell is
+   * 「列名 值」, and the actions stay in the block instead of off the right edge (`.phone-rows`, globals.css).
+   * `table`: keep the table, for one that fits 393 px or has its own phone layout.
+   */
+  phone?: 'rows' | 'table'
+
   /** Leading checkbox column; see `DataTableSelection`. Omitted: no column. */
   selection?: DataTableSelection<T>
 
@@ -247,6 +256,7 @@ export function DataTable<T>({
   keyExtractor,
   renderRow,
   groupHeader,
+  phone = 'rows',
   caption,
   isLoading,
   isError,
@@ -312,8 +322,23 @@ export function DataTable<T>({
     return sort.direction === 'asc' ? 'ascending' : 'descending'
   }
 
+  // DataGrid hands its checkbox over as a leading `__select__` column.
+  const lead = (selection ? 1 : 0) + (columns[0]?.key === '__select__' ? 1 : 0)
+  const title = Math.max(lead, columns.findIndex((c) => c.phoneTitle) + (selection ? 1 : 0)) + 1
+  // The block's labels: each cell's `::before` reads `--label-n`. The title and the actions carry none.
+  const phoneLabels = Object.fromEntries(
+    columns.flatMap((c, i) => {
+      const n = i + 1 + (selection ? 1 : 0)
+      return n > title && !c.srOnlyHeader && typeof c.header === 'string' ? [[`--label-${n}`, JSON.stringify(c.header)]] : []
+    })
+  ) as React.CSSProperties
+
   return (
-    <div className={cn('w-full', className)}>
+    <div
+      className={cn('w-full', phone === 'rows' && 'phone-rows', className)}
+      data-title-cell={title}
+      data-actions={columns.at(-1)?.srOnlyHeader || undefined}
+    >
       {/* `` used to sit here. borderRadius.lg is 0 now, so it emitted
           nothing and only told the next reader this box had a corner radius. */}
       {/* `relative` 不是装饰,它决定绝对定位的后代被谁裁剪。
@@ -346,7 +371,7 @@ export function DataTable<T>({
             of text still outside the eight-step scale. 13px is tighter than what
             it replaces: the scale buys hierarchy from the span between steps,
             not by growing rows, and the table is where density is defended. */}
-        <table className="w-full text-sm" aria-busy={isLoading || undefined}>
+        <table className="w-full text-sm" style={phoneLabels} aria-busy={isLoading || undefined}>
           <caption className="sr-only">{caption}</caption>
           {columns.some((c) => c.width) && (
             <colgroup>
@@ -505,6 +530,7 @@ export function DataTable<T>({
                     </tr>
                   )}
                   <tr
+                    data-row=""
                     data-row-state={
                       entered.has(rowKey) ? 'entered' : changed.has(rowKey) ? 'changed' : undefined
                     }
@@ -550,6 +576,7 @@ export function DataTable<T>({
                 <tr
                   key={`leaving-${key}`}
                   aria-hidden="true"
+                  data-row=""
                   data-row-state="leaving"
                   className={cn('border-b border-[oklch(var(--color-rule))] pointer-events-none animate-row-exit', rowHeight)}
                 >

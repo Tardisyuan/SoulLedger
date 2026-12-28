@@ -197,6 +197,7 @@ export function JudgmentClaimQueue({
   const [ordering, setOrdering] = useState<QueueOrdering>("created_at");
   const [mineOnly, setMineOnly] = useState(false);
   const [queueTab, setQueueTab] = useState<QueueTab | null>(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [pages, setPages] = useState<Record<JudgmentQueueGroup, number>>({ mine: 1, unclaimed: 1, others: 1, deferred: 1 });
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [focused, setFocused] = useState<string | null>(null);
@@ -236,6 +237,7 @@ export function JudgmentClaimQueue({
   if (court) filters.court = court;
   if (civilization) filters.civilization = civilization;
   if (stale) filters.stale = stale;
+  const activeFilters = [court, civilization, stale, ordering !== ORDERINGS[0]].filter(Boolean).length;
   /** 标签上的数不随所选标签收窄(两个标签各自的数都要看得见);组头的数与行随它走。 */
   const tabFilters = { ...filters };
   if (queueTab) filters[queueTab] = "true";
@@ -488,7 +490,7 @@ export function JudgmentClaimQueue({
     <div>
       {/* ── 工具条:搜索 · 全部案卷 / 我认领的 · 殿 · 文明 · 排序 · 改派 ───────────── */}
       <div className="flex flex-wrap items-center gap-2 py-3">
-        <label className="min-w-0 basis-full sm:basis-auto sm:w-70">
+        <label className="min-w-0 max-sm:flex-1 max-sm:basis-1/2 sm:w-70">
           <span className="sr-only">{t("judgment.claim.search")}</span>
           <input
             type="search"
@@ -498,6 +500,10 @@ export function JudgmentClaimQueue({
             className={fieldControl({ size: "md" })}
           />
         </label>
+        {/* 窄屏:四枚筛选签收在「筛选」后面,第一条案子才在首屏里;有生效的就写几项。 */}
+        <Button type="button" variant="secondary" className="md:hidden" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(!filtersOpen)}>
+          {activeFilters > 0 ? t("filter.bar.open_n", { n: String(activeFilters) }) : t("filter.bar.open")}
+        </Button>
         <div className="flex gap-2" data-testid="queue-scope">
           {([false, true] as const).map((mine) => (
             <button
@@ -534,6 +540,7 @@ export function JudgmentClaimQueue({
             </button>
           ))}
         </div>
+        <div className={`contents ${filtersOpen ? "" : "max-md:hidden"}`} data-testid="queue-filters">
         <FilterChipSelect
           label={t("judgment.court")}
           value={court}
@@ -578,6 +585,7 @@ export function JudgmentClaimQueue({
           clearLabel={t("filter.clear_one", { name: t("judgment.claim.sort") })}
           onChange={(v) => { setOrdering((v || ORDERINGS[0]) as QueueOrdering); resetPages(); }}
         />
+        </div>
         {/* 右端:改派(有权限时)。导出在页头(`PageActions`),带上面这组筛选(不分组、不带页码),与四组计数的和同一口径。 */}
         <div className="flex items-center gap-2 sm:ml-auto">
           {canAssign && (

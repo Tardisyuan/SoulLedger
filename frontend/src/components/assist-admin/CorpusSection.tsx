@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@/src/components/ui/Button";
 import { useMemo, useState } from "react";
 import type { AssistAdminCorpusEntry } from "@soulledger/core/api/assist-admin";
 import { useAssistCorpus } from "@soulledger/core/hooks/useAssistAdmin";
@@ -7,6 +8,9 @@ import { useI18n } from "@/src/contexts/I18nContext";
 import { SelectField } from "@/src/components/ui/Field";
 import { IdentifierChip } from "@/src/components/ui/DomainValue";
 import { MONO, SUBTLE, Section, count } from "./parts";
+
+/** 手机上先列几条;其余等人点「更多」。 */
+const PHONE_ROWS = 10;
 
 type Filter = "audience" | "screen" | "civilization" | "locale";
 const FILTERS: Filter[] = ["audience", "screen", "civilization", "locale"];
@@ -27,6 +31,7 @@ const matches = (e: AssistAdminCorpusEntry, f: Filter, v: string) =>
 export function CorpusSection() {
   const { t } = useI18n();
   const corpus = useAssistCorpus();
+  const [all, setAll] = useState(false);
   const [filter, setFilter] = useState<Record<Filter, string>>({ audience: "", screen: "", civilization: "", locale: "" });
   const entries = useMemo(() => corpus.data?.entries ?? [], [corpus.data]);
   const options = useMemo(
@@ -85,12 +90,12 @@ export function CorpusSection() {
               </tr>
             </thead>
             <tbody>
-              {shown.map((e) => (
-                <tr key={`${e.locale}/${e.audience}/${e.id}`} className="border-t border-[oklch(var(--color-line))] align-top">
+              {shown.map((e, i) => (
+                <tr key={`${e.locale}/${e.audience}/${e.id}`} className={`${!all && i >= PHONE_ROWS ? "max-md:hidden" : ""} border-t border-[oklch(var(--color-line))] align-top`}>
                   <td className="py-1 pr-2">
                     <IdentifierChip id={e.id} variant="inline" />
                   </td>
-                  <td className="py-1 pr-2">{label("audience", e.audience)}</td>
+                  <td className="py-1 pr-2 whitespace-nowrap">{label("audience", e.audience)}</td>
                   <td className={`py-1 pr-2 ${MONO}`}>{e.screens.join(", ")}</td>
                   <td className={`py-1 pr-2 ${MONO}`}>{e.civilizations.length ? e.civilizations.join(", ") : t("filter.all")}</td>
                   <td className={`py-1 pr-2 ${MONO}`}>{e.locale}</td>
@@ -99,6 +104,11 @@ export function CorpusSection() {
               ))}
             </tbody>
           </table>
+          {!all && shown.length > PHONE_ROWS && (
+            <Button type="button" variant="secondary" className="mt-3 w-full md:hidden" onClick={() => setAll(true)}>
+              {t("nav.more")} · {shown.length - PHONE_ROWS}
+            </Button>
+          )}
         </div>
       )}
     </Section>

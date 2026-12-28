@@ -66,7 +66,8 @@ function SchedulerPageContent() {
   useRememberedFilters(SCHEDULER_FILTERS_KEY, ["filter"] as const, { filter: filter === "all" ? "" : filter }, (saved) => {
     if (saved.filter && (JOB_FILTERS as readonly string[]).includes(saved.filter)) setFilter(saved.filter as JobFilter);
   });
-  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  /** 与缺省相反的那几组。缺省:电脑全展开;手机只展开第一组(四十行全展开有十八屏长)。 */
+  const [toggled, setToggled] = useState<Set<string>>(new Set());
   const [editing, setEditing] = useState<ScheduledJob | null>(null);
   const [confirmRun, setConfirmRun] = useState<ScheduledJob | null>(null);
   const [runsFor, setRunsFor] = useState<ScheduledJob | null>(null);
@@ -221,6 +222,9 @@ function SchedulerPageContent() {
     />
   );
 
+  // 组只在数据到了之后才画,那时一定在浏览器里。
+  const narrow = typeof window !== "undefined" && !!window.matchMedia?.("(max-width: 767px)")?.matches;
+
   return (
     <PageShell
       variant="full"
@@ -238,8 +242,8 @@ function SchedulerPageContent() {
         <RunHistoryPanel jobs={all} jobName={jobName} showTenant={isAdmin} realtimeConnected={isConnected} />
       ) : (
         <div className="space-y-6">
-          {groups.map((group) => {
-            const open = !collapsed.has(group.key);
+          {groups.map((group, i) => {
+            const open = toggled.has(group.key) !== (i === 0 || !narrow);
             const bodyId = `scheduler-group-${group.key.replace(/[^\w-]/g, "_")}`;
             return (
               <section
@@ -254,7 +258,7 @@ function SchedulerPageContent() {
                     aria-expanded={open}
                     aria-controls={bodyId}
                     onClick={() =>
-                      setCollapsed((current) => {
+                      setToggled((current) => {
                         const next = new Set(current);
                         if (next.has(group.key)) next.delete(group.key);
                         else next.add(group.key);

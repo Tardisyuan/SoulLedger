@@ -64,6 +64,8 @@ export interface DataGridProps<T> {
   /** Forwarded to DataTable — see its `groupHeader`. */
   groupHeader?: (item: T, index: number) => React.ReactNode | null
   className?: string
+  /** Forwarded to DataTable — see its `phone`. */
+  phone?: 'rows' | 'table'
 }
 
 function SelectAllCheckbox({
@@ -127,6 +129,7 @@ export function DataGrid<T>({
   onPageChange,
   selection,
   groupHeader,
+  phone,
   className,
 }: DataGridProps<T>) {
   const columns = useMemo(
@@ -250,6 +253,7 @@ export function DataGrid<T>({
         keyExtractor={keyExtractor}
         renderRow={renderRow}
         groupHeader={groupHeader}
+        phone={phone}
         caption={caption}
         isLoading={isLoading}
         isError={isError}

@@ -23,6 +23,7 @@ import { cn, formatHistoricalDate } from "@/lib/utils";
 import { ColumnMenu, useColumnVisibility } from "@/components/ui/data-grid";
 import { PageShell } from "@/src/components/ui/PageShell";
 import { Button } from "@/src/components/ui/Button";
+import { PhoneFold } from "@/src/components/ui/PhoneFold";
 import { Badge } from "@/src/components/ui/Badge";
 import { fieldControl } from "@/src/components/ui/Field";
 import { soulStateBadgeClass, soulStateGlyph } from "@/src/lib/soulStateBadge";
@@ -294,6 +295,7 @@ function SoulsList() {
       title={t("souls.title")}
       actions={
         <>
+        <PhoneFold label={t("nav.more")}>
         {/* 带当前的筛选 / 搜索 / 排序,不带页码:文件是整份筛选结果,不是这一页。 */}
         {canExport && (
           <ExportCsvButton
@@ -314,6 +316,7 @@ function SoulsList() {
             {t("souls.region_backfill.button")}
           </Button>
         </RequirePermission>
+        </PhoneFold>
         <RequirePermission permissions="soul.create">
           {buttonOn("souls.create") && (
             <Button type="button" variant="primary" onClick={() => setIsCreateModalOpen(true)}>
@@ -497,7 +500,7 @@ function SoulsList() {
                   }}
                   onClick={() => openPreview(String(soul.id))}
                   aria-label={t("souls.preview.open_aria", { name: soul.name })}
-                  className="relative z-[1] ml-2 font-mono text-2xs font-normal text-[oklch(var(--color-ink-subtle))] hover:text-[oklch(var(--color-ink))] hover:underline"
+                  className="tap relative z-[1] ml-2 font-mono text-2xs font-normal text-[oklch(var(--color-ink-subtle))] hover:text-[oklch(var(--color-ink))] hover:underline"
                 >
                   {t("souls.preview.open")}
                 </button>

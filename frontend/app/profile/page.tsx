@@ -454,7 +454,7 @@ function EditableRow({
             {loading ? (
               <Skeleton className={`h-4 ${skeletonClass}`} />
             ) : (
-              <span className="truncate" title={value || undefined}>
+              <span className="truncate max-md:whitespace-normal max-md:break-all" title={value || undefined}>
                 {value || "-"}
               </span>
             )}

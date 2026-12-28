@@ -81,7 +81,7 @@ function TenantsPageContent() {
           { key: "code", header: t("tenants.code") || "Code" },
           { key: "status", header: t("menus.status") },
           { key: "seal_glyphs", header: t("tenants.seal.column") },
-          { key: "actions", header: t("users.actions"), align: "right" },
+          { key: "actions", header: t("users.actions"), align: "right", srOnlyHeader: true },
         ]}
         data={tenants}
         isLoading={isLoading}

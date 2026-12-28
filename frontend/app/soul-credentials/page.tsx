@@ -286,9 +286,9 @@ function CredentialsPageContent() {
               <li
                 key={c.id}
                 data-credential-id={c.id}
-                className={`px-3 py-3 md:py-2 md:min-h-(--table-row-h) space-y-3 md:space-y-0 border-b border-[oklch(var(--color-rule))] ${ROW_GRID}`}
+                className={`px-1 py-3 md:px-3 md:py-2 md:min-h-(--table-row-h) max-md:grid max-md:grid-cols-[auto_minmax(0,1fr)_auto] max-md:gap-x-4 max-md:gap-y-1 border-b border-[oklch(var(--color-rule))] ${ROW_GRID}`}
               >
-                <div className="min-w-0 space-y-1">
+                <div className="min-w-0 max-md:col-span-full max-md:flex max-md:flex-wrap max-md:items-center max-md:gap-x-3 md:space-y-1">
                   <p className="text-sm font-medium text-[oklch(var(--color-ink))] break-words">
                     <Link href={`/souls/${c.soul}`} className="hover:underline">
                       {c.soul_name}
@@ -323,7 +323,7 @@ function CredentialsPageContent() {
                   <p className="font-mono text-xs">{formatListDate(c.expires_at, locale)}</p>
                   {expired && c.status !== "DELIVERED" && <Badge tone="error" glyph="✕">{t("soul_accounts.credentials.expired")}</Badge>}
                 </div>
-                <div className="flex flex-wrap items-center gap-1 md:justify-end">
+                <div className="flex flex-wrap items-center gap-1 max-md:col-span-full max-md:-ml-3 md:justify-end">
                   {canManage && c.status === "PENDING" && !expired && (
                     <>
                       <Button type="button" size="sm" variant="ghost" className="text-[oklch(var(--color-warning))]" onClick={() => setRevealing(c)}>

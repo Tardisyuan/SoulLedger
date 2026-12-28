@@ -298,10 +298,15 @@ function FourPillars({ data, civilization }: { data: LedgerJournal; civilization
   );
 }
 
+/** 手机上功过总账先列几条。 */
+const PHONE_ROWS = 20;
+
 function Journal({ rows, closing }: { rows: LedgerJournalRow[]; closing: number | null }) {
   const { t } = useI18n();
   const balances = runningBalances(rows, closing);
   const sticky = rows.length > STICKY_AFTER;
+  // 手机先列二十条,其余等人点「更多」;电脑整月都列。
+  const [all, setAll] = useState(false);
   return (
     <section className="min-w-0" data-testid="ledger-journal">
       <div
@@ -322,8 +327,13 @@ function Journal({ rows, closing }: { rows: LedgerJournalRow[]; closing: number 
         <span className="text-right">{t("ledger.journal.col_balance")}</span>
       </div>
       {rows.map((r, i) => (
-        <JournalRow key={r.id} row={r} balance={balances[i]} />
+        <JournalRow key={r.id} row={r} balance={balances[i]} className={!all && i >= PHONE_ROWS ? "max-md:hidden" : undefined} />
       ))}
+      {!all && rows.length > PHONE_ROWS && (
+        <Button type="button" variant="secondary" className="my-3 w-full md:hidden" onClick={() => setAll(true)}>
+          {t("nav.more")} · {rows.length - PHONE_ROWS}
+        </Button>
+      )}
       <div
         data-testid="journal-foot"
         className="flex flex-wrap justify-between gap-3 pt-2 border-t-2 border-[oklch(var(--color-ink))] -mt-px text-xs text-[oklch(var(--color-ink-muted))]"
@@ -336,7 +346,7 @@ function Journal({ rows, closing }: { rows: LedgerJournalRow[]; closing: number 
 }
 
 /** 整行可点:一条 `Link` 用 `::after` 盖住整行,进入该户详情的「乙 · 功过」。 */
-function JournalRow({ row, balance }: { row: LedgerJournalRow; balance: number | null }) {
+function JournalRow({ row, balance, className }: { row: LedgerJournalRow; balance: number | null; className?: string }) {
   const { t, locale, formatDateTime } = useI18n();
   const merit = row.record_type === "MERIT";
   // VIEWER 拿到的 `weight` 是 null(P-02):收 / 支 / 结余三格都空着,不把 null 画成 0、不从期末倒推结余。
@@ -348,7 +358,7 @@ function JournalRow({ row, balance }: { row: LedgerJournalRow; balance: number |
   return (
     <div
       data-journal-row={row.id}
-      className={`${JOURNAL_COLS} relative items-center min-h-(--table-row-h) max-md:py-2 border-b border-[oklch(var(--color-line))] hover:bg-[oklch(var(--color-surface-2))] [grid-template-areas:'s_r_p_b'_'m_m_m_m'] md:[grid-template-areas:'d_s_c_m_r_p_b']`}
+      className={`${className ?? ""} ${JOURNAL_COLS} relative items-center min-h-(--table-row-h) max-md:py-2 border-b border-[oklch(var(--color-line))] hover:bg-[oklch(var(--color-surface-2))] [grid-template-areas:'s_r_p_b'_'m_m_m_m'] md:[grid-template-areas:'d_s_c_m_r_p_b']`}
     >
       <span className={`[grid-area:d] max-md:hidden ${MONO_LABEL}`} title={formatDateTime(row.recorded_at)}>
         {formatListDate(row.day, locale)}

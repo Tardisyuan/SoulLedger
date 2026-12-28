@@ -555,6 +555,7 @@ function AuditPageContent() {
           put two pagination bars on the page. */}
       <DataGrid<AuditRow>
         className="audit-rows"
+        phone="table"
         caption={t("audit.title")}
         columns={columns}
         hiddenColumns={columnVis.hidden}

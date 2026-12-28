@@ -15,12 +15,15 @@ export function MenuRowCells({
   depth = 0,
   onEdit,
   onDelete,
+  fold,
 }: {
   menu: MenuItemFull;
   /** Tree depth within the page (see `flattenTree`); 0 draws no elbow. */
   depth?: number;
   onEdit: (menu: MenuItemFull) => void;
   onDelete: (menu: MenuItemFull) => void;
+  /** 窄屏:带下级的根在名字后面有一枚展开钮。 */
+  fold?: { count: number; open: boolean; onToggle: () => void };
 }) {
   const { t, locale } = useI18n();
   // Same resolution as the sidebar (static table first, whole of lucide only for a name outside it).
@@ -46,14 +49,24 @@ export function MenuRowCells({
               {t("menus.deleted_badge")}
             </Badge>
           )}
+          {fold && (
+            <button
+              type="button"
+              aria-expanded={fold.open}
+              onClick={fold.onToggle}
+              className="tap whitespace-nowrap text-xs text-[oklch(var(--color-ink-muted))]"
+            >
+              {t(fold.open ? "audit.repeat_collapse" : "audit.repeat_expand")} · {fold.count}
+            </button>
+          )}
         </TreeName>
       </td>
       {/* Paths are identifiers — the 02 step, and monospaced. */}
       <td className="px-4 py-3 text-xs font-mono text-[oklch(var(--color-ink-muted))]">{menu.path}</td>
-      <td className="px-4 py-3">
+      <td data-phone-hide="" className="px-4 py-3">
         <Badge>{t(`menus.menu_types.${menu.menu_type ?? "MENU"}`)}</Badge>
       </td>
-      <td className="px-4 py-3">
+      <td data-phone-hide={menu.roles.length ? undefined : ""} className="px-4 py-3">
         <div className="flex flex-wrap gap-1">
           {menu.roles.map((role) => (
             <Badge key={role}>
@@ -62,9 +75,9 @@ export function MenuRowCells({
           ))}
         </div>
       </td>
-      <td className="px-4 py-3 text-right font-mono text-[oklch(var(--color-ink-muted))]">{menu.order}</td>
+      <td data-phone-hide="" className="px-4 py-3 text-right font-mono text-[oklch(var(--color-ink-muted))]">{menu.order}</td>
       <td className="px-4 py-3">
-        <div className="flex flex-col items-start gap-1">
+        <div className="flex items-start gap-1 md:flex-col">
           {/* is_active and visible are gates being in force or not —
               a system state, so the tone table applies here. */}
           <Badge tone={menu.is_active ? "success" : "neutral"} glyph={menu.is_active ? "✓" : "○"}>

@@ -388,14 +388,15 @@ export function PermissionMatrixTable({
             </select>
           </label>
           {shown.map(({ category, perms, visible }) => (
-            <section key={category} aria-label={category} className="mt-3 border-y border-[oklch(var(--color-line))] bg-[oklch(var(--color-surface-1))]">
-              <h3 className="flex h-9 items-center justify-between bg-[oklch(var(--color-surface-2))] px-4 text-2xs uppercase font-semibold text-[oklch(var(--color-ink-muted))]">
-                <span>{category}</span>
+            /* 一类一折:八十一条全展开有八屏长。筛过之后直接展开,结果不藏在折起来的类别里。 */
+            <details key={`${category}-${visible.length < perms.length}`} open={visible.length < perms.length} aria-label={category} className="mt-3 border-y border-[oklch(var(--color-line))] bg-[oklch(var(--color-surface-1))]">
+              <summary className="flex min-h-11 cursor-pointer items-center justify-between bg-[oklch(var(--color-surface-2))] px-4 text-2xs uppercase font-semibold text-[oklch(var(--color-ink-muted))]">
+                <span><span aria-hidden="true">▸ </span>{category}</span>
                 <span className="font-mono font-normal normal-case">
                   {categoryTally(perms, role)}
                   <CategoryToggle role={role} category={category} visible={visible} info={info} disabled={isSaving} onSetCategory={onSetCategory} />
                 </span>
-              </h3>
+              </summary>
               <ul>
                 {visible.map((perm) => (
                   <li key={perm.id} className="flex min-h-12 items-center justify-between gap-3 border-t border-[oklch(var(--color-line))] px-4 py-0.5">
@@ -414,7 +415,7 @@ export function PermissionMatrixTable({
                   </li>
                 ))}
               </ul>
-            </section>
+            </details>
           ))}
         </div>
       )}

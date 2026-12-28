@@ -560,6 +560,7 @@ function DashboardContent() {
                 <DataTable<LedgerStatsOverview["souls_by_realm"][number]>
                   caption={t("dashboard.top_realms")}
                   // 窄屏收起「类型」:留着它,数量与占容量就在屏外。
+                  phone="table"
                   className="max-md:[&_:is(td,th)]:px-2 max-md:[&_:is(td,th):nth-child(3)]:hidden"
                   columns={[
                     { key: "rank", header: "#" },

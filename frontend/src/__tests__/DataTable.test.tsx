@@ -275,3 +275,38 @@ describe("linked rows (规范 v1: the whole row opens the record)", () => {
     expect(ROW_LINK.split(" ")).toEqual(expect.arrayContaining(["after:absolute", "after:inset-0"]));
   });
 });
+
+describe("DataTable on a phone", () => {
+  const three: DataTableColumn[] = [columns[0], { key: "code", header: 'Code "x"' }, columns[1]];
+  const wrapper = () => screen.getByRole("table").closest("[data-title-cell]") as HTMLElement;
+
+  it("labels every cell but the title and the actions", () => {
+    renderTable({ columns: three });
+    const style = screen.getByRole("table").style;
+    expect(wrapper()).toHaveClass("phone-rows");
+    expect(wrapper()).toHaveAttribute("data-actions", "true");
+    expect(style.getPropertyValue("--label-1")).toBe("");
+    expect(style.getPropertyValue("--label-2")).toBe('"Code \\"x\\""');
+    expect(style.getPropertyValue("--label-3")).toBe("");
+  });
+
+  it("counts the checkbox cell, so labels stay on their own column", () => {
+    renderTable({
+      columns: three,
+      selection: { selected: new Set(), onToggle: jest.fn(), onToggleAll: jest.fn(), rowLabel: (r) => r.name, allLabel: "all" },
+    });
+    expect(wrapper()).toHaveAttribute("data-title-cell", "2");
+    expect(screen.getByRole("table").style.getPropertyValue("--label-3")).toBe('"Code \\"x\\""');
+  });
+
+  it("takes the title from the column that asks for it", () => {
+    renderTable({ columns: [three[0], { ...three[1], phoneTitle: true }, three[2]] });
+    expect(wrapper()).toHaveAttribute("data-title-cell", "2");
+    expect(screen.getByRole("table").style.getPropertyValue("--label-2")).toBe("");
+  });
+
+  it('phone="table" keeps the table', () => {
+    renderTable({ phone: "table" });
+    expect(wrapper()).not.toHaveClass("phone-rows");
+  });
+});

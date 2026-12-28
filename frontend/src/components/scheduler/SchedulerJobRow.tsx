@@ -87,10 +87,10 @@ export function SchedulerJobRow({ job, canManage, onToggle, onRun, onEdit, onSho
     // A disabled job is not dimmed: opacity 0.75 took its text under WCAG AA (ink-muted 3.8:1 light, faint 3.9:1 dark,
     // rendered-contrast.spec). The ○ 停用 tag below says it.
     <li
-      className={`p-4 md:py-2 space-y-3 md:space-y-0 border-b border-[oklch(var(--color-rule))] ${JOB_ROW_GRID}`}
+      className={`px-1 py-3 md:px-4 md:py-2 max-md:grid max-md:grid-cols-3 max-md:gap-x-3 max-md:gap-y-2 border-b border-[oklch(var(--color-rule))] ${JOB_ROW_GRID}`}
       data-job-id={job.id}
     >
-      <div className="min-w-0 space-y-1">
+      <div className="min-w-0 space-y-1 max-md:col-span-full">
         <h3 className="text-sm font-medium text-[oklch(var(--color-ink))] break-words">
           <DomainEnum namespace={JOB_DESCRIPTION_NAMESPACE} value={jobDescriptionMember(job)} />
         </h3>
@@ -117,8 +117,8 @@ export function SchedulerJobRow({ job, canManage, onToggle, onRun, onEdit, onSho
       <div className="min-w-0">
         <p className={label}>{t("scheduler.fields.schedule")}</p>
         <p className="text-sm text-[oklch(var(--color-ink))]">{readable ?? <MissingValue kind="unrecorded" />}</p>
-        <p className="font-mono text-xs text-[oklch(var(--color-ink-muted))] break-all">
-          {cron ? joinCron(cron) : null} · <span title={t("scheduler.fields.timezone")}>{job.timezone}</span>
+        <p className="font-mono text-xs text-[oklch(var(--color-ink-muted))] break-words">
+          {cron ? joinCron(cron) : null} · <span className="max-md:inline-block" title={t("scheduler.fields.timezone")}>{job.timezone}</span>
         </p>
       </div>
 
@@ -148,7 +148,7 @@ export function SchedulerJobRow({ job, canManage, onToggle, onRun, onEdit, onSho
         </p>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 md:justify-end">
+      <div className="flex flex-wrap items-center gap-2 max-md:col-span-full md:justify-end">
         {canManage && (
           <Switch
             checked={job.enabled}

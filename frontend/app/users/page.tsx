@@ -36,6 +36,7 @@ import { ActionsMenu, ColumnMenu, useColumnVisibility } from "@/components/ui/da
 import { MenuGloss } from "@/src/components/layout/MenuGloss";
 import { PageShell } from "@/src/components/ui/PageShell";
 import { Button } from "@/src/components/ui/Button";
+import { PhoneFold } from "@/src/components/ui/PhoneFold";
 import { Badge } from "@/src/components/ui/Badge";
 import { fieldControl } from "@/src/components/ui/Field";
 import { cn } from "@/lib/utils";
@@ -270,6 +271,7 @@ function UsersRoute() {
       }
       actions={
         <RequirePermission permissions="user.manage">
+          <PhoneFold label={t("nav.more")}>
           {/* 后端导出的是全部用户、不跟列表筛选走,所以不给 `count`(带数的写法会说「按当前筛选导出」)。 */}
           <ExportCsvButton fetchCsv={() => usersApi.export()} page={t("users.title")} hall={hall} />
           <Button type="button" variant="secondary" onClick={() => setIsImportOpen(true)}>
@@ -278,6 +280,7 @@ function UsersRoute() {
           <Button type="button" variant="secondary" onClick={() => setIsInviteOpen(true)}>
             {t("officerInvite.action")}
           </Button>
+          </PhoneFold>
           <Button type="button" variant="secondary" onClick={() => setIsModalOpen(true)}>
             + {t("users.create_user")}
           </Button>
@@ -400,11 +403,11 @@ function UsersRoute() {
                   不是系统状态,所以不借反馈色 —— 一律中性,名字本身区分。 */}
               <UserRoleChips role={user.role} extraRoles={user.extra_roles} customLabelOf={customRoleLabel} />
             </td>}
-            {show("tenant") && <td className={cn("whitespace-nowrap px-3 py-3 text-[oklch(var(--color-ink-muted))]", (user.username === located || user.id === justMoved) && LOCATED_BG)}>
+            {show("tenant") && <td data-phone-hide={tenantLabel(t, user.tenant, locale) ? undefined : ""} className={cn("whitespace-nowrap px-3 py-3 text-[oklch(var(--color-ink-muted))]", (user.username === located || user.id === justMoved) && LOCATED_BG)}>
               {tenantLabel(t, user.tenant, locale) || "-"}
             </td>}
             {/* 机构与职务只由管理员在编辑弹层里设(`PATCH /users/{id}/`);此前列表上没有,机构页的「查看人员」因此总是空的也没人看得出。 */}
-            {show("organization") && <td data-testid="user-organization" className={cn("whitespace-nowrap px-3 py-3 text-[oklch(var(--color-ink-muted))]", (user.username === located || user.id === justMoved) && LOCATED_BG)}>
+            {show("organization") && <td data-testid="user-organization" data-phone-hide={user.organization || user.position ? undefined : ""} className={cn("whitespace-nowrap px-3 py-3 text-[oklch(var(--color-ink-muted))]", (user.username === located || user.id === justMoved) && LOCATED_BG)}>
               {[localName(user.organization, locale), user.position].filter(Boolean).join(" · ") || "-"}
             </td>}
             {show("status") && <td className={cn("px-3 py-3", (user.username === located || user.id === justMoved) && LOCATED_BG)}>
