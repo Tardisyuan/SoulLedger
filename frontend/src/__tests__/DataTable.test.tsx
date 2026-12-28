@@ -309,4 +309,9 @@ describe("DataTable on a phone", () => {
     renderTable({ phone: "table" });
     expect(wrapper()).not.toHaveClass("phone-rows");
   });
+
+  it('phone="tablet" keeps the blocks up to a portrait tablet', () => {
+    renderTable({ phone: "tablet" });
+    expect(wrapper()).toHaveClass("phone-rows", "tablet-rows");
+  });
 });

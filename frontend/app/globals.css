@@ -1105,6 +1105,28 @@
     .audit-rows td:is([data-col="timestamp"], [data-col="ip"]) {
       grid-row: 3;
     }
+    .phone-rows {
+      container: rows / inline-size;
+    }
+  }
+  /* 平板竖屏(用户 2026-12-28 平板清单第 3、6 条):列多、操作在屏外的表(`phone="tablet"`)沿用同一种块。
+     两档宽度只在这里写一次:谁成了 `rows` 容器,谁的行就成块。 */
+  @media (max-width: 1023px) {
+    .phone-rows.tablet-rows {
+      container: rows / inline-size;
+    }
+  }
+  @media (min-width: 769px) and (max-width: 1023px) {
+    /* 审计日志在平板上仍是表:五列的左右内距各收 4,IP 不再切在屏外。 */
+    .audit-rows :is(td, th:not([aria-sort]), th[aria-sort] > button) {
+      padding-inline: 8px;
+    }
+  }
+  @container rows (min-width: 0) {
+    /* 成块以后不再有要吸顶的表头,也就不套一层自己的纵向滚动。 */
+    .tablet-rows > .overflow-x-auto {
+      max-height: none;
+    }
     /* 共用表格的窄屏行(`DataTable` 的 `phone="rows"`,用户 2026-12-28「全部做了」):一条一块。首列是标题,其余格写成
        「列名 值」依次排开、放不下就换行,操作跟在块里 —— 此前关键列与操作按钮在屏外,没有任何提示。
        列名来自表格写在 <table> 上的 `--label-n`。表头只留能排序的列与全选框。 */

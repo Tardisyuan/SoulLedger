@@ -135,7 +135,7 @@ function OrganizationsPageContent() {
             </td>
             <td className="px-3 py-2 font-mono text-xs text-[oklch(var(--color-ink-muted))]">{org.code}</td>
             {canManage && (
-              <td className="w-11 px-3 py-2 text-right">
+              <td className="w-11 px-0 py-2 text-right">
                 <ActionsMenu
                   menuLabel={t("org.actions_label", { name: localName(org, locale) })}
                   items={[

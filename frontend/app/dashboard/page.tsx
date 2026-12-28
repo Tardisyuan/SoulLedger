@@ -487,7 +487,7 @@ function DashboardContent() {
         ) : (
           <RequirePermission permissions="ledger.read" fallback={<PermissionDenied permission="ledger.read" />}>
             <div className="space-y-4">
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-[320px_1fr]">
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-[320px_1fr]">
                 <ChartCard title={t("admin.avg_balance")}>
                   {loading ? (
                     <Skeleton className="h-16 w-32" />

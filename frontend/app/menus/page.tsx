@@ -80,9 +80,9 @@ function MenusPageContent() {
     return groups;
   }, [menus]);
   const totalPages = Math.ceil(roots.length / PAGE_SIZE);
-  // 手机上缺省只画根,点开才画它的下级(全部展开有七十来行)。
+  // 手机与竖屏平板上缺省只画根,点开才画它的下级(全部展开有七十来行)。
   const [openRoots, setOpenRoots] = useState<ReadonlySet<number>>(new Set());
-  const narrow = typeof window !== "undefined" && !!window.matchMedia?.("(max-width: 767px)")?.matches;
+  const narrow = typeof window !== "undefined" && !!window.matchMedia?.("(max-width: 1023px)")?.matches;
   const treeRows = useMemo(
     () =>
       roots
@@ -255,6 +255,7 @@ function MenusPageContent() {
           (components/ui/data-table.tsx:288) from the four props at the end. */}
       <DataTable<{ item: MenuItemFull; depth: number }>
         caption={t("menus.title")}
+        phone="tablet"
         columns={[
           { key: "name", header: t("menus.name") },
           { key: "path", header: t("menus.path") },

@@ -280,7 +280,7 @@ function SchedulerPageContent() {
                       <span>{t("scheduler.fields.next_run")}</span>
                       <span />
                     </div>
-                    <ul className="md:col-span-full md:grid md:grid-cols-subgrid">
+                    <ul className="lg:col-span-full lg:grid lg:grid-cols-subgrid">
                       {group.jobs.map((job) => (
                         <SchedulerJobRow
                           key={job.id}

@@ -80,6 +80,7 @@ export function ApiKeysPanel() {
     >
       <p className="text-sm text-[oklch(var(--color-ink-muted))]">{t("death_sync.api_keys.intro")}</p>
       <DataTable<ExternalApiKey>
+        phone="tablet"
         caption={t("death_sync.api_keys.title")}
         columns={[
           { key: "name", header: t("death_sync.api_keys.name") },

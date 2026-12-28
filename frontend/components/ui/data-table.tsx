@@ -207,9 +207,10 @@ export interface DataTableProps<T> {
   /**
    * ≤768 px. `rows` (default): each record is one block — the first column is its title, every other cell is
    * 「列名 值」, and the actions stay in the block instead of off the right edge (`.phone-rows`, globals.css).
+   * `tablet`: the same blocks up to 1023 px, for a table whose actions or key columns fall off a portrait tablet.
    * `table`: keep the table, for one that fits 393 px or has its own phone layout.
    */
-  phone?: 'rows' | 'table'
+  phone?: 'rows' | 'tablet' | 'table'
 
   /** Leading checkbox column; see `DataTableSelection`. Omitted: no column. */
   selection?: DataTableSelection<T>
@@ -335,7 +336,7 @@ export function DataTable<T>({
 
   return (
     <div
-      className={cn('w-full', phone === 'rows' && 'phone-rows', className)}
+      className={cn('w-full', phone !== 'table' && 'phone-rows', phone === 'tablet' && 'tablet-rows', className)}
       data-title-cell={title}
       data-actions={columns.at(-1)?.srOnlyHeader || undefined}
     >

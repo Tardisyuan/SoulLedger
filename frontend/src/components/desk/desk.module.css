@@ -602,6 +602,16 @@
     min-width: 160px;
   }
 }
+/* 竖屏平板:四个判决键自己占一行。与批语、落印并排时每个只剩 27px,字盖在旁边的键上(用户 2026-12-28)。 */
+@media (min-width: 769px) and (max-width: 1023px) {
+  .railOpts {
+    flex: 1 0 100%;
+  }
+  /* 总簿两栏:四栏时每栏放不下「人名 + 候审中 · 不计期限」。 */
+  .cols:not([data-single]) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 .card {
   border: 1px solid oklch(var(--color-line));
   border-radius: 6px;

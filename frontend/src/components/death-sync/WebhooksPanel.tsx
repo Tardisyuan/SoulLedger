@@ -123,6 +123,7 @@ export function WebhooksPanel() {
       >
         <p className="text-sm text-[oklch(var(--color-ink-muted))]">{t("death_sync.webhooks.intro")}</p>
         <DataTable<AdminWebhook>
+          phone="tablet"
           caption={t("death_sync.webhooks.title")}
           columns={[
             { key: "url", header: t("death_sync.webhooks.url") },
@@ -424,6 +425,7 @@ function DeliveriesSection({ webhook, onClear }: { webhook: AdminWebhook | null;
       }
     >
       <DataTable<WebhookDelivery>
+        phone="tablet"
         caption={t("death_sync.webhooks.deliveries")}
         columns={[
           { key: "time", header: t("death_sync.webhooks.delivery.time") },

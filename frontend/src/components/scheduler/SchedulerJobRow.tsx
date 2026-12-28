@@ -41,8 +41,8 @@ export function useJobName() {
 
 /** The one grid of a group, md and up. The header and every row are subgrids of it: the `auto` action column is as wide
  *  as the widest row's buttons, so a header that sized its own tracks (an empty last cell) stood off its columns. */
-export const JOB_GRID = "md:grid md:grid-cols-[minmax(0,2.2fr)_minmax(0,1.6fr)_minmax(0,1.4fr)_minmax(0,1.2fr)_auto] md:gap-x-4";
-export const JOB_ROW_GRID = "md:col-span-full md:grid md:grid-cols-subgrid md:items-center";
+export const JOB_GRID = "lg:grid lg:grid-cols-[minmax(0,2.2fr)_minmax(0,1.6fr)_minmax(0,1.4fr)_minmax(0,1.2fr)_auto] lg:gap-x-4";
+export const JOB_ROW_GRID = "lg:col-span-full lg:grid lg:grid-cols-subgrid lg:items-center";
 
 interface Props {
   job: ScheduledJob;
@@ -81,16 +81,16 @@ export function SchedulerJobRow({ job, canManage, onToggle, onRun, onEdit, onSho
               : t("scheduler.editor.presets.custom");
   const last = job.last_run;
   const lastDuration = last?.duration_ms == null ? null : durationParts(last.duration_ms);
-  const label = "md:hidden text-2xs uppercase text-[oklch(var(--color-ink-subtle))]";
+  const label = "lg:hidden text-2xs uppercase text-[oklch(var(--color-ink-subtle))]";
 
   return (
     // A disabled job is not dimmed: opacity 0.75 took its text under WCAG AA (ink-muted 3.8:1 light, faint 3.9:1 dark,
     // rendered-contrast.spec). The ○ 停用 tag below says it.
     <li
-      className={`px-1 py-3 md:px-4 md:py-2 max-md:grid max-md:grid-cols-3 max-md:gap-x-3 max-md:gap-y-2 border-b border-[oklch(var(--color-rule))] ${JOB_ROW_GRID}`}
+      className={`px-1 py-3 lg:px-4 lg:py-2 max-lg:grid max-lg:grid-cols-3 max-lg:gap-x-3 max-lg:gap-y-2 border-b border-[oklch(var(--color-rule))] ${JOB_ROW_GRID}`}
       data-job-id={job.id}
     >
-      <div className="min-w-0 space-y-1 max-md:col-span-full">
+      <div className="min-w-0 space-y-1 max-lg:col-span-full">
         <h3 className="text-sm font-medium text-[oklch(var(--color-ink))] break-words">
           <DomainEnum namespace={JOB_DESCRIPTION_NAMESPACE} value={jobDescriptionMember(job)} />
         </h3>
@@ -118,7 +118,7 @@ export function SchedulerJobRow({ job, canManage, onToggle, onRun, onEdit, onSho
         <p className={label}>{t("scheduler.fields.schedule")}</p>
         <p className="text-sm text-[oklch(var(--color-ink))]">{readable ?? <MissingValue kind="unrecorded" />}</p>
         <p className="font-mono text-xs text-[oklch(var(--color-ink-muted))] break-words">
-          {cron ? joinCron(cron) : null} · <span className="max-md:inline-block" title={t("scheduler.fields.timezone")}>{job.timezone}</span>
+          {cron ? joinCron(cron) : null} · <span className="max-lg:inline-block" title={t("scheduler.fields.timezone")}>{job.timezone}</span>
         </p>
       </div>
 
@@ -148,7 +148,7 @@ export function SchedulerJobRow({ job, canManage, onToggle, onRun, onEdit, onSho
         </p>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 max-md:col-span-full md:justify-end">
+      <div className="flex flex-wrap items-center gap-2 max-lg:col-span-full lg:justify-end">
         {canManage && (
           <Switch
             checked={job.enabled}

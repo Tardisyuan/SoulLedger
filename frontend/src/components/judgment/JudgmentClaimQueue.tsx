@@ -672,7 +672,7 @@ export function JudgmentClaimQueue({
             <tr className="h-(--control-h-sm) font-mono text-2xs text-[oklch(var(--color-ink-subtle))] border-b-2 border-[oklch(var(--color-ink))]">
               {canExecute && <th scope="col" className="w-9"><span className="sr-only">{t("judgment.claim.select")}</span></th>}
               <th scope="col" className="px-2 py-1 text-left font-normal">{t("judgment.claim.col_case_soul")}</th>
-              <th scope="col" className="px-2 py-1 text-left font-normal max-md:hidden">{t("judgment.court")}</th>
+              <th scope="col" className="px-2 py-1 text-left font-normal max-lg:hidden">{t("judgment.court")}</th>
               <th scope="col" className="px-2 max-sm:px-1 py-1 text-right font-normal whitespace-nowrap">
                 {/* Egypt has no merit (docs/02): the same two numbers are the feather's pan and the heart's, in the soul
                     app's words (用户 2026-11-08). Only when every row is Egyptian. */}
@@ -680,7 +680,7 @@ export function JudgmentClaimQueue({
               </th>
               <th scope="col" className="px-2 py-1 text-left font-normal max-lg:hidden">{t("judgment.claim.col_draft")}</th>
               <th scope="col" className="px-2 py-1 text-left font-normal">{t("judgment.claim.claimant")}</th>
-              <th scope="col" className="px-2 py-1 text-left font-normal max-md:hidden">{t("judgment.claim.col_deferred")}</th>
+              <th scope="col" className="px-2 py-1 text-left font-normal max-lg:hidden">{t("judgment.claim.col_deferred")}</th>
               <th scope="col" className="px-2 py-1 text-left font-normal max-xl:hidden">{t("judgment.claim.col_cycle_kind")}</th>
               <th scope="col" className="px-2 py-1 text-right font-normal max-xl:hidden">{t("judgment.detail.evidence")}</th>
               <th scope="col" className="px-2 py-1 text-right font-normal max-sm:hidden">{t("judgment.waiting")}</th>
@@ -790,7 +790,7 @@ export function JudgmentClaimQueue({
                       </span>
                     )}
                   </td>
-                  <td className="px-2 text-xs text-[oklch(var(--color-ink-muted))] whitespace-nowrap max-w-48 truncate max-md:hidden" title={[courtLabel(t, j.court, locale), localName(j, locale, "judge_name")].filter(Boolean).join(" · ") || undefined}>
+                  <td className="px-2 text-xs text-[oklch(var(--color-ink-muted))] whitespace-nowrap max-w-48 truncate max-lg:hidden" title={[courtLabel(t, j.court, locale), localName(j, locale, "judge_name")].filter(Boolean).join(" · ") || undefined}>
                     {[courtLabel(t, j.court, locale), localName(j, locale, "judge_name")].filter(Boolean).join(" · ") || <MissingValue kind="unrecorded" />}
                   </td>
                   <td className="px-2 max-sm:px-1 text-right text-xs whitespace-nowrap" data-testid="merit-demerit-cell">
@@ -849,7 +849,7 @@ export function JudgmentClaimQueue({
                     ) : null}
                   </td>
                   <td
-                    className="px-2 text-xs whitespace-nowrap text-[oklch(var(--color-ink-muted))] max-md:hidden"
+                    className="px-2 text-xs whitespace-nowrap text-[oklch(var(--color-ink-muted))] max-lg:hidden"
                     title={group === "deferred" && j.defer_reason ? j.defer_reason : undefined}
                     data-testid="deferred-cell"
                   >

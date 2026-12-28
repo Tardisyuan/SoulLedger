@@ -224,7 +224,7 @@ function RealmsPageContent() {
             loads={mapLoads}
             className={`${CARD} mt-2 p-4`}
           />
-          <div className="grid grid-cols-1 lg:grid-cols-[360px_minmax(0,1fr)] items-start gap-4 lg:gap-6 pt-2">
+          <div className="grid grid-cols-1 min-[1440px]:grid-cols-[360px_minmax(0,1fr)] items-start gap-4 lg:gap-6 pt-2">
             <section data-testid="realm-topology" className={`${CARD} p-4 space-y-4 min-w-0`}>
               <h2 className="font-title text-lg">{t("realms.map.title")}</h2>
               <RouteMap
@@ -650,7 +650,7 @@ function EditHint({ held, draft, failed }: { held: number; draft: string; failed
 /** 路线图与树表同时出骨架;文明切换先渲染(它在 filters 槽里,不等数据)。 */
 function RealmsSkeleton() {
   return (
-    <div aria-busy="true" data-testid="realms-skeleton" className="grid grid-cols-1 lg:grid-cols-[360px_minmax(0,1fr)] gap-6 pt-2">
+    <div aria-busy="true" data-testid="realms-skeleton" className="grid grid-cols-1 min-[1440px]:grid-cols-[360px_minmax(0,1fr)] gap-6 pt-2">
       <div className="space-y-3">
         {Array.from({ length: 10 }).map((_, i) => (
           <Skeleton key={i} className="h-5 w-3/4" />

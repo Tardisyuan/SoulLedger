@@ -488,9 +488,9 @@ export default function WorkflowDetailPage() {
         </div>
       }
     >
-      <div className="grid grid-cols-1 lg:grid-cols-[300px_minmax(0,1fr)_320px] gap-6">
+      <div className="grid grid-cols-1 xl:grid-cols-[300px_minmax(0,1fr)_320px] gap-6">
         {/* ── 1 · 节点 / 历史 ── */}
-        <section className="v4-card rounded-panel min-w-0 self-start bg-[oklch(var(--color-surface-1))] border border-[oklch(var(--color-line))] max-lg:order-2">
+        <section className="v4-card rounded-panel min-w-0 self-start bg-[oklch(var(--color-surface-1))] border border-[oklch(var(--color-line))] max-xl:order-2">
           {/* Tabs — and these deliberately do NOT go into PageShell's `tabs`
               slot: they partition this column, not the page. The decision form
               beside them belongs to the workflow as a whole and is identical
@@ -603,7 +603,7 @@ export default function WorkflowDetailPage() {
         </section>
 
         {/* ── 2 · 当前节点 ── */}
-        <div className="min-w-0 flex flex-col gap-6 max-lg:order-1">
+        <div className="min-w-0 flex flex-col gap-6 max-xl:order-1">
           {/* 停在外域段门口等它选站(W-5a/b/c):这时没有当前节点,中栏就是这一块。 */}
           {gateSegment && <WorkflowGateBanner workflow={workflow} segment={gateSegment} myTenant={myTenant} />}
 
@@ -975,7 +975,7 @@ export default function WorkflowDetailPage() {
         </div>
 
         {/* ── 3 · 信息 ── */}
-        <div className="min-w-0 self-start max-lg:order-3">
+        <div className="min-w-0 self-start max-xl:order-3">
           <WorkflowInfoCard workflow={workflow} statusLabel={statusLabel} statusGlyph={STATUS_GLYPH[workflow.status] ?? "?"} requester={requester} />
         </div>
       </div>

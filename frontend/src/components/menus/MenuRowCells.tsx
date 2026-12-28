@@ -77,7 +77,7 @@ export function MenuRowCells({
       </td>
       <td data-phone-hide="" className="px-4 py-3 text-right font-mono text-[oklch(var(--color-ink-muted))]">{menu.order}</td>
       <td className="px-4 py-3">
-        <div className="flex items-start gap-1 md:flex-col">
+        <div className="flex items-start gap-1 lg:flex-col">
           {/* is_active and visible are gates being in force or not —
               a system state, so the tone table applies here. */}
           <Badge tone={menu.is_active ? "success" : "neutral"} glyph={menu.is_active ? "✓" : "○"}>

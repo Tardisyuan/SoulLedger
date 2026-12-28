@@ -60,6 +60,8 @@ const LOCATED_BG = "bg-[oklch(var(--color-surface-2))]";
 const USERS_FILTERS_KEY = "soulledger.users.filters";
 /** 列菜单的偏好,一个列表一份。 */
 const USERS_COLUMNS_KEY = "soulledger.users.columns";
+/** 横屏平板(1024–1279)收起的次要列:八列要 1067,留着它们操作列就在屏外。更窄时整行成块,列都在。 */
+const WIDE_ONLY = "lg:max-xl:hidden";
 const USERS_URL_FIELDS = {
   q: "text",
   role: /^[A-Z_]{1,40}$/,
@@ -239,9 +241,9 @@ function UsersRoute() {
 
   const allColumns: DataTableColumn[] = [
     { key: "username", header: t("users.username"), sortable: true, pinned: true },
-    { key: "email", header: t("users.email"), sortable: true },
+    { key: "email", header: t("users.email"), sortable: true, headerClassName: WIDE_ONLY },
     { key: "role", header: t("users.role"), sortable: true },
-    { key: "tenant", header: t("users.tenant") },
+    { key: "tenant", header: t("users.tenant"), headerClassName: WIDE_ONLY },
     { key: "organization", header: t("users.organization_column") },
     { key: "status", header: t("users.status") },
     { key: "mfa", header: t("mfa.admin.column") },
@@ -368,14 +370,15 @@ function UsersRoute() {
           is looking for a row, not deciding on each one. Decision surfaces
           (the judgment list) stay `comfortable`. */}
       {/* 机构树放在表格左边只从 1440 起:1280 时两栏留给表格 869px,而八列要 1067(中文),「机构·职务」被压成一字一行、
-          「两步验证」截在右边。更窄时树在表格上面,表格拿到整行;手机上收进筛选行的「机构」签(用户 2026-12-28)。 */}
+          「两步验证」截在右边。更窄时收进筛选行的「机构」签,表格拿到整行(用户 2026-12-28:树摆在表格上面时平板第一行用户在 717px 处)。 */}
       <div className="grid gap-4 min-[1440px]:grid-cols-[240px_minmax(0,1fr)]">
-      <aside aria-label={t("users.org_filter.label")} className="max-[768px]:hidden">
+      <aside aria-label={t("users.org_filter.label")} className="max-[1439px]:hidden">
         <UserOrgFilter {...orgFilter} />
       </aside>
       <div className="min-w-0">
       <DataTable<User>
         caption={t("users.title")}
+        phone="tablet"
         columns={allColumns.filter((c) => show(c.key))}
         data={users}
         selection={canManage ? selection.tableSelection : undefined}
@@ -395,7 +398,7 @@ function UsersRoute() {
             >
               {user.username}
             </td>
-            {show("email") && <td title={user.email || undefined} className={cn("max-w-44 truncate px-3 py-3 text-[oklch(var(--color-ink-muted))]", (user.username === located || user.id === justMoved) && LOCATED_BG)}>
+            {show("email") && <td title={user.email || undefined} className={cn(WIDE_ONLY, "max-w-44 truncate px-3 py-3 text-[oklch(var(--color-ink-muted))]", (user.username === located || user.id === justMoved) && LOCATED_BG)}>
               {user.email}
             </td>}
             {show("role") && <td className={cn("whitespace-nowrap px-3 py-3", (user.username === located || user.id === justMoved) && LOCATED_BG)}>
@@ -403,7 +406,7 @@ function UsersRoute() {
                   不是系统状态,所以不借反馈色 —— 一律中性,名字本身区分。 */}
               <UserRoleChips role={user.role} extraRoles={user.extra_roles} customLabelOf={customRoleLabel} />
             </td>}
-            {show("tenant") && <td data-phone-hide={tenantLabel(t, user.tenant, locale) ? undefined : ""} className={cn("whitespace-nowrap px-3 py-3 text-[oklch(var(--color-ink-muted))]", (user.username === located || user.id === justMoved) && LOCATED_BG)}>
+            {show("tenant") && <td data-phone-hide={tenantLabel(t, user.tenant, locale) ? undefined : ""} className={cn(WIDE_ONLY, "whitespace-nowrap px-3 py-3 text-[oklch(var(--color-ink-muted))]", (user.username === located || user.id === justMoved) && LOCATED_BG)}>
               {tenantLabel(t, user.tenant, locale) || "-"}
             </td>}
             {/* 机构与职务只由管理员在编辑弹层里设(`PATCH /users/{id}/`);此前列表上没有,机构页的「查看人员」因此总是空的也没人看得出。 */}

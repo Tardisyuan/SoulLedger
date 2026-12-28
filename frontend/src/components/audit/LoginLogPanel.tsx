@@ -98,6 +98,7 @@ export function LoginLogPanel() {
       }
     >
       <DataTable<LoginLogEntry>
+        phone="tablet"
         caption={t("audit.login_log.title")}
         columns={[
           { key: "timestamp", header: t("audit.timestamp"), width: "212px" },
