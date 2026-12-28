@@ -22,6 +22,7 @@ import { CaseNumber, DomainEnum, DomainText } from "@/src/components/ui/DomainVa
 import { courtLabel } from "@soulledger/core/domain/courts";
 import { resolveEnumDisplay } from "@/src/lib/domainDisplay";
 import { PageShell } from "@/src/components/ui/PageShell";
+import { BackLink } from "@/src/components/ui/BackLink";
 import { TAB_BASE, TAB_ON, TAB_OFF } from "@/src/lib/tabClasses";
 import { QueryError } from "@/src/components/ui/PageError";
 import { Button } from "@/src/components/ui/Button";
@@ -361,9 +362,7 @@ export default function WorkflowDetailPage() {
   }
 
   const backLink = (
-    <Link href="/workflow" className="text-sm text-[oklch(var(--color-ink-muted))] hover:text-[oklch(var(--color-ink))]">
-      {t("workflow.detail.back_to_list")}
-    </Link>
+    <BackLink href="/workflow">{t("workflow.detail.back_to_list")}</BackLink>
   );
 
   if (isLoading) return <PageSpinner label={t("workflow.detail.loading")} />;

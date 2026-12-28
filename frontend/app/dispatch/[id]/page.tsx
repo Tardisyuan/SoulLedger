@@ -2,7 +2,6 @@
 import { use, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import Link from "next/link";
 import { dispatchApi } from "@soulledger/core/api";
 import { cn } from "@/lib/utils";
 import { useTenant } from "@/src/contexts/TenantContext";
@@ -17,6 +16,7 @@ import { RequirePermission } from "@/src/components/rbac/RequirePermission";
 import { resolveEnumDisplay } from "@/src/lib/domainDisplay";
 import { MissingValue } from "@/src/components/ui/DomainValue";
 import { PageShell } from "@/src/components/ui/PageShell";
+import { BackLink } from "@/src/components/ui/BackLink";
 import { Button } from "@/src/components/ui/Button";
 import { TextAreaField } from "@/src/components/ui/Field";
 import { EmptyState } from "@/src/components/ui/EmptyState";
@@ -190,12 +190,7 @@ export default function DispatchDetailPage({ params }: { params: Promise<{ id: s
      slot puts it on the same line as the eyebrow, where every detail page's
      back control now sits. */
   const backLink = (
-    <Link
-      href="/dispatch"
-      className="text-sm text-[oklch(var(--color-accent-ink))] hover:underline"
-    >
-      ← {t("common.back_to_list")}
-    </Link>
+    <BackLink href="/dispatch">{t("common.back_to_list")}</BackLink>
   );
 
   if (isLoading) {

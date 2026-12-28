@@ -17,6 +17,7 @@ import { useToast } from "@/src/contexts/ToastContext";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DomainEnum } from "@/src/components/ui/DomainValue";
 import { PageShell } from "@/src/components/ui/PageShell";
+import { BackLink } from "@/src/components/ui/BackLink";
 import { EmptyState } from "@/src/components/ui/EmptyState";
 import { QueryError } from "@/src/components/ui/PageError";
 import { fetchFailureOf } from "@soulledger/core/api/client";
@@ -160,13 +161,11 @@ function CrossJudgmentDetail() {
     enabled: !!originId,
   });
 
-  /* The back control is a <Button variant="ghost">, not a bare `←`: it calls
+  /* The back control is a button, not a link: it calls
      router.back() rather than navigating to a known route, so it is a control
      and not a link, and PageShell's own note asks for one of the two. */
   const backLink = (
-    <Button variant="ghost" size="sm" onClick={() => router.back()}>
-      {t("common.back")}
-    </Button>
+    <BackLink onClick={() => router.back()}>{t("common.back")}</BackLink>
   );
 
   // 404 / 403 是「无权查看或已不存在」;其余是系统出错。两者都不回显后端或 axios 的英文。

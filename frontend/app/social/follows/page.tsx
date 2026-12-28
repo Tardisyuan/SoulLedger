@@ -7,6 +7,7 @@ import { FollowButton } from "@/src/components/social/FollowButton";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { MenuGloss } from "@/src/components/layout/MenuGloss";
 import { PageShell } from "@/src/components/ui/PageShell";
+import { BackLink } from "@/src/components/ui/BackLink";
 import { TAB_BASE, TAB_ON, TAB_OFF } from "@/src/lib/tabClasses";
 import { EmptyState } from "@/src/components/ui/EmptyState";
 import { DataTable, ROW_LINK } from "@/components/ui/data-table";
@@ -50,12 +51,7 @@ export default function FollowsPage() {
         </>
       }
       backLink={
-        <Link
-          href="/social"
-          className="text-sm text-[oklch(var(--color-accent-ink))] hover:underline"
-        >
-          ← {t("social.back")}
-        </Link>
+        <BackLink href="/social">{t("social.back")}</BackLink>
       }
       tabs={TAB_KEYS.map((key) => (
         <button

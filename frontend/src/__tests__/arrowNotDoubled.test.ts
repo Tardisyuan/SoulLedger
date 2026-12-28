@@ -46,3 +46,18 @@ it("no source line puts ← / → beside a message that already has it", () => {
   }
   expect(doubled).toEqual([]);
 });
+
+it("a page's back link is always the shared BackLink, and its message carries no arrow of its own", () => {
+  const strays: string[] = [];
+  let seen = 0;
+  for (const file of FILES) {
+    const text = readFileSync(file, "utf8");
+    if (path.basename(file) !== "BackLink.tsx" && /<(?:Link|a)\b[^>]*>\s*←/.test(text)) strays.push(`${path.relative(ROOT, file)}: hand-written`);
+    for (const m of text.matchAll(/<BackLink [\s\S]*?\{t\("([^"]+)"\)\}<\/BackLink>/g)) {
+      seen += 1;
+      if (String(message(m[1])).includes("←")) strays.push(`${path.relative(ROOT, file)}: ${m[1]}`);
+    }
+  }
+  expect(seen).toBeGreaterThanOrEqual(12);
+  expect(strays).toEqual([]);
+});

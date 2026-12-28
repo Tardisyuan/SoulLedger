@@ -1,12 +1,12 @@
 "use client";
 
 import { useParams } from "next/navigation";
-import Link from "next/link";
 import { usePost } from "@soulledger/core/hooks/useSocial";
 import { PostCard } from "@/src/components/social/PostCard";
 import { CommentThread } from "@/src/components/social/CommentThread";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { PageShell } from "@/src/components/ui/PageShell";
+import { BackLink } from "@/src/components/ui/BackLink";
 import { EmptyState } from "@/src/components/ui/EmptyState";
 import { Skeleton } from "@/components/ui/skeleton";
 import { usePlaque } from "@/src/components/plaque/Plaque";
@@ -27,12 +27,7 @@ export default function PostDetailPage() {
       variant="page"
       title={t("social.post_detail")}
       backLink={
-        <Link
-          href="/social"
-          className="inline-flex min-h-(--control-h-md) items-center text-sm text-[oklch(var(--color-ink-muted))] hover:text-[oklch(var(--color-ink))] hover:underline"
-        >
-          ← {t("social.back_to_feed")}
-        </Link>
+        <BackLink href="/social">{t("social.back_to_feed")}</BackLink>
       }
     >
       {isLoading ? (

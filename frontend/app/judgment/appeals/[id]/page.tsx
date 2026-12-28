@@ -14,6 +14,7 @@ import { useHall, useHallCivilization } from "@/src/components/plaque/useHall";
 import { RequirePermission } from "@/src/components/rbac/RequirePermission";
 import { PermissionDenied } from "@/src/components/rbac/PermissionDenied";
 import { PageShell } from "@/src/components/ui/PageShell";
+import { BackLink } from "@/src/components/ui/BackLink";
 import { PageSection } from "@/components/ui/page-section";
 import { ListSkeleton } from "@/components/ui/skeleton";
 import { QueryError } from "@/src/components/ui/PageError";
@@ -153,9 +154,7 @@ function AppealReviewContent({ id }: { id: string }) {
       variant="page"
       title={t("appeals.decide_title", { case: appeal.case_number })}
       backLink={
-        <Link href="/judgment/appeals" className="text-sm text-[oklch(var(--color-ink-muted))] underline underline-offset-2">
-          ← {t("appeals.queue_title")}
-        </Link>
+        <BackLink href="/judgment/appeals">{t("appeals.queue_title")}</BackLink>
       }
       actions={
         <RequirePermission permissions="judgment.execute">

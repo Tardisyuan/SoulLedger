@@ -82,6 +82,7 @@ import { ConfirmDialog } from "@/src/components/ui/Modal";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatHistoricalDate } from "@/lib/utils";
 import { PageShell } from "@/src/components/ui/PageShell";
+import { BackLink } from "@/src/components/ui/BackLink";
 import { CivEmblem } from "@/src/components/brand/CivEmblem";
 import { skinOfCivilization } from "@/src/lib/civSkin";
 import { PrintFrame } from "@/src/components/print/PrintFrame";
@@ -619,9 +620,7 @@ export default function SoulDetailPage() {
         variant="page"
         title={t("plaque.soul")}
         backLink={
-          <a href="/souls" className="text-sm text-[oklch(var(--color-ink-muted))] hover:text-[oklch(var(--color-ink))]">
-            {t("souls.detail.back_to_list")}
-          </a>
+          <BackLink href="/souls">{t("souls.detail.back_to_list")}</BackLink>
         }
       >
         <EmptyState title={t("state.gone_title")} reason={t("state.gone_body")} />
@@ -635,9 +634,7 @@ export default function SoulDetailPage() {
         variant="page"
         title={t("plaque.soul")}
         backLink={
-          <a href="/souls" className="text-sm text-[oklch(var(--color-ink-muted))] hover:text-[oklch(var(--color-ink))]">
-            {t("souls.detail.back_to_list")}
-          </a>
+          <BackLink href="/souls">{t("souls.detail.back_to_list")}</BackLink>
         }
       >
         <QueryError onRetry={refreshSoulViews} error={failure} />
@@ -682,9 +679,7 @@ export default function SoulDetailPage() {
   const readOnlyAway = Boolean(soul?.is_residing && soul.home_tenant && soul.home_tenant.code === tenantCode);
 
   const backLink = (
-    <a href="/souls" className="text-sm text-[oklch(var(--color-ink-muted))] hover:text-[oklch(var(--color-ink))]">
-      {t("souls.detail.back_to_list")}
-    </a>
+    <BackLink href="/souls">{t("souls.detail.back_to_list")}</BackLink>
   );
 
   // 标题:当前世的名字是这个灵魂今天被叫作什么。状态与世数挪到副标题行首

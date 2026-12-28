@@ -10,11 +10,11 @@ import { usePermissions } from "@/src/hooks/usePermissions";
 import { AuditRefusal } from "@/src/components/audit/AuditGate";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageShell } from "@/src/components/ui/PageShell";
+import { BackLink } from "@/src/components/ui/BackLink";
 import { EmptyState } from "@/src/components/ui/EmptyState";
 import { QueryError } from "@/src/components/ui/PageError";
 import { IdentifierChip } from "@/src/components/ui/DomainValue";
 import axios from "axios";
-import { Button } from "@/src/components/ui/Button";
 import { LedgerHeading } from "@/src/components/souls/detail/SoulLedgerSections";
 
 /** A cell for any JSON value: strings as typed, everything else as compact JSON. */
@@ -50,13 +50,11 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   );
 }
 
-function BackLink() {
+function AuditBack() {
   const { t } = useI18n();
   const router = useRouter();
   return (
-    <Button variant="ghost" size="sm" onClick={() => router.back()}>
-      {t("common.back")}
-    </Button>
+    <BackLink onClick={() => router.back()}>{t("common.back")}</BackLink>
   );
 }
 
@@ -79,7 +77,7 @@ function AuditDetailContent() {
     enabled: !!id,
   });
 
-  const backLink = <BackLink />;
+  const backLink = <AuditBack />;
 
   if (isError) {
     // Only a 404 is 「没有这条记录」; anything else (offline, 500) is a failure the reader can retry.

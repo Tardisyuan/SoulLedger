@@ -10,7 +10,7 @@ import { AxiosError, AxiosHeaders } from "axios";
 import type { LedgerJournal } from "@soulledger/core/api";
 import LedgerPage from "@/app/ledger/page";
 import { ledgerApi } from "@soulledger/core/api";
-import { currentMonth, runningBalances, shiftMonth, signed } from "@/src/lib/ledgerJournal";
+import { currentMonth, formatMonth, runningBalances, shiftMonth, signed } from "@/src/lib/ledgerJournal";
 import { saveBlob } from "@/src/lib/saveBlob";
 import { tZh } from "./support/zhBundle";
 import { createTestQueryClient, testProviders } from "./support/render";
@@ -98,6 +98,11 @@ describe("pure helpers", () => {
     expect(runningBalances(JOURNAL.results, 19692)).toEqual([19692, 19652, 19772]);
   });
 
+  it("names the month in the reader's language", () => {
+    expect(formatMonth("2026-12", "zh-Hans")).toBe("2026年12月");
+    expect(formatMonth("2026-01", "en")).toBe("January 2026");
+  });
+
   it("stops at a withheld weight or closing instead of treating null as 0 (P-02)", () => {
     const [a, b, c] = JOURNAL.results;
     expect(runningBalances([a, { ...b, weight: null }, c], 19692)).toEqual([19692, 19652, null]);
@@ -110,6 +115,8 @@ describe("the four pillars", () => {
     mockedJournal.mockResolvedValue({ data: JOURNAL });
     renderPage();
     const pillars = await screen.findByTestId("four-pillars");
+    // 手机上月份控件在抽屉里,页面上由这一行说是哪个月。
+    expect(screen.getByTestId("ledger-month")).toHaveTextContent(formatMonth(currentMonth(), "zh-Hans"));
     const cells = Array.from(pillars.querySelectorAll("[data-pillar]"));
     expect(cells.map((c) => c.getAttribute("data-pillar"))).toEqual(["opening", "received", "disbursed", "closing"]);
     expect(cells.map((c) => c.querySelector("dd")?.textContent)).toEqual(["+18,420", "+3,912", "−2,640", "+19,692"]);

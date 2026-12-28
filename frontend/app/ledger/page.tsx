@@ -23,7 +23,7 @@ import { EmptyState } from "@/src/components/ui/EmptyState";
 import { Button } from "@/src/components/ui/Button";
 import { QueryError } from "@/src/components/ui/PageError";
 import { FilterRow, FilterChipSelect } from "@/src/components/ui/FilterChip";
-import { currentMonth, runningBalances, shiftMonth, signed } from "@/src/lib/ledgerJournal";
+import { currentMonth, formatMonth, runningBalances, shiftMonth, signed } from "@/src/lib/ledgerJournal";
 import { RequirePermission } from "@/src/components/rbac/RequirePermission";
 import { PermissionDenied } from "@/src/components/rbac/PermissionDenied";
 import { DedicationTag } from "@/src/components/souls/SoulLedgerBook";
@@ -203,6 +203,7 @@ function LedgerPageContent() {
       ) : (
         <LedgerBody
           data={data}
+          month={month}
           civilization={civilization || hallCiv}
           onPrevMonth={() => setMonth(shiftMonth(month, -1))}
           onClearFilters={filtered ? clearFilters : undefined}
@@ -214,19 +215,26 @@ function LedgerPageContent() {
 
 function LedgerBody({
   data,
+  month,
   civilization,
   onPrevMonth,
   onClearFilters,
 }: {
   data: LedgerJournal;
+  /** 选中的月份,与桌面筛选行里那枚同一个值。 */
+  month: string;
   /** 所筛的文明,没筛就是所在殿的:埃及两柱读作羽侧 / 心侧(用户 2026-11-08)。 */
   civilization?: string;
   onPrevMonth: () => void;
   onClearFilters?: () => void;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   return (
     <div className="flex flex-col gap-3">
+      {/* 手机上月份在筛选抽屉里,页面自己要说这是哪个月的账;桌面的月份就在筛选行。 */}
+      <h2 data-testid="ledger-month" className="min-[769px]:hidden font-title text-lg text-[oklch(var(--color-ink))]">
+        {formatMonth(month, locale)}
+      </h2>
       <FourPillars data={data} civilization={civilization} />
       <p className={MONO_LABEL} data-testid="ledger-formula">
         {t("ledger.journal.formula", { souls: String(data.soul_count), records: String(data.record_count) })}

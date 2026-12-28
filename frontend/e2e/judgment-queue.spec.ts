@@ -69,8 +69,8 @@ test.describe("Claim queue and evidence admission", () => {
     const toggle = page.getByRole("checkbox", { name: "采信「救溺 · 胥江」" });
     await expect(toggle).toBeVisible();
 
-    await page.getByLabel("备注", { exact: true }).fill("功过相抵 ");
-    await page.getByLabel("备注", { exact: true }).press("Space");
+    await page.getByLabel("判词", { exact: true }).fill("功过相抵 ");
+    await page.getByLabel("判词", { exact: true }).press("Space");
     await expect(page.getByRole("dialog")).toHaveCount(0);
 
     await toggle.focus();

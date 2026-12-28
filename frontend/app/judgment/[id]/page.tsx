@@ -33,6 +33,7 @@ import {
   useDraftAutosave,
 } from "@/src/components/judgment/JudgmentDraftAutosave";
 import { PageShell } from "@/src/components/ui/PageShell";
+import { BackLink } from "@/src/components/ui/BackLink";
 import { PrintFrame } from "@/src/components/print/PrintFrame";
 import { PageSpinner } from "@/src/components/ui/Spinner";
 import { EmptyState } from "@/src/components/ui/EmptyState";
@@ -655,12 +656,7 @@ export default function JudgmentDetailPage({ params }: PageProps) {
 
   /* A known route, so a link and not a router.back() button — the source queue when the link said so. */
   const backLink = (
-    <Link
-      href={back}
-      className="text-xs text-[oklch(var(--color-ink-muted))] hover:text-[oklch(var(--color-ink))] transition-colors"
-    >
-      {t("judgment.detail.back_to_list")}
-    </Link>
+    <BackLink href={back}>{t("judgment.detail.back_to_list")}</BackLink>
   );
 
   // 身份带:题「审判台」(v3 `pageTitle`;面包屑末段是「详情」)。右栏是案号(v3 `identity-case`),

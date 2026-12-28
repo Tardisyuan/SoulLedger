@@ -1,9 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { PageShell } from "@/src/components/ui/PageShell";
+import { BackLink } from "@/src/components/ui/BackLink";
 import { sectionMark } from "@/src/lib/sectionMark";
 import stats from "@/src/config/landing-stats.json";
 
@@ -192,7 +192,7 @@ export default function AboutSystemPage() {
       title={t("about.system_title")}
       subtitle={t("about.system_intro")}
       variant="prose"
-      backLink={<Link href="/about" className="underline underline-offset-2">← {t("about.title")}</Link>}
+      backLink={<BackLink href="/about">{t("about.title")}</BackLink>}
     >
       <Block id="measured" stem="甲" title={t("about.system_measured")} source={t("about.system_measured_source")}>
         <Measured />

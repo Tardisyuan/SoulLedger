@@ -1,7 +1,6 @@
 "use client";
 
 import { useParams } from "next/navigation";
-import Link from "next/link";
 import { useState } from "react";
 import { PAGE_SIZE } from "@soulledger/core/api";
 import { useProfile, usePosts } from "@soulledger/core/hooks/useSocial";
@@ -10,6 +9,7 @@ import { PostCard } from "@/src/components/social/PostCard";
 import { Pagination } from "@/src/components/ui/Pagination";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { PageShell } from "@/src/components/ui/PageShell";
+import { BackLink } from "@/src/components/ui/BackLink";
 import { EmptyState } from "@/src/components/ui/EmptyState";
 import { QueryError } from "@/src/components/ui/PageError";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -86,12 +86,7 @@ export default function UserProfilePage() {
       variant="page"
       title={t("social.profile")}
       backLink={
-        <Link
-          href="/social"
-          className="text-sm text-[oklch(var(--color-accent-ink))] hover:underline"
-        >
-          ← {t("social.back")}
-        </Link>
+        <BackLink href="/social">{t("social.back")}</BackLink>
       }
       pagination={pagination}
     >
