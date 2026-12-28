@@ -647,6 +647,7 @@
 }
 .zbHead {
   position: relative;
+  isolation: isolate;
   overflow: hidden;
   padding: 20px 28px 16px;
   border-top: var(--topline, 2px) solid oklch(var(--color-metal));
@@ -660,6 +661,7 @@
   position: absolute;
   right: 24px;
   top: -8px;
+  z-index: -1; /* 垫在页头的字与按钮底下(.zbHead 自成一层) */
   opacity: 0.07;
   pointer-events: none;
   user-select: none;
@@ -695,6 +697,19 @@
   margin: 0;
   font-weight: 600;
 }
+/* 大数字与它的说明同一条基线;说明放不下时整段换行。 */
+.colHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+  margin: 0;
+}
+.colMonth {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
 .colBig {
   font-family: var(--font-title);
   font-size: var(--juan-title-size);
@@ -710,6 +725,8 @@
 }
 /* 进度条画成 Meter(globals.css `.meter`,墨 70% 在 --line2 上;第四十七批 3):这里只给高度。 */
 .bar {
+  flex: 1;
+  min-width: 48px;
   height: 3px;
 }
 .top {
@@ -719,6 +736,7 @@
 }
 .topRow {
   display: flex;
+  align-items: baseline;
   justify-content: space-between;
   gap: 8px;
   padding: 8px 0;
@@ -733,6 +751,15 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* 期限一格:字体、字号都一样,只有真的超期才变红(候审中的不计期限,不红)。 */
+.topDue {
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+  color: oklch(var(--color-ink-muted));
+}
+.topDue[data-overdue] {
+  color: oklch(var(--color-danger));
 }
 .cross {
   padding: 8px 28px 32px;

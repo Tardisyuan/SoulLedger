@@ -11,7 +11,7 @@ import { useI18n } from "@/src/contexts/I18nContext";
 import { useTenant } from "@/src/contexts/TenantContext";
 import { buttonVariants } from "@/src/components/ui/Button";
 import { Meter } from "@/src/components/ui/Meter";
-import { deadlineText, overviewParts, zongbuCivilizations } from "./deskRules";
+import { deadlineText, heldBeforeClaim, overviewParts, zongbuCivilizations } from "./deskRules";
 import { BrandMark } from "@/src/components/brand/BrandMark";
 import { DomainEnum } from "@/src/components/ui/DomainValue";
 import s from "./desk.module.css";
@@ -132,26 +132,25 @@ export function Zongbu() {
                 {t(`zongbu.civ.${short}`)}
               </h2>
               {c ? (
-                <>
-                  {c.total > 0 ? <p className={s.colBig}>{c.total}</p> : null}
-                  <p className={s.colLine}>
+                <p className={s.colHead}>
+                  {c.total > 0 ? <span className={s.colBig}>{c.total}</span> : null}
+                  <span className={s.colLine}>
                     {c.total > 0 ? t("zongbu.col.pending") : t("zongbu.col.none_pending")}
-                    {c.total > 0 ? (
-                      (c.overdue ?? 0) > 0 ? (
-                        <span className={s.neg}>{` · ${t("officer_app.desk.overview.overdue", { n: String(c.overdue) })}`}</span>
-                      ) : (
-                        ` · ${t("officer_app.desk.overview.no_overdue")}`
-                      )
+                    {(c.overdue ?? 0) > 0 ? (
+                      <>
+                        {" · "}
+                        <span className={s.neg}>{t("officer_app.desk.overview.overdue", { n: String(c.overdue) })}</span>
+                      </>
                     ) : null}
-                  </p>
-                </>
+                  </span>
+                </p>
               ) : (
                 <p className={s.colLine}>{counts[i].isError ? t("zongbu.col.failed") : t("common.loading")}</p>
               )}
               {month ? (
                 month.month_done_pct != null ? (
-                  <>
-                    <p className={s.colLine}>{t("overview.month_done_pct", { pct: String(month.month_done_pct) })}</p>
+                  <div className={s.colMonth}>
+                    <span className={s.colLine}>{t("overview.month_done_pct", { pct: String(month.month_done_pct) })}</span>
                     <Meter
                       className={s.bar}
                       ratio={month.month_done_pct / 100}
@@ -161,7 +160,7 @@ export function Zongbu() {
                       aria-valuemax={100}
                       aria-valuenow={month.month_done_pct}
                     />
-                  </>
+                  </div>
                 ) : (
                   <p className={s.colLine}>{t("zongbu.col.month_none")}</p>
                 )
@@ -172,7 +171,7 @@ export function Zongbu() {
                     <li key={r.id}>
                       <Link href={`/judgment/${r.id}`} className={s.topRow}>
                         <span className={s.topName}>{r.soul_name}</span>
-                        <span className={r.is_overdue ? s.neg : s.caseNo}>{deadlineText(t, r)}</span>
+                        <span className={s.topDue} data-overdue={r.is_overdue && !heldBeforeClaim(r) ? "" : undefined}>{deadlineText(t, r)}</span>
                       </Link>
                     </li>
                   ))}

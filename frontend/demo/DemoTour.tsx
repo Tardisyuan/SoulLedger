@@ -50,6 +50,7 @@ function save(state: State): void {
  */
 const STYLES = `.demo-tour-target{outline:2px solid oklch(var(--color-main));outline-offset:4px;box-shadow:0 0 0 8px color-mix(in srgb,oklch(var(--color-main)) 16%,transparent);scroll-margin-top:9.5rem}
 body:has([data-testid='demo-tour']:not([data-finished])) main{padding-bottom:max(45vh,22rem)}
+body:has([data-testid='demo-admin-hint']) main{padding-bottom:var(--demo-tour-h,9rem)}
 @keyframes demo-seal-out{to{opacity:0}}
 @keyframes demo-seal-in{from{opacity:0}}
 .demo-entrance{position:fixed;inset:0;z-index:9999;color:oklch(var(--color-ink))}
@@ -676,11 +677,9 @@ export default function DemoTour() {
   // dashboard it used to be, which the sidebar still opens.
   if (!card && username === DEMO_USERNAMES.admin && (pathname === "/desk/overview" || pathname === "/dashboard") && !state.closed) {
     card = (
-      <aside ref={panelRef} data-testid="demo-admin-hint" className={panel}>
-        <p className="m-0 text-sm text-[oklch(var(--color-ink))]">{t("demo.admin_hint")}</p>
-        <div className="mt-2 flex justify-end">
-          <Button type="button" variant="ghost" size="sm" onClick={() => update({ closed: true })}>{t("common.close")}</Button>
-        </div>
+      <aside ref={panelRef} data-testid="demo-admin-hint" className={`${panel} flex items-start gap-3`}>
+        <p className="m-0 min-w-0 flex-1 text-sm text-[oklch(var(--color-ink))]">{t("demo.admin_hint")}</p>
+        <Button type="button" variant="ghost" size="sm" className="shrink-0" onClick={() => update({ closed: true })}>{t("common.close")}</Button>
       </aside>
     );
   }
