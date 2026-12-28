@@ -68,7 +68,7 @@ test.describe("待发勾魂牒", () => {
     expect(api.countOf("POST", "/dispatch/capture-warrants/")).toBe(0);
     const drawer = page.getByRole("dialog");
     await expect(drawer).toContainText(`勾魂 · ${DUE[1].name}`);
-    await expect(drawer).toContainText(`阳寿已到 · ${DUE[1].fated_death_date}`);
+    await expect(drawer).toContainText(`阳寿已到 · ${listDate(DUE[1].fated_death_date)}`);
     await expect(drawer.getByLabel("鬼差")).toHaveValue("NIUTOU_MAMIAN");
     await expect(drawer.getByTestId("capture-escort-hint")).toHaveText("功多于过，建议黑白无常；过多于功，建议牛头马面。");
     await drawer.getByRole("button", { name: "发勾魂牒" }).click();
