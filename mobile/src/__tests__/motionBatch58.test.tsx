@@ -190,6 +190,22 @@ describe("M8: the run's end is not charged to the test that is slow", () => {
   });
 });
 
+describe("M8: the first run starts from the 0 it is already at", () => {
+  // The gate's settings.test failures of 2026-12-28 and 29: the reset re-rendered the view for nothing, and on a slow
+  // machine outside act(). Mutation: `if (left.current)` removed in Topline -> the first expectation goes red.
+  it("no reset on the first run; a second run goes back to 0", async () => {
+    reduce(false);
+    const reset = jest.spyOn(Animated.Value.prototype, "setValue");
+    renderSoul(<Topline />);
+    await act(async () => {});
+    act(() => runTopline());
+    expect(reset).not.toHaveBeenCalled();
+    act(() => runTopline());
+    expect(reset.mock.calls).toEqual([[0]]);
+    reset.mockRestore();
+  });
+});
+
 describe("M10: a busy button keeps its words and look; past 160 a line runs along its foot", () => {
   // Mutation: `useAfter(motion.busyDelay)` → `useAfter(0)` → the 'nothing at 100' assertion red; the Loader back in
   // the button → the 'no progressbar' assertion red.

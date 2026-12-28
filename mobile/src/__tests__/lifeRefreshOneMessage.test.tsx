@@ -28,7 +28,9 @@ beforeEach(async () => {
 });
 
 async function pull() {
-  await screen.findByTestId("profile-card");
+  // The page's own first answer, not just the profile's: a pull before it lands supersedes it, and then there is no
+  // earlier content for the stale line to speak of (2026-12-29, under load).
+  await screen.findByTestId("section-records-body");
   const page = screen.UNSAFE_getAllByType(Screen).find((s) => s.props.testID === "profile-card")!;
   await act(async () => void page.props.onRefresh());
   await act(async () => {});

@@ -16,7 +16,7 @@
  * each app hands `HeadMark` its own hall names.
  */
 import type { Locale } from "@soulledger/core/config/locale";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Animated, Text, View, useWindowDimensions, type LayoutChangeEvent } from "react-native";
 import Svg, { Circle, Defs, Ellipse, LinearGradient, Path, Stop, Text as SvgText } from "react-native-svg";
 
@@ -74,9 +74,13 @@ export function Topline() {
   const [ran, setRan] = useState(0);
   const running = runs > ran;
   const [x] = useState(() => new Animated.Value(0));
+  // Back to 0 only once a run has left it (as FadeModal's `shrink`): on the first run the reset pushes a render through
+  // the view for nothing, and on a slow machine that render landed outside a test's act() (2026-12-29).
+  const left = useRef(false);
   useEffect(() => {
     if (!runs) return;
-    x.setValue(0);
+    if (left.current) x.setValue(0);
+    left.current = true;
     const pass = reduced
       ? Animated.delay(motion.loadingLine)
       : Animated.timing(x, { toValue: 1, duration: motion.loadingLine, easing: EASE.standard, useNativeDriver: true });
