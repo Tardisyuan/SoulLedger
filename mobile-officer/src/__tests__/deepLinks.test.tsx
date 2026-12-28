@@ -4,6 +4,7 @@
  * way a tapped push does. A link only opens a page.
  */
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { Keyboard } from "react-native";
 
 import { officerLinks, parseOfficerLink } from "../links";
 import { Shell } from "../shell";
@@ -149,6 +150,23 @@ describe("landing in the shell", () => {
     await waitFor(() => expect(mockJudgmentGet).toHaveBeenCalledWith("j-1"));
     expect(mockSoulGet).not.toHaveBeenCalled();
     expect(mockItem).not.toHaveBeenCalled();
+  });
+
+  it("the keyboard never covers a detail: 查询's box takes no focus under a soul link, and one already up goes (iOS 2026-12-28)", async () => {
+    const dismiss = jest.spyOn(Keyboard, "dismiss").mockImplementation(() => {});
+    const box = () => screen.getByTestId("soul-search", { includeHiddenElements: true });
+    renderOfficer(<Shell />);
+    await screen.findByTestId("tab-bar");
+    await act(async () => officerLinks.push("soulledger-officer://soul/s-1"));
+    await waitFor(() => expect(box().props.autoFocus).toBe(false));
+    // On its own the page still opens ready to type, and a detail opened from there takes the keyboard down.
+    await act(async () => officerLinks.push("soulledger-officer://notices"));
+    await act(async () => officerLinks.push("soulledger-officer://search"));
+    await waitFor(() => expect(box().props.autoFocus).toBe(true));
+    dismiss.mockClear();
+    await act(async () => officerLinks.push("soulledger-officer://soul/s-1"));
+    expect(dismiss).toHaveBeenCalledTimes(1);
+    dismiss.mockRestore();
   });
 
   it("a soul link opens that soul's detail (D6)", async () => {

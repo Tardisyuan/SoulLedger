@@ -42,13 +42,16 @@ export function SearchTab({
   onOpenJudgment,
   initialQuery,
   onSearch,
+  focus = true,
 }: {
   onOpenSoul: (id: string) => void;
   onOpenJudgment?: (id: string) => void;
   initialQuery?: string;
   onSearch?: (query: string) => void;
+  /** False when a detail opens over this tab as it mounts (a link to a soul): the keyboard would cover the detail. */
+  focus?: boolean;
 }) {
-  return <SoulLookup onOpen={onOpenSoul} onOpenJudgment={onOpenJudgment} initialQuery={initialQuery} onSearch={onSearch} />;
+  return <SoulLookup onOpen={onOpenSoul} onOpenJudgment={onOpenJudgment} initialQuery={initialQuery} onSearch={onSearch} focus={focus} />;
 }
 
 /** How long the search waits after the last keystroke before it asks the server (as 加签's, sheets.tsx). */
@@ -85,11 +88,13 @@ function SoulLookup({
   onOpenJudgment,
   initialQuery = "",
   onSearch,
+  focus,
 }: {
   onOpen: (id: string) => void;
   onOpenJudgment?: (id: string) => void;
   initialQuery?: string;
   onSearch?: (query: string) => void;
+  focus: boolean;
 }) {
   const { t } = useI18n();
   const { state } = useSession();
@@ -164,7 +169,7 @@ function SoulLookup({
           placeholder={t("officer_app.search.placeholder")}
           value={text}
           onChangeText={change}
-          autoFocus
+          autoFocus={focus}
           returnKeyType="search"
           onSubmitEditing={search}
         />

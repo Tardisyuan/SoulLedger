@@ -136,10 +136,8 @@ export function ColdStartView({
       .catch(() => false)
       .then((reduced) => {
         if (!alive) return;
-        if (reduced || skip) {
-          void SplashScreen.hideAsync().catch(() => {});
-          setPhase("done");
-        } else {
+        if (reduced || skip) setPhase("done");
+        else {
           setTarget(land ?? null);
           setPhase("play");
         }
@@ -149,9 +147,14 @@ export function ColdStartView({
     };
   }, [phase, booting, skip, waited, land]);
 
-  // Done (here, or in a remount that finds it played): what waited on the cold start (afterColdStart) goes ahead.
+  // Done (here, or in a remount that finds it played): the native splash goes, whatever happened before, and what
+  // waited on the cold start (afterColdStart) goes ahead. `onLayout` below normally hid it already, but on iOS it does
+  // not always fire before this layer is gone, and the app then ran on under a splash nobody took down (iOS 27.3
+  // simulator, 2026-12-28).
   useEffect(() => {
-    if (phase === "done") coldStartOver();
+    if (phase !== "done") return;
+    void SplashScreen.hideAsync().catch(() => {});
+    coldStartOver();
   }, [phase]);
 
   // Frame 0 is the native splash: the ground, no mark yet.

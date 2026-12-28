@@ -67,6 +67,17 @@ describe("the cold start (补足 C18)", () => {
     expect(screen.queryByTestId("cold-start", H)).toBeNull();
   });
 
+  it("the native splash goes when the cold start is over even if its layer was never laid out (iOS 27.3, 2026-12-28)", async () => {
+    render(<ColdStart session={signedIn()} />);
+    await act(async () => {});
+    expect(screen.getByTestId("cold-start", H)).toBeTruthy();
+    act(() => jest.advanceTimersByTime(motion.coldStartDraw + motion.coldStartHold + motion.coldStart - 1));
+    expect(hide).not.toHaveBeenCalled();
+    act(() => jest.advanceTimersByTime(1));
+    expect(screen.queryByTestId("cold-start", H)).toBeNull();
+    expect(hide).toHaveBeenCalledTimes(1);
+  });
+
   it("the native splash goes at once — no fade of its own under the receding mark", () => {
     // Its default is a 400ms fade: under the lifting mark that read as two marks, offset.
     // Android reads only `duration`; iOS reads `fade`.

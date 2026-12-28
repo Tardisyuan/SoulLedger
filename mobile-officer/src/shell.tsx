@@ -12,7 +12,7 @@
  */
 import { useCallback, useEffect, useState } from "react";
 import { notificationsApi } from "@soulledger/core/api/notifications";
-import { BackHandler, StyleSheet, View } from "react-native";
+import { BackHandler, Keyboard, StyleSheet, View } from "react-native";
 
 import { AssistSheet, TabHead, useOfficerAssist } from "./assist";
 import { BioAsk } from "./bioLogin";
@@ -185,6 +185,12 @@ export function Shell({ onResetDone }: { onResetDone?: () => void } = {}) {
     return () => clearTimeout(id);
   }, [highlight]);
 
+  // A keyboard left up by the tab under a detail (查询's box) would cover the detail's lower half.
+  const covered = !!detail;
+  useEffect(() => {
+    if (covered) Keyboard.dismiss();
+  }, [covered]);
+
   if (state.status !== "signedIn") return null;
   const { user } = state;
   // The password must be changed first: nothing but that screen (and signing out) until it is.
@@ -297,6 +303,7 @@ export function Shell({ onResetDone }: { onResetDone?: () => void } = {}) {
           <SearchTab
             initialQuery={searchQuery}
             onSearch={setSearchQuery}
+            focus={!over}
             onOpenSoul={(id) => { setOrigin("search"); setDetail({ type: "soul", id }); }}
             onOpenJudgment={(id) => { setOrigin("search"); setDetail({ type: "judgment", id }); }}
           />
