@@ -167,12 +167,25 @@ export function matrixClient(creds: MatrixCredentials) {
         token,
         data: { msgtype: "m.text", body },
       }).then((r) => r.event_id),
-    /** Older history, newest first. `from` is a `prev_batch` / `end` token; omitted = from the live end. */
-    messages: (roomId: string, from: string | null, limit = 30) =>
-      call<{ chunk: MatrixEvent[]; end?: string }>("GET", `${base}/rooms/${room(roomId)}/messages`, {
-        token,
-        params: { dir: "b", limit, filter: JSON.stringify({ types: ["m.room.message"] }), ...(from ? { from } : {}) },
-      }),
+    /**
+     * Older history, newest first. `from` is a `prev_batch` / `end` token; omitted = from the live end.
+     * Synapse sends `end` with every page that has events, even the last one: only an empty page says the start was
+     * reached. So a page short of `limit` is followed until it fills or the start answers; a short page alone proves
+     * nothing, since the server also drops events the reader may not see.
+     */
+    messages: async (roomId: string, from: string | null, limit = 30) => {
+      const chunk: MatrixEvent[] = [];
+      let end = from ?? undefined;
+      do {
+        const page = await call<{ chunk: MatrixEvent[]; end?: string }>("GET", `${base}/rooms/${room(roomId)}/messages`, {
+          token,
+          params: { dir: "b", limit: limit - chunk.length, filter: JSON.stringify({ types: ["m.room.message"] }), ...(end ? { from: end } : {}) },
+        });
+        chunk.push(...page.chunk);
+        end = page.end === end ? undefined : page.end;
+      } while (end && chunk.length < limit);
+      return { chunk, end };
+    },
     readReceipt: (roomId: string, eventId: string) =>
       call<object>("POST", `${base}/rooms/${room(roomId)}/receipt/m.read/${encodeURIComponent(eventId)}`, {
         token,

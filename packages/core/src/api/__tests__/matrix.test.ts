@@ -213,6 +213,33 @@ describe("send", () => {
   });
 });
 
+describe("older history", () => {
+  const says = (n: number): MatrixEvent => ({ event_id: `$${n}`, type: "m.room.message", sender: ME, origin_server_ts: n, content: { msgtype: "m.text", body: String(n) } });
+  /** Synapse v1.161 (checked 2026-12-29): `end` comes with every page that has events; only the empty one has none. */
+  const pages = (byToken: Record<string, { chunk: MatrixEvent[]; end?: string }>) => {
+    const asked: unknown[] = [];
+    matrixHttp.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+      asked.push([config.params.from, config.params.limit]);
+      return { status: 200, data: byToken[config.params.from], headers: {}, config, statusText: "" } as AxiosResponse;
+    };
+    return asked;
+  };
+
+  it("a short page is followed to the empty one, so the start of a short thread is known at once", async () => {
+    const client = await signedIn();
+    const asked = pages({ p0: { chunk: [says(2), says(1)], end: "p1" }, p1: { chunk: [] } });
+    expect(await client.messages(ROOM, "p0")).toEqual({ chunk: [says(2), says(1)], end: undefined });
+    expect(asked).toEqual([["p0", 30], ["p1", 28]]);
+  });
+
+  it("a page the server thinned out is not the start; a full page asks for nothing more", async () => {
+    const client = await signedIn();
+    const asked = pages({ p0: { chunk: [says(3)], end: "p1" }, p1: { chunk: [says(2)], end: "p2" } });
+    expect(await client.messages(ROOM, "p0", 2)).toEqual({ chunk: [says(3), says(2)], end: "p2" });
+    expect(asked).toEqual([["p0", 2], ["p1", 1]]);
+  });
+});
+
 describe("timeline", () => {
   it("sync folds text messages in order, and our own echo carries its txn id", async () => {
     const client = await signedIn();
