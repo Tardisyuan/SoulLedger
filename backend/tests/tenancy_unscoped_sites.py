@@ -68,6 +68,7 @@ SITES = [
     ('apps/social/soul_circle.py', 'Soul._base_manager', 1, 'FILTERED', 'CONTEXT', "soul_ids_in (stage 5 prep M4): the souls whose current hall is the one given (the viewer's own)"),
     ('apps/social/soul_views.py', 'Soul._base_manager', 1, 'FILTERED', 'CONTEXT', "MeSocialSearchView (stage 5 prep M4): the soul with the searched code in the viewer's own hall"),
     ('apps/org/ownership.py', 'Organization.all_objects', 1, 'FILTERED', 'CONTEXT', "revives the hall's own deleted root: filtered by tenant and the root code"),
+    ('apps/authentication/officer_invite.py', 'User.all_objects', 2, 'GLOBAL', 'CONTROL', 'existence probe of a username, which is unique across the whole table, deleted accounts included; nothing is read back'),
     ('apps/authentication/views.py', 'User.all_objects', 1, 'GLOBAL', 'CONTROL', 'existence probe of a username, which is unique across the whole table; nothing is read back'),
     ('apps/authentication/views.py', 'Tenant.objects', 1, 'FANOUT', 'CONTROL', 'only a hall-less admin (is_hall_less_admin) names a hall by its globally unique code, then reaches_hall refuses another civilization\'s; a hall-bound ADMIN never reaches this lookup and invites into its own hall only (2026-10-29, 2026-11-15)'),
     ('apps/core/tenant.py', 'Soul._base_manager', 1, 'CROSS', 'FANOUT', "_residence_pairs_q (only while sharded): the souls of the caller's home hall(s) living away, (current hall, id) only, read on every leg -- the residence read without a join through the bare soul id"),

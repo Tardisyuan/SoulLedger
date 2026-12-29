@@ -290,7 +290,9 @@ describe("SoulDetailPage shows a residence", () => {
       });
       renderPage();
       const chip = await screen.findByTestId("soul-residing-read-only");
-      expect(chip).toHaveTextContent("EG_DUAT");
+      // The hall by its name; the code stays in the title only (2026-12-30).
+      expect(chip).toHaveTextContent("organization.civilizations.EGYPTIAN");
+      expect(chip).not.toHaveTextContent("EG_DUAT");
       expect(screen.queryByTestId("soul-residing")).toBeNull();
       expect(screen.queryByRole("button", { name: "souls.detail.edit" })).toBeNull();
       expect(screen.queryByText("souls.detail.actions")).toBeNull();

@@ -138,7 +138,7 @@ describe("provision and reset", () => {
     const dialog = await screen.findByRole("dialog");
     fireEvent.change(within(dialog).getByLabelText(tZh("soul_accounts.account.contact_email")), { target: { value: "nope" } });
     fireEvent.click(within(dialog).getByRole("button", { name: tZh("soul_accounts.account.actions.provision") }));
-    expect(await within(dialog).findByText("请输入合法的邮件地址。")).toBeInTheDocument();
+    expect(await within(dialog).findByText(tZh("officerInvite.error.email_invalid"))).toBeInTheDocument();
     expect(soulAccountsApi.provision).toHaveBeenCalledWith("s1", { contact_email: "nope" });
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     expect(mockShowToast).not.toHaveBeenCalled();

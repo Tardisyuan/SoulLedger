@@ -39,6 +39,7 @@ from django.db.models import Q
 from django.utils import timezone
 from rest_framework.utils.encoders import JSONEncoder
 
+from apps.social.soul_circle import visible_comment_count
 from apps.soul_accounts.models import EXPORT_IN_PROGRESS, DataExportStatus, SoulAccount, SoulDataExport
 from apps.soul_accounts.services import SoulAccountError, audit
 
@@ -215,7 +216,6 @@ def _extension(media):
 
 def _circle(account):
     from apps.social.models import Comment, Post
-    from apps.social.soul_circle import visible_comment_count
 
     posts = list(Post.objects.filter(author=account.user).annotate(shown_comments=visible_comment_count())
                  .order_by("create_time").prefetch_related("media"))
