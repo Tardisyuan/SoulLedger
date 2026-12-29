@@ -257,8 +257,10 @@ test.describe("Critical path: cross-civilization dispatch approval", () => {
     // ── Detail ──
     await expect(page).toHaveURL(`/dispatch/${PROPOSED_DISPATCH.id}`);
     await expect(page.locator("h1")).toHaveText("调度详情");
-    await expect(page.getByText(PROPOSED_DISPATCH.source_tenant_code)).toBeVisible();
-    await expect(page.getByText(PROPOSED_DISPATCH.target_tenant_code)).toBeVisible();
+    // The halls by name; their codes are not on the page (2026-12-30).
+    await expect(page.locator("dd").filter({ hasText: new RegExp(`^${zh("organization.civilizations.CHINESE")}$`) })).toBeVisible();
+    await expect(page.locator("dd").filter({ hasText: new RegExp(`^${zh("organization.civilizations.EGYPTIAN")}$`) })).toBeVisible();
+    await expect(page.getByText(PROPOSED_DISPATCH.source_tenant_code)).toHaveCount(0);
     // Detail goes through `DispatchRecordSerializer`, which does send these --
     // so these two assertions were always right, and they are why the fixture
     // is split rather than trimmed.
