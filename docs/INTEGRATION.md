@@ -74,6 +74,7 @@
 | `KEY_SOURCE_NOT_ALLOWED` | 403 | `X-Source-System` 不在这个 Key 可声明的来源里(列表为空时只认 `system_type`) |
 | `INVALID_SOURCE_SYSTEM` | 400 | `X-Source-System` 格式不对(1–50 个 A–Z、0–9、_,字母开头),或是保留的 `TUDI` |
 | `BATCH_TOO_LARGE` | 400 | 批量超过 50 条 |
+| `invalid_batch` | 400 | `registrations` 不是列表 |
 | `SOUL_NOT_FOUND` | 400 / 批量项 | 按 `soul_lookup` 找不到灵魂 |
 | `SOUL_NOT_ALIVE` | 400 / 批量项 | 灵魂已不是「在世」(已登记过死亡等) |
 | `INVALID_TRANSITION` | 400 / 批量项 | 状态机拒绝这次转换 |

@@ -77,6 +77,7 @@ describe("处置页按服务端分三段", () => {
       results: [
         row({ id: "p", is_executed: false, executed_at: null, verdict: "FAILED" }),
         row({ id: "q", is_executed: false, executed_at: null, verdict: null }),
+        row({ id: "forever", is_executed: false, executed_at: null, verdict: "FAILED", is_eternal: true, sentence_years: null, term_end: null }),
       ],
     },
     executing: {
@@ -123,6 +124,15 @@ describe("处置页按服务端分三段", () => {
     );
     // 没有一次不带 section 的查询:分段不在前端做。
     expect(calls.every((p) => typeof p.section === "string")).toBe(true);
+  });
+
+  it("永恒的处置同样能执行:没有这个按钮,灵魂永远停在「已处置」(走查 2026-12-30)", async () => {
+    renderPage();
+    const line = (await screen.findByText("Soul forever")).closest<HTMLElement>('[data-testid="disposition-pending-row"]')!;
+    expect(within(line).getByText("disposition.term_eternal")).toBeInTheDocument();
+    fireEvent.click(within(line).getByRole("button", { name: "disposition.execute" }));
+    fireEvent.click(await screen.findByRole("button", { name: "disposition.confirm_execute" }));
+    await waitFor(() => expect(dispositionApi.execute).toHaveBeenCalledWith("forever"));
   });
 
   it("段标的数是服务端的 count,不是本页行数", async () => {

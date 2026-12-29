@@ -2,6 +2,8 @@
 Tests for Death Sync API.
 """
 
+import hashlib
+
 import pytest
 from django.contrib.auth import get_user_model
 from rest_framework import status
@@ -345,6 +347,11 @@ class TestExternalApiKeyPermissions:
             {"name": "New Key", "system_type": "HOSPITAL"}, format="json",
         )
         assert resp.status_code == status.HTTP_201_CREATED
+        # Walk 2026-12-30: the plaintext never reached this response, so no key made on the page could be used.
+        raw = resp.json()["_raw_key"]
+        made = ExternalApiKey.objects.get(pk=resp.json()["id"])
+        assert hashlib.sha256(raw.encode()).hexdigest() == made.key_hash
+        assert "_raw_key" not in self.admin_client.get(f"/api/v1/death-sync/api-keys/{made.pk}/").json()
         assert ExternalApiKey.objects.filter(name="New Key", tenant=self.tenant).exists()
 
     def test_a_hall_less_admin_is_asked_for_a_hall_not_a_500(self):

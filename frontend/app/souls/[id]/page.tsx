@@ -198,7 +198,7 @@ export default function SoulDetailPage() {
   // 无 judgment.read 的人不发这个请求(只会拿到 403);身份带的案号一栏同样显示「—」。
   const canReadJudgments = hasPermission("judgment.read");
   const judgmentsQuery = useJudgments({ soul: id }, { enabled: canReadJudgments });
-  const dispositionsQuery = useDispositions({ soul: id });
+  const dispositionsQuery = useDispositions({ soul: id }, hasPermission("disposition.read"));
   // 存的是整页响应(带 count)。judgment/[id] 页用同一把键,在自己那边 `select` 出数组(2026-10-30 起共用)。
   const reincarnationsQuery = useQuery({
     queryKey: soulKeys.reincarnationTimeline(id),

@@ -6460,6 +6460,7 @@ paths:
           multipart/form-data:
             schema:
               $ref: '#/components/schemas/DispatchReject'
+        required: true
       security:
       - jwtAuth: []
       responses:
@@ -29296,12 +29297,13 @@ components:
       - target_tenant_code
     DispatchReject:
       type: object
-      description: Serializer for rejecting a dispatch.
+      description: 驳回移交。理由必填:发起殿只凭它知道为什么(走查 2026-12-30)。
       properties:
         reason:
           type: string
-          default: ''
           maxLength: 1000
+      required:
+      - reason
     DispatchReturn:
       type: object
       description: 手动结束暂居。理由必填:这是一次越过「处置执行完毕」的决定,审计里要说得清为什么。

@@ -34,13 +34,14 @@ export function useUnarchiveDisposition() {
  * response's `section_counts` are the totals of all three under the same
  * filters, so a section tab can show its real count while another is open.
  */
-export function useDispositions(params?: DispositionListParams) {
+export function useDispositions(params?: DispositionListParams, enabled = true) {
   return useQuery({
     queryKey: dispositionKeys.list(params),
     queryFn: async () => {
       const res = await dispositionApi.list(params);
       return res.data;
     },
+    enabled,
     staleTime: 30_000,
   });
 }

@@ -162,8 +162,9 @@ class ExternalApiKeyViewSet(AuditUserViewSetMixin, viewsets.ModelViewSet):
             key_prefix=key_prefix,
             tenant=self.request.tenant,
         )
-        # Return raw key in response (only time it's shown)
-        serializer.validated_data['_raw_key'] = raw_key
+        # The only time it is shown. On the instance: that is what the 201 serializes (on `validated_data` it never
+        # reached the response, and the dialog that says "copy it now" was empty — walk 2026-12-30).
+        serializer.instance._raw_key = raw_key
 
 
 class DeathRegistrationViewSet(
@@ -241,7 +242,7 @@ class DeathRegistrationViewSet(
         if data.get("batch") and "registrations" in data:
             registrations = data["registrations"]
             if not isinstance(registrations, list):
-                return problem(status.HTTP_400_BAD_REQUEST, "INVALID_BATCH", "registrations must be a list")
+                return problem(status.HTTP_400_BAD_REQUEST, "invalid_batch", "registrations must be a list")
             if len(registrations) > 50:
                 return problem(status.HTTP_400_BAD_REQUEST, "BATCH_TOO_LARGE", "Batch size limit is 50")
             results = DeathSyncService.process_batch(

@@ -142,7 +142,7 @@ export function TudiRegisterDeathDialog({ soul, tudi, onClose }: Props) {
             required
             value={tudiId}
             onChange={(e) => setTudiId(e.target.value)}
-            options={[{ value: "", label: t("common.value.unrecorded") }, ...registrable.map((g) => ({ value: g.id, label: g.name }))]}
+            options={[{ value: "", label: t("dispatch.flow.target_unchosen") }, ...registrable.map((g) => ({ value: g.id, label: g.name }))]}
           />
         )}
         {soul ? (

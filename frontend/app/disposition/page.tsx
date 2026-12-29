@@ -282,9 +282,9 @@ function DispositionPageContent() {
             <span className="font-mono text-xs tabular-nums text-[oklch(var(--color-ink-subtle))]">{formatListDate(d.created_at, locale, { time: false })}</span>
             <span className="flex items-center justify-end gap-2">
               {archivedMark(d)}
-              {d.is_archived ? null : d.is_eternal ? (
-                <span className="text-xs text-[oklch(var(--color-ink-muted))]">{t("disposition.eternal")}</span>
-              ) : (
+              {/* 永恒的也要执行:灵魂执行后才到终局(天国、芦苇原、湮灭……);「永恒」写在刑期一列。此前这里没有按钮,
+                  这些灵魂永远停在「已处置」(走查 2026-12-30)。 */}
+              {d.is_archived ? null : (
                 <RequirePermission permissions="disposition.execute">
                   {/* 原审的审批流程没走完(或被驳回)不能执行:置灰,原因写在旁边(用户 2026-10-29)。 */}
                   {d.flow_waiting ? (

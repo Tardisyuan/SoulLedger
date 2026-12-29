@@ -138,7 +138,7 @@ def test_a_batch_that_is_not_a_list_is_refused_and_a_bad_item_reads_as_text(tena
     client = APIClient()
     res = client.post("/api/v1/death-sync/register/", {"batch": True, "registrations": "abc"}, format="json",
                       HTTP_AUTHORIZATION=f"ApiKey {raw}")
-    assert res.status_code == 400 and res.json()["code"] == "INVALID_BATCH", res.content
+    assert res.status_code == 400 and res.json()["code"] == "invalid_batch", res.content
     assert not DeathRegistrationRequest.objects.exists()
     [row] = DeathSyncService.process_batch(tenant=tenant, api_key=key, registrations=[{"death_date": "soon"}])
     assert "ErrorDetail" not in row.error_message and "death_date: " in row.error_message

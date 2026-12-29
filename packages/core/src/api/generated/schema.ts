@@ -13081,9 +13081,8 @@ export interface components {
             /** Format: date-time */
             returned_at?: string | null;
         };
-        /** @description Serializer for rejecting a dispatch. */
+        /** @description 驳回移交。理由必填:发起殿只凭它知道为什么(走查 2026-12-30)。 */
         DispatchReject: {
-            /** @default  */
             reason: string;
         };
         /** @description 手动结束暂居。理由必填:这是一次越过「处置执行完毕」的决定,审计里要说得清为什么。 */
@@ -29649,7 +29648,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": components["schemas"]["DispatchReject"];
                 "application/x-www-form-urlencoded": components["schemas"]["DispatchReject"];
