@@ -21,6 +21,7 @@ import { SealGlyphsDialog } from "@/src/components/tenants/SealGlyphsDialog";
 import { TenantSettingsDialog } from "@/src/components/tenants/TenantSettingsDialog";
 import { DEFAULT_SEAL_GLYPHS, type SealCiv } from "@/src/components/plaque/Seal";
 import { civSkinOf } from "@/src/lib/civSkin";
+import { OfficerInviteDialog } from "@/src/components/users/OfficerInviteDialog";
 import { CreateHallDialog, DeactivateHallDialog, useHallActiveMutation } from "@/src/components/tenants/HallLifecycleDialogs";
 
 function TenantsPageContent() {
@@ -32,6 +33,7 @@ function TenantsPageContent() {
   const [editingSettings, setEditingSettings] = useState<Tenant | null>(null);
   // 第五十四批 K-1~K-3:新建殿、停用(确认)、重新启用(行尾直接给,可逆,不确认)。列表上没有删除。
   const [creating, setCreating] = useState(false);
+  const [invitingTo, setInvitingTo] = useState<string | null>(null);
   const [deactivating, setDeactivating] = useState<Tenant | null>(null);
   const activate = useHallActiveMutation();
   // 建殿是 `IsGlobalAdminPermission`(tenants/views.py):只有 SYSTEM_ADMIN。停用 / 启用是 `IsHallLessAdminPermission`,
@@ -148,7 +150,9 @@ function TenantsPageContent() {
       {editingSettings ? (
         <TenantSettingsDialog key={editingSettings.code} tenant={editingSettings} onClose={() => setEditingSettings(null)} />
       ) : null}
-      {creating ? <CreateHallDialog onClose={() => setCreating(false)} /> : null}
+      {creating ? <CreateHallDialog onClose={() => setCreating(false)} onCreated={(hall) => setInvitingTo(hall.code)} /> : null}
+      {/* 新殿的界域、神祇、条文建殿时已备好,只差官员:接着打开邀请,殿已选好;取消就是以后再说。 */}
+      {invitingTo ? <OfficerInviteDialog isOpen hall={invitingTo} onClose={() => setInvitingTo(null)} /> : null}
       {deactivating ? (
         <DeactivateHallDialog key={deactivating.code} tenant={deactivating} onClose={() => setDeactivating(null)} />
       ) : null}

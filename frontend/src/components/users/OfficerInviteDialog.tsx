@@ -27,14 +27,14 @@ const FIELD_OF: Record<string, "email" | "role" | "username"> = {
   username_taken: "username",
 };
 
-export function OfficerInviteDialog({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
+export function OfficerInviteDialog({ isOpen, onClose, hall = "" }: { isOpen: boolean; onClose: () => void; /** 先选好的殿(代号):刚建好的那一座。 */ hall?: string }) {
   const { t, locale } = useI18n();
   const queryClient = useQueryClient();
   const [email, setEmail] = useState("");
   const [role, setRole] = useState("");
   const [username, setUsername] = useState("");
   const [displayName, setDisplayName] = useState("");
-  const [tenant, setTenant] = useState("");
+  const [tenant, setTenant] = useState(hall);
   const [errors, setErrors] = useState<Partial<Record<"email" | "role" | "username" | "tenant", string>>>({});
 
   const rolesQuery = useRoles({ enabled: isOpen });

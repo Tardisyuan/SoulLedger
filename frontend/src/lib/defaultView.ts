@@ -12,6 +12,7 @@
  * Nothing writes the key any more.
  */
 import { authApi, type DefaultView } from "@soulledger/core/api";
+import { loadOnboarded } from "@/src/lib/onboarded";
 import { landingFor } from "@/src/lib/doors";
 import { isAdminRole } from "@soulledger/core/api/perm";
 
@@ -50,8 +51,8 @@ function clearLegacy(): void {
  * this browser by the localStorage era the first time there is one to migrate.
  * Rejects if the server cannot be asked; callers decide what that means.
  */
-export async function loadDefaultView(): Promise<DefaultView | null> {
-  const { data } = await authApi.preferences();
+export async function loadDefaultView(asked = authApi.preferences()): Promise<DefaultView | null> {
+  const { data } = await asked;
   if (data.default_view) {
     // The server already has an answer; a stale local copy must not ever win.
     clearLegacy();
@@ -72,7 +73,7 @@ export async function saveDefaultView(view: DefaultView): Promise<DefaultView | 
 }
 
 /** Who is signing in, as far as choosing a landing page needs to know. */
-export type ViewUser = { role?: string; permissions?: string[] } | null | undefined;
+export type ViewUser = { id?: number; role?: string; permissions?: string[] } | null | undefined;
 
 /**
  * The view for someone who never chose one (review-2026-11-01 Web 1): an
@@ -99,11 +100,15 @@ export function routeForView(view: DefaultView | null, user?: ViewUser): string 
 /**
  * Where login lands: the server's value. If the server cannot be asked, the
  * operator still gets in — to the local value if one is left, else the role's
- * view. `user` is the one the login response just returned.
+ * view. `user` is the one the login response just returned. Someone who has not done the first-time setup
+ * goes to it first (2026-12-30): until then nothing led there, and the help said it comes first.
  */
 export async function defaultViewRoute(user?: ViewUser): Promise<string> {
   try {
-    return routeForView(await loadDefaultView(), user);
+    const asked = authApi.preferences();
+    const view = await loadDefaultView(asked);
+    if (user?.id != null && !(await loadOnboarded(user.id, asked))) return "/welcome";
+    return routeForView(view, user);
   } catch {
     return routeForView(readLegacy(), user);
   }

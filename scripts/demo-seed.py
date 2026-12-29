@@ -1123,6 +1123,10 @@ def main():
             officer("demo_judge_eu", "Christ", "JUDGE", tenants["EU_HEAVEN_HELL"]),
             officer("demo_judge_eg", "Thoth", "JUDGE", tenants["EG_DUAT"]),
             officer("demo_judge_gr", "Minos", "JUDGE", tenants["GR_HADES"])]
+    # A visitor signs in as an officer who is already at work: no first-time setup in front of the page.
+    for u in demo:
+        u.preferences = {**u.preferences, "onboarded": True}
+        u.save(update_fields=["preferences"])
     judges.update(CN_DIYU=demo[1], EU_HEAVEN_HELL=demo[3], EG_DUAT=demo[4], GR_HADES=demo[5])
     seed_souls(tenants, judges)
     seed_queue_variety(tenants)

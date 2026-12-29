@@ -31,6 +31,7 @@ jest.mock("@/src/contexts/TenantContext", () => require("./support/mocks").tenan
 
 let mockMenus: SidebarMenu[] = [];
 jest.mock("@/src/hooks/useSidebarMenus", () => ({
+  ...jest.requireActual("@/src/hooks/useSidebarMenus"),
   useSidebarMenus: () => ({ data: mockMenus }),
 }));
 
@@ -232,6 +233,23 @@ describe("接着做: one primary button, entries from the user's own menus", () 
     expect(within(nextPanel()).queryByText("ledger.title")).toBeNull();
   });
 
+  it.each([
+    ["GUARDIAN", "/judgment/capture-due", "captureDue.title"],
+    ["VIEWER", "/souls", "breadcrumb.menu.souls"],
+    ["MODERATOR", "/moderation", "breadcrumb.menu.moderation"],
+  ])("a %s has no 审 door: the primary button is the page they land on, once", async (role, href, label) => {
+    signedInJudge({ role });
+    mockMenus = [menu(1, "/souls"), menu(2, "/workflow")];
+    renderPage();
+    await settled();
+    const primary = await within(nextPanel()).findByTestId("welcome-primary");
+    expect(primary).toHaveAttribute("href", href);
+    expect(primary).toHaveTextContent(label);
+    const hrefs = within(nextPanel()).getAllByRole("link").map((a) => a.getAttribute("href"));
+    expect(hrefs).not.toContain("/desk");
+    expect(hrefs.filter((h) => h === href)).toHaveLength(1);
+  });
+
   it("the queue is clear: 进入审判台 · 队列已清空", async () => {
     signedInJudge();
     mockedStats.mockResolvedValue({ data: { total_souls: 3, state_distribution: [{ state: "ALIVE", count: 3 }] } });
@@ -397,6 +415,16 @@ describe("first-time setup: its own screen until `onboarded`", () => {
     // 文明 is the language pack's name, not the tenant's stored (English) display name.
     expect(setup()).toHaveTextContent("tenant.civilizations.CHINESE");
     expect(setup()).not.toHaveTextContent("Chinese Afterlife");
+  });
+
+  it("a guardian always lands on their own door: no default-view step, and 全部快捷键 still opens the last one", async () => {
+    signedInJudge({ role: "GUARDIAN" });
+    renderPage();
+    await settled();
+    fireEvent.click(within(nextPanel()).getByRole("button", { name: /welcome\.next_all_shortcuts/ }));
+    expect(setup()).toHaveTextContent("welcome.first_run(3,3)");
+    expect(setup()).toHaveTextContent("welcome.keys_desc");
+    expect(setup()).not.toHaveTextContent("welcome.default_view");
   });
 
   it("until the server answers, neither screen — only the loading state", async () => {

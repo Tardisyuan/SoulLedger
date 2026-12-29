@@ -468,6 +468,19 @@ describe("defaultViewRoute", () => {
     expect(await defaultViewRoute(judge)).toBe("/desk");
   });
 
+  it("someone who has not done the first-time setup goes to it first — asked in the one request", async () => {
+    const judge = { id: 7, role: "JUDGE", permissions: ["judgment.read"] };
+    mockedPrefs.mockClear();
+    mockedPrefs.mockResolvedValue({ data: { default_view: "operator", onboarded: false } });
+    expect(await defaultViewRoute(judge)).toBe("/welcome");
+    expect(mockedPrefs).toHaveBeenCalledTimes(1);
+    mockedPrefs.mockResolvedValue({ data: { default_view: "operator", onboarded: true } });
+    expect(await defaultViewRoute(judge)).toBe("/desk");
+    // Server unreadable: in to work, not held at the setup.
+    mockedPrefs.mockRejectedValue(new Error("offline"));
+    expect(await defaultViewRoute(judge)).toBe("/desk");
+  });
+
   it("still lets the operator in when the server cannot be asked", async () => {
     mockedPrefs.mockRejectedValue(new Error("offline"));
     expect(await defaultViewRoute()).toBe("/dashboard");

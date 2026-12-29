@@ -95,6 +95,23 @@ test.describe("Critical path: login and create a soul", () => {
     await expect.poll(() => api.countOf("GET", "/souls/")).toBeGreaterThan(1);
   });
 
+  test("a first sign-in opens the first-time setup, and skipping it gives the welcome page", async ({ page }) => {
+    const api = await mockApi(page);
+    api.on("GET", "/auth/profile/preferences/", { default_view: null, onboarded: false });
+    await page.goto("/login");
+    await page.getByLabel(zh("auth.account_or_email")).fill("admin");
+    await page.getByLabel(zh("auth.password"), { exact: true }).fill("admin123");
+    await page.getByRole("button", { name: zh("auth.login") }).click();
+
+    await expect(page).toHaveURL(/\/welcome$/);
+    const setup = page.getByTestId("welcome-setup");
+    await expect(setup).toBeVisible();
+    await setup.getByRole("button", { name: /跳过/ }).filter({ visible: true }).click();
+    await expect(setup).toHaveCount(0);
+    await expect(page.getByTestId("welcome-primary")).toBeVisible();
+    expect(api.lastCall("PATCH", "/auth/profile/preferences/")?.body).toEqual({ onboarded: true });
+  });
+
   test("opens a judgment for a soul that is already under judgment", async ({ page }) => {
     const api = await setupAuthenticatedPage(page);
 

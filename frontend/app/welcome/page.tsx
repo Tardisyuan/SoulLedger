@@ -18,7 +18,10 @@ import { EmptyState } from "@/src/components/ui/EmptyState";
 import { ContentLoading } from "@/src/components/ui/Spinner";
 import { Button, buttonVariants } from "@/src/components/ui/Button";
 import { PageHead } from "@/src/components/ui/PageShell";
-import { WelcomeSetup, loadOnboarded } from "@/src/components/welcome/WelcomeSetup";
+import { WelcomeSetup } from "@/src/components/welcome/WelcomeSetup";
+import { loadOnboarded } from "@/src/lib/onboarded";
+import { landingFor } from "@/src/lib/doors";
+import { menuTranslationKey } from "@/src/lib/menuI18n";
 import { useSidebarMenus, type SidebarMenu } from "@/src/hooks/useSidebarMenus";
 import { auditActionGlyph } from "@/src/lib/auditActionGlyph";
 import { APP_VERSION } from "@/src/lib/appVersion";
@@ -157,7 +160,11 @@ function NextPanel({
   const { data: menus = [] } = useSidebarMenus();
   const paths = useMemo(() => flattenPaths(menus), [menus]);
   const admin = isAdminRole(user?.role);
-  const primary = admin
+  // 守卫、观察员、版主没有「审」这一门:主按钮去他们登录后落的那一页,不是案卷台。
+  const own = landingFor(user?.role);
+  const primary = own
+    ? { href: own, label: t(menuTranslationKey({ name: "", path: own }) ?? "welcome.next_dashboard") }
+    : admin
     ? { href: "/dashboard", label: t("welcome.next_dashboard") }
     : {
         href: "/desk",
@@ -180,7 +187,7 @@ function NextPanel({
           { href: "/workflow", name: t("workflow.title"), hint: t("welcome.next_workflow_hint") },
           { href: "/ledger", name: t("ledger.title"), hint: t("welcome.next_merit_hint") },
         ]
-  ).filter((r) => paths.has(r.href));
+  ).filter((r) => paths.has(r.href) && r.href !== primary.href);
 
   // 「按『{role}』角色」:角色名走 RoleName(自定义角色读角色表),所以把它插进译文的占位处。
   const MARK = "\u0001";

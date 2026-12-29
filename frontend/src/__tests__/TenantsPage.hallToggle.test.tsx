@@ -3,7 +3,7 @@
  * SYSTEM_ADMIN 每一殿,文明 ADMIN 本文明各殿(别的文明 404),绑殿 ADMIN 403。按钮照这条规则画:
  * 有的地方要有,没有的地方要没有。新建的殿(不在四个种子殿里)按行上的 `civilization` 判。
  */
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { tenantsApi, type Tenant } from "@soulledger/core/api";
 import TenantsPage from "@/app/tenants/page";
 import { useTenant } from "@/src/contexts/TenantContext";
@@ -19,7 +19,8 @@ jest.mock("@/src/components/impersonation/useImpersonation", () => ({
 }));
 jest.mock("@soulledger/core/api", () => ({
   ...jest.requireActual("@soulledger/core/api"),
-  tenantsApi: { list: jest.fn() },
+  tenantsApi: { list: jest.fn(), create: jest.fn() },
+  permApi: { roles: { list: jest.fn(async () => ({ data: [] })) } },
 }));
 jest.mock("@/src/components/layout/MenuGloss", () => ({ MenuGloss: () => null }));
 jest.mock("@/src/components/plaque/Plaque", () => ({
@@ -74,5 +75,27 @@ describe("殿列表:停用 / 启用给谁画", () => {
   it("绑殿 ADMIN:连自己那一殿也没有(后端 403)", async () => {
     asUser("ADMIN", { code: "CN_DIYU" });
     expect(await togglesShown()).toEqual({ CN_DIYU: false, CN_NEW_2: false, EG_DUAT: false, ODD_HALL: false });
+  });
+});
+
+describe("建殿之后", () => {
+  it("接着打开「邀请官员」,新殿已选好", async () => {
+    asUser("SYSTEM_ADMIN", null);
+    const made = hall("GR_NEW", "GREEK", 9);
+    (tenantsApi.list as jest.Mock).mockResolvedValue({ data: { count: 5, results: [...HALLS, made] } });
+    (tenantsApi.create as jest.Mock).mockResolvedValue({ data: made });
+    renderWithProviders(<TenantsPage />);
+    fireEvent.click(await screen.findByTestId("hall-create-open"));
+    const form = document.getElementById("create-hall-form") as HTMLFormElement;
+    const [code, name] = Array.from(form.querySelectorAll("input"));
+    fireEvent.change(code, { target: { value: "GR_NEW" } });
+    fireEvent.change(name, { target: { value: "新殿" } });
+    fireEvent.change(form.querySelector("select") as HTMLSelectElement, { target: { value: "GREEK" } });
+    expect(document.getElementById("officer-invite-form")).toBeNull();
+    fireEvent.submit(form);
+    await waitFor(() => expect(document.getElementById("officer-invite-form")).not.toBeNull());
+    const invite = document.getElementById("officer-invite-form") as HTMLFormElement;
+    await waitFor(() => expect((invite.querySelector("select") as HTMLSelectElement).value).toBe("GR_NEW"));
+    expect(document.getElementById("create-hall-form")).toBeNull();
   });
 });

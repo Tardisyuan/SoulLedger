@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { TENANT_CODE_TO_CIVILIZATION } from "@soulledger/core/config/civilizations";
 import { authApi } from "@soulledger/core/api";
 import { loadDefaultView, saveDefaultView, type DefaultView } from "@/src/lib/defaultView";
+import { landingFor } from "@/src/lib/doors";
 import { QUEUE_SHORTCUTS } from "@/src/lib/queueShortcuts";
 import { APP_VERSION } from "@/src/lib/appVersion";
 
@@ -22,61 +23,13 @@ import { APP_VERSION } from "@/src/lib/appVersion";
  * 步骤栏,右边是当前这一步,底栏 80 放「跳过，直接进入」「上一步」「继续」。393 全屏、没有步骤栏:
  * 顶上是步数、「跳过」和一条 4 段进度条,底部「上一步」「继续」各 56。
  *
- * 四步沿用原清单(第三类 D 组 10b)的内容与交互:确认身份、默认视图(存在服务器上,
+ * 四步(守卫、观察员、版主三步,见下)沿用原清单(第三类 D 组 10b)的内容与交互:确认身份、默认视图(存在服务器上,
  * `/auth/profile/preferences/`)、语言与主题、快捷键(队列那张表,`src/lib/queueShortcuts.ts`)。
  *
  * 做完或跳过,写入 `onboarded` —— 存在服务器上(`/auth/profile/preferences/`),跟着账号走,
- * 换浏览器不再重做。「重看首次设置」只是再打开这一屏,不清这个标记。
+ * 换浏览器不再重做。没做过的人登录后先到这里(`defaultViewRoute`,2026-12-30)。守卫、观察员、版主固定进自己那一门
+ * (`landingFor`),默认视图对他们不起作用,所以没有那一步。「重看首次设置」只是再打开这一屏,不清这个标记。
  */
-export const TOTAL_STEPS = 4;
-
-/**
- * The localStorage era's per-user key. Read ONCE, as a migration: local says done and the
- * server says not → write true to the server, then remove the key. If that write fails the
- * key stays and the next visit tries again. Nothing writes the key any more.
- */
-const LEGACY_ONBOARDED_KEY = "soulledger_onboarded";
-const legacyKeyFor = (userId: number) => `${LEGACY_ONBOARDED_KEY}:${userId}`;
-
-function readLegacy(userId: number): boolean {
-  try {
-    return localStorage.getItem(legacyKeyFor(userId)) === "1";
-  } catch {
-    return false;
-  }
-}
-
-function clearLegacy(userId: number): void {
-  try {
-    localStorage.removeItem(legacyKeyFor(userId));
-  } catch {
-    // Storage disabled: there is nothing there to clear either.
-  }
-}
-
-/** Has this user done (or skipped) the setup? The server's answer, migrating a local one once. */
-export async function loadOnboarded(userId: number): Promise<boolean> {
-  let server: boolean;
-  try {
-    server = (await authApi.preferences()).data.onboarded === true;
-  } catch {
-    // Server unreadable: do not trap the operator in setup on every visit.
-    return true;
-  }
-  if (server) {
-    clearLegacy(userId);
-    return true;
-  }
-  if (!readLegacy(userId)) return false;
-  try {
-    await authApi.updatePreferences({ onboarded: true });
-    clearLegacy(userId);
-  } catch {
-    // Kept locally; the next visit migrates it instead.
-  }
-  return true;
-}
-
 type ThemeChoice = "system" | "light" | "dark";
 
 export function WelcomeSetup({
@@ -94,7 +47,7 @@ export function WelcomeSetup({
   const civ = user.tenant?.code ? TENANT_CODE_TO_CIVILIZATION[user.tenant.code] : undefined;
   const civName = civ ? t(`tenant.civilizations.${civ}`) : undefined;
   const { theme, setTheme, followsSystem, followSystem } = useTheme();
-  const [step, setStep] = useState(startAt);
+  const [at, setAt] = useState(startAt);
 
   // The server's value; loading it also migrates a choice this browser stored in
   // the localStorage era — see `src/lib/defaultView.ts`.
@@ -132,7 +85,7 @@ export function WelcomeSetup({
   const themeChoice: ThemeChoice = followsSystem ? "system" : theme;
   const pickTheme = (c: ThemeChoice) => (c === "system" ? followSystem() : setTheme(c));
 
-  const steps: { name: string; title: string; desc: string; body: React.ReactNode }[] = [
+  const allSteps: { name: string; title: string; desc: string; body: React.ReactNode }[] = [
     {
       name: t("welcome.identity"),
       title: t("welcome.identity"),
@@ -236,9 +189,11 @@ export function WelcomeSetup({
     },
   ];
 
+  const steps = landingFor(user.role) ? allSteps.filter((s) => s.name !== t("welcome.default_view")) : allSteps;
+  const step = Math.min(at, steps.length - 1);
   const current = steps[step];
-  const progress = t("welcome.first_run", { n: String(step + 1), total: String(TOTAL_STEPS) });
-  const last = step === TOTAL_STEPS - 1;
+  const progress = t("welcome.first_run", { n: String(step + 1), total: String(steps.length) });
+  const last = step === steps.length - 1;
 
   return (
     <section
@@ -288,7 +243,7 @@ export function WelcomeSetup({
       </aside>
 
       <div className="flex min-h-0 flex-col">
-        {/* 393:顶栏放标、步数和「跳过」,下面 4 段 2px 进度条。 */}
+        {/* 393:顶栏放标、步数和「跳过」,下面一步一段的 2px 进度条。 */}
         <div className="flex h-14 items-center justify-between gap-3 border-b border-[oklch(var(--color-line))] px-4 md:hidden">
           <span className="flex items-center gap-2">
             <BrandMark size={24} />
@@ -298,7 +253,7 @@ export function WelcomeSetup({
             {t("welcome.onboarding_skip")}
           </Button>
         </div>
-        <div aria-hidden="true" className="grid grid-cols-4 gap-1 px-4 pt-2 md:hidden">
+        <div aria-hidden="true" className="grid auto-cols-fr grid-flow-col gap-1 px-4 pt-2 md:hidden">
           {steps.map((s, i) => (
             <span key={s.name} className={cn("h-0.5", i <= step ? "bg-[oklch(var(--color-ink))]" : "bg-[oklch(var(--color-line))]")} />
           ))}
@@ -320,7 +275,7 @@ export function WelcomeSetup({
             <Button
               type="button"
               variant="secondary"
-              onClick={() => setStep((s) => s - 1)}
+              onClick={() => setAt(step - 1)}
               disabled={step === 0}
               className="flex-1 max-md:h-(--control-h-lg) md:flex-none"
             >
@@ -329,7 +284,7 @@ export function WelcomeSetup({
             <Button
               type="button"
               variant="primary"
-              onClick={() => (last ? finish() : setStep((s) => s + 1))}
+              onClick={() => (last ? finish() : setAt(step + 1))}
               className="flex-1 max-md:h-(--control-h-lg) md:flex-none"
             >
               {t("welcome.continue")}

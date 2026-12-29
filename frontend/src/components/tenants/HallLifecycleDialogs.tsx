@@ -41,8 +41,8 @@ export function hallCreateErrors(error: unknown, code: string, t: Translate): Fi
   return Object.keys(out).length ? out : null;
 }
 
-/** 新建殿(K-2):代号、文明(四选一,必填,没有默认值)、名称、三语叫法一行、说明。 */
-export function CreateHallDialog({ onClose }: { onClose: () => void }) {
+/** 新建殿(K-2):代号、文明(四选一,必填,没有默认值)、名称、三语叫法一行、说明。`onCreated`:新殿只差官员,页面接着打开邀请。 */
+export function CreateHallDialog({ onClose, onCreated }: { onClose: () => void; onCreated?: (hall: Tenant) => void }) {
   const { t } = useI18n();
   const { showToast } = useToast();
   const queryClient = useQueryClient();
@@ -59,6 +59,7 @@ export function CreateHallDialog({ onClose }: { onClose: () => void }) {
       void queryClient.invalidateQueries({ queryKey: tenantKeys.all });
       showToast(t("halls.created_toast", { name: hall.display_name }), "success");
       onClose();
+      onCreated?.(hall);
     },
     onError: (e) => {
       const fieldErrors = hallCreateErrors(e, form.code, t);
