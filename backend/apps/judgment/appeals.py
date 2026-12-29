@@ -50,6 +50,7 @@ def deadline(judgment):
     if not judgment.concluded_at:
         return None
     last = (JudgmentAppeal.all_objects.filter(judgment_id=judgment.pk, is_deleted=False, decided_at__isnull=False)
+            .exclude(status=AppealStatus.WITHDRAWN)  # nobody decided a withdrawn one: it does not move the window
             .order_by("-decided_at").values_list("decided_at", flat=True).first())
     return max(judgment.concluded_at, last or judgment.concluded_at) + timedelta(days=APPEAL_WINDOW_DAYS)
 

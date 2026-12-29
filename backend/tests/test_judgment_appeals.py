@@ -91,6 +91,16 @@ def test_the_window_closes_thirty_days_after_the_conclusion(case):
     assert _file(case).status_code == 201
 
 
+def test_withdrawing_does_not_move_the_window(case):
+    """Walk 2026-12-30: a withdrawn appeal pushed the deadline out by the days it had been open."""
+    from apps.judgment.appeals import deadline
+
+    before = deadline(case["judgment"])
+    filed = _file(case)
+    assert case["client"].post(f"{MINE}{filed.data['id']}/withdraw/").status_code == 200
+    assert deadline(Judgment.all_objects.get(pk=case["judgment"].pk)) == before
+
+
 def test_the_second_window_runs_from_the_first_appeals_decision(case):
     """2026-10-24: the second appeal's 30 days start when the first one is decided, not at the conclusion."""
     assert _file(case).status_code == 201

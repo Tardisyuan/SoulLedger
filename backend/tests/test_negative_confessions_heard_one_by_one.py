@@ -88,3 +88,16 @@ def test_an_assessor_the_hall_has_not_seeded_is_404(seeded, admin_user):
     res = officer_client(admin_user).put(f"/api/v1/judgment/{case.pk}/negative-confessions/43/",
                                          {"truthful": True}, format="json")
     assert res.status_code == 404 and res.data["code"] == "unknown_clause", res.data
+
+
+def test_a_soul_still_being_embalmed_says_nothing_yet(seeded, admin_user):
+    """Walk 2026-12-30: claiming and sealing refused a held case, recording its denials did not."""
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    case = _case()
+    url = f"/api/v1/judgment/{case.pk}/negative-confessions/1/"
+    Judgment.all_objects.filter(pk=case.pk).update(held_until=timezone.localdate() + timedelta(days=9))
+    assert officer_client(admin_user).put(url, {"truthful": True}, format="json").status_code == 409
+    assert not NegativeConfession.objects.filter(judgment=case).exists()

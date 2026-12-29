@@ -10,6 +10,8 @@
   "audit.resources.sentenceplan",
   "audit.resources.soul_account",
   "audit.resources.usernotification",
+  "caseDesk.dossier.judge.sealed_note_by_civ.gr",
+  "caseDesk.dossier.judge.sealed_note_flow_by_civ.gr",
   "official_notify.cross_judgment_joined.body",
   "official_notify.cross_judgment_joined.title"
 ]

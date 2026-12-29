@@ -129,3 +129,16 @@ class TestBatchItemsAreValidated:
         results = DeathSyncService.process_batch(tenant, key, ["not an object"])
         assert results[0].status == DeathRegistrationStatus.FAILED
         assert results[0].error_code == "VALIDATION_ERROR"
+
+
+@pytest.mark.django_db
+def test_a_batch_that_is_not_a_list_is_refused_and_a_bad_item_reads_as_text(tenant, api_key):
+    """Walk 2026-12-30: "abc" was split into three failed rows, and the reason was a Python repr."""
+    key, raw = api_key
+    client = APIClient()
+    res = client.post("/api/v1/death-sync/register/", {"batch": True, "registrations": "abc"}, format="json",
+                      HTTP_AUTHORIZATION=f"ApiKey {raw}")
+    assert res.status_code == 400 and res.json()["code"] == "INVALID_BATCH", res.content
+    assert not DeathRegistrationRequest.objects.exists()
+    [row] = DeathSyncService.process_batch(tenant=tenant, api_key=key, registrations=[{"death_date": "soon"}])
+    assert "ErrorDetail" not in row.error_message and "death_date: " in row.error_message

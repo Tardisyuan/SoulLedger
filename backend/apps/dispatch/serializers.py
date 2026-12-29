@@ -302,8 +302,8 @@ class DispatchRecordListSerializer(SoulFieldRulesMixin, serializers.ModelSeriali
 # `DispatchRecordViewSet.create`.
 
 class DispatchRejectSerializer(serializers.Serializer):
-    """Serializer for rejecting a dispatch."""
-    reason = serializers.CharField(max_length=1000, required=False, default="")
+    """驳回移交。理由必填:发起殿只凭它知道为什么(走查 2026-12-30)。"""
+    reason = serializers.CharField(max_length=1000)
 
 
 class DispatchCancelSerializer(serializers.Serializer):

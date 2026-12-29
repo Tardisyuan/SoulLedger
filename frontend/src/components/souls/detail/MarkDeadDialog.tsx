@@ -17,6 +17,8 @@ import { TextField } from "@/src/components/ui/Field";
 export function MarkDeadDialog({
   soulName,
   recordedDeath,
+  bornOn = null,
+  busy = false,
   isOpen,
   onClose,
   onConfirm,
@@ -24,13 +26,17 @@ export function MarkDeadDialog({
   soulName: string;
   /** 已录死亡日的显示文字;没录是 null。 */
   recordedDeath: string | null;
+  /** 生日(YYYY-MM-DD);公元前、没录或只有年份的不在这里比,由后端拦。 */
+  bornOn?: string | null;
+  busy?: boolean;
   isOpen: boolean;
   onClose: () => void;
-  /** 官员填的日期(YYYY-MM-DD);沿用已录的时为 undefined。 */
+  /** 登记成功由调用方关;被拒时留着,填的日期还在。官员填的日期(YYYY-MM-DD);沿用已录的时为 undefined。 */
   onConfirm: (deathDate: string | undefined) => void;
 }) {
   const { t } = useI18n();
   const [deathDate, setDeathDate] = useState(() => localDateString());
+  const beforeBirth = !recordedDeath && /^\d{4}-\d\d-\d\d$/.test(bornOn ?? "") && !!deathDate && deathDate < bornOn!;
   return (
     <BaseModal
       isOpen={isOpen}
@@ -45,11 +51,9 @@ export function MarkDeadDialog({
             type="button"
             variant="primary"
             data-testid="mark-dead-submit"
-            disabled={!recordedDeath && !deathDate}
-            onClick={() => {
-              onConfirm(recordedDeath ? undefined : deathDate);
-              onClose();
-            }}
+            disabled={(!recordedDeath && !deathDate) || beforeBirth}
+            loading={busy}
+            onClick={() => onConfirm(recordedDeath ? undefined : deathDate)}
           >
             {t("common.confirm")}
           </Button>
@@ -72,6 +76,7 @@ export function MarkDeadDialog({
             value={deathDate}
             max={localDateString()}
             onChange={(e) => setDeathDate(e.target.value)}
+            error={beforeBirth ? t("souls.detail.date_problems.codes.death_before_birth") : null}
           />
         )}
       </div>

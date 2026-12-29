@@ -240,6 +240,8 @@ class DeathRegistrationViewSet(
         # Batch registration
         if data.get("batch") and "registrations" in data:
             registrations = data["registrations"]
+            if not isinstance(registrations, list):
+                return problem(status.HTTP_400_BAD_REQUEST, "INVALID_BATCH", "registrations must be a list")
             if len(registrations) > 50:
                 return problem(status.HTTP_400_BAD_REQUEST, "BATCH_TOO_LARGE", "Batch size limit is 50")
             results = DeathSyncService.process_batch(

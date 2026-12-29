@@ -1,6 +1,7 @@
 "use client";
 
 import { localName } from "@soulledger/core/domain/localName";
+import { civKey } from "@soulledger/core/domain/sentenceNodeStates";
 import { sealGoesToApproval } from "@soulledger/core/domain/verdictNames";
 import { thisLifeLabel } from "@soulledger/core/domain/lifeLabel";
 import { courtLabel } from "@soulledger/core/domain/courts";
@@ -1202,7 +1203,7 @@ export default function JudgmentDetailPage({ params }: PageProps) {
                     <DomainText value={localName(judgment, locale, "judge_name")} />
                   </p>
                   <Badge tone="neutral">{t("judgment.detail.final")}</Badge>
-                  <p>{t(judgment.workflow ? "caseDesk.dossier.judge.sealed_note_flow" : "caseDesk.dossier.judge.sealed_note")}</p>
+                  <p>{t(civKey(t, judgment.workflow ? "caseDesk.dossier.judge.sealed_note_flow" : "caseDesk.dossier.judge.sealed_note", judgment.civilization))}</p>
                   <a href="#desk-doc-card" data-print-hide="" className="text-sm text-[oklch(var(--color-ink))] underline underline-offset-2">
                     {t("caseDesk.dossier.judge.full_text")}
                   </a>

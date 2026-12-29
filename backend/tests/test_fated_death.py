@@ -147,3 +147,16 @@ def test_only_a_soul_of_diyu_records_a_fated_date(eu_tenant, admin_user):
     soul.refresh_from_db()
     assert soul.fated_death_year is None
     assert client.patch(url, {"fated_death_date": None}, format="json").status_code == 200  # clearing stays allowed
+
+
+def test_a_fated_date_before_the_birth_is_refused(cn_tenant, admin_user):
+    """Walk 2026-12-30: it was stored, and the living soul stood on the 勾魂牒 list at once."""
+    from tests.soul_account_support import officer_client
+
+    soul = _soul(cn_tenant, None)
+    url = f"/api/v1/souls/{soul.pk}/"
+    client = officer_client(admin_user)
+    assert client.patch(url, {"birth_date": "1960-05-01"}, format="json").status_code == 200
+    res = client.patch(url, {"fated_death_date": "1900-01-01"}, format="json")
+    assert res.status_code == 400 and "fated_death_date" in field_errors(res), res.data
+    assert client.patch(url, {"fated_death_date": "2040-01-01"}, format="json").status_code == 200

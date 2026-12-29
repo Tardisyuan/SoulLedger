@@ -4268,12 +4268,12 @@
       "to": "Received to"
     },
     "next": {
-      "SOUL_NOT_FOUND": "Check the name and birth date in the soul roster. If the registration is wrong, the source system must correct it and resubmit under a new idempotency key (resending it as is counts as the same request).",
+      "SOUL_NOT_FOUND": "Check the name and birth date in the soul roster. If the registration is wrong, the source system must correct it and resubmit; the same idempotency key is fine.",
       "SOUL_NOT_ALIVE": "This soul is no longer among the living and has most likely been registered already; check its current state — usually nothing more is needed.",
-      "SOUL_AMBIGUOUS": "More than one living soul has this name, so nothing was registered; the source system should add the birth date or the soul ID and resubmit with a new idempotency key.",
+      "SOUL_AMBIGUOUS": "More than one living soul has this name, so nothing was registered; the source system should add the birth date or the soul ID and resubmit; the same idempotency key is fine.",
       "INVALID_TRANSITION": "The soul’s current state cannot move into judgment; check its state and timeline before deciding whether to handle it by hand.",
       "INTERNAL_ERROR": "An internal error; you can press “Retry”.",
-      "VALIDATION_ERROR": "The registration is malformed (see the text above); the source system must correct it and resubmit under a new idempotency key.",
+      "VALIDATION_ERROR": "The registration is malformed (see the text above); the source system must correct it and resubmit; the same idempotency key is fine.",
       "NO_CITY_GOD": "First give this hall a City God that can take the case on the City Gods page, then press “Retry”.",
       "HALL_INACTIVE": "This hall is deactivated; an administrator must reactivate it before this registration can be taken.",
       "retry_exhausted": "No retries left; pass this row’s source reference to whoever maintains the system.",
@@ -10459,6 +10459,12 @@
         "hint_flow": "Choose a destination and write the verdict, then seal it. A seal goes to approval.",
         "sealed_note": "A seal cannot be withdrawn; only an appeal can change the verdict.",
         "sealed_note_flow": "The seal went to approval: a rejection reopens the case; once approved, only an appeal can change the verdict.",
+        "sealed_note_flow_by_civ": {
+          "gr": "The seal went to approval: a rejection reopens the case; once approved, the verdict is final and cannot be appealed."
+        },
+        "sealed_note_by_civ": {
+          "gr": "The seal cannot be undone; the judgment of Minos is final and cannot be appealed."
+        },
         "seal_appears": "The seal will appear here once it is set.",
         "full_text": "Read the full verdict",
         "sealed_by": "{{date}} · {{judge}}"

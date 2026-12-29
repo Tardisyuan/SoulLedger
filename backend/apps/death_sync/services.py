@@ -428,7 +428,9 @@ class DeathSyncService:
                         source_ip=source_ip,
                         status=DeathRegistrationStatus.FAILED,
                         error_code="VALIDATION_ERROR",
-                        error_message=str(serializer.errors),
+                        error_message="; ".join(
+                            f"{field}: {' '.join(str(m) for m in (msgs if isinstance(msgs, list) else [msgs]))}"
+                            for field, msgs in serializer.errors.items()),
                     )
                     result.save()
             except IntegrityError:

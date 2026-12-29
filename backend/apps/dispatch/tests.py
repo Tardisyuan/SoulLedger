@@ -330,6 +330,14 @@ class TestDispatchApproveReject:
         rec.refresh_from_db()
         assert rec.status == DispatchStatus.REJECTED
 
+    def test_reject_needs_a_reason(self):
+        rec = self._create_proposed()
+        for body in ({}, {"reason": "  "}):
+            resp = self.client_b.post(f"{BASE}/records/{rec.pk}/reject/", body, format="json")
+            assert resp.status_code == status.HTTP_400_BAD_REQUEST
+        rec.refresh_from_db()
+        assert rec.status == DispatchStatus.PROPOSED
+
     def test_reject_records_reason(self):
         rec = self._create_proposed()
         self.client_b.post(

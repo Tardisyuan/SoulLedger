@@ -1,7 +1,7 @@
 "use client";
 
 import { localName } from "@soulledger/core/domain/localName";
-import { thisLifeLabel } from "@soulledger/core/domain/lifeLabel";
+import { hasNoRebirth, thisLifeLabel } from "@soulledger/core/domain/lifeLabel";
 import { courtLabel } from "@soulledger/core/domain/courts";
 import { civKey } from "@soulledger/core/domain/sentenceNodeStates";
 import { useCallback, useMemo, useState } from "react";
@@ -43,7 +43,7 @@ import { QueryError } from "@/src/components/ui/PageError";
 import { useJudgments } from "@soulledger/core/hooks/useJudgments";
 import { useSoulAccountChain } from "@soulledger/core/hooks/useSoulAccounts";
 import { useDispositions } from "@soulledger/core/hooks/useDispositions";
-import { dispositionKeys, judgmentKeys, soulKeys } from "@soulledger/core/query_keys";
+import { dispositionKeys, judgmentKeys, soulAccountKeys, soulKeys } from "@soulledger/core/query_keys";
 import { releaseRefusalOf } from "@soulledger/core/api/disposition";
 import { SoulEditModal } from "@/src/components/souls/SoulEditModal";
 import { OwnerOrgField } from "@/src/components/organizations/OwnerOrgField";
@@ -321,6 +321,8 @@ export default function SoulDetailPage() {
     queryClient.invalidateQueries({ queryKey: soulKeys.all });
     queryClient.invalidateQueries({ queryKey: judgmentKeys.all });
     queryClient.invalidateQueries({ queryKey: dispositionKeys.all });
+    // 登记死亡会顺手开本世账号:「灵魂账号」一栏也要重取,否则停在「尚未开通」(走查 2026-12-30)。
+    queryClient.invalidateQueries({ queryKey: soulAccountKeys.all });
   }, [queryClient]);
 
   // The three cosmologies do not share a mechanic, so this card cannot share a
@@ -348,7 +350,8 @@ export default function SoulDetailPage() {
         throw e;
       }
     },
-    enabled: !!id,
+    // 没有来世的文明(欧洲、埃及)必答 409:不发(走查 2026-12-30)。
+    enabled: !!id && !!soul && !hasNoRebirth(soul.civilization),
     staleTime: 30_000,
   });
 
@@ -372,6 +375,7 @@ export default function SoulDetailPage() {
       // 走 `notify` 报一句固定文案,而这里要显示后端给的 `detail`。
       // 它的 onSuccess 做的事就是下面这一行 —— 只是这里连判决/处置一起标脏,
       // 因为 Soul.die() 会顺手开一份判决(apps/souls/models.py)。
+      setIsMarkDeadOpen(false);
       refreshSoulViews();
       // The success path said nothing at all until now, while every failure
       // path on this page toasts. So the only evidence that an irreversible
@@ -1097,6 +1101,8 @@ export default function SoulDetailPage() {
         <MarkDeadDialog
           soulName={soul.name}
           recordedDeath={soul.death_date ? deathDisplay || null : null}
+          bornOn={soul.birth_date ?? null}
+          busy={dieMutation.isPending}
           isOpen
           onClose={() => setIsMarkDeadOpen(false)}
           onConfirm={(deathDate) => dieMutation.mutate({ soulId: soul.id, deathDate })}

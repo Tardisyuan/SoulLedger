@@ -5,6 +5,8 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { dispatchApi } from "@soulledger/core/api";
 import { cn } from "@/lib/utils";
 import { useTenant } from "@/src/contexts/TenantContext";
+import { useTenantNames } from "@soulledger/core/hooks/useTenants";
+import { tenantLabel } from "@/src/lib/domainNames";
 import { usePermissions } from "@/src/hooks/usePermissions";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { usePlaque } from "@/src/components/plaque/Plaque";
@@ -84,11 +86,14 @@ const DD_TIME = `${DD} font-mono text-xs tabular-nums`;
 
 export default function DispatchDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  const { t, formatDateTime } = useI18n();
+  const { t, locale, formatDateTime } = useI18n();
   // 题字自己报:壳的默认是面包屑末段,在这一页是「详情」。
   usePlaque({ title: t("dispatch.detail_title"), hall: useHall(useCourtOffice()) });
   const buttonOn = useMenuButtonConfig();
   const { user } = useTenant();
+  // 四个种子殿读语言包;后来建的殿要名册里有,没有时退回代码。
+  const tenantNames = useTenantNames({ enabled: !!user, staleTime: 60_000 });
+  const hallName = (code: string) => tenantLabel(t, tenantNames.data?.find((h) => h.code === code) ?? { code }, locale);
   const { ownsHall } = usePermissions();
   const { showToast } = useToast();
   const router = useRouter();
@@ -289,9 +294,9 @@ export default function DispatchDetailPage({ params }: { params: Promise<{ id: s
             <dt className={DT}>{t("dispatch.status")}</dt>
             <dd title={dispatch.status} className={DD}>{statusLabel}</dd>
             <dt className={DT}>{t("dispatch.source_tenant")}</dt>
-            <dd className={`${DD} font-mono text-xs`}>{dispatch.source_tenant_code}</dd>
+            <dd className={DD}>{hallName(dispatch.source_tenant_code)}</dd>
             <dt className={DT}>{t("dispatch.target_tenant")}</dt>
-            <dd className={`${DD} font-mono text-xs`}>{dispatch.target_tenant_code}</dd>
+            <dd className={DD}>{hallName(dispatch.target_tenant_code)}</dd>
             <dt className={DT}>{t("dispatch.proposed_by")}</dt>
             {/* `MissingValue`, NOT `|| dispatch.dispatched_by`.
                 `dispatched_by` is the proposing user's integer primary key —
@@ -466,6 +471,7 @@ export default function DispatchDetailPage({ params }: { params: Promise<{ id: s
             <Button
               type="button"
               variant="secondary"
+              disabled={!rejectReason.trim()}
               onClick={() => rejectMutation.mutate()}
               loading={rejectMutation.isPending}
             >
@@ -476,6 +482,7 @@ export default function DispatchDetailPage({ params }: { params: Promise<{ id: s
       >
         <TextAreaField
           label={t("dispatch.reason")}
+          required
           value={rejectReason}
           onChange={e => setRejectReason(e.target.value)}
           rows={3}

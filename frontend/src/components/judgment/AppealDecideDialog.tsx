@@ -28,8 +28,10 @@ import { APPEAL_IN_DIALOG_CODES, appealRefusalMessage, appealRefusalOf } from "@
  * - 拒绝(W-3b):`plan_in_transit` / `plan_busy` 写在弹层顶部、不关、输入保留;别的关弹层 + toast + 刷新。
  */
 
-const VERDICTS = ["PASSED", "FAILED", "PURGATORY", "RETRY"] as const;
-type Verdict = (typeof VERDICTS)[number];
+type Verdict = "PASSED" | "FAILED" | "PURGATORY";
+/** 改判要给出去处:重审一律不收;存疑只有欧洲(炼狱)、希腊(阿斯福得草原)有去处(后端 `_refuse_undecided`)。 */
+const verdictsOf = (civilization: string | null | undefined): Verdict[] =>
+  civilization === "EUROPEAN" || civilization === "GREEK" ? ["PASSED", "FAILED", "PURGATORY"] : ["PASSED", "FAILED"];
 type Outcome = "UPHELD" | "AMENDED";
 
 const SEGMENT = "flex-1 min-h-(--control-h-md) px-3 text-sm border transition-colors";
@@ -141,7 +143,7 @@ export function AppealDecideDialog({
         {outcome === "AMENDED" && (
           <fieldset className="space-y-1" data-testid="appeal-verdicts">
             <legend className="text-sm text-[oklch(var(--color-ink-muted))] mb-1">{t("appeals.pick_verdict")}</legend>
-            {VERDICTS.map((v) => {
+            {verdictsOf(civilization).map((v) => {
               const original = v === appeal.original_verdict;
               return (
                 <label key={v} className={`flex items-center gap-2 text-sm ${original ? "text-[oklch(var(--color-ink-subtle))]" : ""}`}>

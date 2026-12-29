@@ -18,7 +18,7 @@ weighs again (系统自设,非出典 — docs/02 文末「系统自设」). No r
 from django.db import transaction
 
 from apps.core.problems import Refusal
-from apps.judgment import weighing
+from apps.judgment import claims, weighing
 from apps.judgment.models import Judgment, NegativeConfession, Statute, StatuteCorpus, Verdict
 
 
@@ -78,6 +78,7 @@ def record(judgment, ordinal: int, truthful, note: str = "") -> NegativeConfessi
                                          "concluded", status=409)
         if not weighing.applies(locked):
             raise ConfessionRefusedError("Only a weighed Egyptian case hears the 42 denials.", "not_weighed")
+        claims._assert_not_held(locked)  # still being embalmed, or never reaches the hall: nothing is said there yet
         # The route takes any `\d+`; past the column's range PostgreSQL raises (a 500) where SQLite just finds
         # nothing. BD 125B has 42 assessors, so anything outside 1..42 is unknown before it reaches the query.
         statute = Statute.all_objects.filter(

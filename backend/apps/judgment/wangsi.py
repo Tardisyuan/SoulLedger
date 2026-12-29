@@ -186,5 +186,5 @@ def _deliver(judgment: Judgment) -> None:
 
     stations.arrive(judgment.soul, Soul.DiyuStation.LOTUS_TERRACE, via="wangsi_delivered")
     JudgmentConclusionService.conclude_judgment(
-        judgment, Verdict.PASSED, notes="Delivered from 枉死城 at the Lotus Terrace (docs/10 §4.3).",
+        judgment, Verdict.PASSED, notes="于枉死城莲花台超度，免审结案。",
         create_workflow=False)

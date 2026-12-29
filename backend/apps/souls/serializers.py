@@ -15,7 +15,15 @@ from apps.core.tenant import is_civilization_admin, is_hall_less_admin, request_
 from apps.ledger.serializers import StatuteSnapshotField
 from apps.org.ownership import check_owner_org, owner_org_field
 from apps.souls import acheron
-from apps.souls.dates import ERROR, WARNING, check_birth_date, check_record_date, check_soul_dates, format_death_date
+from apps.souls.dates import (
+    ERROR,
+    WARNING,
+    check_birth_date,
+    check_record_date,
+    check_soul_dates,
+    compare_historical_dates,
+    format_death_date,
+)
 from apps.souls.fields import HistoricalDateField
 from apps.souls.models import CIVILIZATION_TENANT, Civilization, Soul, SoulState
 from apps.souls.record_models import SoulRecord
@@ -899,8 +907,12 @@ class SoulSerializer(ArchiveSerializerMixin, FieldPermissionMixin, serializers.M
             future = check_birth_date(_date_after_write(attrs, self.instance, "birth"))
             if future:
                 raise serializers.ValidationError({"birth_date": [p.message for p in future]})
-        if not _touches_dates(attrs, self.instance, "birth", "death"):
+        if not _touches_dates(attrs, self.instance, "birth", "death", "fated_death"):
             return attrs
+        # 阳寿 is a day of this life too: before the birth it put the soul on the 勾魂牒 list at once.
+        birth, fated = (_date_after_write(attrs, self.instance, prefix) for prefix in ("birth", "fated_death"))
+        if birth[0] is not None and fated[0] is not None and compare_historical_dates(fated, birth) < 0:
+            raise serializers.ValidationError({"fated_death_date": ["The fated date is before the birth date."]})
         _reject_errors(check_soul_dates(
             _date_after_write(attrs, self.instance, "birth"),
             _date_after_write(attrs, self.instance, "death"),

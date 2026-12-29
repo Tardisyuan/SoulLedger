@@ -67,8 +67,12 @@ export function TudiGodEditor({ god, onClose }: Props) {
   });
 
   const addRegion = () => {
-    const value = draft.trim();
-    if (value && !regions.some((r) => r.toLowerCase() === value.toLowerCase())) setRegions([...regions, value]);
+    // 「金陵、长安」一次写几个:按顿号、逗号、分号拆开,不存成一个地名(走查 2026-12-30)。
+    const next = [...regions];
+    for (const value of draft.split(/[、，,；;]/).map((r) => r.trim())) {
+      if (value && !next.some((r) => r.toLowerCase() === value.toLowerCase())) next.push(value);
+    }
+    if (next.length > regions.length) setRegions(next);
     setDraft("");
   };
   const code = error ? tudiRefusalCode(error) : null;
