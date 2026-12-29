@@ -90,7 +90,6 @@
  "apps/judgment/claims.py": 17,
  "apps/judgment/confession_views.py": 1,
  "apps/judgment/confessions.py": 2,
- "apps/judgment/deadline.py": 3,
  "apps/judgment/dossier.py": 4,
  "apps/judgment/hall_stats.py": 1,
  "apps/judgment/handover.py": 11,

@@ -24,6 +24,10 @@ from zoneinfo import ZoneInfo
 from django.db.models import DateTimeField, ExpressionWrapper, F, Q
 from django.utils import timezone
 
+from apps.judgment.claims import ferry_barred, ferry_barred_q
+from apps.judgment.models import AT_CITY_GOD, DUAT_BARRED, NOT_CONCLUDED_Q
+from apps.tenants.models import Tenant
+
 #: queryset 上的别名:起点加上已结束的待定。过期 = 它早于 `now - 天数`。
 DUE_BASE = "deadline_base"
 
@@ -35,8 +39,6 @@ def _hall_tz(judgment) -> ZoneInfo:
 
 def refresh_claimable_since(judgment, now=None) -> bool:
     """按案子此刻的列重算 `claimable_since`;变了返回 True(调用方把列加进 update_fields)。结案后不再动。"""
-    from apps.judgment.models import AT_CITY_GOD, DUAT_BARRED
-
     if judgment.is_concluded:
         return False
     now = now or timezone.now()
@@ -57,8 +59,6 @@ def refresh_claimable_since(judgment, now=None) -> bool:
 
 def deadline_at(judgment):
     """截止时刻;不计期限(未到可认领、还没渡河、已结案、殿没有天数)是 None。"""
-    from apps.judgment.claims import ferry_barred
-
     if judgment.claimable_since is None or judgment.is_concluded or ferry_barred(judgment):
         return None
     days = judgment.tenant.judgment_deadline_days if judgment.tenant_id is not None else None
@@ -88,9 +88,6 @@ def with_due_base(queryset):
 def overdue_q(queryset, now=None) -> Q:
     """「已过期限」的谓词,给 `with_due_base(queryset)` 用。天数按每一行所在的殿:queryset 里出现几个殿,
     就 OR 几段(一个殿的官员只有一段;跨殿的 ADMIN 才多)。与 `is_overdue` 同一条规则。"""
-    from apps.judgment.claims import ferry_barred_q
-    from apps.tenants.models import Tenant
-
     now = now or timezone.now()
     tenant_ids = set(queryset.order_by().values_list("tenant_id", flat=True).distinct())
     per_hall = Q(pk__isnull=True)  # 恒假:没有一个殿计期限时,谁也不过期(不用 `pk__in=[]`,它在聚合的 filter 里会整条落空)
@@ -98,7 +95,5 @@ def overdue_q(queryset, now=None) -> Q:
         days = tenant.judgment_deadline_days
         if days is not None:
             per_hall |= Q(tenant_id=tenant.pk, **{f"{DUE_BASE}__lt": now - timedelta(days=days)})
-    from apps.judgment.models import NOT_CONCLUDED_Q
-
     ticking = Q(deferred_at__isnull=True, claimable_since__isnull=False)
     return NOT_CONCLUDED_Q & ticking & per_hall & ~ferry_barred_q(timezone.localdate(), queryset)

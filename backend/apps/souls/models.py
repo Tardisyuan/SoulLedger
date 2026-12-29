@@ -1078,7 +1078,7 @@ class Soul(ArchivableMixin, AuditUserFields, models.Model):
         """The soul left the bank of Acheron (an officer recorded the burial or the fare): the open first-instance
         case's deadline runs from now, not from the day it was opened (user 2026-12-28). `waited`: `acheron.waiting`
         before the edit."""
-        from apps.judgment.models import OPEN_Q, Judgment, JudgmentKind
+        from apps.judgment.models import OPEN_Q, Judgment, JudgmentKind  # cycle: judgment.models imports this module
 
         if not waited or acheron.waiting(self, timezone.localdate()):
             return

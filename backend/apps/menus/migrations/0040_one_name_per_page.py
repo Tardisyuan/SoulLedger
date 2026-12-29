@@ -18,8 +18,6 @@ RENAMES = {
 
 
 def _rename(apps, schema_editor, old, new):
-    if not placed_here(schema_editor, apps, "menus.Menu"):
-        return
     rows = apps.get_model("menus", "Menu").all_objects.using(schema_editor.connection.alias).filter(is_deleted=False)
     for path, names in RENAMES.items():
         for field, was, becomes in zip(("name", "name_en"), names[old], names[new], strict=True):
@@ -27,10 +25,14 @@ def _rename(apps, schema_editor, old, new):
 
 
 def forward(apps, schema_editor):
+    if not placed_here(schema_editor, apps, "menus.Menu"):
+        return
     _rename(apps, schema_editor, 0, 1)
 
 
 def backward(apps, schema_editor):
+    if not placed_here(schema_editor, apps, "menus.Menu"):
+        return
     _rename(apps, schema_editor, 1, 0)
 
 
