@@ -32,7 +32,7 @@ def test_it_does_not_run_the_whole_suite_for_one_app():
     assert 0 < len(picked) < len(sel.all_test_files()) // 4
     # a prefix of another app's name is not that app; the apps that import soul_push bring their own dirs
     importers = sel.importers()["soul_push"]
-    contracts = sel.contract_readers()
+    contracts = set(sel.contract_readers()) | guards()
     assert all("soul_push" in p or "soul_push" in (ROOT / "backend" / p).read_text() or
                "/api/v1/" in (ROOT / "backend" / p).read_text() or
                (p.startswith("apps/") and p.split("/")[1] in importers) or p in contracts for p in picked)
@@ -53,6 +53,21 @@ def test_changes_it_cannot_trace_run_everything():
     own = next(t for t in sel.all_test_files() if t.startswith("apps/core/"))
     picked, full = pick(f"backend/{own}")
     assert full is None and own in picked
+
+
+def guards():
+    return sel.tree_guards(sel.all_test_files(), lambda t: (ROOT / "backend" / t).read_text(encoding="utf-8"))
+
+
+def test_an_app_change_runs_the_guards_that_walk_the_whole_tree():
+    # 2026-12-29: neither names an app, so a migration and an import they refuse were pushed green and only the
+    # daily CI went red. mutation: drop the `tree_guards` update in select() -> red
+    both = {"tests/test_function_level_imports_only_go_down.py", "tests/test_migrations_use_the_migrated_alias.py"}
+    for path in ("backend/apps/judgment/deadline.py", "backend/apps/menus/migrations/0040_one_name_per_page.py"):
+        picked, full = pick(path)
+        assert full is None and both <= guards() <= set(picked), path
+    # the gate's own test (thousands of lines of subprocesses) keeps its own trigger
+    assert "tests/test_prepush_runs_the_gates_a_change_can_break.py" not in guards()
 
 
 CONTRACTS = ["tests/test_committed_schema_matches_the_backend.py", "tests/test_e2e_fixtures_match_the_serializers.py",
@@ -89,13 +104,14 @@ def test_an_app_mounted_at_the_bare_api_root_gets_its_prefixes_from_its_own_urls
 
 def test_a_changed_test_and_a_changed_test_helper_select_their_readers():
     picked, _ = pick("backend/tests/test_hall_view.py")
-    assert picked == ["tests/test_hall_view.py"]      # nothing imports it
+    # nothing imports it; the other file walks backend/tests/ (`tree_guards`)
+    assert picked == ["tests/test_force_authenticate_only_shrinks.py", "tests/test_hall_view.py"]
     # a test module other tests import helpers from. mutation: drop the importer rule for test files -> red
     picked, _ = pick("backend/tests/test_judgment_claim.py")
     importers = [t for t in sel.all_test_files() if "from tests.test_judgment_claim import" in (ROOT / "backend" / t).read_text()]
     assert len(importers) >= 2
     # a prefix of another module's name is not that module
-    assert set(picked) == set(importers) | {"tests/test_judgment_claim.py"}
+    assert set(picked) == set(importers) | {"tests/test_judgment_claim.py", "tests/test_force_authenticate_only_shrinks.py"}
     picked, _ = pick("backend/tests/tenancy_unscoped_sites.py")
     assert "tests/test_unscoped_query_sites_are_declared.py" in picked
 

@@ -44,6 +44,11 @@ THREE HOLES CLOSED 2026-11-13 (test review #1, #3):
     first segments its own urls.py registers. And a changed test file selects the tests that
     import from it, as a changed helper module always did.
 
+GUARDS THAT READ THE WHOLE TREE (2026-12-29, user decision). A test that walks backend/apps/ names no app, so a
+selective gate skipped it and the daily CI was the first to see `menus/0040` and `judgment/deadline.py` break one.
+Any non-test file under backend/apps/ now selects them all (`tree_guards`), and a changed test file selects those
+that walk backend/tests/. Measured the same day: 18 files the gate had never picked, 312 tests, 107 s with 6 workers.
+
 What it can still miss, accepted by the user: a test outside backend/apps/B/ that
 reaches A only through B, or a test that reaches A through two or more apps, with
 A's name and URL absent from its own source. `--full` still runs everything.
@@ -144,6 +149,15 @@ def contract_readers():
     return out
 
 
+def tree_guards(tests, text):
+    """Test files that walk the source tree: `glob` / `os.walk` beside a mention of the apps directory. The gate and
+    deploy scripts' own tests keep their own trigger, as in `contract_readers`."""
+    with open(os.path.join(BACKEND, "tests", "reads-outside-backend.txt"), encoding="utf-8") as f:
+        own_trigger = {line.split()[0] for line in f if "scripts" in line.split()[1:]}
+    return {t for t in tests if t not in own_trigger
+            and re.search(r"glob\(|os\.walk", text(t)) and re.search(r"""["']apps["']|\bAPPS\b""", text(t))}
+
+
 def importers():
     """{A: {B, …}}: apps whose non-test, non-migration code imports `apps.A`."""
     root = os.path.join(BACKEND, "apps")
@@ -208,6 +222,7 @@ def select(changed):
     picked.update(t for t in tests if t.split("/")[0] == "apps" and t.split("/")[1] in importing)
     if any(p.startswith("backend/apps/") and not is_test_file(p) for p in changed):
         picked.update(t for t in contract_readers() if t in tests)
+        picked |= tree_guards(tests, text)
     for path in changed:
         if not path.startswith("backend/"):
             continue
@@ -215,6 +230,7 @@ def select(changed):
         if is_test_file(rel):
             if os.path.exists(os.path.join(BACKEND, rel)):
                 picked.add(rel)
+            picked.update(t for t in tree_guards(tests, text) if re.search(r"""/ ["']tests["']\)\.r?glob""", text(t)))
             # the tests that import a helper from it (`from tests.test_x import …`, `from .test_x import …`)
             stem = os.path.splitext(os.path.basename(rel))[0]
             if stem.startswith("test_"):
