@@ -4,7 +4,7 @@
  * words kept on a failure), and the quiet 503.
  */
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-native";
-import { Dimensions, Image, StyleSheet } from "react-native";
+import { Dimensions, Image, KeyboardAvoidingView, Platform, StyleSheet } from "react-native";
 
 import { TodoTab } from "../screens/todo";
 import { Detail } from "../screens/detail";
@@ -104,6 +104,13 @@ describe("rules", () => {
     expect(outboxReasonOf(httpError(409, { code: "assigned_to_other" }))).toBe("assigned");
     expect(replyFailureKey(new Error("Network Error"))).toBe("officer_app.letter.failed");
   });
+});
+
+it.each(["ios", "android"] as const)("the reply box gives way to the keyboard on %s (Android draws edge-to-edge)", async (os) => {
+  const was = jest.replaceProperty(Platform, "OS", os);
+  await openThread();
+  expect(screen.UNSAFE_getByType(KeyboardAvoidingView).props.behavior).toBe("padding");
+  was.restore();
 });
 
 describe("the to-do group", () => {

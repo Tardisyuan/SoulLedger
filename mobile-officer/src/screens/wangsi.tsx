@@ -124,7 +124,7 @@ export function WangsiReview({ id, onSettled, onDone }: { id: string; onSettled:
   const locked = !canAct || busy || offline;
 
   return (
-    <Screen testID="wangsi-review" edges={["left", "right"]}>
+    <Screen testID="wangsi-review" edges={["left", "right"]} belowHeader>
       <View style={{ padding: space[5], gap: space[4] }}>
         <Txt variant="caption" tone="muted">{[j.case_number, j.city_god_name].filter(Boolean).join(" · ")}</Txt>
         <Txt variant="title">{t("officer_app.wangsi.review_title", { name: j.soul_name })}</Txt>

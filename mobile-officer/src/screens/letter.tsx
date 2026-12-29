@@ -378,7 +378,9 @@ export function LetterThread({
       <KeyboardAvoidingView
         testID="letter-thread"
         style={{ flex: 1 }}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        // Both platforms: Android draws edge-to-edge, so the window no longer shrinks for the keyboard and the reply
+        // box and 「发送」 sat under it (API 34, 2026-12-29); the soul app's conversation.tsx does the same.
+        behavior="padding"
         // This view starts below the hall band and the back bar. KeyboardAvoidingView pads by its own frame, which is
         // measured from its parent, so without the distance from the top of the window it came up short by exactly
         // that much and 「发送」 stayed under the keyboard, with a multiline box that has no way to dismiss it

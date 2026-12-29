@@ -531,7 +531,7 @@ function JudgmentDetail({
   const done = sealed && !!onDecided;
   return (
     <View style={{ flex: 1 }}>
-      <Screen testID="judgment-detail" edges={["left", "right"]} scrollRef={scroll}>
+      <Screen testID="judgment-detail" edges={["left", "right"]} belowHeader scrollRef={scroll}>
         <RefreshFailed data={data} error={error} onRetry={reload} />
         <View style={{ padding: space[5], gap: space[4] }}>
           <View style={{ flexDirection: "row", alignItems: "flex-start", gap: space[3] }}>
