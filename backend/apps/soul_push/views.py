@@ -86,7 +86,7 @@ class MeNotificationSettingsView(SoulAPIView):
 
 
 class PushHistoryItemSerializer(serializers.ModelSerializer):
-    """一条推送,按**内容**给:每个状态都在(被系统丢掉的、灵魂当时关掉的,内容照样可读)。
+    """一条推送,按**内容**给:每个状态都在(被系统丢掉的,内容照样可读);灵魂关掉的那一类不记。
     `data` 是推送带的导航目标(`{screen, …}`,见 `services.rule_for`),App 用 `landingOf` 解。"""
 
     class Meta:

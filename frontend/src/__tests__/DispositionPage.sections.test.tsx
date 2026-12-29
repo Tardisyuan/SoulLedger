@@ -147,7 +147,7 @@ describe("处置页按服务端分三段", () => {
   it("行按服务端的段落位;过了终点的行不被前端挪进期满", async () => {
     renderPage();
     await screen.findByText("Soul p");
-    expect(names("disposition-pending-row")).toEqual(["Soul p", "Soul q"]);
+    expect(names("disposition-pending-row")).toEqual(["Soul p", "Soul q", "Soul forever"]);
     // 执行中照服务端的顺序画(`ordering=term_end`),前端不再重排。
     expect(names("disposition-running-row")).toEqual(["Soul overdue", "Soul far", "Soul nostart", "Soul eternal"]);
     expect(names("disposition-expired-row")).toEqual(["Soul x"]);

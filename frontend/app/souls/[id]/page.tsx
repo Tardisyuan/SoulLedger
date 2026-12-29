@@ -1,6 +1,7 @@
 "use client";
 
 import { localName } from "@soulledger/core/domain/localName";
+import { pad2 } from "@soulledger/core/domain/dates";
 import { hasNoRebirth, thisLifeLabel } from "@soulledger/core/domain/lifeLabel";
 import { courtLabel } from "@soulledger/core/domain/courts";
 import { civKey } from "@soulledger/core/domain/sentenceNodeStates";
@@ -1101,7 +1102,12 @@ export default function SoulDetailPage() {
         <MarkDeadDialog
           soulName={soul.name}
           recordedDeath={soul.death_date ? deathDisplay || null : null}
-          bornOn={soul.birth_date ?? null}
+          bornOn={
+            // 公元前或只有年月的生日不在这里比,后端拦。
+            soul.birth_date && soul.birth_date.year > 0 && soul.birth_date.month && soul.birth_date.day
+              ? `${String(soul.birth_date.year).padStart(4, "0")}-${pad2(soul.birth_date.month)}-${pad2(soul.birth_date.day)}`
+              : null
+          }
           busy={dieMutation.isPending}
           isOpen
           onClose={() => setIsMarkDeadOpen(false)}

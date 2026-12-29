@@ -114,7 +114,7 @@ export function AccountCredentialModal(props: Props) {
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           description={t("soul_accounts.account.contact_hint")}
-          error={fields.contact_email?.join(" ")}
+          error={fields.contact_email ? t("officerInvite.error.email_invalid") : undefined}
           autoComplete="off"
         />
         <TextField

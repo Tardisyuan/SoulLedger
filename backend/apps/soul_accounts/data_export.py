@@ -215,8 +215,10 @@ def _extension(media):
 
 def _circle(account):
     from apps.social.models import Comment, Post
+    from apps.social.soul_circle import visible_comment_count
 
-    posts = list(Post.objects.filter(author=account.user).order_by("create_time").prefetch_related("media"))
+    posts = list(Post.objects.filter(author=account.user).annotate(shown_comments=visible_comment_count())
+                 .order_by("create_time").prefetch_related("media"))
     rows, files = [], []
     for post in posts:
         media = []
@@ -227,7 +229,7 @@ def _circle(account):
         rows.append({
             "id": str(post.pk), "content": post.content, "visibility": post.visibility,
             "created_at": post.create_time, "edited_at": post.edited_at,
-            "comment_count": post.comment_count, "reaction_count": post.reaction_count, "images": media,
+            "comment_count": post.shown_comments, "reaction_count": post.reaction_count, "images": media,
         })
     yield "circle/posts.json", _json(rows)
     comments = Comment.objects.filter(author=account.user).order_by("create_time")

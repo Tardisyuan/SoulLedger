@@ -67,6 +67,7 @@ def test_the_whole_change_sends_the_code_to_the_new_address_and_tells_the_old_on
     account.soul.refresh_from_db()
     account.user.refresh_from_db()
     assert account.soul.contact_email == "new.box@example.org"
+    assert account.user.email_verified, "the code proved the address, yet it could not be signed in with (walk 2026-12-30)"
     assert account.user.email == "new.box@example.org", "登录邮箱没跟着改:忘记密码的验证码还会发到旧地址"
     assert mail.outbox[-1].to == ["zhangsan@lingyun.cn"]
     assert "ne***@example.org" in mail.outbox[-1].body

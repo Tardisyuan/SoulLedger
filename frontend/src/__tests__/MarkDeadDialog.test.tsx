@@ -8,11 +8,11 @@ import { renderWithProviders } from "./support/render";
 
 jest.mock("@/src/contexts/I18nContext", () => require("./support/mocks").i18nMock({ locale: "zh-Hans", hydrated: true }));
 
-function renderDialog(recordedDeath: string | null) {
+function renderDialog(recordedDeath: string | null, bornOn: string | null = null) {
   const onConfirm = jest.fn();
   const onClose = jest.fn();
   renderWithProviders(
-    <MarkDeadDialog soulName="苏格拉底" recordedDeath={recordedDeath} isOpen onClose={onClose} onConfirm={onConfirm} />,
+    <MarkDeadDialog soulName="苏格拉底" recordedDeath={recordedDeath} bornOn={bornOn} isOpen onClose={onClose} onConfirm={onConfirm} />,
     { i18n: false },
   );
   return { onConfirm, onClose };
@@ -26,7 +26,19 @@ it("keeps a recorded death date: shows it, offers no date field, and sends no da
   expect(screen.queryByLabelText(/souls\.death/)).toBeNull();
   submit();
   expect(onConfirm).toHaveBeenCalledWith(undefined);
-  expect(onClose).toHaveBeenCalled();
+  // Closed by the caller once the death is recorded: a refusal leaves the dialog and its date (walk 2026-12-30).
+  expect(onClose).not.toHaveBeenCalled();
+});
+
+it("refuses a day before the birth here, in the reader's language", () => {
+  const { onConfirm } = renderDialog(null, "1960-05-01");
+  fireEvent.change(screen.getByLabelText(/souls\.death/), { target: { value: "1940-01-01" } });
+  expect(screen.getByText("souls.detail.date_problems.codes.death_before_birth")).toBeInTheDocument();
+  submit();
+  expect(onConfirm).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByLabelText(/souls\.death/), { target: { value: "1960-05-01" } });
+  submit();
+  expect(onConfirm).toHaveBeenCalledWith("1960-05-01");
 });
 
 it("without a recorded date, sends the date the officer entered, not today", () => {

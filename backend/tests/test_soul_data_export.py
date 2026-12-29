@@ -230,6 +230,7 @@ def test_status_before_during_and_after(world, queued):
 
 
 def test_every_listed_section_is_in_the_archive(world, queued):
+    type(world.post).objects.filter(pk=world.post.pk).update(comment_count=9)  # counts hidden and deleted ones too
     _, files = _ready(world, queued)
     assert {"profile.json", "life.json", "sign_ins.json", "manifest.json", "circle/posts.json",
             "circle/comments.json"} <= set(files)
@@ -240,6 +241,7 @@ def test_every_listed_section_is_in_the_archive(world, queued):
     assert life["judgments"][0]["verdict"] == "PASSED"
     posts = json.loads(files["circle/posts.json"])
     assert [p["content"] for p in posts] == ["今天天气好"]
+    assert posts[0]["comment_count"] == 1  # what the app shows, not the stored column
     image_path = posts[0]["images"][0]["file"]
     assert files[image_path] == _png()  # 自己上传的图原样在包里
     assert [c["content"] for c in json.loads(files["circle/comments.json"])] == ["我自己的评论"]
