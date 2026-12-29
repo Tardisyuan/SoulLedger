@@ -57,6 +57,7 @@
 - 选择方式:jest 用 `--findRelatedTests` 加 `frontend/jest.always-run.txt`(读文件而非 import 的测试,清单由
   `jestAlwaysRunList.test.ts` 推导核对);后端 pytest 按 app 选(`scripts/select-backend-tests.py`),加
   `backend/tests/reads-outside-backend.txt` 里命中的测试。`backend/apps/` 下非测试文件一改,扫全仓的守卫(`tree_guards`)也全跑。新写了读文件的测试要登记进对应清单,守卫会点名。
+  选中的文件里带 `sharded` 标记的,在 PostgreSQL 上再按四分库设置跑一遍;两个 `*_equal_single_db` 对照文件太重,只在自己被改、`--real-pg --full` 与每日 CI 时跑。
 - 配置、依赖、删改名、门禁脚本本身等改动会强制全量,输出里写明是哪条规则。没有强制选择性运行的开关。
 - 记账按**两侧**分开(2026-11-15 用户决定):后端(ruff / makemigrations / pytest)与 JS(core / web / 两个 App 的 tsc、eslint、测试)
   各自在干净工作区跑绿就各记一份(`soulledger-gates-passed-backend` / `-js`),另一侧红也照记。推送时两侧账本各自担保了这棵树就放行,

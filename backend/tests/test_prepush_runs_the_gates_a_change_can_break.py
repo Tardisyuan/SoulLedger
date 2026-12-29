@@ -1952,7 +1952,7 @@ class TestRealPostgres:
         # A stand-in selector, so the by-app branch runs (with none, the whole suite runs — PG-only included).
         (main / "scripts" / "select-backend-tests.py").write_text("print('tests/test_souls.py')\n")
         proc, runs = self._reachable(main, fake_backend)
-        assert len(runs) == 1, proc.stdout  # no sharded group without --full (next test)
+        assert len(runs) == 1, proc.stdout  # nothing it selected is sharded
         args = runs[0]
         assert "--create-db" in args and "faulthandler_timeout=600" in args, args
         assert self.PG_ONLY in args and "tests/test_souls.py" in args, args
@@ -1987,6 +1987,28 @@ class TestRealPostgres:
         sharded = next(r for r in runs if "--ds=config.settings_sharded" in r)
         suite = next(r for r in runs if r is not sharded)
         assert (sharded[sharded.index("-n") + 1], suite[suite.index("-n") + 1]) == ("4", "8"), runs
+
+    def test_a_selective_run_also_runs_the_sharded_tests_it_selected(self, checkouts, fake_backend):
+        """2026-12-29, user decision: a change that broke a shard was first seen by the daily CI. The two files that
+        ask every endpoint both ways stay with the CI, unless one of them is what changed.
+        Mutation: drop the SHARDED_PATHS branch -> one run; drop the loop -> the comparison is in the first run."""
+        main, _ = checkouts
+        tests = main / "backend" / "tests"
+        (tests / "test_plain.py").write_text("from tests.shard_support import _sync  # not sharded\n")
+        (tests / "test_on_a_shard.py").write_text("@sharded\ndef test_x(): ...\n")
+        big = "tests/test_sharded_reads_equal_single_db.py"
+        (main / "backend" / big).write_text("@sharded\ndef test_y(): ...\n")
+        (main / "scripts" / "select-backend-tests.py").write_text(
+            f"print('tests/test_plain.py\\ntests/test_on_a_shard.py\\n{big}')\n")
+        for changed, want in ((("backend/apps/souls/views.py",), ["tests/test_on_a_shard.py"]),
+                              (("backend/apps/souls/views.py", f"backend/{big}"), ["tests/test_on_a_shard.py", big])):
+            proc, runs = self._reachable(main, fake_backend, changed=changed)
+            assert len(runs) == 2, proc.stdout
+            sharded = next(r for r in runs if "--ds=config.settings_sharded" in r)
+            suite = next(r for r in runs if r is not sharded)
+            assert [a for a in sharded if a.startswith("tests/")] == want, sharded
+            assert sharded[sharded.index("-m") + 1] == "sharded", sharded
+            assert "tests/test_plain.py" in suite and "tests/test_on_a_shard.py" in suite, suite
 
     def test_both_runs_decide_and_a_red_sharded_group_does_not_stop_the_suite(self, checkouts, fake_backend, tmp_path):
         """Fail late: the group and the suite run at once; either one red makes the run red, and the suite's

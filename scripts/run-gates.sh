@@ -31,7 +31,8 @@
 # Nothing forces selective (GATES_FULL=0 does not).
 # ONE SIDE: GATES_SIDES=js or GATES_SIDES=backend (default both) runs that side only; the other prints that
 # it was skipped and records nothing. Ignored on a push; GATES_SIDES=js with --real-pg is refused.
-# --real-pg --full also runs the sharded group (--ds=config.settings_sharded -m sharded) beside the suite,
+# SHARDS: a selective run on PostgreSQL also runs the selected files' `sharded` tests, without the two
+# *_equal_single_db comparisons. --real-pg --full runs the whole group (--ds=config.settings_sharded -m sharded) beside the suite,
 # under xdist: GATES_SHARDED_WORKERS of PYTEST_WORKERS (default a sixth, rounded up).
 #
 # FAIL LATE. Static checks run before a side's tests, but a red tsc / eslint / ruff / makemigrations does
@@ -771,6 +772,9 @@ pytest_finish() {
 }
 
 # pg_only_tests — node ids of every test SQLite skips, from the scanner test_concurrency.py pins the set with.
+# How a test file says it holds `sharded` tests: the decorator, the mark, or a module-level pytestmark
+# (tests/test_backend_test_selection.py checks it against what pytest collects).
+SHARDED_MARK='^[[:space:]]*@([[:alnum:]_]+\.)?sharded([^[:alnum:]_]|$)|mark\.sharded|^pytestmark.*[^[:alnum:]_]sharded([^[:alnum:]_]|$)|= sharded\('
 pg_only_tests() {
     # GATES_PG_ONLY_TESTS is the test seam (the gate tests' stand-in python has no Django).
     [ -n "${GATES_PG_ONLY_TESTS:-}" ] && { printf '%s\n' "$GATES_PG_ONLY_TESTS"; return 0; }
@@ -938,8 +942,20 @@ if [ "$RUN_BACKEND" = 1 ] || [ -n "$BACKEND_READERS" ]; then
     # SHARDED GROUP BESIDE THE SUITE (`--real-pg --full`): the four civilization shards exist only under
     # settings_sharded, so the suite skips the group and it runs at the same time, GATES_SHARDED_WORKERS of the
     # PYTEST_WORKERS (default a sixth, rounded up) and the suite the rest, its own log (§13.18).
-    SHARDED_PID=""
-    if [ "$REAL_PG" = 1 ] && [ "$FULL_RUN" = 1 ]; then
+    # A selective run on PostgreSQL runs the group too, but only the `sharded` files the selection picked
+    # (2026-12-29, user decision): before, a change that broke a shard was first seen by the daily CI. A whole
+    # suite the selector asked for has no file list; its group stays with `--real-pg --full` and the daily CI.
+    SHARDED_PID=""; SHARDED_PATHS=""
+    if [ "$FULL_RUN" = 0 ] && [ "$RUN_BACKEND" = 1 ] && [ -n "$REAL_PG_ARGS" ] && [ -n "$PYTEST_PATHS" ]; then
+        # shellcheck disable=SC2086
+        SHARDED_PATHS=$(grep -lE "$SHARDED_MARK" $PYTEST_PATHS 2>/dev/null)
+        # The two that ask every endpoint both ways are half of the group's time (2026-12-29, a souls change:
+        # 1760 worker-seconds with them, 824 without): the daily CI's, unless they are what changed.
+        for f in $(echo "$SHARDED_PATHS" | grep 'equal_single_db'); do
+            echo "$CHANGED_BE" | grep -qxF "backend/$f" || SHARDED_PATHS=$(echo "$SHARDED_PATHS" | grep -vxF "$f")
+        done
+    fi
+    if [ -n "$SHARDED_PATHS" ] || { [ "$REAL_PG" = 1 ] && [ "$FULL_RUN" = 1 ]; }; then
         SHARDED_XDIST=""
         if [ -n "$XDIST" ]; then
             SHARDED_WORKERS="${GATES_SHARDED_WORKERS:-$(( (PYTEST_WORKERS + 5) / 6 ))}"
@@ -947,12 +963,12 @@ if [ "$RUN_BACKEND" = 1 ] || [ -n "$BACKEND_READERS" ]; then
             SHARDED_XDIST="-n $SHARDED_WORKERS --dist worksteal"
             XDIST="-n $MAIN_WORKERS --dist worksteal"
         fi
-        echo "  → pytest: sharded group (--ds=config.settings_sharded -m sharded, ${SHARDED_XDIST:-serial}) beside the suite (${XDIST:-serial})"
+        echo "  → pytest: sharded group${SHARDED_PATHS:+, the $(echo "$SHARDED_PATHS" | grep -c .) selected files} (--ds=config.settings_sharded -m sharded, ${SHARDED_XDIST:-serial}) beside the suite (${XDIST:-serial})"
         SHARDED_LOG=$(mktemp "${TMPDIR:-/tmp}/prepush-pytest-sharded.XXXXXX")
         # shellcheck disable=SC2086
         SECRET_KEY="$CI_SECRET_KEY" SOULLEDGER_GATE_STATUS="$SHARDED_LOG.status" "$PY" -m pytest -v --no-header --no-cov --durations=30 --durations-min=5 \
             $SHARDED_XDIST -o faulthandler_timeout="$TEST_TIMEOUT" -o faulthandler_exit_on_timeout=true \
-            $REAL_PG_ARGS --ds=config.settings_sharded -m sharded >"$SHARDED_LOG" 2>&1 &
+            $REAL_PG_ARGS --ds=config.settings_sharded -m sharded $SHARDED_PATHS >"$SHARDED_LOG" 2>&1 &
         SHARDED_PID=$!
     fi
     PYARGS=(-v --no-header --no-cov --durations=30 --durations-min=5 $XDIST

@@ -2,7 +2,10 @@
 
 Reads the script and the test tree as files; imports nothing from the apps.
 """
+import ast
 import importlib.util
+import re
+import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -172,3 +175,29 @@ def test_the_import_graph_is_read_with_ast(tmp_path, monkeypatch):
     # mutations, each -> red: a regex over the source (e gains an edge); stop skipping test files or
     # migrations (f gains one); drop the `module == "apps"` alias branch (c loses its edge)
     assert sel.importers() == {"a": {"b", "c", "d"}}
+
+
+def test_the_gates_text_rule_finds_every_file_with_sharded_tests():
+    """run-gates.sh greps the selection for the files that hold `sharded` tests (SHARDED_MARK). Every way a file here
+    marks one must match, or that file's shard tests silently never run at the gate. Mutation: drop `@…sharded` from
+    the pattern -> red."""
+    script = (ROOT / "scripts/run-gates.sh").read_text()
+    pattern = re.search(r"^SHARDED_MARK='(.*)'$", script, re.MULTILINE).group(1)
+    files = [f"backend/{t}" for t in sel.all_test_files()]
+    hit = set(subprocess.run(["grep", "-lE", pattern, *files], cwd=ROOT, capture_output=True, text=True).stdout.split())
+
+    def marks(path):
+        """`sharded` used as a decorator, in a pytestmark, or called, anywhere in the file."""
+        tree = ast.parse((ROOT / path).read_text())
+        name = lambda n: getattr(n, "id", getattr(n, "attr", None))  # noqa: E731
+        for node in ast.walk(tree):
+            if any(name(d) == "sharded" for d in getattr(node, "decorator_list", ())):
+                return True
+            if isinstance(node, ast.Assign) and any(name(t) == "pytestmark" for t in node.targets) \
+                    and any(name(n) == "sharded" for n in ast.walk(node.value)):
+                return True
+        return False
+
+    want = {f for f in files if marks(f)}
+    assert len(want) > 20
+    assert want <= hit, sorted(want - hit)
