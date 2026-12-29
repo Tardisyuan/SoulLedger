@@ -690,6 +690,15 @@ describe("DashboardPage permission gate", () => {
     expect(await screen.findByText("dashboard.tab_ledger")).toBeInTheDocument();
   });
 
+  // The overview asks `judgment.read`; a guard, a viewer and a moderator got an empty page (2026-12-30).
+  it("says which permission the overview needs instead of drawing nothing", async () => {
+    mockUser = { role: "MODERATOR", permissions: ["dashboard.read", "social.moderate"] };
+
+    renderPage();
+
+    expect(await screen.findByTestId("permission-denied")).toBeInTheDocument();
+  });
+
   // A moderator holds dashboard.read and not ledger.read: 更多 used to ask for the census anyway, get a 403, and say
   // 「加载统计数据失败」 (the demo's moderator, 2026-11-08). The to-do strip stays; the census is the 403 state.
   it("does not ask for the census without ledger.read, and says so rather than that it failed", async () => {

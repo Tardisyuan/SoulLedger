@@ -156,6 +156,7 @@ describe("SoulDetailPage — rebirth form selection", () => {
     await screen.findByRole("radio", { name: "HUNGRY_GHOST" });
     fireEvent.click(screen.getByRole("radio", { name: "HUNGRY_GHOST" }));
     fireEvent.click(screen.getByRole("button", { name: /souls\.detail\.reincarnate/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "common.confirm" }));
 
     await waitFor(() => expect(mockReborn).toHaveBeenCalledTimes(1));
     expect(mockReborn).toHaveBeenCalledWith(
@@ -177,6 +178,7 @@ describe("SoulDetailPage — rebirth form selection", () => {
     renderPage();
     fireEvent.click(await screen.findByRole("radio", { name: "HUNGRY_GHOST" }));
     fireEvent.click(screen.getByRole("button", { name: /souls\.detail\.reincarnate/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "common.confirm" }));
     await waitFor(() =>
       expect(mockShowToast).toHaveBeenCalledWith("reincarnation.error.rebirth_continent_not_applicable", "error")
     );
@@ -193,6 +195,7 @@ describe("SoulDetailPage — rebirth form selection", () => {
     fireEvent.click(screen.getByRole("radio", { name: "ANIMAL" }));
     expect(screen.queryByTestId("rebirth-pick-form")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /souls\.detail\.reincarnate/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "common.confirm" }));
     await waitFor(() => expect(mockReborn).toHaveBeenCalledTimes(1));
     expect(mockReborn.mock.calls[0][0]).toMatchObject({ rebirth_form: "ANIMAL" });
   });
@@ -206,6 +209,7 @@ describe("SoulDetailPage — rebirth form selection", () => {
     await screen.findByTestId("rebirth-suggestion");
     expect(screen.getByRole("radio", { name: "ANIMAL" })).toBeChecked();
     fireEvent.click(screen.getByRole("button", { name: /souls\.detail\.reincarnate/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "common.confirm" }));
     await waitFor(() => expect(mockReborn).toHaveBeenCalledTimes(1));
     expect(mockReborn.mock.calls[0][0]).toMatchObject({ rebirth_form: "ANIMAL" });
 
@@ -223,6 +227,7 @@ describe("SoulDetailPage — rebirth form selection", () => {
     expect(screen.queryByTestId("rebirth-pick-form")).toBeNull();
     expect(button).toBeEnabled();
     fireEvent.click(button);
+    fireEvent.click(await screen.findByRole("button", { name: "common.confirm" }));
     await waitFor(() => expect(mockReborn).toHaveBeenCalledTimes(1));
     expect(mockReborn.mock.calls[0][0]).not.toHaveProperty("rebirth_form");
   });
@@ -233,6 +238,7 @@ describe("SoulDetailPage — rebirth form selection", () => {
 
     fireEvent.click(await screen.findByRole("radio", { name: "HUMAN" }));
     fireEvent.click(screen.getByRole("button", { name: /souls\.detail\.reincarnate/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "common.confirm" }));
     await waitFor(() => expect(mockReborn).toHaveBeenCalledTimes(1));
   });
 
@@ -271,6 +277,7 @@ describe("SoulDetailPage — monthly rebirth quota (第五十一批 Q-3)", () =>
     fireEvent.click(await screen.findByRole("radio", { name: "HUMAN" }));
     expect(screen.queryByTestId("rebirth-quota-full")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /souls\.detail\.reincarnate/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "common.confirm" }));
 
     expect(await screen.findByTestId("rebirth-quota-full")).toHaveTextContent("rebirths.quota.full");
     expect(mockReborn).toHaveBeenCalledTimes(1);

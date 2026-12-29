@@ -348,3 +348,18 @@ def test_rows_follow_the_data_scope_and_the_totals_stay_the_halls(api_client, ju
     assert (body["opening"], body["received"], body["disbursed"], body["closing"]) == (18, 45, 25, 38)
     exported = api_client.get(EXPORT, {"month": "2026-06"}).content.decode()
     assert "甲" in exported and "乙" not in exported
+
+
+@pytest.mark.django_db
+def test_the_cited_article_is_the_snapshot_code_on_the_page_and_in_the_csv(api_client, judge_user, souls):
+    """The form writes `statute_snapshot`; the old text column stays empty. Both readers used only the old column, so
+    every record that cites an article showed none (walk of 2026-12-30)."""
+    cited = _record(souls[0], RecordType.DEMERIT, 5, dt.datetime(2026, 6, 3, tzinfo=UTC), description="cited")
+    old = _record(souls[0], RecordType.DEMERIT, 5, dt.datetime(2026, 6, 3, tzinfo=UTC), description="old")
+    SoulRecord.all_objects.filter(pk=cited.pk).update(statute_snapshot={"code": "CN-12"}, statute_clause="")
+    SoulRecord.all_objects.filter(pk=old.pk).update(statute_snapshot=None, statute_clause="旧条文")
+    _login(api_client, judge_user, "ledger.read")
+    page = str(api_client.get(URL, {"month": "2026-06"}).json())
+    file = api_client.get(EXPORT, {"month": "2026-06"}).content.decode()
+    for body in (page, file):
+        assert "CN-12" in body and "旧条文" in body

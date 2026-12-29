@@ -127,9 +127,7 @@ class MenuViewSet(AuditUserViewSetMixin, CodenameViewSetMixin, viewsets.ModelVie
         every = is_menu_admin(user)
         # ponytail: the rows are shared by every request of this process, read-only (deepcopy drops their prefetch
         # caches: QuerySet.__deepcopy__ does not copy results). Copy them if a serializer ever writes to a row.
-        rows = menu_rows.get(every, lambda: _menu_rows(every))
-        if not every:
-            rows = [m for m in rows if menu_is_visible_to(m, user)]
+        rows = [m for m in menu_rows.get(every, lambda: _menu_rows(every)) if menu_is_visible_to(m, user)]
         page = self.paginate_queryset(rows)
         if page is None:
             return Response(self.get_serializer(rows, many=True).data)

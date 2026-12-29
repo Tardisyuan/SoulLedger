@@ -23,7 +23,7 @@ from apps.core.permissions import CodenamePermission, TenantPermission
 from apps.core.problems import problem
 from apps.core.tenant import is_hall_less_admin, request_tenant, scope_to_tenant, within_reach
 from apps.disposition.models import Disposition
-from apps.ledger.journal import JournalParamError, build_journal, journal_records, rows_in_data_scope
+from apps.ledger.journal import JournalParamError, build_journal, cited_article, journal_records, rows_in_data_scope
 from apps.ledger.models import BalanceSnapshot, SoulCensusSnapshot
 from apps.ledger.serializers import (
     LedgerEffectiveSerializer,
@@ -344,7 +344,7 @@ class LedgerJournalExportView(APIView):
                 csv_safe(r.record_type),
                 csv_safe(r.category),
                 csv_safe(r.description),
-                csv_safe(r.statute_clause),
+                csv_safe(cited_article(r)),
                 "" if hide or not merit else r.weight,
                 "" if hide or merit else r.weight,
             ])

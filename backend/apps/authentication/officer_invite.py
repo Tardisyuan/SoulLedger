@@ -14,7 +14,7 @@
 import logging
 
 from django.contrib.auth.tokens import PasswordResetTokenGenerator
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 from django.utils.crypto import constant_time_compare
 from django.utils.http import base36_to_int
@@ -22,7 +22,7 @@ from django.utils.http import base36_to_int
 from apps.core.problems import Refusal
 
 from .models import User, UserRole, is_assignable_role
-from .officer_reset import ResetRefusedError, _audit, _link, _send, user_from_uid
+from .officer_reset import ResetRefusedError, _audit, _link, _send, locked_user_from_uid
 from .passwords import set_officer_password, weak_password_reasons
 
 logger = logging.getLogger(__name__)
@@ -76,7 +76,8 @@ def is_pending(user) -> bool:
 def _free_username(email):
     base = (email.split("@", 1)[0] or "officer")[:140]
     name, n = base, 1
-    while User.objects.filter(username=name).exists():
+    # `all_objects`: the unique constraint counts deleted accounts too; `objects` hid them and the insert was a 500.
+    while User.all_objects.filter(username=name).exists():
         n += 1
         name = f"{base}{n}"
     return name
@@ -98,7 +99,7 @@ def validate(email, role, tenant, *, username=""):
         if existing.tenant_id == tenant.pk and is_pending(existing):
             return existing
         raise InviteRefusedError("email_taken", "email already belongs to another account", "email")
-    if username and User.objects.filter(username=username).exists():
+    if username and User.all_objects.filter(username=username).exists():
         raise InviteRefusedError("username_taken", f"username '{username}' already exists", "username")
     return None
 
@@ -132,12 +133,28 @@ def invite(email, role, tenant, *, actor, username="", display_name="", request=
     # drawer): an invitation is an account with that role, sent to an address the inviter chooses (audit P-04).
     if not may_assign_role(actor, role):
         raise InviteRefusedError("role_forbidden", "Cannot assign a role more privileged than your own.", "role")
+    if existing is None:
+        try:
+            with transaction.atomic():
+                created = create_invitee(email, role, tenant, username=username, display_name=display_name)
+                _invited(created, email, actor=actor, resent=False, request=request)
+            return created, True
+        except IntegrityError:
+            # Two invitations of one address at once: the other one has the row now, and its mail is on the way.
+            existing = validate(email, role, tenant, username=username)
+            if existing is None:
+                raise
+            return existing, False
     with transaction.atomic():
-        user = existing or create_invitee(email, role, tenant, username=username, display_name=display_name)
-        _audit(user, f"管理员邀请官员 {email}" + ("(重发)" if existing else ""), request=request,
-               changes={"invited_by": str(actor.pk), "role": user.role, "resent": bool(existing)})
-        send_after_commit(user)
-    return user, existing is None
+        _invited(existing, email, actor=actor, resent=True, request=request)
+    return existing, False
+
+
+def _invited(user, email, *, actor, resent, request):
+    """The audit line and the letter of one invitation. In a transaction."""
+    _audit(user, f"管理员邀请官员 {email}" + ("(重发)" if resent else ""), request=request,
+           changes={"invited_by": str(actor.pk), "role": user.role, "resent": resent})
+    send_after_commit(user)
 
 
 def issue_setup_link(user, *, actor, request=None) -> tuple[str, int]:
@@ -160,14 +177,14 @@ def issue_setup_link(user, *, actor, request=None) -> tuple[str, int]:
 def accept(uid, token, new_password, *, request=None) -> User:
     """邀请链接或管理员重置的设置链接,同一个接口。只有邀请链接把邮箱记成已验证(信是发到那个邮箱的);
     重置链接是管理员转交的,证明不了邮箱。"""
-    user = user_from_uid(uid)
-    invited = user is not None and invite_tokens.check_token(user, token)
-    if user is None or not is_pending(user) or not (invited or setup_tokens.check_token(user, token)):
-        raise ResetRefusedError("invite_link_invalid", "邀请链接无效或已过期,请联系管理员重新邀请")
-    reasons = weak_password_reasons(new_password, user)
-    if reasons:
-        raise ResetRefusedError("weak_password", " ".join(r["message"] for r in reasons), reasons)
     with transaction.atomic():
+        user = locked_user_from_uid(uid)
+        invited = user is not None and invite_tokens.check_token(user, token)
+        if user is None or not is_pending(user) or not (invited or setup_tokens.check_token(user, token)):
+            raise ResetRefusedError("invite_link_invalid", "邀请链接无效或已过期,请联系管理员重新邀请")
+        reasons = weak_password_reasons(new_password, user)
+        if reasons:
+            raise ResetRefusedError("weak_password", " ".join(r["message"] for r in reasons), reasons)
         set_officer_password(user, new_password)
         if invited:
             user.email_verified_address = user.email

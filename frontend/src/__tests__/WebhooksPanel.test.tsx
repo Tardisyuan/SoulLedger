@@ -223,6 +223,12 @@ describe("create: the checklist comes from the server and the secret is shown on
     expect(within(form).queryByText(tZh("common.field_required"))).toBeNull();
     fireEvent.click(within(form).getByRole("button", { name: tZh("common.create") }));
     await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith(tZh("death_sync.webhooks.save_failed"), "error"));
+    // The server's refusal of the address itself (it resolves to a private one) says so.
+    deathSyncApi.createWebhook.mockRejectedValue({
+      response: { status: 400, data: { errors: [{ field: "url", code: "invalid", detail: "URL resolves to a private/loopback IP: 10.0.0.1" }] } },
+    });
+    fireEvent.click(within(form).getByRole("button", { name: tZh("common.create") }));
+    await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith(tZh("death_sync.webhooks.url_refused"), "error"));
     expect(screen.queryByTestId("revealed-webhook-secret")).toBeNull();
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });

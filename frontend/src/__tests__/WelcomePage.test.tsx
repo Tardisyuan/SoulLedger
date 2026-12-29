@@ -219,7 +219,7 @@ describe("本殿灵魂: one panel, four cells", () => {
 
 describe("接着做: one primary button, entries from the user's own menus", () => {
   it("a judge: 进入审判台 with the pending count; only the entries their menus have", async () => {
-    signedInJudge();
+    signedInJudge({ permissions: [...((JUDGE as { permissions?: string[] }).permissions ?? []), "soul.create"] });
     mockMenus = [menu(1, "/souls"), menu(2, "/workflow")];
     renderPage();
     await settled();
@@ -231,6 +231,15 @@ describe("接着做: one primary button, entries from the user's own menus", () 
     expect(rows[0]).toHaveTextContent("souls.createwelcome.next_create_soul_hint");
     // /ledger is not in this judge's menus, so 功德统计 is not offered.
     expect(within(nextPanel()).queryByText("ledger.title")).toBeNull();
+  });
+
+  it("without `soul.create` there is no 新建灵魂: the roster it led to has no such button (2026-12-30)", async () => {
+    signedInJudge();
+    mockMenus = [menu(1, "/souls"), menu(2, "/workflow")];
+    renderPage();
+    await settled();
+    await within(nextPanel()).findByText("workflow.title");
+    expect(within(nextPanel()).queryByText("souls.create")).toBeNull();
   });
 
   it.each([

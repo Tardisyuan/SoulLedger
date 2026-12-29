@@ -12,6 +12,8 @@
   "audit.resources.usernotification",
   "caseDesk.dossier.judge.sealed_note_by_civ.gr",
   "caseDesk.dossier.judge.sealed_note_flow_by_civ.gr",
+  "death_sync.webhooks.url_refused",
   "official_notify.cross_judgment_joined.body",
-  "official_notify.cross_judgment_joined.title"
+  "official_notify.cross_judgment_joined.title",
+  "souls.detail.reincarnate_confirm"
 ]

@@ -6,6 +6,11 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import ProfilePage from "@/app/profile/page";
 import { renderWithProviders } from "./support/render";
 
+const mockPush = jest.fn();
+const JUDGE = { username: "u", role: "JUDGE", tenant: { display_name: "中国地府" } };
+let mockUser: Record<string, unknown> = JUDGE;
+jest.mock("@/src/lib/defaultView", () => ({ ...jest.requireActual("@/src/lib/defaultView"), defaultViewRoute: jest.fn(async () => "/welcome") }));
+jest.mock("next/navigation", () => ({ useRouter: () => ({ push: (to: string) => mockPush(to) }) }));
 jest.mock("@soulledger/core/api", () => ({
   authApi: {
     profile: jest.fn(),
@@ -21,7 +26,7 @@ jest.mock("@soulledger/core/api", () => ({
 
 jest.mock("@/src/contexts/I18nContext", () => require("./support/mocks").i18nMock({ locale: "zh-Hans", hydrated: true }));
 jest.mock("@/src/contexts/TenantContext", () => ({
-  useTenant: () => ({ user: { username: "u", role: "JUDGE", tenant: { display_name: "中国地府" } }, setUser: jest.fn() }),
+  useTenant: () => ({ user: mockUser, setUser: jest.fn() }),
 }));
 const mockToast = jest.fn();
 jest.mock("@/src/components/ui/Toast", () => ({ showToast: (...a: unknown[]) => mockToast(...a) }));
@@ -42,7 +47,10 @@ async function openForm(next = "N0t-Guessable!2026", confirm = next, submit = tr
 
 const state = (rule: string) => screen.getByTestId(`password-rule-${rule}`).getAttribute("data-state");
 
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockUser = JUDGE;
+});
 
 it("a 'too common' refusal replaces the reasons and the old sentence with the checklist's own line, keeping the ticks", async () => {
   (authApi.changePassword as jest.Mock).mockRejectedValue({
@@ -119,4 +127,29 @@ it("a success says the other devices were signed out", async () => {
   (authApi.changePassword as jest.Mock).mockResolvedValue({ data: { detail: "ok", access: "a", refresh: "r" } });
   await openForm();
   await waitFor(() => expect(mockToast).toHaveBeenCalledWith("profile.password_changed_others_out", "success"));
+});
+
+it("the first password, once changed, leads on to where a sign-in goes; a later change stays on the page (2026-12-30)", async () => {
+  (authApi.changePassword as jest.Mock).mockResolvedValue({ data: {} });
+  mockUser = { ...JUDGE, password_change_required: true };
+  (authApi.profile as jest.Mock).mockResolvedValue({ data: { username: "u", email: "", role: "JUDGE" } });
+  const { unmount } = renderWithProviders(<ProfilePage />, { i18n: false });
+  const fill = () => {
+    const [oldInput, newInput, confirmInput] = Array.from(document.querySelectorAll('input[type="password"]'));
+    fireEvent.change(oldInput, { target: { value: "oldpw-123" } });
+    fireEvent.change(newInput, { target: { value: "N0t-Guessable!2026" } });
+    fireEvent.change(confirmInput, { target: { value: "N0t-Guessable!2026" } });
+    fireEvent.submit(oldInput.closest("form")!);
+  };
+  await waitFor(() => expect(document.querySelectorAll('input[type="password"]')).toHaveLength(3));
+  fill();
+  await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/welcome"));
+  unmount();
+
+  mockPush.mockClear();
+  mockToast.mockClear();
+  mockUser = JUDGE;
+  await openForm();
+  await waitFor(() => expect(mockToast).toHaveBeenCalledWith("profile.password_changed_others_out", "success"));
+  expect(mockPush).not.toHaveBeenCalled();
 });

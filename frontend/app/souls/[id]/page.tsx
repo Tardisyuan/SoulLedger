@@ -533,7 +533,8 @@ export default function SoulDetailPage() {
     if (sixPaths && !rebirthForm) return;
     if (formOverridden && !formReason.trim()) return;
     setQuotaRefusal(null);
-    reincarnateMutation.mutate();
+    // 执行、饮汤、释放都先问一句,唯独这一步不能撤回却点了就办(走查 2026-12-30)。
+    confirm.ask(t("souls.detail.reincarnate_confirm", { name: soul?.name ?? "" }), () => reincarnateMutation.mutate());
   }
 
   function handleRelease(dispositionId: string) {
@@ -755,7 +756,7 @@ export default function SoulDetailPage() {
           <span aria-hidden="true">·</span>
           {readOnlyAway ? (
             <span data-testid="soul-residing-read-only" title={soul.tenant_code}>
-              {tf("souls.detail.residing_read_only", "Residing in {{tenant}} · read-only", { tenant: soul.tenant_code ?? "" })}
+              {tf("souls.detail.residing_read_only", "Residing in {{tenant}} · read-only", { tenant: tenantLabel(t, { code: soul.tenant_code }, locale) })}
             </span>
           ) : (
             <span data-testid="soul-residing" title={soul.home_tenant.code}>

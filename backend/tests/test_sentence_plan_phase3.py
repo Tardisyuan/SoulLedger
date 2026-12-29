@@ -137,6 +137,20 @@ def test_accepting_an_amendment_inserts_after_the_current_stop_and_shifts_the_re
     assert amended == {judges["cn"].pk, judges["eg"].pk}  # 欧洲的节点没被动,欧洲判官不收
 
 
+def test_an_added_stop_in_the_home_hall_is_a_home_stop(cn, eg, eu, judges):
+    """`is_home` was always False: when that stop's turn came, the hall proposed a dispatch of the soul to itself."""
+    soul, p = _two_stops(cn, eg, eu)
+    case = _open_amendment(judges["eg"], soul)
+    _conclude(judges["eg"], case, plan_changes={"add": [{"realm_code": plan.stop_realm(eg), "sentence_years": 3}]})
+    req = SentencePlanRequest.all_objects.get(plan=p)
+    here = {**req.changes["add"][0], "tenant_code": "CN_DIYU", "realm_code": plan.stop_realm(cn)}
+    SentencePlanRequest.all_objects.filter(pk=req.pk).update(changes={"add": [here, req.changes["add"][0]]})
+    response = _c(judges["cn"]).post(f"{PLANS}{p.pk}/requests/{req.pk}/decide/", {"decision": "ACCEPT"}, format="json")
+    assert response.status_code == 200, response.data
+    assert [(n.tenant_code, n.is_home) for n in SentenceNode.all_objects.filter(plan=p, added_by_request_id=req.pk)
+            .order_by("order")] == [("CN_DIYU", True), ("EG_DUAT", False)]
+
+
 def test_a_soul_whose_stop_is_served_stays_until_the_original_judge_decides(cn, eg, eu, judges):
     """§4.2:加减项审判未结时刑满 → WAITING;结案生成请求 → 仍留在 X;驳回 → 回家并调往下一站。"""
     soul, p = _two_stops(cn, eg, eu)

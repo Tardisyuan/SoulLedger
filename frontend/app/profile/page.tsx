@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { authApi } from "@soulledger/core/api";
 import { problemFieldErrors } from "@soulledger/core/api/client";
@@ -24,6 +25,7 @@ import { MissingValue } from "@/src/components/ui/DomainValue";
 import { cn } from "@/lib/utils";
 import { SingleKeyShortcutsToggle } from "@/src/components/layout/ShortcutHelp";
 import { SealReadbackToggle } from "@/src/components/judgment/SealReadback";
+import { defaultViewRoute } from "@/src/lib/defaultView";
 import { DefaultViewSection } from "@/src/components/profile/DefaultViewSection";
 import { sectionMark } from "@/src/lib/sectionMark";
 
@@ -31,6 +33,7 @@ export default function ProfilePage() {
   const { t, locale } = useI18n();
   const { user, setUser } = useTenant();
   const queryClient = useQueryClient();
+  const router = useRouter();
   // 密码须先改(首次登录 / 管理员重置 / 超期):只剩改密码这一节,别的节要调的接口此刻都是 403。
   const mustChange = user?.password_change_required === true;
   // 角色要求两步验证而没开(2026-10-29):只剩开启两步验证这一节(改密码仍可用),别的节此刻都是 403。
@@ -100,7 +103,11 @@ export default function ProfilePage() {
       // The change signed every other device out; this one already holds a fresh token pair.
       showToast(t("profile.password_changed_others_out"), "success");
       // The page then fills out again (the other sections were hidden only while the password was owed).
-      if (mustChange && user) setUser({ ...user, password_change_required: false });
+      if (mustChange && user) {
+        setUser({ ...user, password_change_required: false });
+        // The first password is behind them: on to where a sign-in goes, the first-time setup included.
+        if (!user.mfa_setup_required) void defaultViewRoute(user).then((to) => router.push(to));
+      }
     },
     onError: (err: unknown) => {
       const response = (err as { response?: { status?: number; data?: unknown } })?.response;

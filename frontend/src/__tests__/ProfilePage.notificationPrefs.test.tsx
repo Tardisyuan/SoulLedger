@@ -7,6 +7,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import ProfilePage from "@/app/profile/page";
 import { renderWithProviders } from "./support/render";
 
+jest.mock("next/navigation", () => ({ useRouter: () => ({ push: jest.fn() }) }));
 jest.mock("@soulledger/core/api", () => ({
   authApi: { profile: jest.fn(), updateProfile: jest.fn(), changePassword: jest.fn(), preferences: jest.fn(), updatePreferences: jest.fn() },
   notificationsApi: { emailStatus: jest.fn() },

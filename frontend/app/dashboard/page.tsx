@@ -287,7 +287,7 @@ function DashboardContent() {
       <div className="space-y-4 md:space-y-6">
         {activeTab === "overview" ? (
           // v4 概览(第七批 S04):今日待审、近 12 周结案、待经手。
-          <RequirePermission permissions="judgment.read">
+          <RequirePermission permissions="judgment.read" fallback={<PermissionDenied permission="judgment.read" />}>
             <HallOverview />
           </RequirePermission>
         ) : activeTab === "more" ? (

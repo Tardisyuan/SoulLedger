@@ -74,6 +74,14 @@ def user_from_uid(uid) -> User | None:
         return None
 
 
+def locked_user_from_uid(uid) -> User | None:
+    """The same account with its row locked: a one-time link is checked on what is in the database now. Without the
+    lock several submissions of one link each passed the check, each answered "password set", and only the last
+    one's password worked. In a transaction."""
+    user = user_from_uid(uid)
+    return user and User.objects.select_for_update(of=("self",)).filter(pk=user.pk).first()
+
+
 def is_officer(user) -> bool:
     return user is not None and user.is_active and user.role != UserRole.SOUL
 
@@ -217,15 +225,14 @@ class ResetRefusedError(Exception):
 
 
 def confirm_reset(uid, token, new_password, *, request=None) -> User:
-    user = user_from_uid(uid)
-    # 无效 / 过期 / 已用 / 非官员 / 邮箱未验证 / 已停用,一律同一个答案。
-    if not can_receive_reset(user) or not reset_tokens.check_token(user, token):
-        raise ResetRefusedError("reset_link_invalid", "链接无效或已过期,请重新申请")
-    reasons = weak_password_reasons(new_password, user)
-    if reasons:
-        raise ResetRefusedError("weak_password", " ".join(r["message"] for r in reasons), reasons)
-
     with transaction.atomic():
+        user = locked_user_from_uid(uid)
+        # 无效 / 过期 / 已用 / 非官员 / 邮箱未验证 / 已停用,一律同一个答案。
+        if not can_receive_reset(user) or not reset_tokens.check_token(user, token):
+            raise ResetRefusedError("reset_link_invalid", "链接无效或已过期,请重新申请")
+        reasons = weak_password_reasons(new_password, user)
+        if reasons:
+            raise ResetRefusedError("weak_password", " ".join(r["message"] for r in reasons), reasons)
         set_officer_password(user, new_password)
         end_sessions(user)  # 刷新令牌进黑名单 + session_version +1:已签发的 access 也立刻失效
         end_push_registrations(user)  # 所有设备都退出了,推送登记一并删

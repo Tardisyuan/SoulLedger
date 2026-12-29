@@ -369,7 +369,8 @@ def _apply(soul, plan, req):
             _save(node, "order")
         for i, item in enumerate(added, start=1):
             added_nodes.append(SentenceNode.objects.create(
-                plan=plan, order=anchor + i, tenant_code=item["tenant_code"], is_home=False,
+                plan=plan, order=anchor + i, tenant_code=item["tenant_code"],
+                is_home=item["tenant_code"] == plan.tenant.code,  # else the hall "dispatches" the soul to itself
                 status=SentenceNodeStatus.PENDING, realm_code=item["realm_code"],
                 sentence_years=item["sentence_years"], is_eternal=item["is_eternal"],
                 memory_reset=item["memory_reset"], added_by_request_id=req.pk,

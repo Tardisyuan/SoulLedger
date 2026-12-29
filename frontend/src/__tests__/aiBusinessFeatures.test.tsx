@@ -52,6 +52,13 @@ describe("PermissionWhy", () => {
     expect(screen.getByTestId("permission-why-answer").textContent).not.toContain("judgment.assign");
   });
 
+  it("lists several roles with a comma, not with the half of a quotation mark names_or carries (2026-12-30)", async () => {
+    (permApi.explain as jest.Mock).mockResolvedValue({ data: { ...explanation, roles_that_can: ["ADMIN", "SYSTEM_ADMIN"] } });
+    render(<PermissionWhy action="judgment.assign" />);
+    fireEvent.click(screen.getByTestId("permission-why"));
+    expect((await screen.findByTestId("permission-why-answer")).textContent).not.toContain("names_or");
+  });
+
   it("puts the model's wording beside the lexicon sentence, labelled as AI", async () => {
     (permApi.explain as jest.Mock).mockResolvedValue({ data: { ...explanation, explanation: "Only an administrator reassigns cases." } });
     render(<PermissionWhy action="judgment.assign" />);

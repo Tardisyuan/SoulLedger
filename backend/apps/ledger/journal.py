@@ -44,6 +44,12 @@ class JournalParamError(ValueError):
         self.field = field
 
 
+def cited_article(record) -> str:
+    """The article a record cites, as text: its snapshot's code (what the form writes since the corpus came), else the
+    old free-text column. Reading only the old one left every cited record blank here and in the CSV."""
+    return (record.statute_snapshot or {}).get("code") or record.statute_clause
+
+
 def month_bounds(month: str) -> tuple[dt.datetime, dt.datetime]:
     """[start, end) of `YYYY-MM` in the current (UTC) timezone."""
     m = MONTH_RE.match(month)
@@ -167,7 +173,7 @@ def build_journal(
             "category": r.category,
             "description": r.description,
             "weight": r.weight,
-            "statute_clause": r.statute_clause,
+            "statute_clause": cited_article(r),
             "recorded_at": r.recorded_at,
             "day": timezone.localtime(r.recorded_at).date(),
         }

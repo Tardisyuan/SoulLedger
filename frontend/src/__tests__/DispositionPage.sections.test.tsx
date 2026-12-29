@@ -131,7 +131,7 @@ describe("处置页按服务端分三段", () => {
     const line = (await screen.findByText("Soul forever")).closest<HTMLElement>('[data-testid="disposition-pending-row"]')!;
     expect(within(line).getByText("disposition.term_eternal")).toBeInTheDocument();
     fireEvent.click(within(line).getByRole("button", { name: "disposition.execute" }));
-    fireEvent.click(await screen.findByRole("button", { name: "disposition.confirm_execute" }));
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "disposition.execute" }));
     await waitFor(() => expect(dispositionApi.execute).toHaveBeenCalledWith("forever"));
   });
 
@@ -191,7 +191,7 @@ describe("处置页按服务端分三段", () => {
     await screen.findByText("Soul p");
     const [pending] = screen.getAllByTestId("disposition-pending-row");
     fireEvent.click(within(pending).getByRole("button", { name: "disposition.execute" }));
-    fireEvent.click(await screen.findByRole("button", { name: "disposition.confirm_execute" }));
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "disposition.execute" }));
     await waitFor(() => expect(dispositionApi.execute).toHaveBeenCalledWith("p"));
     await waitFor(() => expect(spy).toHaveBeenCalledWith({ queryKey: ["souls"] }));
     expect(spy).toHaveBeenCalledWith({ queryKey: ["dispositions"] });

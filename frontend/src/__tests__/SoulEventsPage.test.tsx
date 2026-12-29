@@ -104,6 +104,14 @@ describe("SoulEventsPage", () => {
     expect(row.textContent).not.toContain("JUDGING");
   });
 
+  it("a dispatch step, logged as STATE_CHANGED with no states, says which step it was (2026-12-30)", async () => {
+    mockedList.mockResolvedValue(page([event({ payload: { action: "DISPATCH_PROPOSED", reason: "移交" } })]));
+    renderPage();
+    const row = (await screen.findByRole("link", { name: "周阿满" })).closest("tr")!;
+    expect(within(row).getByText(`${tZh("souls.events.DISPATCH_CREATED")} · 移交`)).toBeInTheDocument();
+    expect(row.textContent).not.toContain(tZh("common.value.unrecorded"));
+  });
+
   it("writes 系统 for a system actor", async () => {
     mockedList.mockResolvedValue(page([event({ actor: "system", event_type: "DEATH_SYNC_RECEIVED", payload: {} })]));
     renderPage();

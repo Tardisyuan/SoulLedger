@@ -22,7 +22,7 @@ import { MissingValue } from "@/src/components/ui/DomainValue";
 import { EVENT_LABELS } from "@/lib/events/eventHandlers";
 import { StatusBadge } from "@/src/components/ui/StatusBadge";
 import type { BadgeTone } from "@/src/components/ui/Badge";
-import { responseCode } from "@soulledger/core/api/client";
+import { problemFieldErrors, responseCode } from "@soulledger/core/api/client";
 
 const WEBHOOKS_QUERY = ["death-sync", "webhooks"] as const;
 const DELIVERIES_QUERY = ["death-sync", "webhook-deliveries"] as const;
@@ -259,7 +259,8 @@ function WebhookDialog({
     mutationFn: (body: AdminWebhookCreate) =>
       webhook ? deathSyncApi.updateWebhook(webhook.id, { url: body.url, events: body.events }) : deathSyncApi.createWebhook(body),
     onSuccess: ({ data }) => onSaved(data, webhook === null),
-    onError: () => showToast(t("death_sync.webhooks.save_failed"), "error"),
+    onError: (error) =>
+      showToast(t(problemFieldErrors(error).url ? "death_sync.webhooks.url_refused" : "death_sync.webhooks.save_failed"), "error"),
   });
   const urlOk = /^https?:\/\/\S+$/.test(url.trim());
   const urlError = !tried || urlOk ? undefined : url.trim() ? t("death_sync.webhooks.url_invalid") : t("common.field_required");

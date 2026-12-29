@@ -375,6 +375,20 @@ export function makeSystemEventLabels(t: Translate, civilization?: string | null
   };
 }
 
+/** 调拨的每一步都记成 `STATE_CHANGED` + `action`,没有新旧状态;按状态画就成了「尚未记录 → 尚未记录」。 */
+const DISPATCH_STEP: Record<string, string> = {
+  DISPATCH_PROPOSED: "DISPATCH_CREATED",
+  DISPATCH_APPROVED: "DISPATCH_APPROVED",
+  DISPATCH_REJECTED: "DISPATCH_REJECTED",
+  DISPATCH_EXECUTED: "DISPATCH_EXECUTED",
+};
+
+export function dispatchStep(p: Record<string, unknown>, labels: SystemEventLabels): string | null {
+  if (p.old_state || p.new_state || typeof p.action !== "string" || !p.action.startsWith("DISPATCH_")) return null;
+  const reason = typeof p.reason === "string" && p.reason.trim() ? ` · ${p.reason.trim()}` : "";
+  return `${labels.eventType(DISPATCH_STEP[p.action] ?? "DISPATCH_STATUS_CHANGED")}${reason}`;
+}
+
 /** Defect fix: render the event's actual payload, not the bare event_type
  * token — a bare "STATE_CHANGED" row told the user nothing a raw audit
  * table wouldn't already show worse.
@@ -390,6 +404,8 @@ export function describeSystemEvent(e: SoulEvent, labels: SystemEventLabels): st
   const event = labels.eventType(e.event_type);
   switch (e.event_type) {
     case "STATE_CHANGED": {
+      const dispatch = dispatchStep(p, labels);
+      if (dispatch) return dispatch;
       const oldState = labels.state(typeof p.old_state === "string" ? p.old_state : null);
       const newState = labels.state(typeof p.new_state === "string" ? p.new_state : null);
       const reason = typeof p.reason === "string" && p.reason ? ` · ${p.reason}` : "";

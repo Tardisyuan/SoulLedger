@@ -36,7 +36,7 @@ TWO THINGS THAT LOOK LIKE OVERSIGHTS AND ARE NOT:
   behaviour is identical on both backends.
 """
 
-from apps.core.tenant import ADMIN_ROLE, ADMIN_ROLES  # noqa: F401  ADMIN_ROLE: re-exported
+from apps.core.tenant import ADMIN_ROLE, ADMIN_ROLES, is_hall_less_admin  # noqa: F401  ADMIN_ROLE: re-exported
 
 
 def is_menu_admin(user) -> bool:
@@ -87,6 +87,8 @@ def menu_is_visible_to(menu, user) -> bool:
     # through here -- `visible_menus` returns its queryset untouched.
     if getattr(menu, "is_deleted", False):
         return False
+    if menu.path == "/halls" and not is_hall_less_admin(user):
+        return False  # `GET /tenants/overview/` answers 403 to an ADMIN bound to one hall: no door to it either
     if is_menu_admin(user):
         return True
     if not menu.roles:

@@ -386,7 +386,7 @@ function DispositionPageContent() {
         isOpen={showExecuteModal !== null}
         title={t("disposition.confirm_execute")}
         message={t("disposition.execute_warning")}
-        confirmText={t("disposition.confirm_execute")}
+        confirmText={t("disposition.execute")}
         confirmLoading={executeMutation.isPending}
         onCancel={() => setShowExecuteModal(null)}
         onConfirm={() => showExecuteModal && executeMutation.mutate(showExecuteModal)}

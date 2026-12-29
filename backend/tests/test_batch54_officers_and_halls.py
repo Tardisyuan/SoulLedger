@@ -98,6 +98,59 @@ class TestInvite:
         again = admin_client.post("/api/v1/auth/officer-invite/accept/", body, format="json")
         assert (again.status_code, again.data["code"]) == (400, "invite_link_invalid")
 
+    def test_a_deleted_accounts_username_does_not_break_the_next_invitation(self, admin_client, cn_admin_user):
+        """The unique constraint counts deleted accounts; the search for a free name did not, so this was a 500."""
+        old = User.objects.create_user(username="again", email="again@example.com", password=None, role="JUDGE",
+                                       tenant=cn_admin_user.tenant)
+        old.delete()
+        res = admin_client.post("/api/v1/users/invite/", {"email": "again@example.com", "role": "JUDGE"}, format="json")
+        assert res.status_code == 201 and res.data["username"] == "again2", res.data
+
+    def test_the_loser_of_two_invitations_at_once_gets_the_winners_account(self, admin_client, cn_admin_user, monkeypatch):
+        from apps.authentication import officer_invite
+
+        won = User.objects.create_user(username="race", email="race@example.com", password=None, role="JUDGE",
+                                       tenant=cn_admin_user.tenant)
+        real, asked = officer_invite.validate, []
+
+        def before_the_winner_commits(*args, **kwargs):
+            asked.append(1)
+            return None if len(asked) == 1 else real(*args, **kwargs)
+
+        monkeypatch.setattr(officer_invite, "validate", before_the_winner_commits)
+        res = admin_client.post("/api/v1/users/invite/", {"email": "race@example.com", "role": "JUDGE"}, format="json")
+        assert res.status_code == 200 and res.data["id"] == won.pk, res.data
+
+    @pytest.mark.parametrize("flow", ["invite", "reset"])
+    def test_a_one_time_link_is_checked_on_the_row_as_it_is_now(self, cn_admin_user, monkeypatch, flow):
+        """Two submissions at once: the second one read the account before the first one's password was written."""
+        from apps.authentication import officer_invite, officer_reset
+
+        first, second = "A-very-good-passphrase-2026", "Another-good-passphrase-2026"
+        user = User.objects.create_user(username="twice", email="twice@example.com", role="JUDGE",
+                                        password=None if flow == "invite" else "The-old-passphrase-2026",
+                                        tenant=cn_admin_user.tenant, email_verified_address="twice@example.com")
+        tokens, submit = ((officer_invite.invite_tokens, officer_invite.accept) if flow == "invite"
+                          else (officer_reset.reset_tokens, officer_reset.confirm_reset))
+        token, stale = tokens.make_token(user), [User.objects.get(pk=user.pk) for _ in range(2)]
+        monkeypatch.setattr(officer_reset, "user_from_uid", lambda uid: stale.pop())
+        submit("uid", token, first)
+        with pytest.raises(officer_reset.ResetRefusedError):
+            submit("uid", token, second)
+        user.refresh_from_db()
+        assert user.check_password(first)
+
+    def test_an_admin_of_one_hall_is_not_offered_the_page_of_every_hall(self, admin_client, global_admin_client):
+        from apps.menus.models import Menu
+
+        Menu.objects.get_or_create(path="/halls", defaults={"name": "各殿概况", "roles": ["ADMIN"]})
+
+        def paths(client):
+            res = client.get("/api/v1/menus/")
+            return {m["path"] for m in res.data["results"]}
+
+        assert "/halls" in paths(global_admin_client) and "/halls" not in paths(admin_client)
+
     def test_import_row_without_password_but_with_email_is_invited(self, admin_client, django_capture_on_commit_callbacks):
         from django.core.files.uploadedfile import SimpleUploadedFile
 

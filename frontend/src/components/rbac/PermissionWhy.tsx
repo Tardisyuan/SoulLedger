@@ -12,7 +12,7 @@ import { Button } from "@/src/components/ui/Button";
  * 不用 react-query:它画在几十处 403 里,那些地方(和它们的测试)不一定挂了 QueryClientProvider。
  */
 export function PermissionWhy({ action, object }: { action: string; object?: string }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [state, setState] = useState<"idle" | "loading" | "failed" | PermissionExplanation>("idle");
   const label = (prefix: string, value: string) => {
     const key = `${prefix}.${value}`;
@@ -38,7 +38,7 @@ export function PermissionWhy({ action, object }: { action: string; object?: str
   if (state === "loading") return <span role="status">{t("perm_explain.loading")}</span>;
   if (state === "failed") return <span role="status" data-testid="permission-why-failed">{t("perm_explain.failed")}</span>;
 
-  const roles = (names: string[]) => names.map((r) => label("users.roles", r)).join(t("permission.names_or"));
+  const roles = (names: string[]) => names.map((r) => label("users.roles", r)).join(locale === "zh-Hans" ? "、" : ", ");
   return (
     <div data-testid="permission-why-answer" role="status" className="mt-2 space-y-1 text-left">
       <p data-testid="permission-why-reason">{t(`perm_explain.reason.${state.reason}`)}</p>

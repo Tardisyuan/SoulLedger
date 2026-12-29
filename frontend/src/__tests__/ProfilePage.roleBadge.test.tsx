@@ -7,6 +7,7 @@ import { screen } from "@testing-library/react";
 import ProfilePage from "@/app/profile/page";
 import { renderWithProviders } from "./support/render";
 
+jest.mock("next/navigation", () => ({ useRouter: () => ({ push: jest.fn() }) }));
 jest.mock("@soulledger/core/api", () => ({
   authApi: {
     profile: jest.fn(),

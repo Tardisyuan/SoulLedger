@@ -157,6 +157,7 @@ function NextPanel({
   onShortcuts: () => void;
 }) {
   const { t } = useI18n();
+  const { hasPermission } = usePermissions();
   const { data: menus = [] } = useSidebarMenus();
   const paths = useMemo(() => flattenPaths(menus), [menus]);
   const admin = isAdminRole(user?.role);
@@ -183,7 +184,8 @@ function NextPanel({
           { href: "/audit", name: t("audit.title"), hint: "" },
         ]
       : [
-          { href: "/souls", name: t("souls.create"), hint: t("welcome.next_create_soul_hint") },
+          // 判官与守卫没有 `soul.create`:点进去没有新建按钮(走查 2026-12-30)。
+          ...(hasPermission("soul.create") ? [{ href: "/souls", name: t("souls.create"), hint: t("welcome.next_create_soul_hint") }] : []),
           { href: "/workflow", name: t("workflow.title"), hint: t("welcome.next_workflow_hint") },
           { href: "/ledger", name: t("ledger.title"), hint: t("welcome.next_merit_hint") },
         ]

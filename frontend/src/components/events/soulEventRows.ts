@@ -3,7 +3,7 @@
  * 与 React 无关,单测直接测(`SoulEventsPage.test.tsx`)。
  */
 import type { SoulEvent, SoulEventListParams } from "@soulledger/core/api/events";
-import { groupSystemEvents, sameSoulAndEvent, type SystemEventLabels } from "@/src/components/souls/soulLifecycleRows";
+import { dispatchStep, groupSystemEvents, sameSoulAndEvent, type SystemEventLabels } from "@/src/components/souls/soulLifecycleRows";
 import { MISSING_GLYPH } from "@/src/lib/domainDisplay";
 import { civKey } from "@soulledger/core/domain/sentenceNodeStates";
 import { signedNumber } from "@soulledger/core/domain/signedNumber";
@@ -73,6 +73,8 @@ function signed(n: unknown): string {
 export function eventDetail(e: SoulEvent, labels: SystemEventLabels, t: Translate, civilization?: string | null): string | null {
   const p = e.payload as Record<string, unknown>;
   if (e.event_type === "STATE_CHANGED") {
+    const dispatch = dispatchStep(p, labels);
+    if (dispatch) return dispatch;
     const from = labels.state(typeof p.old_state === "string" ? p.old_state : null);
     const to = labels.state(typeof p.new_state === "string" ? p.new_state : null);
     const reason = typeof p.reason === "string" ? p.reason.trim() : "";
