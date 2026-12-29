@@ -57,12 +57,13 @@
 - 选择方式:jest 用 `--findRelatedTests` 加 `frontend/jest.always-run.txt`(读文件而非 import 的测试,清单由
   `jestAlwaysRunList.test.ts` 推导核对);后端 pytest 按 app 选(`scripts/select-backend-tests.py`),加
   `backend/tests/reads-outside-backend.txt` 里命中的测试。`backend/apps/` 下非测试文件一改,扫全仓的守卫(`tree_guards`)也全跑。新写了读文件的测试要登记进对应清单,守卫会点名。
-  选中的文件里带 `sharded` 标记的,在 PostgreSQL 上再按四分库设置跑一遍;两个 `*_equal_single_db` 对照文件太重,只在自己被改、`--real-pg --full` 与每日 CI 时跑。
+  选中的文件里带 `sharded` 标记的,在 PostgreSQL 上再按四分库设置跑一遍,只限改了后端代码时、且提到的 app 不超过 7 个的文件;更宽的与两个 `*_equal_single_db` 对照文件只在自己被改、`--real-pg --full` 与每日 CI 时跑。
+- 改文案:提交时钩子(`scripts/stale-copy.py`,只提示不拦)列出还写着旧文案的测试行,同一个提交里改掉。新的浏览器测试用 `zh("键")` 找字,不写死中文。
 - 配置、依赖、删改名、门禁脚本本身等改动会强制全量,输出里写明是哪条规则。没有强制选择性运行的开关。
 - 记账按**两侧**分开(2026-11-15 用户决定):后端(ruff / makemigrations / pytest)与 JS(core / web / 两个 App 的 tsc、eslint、测试)
   各自在干净工作区跑绿就各记一份(`soulledger-gates-passed-backend` / `-js`),另一侧红也照记。推送时两侧账本各自担保了这棵树就放行,
   可以来自不同的运行。所以先提交、再跑 `scripts/run-gates.sh`、再推送。
-- 不带 `--base` 时,**每一侧**各取自己最近一次跑绿的树做基准(HEAD 最近 300 个提交内、覆盖了它相对 merge-base 的全部改动),
+- 不带 `--base` 时,**每一侧**各取自己最近一次跑绿的树做基准(HEAD 最近 300 个提交内、不早于已推送的版本、覆盖了它相对 merge-base 的全部改动),
   找不到才退回与 origin/main 的 merge-base;输出开头 `backend base: …` / `js base: …` 写明各取了哪个、为什么。读别区文件的测试照旧跟着另一侧的改动跑。
   `--full`、`--real-pg`、`--e2e` 不用这条。
 - 静态检查红了不再中断：该侧照样跑完测试，最后一并列出所有红的步骤;缺工具仍会停。后端判定为全量时远端时限自动用 90 分钟，进度行逐条打印新失败的测试名。

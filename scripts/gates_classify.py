@@ -273,12 +273,14 @@ def proves(ledger_text, tree, files):
 
 def side_base(ledger, mb, root="."):
     """A side's base: the newest of the last 300 commits from HEAD whose tree <ledger> vouches for, for the files
-    that commit changes against <mb> (no merge-base: a full pass only). (sha, why), sha "" when there is none."""
+    that commit changes against <mb> (no merge-base: a full pass only). (sha, why), sha "" when there is none.
+    Only commits after <mb>: the merge-base itself is the fallback, and an older pass, a full one included, only made
+    the diff longer (2026-12-30: 363 frontend files counted as changed, from a pass 67 commits back)."""
     if not os.path.isfile(ledger):
         return "", "; no pass recorded"
     text = _read(ledger) or ""
     trees = {line.split("\t", 1)[0] for line in text.split("\n") if "\t" in line}
-    for entry in _git(root, "log", "--format=%H %T", "-n", "300", "HEAD"):
+    for entry in _git(root, "log", "--format=%H %T", "-n", "300", f"{mb}..HEAD" if mb else "HEAD"):
         sha, tree = entry.split(" ")
         if tree not in trees:
             continue

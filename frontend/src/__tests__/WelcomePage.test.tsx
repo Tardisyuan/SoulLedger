@@ -83,7 +83,7 @@ const menu = (id: number, path: string): SidebarMenu =>
   ({ id, name: path, path, icon: null, order: id, component: null, roles: [], is_active: true, parent: null, children: [] }) as SidebarMenu;
 
 // audit.read: the activity panel only exists for someone who may read the audit log (see the last describe).
-const JUDGE = { id: 7, username: "yama", display_name: "阎罗", role: "JUDGE", permissions: ["audit.read"], tenant: { code: "CN_DIYU", display_name: "Chinese Afterlife" } };
+const JUDGE = { id: 7, username: "yama", display_name: "阎罗", role: "JUDGE", permissions: ["audit.read", "ledger.read"], tenant: { code: "CN_DIYU", display_name: "Chinese Afterlife" } };
 const ONBOARDED = "soulledger_onboarded:7";
 
 let hoursSpy: jest.SpyInstance;
@@ -300,6 +300,17 @@ describe("最近活动 without audit.read (judges and moderators, 2026-11-10)", 
     await settled();
     expect(mockedAudit).not.toHaveBeenCalled();
     expect(document.querySelector('section[aria-labelledby="welcome-activity-title"]')).toBeNull();
+  });
+});
+
+describe("本殿灵魂 without ledger.read (moderators, 2026-12-30)", () => {
+  it("asks nothing and draws no panel, instead of a 403 shown as 「加载失败」", async () => {
+    signedInJudge({ role: "MODERATOR", permissions: ["audit.read"] });
+    renderPage();
+    await settled();
+    expect(mockedStats).not.toHaveBeenCalled();
+    expect(screen.queryByText("common.load_error")).toBeNull();
+    expect(nextPanel()).toBeInTheDocument();
   });
 });
 

@@ -16,7 +16,9 @@ HOOKS_DIR="$(git -C "$ROOT_DIR" rev-parse --path-format=absolute --git-path hook
 # Create pre-commit hook
 cat > "$HOOKS_DIR/pre-commit" << 'EOF'
 #!/bin/bash
-# Pre-commit hook: Run ESLint on staged frontend files
+# Pre-commit hook: list tests that still spell a changed text, run ESLint on staged frontend files
+
+[ -f scripts/stale-copy.py ] && python3 -I scripts/stale-copy.py
 
 # --diff-filter=d drops deleted paths. Without it a commit that removes a
 # frontend file hands eslint a path that no longer exists, and eslint exits

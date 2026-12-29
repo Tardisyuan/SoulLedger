@@ -775,6 +775,11 @@ pytest_finish() {
 # How a test file says it holds `sharded` tests: the decorator, the mark, or a module-level pytestmark
 # (tests/test_backend_test_selection.py checks it against what pytest collects).
 SHARDED_MARK='^[[:space:]]*@([[:alnum:]_]+\.)?sharded([^[:alnum:]_]|$)|mark\.sharded|^pytestmark.*[^[:alnum:]_]sharded([^[:alnum:]_]|$)|= sharded\('
+# sharded_breadth <file> — how many apps it names; the comparisons of every endpoint name few and ask all of them.
+sharded_breadth() {
+    case "$1" in *equal_single_db*) echo 99; return ;; esac
+    grep -oE '\bapps[./][a-z_]+' "$1" | sort -u | wc -l | tr -d ' '
+}
 pg_only_tests() {
     # GATES_PG_ONLY_TESTS is the test seam (the gate tests' stand-in python has no Django).
     [ -n "${GATES_PG_ONLY_TESTS:-}" ] && { printf '%s\n' "$GATES_PG_ONLY_TESTS"; return 0; }
@@ -949,10 +954,15 @@ if [ "$RUN_BACKEND" = 1 ] || [ -n "$BACKEND_READERS" ]; then
     if [ "$FULL_RUN" = 0 ] && [ "$RUN_BACKEND" = 1 ] && [ -n "$REAL_PG_ARGS" ] && [ -n "$PYTEST_PATHS" ]; then
         # shellcheck disable=SC2086
         SHARDED_PATHS=$(grep -lE "$SHARDED_MARK" $PYTEST_PATHS 2>/dev/null)
-        # The two that ask every endpoint both ways are half of the group's time (2026-12-29, a souls change:
-        # 1760 worker-seconds with them, 824 without): the daily CI's, unless they are what changed.
-        for f in $(echo "$SHARDED_PATHS" | grep 'equal_single_db'); do
-            echo "$CHANGED_BE" | grep -qxF "backend/$f" || SHARDED_PATHS=$(echo "$SHARDED_PATHS" | grep -vxF "$f")
+        # Only what the change is about (2026-12-30, user decision; before, the group outlived the suite: 18 minutes for
+        # a souls change, 16 for two help articles). A file that changed always runs. The rest run when the change
+        # has code under backend/ that is not a test, and only the files that name at most 7 apps: the broad ones
+        # (*_equal_single_db, *_write_cut_hall ...) import most of the backend and are the daily CI's.
+        SHARDED_CODE=$(echo "$CHANGED_BE" | grep -E '^backend/.*\.py$' | grep -vE '^backend/tests/|/tests?(_[^/]*)?\.py$|/tests/')
+        for f in $SHARDED_PATHS; do
+            echo "$CHANGED_BE" | grep -qxF "backend/$f" && continue
+            [ -n "$SHARDED_CODE" ] && [ "$(sharded_breadth "$f")" -le 7 ] && continue
+            SHARDED_PATHS=$(echo "$SHARDED_PATHS" | grep -vxF "$f")
         done
     fi
     if [ -n "$SHARDED_PATHS" ] || { [ "$REAL_PG" = 1 ] && [ "$FULL_RUN" = 1 ]; }; then

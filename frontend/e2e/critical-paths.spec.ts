@@ -99,8 +99,8 @@ test.describe("Critical path: login and create a soul", () => {
     const api = await mockApi(page);
     api.on("GET", "/auth/profile/preferences/", { default_view: null, onboarded: false });
     await page.goto("/login");
-    await page.getByLabel(zh("auth.account_or_email")).fill("admin");
-    await page.getByLabel(zh("auth.password"), { exact: true }).fill("admin123");
+    await page.getByLabel(zh("auth.account_or_email")).fill(TEST_USER.username);
+    await page.getByLabel(zh("auth.password")).fill("correct-horse-battery");
     await page.getByRole("button", { name: zh("auth.login") }).click();
 
     await expect(page).toHaveURL(/\/welcome$/);

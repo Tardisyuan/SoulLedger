@@ -155,6 +155,18 @@ class TestLedgers:
         assert gc.e2e_missing(ledger, "t", "chromium,mobile-chrome") == ["mobile-chrome"]
 
 
+def test_stale_copy_lists_the_lines_that_spell_a_text_that_went():
+    """scripts/stale-copy.py on the shapes of 288e56b3a. Mutation: drop "p not in kept" -> 「权限」 is listed."""
+    spec = importlib.util.spec_from_file_location("stale_copy", ROOT / "scripts" / "stale-copy.py")
+    sc = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(sc)
+    old = {".a": "您没有权限访问此页面或执行此操作。", ".b": "创建灵魂", ".c": "Access Denied", ".d": "权限"}
+    new = {".a": "你没有权限访问此页面或执行此操作。", ".b": "新建灵魂", ".c": "No access", ".d": "权限"}
+    lines = ['toContainText("您没有权限访问此页面")', "name: /创建灵魂|保存/", 'getByText("Access Denied")', 'getByText("权限")',
+             "// 创建灵魂", "getByText(/新建灵魂/)"]
+    assert sc.stale_in(lines, old, new) == [["您没有权限访问此页面"], ["创建灵魂"], ["Access Denied"], [], [], []]
+
+
 class TestSideBase:
     """side_base: the newest commit of HEAD's last 300 whose tree the ledger vouches for, for what that commit changes
     against the merge-base. A three-commit history: mb → a (adds a.py) → b (adds b.py)."""
@@ -195,6 +207,11 @@ class TestSideBase:
         # Two lines for b, united, cover a.py and b.py.
         ledger += f"{sha['b'][1]}\td\tb.py\n"
         assert self.base(r, ledger, mb, tmp_path) == (sha["b"][0], "last tree that passed, selective")
+
+    def test_no_base_older_than_the_merge_base(self, repo, tmp_path):
+        """2026-12-30: a full pass from before the last push was the base, and 363 pushed files counted as changed."""
+        r, sha = repo
+        assert self.base(r, f"{sha['mb'][1]}\td\t*\n", sha["a"][0], tmp_path)[0] == ""
 
     def test_without_a_merge_base_only_a_full_pass_counts(self, repo, tmp_path):
         r, sha = repo

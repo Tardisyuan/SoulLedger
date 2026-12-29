@@ -355,10 +355,12 @@ export default function WelcomePage() {
       })
       .catch(() => setStats({ state: "error" }));
   }, []);
+  // 「本殿灵魂」要 ledger.read:版主没有,请求必然 403,整栏写「加载失败」(演示站 2026-12-30)。同下面的审计一栏:没有就不请求、不画。
+  const canStats = userId === null || hasPermission("ledger.read");
   const asOf = asOfAt ? formatDate(asOfAt, { hour: "2-digit", minute: "2-digit" }) : null;
   useEffect(() => {
-    loadStats();
-  }, [loadStats]);
+    if (canStats) loadStats();
+  }, [canStats, loadStats]);
 
   /**
    * 最近活动:审计日志里**我的**最近六条(`?user=<id>`,AuditLogViewSet 的 filterset 字段)。
@@ -413,12 +415,14 @@ export default function WelcomePage() {
         ) : (
           <div className="flex flex-col gap-6">
             {/* 本殿文明的嵌彩徽记(落地页卡上那一枚,描线登场 + 11 s 扫光;2026-11-10 用户定)。中性皮不画。 */}
-            <div className="flex items-stretch gap-6">
-              <div className="min-w-0 flex-1">
-                <StatsPanel load={stats} asOf={asOf} onRetry={loadStats} />
+            {canStats ? (
+              <div className="flex items-stretch gap-6">
+                <div className="min-w-0 flex-1">
+                  <StatsPanel load={stats} asOf={asOf} onRetry={loadStats} />
+                </div>
+                {skin !== "neutral" && <LandingEmblem civ={skin as SealCiv} size={136} className="shrink-0 self-center max-md:hidden" />}
               </div>
-              {skin !== "neutral" && <LandingEmblem civ={skin as SealCiv} size={136} className="shrink-0 self-center max-md:hidden" />}
-            </div>
+            ) : null}
             <div className={cn("grid grid-cols-1 gap-6", showActivity && "lg:grid-cols-[400px_minmax(0,1fr)]")}>
               <NextPanel user={user} judging={judging} onRedo={() => setSetupAt(0)} onShortcuts={() => setSetupAt(3)} />
               {showActivity && <ActivityPanel load={activity} onRetry={loadActivity} formatTimestamp={formatTimestamp} />}
