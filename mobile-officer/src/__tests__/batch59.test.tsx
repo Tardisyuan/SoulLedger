@@ -3,6 +3,7 @@
  * 待办里的「枉死申诉」一组与它的审核页、没有城隍时的 toast。
  */
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { StyleSheet } from "react-native";
 
 import * as rules from "../rules";
 import { TODO_GROUPS, deskPath, isTodoKind } from "../rules";
@@ -172,6 +173,9 @@ describe("枉死申诉 review", () => {
     judge({ grievance_level: "MAJOR" });
     review();
     const group = await screen.findByTestId("wangsi-level");
+    // The page already has a gutter: a margin here made the choice narrower than the note field under it (2026-12-30).
+    const { marginHorizontal, marginVertical } = StyleSheet.flatten(group.props.style);
+    expect([marginHorizontal, marginVertical]).toEqual([undefined, undefined]);
     expect(group.props.accessibilityRole).toBe("radiogroup");
     const major = screen.getByTestId("wangsi-level-MAJOR");
     expect(major.props.accessibilityRole).toBe("radio");

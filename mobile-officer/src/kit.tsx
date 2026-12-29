@@ -416,7 +416,7 @@ export function ActionButton({
   );
 }
 
-/** A two-way (or n-way) switch: 「我手上 / 待认领」. */
+/** A two-way (or n-way) switch: 「我手上 / 待认领」. No margin of its own: the parent sets the gutter, so it is as wide as the fields beside it. */
 export function Segmented<K extends string>({
   options,
   value,
@@ -751,12 +751,14 @@ export function PageSwitch({ current, tabs, unread, onSelect }: { current: TabKe
   const pages = DOOR_PAGES[doorOf(current)].filter((page) => tabs.includes(page));
   if (pages.length < 2) return null;
   return (
-    <Segmented
-      testID="tab"
-      options={pages.map((key) => ({ key, label: tr(key === "notices" && unread ? "officer_app.tabs.notices_unread" : key === "queue" ? "officer_app.desk.title" : `officer_app.tabs.${key}`) }))}
-      value={current}
-      onChange={onSelect}
-    />
+    <View style={styles.pageSwitch}>
+      <Segmented
+        testID="tab"
+        options={pages.map((key) => ({ key, label: tr(key === "notices" && unread ? "officer_app.tabs.notices_unread" : key === "queue" ? "officer_app.desk.title" : `officer_app.tabs.${key}`) }))}
+        value={current}
+        onChange={onSelect}
+      />
+    </View>
   );
 }
 
@@ -833,7 +835,8 @@ const styles = StyleSheet.create({
   rowText: { flex: 1, gap: space[1] },
   rowValue: { flexShrink: 1, maxWidth: "60%" },
   action: { flex: 1, minHeight: 44, borderWidth: 1, borderRadius: radius.control, alignItems: "center", justifyContent: "center", paddingHorizontal: space[3] },
-  segmented: { flexDirection: "row", borderWidth: 1, borderRadius: radius.control, overflow: "hidden", marginHorizontal: GUTTER, marginVertical: space[3] },
+  segmented: { flexDirection: "row", borderWidth: 1, borderRadius: radius.control, overflow: "hidden" },
+  pageSwitch: { marginHorizontal: GUTTER, marginVertical: space[3] },
   segment: { flex: 1, minHeight: 44, alignItems: "center", justifyContent: "center", paddingHorizontal: 2 },
   // tabular-nums (Design 第六十一批): a count going from 「· 0」 to 「· 12」 does not shift the segment widths.
   segmentTight: { ...typeScale.sm, fontVariant: ["tabular-nums"] },

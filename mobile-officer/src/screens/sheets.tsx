@@ -139,7 +139,7 @@ export function DecisionSheet({
         <Txt variant="title">{t(verdict === "approve" ? "officer_app.confirm.approve_title" : "officer_app.confirm.reject_title")}</Txt>
         {cross === "no" ? (
           // Written first, above the object: approving here settles it for good.
-          <View testID="decision-cross" style={{ gap: space[1] }}>
+          <View testID="decision-cross" style={{ gap: space[2] }}>
             <Txt variant="bodyLg">
               {crossHall ? t("officer_app.rebirth.cross_civ_to", { hall: hall(crossHall) }) : t("officer_app.rebirth.cross_civ_none")}
             </Txt>
