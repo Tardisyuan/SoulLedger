@@ -189,6 +189,7 @@ describe("按住落印", () => {
 describe("what the seal note promises (用户 2026-11-14)", () => {
   const flow = zh.officer_app.seal.hold_note_flow;
   const final = zh.officer_app.seal.hold_note;
+  const retry = zh.officer_app.seal.hold_note_retry;
 
   // FAILED opens RejectFields, which settles asynchronously: flush it before the test ends.
   it("an original case goes to approval after the seal; it does not claim the seal cannot be undone", async () => {
@@ -199,13 +200,14 @@ describe("what the seal note promises (用户 2026-11-14)", () => {
     expect(screen.queryByText(final)).toBeNull();
   });
 
-  it("a rehearing verdict (重审 anywhere, 存疑 in 地府) and a reopened case are final at once", async () => {
+  it("a rehearing verdict (重审 anywhere, 存疑 in 地府) opens a new case; a reopened case is final at once", async () => {
     open({ kind: "ORIGINAL" });
     fireEvent.press(screen.getByTestId("seal-option-RETRY"));
-    expect(screen.getByText(final)).toBeTruthy();
+    expect(screen.getByText(retry)).toBeTruthy();
     expect(screen.queryByText(flow)).toBeNull();
+    expect(screen.queryByText(final)).toBeNull();
     fireEvent.press(screen.getByTestId("seal-option-PURGATORY"));
-    expect(screen.getByText(final)).toBeTruthy();
+    expect(screen.getByText(retry)).toBeTruthy();
     screen.unmount();
     open({ kind: "REOPEN" });
     fireEvent.press(screen.getByTestId("seal-option-FAILED"));

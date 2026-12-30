@@ -42,6 +42,8 @@ export function SealSheet({ open, judgment, onClose, onSealed }: { open: boolean
   const ready = sealReady(civ, c) && !offline && !busy;
   // 原审不带 create_workflow 也走审批(服务端强制);再审裁决(重审、地府与埃及的存疑)即定 —— 说法跟着它,不一律「不能撤回」。
   const toApproval = sealGoesToApproval((judgment.kind ?? "ORIGINAL") === "ORIGINAL", civ, c.verdict);
+  // 再审裁决当场另开一案,不进审批。非原审(重开、加减项)不进审批,但也不另开一案。
+  const heardAgain = !toApproval && (judgment.kind ?? "ORIGINAL") === "ORIGINAL";
 
   const seal = () => {
     if (!ready) return;
@@ -49,7 +51,7 @@ export function SealSheet({ open, judgment, onClose, onSealed }: { open: boolean
     confirmedDecision(t("officer_app.biometric.prompt"), () => submitVerdict(judgment.id, sealPayload(civ, c)))
       .then(() => {
         buzz(Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success));
-        toast(t("officer_app.seal.done"), "success", DECISION_TOAST);
+        toast(t(heardAgain ? "officer_app.seal.done_retry" : "officer_app.seal.done"), "success", DECISION_TOAST);
         onSealed();
       })
       .catch((e: unknown) => {
@@ -130,7 +132,7 @@ export function SealSheet({ open, judgment, onClose, onSealed }: { open: boolean
           judgment={judgment}
           disabled={!ready}
           busy={busy}
-          hint={offline ? t("officer_app.offline.no_decide") : t(toApproval ? "officer_app.seal.hold_note_flow" : "officer_app.seal.hold_note")}
+          hint={offline ? t("officer_app.offline.no_decide") : t(toApproval ? "officer_app.seal.hold_note_flow" : heardAgain ? "officer_app.seal.hold_note_retry" : "officer_app.seal.hold_note")}
           onSeal={seal}
         />
       </View>

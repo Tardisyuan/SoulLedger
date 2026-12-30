@@ -1,7 +1,7 @@
 /**
  * 城隍初审(第五十三批 M-2 / M-3):一件案子的资料,两个整宽按钮 —— 解送十殿(主)、退回补正(描边)。
  * 点「解送十殿」先出一个底部小确认,可写批语;退回补正是底部弹层,批语必填,下面一句会通知本殿管理员。
- * 退回补正的案子只剩解送(后端不许再退)。改交与城隍管理留在网页上(「改交在网页上办」)。
+ * 退回补正的案子不许再退:解送,或(持 `city_god.manage`)「已补正」送回待初审。改交与城隍管理留在网页上(「改交在网页上办」)。
  * `can_act=false` 时两个按钮置灰,上方一句「你不在这位城隍名下」。没网时同样置灰,写一句为什么(同枉死申诉,review 2026-11-01)。
  * 批语按案子与动作留着(keptText.ts):取消弹层、切 tab 再回来,写了一半的字还在。
  * 不持 `judgment.execute`(后端 city_god_views 解送 / 退回都要它)的人不画这两个按钮(RBAC A6)。
@@ -44,6 +44,7 @@ export function CityGodCase({ id, onSettled, onDone }: { id: string; onSettled: 
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const canExecute = useCan("city_god.execute");
+  const canManage = useCan("city_god.manage");
 
   const state = detailStateOf({ data: c, error });
   if (state || !c) return <StateView state={state ?? "loading"} onRetry={() => void reload()} error={error} />;
@@ -80,6 +81,21 @@ export function CityGodCase({ id, onSettled, onDone }: { id: string; onSettled: 
         if (refusalKey(e) === "cityGodCases.error.not_pending") void reload();
       })
       .finally(() => setBusy(false));
+  };
+
+  const resubmit = () => {
+    setBusy(true);
+    cityGodCasesApi
+      .resubmit(id)
+      .then(() => {
+        toast(t("cityGodCases.resubmitted_toast"), "success");
+        onSettled();
+      })
+      .catch((e: unknown) => toast(t(refusalKey(e)), "failure"))
+      .finally(() => {
+        setBusy(false);
+        void reload();
+      });
   };
 
   const line = (label: string, value: string) => (
@@ -120,6 +136,9 @@ export function CityGodCase({ id, onSettled, onDone }: { id: string; onSettled: 
             <ActionButton testID="city-god-send-on" kind="primary" disabled={locked} title={t("cityGodCases.send_on")} onPress={() => setSheet("send")} style={{ minHeight: 48 }} />
             {c.city_god_status === "PENDING" ? (
               <ActionButton testID="city-god-return" kind="outline" disabled={locked} title={t("cityGodCases.return")} onPress={() => setSheet("return")} style={{ minHeight: 48 }} />
+            ) : null}
+            {canManage && c.city_god_status === "RETURNED" ? (
+              <ActionButton testID="city-god-resubmit" kind="outline" disabled={offline} busy={busy} title={t("cityGodCases.resubmit")} onPress={resubmit} style={{ minHeight: 48 }} />
             ) : null}
             <Txt variant="caption" tone="subtle">{t("cityGodCases.transfer_on_web")}</Txt>
           </View>
