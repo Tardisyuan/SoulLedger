@@ -228,6 +228,14 @@ export const NOTIFICATION_LOCKED: Partial<Record<NotificationCategory, readonly 
   password_help: ["site", "mail"],
   approval_timeout: ["site"],
 };
+/** 会发邮件的类别(`MAILED` in categories.py);其余的邮件格恒为关,服务端拒绝打开。 */
+export const NOTIFICATION_MAILED: readonly NotificationCategory[] = [
+  "account_security",
+  "approval",
+  "approval_timeout",
+  "reassign",
+  "password_help",
+];
 
 /** The problem `{code, detail}` of the officer e-mail reset / verification endpoints; branch on `code`. */
 export type OfficerResetRefusal = components["schemas"]["OfficerResetRefusal"];

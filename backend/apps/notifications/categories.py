@@ -68,6 +68,12 @@ CATEGORY_BY_TYPE = {
 #: 超时的转交 / 提醒同样写 `WORKFLOW_ASSIGNED`,靠它与普通的待审批分开。
 OVERRIDES = {"WORKFLOW_ASSIGNED": {"approval_timeout"}}
 
+#: 会再发一封邮件的通知类型(`tasks.py` 只扫这几种)。
+EMAILED_TYPES = ("WORKFLOW_ASSIGNED", "JUDGMENT_REASSIGN_REQUESTED", "PASSWORD_HELP_REQUESTED", "IMPERSONATION_STARTED")
+#: 有邮件可开的类别,由上面推出。其余(调拨、书信交接、城隍初审)的邮件格恒为关:读到的是 False,打开是 400;
+#: 早先存成开的值留在库里,不读也不报错。
+MAILED = frozenset(c for t in EMAILED_TYPES for c in (CATEGORY_BY_TYPE[t], *OVERRIDES.get(t, ())))
+
 
 def category_of(notification_type, params=None):
     chosen = (params or {}).get("category")
@@ -84,6 +90,8 @@ def wants(user, category, channel):
     """这位官员要不要在这个通道收这个类别。`category` 为 `None`(不分类)恒为真。"""
     if category is None or channel in LOCKED.get(category, ()):
         return True
+    if channel == "mail" and category not in MAILED:
+        return False
     cell = _cell(user, category)
     if channel in cell:
         return bool(cell[channel])

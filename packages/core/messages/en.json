@@ -3077,7 +3077,8 @@
         "password_help": "Only administrators receive these",
         "dispatch": "Proposed, approved, rejected, cancelled",
         "city_god": "A case for first review, or one returned for correction"
-      }
+      },
+      "no_mail": "No email is sent for this category"
     },
     "email_notifications_no_address": "This account has no email address, so nothing is sent even when on.",
     "email_last_failure": "Last send failed: {{error}} ({{at}})",
@@ -3812,17 +3813,17 @@
     },
     "row_menu": "More actions for {{name}}",
     "migrate_civ": {
-      "menu": "Move to another civilization",
-      "title": "Move {{name}} to another civilization",
+      "menu": "Move to another hall or civilization",
+      "title": "Move {{name}} to another hall or civilization",
       "from": "Now",
       "to": "Move to",
       "current": "Current",
-      "hall": "Hall in the new civilization",
+      "hall": "Hall to move to",
       "hall_wait": "Choose a civilization first",
       "reason": "Reason",
       "reason_hint": "Goes into the audit log and can’t be edited later.",
       "reason_required": "A reason is required.",
-      "consequence": "After the move, this account is signed out on every device. Once it signs in again, it sees only the new civilization’s data.",
+      "consequence": "After the move, this account is signed out on every device. Once it signs in again, it sees only the data of the place it moved to.",
       "submit": "Move to {{civ}}",
       "blocked_title": "Unfinished work: this account can’t be moved yet",
       "blocked_body": "Finish these or hand them to someone else, then move the account.",
@@ -3834,8 +3835,11 @@
         "open": "View ›"
       },
       "done": "Moved {{name}} to {{civ}} · {{hall}}",
-      "done_no_hall": "Moved {{name}} to {{civ}}"
+      "done_no_hall": "Moved {{name}} to {{civ}}",
+      "submit_hall": "Move to this hall"
     },
+    "admin_scope_required": "Choose a hall for the administrator, or a civilization.",
+    "admin_scope_hint": "An administrator without a hall runs every hall of this civilization.",
     "actor": "Acts as",
     "actor_none": "Nobody",
     "actor_hint": "Approval steps name a deity; the officer who acts as that deity decides them. With nobody acting as it, the hall’s administrator does."
@@ -4275,7 +4279,9 @@
       "redeliver": "Redeliver",
       "redelivered": "Queued for delivery again",
       "redeliver_not_finished": "This delivery is still being retried; redeliver once it has given up",
-      "redeliver_failed": "Could not redeliver"
+      "redeliver_failed": "Could not redeliver",
+      "dispatch_event": "Dispatch steps (proposed, approved, rejected, carried out, returned)",
+      "never_sent": "Never delivered"
     },
     "error": {
       "SOUL_NOT_FOUND": "No matching soul",
@@ -9364,7 +9370,7 @@
     "resend": "Resend invite",
     "error": {
       "email_invalid": "That isn’t a valid email",
-      "role_invalid": "Invite officer roles only, not Soul or Administrator",
+      "role_invalid": "Invite officer roles only, not Soul or System Administrator",
       "email_taken": "This email belongs to another account",
       "username_taken": "That username is taken"
     }
@@ -9469,7 +9475,19 @@
       "view_start": "Viewed {{hall}} as administrator",
       "view_end": "Viewed {{hall}} as administrator · {{minutes}} min · {{pages}} pages"
     },
-    "case_prefix_shared": "A hall in another civilization already uses this case-number prefix. Prefixes must differ between civilizations; choose another."
+    "case_prefix_shared": "A hall in another civilization already uses this case-number prefix. Prefixes must differ between civilizations; choose another.",
+    "gaps": {
+      "title": "This hall still needs",
+      "line": "Still needs: {{items}}",
+      "city_god": "Default City God",
+      "judge": "Judge",
+      "soul": "Souls",
+      "hint": {
+        "city_god": "Without a default one, a soul from a place no City God covers cannot have a case",
+        "judge": "Invite a judge to hear cases",
+        "soul": "Register the first soul"
+      }
+    }
   },
   "earthGods": {
     "title": "Earth Gods",

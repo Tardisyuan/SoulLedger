@@ -123,4 +123,6 @@ export const tenantsApi = {
   activate: (code: string) => api.post<Tenant>(`/tenants/${code}/activate/`),
   /** ADMIN only. 停用的殿也在内。 */
   overview: () => api.get<HallOverviewRow[]>("/tenants/overview/"),
+  /** ADMIN only. 启用中、还缺东西的殿;都齐了的殿没有行。 */
+  setupGaps: () => api.get<components["schemas"]["HallSetupGaps"][]>("/tenants/setup-gaps/"),
 };

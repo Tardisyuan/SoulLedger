@@ -95,9 +95,9 @@ it("locked cells are disabled, checked and say 必收; the others are live switc
     expect(locked).toHaveTextContent("profile.notifications.locked");
     expect(screen.queryByRole("switch", { name: label(category, channel) })).toBeNull();
   }
-  // approval_timeout's mail column is switchable, and so is every other cell
+  // approval_timeout's mail column is switchable, and so is every other cell but the three that send no mail
   expect(screen.getByRole("switch", { name: label("approval_timeout", "mail") })).not.toBeDisabled();
-  expect(screen.getAllByRole("switch").filter((el) => !(el as HTMLButtonElement).disabled)).toHaveLength(8 * 2 - 5);
+  expect(screen.getAllByRole("switch").filter((el) => !(el as HTMLButtonElement).disabled)).toHaveLength(8 * 2 - 5 - 3);
 });
 
 it("turning a mail cell on PATCHes only that cell plus the UI language; turning it off sends only the cell", async () => {
@@ -127,10 +127,10 @@ it("a site cell sends no language; an egy interface asks for English mail", asyn
   fireEvent.click(site);
   await waitFor(() => expect(authApi.updatePreferences).toHaveBeenCalledWith({ notifications: { dispatch: { site: false } } }));
 
-  (authApi.updatePreferences as jest.Mock).mockResolvedValue({ data: withCell("letter_handoff", cell(true, true)) });
-  fireEvent.click(screen.getByRole("switch", { name: label("letter_handoff", "mail") }));
+  (authApi.updatePreferences as jest.Mock).mockResolvedValue({ data: withCell("reassign", cell(true, true)) });
+  fireEvent.click(screen.getByRole("switch", { name: label("reassign", "mail") }));
   await waitFor(() =>
-    expect(authApi.updatePreferences).toHaveBeenLastCalledWith({ notifications: { letter_handoff: { mail: true } }, email_locale: "en" })
+    expect(authApi.updatePreferences).toHaveBeenLastCalledWith({ notifications: { reassign: { mail: true } }, email_locale: "en" })
   );
 });
 

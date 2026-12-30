@@ -22,6 +22,7 @@ jest.mock("@soulledger/core/hooks/useTenants", () => ({
       { id: 1, code: "CN_DIYU", display_name: "地府", civilization: "CHINESE", is_active: true },
       { id: 2, code: "EU_MINOS", display_name: "米诺斯之庭", civilization: "EUROPEAN", is_active: true },
       { id: 3, code: "GR_HADES", display_name: "哈迪斯", civilization: "GREEK", is_active: true },
+      { id: 5, code: "EU_SECOND", display_name: "第二庭", civilization: "EUROPEAN", is_active: true },
       { id: 4, code: "EU_CLOSED", display_name: "关了的殿", civilization: "EUROPEAN", is_active: false },
     ],
   }),
@@ -52,7 +53,7 @@ beforeEach(() => {
 });
 
 describe("表单", () => {
-  it("当前文明不可点;殿只列所选文明里开着的殿,换文明清空;没选之前主按钮写「迁移」且不可点", async () => {
+  it("本文明没有别的殿时当前文明不可点;殿只列所选文明里开着的殿,换文明清空;没选之前主按钮写「迁移」且不可点", async () => {
     dialog();
     await waitFor(() => expect(usersApi.migrateOpenWork).toHaveBeenCalledWith(7));
     expect(cell("CHINESE")).toBeDisabled();
@@ -65,12 +66,30 @@ describe("表单", () => {
     fireEvent.click(cell("EUROPEAN"));
     expect(hall).not.toBeDisabled();
     const options = Array.from(hall.options).map((o) => o.value);
-    expect(options).toEqual(["", "EU_MINOS"]); // not the CN / GR halls, not the closed EU hall
+    expect(options).toEqual(["", "EU_MINOS", "EU_SECOND"]); // not the CN / GR halls, not the closed EU hall
     fireEvent.change(hall, { target: { value: "EU_MINOS" } });
     expect(submit()).toHaveTextContent("users.migrate_civ.submit(tenant.civilizations.EUROPEAN)");
     fireEvent.click(cell("GREEK"));
     expect(hall.value).toBe("");
     expect(submit()).toBeDisabled();
+  });
+
+  it("同文明换殿:本文明还有别的殿时那一格可点,殿里没有现在这一殿,发的是同一个文明", async () => {
+    (usersApi.migrateCivilization as jest.Mock).mockResolvedValue({ data: {} });
+    dialog({ ...judge, tenant: { id: 2, code: "EU_MINOS", display_name: "米诺斯之庭", civilization: "EUROPEAN" } });
+    await waitFor(() => expect(usersApi.migrateOpenWork).toHaveBeenCalled());
+    expect(cell("EUROPEAN")).not.toBeDisabled();
+    fireEvent.click(cell("EUROPEAN"));
+    const hall = screen.getByLabelText(/users\.migrate_civ\.hall$/) as HTMLSelectElement;
+    expect(Array.from(hall.options).map((o) => o.value)).toEqual(["", "EU_SECOND"]);
+    expect(submit()).toBeDisabled();
+    fireEvent.change(hall, { target: { value: "EU_SECOND" } });
+    expect(submit()).toHaveTextContent("users.migrate_civ.submit_hall");
+    fireEvent.change(screen.getByLabelText(/users\.migrate_civ\.reason/), { target: { value: "新殿缺人" } });
+    fireEvent.click(submit());
+    await waitFor(() =>
+      expect(usersApi.migrateCivilization).toHaveBeenCalledWith(7, { civilization: "EUROPEAN", tenant: "EU_SECOND", reason: "新殿缺人" }, undefined)
+    );
   });
 
   it("原因没写:不发请求,框下出 reason_required;写了才发,殿、文明、原因一起", async () => {

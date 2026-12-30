@@ -27,6 +27,7 @@ import { auditActionGlyph } from "@/src/lib/auditActionGlyph";
 import { APP_VERSION } from "@/src/lib/appVersion";
 import { cn } from "@/lib/utils";
 import { isAdminRole } from "@soulledger/core/api/perm";
+import { useHallSetupGaps } from "@soulledger/core/hooks/useTenants";
 
 /**
  * 欢迎页(A9 §三,Design 2026-10-03)。问候并入身份带(题字「晚上好，崔判官」,右栏日期);
@@ -128,6 +129,40 @@ function StatsPanel({ load, asOf, onRetry }: { load: Load<LedgerStatsOverview>; 
           ))}
         </div>
       )}
+    </section>
+  );
+}
+
+/** 每一项去能办它的那一页。 */
+const GAP_HREF = { city_god: "/city-gods", judge: "/users", soul: "/souls" } as const;
+
+/** 「这座殿还差」:本殿管理员,办第一件案子之前缺的几样;都齐了(或没读到)就没有这一栏。 */
+function SetupGapsPanel() {
+  const { t } = useI18n();
+  const { user } = useTenant();
+  const { isAdmin } = usePermissions();
+  const code = user?.tenant?.code;
+  const { data } = useHallSetupGaps({ enabled: isAdmin && !!code });
+  const missing = data?.find((row) => row.code === code)?.missing ?? [];
+  if (missing.length === 0) return null;
+  return (
+    <section aria-labelledby="welcome-gaps-title" className={PANEL}>
+      <h2 id="welcome-gaps-title" className="px-4 py-3 font-title text-lg text-[oklch(var(--color-ink))]">
+        {t("halls.gaps.title")}
+      </h2>
+      <ul className="m-0 list-none p-0">
+        {missing.map((gap) => (
+          <li key={gap} className="border-t border-[oklch(var(--color-line))]">
+            <Link href={GAP_HREF[gap]} className="flex min-h-14 items-center gap-3 px-4 hover:bg-[oklch(var(--color-surface-2))]">
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-medium text-[oklch(var(--color-ink))]">{t(`halls.gaps.${gap}`)}</span>
+                <span className={cn("block text-xs", MUTED)}>{t(`halls.gaps.hint.${gap}`)}</span>
+              </span>
+              <span aria-hidden="true" className={MUTED}>→</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
@@ -416,6 +451,7 @@ export default function WelcomePage() {
           <WelcomeSetup user={user} startAt={setupAt} onDone={() => setSetupAt(null)} />
         ) : (
           <div className="flex flex-col gap-6">
+            <SetupGapsPanel />
             {/* 本殿文明的嵌彩徽记(落地页卡上那一枚,描线登场 + 11 s 扫光;2026-11-10 用户定)。中性皮不画。 */}
             {canStats ? (
               <div className="flex items-stretch gap-6">

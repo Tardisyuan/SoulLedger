@@ -356,5 +356,5 @@ class TestAdminMinimumLength:
 
     def test_creating_an_admin_with_a_short_password_is_refused(self, admin_user):
         res = _client(admin_user).post(USERS, {"username": "ad2", "email": "ad2@example.com", "password": "Xk9!mQ2zPw",
-                                              "role": "ADMIN"}, format="json")
+                                              "role": "ADMIN", "civilization": "GREEK"}, format="json")
         assert res.status_code == 400 and "password" in field_errors(res)

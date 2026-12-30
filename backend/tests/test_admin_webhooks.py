@@ -33,7 +33,7 @@ from rest_framework.test import APIClient
 
 from apps.core.problems import field_errors
 from apps.death_sync.models import ExternalApiKey, WebhookConfig
-from apps.events.models import EventType, EventWebhookDelivery, EventWebhookStatus
+from apps.events.models import EventWebhookDelivery, EventWebhookStatus
 from apps.tenants.models import Tenant
 from tests.test_death_sync import _api_key_client, _jwt_client
 
@@ -178,11 +178,18 @@ class TestCreate:
         assert resp.status_code == status.HTTP_400_BAD_REQUEST
         assert "events.0" in field_errors(resp)  # the one bad item of the list
 
-    def test_event_types_is_the_enum_the_handler_filters_on(self, users):
+    def test_event_types_offers_what_is_delivered_and_nothing_else(self, users):
         resp = users["admin"].get(f"{ADMIN_URL}event-types/")
         assert resp.status_code == status.HTTP_200_OK
-        assert resp.data == EventType.values
-        assert "DEATH_SYNC_PROCESSED" in resp.data
+        assert {"DEATH_SYNC_PROCESSED", "STATE_CHANGED", "SCHEDULER_RUN_FAILED"} <= set(resp.data)
+        assert not {"SOUL_CREATED", "JUDGMENT_CONCLUDED", "DISPATCH_CREATED", "NOTIFICATION_CREATED"} & set(resp.data)
+
+    def test_a_saved_subscription_to_an_undelivered_event_still_reads_and_saves(self, users, cn_tenant, cn_key):
+        hook = _webhook(cn_tenant, cn_key[0], events=["SOUL_CREATED"])
+        assert users["admin"].get(f"{ADMIN_URL}{hook.pk}/").data["events"] == ["SOUL_CREATED"]
+        resp = users["admin"].patch(f"{ADMIN_URL}{hook.pk}/", {"events": ["SOUL_CREATED", "STATE_CHANGED"]},
+                                    format="json")
+        assert resp.status_code == status.HTTP_200_OK, resp.data
 
 
 @pytest.mark.django_db

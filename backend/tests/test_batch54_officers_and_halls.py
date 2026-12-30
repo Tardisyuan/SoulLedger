@@ -151,6 +151,45 @@ class TestInvite:
 
         assert "/halls" in paths(global_admin_client) and "/halls" not in paths(admin_client)
 
+    def test_who_may_create_an_admin_may_invite_one_and_a_halls_own_admin_may_not(
+            self, admin_client, global_admin_client, cn_admin_user, eu_tenant, django_capture_on_commit_callbacks):
+        """建殿之后第一个要请的是殿管理员(2026-12-30)。谁能请 = 谁能建(`may_assign_role`)。"""
+        hall = cn_admin_user.tenant
+        civ_admin = User.objects.create_user(username="cn_civ", password="x", role="ADMIN", tenant=None,
+                                             civilization="CHINESE")
+
+        def ask(client, email, tenant, role="ADMIN"):
+            return client.post("/api/v1/users/invite/", {"email": email, "role": role, "tenant": tenant.code},
+                               format="json")
+
+        with django_capture_on_commit_callbacks(execute=True):
+            made = ask(global_admin_client, "first@example.com", hall)
+        assert made.status_code == 201, made.data
+        first = User.objects.get(email="first@example.com")
+        assert (first.role, first.tenant_id, first.civilization) == ("ADMIN", hall.pk, None)
+        assert [m.to for m in mail.outbox] == [["first@example.com"]]
+        assert ask(officer_client(civ_admin), "second@example.com", hall).status_code == 201
+
+        # 提权的几条路:殿管理员请 ADMIN、替人重发 ADMIN 的邀请(报低一级的角色也不行)、文明管理员请到别的文明、SYSTEM_ADMIN。
+        assert ask(admin_client, "up@example.com", hall).data["code"] == "role_forbidden"
+        for role in ("ADMIN", "VIEWER"):
+            assert ask(admin_client, "first@example.com", hall, role).data["code"] == "role_forbidden"
+        assert ask(officer_client(civ_admin), "up@example.com", eu_tenant).data["code"] == "no_tenant"
+        assert ask(global_admin_client, "up@example.com", hall, "SYSTEM_ADMIN").data["code"] == "role_invalid"
+        assert not User.objects.filter(email="up@example.com").exists() and len(mail.outbox) == 1
+
+    def test_a_new_admin_needs_a_hall_or_a_civilization(self, global_admin_client, cn_admin_user):
+        def make(name, **extra):
+            return global_admin_client.post("/api/v1/users/", {
+                "username": name, "password": "A-very-good-passphrase-2026", "role": "ADMIN", **extra}, format="json")
+
+        nowhere = make("nowhere")
+        assert nowhere.status_code == 400 and "tenant" in field_errors(nowhere), nowhere.data
+        assert not User.objects.filter(username="nowhere").exists()
+        assert make("of_hall", tenant=cn_admin_user.tenant_id).status_code == 201
+        assert make("of_civ", civilization="GREEK").status_code == 201
+        assert User.objects.get(username="of_civ").civilization == "GREEK"
+
     def test_import_row_without_password_but_with_email_is_invited(self, admin_client, django_capture_on_commit_callbacks):
         from django.core.files.uploadedfile import SimpleUploadedFile
 
@@ -165,6 +204,47 @@ class TestInvite:
         res = officer_client(judge_user).post("/api/v1/users/invite/", {"email": "x@example.com", "role": "JUDGE"},
                                               format="json")
         assert res.status_code == 403
+
+
+@pytest.mark.django_db
+def test_an_officer_with_no_hall_and_no_civilization_is_not_made_an_administrator(global_admin_client):
+    """The create form refuses such an administrator; giving the role afterwards made the same empty account."""
+    officer = User.objects.create_user(username="nowhere", password="x", role="JUDGE", tenant=None)
+    url = f"/api/v1/users/{officer.pk}/"
+    assert global_admin_client.patch(url, {"role": "ADMIN"}, format="json").status_code == 400
+    assert global_admin_client.post(f"{url}assign_roles/", {"role": "ADMIN"}, format="json").status_code == 400
+    officer.refresh_from_db()
+    assert officer.role == "JUDGE"
+
+
+@pytest.mark.django_db
+class TestSetupGaps:
+    URL = "/api/v1/tenants/setup-gaps/"
+
+    def test_a_hall_lists_what_it_lacks_until_it_lacks_nothing(self, admin_client, cn_admin_user, judge_user):
+        from apps.judgment.models import CityGod
+
+        hall = cn_admin_user.tenant
+        judge_user.is_active = False
+        judge_user.save(update_fields=["is_active"])
+        Tenant.objects.create(code="CN_OTHER", display_name="Other", declared_civilization="CHINESE")
+        # 本殿的管理员只看见本殿;管理员自己持有一切权限,不算判官。
+        assert admin_client.get(self.URL).data == [{"code": hall.code, "missing": ["city_god", "judge", "soul"]}]
+        CityGod.objects.create(tenant=hall, name="杭州府城隍", regions=["杭州"])  # holds one place only
+        assert "city_god" in admin_client.get(self.URL).data[0]["missing"]
+        CityGod.objects.create(tenant=hall, name="兜底城隍", is_default=True)
+        judge_user.is_active = True
+        judge_user.save(update_fields=["is_active"])
+        assert admin_client.get(self.URL).data == [{"code": hall.code, "missing": ["soul"]}]
+        Soul.objects.create(name="甲", tenant=hall)
+        assert admin_client.get(self.URL).data == []
+
+    def test_only_diyu_needs_a_city_god_and_only_admins_ask(self, global_admin_client, judge_user):
+        Tenant.objects.create(code="GR_EMPTY", display_name="Greek", declared_civilization="GREEK")
+        Tenant.objects.create(code="GR_CLOSED", display_name="Closed", declared_civilization="GREEK", is_active=False)
+        rows = {r["code"]: r["missing"] for r in global_admin_client.get(self.URL).data}
+        assert rows["GR_EMPTY"] == ["judge", "soul"] and "GR_CLOSED" not in rows
+        assert officer_client(judge_user).get(self.URL).status_code == 403
 
 
 @pytest.mark.django_db

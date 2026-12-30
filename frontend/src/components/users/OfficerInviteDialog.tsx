@@ -13,10 +13,11 @@ import { BaseModal } from "@/src/components/ui/Modal";
 import { Button } from "@/src/components/ui/Button";
 import { SelectField, TextField } from "@/src/components/ui/Field";
 import { showToast } from "@/src/components/ui/Toast";
-import { isAdminRole } from "@soulledger/core/api/perm";
+import { usePermissions } from "@/src/hooks/usePermissions";
+import { SYSTEM_ADMIN_ROLE_NAME } from "@soulledger/core/api/perm";
 
 /**
- * 「邀请官员」(第五十四批 V-1):邮箱 + 角色(官员角色,不含灵魂与全局管理员)+ 选填的用户名与显示名。
+ * 「邀请官员」(第五十四批 V-1):邮箱 + 角色(官员角色,不含灵魂与系统管理员;管理员只有能建管理员的人看得到,后端 `may_assign_role`)+ 选填的用户名与显示名。
  * 全局管理员(能选的殿不止一个)最前面多一个必填的「殿」。后端 400 的 `{code, field}` 挂在 `field` 指的字段下面;
  * 201 / 200 两句 toast:新邀请 / 同一个还没接受的邮箱再发一次(重发)。
  */
@@ -27,11 +28,13 @@ const FIELD_OF: Record<string, "email" | "role" | "username"> = {
   username_taken: "username",
 };
 
-export function OfficerInviteDialog({ isOpen, onClose, hall = "" }: { isOpen: boolean; onClose: () => void; /** 先选好的殿(代号):刚建好的那一座。 */ hall?: string }) {
+export function OfficerInviteDialog({ isOpen, onClose, hall = "", initialRole = "" }: { isOpen: boolean; onClose: () => void; /** 先选好的殿(代号):刚建好的那一座。 */ hall?: string; initialRole?: string }) {
   const { t, locale } = useI18n();
   const queryClient = useQueryClient();
+  const { isSystemAdmin, isCivilizationAdmin } = usePermissions();
+  const mayInviteAdmin = isSystemAdmin || isCivilizationAdmin;
   const [email, setEmail] = useState("");
-  const [role, setRole] = useState("");
+  const [role, setRole] = useState(initialRole);
   const [username, setUsername] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [tenant, setTenant] = useState(hall);
@@ -40,11 +43,12 @@ export function OfficerInviteDialog({ isOpen, onClose, hall = "" }: { isOpen: bo
   const rolesQuery = useRoles({ enabled: isOpen });
   const tenantsQuery = useTenantNames({ enabled: isOpen });
   const roleOptions = (rolesQuery.data ?? [])
-    .filter((r) => r.name !== "SOUL" && !isAdminRole(r.name))
+    .filter((r) => r.name !== "SOUL" && r.name !== SYSTEM_ADMIN_ROLE_NAME && (r.name !== "ADMIN" || mayInviteAdmin))
     .map((r) => ({ value: r.name, label: r.is_builtin ? t(`users.roles.${r.name}`) : r.display_name || r.name }));
   const tenantChoices = tenantsQuery.data ?? [];
   const needsTenant = tenantChoices.length > 1;
-  const roleValue = role || roleOptions[0]?.value || "";
+  // 默认不给最高的那一档:没指定时取第一个非管理员角色。
+  const roleValue = role || roleOptions.find((r) => r.value !== "ADMIN")?.value || "";
 
   const invite = useMutation({
     mutationFn: async (data: OfficerInviteInput) => usersApi.invite(data),

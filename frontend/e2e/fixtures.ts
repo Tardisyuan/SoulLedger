@@ -2101,6 +2101,7 @@ export class ApiMock {
     this.on("GET", "/judgment/city-god-cases/", paginated([]));
     this.on("GET", "/judgment/annual/", JUDGMENT_ANNUAL_EMPTY);
     this.on("GET", "/tenants/overview/", []);
+    this.on("GET", "/tenants/setup-gaps/", []);
     this.on("GET", "/reincarnation/quota/", []);
     this.on("GET", "/auth/login-logs/", paginated([]));
     this.on("GET", "/auth/admin/sessions/", paginated([]));
