@@ -69,7 +69,7 @@ function renderPage() {
   return renderWithProviders(<WorkflowDetailPage />, { i18n: false });
 }
 
-const pick = async (verdictKey: string) => fireEvent.click(await screen.findByLabelText(tZh(`workflow.verdicts.${verdictKey}`)));
+const pick = async (key: "approve" | "refuse") => fireEvent.click(await screen.findByLabelText(tZh(`workflow.detail.decision.other.${key}`)));
 const submitButton = () => screen.getByRole("button", { name: tZh("workflow.detail.submit_decision") });
 
 beforeEach(() => {
@@ -87,9 +87,9 @@ describe("an added signer owes a signature", () => {
     expect(screen.getByTestId("wait-cosigner")).toHaveTextContent(`◇ ${tZh("officer_app.detail.wait_cosigner", { name: "孟判官" })}`);
   });
 
-  it.each(["passed", "confirmed"])("greys the submit button for a %s verdict and sends nothing", async (v) => {
+  it("greys the submit button for an approval and sends nothing", async () => {
     renderPage();
-    await pick(v);
+    await pick("approve");
     expect(submitButton()).toBeDisabled();
     expect(submitButton()).toHaveAttribute("aria-describedby", "wait-cosigner");
     fireEvent.click(submitButton());
@@ -98,7 +98,7 @@ describe("an added signer owes a signature", () => {
 
   it("does not hold a refusal", async () => {
     renderPage();
-    await pick("rejected");
+    await pick("refuse");
     expect(submitButton()).toBeEnabled();
   });
 });
@@ -109,14 +109,14 @@ describe("nothing owed", () => {
     renderPage();
     expect(await screen.findByTestId("cosigners")).toHaveTextContent("✓ 孟判官");
     expect(screen.queryByTestId("wait-cosigner")).toBeNull();
-    await pick("passed");
+    await pick("approve");
     expect(submitButton()).toBeEnabled();
   });
 
   it("a node with no co-signers shows neither the list nor the line", async () => {
     workflowApi.get.mockResolvedValue(workflow({}));
     renderPage();
-    await pick("passed");
+    await pick("approve");
     expect(screen.queryByTestId("cosigners")).toBeNull();
     expect(screen.queryByTestId("wait-cosigner")).toBeNull();
     expect(submitButton()).toBeEnabled();
@@ -140,18 +140,67 @@ describe("会签 progress and the verdicts a node accepts", () => {
     expect(await screen.findByText("1 / 3")).toBeTruthy();
   });
 
-  it("offers only the verdicts the node lists; [] offers all four, never SKIPPED (2026-10-29, review F)", async () => {
+  // 2026-12-30: two actions, not four verdicts; which value goes out follows the node's list, as in the officer App.
+  const values = () => screen.getAllByRole("radio").map((r) => (r as HTMLInputElement).value);
+
+  it("offers two actions carrying values the node accepts, never the four raw verdicts", async () => {
     workflowApi.get.mockResolvedValue(workflow({ required_verdicts: ["CONFIRMED", "REJECTED"] }));
-    const { unmount } = renderPage();
-    expect(await screen.findByLabelText(tZh("workflow.verdicts.confirmed"))).toBeTruthy();
-    expect(screen.getByLabelText(tZh("workflow.verdicts.rejected"))).toBeTruthy();
-    expect(screen.queryByLabelText(tZh("workflow.verdicts.passed"))).toBeNull();
-    expect(screen.queryByLabelText(tZh("workflow.verdicts.skipped"))).toBeNull();
-    unmount();
+    const first = renderPage();
+    await screen.findAllByRole("radio");
+    expect(values()).toEqual(["CONFIRMED", "REJECTED"]);
+    first.unmount();
+    workflowApi.get.mockResolvedValue(workflow({ required_verdicts: ["PASSED", "FAILED"] }));
+    const second = renderPage();
+    await screen.findAllByRole("radio");
+    expect(values()).toEqual(["PASSED", "FAILED"]);
+    second.unmount();
     workflowApi.get.mockResolvedValue(workflow({ required_verdicts: [] }));
     renderPage();
-    expect(await screen.findByLabelText(tZh("workflow.verdicts.passed"))).toBeTruthy();
-    for (const v of ["failed", "confirmed", "rejected"]) expect(screen.getByLabelText(tZh(`workflow.verdicts.${v}`))).toBeTruthy();
-    expect(screen.queryByLabelText(tZh("workflow.verdicts.skipped"))).toBeNull();
+    await screen.findAllByRole("radio");
+    expect(values()).toEqual(["PASSED", "REJECTED"]);
+    for (const v of ["passed", "failed", "confirmed", "rejected", "skipped"]) {
+      expect(screen.queryByLabelText(tZh(`workflow.verdicts.${v}`))).toBeNull();
+    }
+  });
+
+  it("a node that takes only a pass offers no refusal", async () => {
+    workflowApi.get.mockResolvedValue(workflow({ required_verdicts: ["PASSED"] }));
+    renderPage();
+    await screen.findAllByRole("radio");
+    expect(values()).toEqual(["PASSED"]);
+  });
+});
+
+// 2026-12-30: what a refusal does, from the server's `refusal_outcome` — which stop it goes back to and when it ends.
+describe("the line under the two actions", () => {
+  const OUTCOME = { kind: "RETURN", node_name: "初审", node_name_en: "First hearing", returns_used: 1, returns_max: 2, reopens_case: false };
+  const serve = (over: Record<string, unknown>) => {
+    const base = workflow({});
+    workflowApi.get.mockResolvedValue({ data: { ...base.data, case_type: "ROUTINE", judgment: "j1", ...over } });
+    renderPage();
+  };
+  const line = () => screen.findByTestId("decision-consequence");
+
+  it("names the stop, which return this is and the limit", async () => {
+    serve({ refusal_outcome: OUTCOME });
+    expect(await line()).toHaveTextContent(tZh("workflow.detail.decision.returns", { action: "退回", node: "初审", nth: "2", max: "2" }));
+    expect(screen.getByLabelText(tZh("workflow.detail.decision.judgment.approve"))).toBeTruthy();
+    expect(screen.getByLabelText(tZh("workflow.detail.decision.judgment.refuse"))).toHaveAttribute("aria-describedby", "decision-consequence");
+  });
+
+  it("says the flow ends once the returns are used up, and that the case is heard again", async () => {
+    serve({ refusal_outcome: { ...OUTCOME, kind: "END", node_name: null, node_name_en: null, returns_used: 2, reopens_case: true } });
+    const said = await line();
+    expect(said).toHaveTextContent(tZh("workflow.detail.decision.ends_limit", { action: "退回", max: "2" }));
+    expect(said).toHaveTextContent(tZh("workflow.detail.decision.reopens"));
+    expect(said).not.toHaveTextContent("初审");
+  });
+
+  it("an appeal's actions are named for the appeal, and no outcome draws no line", async () => {
+    serve({ case_type: "APPEAL", refusal_outcome: null });
+    expect(await screen.findByLabelText(tZh("workflow.detail.decision.appeal.approve"))).toBeTruthy();
+    expect(screen.getByLabelText(tZh("workflow.detail.decision.appeal.refuse"))).toBeTruthy();
+    expect(screen.queryByLabelText(tZh("workflow.detail.decision.judgment.refuse"))).toBeNull();
+    expect(screen.queryByTestId("decision-consequence")).toBeNull();
   });
 });

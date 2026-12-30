@@ -58,6 +58,13 @@ describe("WorkflowPage template list", () => {
     for (const el of [heading, ...rows]) expect(el.className).not.toMatch(/accent|main-ink|glow/);
   });
 
+  // 2026-12-30: 异端审判 is off the shelf (the server's list no longer has it); its preset is no start for a new template.
+  it("lists no preset for a case type the server does not offer, and keeps the civilization's others", async () => {
+    renderPage();
+    expect(await screen.findByText("Last Judgment flow")).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText("Heresy trial flow")).not.toBeInTheDocument());
+  });
+
   it("omits the custom-templates heading when the backend has none", async () => {
     renderPage();
 

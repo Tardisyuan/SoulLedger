@@ -58,6 +58,7 @@ import {
   type CivilizationOption,
 } from "@soulledger/core/config/civilizations";
 import { useI18n } from "@/src/contexts/I18nContext";
+import { useOfferedCaseTypes } from "@/src/hooks/useOfferedCaseTypes";
 // Both stay under src/components/workflow/ deliberately: xyflow renders
 // `markerEnd` into a standalone <marker> defs tree where `oklch(var(--…))` does
 // not resolve, so the literal hex values here are a ruled exception — and
@@ -389,8 +390,10 @@ export default function WorkflowEditor({
   // relabels somebody else's flow, and saving would file Aeacus, Rhadamanthus
   // and Plato's Minos under the Chinese ten courts.
   const [templateCiv, setTemplateCiv] = useState<CivilizationOption>("CHINESE");
-  const caseTypes = CASE_TYPES_BY_CIVILIZATION[templateCiv];
   const [templateCaseType, setTemplateCaseType] = useState("ROUTINE");
+  // Less the ones off the shelf; the template's own stays, so a template made before still says what it is.
+  const offered = useOfferedCaseTypes([templateCiv]);
+  const caseTypes = CASE_TYPES_BY_CIVILIZATION[templateCiv].filter((type) => type === templateCaseType || offered(templateCiv, type));
   // 0=普通 by default, the same floor the model column has.
   const [templatePriority, setTemplatePriority] = useState(0);
   // 有没改动没存(设计参照 2026-11-15 §9):关标签页时让浏览器先问。改画布的入口都先调 `stopLayoutTravel`,

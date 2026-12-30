@@ -116,8 +116,8 @@ function DispatchPageContent() {
     setHistoryPage(1);
   };
 
-  // 两张表按「有没有结果」分,不重叠(2026-12-28):待处理 = 本殿收到的、发出的待批提案,加自己的草稿,先到的在前;
-  // 历史 = 其余(已批准、驳回、执行、回归、取消)。服务端筛(`settled`),所以件数、翻页与导出对得上。
+  // 两张表按「走完没有」分,不重叠(2026-12-28):待处理 = 本殿收到的、发出的待批提案,已批准还没执行的,加自己的草稿,先到的在前;
+  // 历史 = 其余(驳回、执行、回归、取消)。服务端筛(`settled`),所以件数、翻页与导出对得上。
   const {
     data: proposedData, isLoading: loadingProposed,
     isPlaceholderData: proposedStale,
@@ -369,8 +369,9 @@ function DispatchTable({
           {columnVis.isVisible("status") && <td className="px-3 py-2 whitespace-nowrap">
             <span className="inline-flex items-center gap-2">
               <StatusBadge namespace="dispatch.states" value={d.status} tone={STATUS_TONES[d.status] ?? "neutral"} glyph={FLOW_GLYPH[d.status]} />
-              {/* 待处理里收到的与发出的混在一起:只有目标殿能批,轮到本殿批的那几行标出来。 */}
-              {cancelable && d.status === "PROPOSED" && ownsHall(d.target_tenant_code) && hasPermission("dispatch.approve") ? (
+              {/* 待处理里收到的与发出的混在一起:只有目标殿能批、能执行,轮到本殿动手的那几行标出来。 */}
+              {cancelable && ownsHall(d.target_tenant_code)
+                && ((d.status === "PROPOSED" && hasPermission("dispatch.approve")) || (d.status === "APPROVED" && hasPermission("dispatch.execute"))) ? (
                 <Badge tone="accent" glyph="→">{t("sentence_plan.awaiting_you")}</Badge>
               ) : null}
             </span>

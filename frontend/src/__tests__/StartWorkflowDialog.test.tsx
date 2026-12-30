@@ -345,6 +345,8 @@ describe("startWorkflowRefusal — 每个错误码对应哪句话、哪一格", 
     [409, { code: "judgment_has_workflow" }, "workflow.start.errors.judgment_taken", "judgment"],
     // 原审流程没走完不能发起申诉审批(2026-10-29,审查 B)。
     [400, { code: "origin_flow_open" }, "workflow.start.errors.origin_flow_open", "case_type"],
+    // 封圣审查 / 炼狱复核 / 异端审判下架(2026-12-30)。
+    [400, { code: "case_type_suspended" }, "workflow.start.errors.case_type_suspended", "case_type"],
     [403, { detail: "x" }, "workflow.start.errors.forbidden", null],
     [500, {}, "workflow.start.errors.failed", null],
     [400, { reason: ["This field is required."] }, "workflow.start.errors.failed", null],

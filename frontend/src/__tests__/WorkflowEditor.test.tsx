@@ -74,6 +74,7 @@ jest.mock("@xyflow/react/dist/style.css", () => {});
 
 jest.mock("@soulledger/core/api", () => ({
   workflowApi: {
+    caseTypes: jest.fn().mockRejectedValue(new Error("not asked here")),
     templates: {
       get: jest.fn().mockResolvedValue({ data: null }),
       create: jest.fn().mockResolvedValue({ data: { id: "new-1" } }),
@@ -891,6 +892,21 @@ describe("WorkflowEditor · case types follow the civilization", () => {
     expect(offered()).toEqual(["ROUTINE", "APPEAL", "CROSS_REALM", "SPECIAL"]);
     fireEvent.change(civilizationSelect(), { target: { value: "GREEK" } });
     expect(offered()).toEqual(["ROUTINE"]);
+  });
+
+  // 2026-12-30: 封圣审查 / 炼狱复核 / 异端审判 are off the shelf; the server's list no longer has them.
+  it("leaves out what the server does not offer, but keeps a template's own case type", async () => {
+    const { workflowApi } = require("@soulledger/core/api");
+    workflowApi.caseTypes.mockResolvedValue({ data: [{ value: "ROUTINE", builtin: true }, { value: "APPEAL", builtin: true }] });
+    const blank = renderWithProviders(<WorkflowEditor />);
+    fireEvent.change(civilizationSelect(), { target: { value: "EUROPEAN" } });
+    await waitFor(() => expect(offered()).toEqual(["ROUTINE", "APPEAL"]));
+    blank.unmount();
+    renderWithProviders(
+      <WorkflowEditor initialTemplateData={{ name: "t", civilization: "EUROPEAN", case_type: "PURGATORY_REVIEW", priority: 0, nodes_json: [] }} />,
+    );
+    await waitFor(() => expect(offered()).toEqual(["ROUTINE", "APPEAL", "PURGATORY_REVIEW"]));
+    expect((caseTypeSelect() as HTMLSelectElement).value).toBe("PURGATORY_REVIEW");
   });
 
   it("a case type the new civilization lacks falls back to ROUTINE, and that is what is saved", async () => {

@@ -35,7 +35,7 @@ jest.mock("@/src/contexts/TenantContext", () => ({
 jest.mock("@/src/components/layout/MenuGloss", () => ({ MenuGloss: () => null }));
 
 jest.mock("@/src/hooks/usePermissions", () => {
-  const has = (p: string) => p === "dispatch.read";
+  const has = (p: string) => p === "dispatch.read" || p === "dispatch.execute";
   return {
     usePermissions: () => ({
       hasPermission: has,
@@ -155,4 +155,19 @@ it("asks for two halves that cannot overlap, and the cancel column belongs to th
   const [pending, history] = screen.getAllByRole("table");
   expect(within(pending).getByRole("columnheader", { name: "dispatch.cancel_dispatch" })).toBeInTheDocument();
   expect(within(history).queryByRole("columnheader", { name: "dispatch.cancel_dispatch" })).toBeNull();
+});
+
+// 2026-12-30: an approved, unexecuted move is still pending, and the target hall is the one to act.
+it("marks an approved move 轮到你 for the target hall that executes it, not for the hall that sent it", async () => {
+  serveTables([
+    { ...base, id: "in", status: "APPROVED", soul: "s1", soul_name: "陆晚晴", target_tenant_code: "CN_DIYU", source_tenant_code: "EU_HEAVEN_HELL" },
+    { ...base, id: "out", status: "APPROVED", soul: "s2", soul_name: "沈青梧" },
+    { ...base, id: "ask", status: "PROPOSED", soul: "s3", soul_name: "周慕云", target_tenant_code: "CN_DIYU", source_tenant_code: "EU_HEAVEN_HELL" },
+  ]);
+  renderWithProviders(<DispatchPage />, { client: createTestQueryClient(), i18n: false });
+  const row = async (name: RegExp) => (await screen.findByRole("link", { name })).closest("tr")!;
+  expect(within(await row(/陆晚晴/)).getByText("sentence_plan.awaiting_you")).toBeInTheDocument();
+  expect(within(await row(/沈青梧/)).queryByText("sentence_plan.awaiting_you")).toBeNull();
+  // This reader may execute but not approve.
+  expect(within(await row(/周慕云/)).queryByText("sentence_plan.awaiting_you")).toBeNull();
 });

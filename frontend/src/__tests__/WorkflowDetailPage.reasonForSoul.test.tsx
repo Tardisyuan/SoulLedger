@@ -78,7 +78,7 @@ function renderPage() {
 
 const LABEL = () => tZh("workflow.detail.reason_for_soul");
 const reasonField = () => screen.queryByLabelText(new RegExp(LABEL()));
-const pick = async (verdictKey: string) => fireEvent.click(await screen.findByLabelText(tZh(`workflow.verdicts.${verdictKey}`)));
+const pick = async (key: "approve" | "refuse") => fireEvent.click(await screen.findByLabelText(tZh(`workflow.detail.decision.other.${key}`)));
 const submit = () => fireEvent.click(screen.getByRole("button", { name: tZh("workflow.detail.submit_decision") }));
 
 beforeEach(() => {
@@ -90,10 +90,9 @@ beforeEach(() => {
 describe("rebirth application workflow", () => {
   beforeEach(() => workflowApi.get.mockResolvedValue(workflow("REBIRTH_APPLICATION", "some workflow")));
 
-  // SKIPPED is no longer offered (2026-10-29, review F).
-  it.each(["rejected", "failed"])("a %s verdict shows the required field with the visibility hint", async (v) => {
+  it("a refusal shows the required field with the visibility hint", async () => {
     renderPage();
-    await pick(v);
+    await pick("refuse");
     const field = reasonField();
     expect(field).not.toBeNull();
     expect(field).toBeRequired();
@@ -101,15 +100,15 @@ describe("rebirth application workflow", () => {
     expect(screen.getByText(tZh("workflow.detail.reason_for_soul_hint"))).toBeInTheDocument();
   });
 
-  it.each(["passed", "confirmed"])("a %s verdict shows no reason field", async (v) => {
+  it("an approval shows no reason field", async () => {
     renderPage();
-    await pick(v);
+    await pick("approve");
     expect(reasonField()).toBeNull();
   });
 
   it("empty reason is stopped before the request, with the message beside the field", async () => {
     renderPage();
-    await pick("rejected");
+    await pick("refuse");
     submit();
     expect(await screen.findByText(tZh("workflow.detail.reason_for_soul_required"))).toBeInTheDocument();
     expect(workflowApi.approveNode).not.toHaveBeenCalled();
@@ -117,7 +116,7 @@ describe("rebirth application workflow", () => {
 
   it("sends the reason separately from the internal notes", async () => {
     renderPage();
-    await pick("rejected");
+    await pick("refuse");
     fireEvent.change(screen.getByLabelText(tZh("workflow.detail.notes")), { target: { value: "内部:证据不足" } });
     fireEvent.change(reasonField() as HTMLElement, { target: { value: "  功过未清  " } });
     submit();
@@ -126,6 +125,7 @@ describe("rebirth application workflow", () => {
         verdict: "REJECTED",
         notes: "内部:证据不足",
         rejection_reason_for_soul: "功过未清",
+        require_reason: true,
       })
     );
   });
@@ -135,7 +135,7 @@ describe("rebirth application workflow", () => {
       http(400, { code: "reason_required", detail: "驳回转生申请必须填写给灵魂的驳回理由", errors: [{ field: "rejection_reason_for_soul", code: "required", detail: "驳回转生申请必须填写给灵魂的驳回理由" }] })
     );
     renderPage();
-    await pick("failed");
+    await pick("refuse");
     fireEvent.change(reasonField() as HTMLElement, { target: { value: "x" } });
     submit();
     expect(await screen.findByText(tZh("workflow.detail.reason_for_soul_required"))).toBeInTheDocument();
@@ -144,7 +144,7 @@ describe("rebirth application workflow", () => {
 
   it("a passing verdict sends no rejection_reason_for_soul key", async () => {
     renderPage();
-    await pick("passed");
+    await pick("approve");
     submit();
     await waitFor(() => expect(workflowApi.approveNode).toHaveBeenCalled());
     expect(workflowApi.approveNode.mock.calls[0][2]).not.toHaveProperty("rejection_reason_for_soul");
@@ -156,11 +156,16 @@ describe("any other workflow", () => {
     workflowApi.get.mockResolvedValue(workflow("ROUTINE", "转生申请: 伪装的标题"));
     workflowApi.approveNode.mockResolvedValue(workflow("ROUTINE", "x"));
     renderPage();
-    await pick("rejected");
+    await pick("refuse");
     expect(reasonField()).toBeNull();
     expect(screen.queryByText(tZh("workflow.detail.reason_for_soul_hint"))).toBeNull();
+    // Its reason is the notes, and a refusal without one stays on the page.
+    submit();
+    expect(await screen.findByText(tZh("workflow.detail.decision.reason_required"))).toBeInTheDocument();
+    expect(workflowApi.approveNode).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText(new RegExp(`^${tZh("workflow.detail.decision.reason")}`)), { target: { value: "证据不足" } });
     submit();
     await waitFor(() => expect(workflowApi.approveNode).toHaveBeenCalled());
-    expect(workflowApi.approveNode.mock.calls[0][2]).toEqual({ verdict: "REJECTED", notes: "" });
+    expect(workflowApi.approveNode.mock.calls[0][2]).toEqual({ verdict: "REJECTED", notes: "证据不足", require_reason: true });
   });
 });

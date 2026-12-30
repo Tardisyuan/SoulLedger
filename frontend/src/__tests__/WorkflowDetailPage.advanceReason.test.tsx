@@ -84,3 +84,54 @@ it("the reason is sent with the advance", async () => {
   fireEvent.click(advanceButtons()[1]);
   await waitFor(() => expect(workflowApi.advance).toHaveBeenCalledWith("w1", { reason: "审批人休假" }));
 });
+
+// 2026-12-30: whoever sealed the case does not push its flow on (backend 403 `own_sealed_case`).
+describe("a case this reader sealed", () => {
+  const ALL = ["workflow.read", "workflow.approve", "workflow.advance", "workflow.escalate"];
+  const serve = (sealed_by_me: boolean) => {
+    mockUser = { id: 2, username: "judge", role: "JUDGE", permissions: ALL };
+    workflowApi.get.mockResolvedValue({ data: { ...workflow("n1").data, sealed_by_me } });
+    renderPage();
+  };
+
+  it("shows neither 推进 nor 越级, and says why", async () => {
+    serve(true);
+    expect(await screen.findByTestId("workflow-own-sealed")).toHaveTextContent(tZh("workflow.detail.refusals.own_sealed_case"));
+    for (const key of ["advance", "escalate"]) {
+      expect(screen.queryByRole("button", { name: tZh(`workflow.detail.${key}`) })).toBeNull();
+    }
+  });
+
+  it("another's case keeps both, without the line", async () => {
+    serve(false);
+    expect(await screen.findByRole("button", { name: tZh("workflow.detail.advance") })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: tZh("workflow.detail.escalate") })).toBeInTheDocument();
+    expect(screen.queryByTestId("workflow-own-sealed")).toBeNull();
+  });
+});
+
+// 2026-12-30: 「历史」 left out every decision a return had re-opened, so its count disagreed with the soul's record.
+it("the history tab draws the rounds a return re-opened, and counts what it draws", async () => {
+  const first = {
+    ...node("n1", 1), status: "COMPLETED", verdict: "PASSED", decided_at: "2026-10-29T03:00:00Z", approver: 7, approver_display_name: "孟判官",
+    decision_history: [
+      { round: 1, status: "COMPLETED", verdict: "PASSED", notes: "第一轮准了", decided_at: "2026-10-29T01:00:00Z", approver_id: 7, approver_name: "孟判官" },
+      { event: "TIMEOUT", at: "2026-10-29T01:30:00Z" },
+    ],
+  };
+  const second = {
+    ...node("n2", 2),
+    decision_history: [{ round: 1, status: "REJECTED", verdict: "REJECTED", notes: "证据不足", decided_at: "2026-10-29T02:00:00Z", approver_id: 8, approver_name: "陆判官" }],
+  };
+  workflowApi.get.mockResolvedValue({ data: { ...workflow("n2").data, nodes: [first, second], current_node_detail: second } });
+  renderPage();
+  const tab = (await screen.findAllByText(new RegExp(`^${tZh("workflow.detail.history")}`)))[0].closest("button")!;
+  expect(tab).toHaveTextContent("3");
+  fireEvent.click(tab);
+  const rows = screen.getByText(/证据不足/).closest("ol")!.querySelectorAll("li");
+  expect([...rows].map((li) => li.getAttribute("data-round"))).toEqual(["1", "1", null]);
+  expect(rows[0]).toHaveTextContent("第一轮准了");
+  expect(rows[1]).toHaveTextContent("陆判官");
+  expect(rows[1]).toHaveTextContent(tZh("workflow.history.round", { n: "1" }));
+  expect(rows[2]).not.toHaveTextContent(tZh("workflow.history.round", { n: "1" }));
+});

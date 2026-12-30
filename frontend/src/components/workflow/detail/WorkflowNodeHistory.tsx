@@ -8,6 +8,54 @@ import { DomainEnum, DomainText, MissingValue } from "@/src/components/ui/Domain
 import { Badge } from "@/src/components/ui/Badge";
 import { EmptyState } from "@/src/components/ui/EmptyState";
 
+interface HistoryRow {
+  node: ApprovalNode;
+  /** 第几次退回收走的那次决定;节点现在的决定没有。 */
+  round?: number;
+  status: string;
+  verdict: string | null;
+  notes: string;
+  decidedAt: string | null;
+  approverId: number | null;
+  approver: string | null;
+}
+
+const text = (value: unknown) => (typeof value === "string" && value ? value : null);
+
+/**
+ * 「历史」画的每一行,页签上的计数也数它:每个节点现在的决定,加上退回时收进 `decision_history` 的各轮决定
+ * (`ApprovalWorkflow._return_to`;超时记录没有 `round`,不是决定,不画)。按决定时间排。
+ */
+export function historyRows(nodes: ApprovalNode[]): HistoryRow[] {
+  return nodes
+    .flatMap((node): HistoryRow[] => [
+      ...(node.decision_history ?? []).flatMap((e) =>
+        typeof e.round === "number"
+          ? [{
+              node,
+              round: e.round,
+              status: text(e.status) ?? "",
+              verdict: text(e.verdict),
+              notes: text(e.notes) ?? "",
+              decidedAt: text(e.decided_at),
+              approverId: typeof e.approver_id === "number" ? e.approver_id : null,
+              approver: text(e.approver_name),
+            }]
+          : []
+      ),
+      ...(node.status === "PENDING" ? [] : [{
+        node,
+        status: node.status,
+        verdict: node.verdict || null,
+        notes: node.notes ?? "",
+        decidedAt: node.decided_at,
+        approverId: node.approver,
+        approver: node.approver_display_name || node.approver_username || null,
+      }]),
+    ])
+    .sort((a, b) => (a.decidedAt ? Date.parse(a.decidedAt) : 0) - (b.decidedAt ? Date.parse(b.decidedAt) : 0));
+}
+
 /**
  * /workflow/[id] 的「历史」页签面板。原先长在 app/workflow/[id]/page.tsx 的
  * return 里，那个文件越过仓库 500 行的上限之后搬到这里；标记逐字未改，只把页面里的
@@ -35,6 +83,7 @@ export function WorkflowNodeHistory({
   statusGlyphs: Record<string, string>;
 }) {
   const { t, locale, formatDateTime } = useI18n();
+  const rows = historyRows(nodes);
   // 自动分流那一步(第四十五批 W-5):没有判决可写,记成「按出身地域分流：欧洲 → 初审 · Aeacus」。
   const autoRouted = (node: ApprovalNode) => {
     if (!isAutoRouteBranches(node.kind, node.branches_json)) return null;
@@ -49,14 +98,8 @@ export function WorkflowNodeHistory({
 
   return (
     <ol>
-      {nodes
-        .filter((n) => n.status !== "PENDING")
-        .sort((a, b) => {
-          const aTime = a.decided_at ? new Date(a.decided_at).getTime() : 0;
-          const bTime = b.decided_at ? new Date(b.decided_at).getTime() : 0;
-          return aTime - bTime;
-        })
-        .map((node) => autoRouted(node) !== null ? (
+      {rows
+        .map(({ node, ...row }) => !row.round && autoRouted(node) !== null ? (
           <li key={node.id} data-auto-routed="" className="py-3 border-b border-[oklch(var(--color-rule))]">
             <p className="text-sm text-[oklch(var(--color-ink))] break-words">{autoRouted(node)}</p>
             <div className="text-xs text-[oklch(var(--color-ink-muted))]">
@@ -64,57 +107,39 @@ export function WorkflowNodeHistory({
             </div>
           </li>
         ) : (
-          <li key={node.id} className="py-3 border-b border-[oklch(var(--color-rule))]">
+          <li key={`${node.id}-${row.round ?? ""}`} data-round={row.round} className="py-3 border-b border-[oklch(var(--color-rule))]">
             <div className="flex items-center justify-between mb-1">
-              <span className="text-sm font-medium text-[oklch(var(--color-ink))]">{localNodeName(node, locale, t)}</span>
+              <span className="text-sm font-medium text-[oklch(var(--color-ink))]">
+                {localNodeName(node, locale, t)}
+                {row.round ? <span className="text-xs font-normal text-[oklch(var(--color-ink-muted))]"> · {t("workflow.history.round", { n: String(row.round) })}</span> : null}
+              </span>
               {/* <DomainEnum> sets its own `title` from the raw member —
                   that is the whole point of the component — so this one
                   needs no hand-rolled attribute, unlike the string-form
                   badge in the Nodes tab above. It nests inside Badge for
                   the same reason the status badge does. */}
-              <Badge className={verdictColors[node.verdict ?? ""] || ""} glyph={verdictGlyphs[node.verdict ?? ""] ?? statusGlyphs[node.status] ?? "?"}>
-                {node.verdict
-                  ? <DomainEnum namespace="workflow.verdicts" value={node.verdict} />
-                  : <DomainEnum namespace="workflow.status" value={node.status} />}
+              <Badge className={verdictColors[row.verdict ?? ""] || ""} glyph={verdictGlyphs[row.verdict ?? ""] ?? statusGlyphs[row.status] ?? "?"}>
+                {row.verdict
+                  ? <DomainEnum namespace="workflow.verdicts" value={row.verdict} />
+                  : <DomainEnum namespace="workflow.status" value={row.status} />}
               </Badge>
             </div>
             <div className="text-xs text-[oklch(var(--color-ink-muted))]">
-              {t("workflow.detail.decided_at")}: <DomainText className="font-mono" value={node.decided_at ? formatDateTime(node.decided_at) : null} />
+              {t("workflow.detail.decided_at")}: <DomainText className="font-mono" value={row.decidedAt ? formatDateTime(row.decidedAt) : null} />
             </div>
-            {node.notes && (
-              <p className="text-sm text-[oklch(var(--color-ink-muted))] mt-2 italic">&ldquo;{node.notes}&rdquo;</p>
+            {row.notes && (
+              <p className="text-sm text-[oklch(var(--color-ink-muted))] mt-2 italic">&ldquo;{row.notes}&rdquo;</p>
             )}
-            {node.approver != null && (
+            {row.approverId != null && (
               <p className="text-xs text-[oklch(var(--color-ink-subtle))] mt-1">
                 {t("workflow.detail.approver")}:{" "}
-                {/* `MissingValue`, not the raw `node.approver` value. That field is
-                    the deciding user's integer primary key: `ApprovalNodeSerializer`
-                    sends `approver` and **no** `approver_name` — unlike
-                    `DispatchRecordSerializer`, which carries `dispatched_by_name`
-                    beside the pk. So there is no name to show here, and printing
-                    the pk is IDENTIFIER_POLICY clause 4.
-                
-                    The line is kept rather than hidden because "decided by someone
-                    we cannot name" and "not decided" are different facts; the
-                    tooltip says which one this is.
-                
-                    NOTE THE SPELLING: this comment says `node.approver` without
-                    braces on purpose. Rule 3 of domainDisplayContract scans line by
-                    line and `stripComment` only removes `//` — a JSX block comment
-                    survives it, so writing the braced form here would be reported
-                    as the very render this comment says was removed. Prose read as
-                    code, the trap this repository keeps re-finding.
-                
-                    THE REAL FIX IS ON THE BACKEND — an `approver_name` field
-                    mirroring `dispatched_by_name`. Out of scope for this
-                    frontend-only change; recorded here and in the tooltip so it is
-                    not lost. */}
-                <MissingValue kind="unrecorded" reason={t("workflow.detail.approver_name_absent")} />
+                {/* Decided by someone whose name this reader is not given is not the same as undecided: the tooltip says so. */}
+                {row.approver ?? <MissingValue kind="unrecorded" reason={t("workflow.detail.approver_name_absent")} />}
               </p>
             )}
           </li>
         ))}
-      {nodes.filter((n) => n.status !== "PENDING").length === 0 && (
+      {rows.length === 0 && (
         /* Was a centred `py-8` (32px — not a step on the ladder) div.
            EmptyState is left-aligned by design: "nothing has been decided
            yet" is a note in the file, not a poster. */
