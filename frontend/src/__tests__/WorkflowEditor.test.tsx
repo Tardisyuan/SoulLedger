@@ -157,17 +157,14 @@ jest.mock("@/src/contexts/I18nContext", () =>
   }),
 );
 
-jest.mock("@/src/contexts/ToastContext", () => ({
-  useToast: () => ({
-    showToast: jest.fn(),
-  }),
-}));
+jest.mock("@/src/contexts/ToastContext", () => require("./support/mocks").toastMock());
 
 let mockUser: { id: number; tenant: object | null } | null = null;
 jest.mock("@/src/contexts/TenantContext", () => ({ useTenant: () => ({ user: mockUser }) }));
 
 import WorkflowEditor from "@/src/components/workflow/WorkflowEditor";
 import { tenantsApi, workflowApi } from "@soulledger/core/api";
+import { mockShowToast } from "./support/mocks";
 import { renderWithProviders as renderInProviders } from "./support/render";
 
 function renderWithProviders(ui: React.ReactElement) {
@@ -888,6 +885,15 @@ describe("WorkflowEditor · below 1024 px", () => {
  * must not offer one. Switching to a civilization without the chosen case type falls back to ROUTINE.
  */
 describe("WorkflowEditor · case types follow the civilization", () => {
+  it("says a suspended case type is off the shelf when the server refuses to save it", async () => {
+    const { workflowApi } = require("@soulledger/core/api");
+    mockShowToast.mockClear();
+    workflowApi.templates.create.mockRejectedValueOnce({ response: { status: 400, data: { code: "case_type_suspended" } } });
+    renderWithProviders(<WorkflowEditor />);
+    fireEvent.click(screen.getByText(/Save Template/));
+    await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith("workflow.editor.case_type_suspended", "error"));
+  });
+
   const caseTypeSelect = () => screen.getByRole("combobox", { name: "Case Type" });
   const civilizationSelect = () => screen.getByRole("combobox", { name: "Civilization" });
   const offered = () => within(caseTypeSelect()).getAllByRole("option").map((o) => (o as HTMLOptionElement).value);

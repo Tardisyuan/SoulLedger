@@ -453,6 +453,10 @@ def batch(pks, operation: str, user, *, target=None, reason: str = "", may_overr
                 missing=[str(pk) for pk in pks if pk not in found],
             )
         handed = [j for j in judgments if operation == "reassign" and j.claimed_by_id != target.pk]
+        taken: dict[int, list[Judgment]] = {}  # 原经办人 → 被改派走的案子
+        for judgment in handed:
+            if judgment.claimed_by_id is not None:
+                taken.setdefault(judgment.claimed_by_id, []).append(judgment)
         for judgment in judgments:
             try:
                 if operation == "claim":
@@ -471,6 +475,10 @@ def batch(pks, operation: str, user, *, target=None, reason: str = "", may_overr
             _tell_holder(handed[0], target.pk, user, "judgment_reassigned_to_you", reason)
         elif handed:  # 一次派多件只发一条汇总,不是每件一条
             _tell_holder(handed[0], target.pk, user, "judgment_batch_assigned_to_you", reason, count=len(handed))
+        for holder, cases in taken.items():  # 原经办人也各收一条(用户 2026-12-30)
+            many = len(cases) > 1
+            _tell_holder(cases[0], holder, user, "judgment_batch_reassigned_away" if many else "judgment_reassigned_away",
+                         reason, to=target.display_name or target.username, **({"count": len(cases)} if many else {}))
     return judgments
 
 

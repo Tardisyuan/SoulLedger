@@ -42910,6 +42910,9 @@ components:
           nullable: true
           readOnly: true
         rebirth_target_hall:
+          type: string
+          readOnly: true
+        death_date_locked:
           allOf:
           - $ref: '#/components/schemas/TargetHall'
           nullable: true
@@ -48520,6 +48523,9 @@ components:
           nullable: true
           readOnly: true
         rebirth_target_hall:
+          type: string
+          readOnly: true
+        death_date_locked:
           allOf:
           - $ref: '#/components/schemas/TargetHall'
           nullable: true
@@ -48558,6 +48564,7 @@ components:
       - create_time
       - current_state
       - date_problems
+      - death_date_locked
       - desired_rebirth_form
       - diyu_station
       - ferry_century_passed

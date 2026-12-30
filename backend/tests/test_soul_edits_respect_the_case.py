@@ -98,7 +98,14 @@ def test_the_death_date_stands_once_the_case_is_open(cn_tenant, cn_admin):
     assert _patch(cn_admin, soul, death_date="2020-01-01").status_code == 200
     assert _patch(cn_admin, soul, death_date=None).status_code == 200
     soul.refresh_from_db()
+    # Dead with no case yet (an import): still correctable, and the form is told so.
+    Soul.objects.filter(pk=soul.pk).update(current_state=SoulState.JUDGING, death_year=2020, death_month=4, death_day=4)
+    soul.refresh_from_db()
+    assert _patch(cn_admin, soul, death_date="2020-04-05").data["death_date_locked"] is False
+    Soul.objects.filter(pk=soul.pk).update(current_state=SoulState.ALIVE, death_year=None, death_month=None, death_day=None)
+    soul.refresh_from_db()
     case = soul.die(death_date=date(2020, 5, 5))
+    assert cn_admin.get(f"/api/v1/souls/{soul.pk}/").data["death_date_locked"] is True
     for value, code in ((None, "death_date_required"), ("2001-01-01", "death_date_fixed")):
         res = _patch(cn_admin, soul, death_date=value)
         assert res.status_code == 400 and [e["code"] for e in res.data["errors"]] == [code], res.data

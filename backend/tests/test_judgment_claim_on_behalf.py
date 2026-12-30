@@ -64,6 +64,21 @@ class TestTheHolderHears:
         assert note.params["soul"] in ("甲", "乙")
         assert "{{" not in note.message
 
+    def test_a_batch_tells_each_former_holder_once_with_how_many(self, world, django_capture_on_commit_callbacks):  # noqa: F811
+        mine = [_case(world.cn, name=n) for n in ("甲", "乙")]
+        free = _case(world.cn, name="丙")
+        for case in mine:
+            assert _post(world.clients["a"], case, "claim").status_code == 200
+        with django_capture_on_commit_callbacks(execute=True):
+            claims.batch([c.pk for c in (*mine, free)], "reassign", world.users["mod"], target=world.users["b"],
+                         reason="轮值")
+        [note] = _notes(world.users["a"])
+        assert (note.params["kind"], note.params["count"]) == ("judgment_batch_reassigned_away", 2)
+        assert "2 件" in note.message and "{{" not in note.message
+        with django_capture_on_commit_callbacks(execute=True):  # one case: the single-case sentence
+            claims.batch([mine[0].pk], "reassign", world.users["mod"], target=world.users["a"], reason="还回")
+        assert "judgment_reassigned_away" in {n.params["kind"] for n in _notes(world.users["b"])}
+
     def test_release_for_someone_else_carries_the_reason(self, world, django_capture_on_commit_callbacks):  # noqa: F811
         case = _claimed_by_a(world)
         with django_capture_on_commit_callbacks(execute=True):

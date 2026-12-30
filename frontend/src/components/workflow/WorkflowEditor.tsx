@@ -306,8 +306,12 @@ const CASE_TYPES_BY_CIVILIZATION: Record<CivilizationOption, readonly string[]> 
 };
 
 /** The save / publish refusal code for a case type the civilization does not have. */
-function caseTypeRefused(error: unknown): boolean {
-  return responseCode(error) === "case_type_not_for_civilization";
+const CASE_TYPE_REFUSALS = ["case_type_not_for_civilization", "case_type_suspended"];
+
+/** The editor's sentence for a refused case type, or null when it was something else. */
+function caseTypeRefusal(error: unknown): string | null {
+  const code = responseCode(error);
+  return code && CASE_TYPE_REFUSALS.includes(code) ? `workflow.editor.${code}` : null;
 }
 
 export interface WorkflowTemplateInput {
@@ -728,7 +732,7 @@ export default function WorkflowEditor({
       finish();
     },
     onError: (error: unknown) => {
-      showToast(t(caseTypeRefused(error) ? "workflow.editor.case_type_not_for_civilization" : "workflow.editor.save_failed"), "error");
+      showToast(t(caseTypeRefusal(error) ?? "workflow.editor.save_failed"), "error");
     },
   });
 
@@ -752,9 +756,7 @@ export default function WorkflowEditor({
       showToast(
         Array.isArray(issues)
           ? t("workflow.editor.publish_rejected", { n: String(issues.length) })
-          : caseTypeRefused(error)
-            ? t("workflow.editor.case_type_not_for_civilization")
-            : t("workflow.editor.publish_failed"),
+          : t(caseTypeRefusal(error) ?? "workflow.editor.publish_failed"),
         "error"
       );
     },

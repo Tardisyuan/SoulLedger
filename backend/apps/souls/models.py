@@ -985,21 +985,25 @@ class Soul(ArchivableMixin, AuditUserFields, models.Model):
           embalming and its 70 days by the same rule (`_duat_fields`), then the hall.
         * blank → NAMELESS / IMPROPER_BURIAL: an unclaimed case leaves the hall for the Duat entry and is held for
           ever, as at death registration (`opening_fields`: that stage, nothing held until a date, no realm). A case
-          an officer has claimed is being decided: refused (`DjangoValidationError`, the serializer's 400).
+          an officer has claimed is being decided, and a concluded one is decided (user 2026-12-30, the rule of
+          `follow_ferry_passage`): refused (`DjangoValidationError`, the serializer's 400).
 
         One `DUAT_PASSAGE_CHANGED` per soul whose case moved, in the caller's transaction (SoulSerializer.update).
         """
         from django.core.exceptions import ValidationError as DjangoValidationError
 
         from apps.events.services import EventService
-        from apps.judgment.models import DUAT_BARRED, OPEN_Q, Judgment, JudgmentKind
+        from apps.judgment.models import DUAT_BARRED, Judgment, JudgmentKind
         from apps.realms.path import SoulPathService
 
         new = self.duat_passage
         if old == new or (old not in DUAT_BARRED and new not in DUAT_BARRED):
             return
         cases = list(Judgment.objects.select_for_update(of=("self",)).filter(
-            OPEN_Q, soul=self, kind=JudgmentKind.ORIGINAL))
+            soul=self, kind=JudgmentKind.ORIGINAL, cycle=self.life_index))
+        if new in DUAT_BARRED and old not in DUAT_BARRED and any(case.is_concluded for case in cases):
+            raise DjangoValidationError("This soul's case is concluded; it has entered the hall already.")
+        cases = [case for case in cases if case.is_open]
         if old in DUAT_BARRED:
             cases = [case for case in cases if case.duat_stage in DUAT_BARRED]
         if not cases:

@@ -202,6 +202,19 @@ def test_a_passage_cannot_be_barred_once_an_officer_claimed_the_case(eg_tenant, 
     assert case.realm.realm_code == "EG_HALL_TWO_TRUTHS" and not _passage_events(soul)
 
 
+def test_a_passage_cannot_be_barred_once_the_case_is_concluded(eg_tenant, admin_user):
+    """User 2026-12-30: the rule a Greek soul's burial already had."""
+    from apps.judgment.models import Judgment
+
+    soul = _soul(eg_tenant)
+    case = soul.die(death_date=date.today() - timedelta(days=200))
+    Judgment.objects.filter(pk=case.pk).update(verdict="PASSED", is_final=True)
+    res = _patch_passage(admin_user, soul, "NAMELESS")
+    assert res.status_code == 400 and "duat_passage" in field_errors(res)
+    soul.refresh_from_db()
+    assert soul.duat_passage == "" and not _passage_events(soul)
+
+
 def test_a_passage_recorded_for_the_living_logs_nothing(eg_tenant, admin_user):
     soul = _soul(eg_tenant)
     assert _patch_passage(admin_user, soul, "NAMELESS").status_code == 200

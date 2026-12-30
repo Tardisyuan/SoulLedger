@@ -879,7 +879,8 @@ const todoItem = (kind: string, id: unknown, title: unknown, createdAt: unknown,
  * Whether this account may decide the flow's current stop now: the server's one rule behind 「待我处理」 and the detail's
  * `can_approve` (todo.py `_waiting_workflows`, decision_codes.py `block_for`, `ApprovalNode.can_approve`). It needs
  * `workflow.approve`, a current stop still PENDING that the engine does not run (通知 / 结束), and that stop's approver
- * to be this account: an ACTOR stop by the account's actor (the demo accounts have none), a ROLE stop by its role.
+ * to be this account: an ACTOR stop by the account's actor, a ROLE stop by its role. A stop naming a deity no account
+ * acts as is an administrator's, unless they concluded the case it reviews (stand_in.py `may_stand_in`).
  * ponytail: 会签 and 加签 are not modelled (no recording has either); add `open_slot` / co-signers if one ever does.
  */
 function canDecide(rec: Recording, flowId: unknown): boolean {
@@ -890,7 +891,14 @@ function canDecide(rec: Recording, flowId: unknown): boolean {
   if (answer.status !== 200 || !flow || flow.status !== "IN_PROGRESS") return false;
   const node = ((flow.nodes ?? []) as Row[]).find((n) => n.id === flow.current_node);
   if (!node || node.status !== "PENDING" || node.kind === "NOTIFY" || node.kind === "END") return false;
-  if (node.approver_type === "ACTOR") return node.approver_actor != null && node.approver_actor === (user.actor_id ?? user.actor);
+  if (node.approver_type === "ACTOR") {
+    if (node.approver_actor == null) return false;
+    const actsAs = (u: Row) => ((u.actor as Row | null)?.id ?? u.actor_id ?? u.actor) === node.approver_actor;
+    if (actsAs(user)) return true;
+    const held = rowsNow(rec, "/users/").some(actsAs);
+    const judgment = flow.judgment == null ? undefined : find(rec, "/judgment/", flow.judgment);
+    return ["ADMIN", "SYSTEM_ADMIN"].includes(String(user.role)) && !held && (judgment?.concluded_by ?? judgment?.claimed_by) !== user.id;
+  }
   if (node.approver_type === "ROLE") return !!node.approver_role && node.approver_role === user.role;
   return false;
 }

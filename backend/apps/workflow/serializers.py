@@ -21,6 +21,7 @@ from apps.workflow.models import (
 )
 from apps.workflow.node_shape import normalize_template_node
 from apps.workflow.segments import PHASES
+from apps.workflow.templates import SUSPENDED_CASE_TYPES
 
 
 class TemplateSignerSerializer(serializers.Serializer):
@@ -165,11 +166,13 @@ def template_pair_refusal(civilization, case_type) -> dict | None:
     """The 400 body for a template pair no workflow can be built for, or None. Shared by save and publish."""
     from apps.workflow.services import WorkflowService
 
-    message = WorkflowService.validate_civilization_case_type(civilization, case_type)
+    code, message = CASE_TYPE_NOT_FOR_CIVILIZATION, WorkflowService.validate_civilization_case_type(civilization, case_type)
+    if message is None and case_type in SUSPENDED_CASE_TYPES:  # off the shelf: nothing would use it (user 2026-12-30)
+        code, message = "case_type_suspended", f"Case type {case_type} is not offered at present"
     if message is None:
         return None
-    return {"code": CASE_TYPE_NOT_FOR_CIVILIZATION, "detail": message,
-            "errors": [{"field": "case_type", "code": CASE_TYPE_NOT_FOR_CIVILIZATION, "detail": message}],
+    return {"code": code, "detail": message,
+            "errors": [{"field": "case_type", "code": code, "detail": message}],
             "civilization": civilization, "case_type_value": case_type}
 
 
@@ -245,6 +248,9 @@ class WorkflowTemplateSerializer(serializers.ModelSerializer):
         """A template's (civilization, case type) must be a pair a workflow can be built for
         (`VALID_CASE_TYPES_BY_CIVILIZATION`, 2026-10-29). Saved unchecked, a mismatched template was stored and
         then never used: every workflow of that pair is refused at `start_workflow`."""
+        if set(attrs) <= {"is_active"}:  # taking such a template out of service stays possible
+            return attrs
+
         def value(field):
             if field in attrs:
                 return attrs[field]

@@ -81,6 +81,7 @@ MESSAGES = {
         "assistant_cap_closed": {"title": "助手已自动关闭:本月花费到达上限", "body": "本月估算花费 {{spent}} 已到上限 {{cap}},助手总开关已自动关闭。次月 1 日早上 8 点(北京时间)会自动重开;也可以到「助手管理」页调高上限后手动打开。"},
         "assistant_reopened": {"title": "助手已自动重开:新的一个月", "body": "上个月助手因花费到达上限被自动关闭,本月已自动重开(每月 1 日早上 8 点北京时间换月)。"},
         "city_god_case_received": {"title": "城隍收案待初审", "body": "灵魂「{{soul}}」的案子已交到{{city_god}}，等待初审。"},
+        "judgment_batch_reassigned_away": {"title": "一批案件已改派", "body": "{{by}} 把你手上 {{soul}} 等 {{count}} 件案件改派给了 {{to}}。理由：{{reason}}"},
         "judgment_reassigned_to_you": {"title": "案件交给了你", "body": "{{by}} 把案件 {{soul}} 交给了你办理。理由：{{reason}}"},
         "judgment_batch_assigned_to_you": {"title": "一批案件交给了你", "body": "{{by}} 把 {{soul}} 等 {{count}} 件案件交给了你办理。"},
         "city_god_case_corrected": {"title": "退回的案子已补正", "body": "{{by}} 补正了灵魂「{{soul}}」的资料，案子已送回{{city_god}}，等待初审。"},
@@ -168,6 +169,7 @@ MESSAGES = {
         "assistant_cap_closed": {"title": "Assistant switched off: monthly cap reached", "body": "Estimated spend this month, {{spent}}, has reached the cap of {{cap}}, and the assistant master switch is off. It switches back on by itself on the 1st at 8:00 Beijing time, or raise the cap on the Assistant admin page and switch it on by hand."},
         "assistant_reopened": {"title": "Assistant switched back on: new month", "body": "The assistant was switched off last month when spend reached the cap. It is back on for the new month (the month rolls over on the 1st at 8:00 Beijing time)."},
         "city_god_case_received": {"title": "New case for first review", "body": "The case of {{soul}} has reached {{city_god}} and is waiting for first review."},
+        "judgment_batch_reassigned_away": {"title": "Cases reassigned", "body": "{{by}} reassigned {{count}} of your cases to {{to}}, {{soul}} among them. Reason: {{reason}}"},
         "judgment_reassigned_to_you": {"title": "Case assigned to you", "body": "{{by}} assigned the case of {{soul}} to you. Reason: {{reason}}"},
         "judgment_batch_assigned_to_you": {"title": "Cases assigned to you", "body": "{{by}} assigned {{count}} cases to you, {{soul}} among them."},
         "city_god_case_corrected": {"title": "Returned case corrected", "body": "{{by}} corrected the record of {{soul}}; the case is back with {{city_god}} for first review."},
@@ -339,6 +341,7 @@ VARIANTS = {
     "judgment_reassigned_away": {"judgment_released_for_you", "judgment_deferred_for_you", "judgment_undeferred_for_you",
                                  # 改派 / 派案的接手人:一件一句,一次多件一条汇总。
                                  "judgment_reassigned_to_you", "judgment_batch_assigned_to_you",
+                                 "judgment_batch_reassigned_away",
                                  # 官员交接(apps/judgment/handover.py):给接手人的一条汇总。
                                  "officer_handover_received",
                                  # 提前结束暂居后自动重开的案子(apps/dispatch/services.py::_tell_reopened)。

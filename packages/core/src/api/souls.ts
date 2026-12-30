@@ -163,6 +163,8 @@ export interface Soul extends SoulBase, ArchiveFields {
   desired_rebirth_form?: string | null;
   /** The hall of another civilization its approved rebirth goes to, while it awaits rebirth; null = its own. */
   rebirth_target_hall?: { code: string; display_name: string } | null;
+  /** The date of death can no longer be corrected: a case has opened on it. */
+  death_date_locked?: boolean;
   /** 本世饮孟婆汤的时刻(只在中国/地府);没饮是 null。转世完成时清空。 */
   soup_taken_at?: string | null;
   /** 灵魂编号(登录名);还没开过号是 null。不论调用者有没有账号权限都给。 */

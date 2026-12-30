@@ -214,7 +214,7 @@ class TestWorkflowTemplateAPI:
             Tenant.objects.get_or_create(code=code, defaults={"display_name": code})
         templates_data = [
             {"civilization": "CHINESE", "case_type": "ROUTINE"},
-            {"civilization": "EUROPEAN", "case_type": "CANONIZATION"},
+            {"civilization": "EUROPEAN", "case_type": "APPEAL"},
             {"civilization": "EGYPTIAN", "case_type": "HEART_WEIGHING"},
         ]
         for tmpl_data in templates_data:

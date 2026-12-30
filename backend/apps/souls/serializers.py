@@ -787,6 +787,8 @@ class SoulSerializer(ArchiveSerializerMixin, FieldPermissionMixin, serializers.M
     desired_rebirth_form = serializers.SerializerMethodField()
     # 跨文明投生的目标殿(`get_rebirth_target_hall`)。
     rebirth_target_hall = serializers.SerializerMethodField()
+    # 死亡日期改不了了(`_refuse_death_date_edit`):非在世、已有日期、且开过案。没开案的可以更正(用户 2026-12-30)。
+    death_date_locked = serializers.SerializerMethodField()
     # 所属机构(数据范围 B3a):建时可显式给,缺省按 `default_owner_org`;建后持 soul.update 可改。
     owner_org = owner_org_field()
     owner_org_name = serializers.CharField(source="owner_org.name", read_only=True, default=None)
@@ -845,6 +847,9 @@ class SoulSerializer(ArchiveSerializerMixin, FieldPermissionMixin, serializers.M
         return approved_desired_form(obj)
 
     @extend_schema_field(TargetHallSerializer(allow_null=True))
+    def get_death_date_locked(self, obj) -> bool:
+        return obj.current_state != SoulState.ALIVE and obj.death_year is not None and obj.judgments.exists()
+
     def get_rebirth_target_hall(self, obj):
         """The hall of another civilization this soul is reborn into, from its approved application; null = its own.
         Only while it awaits rebirth: the page names it on the action (user 2026-12-30)."""
@@ -864,7 +869,7 @@ class SoulSerializer(ArchiveSerializerMixin, FieldPermissionMixin, serializers.M
             "description", "merit_score", "demerit_score",
             "karmic_balance", "create_time", "update_time", "records",
             "date_problems", "life_index", "inherited_merit", "inherited_demerit", "is_eval_identity",
-            "soup_taken_at", "desired_rebirth_form", "rebirth_target_hall", "owner_org", "owner_org_name", "owner_org_name_en", "allow_duplicate",
+            "soup_taken_at", "desired_rebirth_form", "rebirth_target_hall", "death_date_locked", "owner_org", "owner_org_name", "owner_org_name_en", "allow_duplicate",
             *ARCHIVE_FIELDS,
         ]
         read_only_fields = [

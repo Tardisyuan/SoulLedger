@@ -74,8 +74,8 @@ function SoulEditForm({ isOpen, onClose, soul, onUpdated }: SoulEditModalProps) 
   const [neutralInLife, setNeutralInLife] = useState<boolean | null>(soul.neutral_in_life ?? null);
   const [ferryPassage, setFerryPassage] = useState<SoulFerryPassage>(soul.ferry_passage ?? "");
 
-  // 死后的死亡日期不改(服务端 `death_date_required` / `death_date_fixed`):审判与期限都从它算起。没记的可以补。
-  const deathIsFixed = soul.current_state !== "ALIVE" && !!soul.death_date;
+  // 开案后死亡日期不改(服务端 `death_date_fixed`):审判与期限都从它算起。没开案的可以更正(用户 2026-12-30)。
+  const deathIsFixed = !!soul.death_date_locked;
   // 阳寿(第五十一批 F-1):只有地府登记;别的文明连字段一起不画,也不发。
   const hasFatedDate = soul.civilization === "CHINESE";
   // 入殿前情形(review P2-9):只有埃及登记,同阳寿一样别的文明不画、不发。

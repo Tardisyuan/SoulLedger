@@ -484,7 +484,7 @@
       "name_placeholder": "Soul name",
       "civilization_label": "Civilization",
       "birth_date_label": "Birth Date",
-      "death_date_fixed": "The case and its deadlines run from this date, so it cannot be changed after death.",
+      "death_date_fixed": "The case and its deadlines run from this date, so it cannot be changed once a case has opened.",
       "location_label": "Location",
       "location_placeholder": "e.g. Chengdu",
       "submit": "Create Soul",
@@ -1660,7 +1660,8 @@
         "unconnected_exit": "□ Open end = exit not connected · drag from it to a node to connect · or pick a target on the right"
       },
       "hall_select_label": "Hall",
-      "hall_required": "Choose which hall this template is for, then save."
+      "hall_required": "Choose which hall this template is for, then save.",
+      "case_type_suspended": "This kind of flow is off the shelf, so its templates cannot be saved"
     },
     "templates": "Workflow Templates",
     "select_template": "Select a template to edit",
@@ -7247,6 +7248,10 @@
     "cross_judgment_joined": {
       "title": "A hall joined a cross-realm judgment",
       "body": "{{tenant}} has joined the cross-realm judgment {{title}}."
+    },
+    "judgment_batch_reassigned_away": {
+      "title": "Cases reassigned",
+      "body": "{{by}} reassigned {{count}} of your cases to {{to}}, {{soul}} among them. Reason: {{reason}}"
     }
   },
   "social_moderation": {

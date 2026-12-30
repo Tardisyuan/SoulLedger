@@ -101,14 +101,14 @@ describe("SoulEditModal · 阳寿 (第五十一批 F-1)", () => {
     expect(screen.queryByTestId("fated-death-preview")).toBeNull();
   });
 
-  it("the death date is read-only once the soul is dead, with the reason; missing or alive it is not", () => {
+  it("the death date is read-only once a case has opened, with the reason; until then it can be corrected", () => {
     const death = () => screen.getByLabelText(/^souls\.death/);
     const show = (soul: Soul) => render(<SoulEditModal isOpen={true} onClose={jest.fn()} soul={soul} onUpdated={jest.fn()} />);
-    const dead = show(diyuSoul);
+    const dead = show({ ...diyuSoul, death_date_locked: true });
     expect(death()).toBeDisabled();
     expect(screen.getByText("souls.form.death_date_fixed")).toBeInTheDocument();
     dead.unmount();
-    for (const soul of [{ ...diyuSoul, death_date: null }, { ...diyuSoul, current_state: "ALIVE" as const }]) {
+    for (const soul of [diyuSoul, { ...diyuSoul, death_date: null }, { ...diyuSoul, current_state: "ALIVE" as const }]) {
       const view = show(soul);
       expect(death()).toBeEnabled();
       expect(screen.queryByText("souls.form.death_date_fixed")).toBeNull();
