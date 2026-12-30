@@ -643,6 +643,24 @@ def _acquit_home_stops(soul, plan, nodes, judgment):
 # ── 申诉改判(apps/judgment/appeals.py,用户 2026-10-24 决定)───────────────
 
 
+def refuse_verdict_by_facts(soul, judgment, verdict) -> None:
+    """案子的事实不许的改判:没有去处的裁决、大罪 / 小罪、不实的告白、五逆。不写任何东西。
+    `amend_for_appeal` 改判时问它;`appeals.lighter_verdicts` 用它看还有没有更轻的裁决可改。"""
+    _refuse_undecided(soul, verdict)
+
+    if soul.home_civilization == Civilization.EUROPEAN:
+        # 大罪 / 小罪(docs/01 §1.2-1.3):改判同样不能把未悔的大罪判进炼狱,也不能把只有小罪的判下地狱。
+        # 与 `_route_home_realm(..., judgment=judgment)` 读同一套已采信证据(结案处同样传 excluded)。
+        from apps.judgment.services import EvidenceAdmissionService  # cycle: apps.judgment.services leads back here
+        DispositionService.refuse_against_gravity(
+            soul, verdict, excluded=EvidenceAdmissionService.not_admitted_ids(judgment))
+    # 埃及否定告白(docs/02 §2.2、§四):原审有一条记为「不实」,申诉也不能改判 PASSED。
+
+    refuse_passed_if_untruthful(judgment, verdict)
+
+    refuse_passed_if_five_heinous(judgment, verdict)  # 五逆不能改判 PASSED(审查 J)
+
+
 def amend_for_appeal(soul, judgment, verdict, *, keep_foreign=None):
     """申诉改判:**未执行**的部分改按新裁决,**已执行**的交还调用方记补偿。返回已执行的 `[(节点或 None, 处置)]`。
 
@@ -665,19 +683,7 @@ def amend_for_appeal(soul, judgment, verdict, *, keep_foreign=None):
     acquitted = acquitted_to_rebirth(soul.home_civilization, verdict)
     why = f"appeal_acquitted:{judgment.pk}"
 
-    _refuse_undecided(soul, verdict)
-
-    if soul.home_civilization == Civilization.EUROPEAN:
-        # 大罪 / 小罪(docs/01 §1.2-1.3):改判同样不能把未悔的大罪判进炼狱,也不能把只有小罪的判下地狱。
-        # 与下面 `_route_home_realm(..., judgment=judgment)` 读同一套已采信证据(结案处同样传 excluded)。
-        from apps.judgment.services import EvidenceAdmissionService  # cycle: apps.judgment.services leads back here
-        DispositionService.refuse_against_gravity(
-            soul, verdict, excluded=EvidenceAdmissionService.not_admitted_ids(judgment))
-    # 埃及否定告白(docs/02 §2.2、§四):原审有一条记为「不实」,申诉也不能改判 PASSED。
-
-    refuse_passed_if_untruthful(judgment, verdict)
-
-    refuse_passed_if_five_heinous(judgment, verdict)  # 五逆不能改判 PASSED(审查 J)
+    refuse_verdict_by_facts(soul, judgment, verdict)
     realm_code = _route_home_realm(soul, verdict, judgment.judgment_method, judgment=judgment)
     realm = realm_by_code(realm_code, tenant_id=soul.home_tenant_id or soul.tenant_id)
 
