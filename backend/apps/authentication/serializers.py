@@ -1213,12 +1213,15 @@ class NotificationPrefsSerializer(_StrictSerializer):
     city_god = ChannelPrefsSerializer(required=False)
 
     def validate(self, attrs):
-        from apps.notifications.categories import LOCKED
+        from apps.notifications.categories import LOCKED, MAILED
 
         errors = {
             category: {channel: ["Always on."] for channel in LOCKED.get(category, ()) if cell.get(channel) is False}
             for category, cell in attrs.items()
         }
+        for category, cell in attrs.items():
+            if category not in MAILED and cell.get("mail"):
+                errors[category]["mail"] = ["This category sends no e-mail."]
         errors = {c: e for c, e in errors.items() if e}
         if errors:
             raise serializers.ValidationError(errors)

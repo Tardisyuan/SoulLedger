@@ -6,6 +6,7 @@ from apps.authentication.models import User
 from apps.notifications import categories
 from apps.notifications.models import NotificationType, UserNotification, notify_user
 from apps.notifications.tasks import email_action_needed_for_tenant
+from tests.conftest import sign_in
 
 PREFS = "/api/v1/auth/profile/preferences/"
 
@@ -22,9 +23,7 @@ def test_every_notification_type_has_a_category_decision():
 
 
 def test_the_emailed_types_all_have_a_category_and_overrides_are_real():
-    from apps.notifications.tasks import EMAILED_TYPES
-
-    for kind in EMAILED_TYPES:
+    for kind in categories.EMAILED_TYPES:
         assert categories.CATEGORY_BY_TYPE[kind] is not None, kind
     for kind, extra in categories.OVERRIDES.items():
         assert kind in categories.CATEGORY_BY_TYPE and extra <= set(categories.CATEGORIES)
@@ -64,6 +63,20 @@ def test_unknown_categories_channels_and_the_old_switch_are_refused(api_client, 
         {"email_notifications": True},
     ):
         assert api_client.patch(PREFS, body, format="json").status_code == 400, body
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("category", ["dispatch", "letter_handoff", "city_god"])
+def test_a_category_that_sends_no_mail_has_no_mail_to_turn_on(api_client, judge_user, category):
+    """2026-12-30:这三类的邮件格能打开,却从不发信。早先存成开的读作关,不报错;关与站内照常收。"""
+    _set(judge_user, **{category: {"mail": True}})
+    sign_in(api_client, judge_user)
+    assert api_client.get(PREFS).data["notifications"][category] == {"site": True, "mail": False}
+    refused = api_client.patch(PREFS, {"notifications": {category: {"mail": True}}}, format="json")
+    assert refused.status_code == 400
+    assert api_client.patch(PREFS, {"notifications": {category: {"mail": False, "site": False}}},
+                            format="json").data["notifications"][category] == {"site": False, "mail": False}
+    assert api_client.patch(PREFS, {"notifications": {"reassign": {"mail": True}}}, format="json").status_code == 200
 
 
 # ── 站内:关了就不写行、不推;邮件列不受影响 ─────────────────────────────
@@ -213,11 +226,12 @@ def test_the_old_switch_is_the_default_for_unset_mail_cells_only(cn_tenant, api_
         api_client.force_authenticate(user)
         table = api_client.get(PREFS).data["notifications"]
         assert "email_notifications" not in api_client.get(PREFS).data
-        assert {c: table[c]["mail"] for c in ("approval", "approval_timeout", "reassign", "dispatch", "letter_handoff")} == {
-            c: mail_on for c in ("approval", "approval_timeout", "reassign", "dispatch", "letter_handoff")}
+        assert {c: table[c]["mail"] for c in ("approval", "approval_timeout", "reassign")} == {
+            c: mail_on for c in ("approval", "approval_timeout", "reassign")}
+        assert not any(table[c]["mail"] for c in ("dispatch", "letter_handoff", "city_god"))
         assert all(table[c]["site"] for c in table)
         assert table["account_security"] == table["password_help"] == {"site": True, "mail": True}
     # 存过的格压过旧开关。
     api_client.force_authenticate(on)
-    assert api_client.patch(PREFS, {"notifications": {"dispatch": {"mail": False}}}, format="json").data["notifications"][
-        "dispatch"]["mail"] is False
+    assert api_client.patch(PREFS, {"notifications": {"reassign": {"mail": False}}}, format="json").data["notifications"][
+        "reassign"]["mail"] is False

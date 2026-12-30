@@ -3049,7 +3049,8 @@
         "password_help": "Only administrators receive these",
         "dispatch": "Proposed, approved, rejected, cancelled",
         "city_god": "A case for first review, or one returned for correction"
-      }
+      },
+      "no_mail": "No email is sent for this category"
     },
     "email_notifications_no_address": "This account has no email address, so nothing is sent even when on.",
     "email_last_failure": "Last send failed: {{error}} ({{at}})",

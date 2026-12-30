@@ -62,23 +62,36 @@ it("flips the switch at once, keeps the others usable, and rolls back only that 
   await renderPrefs();
 
   const approvalSite = sw("approval · profile.notifications.site");
-  const dispatchMail = sw("dispatch · profile.notifications.mail");
+  const reassignMail = sw("reassign · profile.notifications.mail");
   fireEvent.click(approvalSite);
   // 乐观:请求还在途,这一格已经翻过去;别的格没有一起变灰。
   await waitFor(() => expect(approvalSite).toHaveAttribute("aria-checked", "true"));
-  expect(dispatchMail).not.toBeDisabled();
+  expect(reassignMail).not.toBeDisabled();
 
-  fireEvent.click(dispatchMail);
-  await waitFor(() => expect(dispatchMail).toHaveAttribute("aria-checked", "true"));
+  fireEvent.click(reassignMail);
+  await waitFor(() => expect(reassignMail).toHaveAttribute("aria-checked", "true"));
 
   // 第一格失败:只它放回去,同时在途的第二格不动。
   await act(async () => first.reject(new Error("boom")));
   await waitFor(() => expect(approvalSite).toHaveAttribute("aria-checked", "false"));
-  expect(dispatchMail).toHaveAttribute("aria-checked", "true");
+  expect(reassignMail).toHaveAttribute("aria-checked", "true");
   expect(showToast).toHaveBeenCalledWith("profile.profile_update_failed", "error");
 
-  const after = { notifications: { ...PREFS.notifications, dispatch: { site: false, mail: true } } };
+  const after = { notifications: { ...PREFS.notifications, reassign: { site: false, mail: true } } };
   await act(async () => second.resolve({ data: after }));
-  expect(dispatchMail).toHaveAttribute("aria-checked", "true");
+  expect(reassignMail).toHaveAttribute("aria-checked", "true");
   expect(approvalSite).toHaveAttribute("aria-checked", "false");
+});
+
+it("a category that sends no mail has no mail switch, even with a stored `true`; its site switch stays", async () => {
+  authApi.preferences.mockResolvedValue({
+    data: { notifications: { ...PREFS.notifications, dispatch: { site: true, mail: true } } },
+  });
+  await renderPrefs();
+  for (const c of ["dispatch", "letter_handoff", "city_god"]) {
+    expect(screen.queryByRole("switch", { name: `profile.notifications.categories.${c} · profile.notifications.mail` })).toBeNull();
+    expect(sw(`${c} · profile.notifications.site`)).toBeInTheDocument();
+  }
+  expect(screen.getAllByLabelText(/profile\.notifications\.no_mail/)).toHaveLength(3);
+  expect(sw("approval · profile.notifications.mail")).toBeInTheDocument();
 });

@@ -3049,7 +3049,8 @@
         "password_help": "只有管理员收",
         "dispatch": "提出、批准、驳回、取消",
         "city_god": "收案待初审、退回补正"
-      }
+      },
+      "no_mail": "这一类不发邮件"
     },
     "email_notifications_no_address": "账号没有邮箱，开启后也不会发送。",
     "email_last_failure": "上次发送失败：{{error}}（{{at}}）",
