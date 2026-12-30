@@ -1585,6 +1585,7 @@
         "role": "角色 {{role}} 的持有人",
         "nobody": "无人(SYSTEM)—— 只能越级推进",
         "no_accounts": "当前没有账号能审批它",
+        "stand_in": "没有官员担任，由本殿管理员代办",
         "accounts": "{{n}} 个账号:{{names}}"
       },
       "roles_title": "角色 · 由连线推导",
@@ -1650,7 +1651,9 @@
       "kind_locked": "不可改",
       "legend": {
         "unconnected_exit": "□ 端点 = 出口未连 · 从端点拖到节点即连上 · 也可在右侧下拉里选"
-      }
+      },
+      "hall_select_label": "所属殿",
+      "hall_required": "先选这个模板用在哪座殿，再保存。"
     },
     "templates": "流程模板",
     "select_template": "选择模板进行编辑",
@@ -3554,7 +3557,8 @@
     },
     "soul_on_sentence_plan_by_civ": {
       "cn": "这个灵魂的受刑计划正在进行，调拨按计划走"
-    }
+    },
+    "propose_needs_hall": "调拨由灵魂所在的殿提出。你的账号不属于任何殿，请让那座殿的官员发起。"
   },
   "crossJudgments": {
     "title": "跨域审判",
@@ -3810,7 +3814,10 @@
       "submit_hall": "换殿"
     },
     "admin_scope_required": "管理员要选一座殿，或选一个文明。",
-    "admin_scope_hint": "不选殿的管理员管这个文明的每一殿。"
+    "admin_scope_hint": "不选殿的管理员管这个文明的每一殿。",
+    "actor": "担任神祇",
+    "actor_none": "不担任",
+    "actor_hint": "审批流程的站点指名神祇，由担任这位神祇的官员审批；没人担任时由本殿管理员代办。"
   },
   "settings": {
     "title": "设置",
@@ -7508,7 +7515,8 @@
       "request_closed": "这条请求已被处理",
       "not_home": "只有原属文明能这样做",
       "not_requester": "只有提出方能撤回",
-      "not_original_judge": "重开请求由原判官本人决定；他不在职时，由原属殿能改派案子的官员决定",
+      "not_original_judge": "这项请求由原判官本人决定；原判官不在职，或请求就是原判官提的，由原属殿能改派案子的官员决定",
+      "own_request": "这项请求是你提的，要由别的官员决定",
       "node_not_pending": "要减的站已经开始",
       "eternal_not_last": "永久刑期只能排在最后一站",
       "soul_state": "灵魂当前的状态不允许结束计划",

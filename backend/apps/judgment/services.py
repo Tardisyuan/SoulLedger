@@ -7,6 +7,7 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
+from apps.actors.models import Actor
 from apps.core.problems import Refusal
 from apps.core.request_local import get_current_user
 from apps.core.shard_reads import write_alias_of
@@ -21,7 +22,9 @@ from apps.judgment.claims import ClaimRefusedError, _lock, assert_concludable, l
 from apps.judgment.confessions import refuse_passed_if_untruthful
 from apps.judgment.models import (
     NOT_CONCLUDED_Q,
+    OFFENCE_COURT,
     CitationSnapshotKind,
+    CityGodStatus,
     DuatStage,
     EvidenceAdmission,
     GreekCurability,
@@ -46,8 +49,9 @@ from apps.sentence_plan.requests import PlanChangeRefusedError
 from apps.sentence_plan.services import CrossJudgmentOpenError, SentencePlanService, in_progress_plan
 from apps.souls.models import Civilization, Soul, SoulState
 from apps.tenants import global_codes, shard_saga
+from apps.workflow.models import CaseType
 from apps.workflow.services import WorkflowService
-from apps.workflow.templates import VALID_CASE_TYPES_BY_CIVILIZATION
+from apps.workflow.templates import VALID_CASE_TYPES_BY_CIVILIZATION, WORKFLOW_TEMPLATES
 
 
 class CitationRefusedError(Refusal):
@@ -508,6 +512,8 @@ class JudgmentConclusionService:
             # Step 2: Create disposition (cross-context: judgment → disposition)
             disposition = None if acquitted else DispositionService.create_from_judgment(judgment, **placement)
 
+            _seat(judgment, by, disposition)
+
             # Step 2b: the sentence plan this conclusion opens — one home node,
             # carrying the disposition just made (docs/ARCHITECTURE-sentence-plan.md).
             # Same transaction: a plan without its conclusion, or the reverse,
@@ -759,16 +765,48 @@ STATION_CARRIES = (
 )
 
 
+#: Where a case is heard outside Diyu, one court to a hall (the spellings `courts.ts` knows).
+COURT_OF_HALL = {"EUROPEAN": "天堂", "EGYPTIAN": "两真之殿", "GREEK": "岔路口草地"}
+
+
+def _seat(judgment, by, disposition) -> None:
+    """The court and the deity a concluded original case is signed with, where nobody wrote them (flow walk S2: the
+    printed verdict read 「尚未记录」 for both). Diyu: the court the offence belongs to, the Tenth for who goes on to
+    rebirth, else the court of the sentence; its king signs. Elsewhere the hall's one court, and the deity the
+    concluding officer acts as. The caller holds the transaction."""
+    if judgment.court:
+        return
+    if judgment.civilization == Civilization.CHINESE:
+        realm = disposition.destination_realm if disposition is not None else None
+        number = (10 if judgment.verdict == Verdict.PASSED else OFFENCE_COURT.get(judgment.offence)
+                  or (realm.tier if realm is not None and realm.realm_code.startswith("DY_COURT_") else None))
+        if not number:
+            return
+        station = WORKFLOW_TEMPLATES[(Civilization.CHINESE, CaseType.ROUTINE)]["nodes"][number - 1]
+        judgment.court = station["court"]
+        king = Actor.objects.filter(tenant_id=judgment.tenant_id, name=station["actor"], is_deleted=False).first()
+        judgment.judge = judgment.judge or king
+    else:
+        judgment.court = COURT_OF_HALL.get(judgment.civilization, "")
+        judgment.judge = judgment.judge or getattr(by, "actor", None)
+    judgment.save(update_fields=["court", "judge"])
+
+
 def _withdrawn_case_stations(soul) -> dict:
     """A case opened again on a JUDGING soul whose open original case was withdrawn (flow walk 2026-11-12 F-JUDG-04 /
     F-DEATH-02): it stands where the withdrawn one stood. Without this, withdrawing a case still at the city god,
     held in 枉死城 or embalming, or nameless, and opening another skipped every one of those stations — the new case
-    had no city god, no `held_until`, no `duat_stage` and was claimable at once. Called under the soul's lock."""
+    had no city god, no `held_until`, no `duat_stage` and was claimable at once. Called under the soul's lock.
+
+    Only a case of the hall the soul is in: a city god is a row of its own hall, and carried into another
+    civilization's case no case could be opened there at all (flow walk 2026-12-30 S4). A soul that came here without
+    one goes to this hall's own city god, where it has one."""
     withdrawn = (Judgment.all_objects.filter(soul_id=soul.pk, cycle=soul.life_index, kind=JudgmentKind.ORIGINAL,
+                                             tenant_id=soul.tenant_id,
                                              is_deleted=True, is_final=False)
                  .order_by("-created_at").first())
     if withdrawn is None:
-        return {}
+        return city_gods.initial_fields(soul)
     return {field: getattr(withdrawn, field) for field in (*RETRIAL_CARRIES, *STATION_CARRIES)}
 
 
@@ -884,5 +922,7 @@ class JudgmentService:
                 # Before this the case kept `duat_stage=EARLY_DEATH` and waited, unweighed, for an officer.
                 if soul.civilization == "EGYPTIAN":
                     soul._after_egyptian_death(judgment)
+            elif judgment.city_god_id is not None and judgment.city_god_status == CityGodStatus.PENDING:
+                city_gods.received(judgment)
             enter_judgment_realm(soul, judgment)
             return judgment

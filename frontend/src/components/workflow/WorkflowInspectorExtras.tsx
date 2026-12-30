@@ -47,7 +47,9 @@ function assignmentText(a: ApproverAssignment, t: TFunc): string {
 }
 
 function usersText(a: ApproverAssignment, t: TFunc): string {
-  if (a.user_count === 0) return t("workflow.editor.preview_approver.no_accounts");
+  if (a.user_count === 0) {
+    return t(`workflow.editor.preview_approver.${a.approver_type === "ACTOR" ? "stand_in" : "no_accounts"}`);
+  }
   const names = a.users.map((u) => u.display_name).join("、");
   return t("workflow.editor.preview_approver.accounts", { n: String(a.user_count), names });
 }

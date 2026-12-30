@@ -20,6 +20,15 @@ export function useDispatchRecord(id: string) {
   });
 }
 
+/** Every hall the form lists: the officer's own (marked as the source) and the others. */
+export function useDispatchTargetHalls(options: { enabled?: boolean } = {}) {
+  return useQuery({
+    queryKey: dispatchKeys.targetHalls(),
+    queryFn: async () => (await dispatchApi.targetHalls()).data,
+    ...options,
+  });
+}
+
 /** Realms of the chosen target civilization; idle until one is chosen. */
 export function useDispatchRealmOptions(targetTenantCode: string) {
   return useQuery({

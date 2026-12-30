@@ -1023,8 +1023,9 @@ export const SENTENCE_PLAN_REFUSAL_CODES = [
   "untruthful_confession",
   // 地府五逆(2026-10-29,审查 J;apps/judgment/models.py::refuse_passed_if_five_heinous):不能判通过。
   "five_heinous_must_fail",
-  // REOPEN 只由原审判官本人(不在职时原属殿持 judgment.assign 的人)决定(2026-10-29 第 20 条)。
-  "not_original_judge",
+  // 请求只由原审判官本人(不在职、或请求就是他提的时,原属殿持 judgment.assign 的人)决定(2026-10-29 第 20 条;
+  // 加减项自 2026-12-30);提请求的人不能批自己的。
+  "not_original_judge", "own_request",
 ] as const;
 
 /** 结案接口的拒绝码里属于发落的那几个 —— 页面据此把拒绝画在 戊 · 发落 那一节,而不是弹通用 toast。 */

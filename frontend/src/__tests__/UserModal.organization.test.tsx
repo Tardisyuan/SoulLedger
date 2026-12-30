@@ -9,13 +9,14 @@
  */
 import { screen, fireEvent, waitFor } from "@testing-library/react";
 import { UserModal } from "@/src/components/users/UserModal";
-import { usersApi, organizationsApi, permApi, tenantsApi, type User } from "@soulledger/core/api";
+import { actorsApi, usersApi, organizationsApi, permApi, tenantsApi, type User } from "@soulledger/core/api";
 import { renderWithProviders } from "./support/render";
 import { userRow } from "./support/mocks";
 
 jest.mock("@/src/contexts/I18nContext", () => require("./support/mocks").i18nMock({ locale: "zh-Hans", hydrated: true }));
 
 jest.mock("@soulledger/core/api", () => ({
+  actorsApi: { list: jest.fn() },
   usersApi: { update: jest.fn().mockResolvedValue({ data: {} }), create: jest.fn() },
   permApi: { roles: { list: jest.fn().mockResolvedValue({ data: [] }) } },
   organizationsApi: { all: jest.fn() },
@@ -46,7 +47,13 @@ function renderModal(u: User | null) {
   return renderWithProviders(<UserModal isOpen onClose={() => {}} user={u} />, { i18n: false });
 }
 
+const KINGS = [
+  { id: "a10", name: "转轮王", display_name: "转轮王", assessor_index: null },
+  { id: "a42", name: "判官四十二", display_name: "判官四十二", assessor_index: 42 },
+];
+
 beforeEach(() => {
+  (actorsApi.list as jest.Mock).mockResolvedValue({ data: { results: KINGS } });
   mockedCreate.mockReset();
   mockedCreate.mockResolvedValue({ data: {} });
   mockedTenants.mockResolvedValue({
@@ -199,5 +206,27 @@ describe("新建管理员:有殿,或有文明 (2026-12-30)", () => {
     submit();
     expect(await screen.findByText("users.admin_scope_required")).toBeInTheDocument();
     expect(mockedCreate).not.toHaveBeenCalled();
+  });
+});
+
+describe("担任神祇", () => {
+  it("lists the hall's own deities without the assessors, and PATCHes the chosen one", async () => {
+    renderModal(user);
+    await screen.findByRole("option", { name: "转轮王" });
+    expect(screen.queryByRole("option", { name: "判官四十二" })).not.toBeInTheDocument();
+    expect(actorsApi.list).toHaveBeenCalledWith({ tenant: "1" });
+    fireEvent.change(screen.getByLabelText("users.actor"), { target: { value: "a10" } });
+    submit();
+    await waitFor(() => expect(mockedUpdate).toHaveBeenCalledTimes(1));
+    expect(mockedUpdate.mock.calls[0][1]).toMatchObject({ actor: "a10" });
+  });
+
+  it("keeps the one an account holds when something else is saved, even if the list did not load", async () => {
+    (actorsApi.list as jest.Mock).mockRejectedValue(new Error("500"));
+    renderModal({ ...user, actor: { id: "a10", name: "转轮王", name_en: "" } });
+    expect(await screen.findByRole("option", { name: "转轮王" })).toBeInTheDocument();
+    submit();
+    await waitFor(() => expect(mockedUpdate).toHaveBeenCalledTimes(1));
+    expect(mockedUpdate.mock.calls[0][1]).toMatchObject({ actor: "a10" });
   });
 });
