@@ -58,9 +58,13 @@ def _case_of(officer, soul_id):
 
 
 def _walk_flow(judgment_id, *officers):
-    """Decide the flow of a case stop by stop, each stop by whichever of `officers` the server says may."""
     [flow] = _rows(officers[0]("get", f"workflows/?judgment={judgment_id}"))
-    path = f"workflows/{flow['id']}/"
+    _decide_every_stop(flow["id"], *officers)
+
+
+def _decide_every_stop(flow_id, *officers):
+    """Each stop by whichever of `officers` the server says may."""
+    path = f"workflows/{flow_id}/"
     for _ in range(20):
         flow = officers[0]("get", path)
         if flow["status"] != "IN_PROGRESS":
@@ -69,6 +73,23 @@ def _walk_flow(judgment_id, *officers):
         assert may, f"nobody in the hall can decide this stop: {flow['current_node']}"
         may[0]("post", f"{path}approve_node/", {"verdict": "PASSED"})
     assert flow["status"] == "COMPLETED", flow["status"]
+
+
+def _soul_signs_in(admin, soul_id):
+    """Open the soul's account, hand over the first password, sign in with it and choose its own."""
+    admin("post", "soul-accounts/accounts/provision/", {"soul_id": soul_id})
+    [credential] = [c for c in _rows(admin("get", "soul-accounts/credentials/")) if str(c["soul"]) == soul_id]
+    slip = admin("post", f"soul-accounts/credentials/{credential['id']}/reveal/")
+    soul = APIClient()
+    signed_in = soul.post("/api/v1/soul-auth/login/", {"soul_code": slip["soul_code"], "password": slip["password"]},
+                          format="json")
+    assert signed_in.status_code == 200, signed_in.data
+    soul.credentials(HTTP_AUTHORIZATION=f"Bearer {signed_in.data['access']}")
+    changed = soul.post("/api/v1/me/password/", {"old_password": slip["password"], "new_password": "Ferry-Coin-1980!"},
+                        format="json")
+    assert changed.status_code == 200, changed.data
+    soul.credentials(HTTP_AUTHORIZATION=f"Bearer {changed.data['access']}")
+    return soul
 
 
 CONCLUDE = {
@@ -133,18 +154,7 @@ def test_a_soul_signs_in_reads_its_verdict_and_has_it_heard_again(seeded):
     judge("post", f"judgment/{case_id}/conclude/", {"notes": "判词", "create_workflow": True, "verdict": "PURGATORY"})
     _walk_flow(case_id, admin, judge)
 
-    admin("post", "soul-accounts/accounts/provision/", {"soul_id": soul_id})
-    [credential] = [c for c in _rows(admin("get", "soul-accounts/credentials/")) if str(c["soul"]) == soul_id]
-    slip = admin("post", f"soul-accounts/credentials/{credential['id']}/reveal/")
-    soul = APIClient()
-    signed_in = soul.post("/api/v1/soul-auth/login/", {"soul_code": slip["soul_code"], "password": slip["password"]},
-                          format="json")
-    assert signed_in.status_code == 200, signed_in.data
-    soul.credentials(HTTP_AUTHORIZATION=f"Bearer {signed_in.data['access']}")
-    changed = soul.post("/api/v1/me/password/", {"old_password": slip["password"], "new_password": "Ferry-Coin-1980!"},
-                        format="json")
-    assert changed.status_code == 200, changed.data
-    soul.credentials(HTTP_AUTHORIZATION=f"Bearer {changed.data['access']}")
+    soul = _soul_signs_in(admin, soul_id)
     filed = soul.post("/api/v1/me/judgment-appeals/", {"judgment": case_id, "reason": "判词有误"}, format="json")
     assert filed.status_code == 201, filed.data
 
@@ -152,6 +162,33 @@ def test_a_soul_signs_in_reads_its_verdict_and_has_it_heard_again(seeded):
     reviewer("post", f"judgment/appeals/{filed.data['id']}/decide/", {"outcome": "UPHELD", "note": "复核意见"})
     [mine] = _rows(soul.get("/api/v1/me/judgment-appeals/").data)
     assert mine["status"] != "PENDING", mine
+
+
+def test_a_soul_found_innocent_applies_for_rebirth_and_is_born_again(seeded):
+    cn = _hall("CN_DIYU")
+    judge, admin = Officer("JUDGE", cn), Officer("ADMIN", cn)
+    soul_id = _registered_and_dead(admin, "转世魂")
+    case_id = _case_of(judge, soul_id)
+    judge("post", f"judgment/{case_id}/claim/")
+    judge("post", f"judgment/{case_id}/conclude/", {"notes": "判词", "create_workflow": True, "verdict": "PASSED"})
+    _walk_flow(case_id, admin, judge)
+
+    soul = _soul_signs_in(admin, soul_id)
+    applied = soul.post("/api/v1/me/rebirth-applications/", {"desired_form": "HUMAN", "statement": "愿为人"},
+                        format="json")
+    assert applied.status_code == 201, applied.data
+    row = admin("get", f"soul-accounts/rebirth-applications/{applied.data['id']}/")
+    if row["can_decide_cross_civilization"]:
+        admin("post", f"soul-accounts/rebirth-applications/{row['id']}/cross-civilization/",
+              {"cross_civilization": False})
+    _decide_every_stop(row["workflow"], admin, judge)
+
+    [waiting] = _rows(admin("get", "reincarnation/awaiting/"))
+    assert soul_id in str(waiting)
+    admin("post", "reincarnation/drink-soup/", {"soul_id": soul_id})
+    admin("post", "reincarnation/reborn/", {"soul_id": soul_id})
+    assert admin("get", f"souls/{soul_id}/")["current_state"] == "ALIVE"
+    assert not _rows(admin("get", "reincarnation/awaiting/"))
 
 
 def test_an_administrator_opens_a_hall_and_seats_an_officer_who_then_signs_in(
