@@ -37,6 +37,7 @@ from apps.sentence_plan.services import (
     SentencePlanService,
     hall_params,
     in_progress_plan,
+    judges_of,
     notify_judges,
     pardon_served,
     soul_params,
@@ -72,6 +73,17 @@ def tell_other_halls(halls, actor, kind, *, soul, hall, record_id):
     others = [h for h in halls if h.pk != getattr(actor, "tenant_id", None)]
     params = {"soul": soul.name, "kind": kind, **hall_params([hall.code])}
     _after_commit(lambda: _notify_localized(_holders(others, "dispatch.read"), "DISPATCH_APPROVED", params, record_id))
+
+
+def _tell_reopened(case, soul_name, holder_id):
+    """Whoever held the withdrawn case, if still an officer of the hall; else everyone there who can judge."""
+    judges = judges_of({case.tenant_id})
+    params = {"soul": soul_name, "kind": "judgment_reopened_on_return"}
+    title, body = messages.render(messages.DEFAULT_LOCALE, "judgment_reopened_on_return", params)
+    for user in [u for u in judges if u.pk == holder_id] or judges:
+        EventService.notify_user(
+            user, title=title, message=body, notification_type="JUDGMENT_CLAIM_CHANGED",
+            related_resource="judgment", related_id=str(case.pk), params=params)
 
 
 def _decider(actor):
@@ -815,7 +827,10 @@ class DispatchService:
         # cycle: apps.judgment.services leads back here
         from apps.judgment.services import JudgmentService
 
-        JudgmentService.reopen_on_return(locked)
+        reopened = JudgmentService.reopen_on_return(locked)
+        if reopened is not None:
+            case, holder_id = reopened
+            _after_commit(lambda: _tell_reopened(case, locked.name, holder_id))
 
     @staticmethod
     def end_residence(soul, *, actor, trigger, reason="", then_advance=False):

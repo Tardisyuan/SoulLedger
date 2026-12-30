@@ -312,7 +312,7 @@ VARIANTS = {
     "judgment_reassigned_away": {"judgment_released_for_you", "judgment_deferred_for_you", "judgment_undeferred_for_you",
                                  # 官员交接(apps/judgment/handover.py):给接手人的一条汇总。
                                  "officer_handover_received",
-                                 # 提前结束暂居后自动重开的案子(apps/judgment/services.py::_tell_reopened)。
+                                 # 提前结束暂居后自动重开的案子(apps/dispatch/services.py::_tell_reopened)。
                                  "judgment_reopened_on_return"},
 }
 

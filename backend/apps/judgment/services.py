@@ -42,12 +42,11 @@ from apps.judgment.models import (
 from apps.judgment.weighing import RETRIAL_CARRIES
 from apps.ledger.models import SoulRecord
 from apps.ledger.services import LedgerService
-from apps.notifications import messages
 from apps.realms.models import realm_by_code
 from apps.realms.path import SoulPathService
 from apps.sentence_plan import requests as plan_requests
 from apps.sentence_plan.requests import PlanChangeRefusedError
-from apps.sentence_plan.services import CrossJudgmentOpenError, SentencePlanService, in_progress_plan, judges_of
+from apps.sentence_plan.services import CrossJudgmentOpenError, SentencePlanService, in_progress_plan
 from apps.souls.models import Civilization, Soul, SoulState
 from apps.tenants import global_codes, shard_saga
 from apps.workflow.models import CaseType
@@ -933,7 +932,8 @@ class JudgmentService:
         """A soul sent to another hall before anyone took its case (the dispatch withdrew the case,
         `dispatch.services.WITHDRAWN_FOR_DISPATCH`) and brought home early: still JUDGING with nothing open, it was in
         nobody's queue. Its case is opened again by `open_case`, which puts it where the withdrawn one stood. Called
-        in the return's transaction; None when there is nothing to open."""
+        in the return's transaction, which also tells the hall (`dispatch.services`): returns the case and who held the
+        withdrawn one, or None when there is nothing to open."""
         from apps.judgment.models import open_judgments  # lazy: tests patch it at its source
 
         home = soul.home_tenant
@@ -949,17 +949,4 @@ class JudgmentService:
         withdrawn = (Judgment.all_objects.filter(soul_id=soul.pk, cycle=case.cycle, kind=JudgmentKind.ORIGINAL,
                                                  is_deleted=True, tenant=home)
                      .order_by("-created_at").first())
-        transaction.on_commit(lambda: _tell_reopened(case, soul.name, getattr(withdrawn, "claimed_by_id", None)))
-        return case
-
-
-def _tell_reopened(case, soul_name, holder_id):
-    """Whoever held the withdrawn case, if still an officer of the hall; else everyone there who can judge."""
-    judges = judges_of({case.tenant_id})
-    params = {"soul": soul_name, "kind": "judgment_reopened_on_return"}
-    title, body = messages.render(messages.DEFAULT_LOCALE, "judgment_reopened_on_return", params)
-    for user in [u for u in judges if u.pk == holder_id] or judges:
-        EventService.notify_user(
-            user, title=title, message=body, notification_type="JUDGMENT_CLAIM_CHANGED",
-            related_resource="judgment", related_id=str(case.pk), params=params)
-
+        return case, getattr(withdrawn, "claimed_by_id", None)
