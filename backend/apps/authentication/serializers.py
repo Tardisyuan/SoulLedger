@@ -652,8 +652,9 @@ class UserDeactivateSerializer(SecondFactorProofSerializer):
 
 
 class MigrateCivilizationSerializer(SecondFactorProofSerializer):
-    """`POST /users/{id}/migrate-civilization/` (SYSTEM_ADMIN). `tenant` = hall code of the new civilization, required
-    for a hall-bound account and refused for a civilization ADMIN; `organization` defaults to that hall's root."""
+    """`POST /users/{id}/migrate-civilization/` (SYSTEM_ADMIN). `tenant` = code of the new hall, in another civilization
+    or another hall of the account's own; required for a hall-bound account and refused for a civilization ADMIN;
+    `organization` defaults to that hall's root."""
 
     civilization = serializers.ChoiceField(choices=Civilization.choices)
     tenant = serializers.SlugRelatedField(slug_field="code", queryset=Tenant.objects.all(), required=False,

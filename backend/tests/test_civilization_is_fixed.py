@@ -204,6 +204,29 @@ def test_each_refusal_names_its_condition_and_changes_nothing(halls, system, jud
     assert judge.tenant_id == halls["cn"].pk
 
 
+def test_another_hall_of_the_same_civilization_is_the_same_move(halls, system, judge):
+    """2026-12-30: a new hall could not take an officer of its own civilization. Same refusals, same consequences."""
+    second = Tenant.objects.create(code="CN_FIXED_2", display_name="Second", declared_civilization="CHINESE")
+    body = {"civilization": "CHINESE", "tenant": "CN_FIXED_2", "reason": "staff the new hall"}
+    judgment = _claimed_judgment(judge, halls["cn"])
+    held = _as(system).post(_move(judge.pk), body, format="json")
+    assert held.status_code == 409 and held.data["code"] == "account_has_open_work"
+    judge.refresh_from_db()
+    assert judge.tenant_id == halls["cn"].pk
+    type(judgment).objects.filter(pk=judgment.pk).update(claimed_by=None)
+
+    version = judge.session_version
+    assert _as(system).post(_move(judge.pk), {**body, "reason": " "}, format="json").data["code"] == "reason_required"
+    r = _as(system).post(_move(judge.pk), body, format="json")
+    assert r.status_code == 200, r.data
+    judge.refresh_from_db()
+    assert judge.tenant_id == second.pk and judge.organization.tenant_id == second.pk
+    assert judge.civilization is None and judge.session_version > version
+    row = AuditLog.objects.filter(resource="user", resource_id=str(judge.pk), user=system).latest("timestamp")
+    assert row.changes["tenant"] == ["CN_DIYU", "CN_FIXED_2"] and row.changes["reason"] == "staff the new hall"
+    assert "civilization" not in row.changes and row.description.startswith("hall moved CN_DIYU -> CN_FIXED_2")
+
+
 def test_a_closed_hall_and_another_halls_organization_are_refused(halls, system, judge):
     from apps.org.ownership import tenant_root
 

@@ -37,8 +37,9 @@ export function isCrossCivilization(error: unknown): boolean {
 }
 
 /**
- * 迁移文明(SYSTEM_ADMIN,2026-11-16;Design 第五十四批 H1):是谁 → 迁到哪一家(四格,只用墨,当前那家灰而不可点)
- * → 绑殿官员再选新文明里的殿 → 原因(必填,进审计)→ 后果说明 → 「迁到{{civ}}」。手上有没办完的事时表单换成清单,
+ * 换殿或迁移文明(SYSTEM_ADMIN,2026-11-16;Design 第五十四批 H1):是谁 → 迁到哪一家(四格,只用墨;当前那家只有
+ * 绑殿、且本文明还有别的殿时可点 = 同文明换殿,2026-12-30)
+ * → 绑殿官员再选那里的殿 → 原因(必填,进审计)→ 后果说明 → 「迁到{{civ}}」。手上有没办完的事时表单换成清单,
  * 打开时查一次,窗口回到前台时再查(「去看 ›」在新标签页里开),清空后自动换回表单。不用红:这不是错误。
  */
 export function MigrateCivilizationDialog({ user, onClose, onDone }: {
@@ -64,7 +65,10 @@ export function MigrateCivilizationDialog({ user, onClose, onDone }: {
   });
   const blocked = BLOCKED_ROWS.filter((row) => (openWork.data?.[row.key] ?? 0) > 0);
   const halls = useTenantNames({ enabled: hallBound });
-  const hallChoices = (halls.data ?? []).filter((h) => h.civilization === civ && h.is_active !== false);
+  const hallsIn = (c: string | null) =>
+    (halls.data ?? []).filter((h) => h.civilization === c && h.is_active !== false && h.code !== user.tenant?.code);
+  const hallChoices = hallsIn(civ);
+  const canStay = hallBound && hallsIn(current).length > 0;
 
   const move = useMutation({
     mutationFn: (to: Civilization) =>
@@ -125,7 +129,11 @@ export function MigrateCivilizationDialog({ user, onClose, onDone }: {
             disabled={!ready}
             loading={move.isPending}
           >
-            {civ && blocked.length === 0 ? t("users.migrate_civ.submit", { civ: civName }) : t("users.migrate_civ.menu")}
+            {!civ || blocked.length > 0
+              ? t("users.migrate_civ.menu")
+              : civ === current
+                ? t("users.migrate_civ.submit_hall")
+                : t("users.migrate_civ.submit", { civ: civName })}
           </Button>
         </div>
       }
@@ -183,14 +191,14 @@ export function MigrateCivilizationDialog({ user, onClose, onDone }: {
                   type="button"
                   role="radio"
                   aria-checked={selected}
-                  disabled={isCurrent}
+                  disabled={isCurrent && !canStay}
                   onClick={() => {
                     setCiv(c);
                     setHall("");
                   }}
                   className={cn(
                     "h-11 rounded-control border px-2",
-                    isCurrent
+                    isCurrent && !canStay
                       ? "border-transparent bg-[oklch(var(--color-surface-2))] text-[oklch(var(--color-faint-text))]"
                       : selected
                         ? "border-2 border-[oklch(var(--color-ink))]"

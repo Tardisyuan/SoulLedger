@@ -3784,17 +3784,17 @@
     },
     "row_menu": "{{name}} 的更多操作",
     "migrate_civ": {
-      "menu": "迁移文明",
-      "title": "迁移文明 · {{name}}",
+      "menu": "换殿或迁移文明",
+      "title": "换殿或迁移文明 · {{name}}",
       "from": "现在",
       "to": "迁到",
       "current": "当前",
-      "hall": "新文明里的殿",
+      "hall": "迁到哪一殿",
       "hall_wait": "先选文明",
       "reason": "原因",
       "reason_hint": "写进审计记录，之后不能改。",
       "reason_required": "请写原因。",
-      "consequence": "迁移后这个账号所有设备都会下线，重新登录后只能看到新文明的数据。",
+      "consequence": "迁移后这个账号所有设备都会下线，重新登录后只能看到新地方的数据。",
       "submit": "迁到{{civ}}",
       "blocked_title": "还有没办完的事，暂时不能迁移",
       "blocked_body": "先办完，或转给别人，再迁移。",
@@ -3806,7 +3806,8 @@
         "open": "去看 ›"
       },
       "done": "已把 {{name}} 迁到{{civ}} · {{hall}}",
-      "done_no_hall": "已把 {{name}} 迁到{{civ}}"
+      "done_no_hall": "已把 {{name}} 迁到{{civ}}",
+      "submit_hall": "换殿"
     }
   },
   "settings": {
