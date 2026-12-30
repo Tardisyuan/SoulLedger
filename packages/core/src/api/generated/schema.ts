@@ -19208,8 +19208,8 @@ export interface components {
             /** Format: date-time */
             readonly soup_taken_at?: string | null;
             readonly desired_rebirth_form?: string | null;
-            readonly rebirth_target_hall?: string;
-            readonly death_date_locked?: components["schemas"]["TargetHall"] | null;
+            readonly rebirth_target_hall?: components["schemas"]["TargetHall"] | null;
+            readonly death_date_locked?: boolean;
             owner_org?: number;
             readonly owner_org_name?: string;
             readonly owner_org_name_en?: string;
@@ -21924,8 +21924,8 @@ export interface components {
             /** Format: date-time */
             readonly soup_taken_at: string | null;
             readonly desired_rebirth_form: string | null;
-            readonly rebirth_target_hall: string;
-            readonly death_date_locked: components["schemas"]["TargetHall"] | null;
+            readonly rebirth_target_hall: components["schemas"]["TargetHall"] | null;
+            readonly death_date_locked: boolean;
             owner_org?: number;
             readonly owner_org_name: string;
             readonly owner_org_name_en: string;

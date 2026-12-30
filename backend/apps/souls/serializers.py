@@ -846,10 +846,10 @@ class SoulSerializer(ArchiveSerializerMixin, FieldPermissionMixin, serializers.M
 
         return approved_desired_form(obj)
 
-    @extend_schema_field(TargetHallSerializer(allow_null=True))
     def get_death_date_locked(self, obj) -> bool:
         return obj.current_state != SoulState.ALIVE and obj.death_year is not None and obj.judgments.exists()
 
+    @extend_schema_field(TargetHallSerializer(allow_null=True))
     def get_rebirth_target_hall(self, obj):
         """The hall of another civilization this soul is reborn into, from its approved application; null = its own.
         Only while it awaits rebirth: the page names it on the action (user 2026-12-30)."""

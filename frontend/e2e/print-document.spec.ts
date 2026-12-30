@@ -7,7 +7,7 @@
  *   · 评议全部印出来,并带「评议 · N」标题(屏幕上只露最近 3 条,「展开其余」在纸上没有);
  *   · 页脚:判词印案号;灵魂档案印这一世账号的灵魂编号,没有账号就印灵魂名,永不印 UUID。
  */
-import { expect, test, OPENED_JUDGMENT, SOULS, setupAuthenticatedPage } from "./fixtures";
+import { expect, test, OPENED_JUDGMENT, SOULS, setupAuthenticatedPage, zh } from "./fixtures";
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 const comments = Array.from({ length: 5 }, (_, i) => ({
@@ -27,7 +27,7 @@ test.describe("print media", () => {
 
     // On screen the keys, the hint and the back link are all there -- so the hiding below is the print rules' doing.
     await expect(page.getByTestId("verdict-bar")).toBeVisible();
-    await expect(page.getByText("选定去处、写好判词后落印。落印后不能撤回。")).toBeVisible();
+    await expect(page.getByText(zh("caseDesk.dossier.judge.hint_retry"))).toBeVisible();
     await expect(page.getByRole("link", { name: /返回审判列表/ })).toBeVisible();
     await expect(page.getByTestId("comment-1")).toHaveCount(0); // only the latest three
 
@@ -39,7 +39,7 @@ test.describe("print media", () => {
     await expect(page.getByTestId("comments-show-rest")).toHaveCount(0);
 
     await expect(page.getByTestId("verdict-bar")).toBeHidden();
-    await expect(page.getByText("选定去处、写好判词后落印。落印后不能撤回。")).toBeHidden();
+    await expect(page.getByText(zh("caseDesk.dossier.judge.hint_retry"))).toBeHidden();
     await expect(page.getByText("落印不可撤回")).toBeHidden();
     await expect(page.getByText("发起审批流程")).toBeHidden();
     await expect(page.getByText("写评议")).toBeHidden(); // the label of the (hidden) input

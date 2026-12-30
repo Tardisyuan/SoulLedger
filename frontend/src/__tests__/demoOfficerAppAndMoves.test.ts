@@ -49,6 +49,13 @@ describe("/officer-app/todo/", () => {
     }
   });
 
+  it("the case types stay an array: `/workflows/case-types/` is not a flow", async () => {
+    const admin = await recording("admin", "zh");
+    const q = new URLSearchParams({ civilization: "GREEK" });
+    const answer = derived(admin, "/workflows/case-types/", q) ?? read(admin, "/workflows/case-types/", q);
+    expect(answer.data).toEqual([{ value: "ROUTINE", builtin: true }]);
+  });
+
   it("`?kind=` answers that one group as {count, items}", () => {
     const whole = get("/officer-app/todo/") as Todo;
     const group = get("/officer-app/todo/", { kind: "rebirth", offset: "0" });

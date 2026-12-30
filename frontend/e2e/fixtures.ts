@@ -1623,6 +1623,8 @@ export class ApiMock {
     // matches the literal segment `proposed` as readily as a uuid. Registered
     // before, the inbox would be served a single detail object.
     this.on("GET", "/dispatch/records/proposed/", paginated([PROPOSED_DISPATCH]));
+    this.on("GET", "/dispatch/records/target-halls/", ["CN_DIYU", "EU_HEAVEN_HELL", "EG_DUAT", "GR_HADES"].map((tenant_code, i) => (
+      { tenant_id: i + 1, tenant_code, tenant_name: tenant_code, tenant_name_en: tenant_code, dispatch_enabled: true })));
 
     // ── Permissions matrix ──
     this.on("GET", "/perm/permissions/", PERMISSIONS);

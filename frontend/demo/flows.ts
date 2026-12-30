@@ -1080,7 +1080,8 @@ export function derived(rec: Recording, path: string, query: URLSearchParams): A
     // A flow the visitor decided to its end has no stop left (`approveNode` clears `current_node`), and the server's
     // `get_can_approve` answers false before anything else then; the recorded `true` from when it stood open must not
     // survive it. Other statuses keep the recorded answer: 异常 / 复议 flows may still be decided on the server.
-    if (answer.status === 200 && row && row.current_node == null) return ok({ ...row, can_approve: false });
+    // (`/workflows/case-types/` and its like match the path too and are no flow.)
+    if (answer.status === 200 && row && "current_node" in row && row.current_node == null) return ok({ ...row, can_approve: false });
     return answer;
   }
   return null;

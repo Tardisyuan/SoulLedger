@@ -42910,12 +42910,12 @@ components:
           nullable: true
           readOnly: true
         rebirth_target_hall:
-          type: string
-          readOnly: true
-        death_date_locked:
           allOf:
           - $ref: '#/components/schemas/TargetHall'
           nullable: true
+          readOnly: true
+        death_date_locked:
+          type: boolean
           readOnly: true
         owner_org:
           type: integer
@@ -48523,12 +48523,12 @@ components:
           nullable: true
           readOnly: true
         rebirth_target_hall:
-          type: string
-          readOnly: true
-        death_date_locked:
           allOf:
           - $ref: '#/components/schemas/TargetHall'
           nullable: true
+          readOnly: true
+        death_date_locked:
+          type: boolean
           readOnly: true
         owner_org:
           type: integer
