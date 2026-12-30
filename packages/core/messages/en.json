@@ -1725,7 +1725,8 @@
         "escalate_past_final": "Escalation stops at the final review: the final review has to be decided, not escalated past.",
         "five_heinous_must_fail": "This judgment is passed on one of the five heinous crimes: it cannot be approved.",
         "no_successor": "There is no stop after this one, so the workflow cannot advance.",
-        "final_review_required": "Advancing cannot pass the final review: it has to be decided by its approver."
+        "final_review_required": "Advancing cannot pass the final review: it has to be decided by its approver.",
+        "own_sealed_case": "You sealed the verdict in this case, so someone else has to advance or escalate it."
       },
       "not_your_stop": "This stop is not yours to decide; you can only view it.",
       "end_stop": "The workflow has reached its end node; there is nothing to decide here.",
@@ -1743,7 +1744,29 @@
       "deadline_line_auto_reject": "Due {{time}} · {{left}} left · then refused automatically",
       "deadline_overdue_auto_reject": "{{late}} past due · refused automatically",
       "deadline_line_notify": "Due {{time}} · {{left}} left · then a reminder is sent",
-      "deadline_overdue_notify": "{{late}} past due · reminder sent, still waiting"
+      "deadline_overdue_notify": "{{late}} past due · reminder sent, still waiting",
+      "decision": {
+        "judgment": {
+          "approve": "Uphold the verdict",
+          "refuse": "Send back"
+        },
+        "appeal": {
+          "approve": "Allow the appeal",
+          "refuse": "Let the verdict stand"
+        },
+        "other": {
+          "approve": "Approve",
+          "refuse": "Reject"
+        },
+        "returns": "“{{action}}” returns the flow to {{node}}, to be reviewed again from there. This would be return {{nth}}; after {{max}} returns, the next one ends the flow.",
+        "jumps": "“{{action}}” moves the flow on to {{node}}.",
+        "ends": "“{{action}}” ends the whole flow.",
+        "ends_limit": "The flow has already been returned {{max}} times, so “{{action}}” now ends it.",
+        "reopens": " The verdict is withdrawn and the case is heard again.",
+        "countersign": " A joint sign-off is settled only once enough signers have signed.",
+        "reason": "Reason",
+        "reason_required": "Give a reason."
+      }
     },
     "verdicts": {
       "passed": "Passed",
@@ -1834,7 +1857,8 @@
         "reason_required": "Add a reason",
         "forbidden": "You don’t have permission to start approvals",
         "failed": "Couldn’t start, please try again",
-        "origin_flow_open": "This soul’s original approval workflow has not finished; an appeal waits for it"
+        "origin_flow_open": "This soul’s original approval workflow has not finished; an appeal waits for it",
+        "case_type_suspended": "This kind of approval is not offered at present. Choose another case type"
       }
     },
     "filter": {
@@ -1945,7 +1969,8 @@
       "adjusted_added": "{{actor}} changed stations: restored {{added}}. Reason: {{reason}}",
       "adjusted_skipped": "{{actor}} changed stations: skipped {{skipped}}. Reason: {{reason}}",
       "default": "{{actor}} went with the default flow for {{realm}}. Reason: {{reason}}",
-      "auto_routed": "Routed by region of origin: {{region}} → {{node}}"
+      "auto_routed": "Routed by region of origin: {{region}} → {{node}}",
+      "round": "before return {{n}}"
     },
     "adjust": {
       "open": "Change stations",
@@ -6836,6 +6861,14 @@
       "title": "Dispatch proposal cancelled by its sender",
       "body": "{{source}} cancelled its proposal to send soul {{soul}}. Reason: {{reason}}"
     },
+    "dispatch_executed": {
+      "title": "Soul handed over",
+      "body": "The dispatch of soul {{soul}} has been carried out; it now resides in {{tenant}}."
+    },
+    "dispatch_returned": {
+      "title": "Soul returned home",
+      "body": "Soul {{soul}} has ended its residence in {{tenant}} and is back in its home hall."
+    },
     "dispatch_return_blocked": {
       "title": "Residence return blocked",
       "body": "Soul {{soul}} cannot return home while judgments stay open ({{count}}). It returns once they are concluded or withdrawn."
@@ -7007,6 +7040,14 @@
       "title": "Approval timeout failed",
       "body": "Step {{node}} of the approval flow {{workflow}} of soul {{soul}} timed out, but its timeout action could not be carried out. The flow waits at that step; please handle it by hand."
     },
+    "cross_judgment_seated": {
+      "title": "Invited to a cross-realm judgment",
+      "body": "{{tenant}} has invited your hall to the cross-realm judgment {{title}}."
+    },
+    "cross_judgment_convened": {
+      "title": "Cross-realm judgment convened",
+      "body": "The cross-realm judgment {{title}}, which your hall sits on, has been convened."
+    },
     "cross_judgment_concluded": {
       "title": "Cross-realm judgment concluded",
       "body": "The cross-realm judgment {{title}} has concluded: passed."
@@ -7106,6 +7147,10 @@
     "workflow_pick_withdrawn": {
       "title": "Pick-stations task withdrawn",
       "body": "The cross-realm judgment “{{title}}” was cancelled; no need to pick stations for {{soul}}."
+    },
+    "judgment_reopened_on_return": {
+      "title": "Case reopened",
+      "body": "Soul {{soul}} came home before being judged, so its case has been reopened and is waiting to be claimed."
     },
     "officer_handover_received": {
       "title": "Work handed over to you",

@@ -250,7 +250,7 @@ class TestDispatchProposedHistory:
         assert resp.data["count"] == 1
 
     def test_settled_splits_the_list_in_two_without_overlap(self):
-        """The dispatch page's two tables: open (drafts, proposals either way) and settled. Same split on the export."""
+        """The dispatch page's two tables: open (drafts, proposals, approved ones not yet executed) and settled. Same split on the export."""
         for value in ("PROPOSED", "APPROVED", "REJECTED", "DRAFT"):
             self.soul = Soul.objects.create(  # one live dispatch per soul (`unique_active_dispatch`)
                 name=f"Soul {value}", current_state=SoulState.JUDGING, tenant=self.tenant_a)
@@ -258,10 +258,10 @@ class TestDispatchProposedHistory:
         for client, drafts in ((self.client_a, ["DRAFT"]), (self.client_b, [])):  # a draft is its author's alone
             rows = {v: [r["status"] for r in client.get(f"{BASE}/records/", {"settled": v}).data["results"]]
                     for v in ("false", "true")}
-            assert sorted(rows["false"]) == sorted(["PROPOSED", *drafts])
-            assert sorted(rows["true"]) == ["APPROVED", "REJECTED"]
+            assert sorted(rows["false"]) == sorted(["APPROVED", "PROPOSED", *drafts])
+            assert sorted(rows["true"]) == ["REJECTED"]
         csv = b"".join(self.client_a.get(f"{BASE}/records/export/", {"settled": "true"})).decode("utf-8-sig")
-        assert "APPROVED" in csv and "PROPOSED" not in csv and "DRAFT" not in csv
+        assert "REJECTED" in csv and "APPROVED" not in csv and "PROPOSED" not in csv and "DRAFT" not in csv
 
     def test_history_excludes_other_tenants(self):
         self._create_dispatch(self.tenant_a, self.tenant_b)

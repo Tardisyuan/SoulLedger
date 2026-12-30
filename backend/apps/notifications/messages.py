@@ -33,6 +33,8 @@ MESSAGES = {
         "dispatch_rejected": {"title": "调拨提案被驳回", "body": "{{target}} 驳回了本殿调拨灵魂「{{soul}}」的提案。理由：{{reason}}"},
         "dispatch_rejected_bare": {"title": "调拨提案被驳回", "body": "{{target}} 驳回了本殿调拨灵魂「{{soul}}」的提案。"},
         "dispatch_cancelled": {"title": "调拨提案已被发起方取消", "body": "{{source}} 取消了调拨灵魂「{{soul}}」的提案。理由：{{reason}}"},
+        "dispatch_executed": {"title": "灵魂已移交", "body": "灵魂「{{soul}}」的调拨已执行，现在暂居{{tenant}}。"},
+        "dispatch_returned": {"title": "灵魂已回到原属殿", "body": "灵魂「{{soul}}」结束了在{{tenant}}的暂居，已回到原属殿。"},
         "dispatch_return_blocked": {
             "title": "暂居回归被拦下",
             "body": "灵魂「{{soul}}」的暂居回归被未结案审判拦下，共 {{count}} 件；结案或撤案后才能回归。",
@@ -41,6 +43,7 @@ MESSAGES = {
         "judgment_released_for_you": {"title": "案件已被放回", "body": "{{by}} 替你放回了案件 {{soul}}，它回到了待认领。理由：{{reason}}"},
         "judgment_deferred_for_you": {"title": "案件已放进待定", "body": "{{by}} 把你手上的案件 {{soul}} 放进了待定。理由：{{reason}}"},
         "judgment_undeferred_for_you": {"title": "案件已移出待定", "body": "{{by}} 把你手上的案件 {{soul}} 移出了待定。理由：{{reason}}"},
+        "judgment_reopened_on_return": {"title": "案件已自动重开", "body": "灵魂「{{soul}}」提前结束暂居回到本殿，尚未受审，案件已自动重开，等待认领。"},
         "officer_handover_received": {"title": "官员交接", "body": "{{by}} 把 {{from}} 手上的事交给了你：审判 {{judgments}} 件、申诉 {{appeals}} 件、城隍 {{city_gods}} 位、书信 {{letters}} 封。"},
         "death_sync_retry_failed": {"title": "死亡登记重试仍失败", "body": "死亡登记 {{reference}} 第 {{count}} 次重试仍失败（{{reason}}），请到死亡同步页查看。"},
         "workflow_assigned": {"title": "审批待你处理", "body": "灵魂「{{soul}}」的审批流「{{workflow}}」轮到你处理。"},
@@ -54,6 +57,8 @@ MESSAGES = {
         "workflow_nodes_adjusted": {"title": "审批流程的站有变动", "body": "{{soul}} · {{by}}:加回 {{added}},跳过 {{skipped}}。理由:{{reason}}"},
         "workflow_pick_withdrawn": {"title": "选站待办已撤回", "body": "跨域审判「{{title}}」已取消,{{soul}}的选站不用再做。"},
         "cross_judgment_joined": {"title": "跨域审判有新席位", "body": "{{tenant}}已加入跨域审判「{{title}}」。"},
+        "cross_judgment_seated": {"title": "受邀加入跨域审判", "body": "{{tenant}}邀请本殿加入跨域审判「{{title}}」。"},
+        "cross_judgment_convened": {"title": "跨域审判已开庭", "body": "本殿参与的跨域审判「{{title}}」已开庭。"},
         "cross_judgment_concluded": {"title": "跨域审判已结案", "body": "跨域审判「{{title}}」已结案，结论：通过。"},
         "cross_judgment_concluded_fail": {"title": "跨域审判已结案", "body": "跨域审判「{{title}}」已结案，结论：不过。"},
         "cross_judgment_cancelled": {"title": "跨域审判已取消", "body": "跨域审判「{{title}}」已取消。理由：{{reason}}"},
@@ -102,6 +107,8 @@ MESSAGES = {
         "dispatch_rejected": {"title": "Dispatch proposal rejected", "body": "{{target}} rejected your hall’s proposal to send soul {{soul}}. Reason: {{reason}}"},
         "dispatch_rejected_bare": {"title": "Dispatch proposal rejected", "body": "{{target}} rejected your hall’s proposal to send soul {{soul}}."},
         "dispatch_cancelled": {"title": "Dispatch proposal cancelled by its sender", "body": "{{source}} cancelled its proposal to send soul {{soul}}. Reason: {{reason}}"},
+        "dispatch_executed": {"title": "Soul handed over", "body": "The dispatch of soul {{soul}} has been carried out; it now resides in {{tenant}}."},
+        "dispatch_returned": {"title": "Soul returned home", "body": "Soul {{soul}} has ended its residence in {{tenant}} and is back in its home hall."},
         "dispatch_return_blocked": {
             "title": "Residence return blocked",
             "body": (
@@ -113,6 +120,7 @@ MESSAGES = {
         "judgment_released_for_you": {"title": "Case released", "body": "{{by}} released your case of {{soul}}; it is unclaimed again. Reason: {{reason}}"},
         "judgment_deferred_for_you": {"title": "Case deferred", "body": "{{by}} deferred your case of {{soul}}. Reason: {{reason}}"},
         "judgment_undeferred_for_you": {"title": "Case no longer deferred", "body": "{{by}} lifted the deferral on your case of {{soul}}. Reason: {{reason}}"},
+        "judgment_reopened_on_return": {"title": "Case reopened", "body": "Soul {{soul}} came home before being judged, so its case has been reopened and is waiting to be claimed."},
         "officer_handover_received": {"title": "Work handed over to you", "body": "{{by}} handed {{from}}’s work to you: {{judgments}} judgments, {{appeals}} appeals, {{city_gods}} City Gods, {{letters}} letters."},
         "death_sync_retry_failed": {"title": "Death registration retry failed", "body": "Retry {{count}} of death registration {{reference}} failed again ({{reason}}). See the Death Sync page."},
         "workflow_assigned": {"title": "Approval waiting on you", "body": "The approval flow {{workflow}} of soul {{soul}} is waiting on you."},
@@ -126,6 +134,8 @@ MESSAGES = {
         "workflow_nodes_adjusted": {"title": "Stations changed in an approval flow", "body": "{{soul}} · {{by}}: restored {{added}}, skipped {{skipped}}. Reason: {{reason}}"},
         "workflow_pick_withdrawn": {"title": "Pick-stations task withdrawn", "body": "The cross-realm judgment “{{title}}” was cancelled; no need to pick stations for {{soul}}."},
         "cross_judgment_joined": {"title": "A hall joined a cross-realm judgment", "body": "{{tenant}} has joined the cross-realm judgment {{title}}."},
+        "cross_judgment_seated": {"title": "Invited to a cross-realm judgment", "body": "{{tenant}} has invited your hall to the cross-realm judgment {{title}}."},
+        "cross_judgment_convened": {"title": "Cross-realm judgment convened", "body": "The cross-realm judgment {{title}}, which your hall sits on, has been convened."},
         "cross_judgment_concluded": {"title": "Cross-realm judgment concluded", "body": "The cross-realm judgment {{title}} has concluded: passed."},
         "cross_judgment_concluded_fail": {"title": "Cross-realm judgment concluded", "body": "The cross-realm judgment {{title}} failed."},
         "cross_judgment_cancelled": {"title": "Cross-realm judgment cancelled", "body": "The cross-realm judgment {{title}} was cancelled. Reason: {{reason}}"},
@@ -293,11 +303,17 @@ VARIANTS = {
                           "workflow_timeout_failed",
                           "workflow_pick_nodes", "workflow_pick_waiting", "workflow_pick_overdue",
                           "workflow_nodes_adjusted", "workflow_pick_withdrawn"},
+    # 执行 / 暂居结束告诉另一殿(apps/dispatch/services.py::tell_other_halls):同一次移交的后续,同一个类型。
+    "dispatch_approved": {"dispatch_executed", "dispatch_returned"},
+    # 受邀入席、开庭:告诉席上的殿。
+    "cross_judgment_joined": {"cross_judgment_seated", "cross_judgment_convened"},
     "cross_judgment_concluded": {"cross_judgment_concluded_fail", "cross_judgment_cancelled"},
     # 替别人做的四件事共用一个类型(JUDGMENT_CLAIM_CHANGED),各自一句(apps/judgment/claims.py::_tell_holder)。
     "judgment_reassigned_away": {"judgment_released_for_you", "judgment_deferred_for_you", "judgment_undeferred_for_you",
                                  # 官员交接(apps/judgment/handover.py):给接手人的一条汇总。
-                                 "officer_handover_received"},
+                                 "officer_handover_received",
+                                 # 提前结束暂居后自动重开的案子(apps/judgment/services.py::_tell_reopened)。
+                                 "judgment_reopened_on_return"},
 }
 
 

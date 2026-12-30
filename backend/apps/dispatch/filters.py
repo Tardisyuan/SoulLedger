@@ -23,7 +23,8 @@ class DispatchFilter(SearchFieldsMixin, filters.FilterSet):
     target_tenant = filters.NumberFilter()
     soul_name = filters.CharFilter(method="filter_soul_name")
 
-    # 调度页的两张表(2026-12-28):false = 还没有结果的(草稿、待审批),true = 其余。互不重叠,所以同一条不在两张表里各出现一次。
+    # 调度页的两张表(2026-12-28):false = 还没走完的(草稿、待审批、
+    # 已批准还没执行的:目标殿还要接收),true = 其余。互不重叠,所以同一条不在两张表里各出现一次。
     settled = filters.BooleanFilter(method="filter_settled")
 
     # Date range filters
@@ -38,7 +39,7 @@ class DispatchFilter(SearchFieldsMixin, filters.FilterSet):
     ordering_fields = ["proposed_at", "status"]
 
     def filter_settled(self, queryset, name, value):
-        unsettled = [DispatchStatus.DRAFT, DispatchStatus.PROPOSED]
+        unsettled = [DispatchStatus.DRAFT, DispatchStatus.PROPOSED, DispatchStatus.APPROVED]
         return queryset.exclude(status__in=unsettled) if value else queryset.filter(status__in=unsettled)
 
     def filter_soul_name(self, queryset, name, value):
