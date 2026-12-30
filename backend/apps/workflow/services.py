@@ -10,7 +10,7 @@ from apps.core.problems import Refusal
 from apps.judgment.models import Judgment, case_civilization
 from apps.soul_accounts import rebirth
 from apps.souls.models import Civilization
-from apps.workflow import cosign, decision_codes
+from apps.workflow import cosign, decision_codes, stand_in
 from apps.workflow.models import (
     ApprovalNode,
     ApprovalWorkflow,
@@ -971,8 +971,8 @@ class WorkflowService:
 
     @staticmethod
     def designated_users(node, tenant_id):
-        """The active accounts `node` designates: its actor's users, or its
-        role's holders in the workflow's tenant. None for SYSTEM."""
+        """The active accounts `node` designates: its actor's users (with none, who stands in: `stand_in.deciders`),
+        or its role's holders in the workflow's tenant. None for SYSTEM."""
         from django.db.models import Q
 
         from apps.authentication.models import User
@@ -984,17 +984,17 @@ class WorkflowService:
         if node.kind == NodeKind.COUNTERSIGN:
             # The slots that have not signed yet — the people still owed.
             signed = {s["signer"] for s in node.signatures_json or []}
-            q = Q(pk__in=[])
+            q, named = Q(pk__in=[]), []
             for index, slot in enumerate(node.signers_json or []):
                 if index in signed:
                     continue
                 if slot.get("approver_type") == "ACTOR" and slot.get("approver_actor_id"):
-                    q |= Q(actor_id=slot["approver_actor_id"])
+                    named += [u.pk for u in stand_in.deciders(node, slot["approver_actor_id"])]
                 elif slot.get("approver_type") == "ROLE" and slot.get("approver_role"):
                     q |= Q(role=slot["approver_role"], tenant_id=tenant_id)
-            return User.objects.filter(q, is_active=True)
+            return User.objects.filter(q | Q(pk__in=named), is_active=True)
         if node.approver_type == "ACTOR" and node.approver_actor_id:
-            qs = User.objects.filter(actor_id=node.approver_actor_id)
+            return stand_in.deciders(node, node.approver_actor_id)
         elif node.approver_type == "ROLE" and node.approver_role:
             qs = User.objects.filter(role=node.approver_role, tenant_id=tenant_id)
         else:
@@ -1102,7 +1102,7 @@ def decide(workflow: ApprovalWorkflow, user, verdict: str, *, node_id=None, note
                     "该节点未指定审批人（approver_type=SYSTEM 或 approver_actor 为空），"
                     "无人满足其身份条件；请为节点配置审批人，或使用越级推进（escalate）留痕推进",
                     "no_approver", status=403)
-            raise DecisionRefusedError("只有该节点指定的审批人可以审批；如需推进请使用越级推进（escalate）",
+            raise DecisionRefusedError("只有该节点指定的审批人可以审批。",
                                        decision_codes.block_for(node, user)[0], status=403)
         if not workflow.is_current(node):
             # Only the stop the flow stands on (2026-10-18). After the identity check: someone who is not this

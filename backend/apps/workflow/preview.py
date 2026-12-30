@@ -13,6 +13,7 @@ not hand out keys to rows it cannot otherwise read.
 """
 from __future__ import annotations
 
+from apps.workflow import stand_in
 from apps.workflow.node_shape import normalize_template_node
 
 #: How many accounts to name per designation. The count is always exact; the
@@ -49,7 +50,8 @@ def describe_assignment(assignment: dict, tenant) -> dict:
             "name_zh": actor.name_zh,
             "role": actor.role,
         }
-        out["users"], out["user_count"] = _users(User.objects.filter(actor_id=actor.pk))
+        out["users"], out["user_count"] = _users(
+            User.objects.filter(pk__in=[u.pk for u in stand_in.holders(actor.pk)]))
     elif approver_type == "ROLE":
         role = assignment.get("approver_role") or ""
         out["role"] = role

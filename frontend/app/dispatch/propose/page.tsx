@@ -9,7 +9,6 @@ import {
   dispatchApi,
   dispatchReasonLength,
   soulsApi,
-  ledgerApi,
   type DispatchDraftInput,
 } from "@soulledger/core/api";
 import { useTenant } from "@/src/contexts/TenantContext";
@@ -35,6 +34,7 @@ import {
   useDiscardDispatchDraft,
   useDispatchRealmOptions,
   useDispatchRecord,
+  useDispatchTargetHalls,
   useSaveDispatchDraft,
   useSubmitDispatchDraft,
 } from "@soulledger/core/hooks/useDispatchDrafts";
@@ -170,13 +170,9 @@ function ProposeDispatchForm() {
   const souls = soulsResponse?.data?.results ?? [];
   const soulCount = soulsResponse?.data?.count ?? souls.length;
 
-  const { data: statsData, isLoading: tenantsLoading, isError: tenantsError } = useQuery({
-    queryKey: [...dispatchKeys.all, "tenants"],
-    queryFn: () => ledgerApi.statsOverview(),
-    enabled: !!user,
-  });
-
-  const tenants = statsData?.data?.tenants || [];
+  // Every active hall, not the ledger overview: an officer's overview holds its own hall alone, so there was never a
+  // target to pick (flow walk 2026-12-30 S3).
+  const { data: tenants = [], isLoading: tenantsLoading, isError: tenantsError } = useDispatchTargetHalls({ enabled: !!user });
 
   // 目标界域: only the chosen target civilization's realms (`realm-options/`).
   const realmQuery = useDispatchRealmOptions(form.target_tenant_code);
@@ -208,6 +204,8 @@ function ProposeDispatchForm() {
    * numbering sample — identity by numbering law, not by colour (§1.8).
    */
   const sourceCode = user?.tenant?.code;
+  // A proposal leaves from the officer's own hall: an account bound to none has nothing to send it from.
+  const hallless = !!user && !sourceCode;
   const tenantName = (tn: { tenant_code: string; tenant_name: string; tenant_name_en?: string }) =>
     tenantLabel(t, { code: tn.tenant_code, display_name: tn.tenant_name, display_name_en: tn.tenant_name_en }, locale);
   // 关了调拨的殿(`dispatch_enabled=false`)仍列出来但禁用,右侧写原因;后端的
@@ -338,7 +336,7 @@ function ProposeDispatchForm() {
 
     // Backend requires numeric source_tenant/target_tenant FK ids (tenant codes
     // are read-only output fields on this endpoint), so resolve them from the
-    // tenant list we already fetched via ledgerApi.statsOverview().
+    // hall list already fetched.
     const sourceTenantCode = user.tenant.code;
     const sourceTenant = tenants.find((tn) => tn.tenant_code ===sourceTenantCode);
     const targetTenant = tenants.find((tn) => tn.tenant_code ===form.target_tenant_code);
@@ -376,6 +374,9 @@ function ProposeDispatchForm() {
 
   return (
     <PageShell variant="page" title={t("dispatch.propose")} subtitle={t("dispatch.propose_subtitle")}>
+      {hallless ? (
+        <p role="status" className="mb-4 text-sm text-[oklch(var(--color-ink))]">{t("dispatch.propose_needs_hall")}</p>
+      ) : null}
       {draftId && draftQuery.isError ? (
         <p role="alert" className="mb-4 text-sm text-[oklch(var(--color-danger))]">
           <span aria-hidden="true">! </span>
@@ -554,10 +555,10 @@ function ProposeDispatchForm() {
             nothing is checked but the realm until it is submitted. */}
         <div className="flex flex-wrap gap-2 border-t border-[oklch(var(--color-block))] pt-3">
           <RequirePermission permissions="dispatch.manage">
-            <Button type="submit" variant="primary" loading={loading}>
+            <Button type="submit" variant="primary" loading={loading} disabled={hallless}>
               {loading ? t("dispatch.submitting") : t("dispatch.submit_proposal")}
             </Button>
-            <Button type="button" variant="secondary" loading={saveDraft.isPending} onClick={handleSaveDraft}>
+            <Button type="button" variant="secondary" loading={saveDraft.isPending} disabled={hallless} onClick={handleSaveDraft}>
               {t("dispatch.save_draft")}
             </Button>
           </RequirePermission>
