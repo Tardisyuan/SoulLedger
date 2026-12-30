@@ -3,6 +3,7 @@
 import { Fragment, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { formatListDate } from "@soulledger/core/domain/dates";
+import { foldForSearch } from "@soulledger/core/domain/scriptVariants";
 import { useI18n } from "@/src/contexts/I18nContext";
 import type { Statute, StatuteCorpus } from "@soulledger/core/api";
 import { useAllStatutes } from "@soulledger/core/hooks/useStatutes";
@@ -90,7 +91,7 @@ interface Hit {
 
 function countHits(text: string | null, q: string): number {
   if (!q || !text) return 0;
-  const lower = text.toLowerCase();
+  const lower = foldForSearch(text);
   let n = 0;
   for (let at = lower.indexOf(q); at !== -1; at = lower.indexOf(q, at + q.length)) n += 1;
   return n;
@@ -118,8 +119,8 @@ const hitFields = (s: Statute, locale: string) => {
 function MarkHits({ text, query, base = 0, current = -1 }: { text: string; query: string; base?: number; current?: number }) {
   if (!query) return <>{text}</>;
   const parts: ReactNode[] = [];
-  const lower = text.toLowerCase();
-  const q = query.toLowerCase();
+  const lower = foldForSearch(text);
+  const q = foldForSearch(query);
   let from = 0;
   let k = base;
   for (let at = lower.indexOf(q); at !== -1; at = lower.indexOf(q, from)) {
@@ -221,9 +222,9 @@ function CorpusRoute({ linkedArticle, linkedQuery }: { linkedArticle: string; li
   const jump = jumpTo ? articles.find((a) => a.statute.id === jumpTo.id) : undefined;
   const hits = useMemo(() => {
     if (!trimmed || jump) return articles;
-    const q = trimmed.toLowerCase();
+    const q = foldForSearch(trimmed);
     return articles.filter(({ statute: s }) =>
-      [s.display_title, s.display_text, s.text_zh, s.text_en, s.code].some((f) => (f ?? "").toLowerCase().includes(q))
+      [s.display_title, s.display_text, s.text_zh, s.text_en, s.code].some((f) => foldForSearch(f ?? "").includes(q))
     );
   }, [articles, trimmed, jump]);
   const highlight = trimmed && !jump ? trimmed : "";
@@ -231,7 +232,7 @@ function CorpusRoute({ linkedArticle, linkedQuery }: { linkedArticle: string; li
   /** Every hit that is drawn (title, 原文, 译文), in contents order — what ↑ ↓ walk. */
   const occurrences: Hit[] = useMemo(() => {
     if (!highlight) return [];
-    const q = highlight.toLowerCase();
+    const q = foldForSearch(highlight);
     return hits.flatMap(({ statute: s }) => {
       const n = hitFields(s, locale).reduce((sum, f) => sum + countHits(f, q), 0);
       return Array.from({ length: n }, (_, k) => ({ id: s.id, k }));

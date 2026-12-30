@@ -4,6 +4,7 @@ REST views for Judgment app.
 import uuid
 
 from django.db.models import Case, Count, IntegerField, Q, Value, When
+from django_filters.rest_framework import DjangoFilterBackend
 from django_filters.utils import translate_validation
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
@@ -24,13 +25,13 @@ from apps.core.problem_codes import ProblemCode
 from apps.core.problems import problem
 from apps.core.reason import ReasonSerializer, read_reason
 from apps.core.request_local import clear_current_user, set_current_request, set_current_user
-from apps.core.shard_search import ShardSearchFilter
+from apps.core.shard_search import ShardOrderingFilter, ShardSearchFilter
 from apps.core.tenant import request_tenant, scope_to_tenant
 from apps.core.viewsets import AuditUserViewSetMixin, CodenameViewSetMixin, DataScopeViewSetMixin
 from apps.disposition.destination import destination_options, inapplicable_destinations
 from apps.disposition.services import DispositionService
 from apps.judgment import attachments as _attachments  # noqa: F401  (注册 post_delete 收文件的接收器)
-from apps.judgment import claims, sources, verdict_pdf, weighing
+from apps.judgment import claims, script_variants, sources, verdict_pdf, weighing
 from apps.judgment.ai_views import JudgmentAIActionsMixin
 from apps.judgment.attachment_views import CaseAttachmentActionsMixin
 from apps.judgment.confession_views import NegativeConfessionActionsMixin
@@ -327,8 +328,8 @@ class JudgmentViewSet(JudgmentAIActionsMixin, NegativeConfessionActionsMixin, Ca
         OPEN case it is written only through `PATCH /judgment/{id}/draft/`
         (产品负责人 2026-09-25): the plain PATCH/PUT carrying `notes` is a 409
         `use_draft_endpoint` and writes nothing, because it has no version to
-        check and would overwrite an autosave. On a concluded case the plain
-        write is unchanged — it still moves the draft version.
+        check and would overwrite an autosave. On a concluded case they are the
+        verdict's text and frozen (`JudgmentSerializer._validate_fixed_after_creation`).
         """
         from django.db import transaction
 
@@ -339,11 +340,8 @@ class JudgmentViewSet(JudgmentAIActionsMixin, NegativeConfessionActionsMixin, Ca
 
         with transaction.atomic():
             realm_before = serializer.instance.realm_id
-            notes_before = serializer.instance.notes
             super().perform_update(serializer)
             judgment = serializer.instance
-            if "notes" in serializer.validated_data and judgment.notes != notes_before:
-                JudgmentDraftService.touch_after_plain_update(judgment)
             if judgment.realm_id != realm_before:
                 enter_judgment_realm(judgment.soul, judgment)
 
@@ -1532,6 +1530,17 @@ class JudgmentViewSet(JudgmentAIActionsMixin, NegativeConfessionActionsMixin, Ca
         )
 
 
+class StatuteSearchFilter(ShardSearchFilter):
+    """`?search=` over the articles in either Chinese script (apps/judgment/script_variants.py): the 功過格 is kept in
+    traditional characters, the rest in simplified, and a reader types one of them."""
+
+    def get_search_terms(self, request):
+        return [script_variants.pattern(term) for term in super().get_search_terms(request)]
+
+    def construct_search(self, field_name, queryset):
+        return f"{field_name}__iregex"
+
+
 class StatuteViewSet(CodenameViewSetMixin, TenantQuerySetMixin, DataScopeViewSetMixin,
                      viewsets.ReadOnlyModelViewSet):
     """The articles a verdict can be founded on — read-only reference data.
@@ -1552,6 +1561,7 @@ class StatuteViewSet(CodenameViewSetMixin, TenantQuerySetMixin, DataScopeViewSet
     queryset = Statute.objects.select_related("source_actor", "tenant").all()
     serializer_class = StatuteSerializer
     filterset_fields = ["civilization", "corpus", "polarity", "code"]
+    filter_backends = [DjangoFilterBackend, StatuteSearchFilter, ShardOrderingFilter]
     search_fields = ["code", "title_zh", "title_en", "text_zh", "text_en"]
     ordering_fields = ["ordinal", "code", "citation_count"]
 

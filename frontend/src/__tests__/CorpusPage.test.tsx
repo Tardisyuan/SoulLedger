@@ -270,6 +270,18 @@ describe("search", () => {
     expect(screen.queryByTestId("corpus-hit-position")).toBeNull();
   });
 
+  it("简体查到繁体条文、繁体查到简体条文,命中照原文那种写法标出来", async () => {
+    const [cn, ...rest] = FIXTURES;
+    mockedStatutes.mockResolvedValue({ data: { count: 2, next: null, previous: null, results: [{ ...cn, text_zh: "殺盜邪淫", display_text: "殺盜邪淫" }, rest[0]] } });
+    renderPage();
+    await screen.findByTestId("corpus-reading");
+    fireEvent.change(search(), { target: { value: "杀盗" } });
+    await waitFor(() => expect(document.querySelector("mark")?.textContent).toBe("殺盜"));
+    expect(screen.queryByText(/没有匹配/)).toBeNull();
+    fireEvent.change(search(), { target: { value: "杀生" } });
+    expect(await screen.findByText(/没有匹配/)).toBeInTheDocument();
+  });
+
   it("says nothing matched, with a way out", async () => {
     renderPage();
     await screen.findByTestId("corpus-reading");
