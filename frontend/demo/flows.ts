@@ -1044,10 +1044,10 @@ export function derived(rec: Recording, path: string, query: URLSearchParams): A
     const rows = rowsNow(rec, "/dispatch/records/").filter((d) => (d.status === "PROPOSED") === pending && d.status !== "DRAFT");
     return listOf(rows, query, {});
   }
-  // `DispatchFilter.settled`: the dispatch page's two tables (open = drafts and proposals; the rest is history).
+  // `DispatchFilter.settled`: the dispatch page's two tables (open = drafts, proposals and approved ones not yet executed; the rest is history).
   if (path === "/dispatch/records/" && query.has("settled")) {
     const settled = query.get("settled") === "true";
-    const rows = rowsNow(rec, path).filter((d) => (d.status !== "PROPOSED" && d.status !== "DRAFT") === settled);
+    const rows = rowsNow(rec, path).filter((d) => !["DRAFT", "PROPOSED", "APPROVED"].includes(String(d.status)) === settled);
     const rest = new URLSearchParams(query);
     rest.delete("settled");
     return listOf(rows, rest, {});
@@ -1064,7 +1064,11 @@ export function derived(rec: Recording, path: string, query: URLSearchParams): A
   if (workflow) {
     const answer = read(rec, path, query);
     const row = answer.data as Row | null;
-    if (answer.status === 200 && row && row.status === "IN_PROGRESS") return ok({ ...row, can_approve: canDecide(rec, workflow[1]) });
+    if (answer.status === 200 && row && row.status === "IN_PROGRESS") {
+      // `refusal_outcome` says what THIS demo then does: `approveNode` ends the flow on a refusal, it plays no returns.
+      const refusal_outcome = { kind: "END", node_name: null, node_name_en: null, returns_used: 0, returns_max: 3, reopens_case: false };
+      return ok({ ...row, can_approve: canDecide(rec, workflow[1]), refusal_outcome });
+    }
     // A flow the visitor decided to its end has no stop left (`approveNode` clears `current_node`), and the server's
     // `get_can_approve` answers false before anything else then; the recorded `true` from when it stood open must not
     // survive it. Other statuses keep the recorded answer: 异常 / 复议 flows may still be decided on the server.

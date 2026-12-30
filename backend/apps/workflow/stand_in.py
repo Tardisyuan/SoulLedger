@@ -26,7 +26,7 @@ def hall_of(node):
     return node.segment.tenant_id if node.segment_id is not None else node.workflow.tenant_id
 
 
-def _concluder_id(workflow):
+def concluder_id(workflow):
     """Who concluded the judgment this flow reviews: its own, or the one an appeal's ladder hears again."""
     judgment = workflow.judgment
     if judgment is None:
@@ -41,7 +41,7 @@ def may_stand_in(node, actor_id, user) -> bool:
     hall_id = hall_of(node)
     if getattr(user, "tenant_id", None) != hall_id and not reaches_hall(user, hall_id):
         return False
-    return user.pk != _concluder_id(node.workflow) and not holders(actor_id)
+    return user.pk != concluder_id(node.workflow) and not holders(actor_id)
 
 
 def deciders(node, actor_id) -> list:
@@ -50,7 +50,7 @@ def deciders(node, actor_id) -> list:
     found = holders(actor_id)
     if found or actor_id is None:
         return found
-    hall_id, concluder = hall_of(node), _concluder_id(node.workflow)
+    hall_id, concluder = hall_of(node), concluder_id(node.workflow)
     active = User.objects.filter(is_active=True).exclude(pk=concluder).order_by("pk")
     return (list(active.filter(role__in=ADMIN_ROLES, tenant_id=hall_id).exclude(tenant_id=None))
             or list(active.filter(hall_less_admins_q(hall_id))))

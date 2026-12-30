@@ -51,9 +51,10 @@ function todo(over: Record<string, unknown>) {
 }
 
 const renderPage = () => renderWithProviders(<WorkflowDetailPage />, { i18n: false });
-const pick = async (v: string) => fireEvent.click(await screen.findByLabelText(tZh(`workflow.verdicts.${v}`)));
+const pick = async (key: "approve" | "refuse") => fireEvent.click(await screen.findByLabelText(tZh(`workflow.detail.decision.other.${key}`)));
 const submit = () => fireEvent.click(screen.getByRole("button", { name: tZh("workflow.detail.submit_decision") }));
-const notesBox = () => screen.getByLabelText(tZh("workflow.detail.notes"));
+/** 「备注」 on an approval, 「理由」 (required) on a refusal: one box. */
+const notesBox = () => screen.getByRole("textbox", { name: new RegExp(`^(${tZh("workflow.detail.notes")}|${tZh("workflow.detail.decision.reason")})`) });
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -67,7 +68,7 @@ describe("下一件 after a decision", () => {
   it("appears only once the decision went through, pointing at the next row of the to-do", async () => {
     workflowApi.approveNode.mockResolvedValue({ data: {} });
     renderPage();
-    await pick("passed");
+    await pick("approve");
     expect(screen.queryByTestId("next-bar")).toBeNull();
     await waitFor(() => expect(officerAppApi.todo).toHaveBeenCalled());
     submit();
@@ -83,7 +84,7 @@ describe("下一件 after a decision", () => {
   it("keeps the answer when the refetched to-do no longer holds the decided item", async () => {
     workflowApi.approveNode.mockResolvedValue({ data: {} });
     const { client } = renderPage();
-    await pick("passed");
+    await pick("approve");
     await waitFor(() => expect(officerAppApi.todo).toHaveBeenCalled());
     officerAppApi.todo.mockResolvedValue(todo({ approvals: group(2, [row("approval", "w0", "甲流程"), row("approval", "w2", "乙流程")]) }));
     submit();
@@ -101,7 +102,7 @@ describe("下一件 after a decision", () => {
     officerAppApi.todo.mockResolvedValue(todo({ approvals: group(2, [row("approval", "w0", "甲流程"), row("approval", "w1", "转生配额审批")]) }));
     workflowApi.approveNode.mockResolvedValue({ data: {} });
     renderPage();
-    await pick("passed");
+    await pick("approve");
     await waitFor(() => expect(officerAppApi.todo).toHaveBeenCalled());
     submit();
     const bar = await screen.findByTestId("next-bar");
@@ -112,7 +113,7 @@ describe("下一件 after a decision", () => {
   it("a failed decision shows no bar", async () => {
     workflowApi.approveNode.mockRejectedValue(http(500));
     renderPage();
-    await pick("passed");
+    await pick("approve");
     submit();
     await waitFor(() => expect(mockToast).toHaveBeenCalledWith(expect.any(String), "error"));
     expect(screen.queryByTestId("next-bar")).toBeNull();
@@ -125,7 +126,7 @@ describe("下一件 after a decision", () => {
     officerAppApi.item.mockResolvedValue({ data: { kind: "rebirth", id: "r2", workflow_id: "w9" } });
     workflowApi.approveNode.mockResolvedValue({ data: {} });
     renderPage();
-    await pick("passed");
+    await pick("approve");
     await waitFor(() => expect(soulAccountsApi.rebirthApplications).toHaveBeenCalledWith({ soul: "s1" }));
     await waitFor(() => expect(officerAppApi.todo).toHaveBeenCalled());
     submit();
@@ -139,9 +140,9 @@ describe("最近用过 above a refusal's notes", () => {
     rememberReason(1, "材料不全");
     rememberReason(2, "别人的理由");
     renderPage();
-    await pick("passed");
+    await pick("approve");
     expect(screen.queryByTestId("recent-reasons")).toBeNull();
-    await pick("rejected");
+    await pick("refuse");
     const rows = within(screen.getByTestId("recent-reasons")).getAllByRole("button");
     expect(rows.map((b) => b.textContent)).toEqual(["↺材料不全"]);
     fireEvent.click(rows[0]);
@@ -153,7 +154,7 @@ describe("最近用过 above a refusal's notes", () => {
   it("remembers a refusal the server took", async () => {
     workflowApi.approveNode.mockResolvedValue({ data: {} });
     renderPage();
-    await pick("failed");
+    await pick("refuse");
     fireEvent.change(notesBox(), { target: { value: "证据不足" } });
     submit();
     await screen.findByTestId("next-bar");
@@ -163,12 +164,12 @@ describe("最近用过 above a refusal's notes", () => {
   it("does not remember a refusal the server refused, nor the notes of a pass", async () => {
     workflowApi.approveNode.mockRejectedValueOnce(http(500));
     renderPage();
-    await pick("rejected");
+    await pick("refuse");
     fireEvent.change(notesBox(), { target: { value: "没发出去" } });
     submit();
     await waitFor(() => expect(mockToast).toHaveBeenCalledWith(expect.any(String), "error"));
     workflowApi.approveNode.mockResolvedValue({ data: {} });
-    await pick("passed");
+    await pick("approve");
     fireEvent.change(notesBox(), { target: { value: "同意" } });
     submit();
     await screen.findByTestId("next-bar");

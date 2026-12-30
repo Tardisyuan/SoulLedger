@@ -72,6 +72,29 @@ def _seat(judgment, tenant, role="CO_JUDGE"):
     )
 
 
+@pytest.mark.django_db
+def test_the_invited_hall_is_told_when_seated_and_when_convened(bench, django_capture_on_commit_callbacks):
+    """入席、开庭各通知被邀殿持 `cross_judgment.read` 的人;没被邀的殿、发起殿自己不收这两句。"""
+    from apps.notifications.models import UserNotification
+
+    User.objects.create_user(username="cj_eg_judge", password="x", role="JUDGE", tenant=bench["eg"])
+    j = bench["judgment"]
+
+    def told(kind):
+        return list(UserNotification.objects.filter(params__kind=kind, notification_type="CROSS_JUDGMENT_INVITED",
+                                                    related_id=str(j.pk)).values_list("user__username", flat=True))
+
+    with django_capture_on_commit_callbacks(execute=True):
+        seated = bench["initiator"].post(
+            f"{BASE}{j.pk}/participate/", {"participant_tenant": bench["eu"].pk, "role": "CO_JUDGE"}, format="json")
+    assert seated.status_code == 200, seated.data
+    assert told("cross_judgment_seated") == ["cj_eu_judge"]
+    assert told("cross_judgment_convened") == []
+    with django_capture_on_commit_callbacks(execute=True):
+        assert bench["initiator"].post(f"{BASE}{j.pk}/activate/").status_code == 200
+    assert told("cross_judgment_convened") == ["cj_eu_judge"]
+
+
 # ---------------------------------------------------------------------------
 # Adding participants
 # ---------------------------------------------------------------------------

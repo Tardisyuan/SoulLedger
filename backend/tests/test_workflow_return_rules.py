@@ -116,6 +116,48 @@ def test_the_cap_still_ends_a_segment_that_spent_its_returns(db):
     assert wf.end_reason == "RETURN_LIMIT"
 
 
+def test_a_refusal_that_returns_the_flow_lands_on_the_timeline_once(db):
+    """驳回并退回:退回把节点放回 PENDING,时间线上仍要有这一次驳回,带站名、裁决和理由。"""
+    from apps.events.models import EventType, SoulEvent
+
+    wf, (a,) = _build(3)
+    _route(a[1], reject_to=a[0])
+    _decide(wf, a[0], "PASSED")
+    assert wf.complete_node(a[1].pk, "FAILED", notes="供词与簿册不符")
+    wf.refresh_from_db()
+    assert wf.current_node_id == a[0].pk
+    rejected = SoulEvent.objects.filter(soul=wf.soul, event_type=EventType.WORKFLOW_REJECTED)
+    assert [(e.payload["node_id"], e.payload["verdict"], e.payload["reason"]) for e in rejected] == [
+        (str(a[1].pk), "FAILED", "供词与簿册不符")]
+
+
+def test_refusal_outcome_says_what_the_refusal_then_does(db):
+    wf, (a,) = _build(3)
+    _route(a[1], reject_to=a[0])
+    assert wf.refusal_outcome()["kind"] == "END"  # the first station has nowhere to return to
+    for used in range(MAX_REJECT_RETURNS):
+        _decide(wf, a[0], "PASSED")
+        said = wf.refusal_outcome()
+        assert (said["kind"], said["node_name"], said["returns_used"]) == ("RETURN", a[0].node_name, used)
+        _decide(wf, a[1], "FAILED")
+        assert wf.current_node_id == a[0].pk
+    _decide(wf, a[0], "PASSED")
+    assert wf.refusal_outcome() == {"kind": "END", "node_name": None, "node_name_en": None,
+                                    "returns_used": MAX_REJECT_RETURNS, "returns_max": MAX_REJECT_RETURNS,
+                                    "reopens_case": False}
+    _decide(wf, a[1], "FAILED")
+    assert wf.status == ApprovalWorkflowStatus.REJECTED
+    assert wf.refusal_outcome() is None
+
+
+def test_refusal_outcome_names_the_on_fail_jump(db):
+    wf, (a,) = _build(3)
+    _route(a[0], on_fail=a[2])
+    assert (wf.refusal_outcome()["kind"], wf.refusal_outcome()["node_name"]) == ("JUMP", a[2].node_name)
+    _decide(wf, a[0], "FAILED")
+    assert wf.current_node_id == a[2].pk
+
+
 def test_a_return_into_another_segment_is_no_target_and_the_fail_ends_the_flow(db):
     wf, (a, b) = _build(2, 2)
     _route(b[1], reject_to=a[0])

@@ -24522,7 +24522,8 @@ paths:
     get:
       operationId: v1_workflows_case_types_list
       description: |-
-        The case types `start` accepts for a civilization (`VALID_CASE_TYPES_BY_CIVILIZATION`), in
+        The case types `start` accepts for a civilization (`VALID_CASE_TYPES_BY_CIVILIZATION`, less
+        `SUSPENDED_CASE_TYPES`), in
         `CaseType` declaration order. Labels are the client's (`workflow.case_types.*` in the language packs).
       parameters:
       - in: query
@@ -25747,6 +25748,14 @@ components:
         can_approve:
           type: boolean
           readOnly: true
+        sealed_by_me:
+          type: boolean
+          readOnly: true
+        refusal_outcome:
+          allOf:
+          - $ref: '#/components/schemas/WorkflowRefusalOutcome'
+          nullable: true
+          readOnly: true
         cross_judgment_id:
           type: string
           nullable: true
@@ -25773,7 +25782,9 @@ components:
       - judgment_verdict
       - nodes
       - number
+      - refusal_outcome
       - return_count
+      - sealed_by_me
       - segments
       - soul
       - soul_name
@@ -41254,6 +41265,14 @@ components:
         can_approve:
           type: boolean
           readOnly: true
+        sealed_by_me:
+          type: boolean
+          readOnly: true
+        refusal_outcome:
+          allOf:
+          - $ref: '#/components/schemas/WorkflowRefusalOutcome'
+          nullable: true
+          readOnly: true
         cross_judgment_id:
           type: string
           nullable: true
@@ -44260,6 +44279,7 @@ components:
       - case_full
       - case_type_not_for_civilization
       - case_type_required
+      - case_type_suspended
       - catalogue_permission
       - chat_not_configured
       - chat_unavailable
@@ -44538,6 +44558,7 @@ components:
       - original_judge
       - overwrite_disabled
       - own_request
+      - own_sealed_case
       - parent_not_found
       - parse_error
       - passed_has_no_destination
@@ -44795,6 +44816,7 @@ components:
         * `case_full` - case_full
         * `case_type_not_for_civilization` - case_type_not_for_civilization
         * `case_type_required` - case_type_required
+        * `case_type_suspended` - case_type_suspended
         * `catalogue_permission` - catalogue_permission
         * `chat_not_configured` - chat_not_configured
         * `chat_unavailable` - chat_unavailable
@@ -45073,6 +45095,7 @@ components:
         * `original_judge` - original_judge
         * `overwrite_disabled` - overwrite_disabled
         * `own_request` - own_request
+        * `own_sealed_case` - own_sealed_case
         * `parent_not_found` - parent_not_found
         * `parse_error` - parse_error
         * `passed_has_no_destination` - passed_has_no_destination
@@ -53296,6 +53319,42 @@ components:
           maxLength: 1000
       required:
       - reason
+    WorkflowRefusalOutcome:
+      type: object
+      description: '`ApprovalWorkflow.refusal_outcome`: what refusing the current
+        node would do.'
+      properties:
+        kind:
+          $ref: '#/components/schemas/WorkflowRefusalOutcomeKindEnum'
+        node_name:
+          type: string
+          nullable: true
+        node_name_en:
+          type: string
+          nullable: true
+        returns_used:
+          type: integer
+        returns_max:
+          type: integer
+        reopens_case:
+          type: boolean
+      required:
+      - kind
+      - node_name
+      - node_name_en
+      - reopens_case
+      - returns_max
+      - returns_used
+    WorkflowRefusalOutcomeKindEnum:
+      enum:
+      - RETURN
+      - JUMP
+      - END
+      type: string
+      description: |-
+        * `RETURN` - RETURN
+        * `JUMP` - JUMP
+        * `END` - END
     WorkflowRemind:
       type: object
       properties:

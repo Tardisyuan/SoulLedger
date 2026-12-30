@@ -2,7 +2,7 @@
 
 import { localName } from "@soulledger/core/domain/localName";
 import { presetEnglish, presetLabel } from "@soulledger/core/config/workflowPresetEnglish";
-import { Suspense, useState, useMemo } from "react";
+import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { workflowApi } from "@soulledger/core/api";
@@ -29,6 +29,9 @@ import {
   presetPreviewModel,
 } from "@/src/components/workflow/page/TemplatePreview";
 import { QueryError } from "@/src/components/ui/PageError";
+import { useOfferedCaseTypes } from "@/src/hooks/useOfferedCaseTypes";
+import { usePermissions } from "@/src/hooks/usePermissions";
+import { CIVILIZATION_OPTIONS } from "@soulledger/core/config/civilizations";
 import { usePlaque } from "@/src/components/plaque/Plaque";
 import { useHall } from "@/src/components/plaque/useHall";
 import { PermissionDenied } from "@/src/components/rbac/PermissionDenied";
@@ -109,16 +112,19 @@ function WorkflowPageContent() {
 
   const currentTemplate = WORKFLOW_TEMPLATES[selectedTemplate];
 
-  // Group templates by civilization
-  const templatesByCiv = useMemo(() => {
+  // Group templates by civilization. A preset for a case type off the shelf is no start for a new template.
+  const { hasPermission } = usePermissions();
+  const offered = useOfferedCaseTypes(CIVILIZATION_OPTIONS, hasPermission("workflow.create"));
+  const templatesByCiv = (() => {
     const groups: Record<string, { key: TemplateKey; name: string; description: string }[]> = {};
     for (const [key, template] of Object.entries(WORKFLOW_TEMPLATES)) {
       const civ = template.civilization;
+      if (!offered(civ, template.caseType)) continue;
       if (!groups[civ]) groups[civ] = [];
       groups[civ].push({ key: key as TemplateKey, name: template.name, description: template.description });
     }
     return groups;
-  }, []);
+  })();
 
   const tabs = [
     { key: "existing", label: t("workflow.existing") },

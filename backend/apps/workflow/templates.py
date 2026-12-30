@@ -522,6 +522,11 @@ VALID_CASE_TYPES_BY_CIVILIZATION = {
     Civilization.GREEK: {CaseType.ROUTINE},
 }
 
+#: Taken off the shelf for now (user decision 2026-12-30): nobody can start one of these by hand, and `case-types`
+#: does not list them. Flows already running go on, and their templates and code stay. To offer one again, take it
+#: out of this set -- the web reads the list from `case-types`.
+SUSPENDED_CASE_TYPES = frozenset({CaseType.CANONIZATION, CaseType.PURGATORY_REVIEW, CaseType.HERESY_TRIAL})
+
 
 # ── The formal flows: return rules, the European / Greek ROUTINE flows, a default approver role ──
 #

@@ -796,6 +796,17 @@ class WorkflowJudgmentAppealSerializer(serializers.Serializer):
     status = serializers.CharField()
 
 
+class WorkflowRefusalOutcomeSerializer(serializers.Serializer):
+    """`ApprovalWorkflow.refusal_outcome`: what refusing the current node would do."""
+
+    kind = serializers.ChoiceField(choices=["RETURN", "JUMP", "END"])
+    node_name = serializers.CharField(allow_null=True)
+    node_name_en = serializers.CharField(allow_null=True)
+    returns_used = serializers.IntegerField()
+    returns_max = serializers.IntegerField()
+    reopens_case = serializers.BooleanField()
+
+
 class ApprovalWorkflowSerializer(serializers.ModelSerializer):
     """Serializer for ApprovalWorkflow.
 
@@ -853,6 +864,8 @@ class ApprovalWorkflowSerializer(serializers.ModelSerializer):
     history = serializers.SerializerMethodField()
     can_adjust = serializers.SerializerMethodField()
     can_approve = serializers.SerializerMethodField()
+    sealed_by_me = serializers.SerializerMethodField()
+    refusal_outcome = serializers.SerializerMethodField()
     cross_judgment_id = serializers.SerializerMethodField()
     judgment_appeal = serializers.SerializerMethodField()
 
@@ -907,6 +920,16 @@ class ApprovalWorkflowSerializer(serializers.ModelSerializer):
             return False
         return decision_codes.block_for(node, user) is None
 
+    @extend_schema_field(serializers.BooleanField())
+    def get_sealed_by_me(self, obj):
+        """The requester sealed the verdict this flow examines, so 推进 / 越级 are refused them (`own_sealed_case`)."""
+        user = getattr(self.context.get("request"), "user", None)
+        return user is not None and obj.sealed_by(user)
+
+    @extend_schema_field(WorkflowRefusalOutcomeSerializer(allow_null=True))
+    def get_refusal_outcome(self, obj):
+        return obj.refusal_outcome()
+
     @extend_schema_field(serializers.CharField(allow_null=True))
     def get_cross_judgment_id(self, obj):
         from apps.workflow import segments
@@ -956,6 +979,8 @@ class ApprovalWorkflowSerializer(serializers.ModelSerializer):
             "history",
             "can_adjust",
             "can_approve",
+            "sealed_by_me",
+            "refusal_outcome",
             "cross_judgment_id",
             "judgment_appeal",
         ]

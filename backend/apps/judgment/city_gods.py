@@ -81,11 +81,16 @@ def matched_region(judgment):
     return _best([judgment.city_god], judgment.soul.origin_location)[1]
 
 
-def initial_fields(soul) -> dict:
-    """`Soul.die` 开审判时一并写下的列:地府的灵魂交给匹配的城隍;其余返回空(没有初审这一站)。"""
+def applies(civilization) -> bool:
+    """只有地府的案子先经城隍。"""
     from apps.souls.models import Civilization
 
-    if soul.civilization != Civilization.CHINESE:
+    return civilization == Civilization.CHINESE
+
+
+def initial_fields(soul) -> dict:
+    """`Soul.die` 开审判时一并写下的列:地府的灵魂交给匹配的城隍;其余返回空(没有初审这一站)。"""
+    if not applies(soul.civilization):
         return {}
     god = match(soul.tenant_id, soul.origin_location)
     if god is None:

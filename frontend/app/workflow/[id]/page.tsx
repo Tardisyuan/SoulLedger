@@ -33,7 +33,8 @@ import { PageSpinner } from "@/src/components/ui/Spinner";
 import { FLOW_GLYPH } from "@/src/components/ui/StatusBadge";
 import { CaseAttachments } from "@/src/components/judgment/CaseAttachments";
 import { WorkflowInfoCard } from "@/src/components/workflow/detail/WorkflowInfoCard";
-import { WorkflowNodeHistory } from "@/src/components/workflow/detail/WorkflowNodeHistory";
+import { DecisionKeys } from "@/src/components/workflow/detail/DecisionKeys";
+import { WorkflowNodeHistory, historyRows } from "@/src/components/workflow/detail/WorkflowNodeHistory";
 import { WorkflowLinearPreview } from "@/src/components/workflow/detail/WorkflowLinearPreview";
 import { usePermissions } from "@/src/hooks/usePermissions";
 import { KIND_GLYPH } from "@/src/components/workflow/workflowValidation";
@@ -120,7 +121,9 @@ const useHash = () => useSyncExternalStore(subscribeHash, () => window.location.
 const REFUSING_VERDICTS = ["FAILED", "REJECTED"];
 type Verdict = NodeDecisionBody["verdict"];
 
-const CODED_REFUSALS = ["escalate_past_final", "five_heinous_must_fail", "no_successor", "final_review_required"] as const;
+const CODED_REFUSALS = [
+  "escalate_past_final", "five_heinous_must_fail", "no_successor", "final_review_required", "own_sealed_case",
+] as const;
 
 function codedRefusal(err: unknown, t: (key: string) => string): string | null {
   const code = responseCode(err);
@@ -142,6 +145,7 @@ export default function WorkflowDetailPage() {
 
   const [selectedVerdict, setSelectedVerdict] = useState<Verdict | "">("");
   const [notes, setNotes] = useState("");
+  const [notesError, setNotesError] = useState("");
   // Rebirth applications only: the reason the SOUL will read. `notes` stays internal.
   const [reasonForSoul, setReasonForSoul] = useState("");
   const [reasonForSoulError, setReasonForSoulError] = useState("");
@@ -185,6 +189,8 @@ export default function WorkflowDetailPage() {
       workflowApi.approveNode(id, payload.node_id, {
         verdict: payload.verdict,
         notes: payload.notes,
+        // 不同意要写理由:页面先拦,服务端再拦一次(官员 App 同一个标志)。
+        require_reason: true,
         ...(payload.rejection_reason_for_soul !== undefined
           ? { rejection_reason_for_soul: payload.rejection_reason_for_soul }
           : {}),
@@ -196,6 +202,7 @@ export default function WorkflowDetailPage() {
       setDecidedId(id);
       setSelectedVerdict("");
       setNotes("");
+      setNotesError("");
       setReasonForSoul("");
       setReasonForSoulError("");
       refetch();
@@ -320,6 +327,8 @@ export default function WorkflowDetailPage() {
     [facts?.requester, facts?.requester_hall ? tenantLabel(t, facts.requester_hall, locale) : null].filter(Boolean).join(" · ") || null;
   // By `case_type` from the serializer — never by the workflow's name.
   const needsReasonForSoul = requiresReasonForSoul(workflow?.case_type, selectedVerdict);
+  // Any other refusal: the reason is the notes, and it is required.
+  const reasonInNotes = REFUSING_VERDICTS.includes(selectedVerdict) && !needsReasonForSoul;
 
   // 身份带(A1 实例):题「审批实例」,右栏「<流程名> vN · 第 k / n 步」。版本只在跑的是已发布
   // 模板时有;没有当前节点(已结束)就不写步数。
@@ -351,6 +360,10 @@ export default function WorkflowDetailPage() {
     }
     if (needsReasonForSoul && !reasonForSoul.trim()) {
       setReasonForSoulError(t("workflow.detail.reason_for_soul_required"));
+      return;
+    }
+    if (reasonInNotes && !notes.trim()) {
+      setNotesError(t("workflow.detail.decision.reason_required"));
       return;
     }
     approveMutation.mutate({
@@ -440,7 +453,8 @@ export default function WorkflowDetailPage() {
     ? lastDecided.approver_display_name || lastDecided.approver_username || lastDecided.signatures_json?.at(-1)?.user_name || null
     : null;
   const lastHandlerHall = lastDecided?.approver != null ? courtLabel(t, lastDecided.court_code, locale) || null : null;
-  const decidedCount = sortedNodes.filter((n) => n.status !== "PENDING").length;
+  // What the 历史 tab draws, row for row: every decision, the rounds a return re-opened included, and the 选站 records.
+  const historyCount = historyRows(sortedNodes).length + (workflow.history?.length ?? 0);
   const signatures = currentNode?.signatures_json ?? [];
   // 加签: while an added signer owes a signature, a passing verdict is refused (409 cosigners_pending);
   // a refusal never is. Greyed here with the reason beside it, as in the officer App.
@@ -514,7 +528,7 @@ export default function WorkflowDetailPage() {
               onClick={() => setActiveTab("history")}
               className={`${TAB_BASE} ${activeTab === "history" ? TAB_ON : TAB_OFF} h-12 flex-1`}
             >
-              {t("workflow.detail.history")} · <span className="font-mono">{decidedCount}</span>
+              {t("workflow.detail.history")} · <span className="font-mono">{historyCount}</span>
             </button>
           </div>
 
@@ -704,64 +718,23 @@ export default function WorkflowDetailPage() {
 
               {canDecide && (
               <>
-              {/* 判决键, v3 A1: 74 high, glyph over text, equal widths; the
-                  chosen one 2 px ink. Still a radio group underneath — the
-                  inputs are visually hidden, the labels are the keys. Four
-                  verdicts, as the drawing shows (SKIPPED left 2026-10-29). */}
-              <fieldset>
-                <legend className="mb-2 text-2xs uppercase text-[oklch(var(--color-ink-subtle))]">
-                  {t("workflow.detail.select_verdict")}
-                </legend>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                  {([
-                    { key: "PASSED", label: t("workflow.verdicts.passed") },
-                    { key: "FAILED", label: t("workflow.verdicts.failed") },
-                    { key: "CONFIRMED", label: t("workflow.verdicts.confirmed") },
-                    { key: "REJECTED", label: t("workflow.verdicts.rejected") },
-                    // SKIPPED is not a verdict (2026-10-29, review F): the server refuses it (400 skipped_not_a_verdict).
-                  ] satisfies { key: Verdict; label: string }[])
-                    // A node that lists the verdicts it accepts gets only those; the server refuses the rest (400).
-                    .filter((opt) => !currentNode?.required_verdicts?.length || currentNode.required_verdicts.includes(opt.key))
-                    .map((opt) => {
-                    const on = selectedVerdict === opt.key;
-                    return (
-                      <label
-                        key={opt.key}
-                        className={`relative flex flex-col items-center justify-center gap-1 h-[74px] cursor-pointer bg-[oklch(var(--color-surface-1))] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[oklch(var(--color-focus))] ${
-                          on
-                            ? "border-2 border-[oklch(var(--color-ink))] font-medium"
-                            : "border border-[oklch(var(--color-line-strong))] hover:bg-[oklch(var(--color-surface-2))]"
-                        }`}
-                      >
-                        <input
-                          type="radio"
-                          name="verdict"
-                          value={opt.key}
-                          aria-label={opt.label}
-                          checked={on}
-                          onChange={() => setSelectedVerdict(opt.key)}
-                          className="absolute inset-0 opacity-0 cursor-pointer"
-                        />
-                        <span aria-hidden="true" className="text-xl leading-none text-[oklch(var(--color-ink))]">
-                          {VERDICT_GLYPH[opt.key]}
-                        </span>
-                        <span className="text-md text-[oklch(var(--color-ink))]">{opt.label}</span>
-                      </label>
-                    );
-                  })}
-                </div>
-              </fieldset>
+              <DecisionKeys workflow={workflow} node={currentNode} selected={selectedVerdict} onSelect={setSelectedVerdict} />
 
               {REFUSING_VERDICTS.includes(selectedVerdict) && (
                 <RecentReasons userId={me?.id} value={notes} onChange={setNotes} />
               )}
 
               <TextAreaField
-                label={t("workflow.detail.notes")}
+                label={t(reasonInNotes ? "workflow.detail.decision.reason" : "workflow.detail.notes")}
+                required={reasonInNotes}
                 value={notes}
-                onChange={(e) => setNotes(e.target.value)}
+                onChange={(e) => {
+                  setNotes(e.target.value);
+                  setNotesError("");
+                }}
                 rows={3}
                 placeholder={t("workflow.detail.notes_placeholder")}
+                error={(reasonInNotes && notesError) || undefined}
               />
 
               {needsReasonForSoul && (
@@ -813,25 +786,36 @@ export default function WorkflowDetailPage() {
                     </Button>
                   </RequirePermission>
                 )}
+                {!workflow.sealed_by_me && (
                 <RequirePermission permissions="workflow.advance">
                   <Button type="button" variant="secondary" onClick={() => setAdvanceOpen((v) => !v)} aria-expanded={advanceOpen}>
                     {t("workflow.detail.advance")}
                   </Button>
                 </RequirePermission>
+                )}
                 {/* 越级推进。`workflow.escalate` 与 approve/advance 是两道互不重叠的门:
                     越级要留痕,所以理由是必填的。默认只有 ADMIN 持有它(MODERATOR 2026-11-07
                     由 perm/0036 收回);矩阵可以把它单独授给不持有 approve/advance 的角色。 */}
+                {!workflow.sealed_by_me && (
                 <RequirePermission permissions="workflow.escalate">
                   <Button type="button" variant="ghost" onClick={() => setEscalateOpen((v) => !v)} aria-expanded={escalateOpen}>
                     {t("workflow.detail.escalate")}
                   </Button>
                 </RequirePermission>
+                )}
                 {isAdmin && (
                   <Button type="button" variant="ghost" onClick={() => setTerminateOpen((v) => !v)} aria-expanded={terminateOpen}>
                     {t("workflow.detail.terminate")}
                   </Button>
                 )}
               </div>
+
+              {/* 自己落印的案子(后端 403 `own_sealed_case`):推进与越级不画,写明为什么。 */}
+              {workflow.sealed_by_me && (hasPermission("workflow.advance") || hasPermission("workflow.escalate")) && (
+                <p data-testid="workflow-own-sealed" className="text-sm text-[oklch(var(--color-ink-muted))]">
+                  {t("workflow.detail.refusals.own_sealed_case")}
+                </p>
+              )}
 
               {advanceOpen && (
                 <RequirePermission permissions="workflow.advance">

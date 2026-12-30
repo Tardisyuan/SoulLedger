@@ -763,7 +763,10 @@ def _seat(judgment, by, disposition) -> None:
     concluding officer acts as. The caller holds the transaction."""
     if judgment.court:
         return
-    if judgment.civilization == Civilization.CHINESE:
+    if judgment.civilization in COURT_OF_HALL:
+        judgment.court = COURT_OF_HALL[judgment.civilization]
+        judgment.judge = judgment.judge or getattr(by, "actor", None)
+    else:
         realm = disposition.destination_realm if disposition is not None else None
         number = (10 if judgment.verdict == Verdict.PASSED else OFFENCE_COURT.get(judgment.offence)
                   or (realm.tier if realm is not None and realm.realm_code.startswith("DY_COURT_") else None))
@@ -773,9 +776,6 @@ def _seat(judgment, by, disposition) -> None:
         judgment.court = station["court"]
         king = Actor.objects.filter(tenant_id=judgment.tenant_id, name=station["actor"], is_deleted=False).first()
         judgment.judge = judgment.judge or king
-    else:
-        judgment.court = COURT_OF_HALL.get(judgment.civilization, "")
-        judgment.judge = judgment.judge or getattr(by, "actor", None)
     judgment.save(update_fields=["court", "judge"])
 
 
@@ -913,3 +913,27 @@ class JudgmentService:
                 city_gods.received(judgment)
             enter_judgment_realm(soul, judgment)
             return judgment
+
+    @staticmethod
+    def reopen_on_return(soul):
+        """A soul sent to another hall before anyone took its case (the dispatch withdrew the case,
+        `dispatch.services.WITHDRAWN_FOR_DISPATCH`) and brought home early: still JUDGING with nothing open, it was in
+        nobody's queue. Its case is opened again by `open_case`, which puts it where the withdrawn one stood. Called
+        in the return's transaction, which also tells the hall (`dispatch.services`): returns the case and who held the
+        withdrawn one, or None when there is nothing to open."""
+        from apps.judgment.models import open_judgments  # lazy: tests patch it at its source
+
+        home = soul.home_tenant
+        if soul.current_state != SoulState.JUDGING or open_judgments(soul).exists():
+            return None
+        try:
+            case = JudgmentService.open_case(soul, tenant=home, kind=JudgmentKind.ORIGINAL)
+        except OpenCaseRefusedError as refused:
+            if refused.code != "open_case":
+                raise
+            return None  # someone opened one meanwhile
+        EventService.log(soul, "JUDGMENT_INITIATED", {"judgment_id": str(case.pk), "reason": "RESIDENCE_ENDED"})
+        withdrawn = (Judgment.all_objects.filter(soul_id=soul.pk, cycle=case.cycle, kind=JudgmentKind.ORIGINAL,
+                                                 is_deleted=True, tenant=home)
+                     .order_by("-created_at").first())
+        return case, getattr(withdrawn, "claimed_by_id", None)

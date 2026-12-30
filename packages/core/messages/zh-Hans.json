@@ -1735,7 +1735,8 @@
         "escalate_past_final": "越级推进最多到终审这一站：终审要由审批人判，不能越过。",
         "five_heinous_must_fail": "这件审判犯五逆却判了通过：不能批准。",
         "no_successor": "这一站后面没有可去的站，流程不能再推进。",
-        "final_review_required": "推进不能越过终审：终审要由审批人判。"
+        "final_review_required": "推进不能越过终审：终审要由审批人判。",
+        "own_sealed_case": "这件案子的判决是你落印的，推进与越级要由别人来做。"
       },
       "not_your_stop": "这一站不由你裁决，这里只能查看。",
       "end_stop": "流程已到结束节点，这里没有裁决。",
@@ -1753,7 +1754,29 @@
       "deadline_line_auto_reject": "{{time}} 截止 · 还有 {{left}} · 到时自动驳回",
       "deadline_overdue_auto_reject": "已过截止 {{late}} · 已自动驳回",
       "deadline_line_notify": "{{time}} 截止 · 还有 {{left}} · 到时发提醒",
-      "deadline_overdue_notify": "已过截止 {{late}} · 已发提醒，仍待处理"
+      "deadline_overdue_notify": "已过截止 {{late}} · 已发提醒，仍待处理",
+      "decision": {
+        "judgment": {
+          "approve": "同意判决",
+          "refuse": "退回"
+        },
+        "appeal": {
+          "approve": "申诉成立",
+          "refuse": "维持原判"
+        },
+        "other": {
+          "approve": "批准",
+          "refuse": "驳回"
+        },
+        "returns": "选「{{action}}」会回到「{{node}}」，从那一站重新审。这是第 {{nth}} 次退回；退满 {{max}} 次后再退，流程就终止。",
+        "jumps": "选「{{action}}」会转到「{{node}}」继续审。",
+        "ends": "选「{{action}}」会终止整个流程。",
+        "ends_limit": "已经退回 {{max}} 次，这次再选「{{action}}」会终止整个流程。",
+        "reopens": "原判撤回，案件重新开审。",
+        "countersign": "会签站要等签的人够数才算定。",
+        "reason": "理由",
+        "reason_required": "请写明理由。"
+      }
     },
     "verdicts": {
       "passed": "通过",
@@ -1844,7 +1867,8 @@
         "reason_required": "写一句理由",
         "forbidden": "你没有发起审批的权限",
         "failed": "没能发起，请重试",
-        "origin_flow_open": "这个灵魂的原审审批流程还没走完，走完之后才能发起申诉审批"
+        "origin_flow_open": "这个灵魂的原审审批流程还没走完，走完之后才能发起申诉审批",
+        "case_type_suspended": "这类审批暂不受理，请换一种案件类型"
       }
     },
     "filter": {
@@ -1955,7 +1979,8 @@
       "adjusted_added": "{{actor}} 加减站：加回 {{added}}。理由:{{reason}}",
       "adjusted_skipped": "{{actor}} 加减站：跳过 {{skipped}}。理由:{{reason}}",
       "default": "{{actor}} 替{{realm}}按默认流程走。理由:{{reason}}",
-      "auto_routed": "按出身地域分流：{{region}} → {{node}}"
+      "auto_routed": "按出身地域分流：{{region}} → {{node}}",
+      "round": "第 {{n}} 次退回前"
     },
     "adjust": {
       "open": "加减站",
@@ -6872,6 +6897,14 @@
       "title": "调拨提案已被发起方取消",
       "body": "{{source}} 取消了调拨灵魂「{{soul}}」的提案。理由：{{reason}}"
     },
+    "dispatch_executed": {
+      "title": "灵魂已移交",
+      "body": "灵魂「{{soul}}」的调拨已执行，现在暂居{{tenant}}。"
+    },
+    "dispatch_returned": {
+      "title": "灵魂已回到原属殿",
+      "body": "灵魂「{{soul}}」结束了在{{tenant}}的暂居，已回到原属殿。"
+    },
     "dispatch_return_blocked": {
       "title": "暂居回归被拦下",
       "body": "灵魂「{{soul}}」的暂居回归被未结案审判拦下，共 {{count}} 件；结案或撤案后才能回归。"
@@ -7043,6 +7076,14 @@
       "title": "审批超时处理失败",
       "body": "灵魂「{{soul}}」的审批流「{{workflow}}」在「{{node}}」超时，但超时动作没能执行，流程停在这一站，请人工处理。"
     },
+    "cross_judgment_seated": {
+      "title": "受邀加入跨域审判",
+      "body": "{{tenant}}邀请本殿加入跨域审判「{{title}}」。"
+    },
+    "cross_judgment_convened": {
+      "title": "跨域审判已开庭",
+      "body": "本殿参与的跨域审判「{{title}}」已开庭。"
+    },
     "cross_judgment_concluded": {
       "title": "跨域审判已结案",
       "body": "跨域审判「{{title}}」已结案，结论：通过。"
@@ -7182,6 +7223,10 @@
     "workflow_pick_withdrawn": {
       "title": "选站待办已撤回",
       "body": "跨域审判「{{title}}」已取消,{{soul}}的选站不用再做。"
+    },
+    "judgment_reopened_on_return": {
+      "title": "案件已自动重开",
+      "body": "灵魂「{{soul}}」提前结束暂居回到本殿，尚未受审，案件已自动重开，等待认领。"
     },
     "officer_handover_received": {
       "title": "官员交接",

@@ -1955,11 +1955,16 @@ export class ApiMock {
     }));
     this.on("GET", "/workflows/:id/", REBIRTH_WORKFLOW);
     // 手动发起审批(W-11)。登记在 `/workflows/:id/` 之后:后登记的先匹配,否则 `case-types` 会被当成一个 id。
-    this.on("GET", "/workflows/case-types/", [
-      { value: "ROUTINE", builtin: true },
-      { value: "APPEAL", builtin: true },
-      { value: "SPECIAL", builtin: false },
-    ]);
+    // `?civilization=`: the template editor and the preset list ask by civilization; `?soul=` is the start dialog.
+    const offered: Record<string, string[]> = {
+      CHINESE: ["ROUTINE", "APPEAL", "CROSS_REALM", "SPECIAL"],
+      EUROPEAN: ["ROUTINE", "APPEAL"],
+      EGYPTIAN: ["ROUTINE", "APPEAL", "HEART_WEIGHING", "DIVINE_TRIAL"],
+      GREEK: ["ROUTINE"],
+    };
+    this.on("GET", "/workflows/case-types/", (call) => ({
+      body: (offered[call.query.civilization ?? ""] ?? ["ROUTINE", "APPEAL", "SPECIAL"]).map((value) => ({ value, builtin: value !== "SPECIAL" })),
+    }));
     // W-1 选站列表(第四十三批):发起审批与结案勾「生成审批流」的第 2 步。同上,登记在 `:id/` 之后。
     this.on("GET", "/workflows/flow-preview/", {
       name: "十殿审判流程",

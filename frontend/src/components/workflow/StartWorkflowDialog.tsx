@@ -47,6 +47,7 @@ export function startWorkflowRefusal(error: unknown, t: Translate, civilization?
     const civ = resolveEnumDisplay(t, "souls.civilizations", civilization).label ?? "";
     return { message: t("workflow.start.errors.case_type_civ", { civ }), field: "case_type" };
   }
+  if (r?.status === 400 && code === "case_type_suspended") return { message: t("workflow.start.errors.case_type_suspended"), field: "case_type" };
   if (r?.status === 404) {
     if (code === "soul_not_found") return { message: t("workflow.start.errors.soul_not_found"), field: "soul" };
     if (code === "template_not_found") return { message: t("workflow.start.errors.template_invalid"), field: "template" };

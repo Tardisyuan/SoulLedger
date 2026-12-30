@@ -94,7 +94,7 @@ it("no_pending_node reads as the page's own sentence, not the server's English",
 it("five_heinous_must_fail on approval reads as its own sentence", async () => {
   workflowApi.approveNode.mockImplementation(() => refused("five_heinous_must_fail", "This node does not accept that verdict."));
   renderPage();
-  fireEvent.click(await screen.findByLabelText(tZh("workflow.verdicts.passed")));
+  fireEvent.click(await screen.findByLabelText(tZh("workflow.detail.decision.other.approve")));
   fireEvent.click(screen.getByRole("button", { name: tZh("workflow.detail.submit_decision") }));
   await waitFor(() =>
     expect(mockShowToast).toHaveBeenCalledWith(tZh("workflow.detail.refusals.five_heinous_must_fail"), "error"),

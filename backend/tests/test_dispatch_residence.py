@@ -420,6 +420,51 @@ def test_the_home_tenant_can_end_the_residence(cn, eg):
     assert audit.user_id == home_mod.pk and audit.tenant_id == cn.pk
 
 
+def _inbox(kind):
+    from apps.notifications.models import UserNotification
+
+    return sorted(UserNotification.objects.filter(params__kind=kind).values_list("user__username", flat=True))
+
+
+def test_execution_and_return_tell_the_other_hall_and_not_the_actors(cn, eg, django_capture_on_commit_callbacks):
+    cn_mod, eg_mod = _officer("cn_mod", "ADMIN", cn), _officer("eg_mod", "ADMIN", eg)
+    _officer("cn_judge", "JUDGE", cn)  # 不持 dispatch.read
+    soul = Soul.objects.create(name="往返魂", tenant=cn, current_state=SoulState.DISPOSED)
+    record = DispatchRecord.objects.create(source_tenant=cn, target_tenant=eg, soul=soul, reason="先在彼处受罚",
+                                           status=DispatchStatus.APPROVED, tenant=cn)
+    with django_capture_on_commit_callbacks(execute=True):
+        assert officer_client(eg_mod).post(f"/api/v1/dispatch/records/{record.pk}/execute/").status_code == 200
+    assert _inbox("dispatch_executed") == ["cn_mod"]
+    with django_capture_on_commit_callbacks(execute=True):
+        assert _return(cn_mod, record).status_code == 200
+    assert _inbox("dispatch_returned") == ["eg_mod"]
+    assert _inbox("judgment_reopened_on_return") == []  # 已处置的灵魂没有案子要重开
+
+
+def test_an_unjudged_soul_brought_home_early_gets_its_case_back(cn, eg, django_capture_on_commit_callbacks):
+    """移交时撤掉的那件(没人动过)在灵魂未审就回来时重开,否则它在审判中却不在任何人的待办里。"""
+    from apps.judgment.models import Judgment, open_judgments
+
+    mod, judge = _officer("cn_mod", "ADMIN", cn), _officer("cn_judge", "JUDGE", cn)
+    _officer("eg_judge", "JUDGE", eg)
+    soul = Soul.objects.create(name="早归魂", tenant=cn, current_state=SoulState.JUDGING)
+    case = Judgment.objects.create(soul=soul, tenant=cn, civilization="CHINESE", court="第一殿", untimely=True)
+    case.delete_or_raise(user=mod, reason="移交他殿")
+    record = DispatchRecord.objects.create(source_tenant=cn, target_tenant=eg, soul=soul, reason="移交受审",
+                                           status=DispatchStatus.APPROVED, tenant=cn)
+    DispatchService.execute(record, "executor")
+    assert not open_judgments(soul).exists()
+    with django_capture_on_commit_callbacks(execute=True):
+        assert _return(mod, record).status_code == 200
+
+    [reopened] = open_judgments(soul)
+    assert reopened.tenant_id == cn.pk and reopened.kind == "ORIGINAL" and reopened.claimed_by_id is None
+    assert reopened.untimely is True  # 停在撤掉的那件停的地方
+    [event] = SoulEvent.objects.filter(soul=soul, event_type="JUDGMENT_INITIATED")
+    assert event.payload["judgment_id"] == str(reopened.pk)
+    assert _inbox("judgment_reopened_on_return") == sorted([mod.username, judge.username])
+
+
 def test_the_residence_tenant_cannot_send_the_soul_home_by_hand(cn, eg):
     soul, record = _residing(cn, eg)
     response = _return(_officer("eg_mod", "ADMIN", eg), record)

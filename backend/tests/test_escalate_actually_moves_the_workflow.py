@@ -201,3 +201,46 @@ def test_stats_still_add_up_after_an_escalation(stuck):
         f"{stats} -- a node fell out of both buckets"
     )
     assert stats["completed_nodes"] == 1
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("action", ["advance", "escalate"])
+def test_whoever_sealed_the_verdict_cannot_push_its_flow(stuck, action):
+    """落印的人不推自己案子的审批(管理员也一样);换一个人就能推。"""
+    from apps.judgment.models import Judgment
+
+    wf, nodes, client = stuck
+    sealer = User.objects.get(username="esc_admin")
+    judgment = Judgment.objects.create(soul=wf.soul, tenant=wf.tenant)
+    Judgment.objects.filter(pk=judgment.pk).update(concluded_by=sealer)
+    ApprovalWorkflow.objects.filter(pk=wf.pk).update(judgment=judgment)
+
+    assert client.get(f"{WORKFLOWS}/{wf.pk}/").data["sealed_by_me"] is True
+    refused = client.post(f"{WORKFLOWS}/{wf.pk}/{action}/", {"reason": "催一催"}, format="json")
+    assert (refused.status_code, refused.data["code"]) == (403, "own_sealed_case")
+    wf.refresh_from_db()
+    assert wf.current_node_id == nodes[0].pk
+
+    colleague = _jwt_client(
+        User.objects.create_user(username="esc_admin_2", password="x", role="ADMIN", tenant=wf.tenant), wf.tenant)
+    assert colleague.get(f"{WORKFLOWS}/{wf.pk}/").data["sealed_by_me"] is False
+    moved = colleague.post(f"{WORKFLOWS}/{wf.pk}/{action}/", {"reason": "审批人不在"}, format="json")
+    assert moved.status_code == 200, moved.data
+    wf.refresh_from_db()
+    assert wf.current_node_id == nodes[1].pk
+
+
+@pytest.mark.django_db
+def test_whoever_sealed_the_verdict_cannot_push_the_appeal_against_it(stuck):
+    """An appeal's flow carries no judgment of its own; the one appealed is on the appeal."""
+    from apps.judgment.models import Judgment, JudgmentAppeal
+
+    wf, nodes, client = stuck
+    judgment = Judgment.objects.create(soul=wf.soul, tenant=wf.tenant)
+    Judgment.objects.filter(pk=judgment.pk).update(concluded_by=User.objects.get(username="esc_admin"))
+    JudgmentAppeal.objects.create(judgment=judgment, soul=wf.soul, tenant=wf.tenant, round=2, reason="r",
+                                  original_verdict="FAILED", workflow=wf)
+    refused = client.post(f"{WORKFLOWS}/{wf.pk}/advance/", {"reason": "r"}, format="json")
+    assert (refused.status_code, refused.data["code"]) == (403, "own_sealed_case")
+    wf.refresh_from_db()
+    assert wf.current_node_id == nodes[0].pk

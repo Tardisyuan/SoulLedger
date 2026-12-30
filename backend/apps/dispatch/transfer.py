@@ -138,6 +138,10 @@ def _actor(payload):
     return payload.get("actor") or None
 
 
+def _actor_user(payload):
+    return User.objects.filter(pk=payload["actor_id"]).first() if payload.get("actor_id") else None
+
+
 # ---- dispatch execution ----------------------------------------------------------------------------------------
 
 def execute(record, executor):
@@ -160,7 +164,7 @@ def execute(record, executor):
         closed = SoulPathService.leave(soul)
         saga.send(EXECUTE, source, record.target_tenant, {
             "dispatch_id": str(record.pk), "soul": soul_values(soul), "closed_entry": closed.pk if closed else None,
-            "actor": str(executor) if executor is not None else None,
+            "actor": str(executor) if executor is not None else None, "actor_id": getattr(executor, "pk", None),
         }, subject=_subject(record))
     return record
 
@@ -171,6 +175,7 @@ def _arrive(payload):
         DispatchService,
         TargetHallClosedError,
         _log,
+        tell_other_halls,
     )
 
     record = DispatchRecord._base_manager.get(pk=payload["dispatch_id"])
@@ -191,6 +196,8 @@ def _arrive(payload):
         "dispatch_id": str(record.id),
     }, _actor(payload))
     _arrive_at_plan_stop(soul, record)
+    tell_other_halls([source, target], _actor_user(payload), "dispatch_executed", soul=soul, hall=target,
+                     record_id=str(record.id))
 
 
 def _executed(payload):
@@ -411,7 +418,11 @@ def _advance_once_home(payload, residence, row):
 
 def _come_home(payload):
     """Step 2: the soul primary on its home's master again, the event and the audit row there."""
-    from apps.dispatch.services import DispatchService, _log  # cycle: apps.dispatch.services leads back here
+    from apps.dispatch.services import (  # cycle: apps.dispatch.services leads back here
+        DispatchService,
+        _log,
+        tell_other_halls,
+    )
 
     values = payload["soul"]
     home, residence = _hall(values["home_tenant_id"]), _hall(values["tenant_id"])
@@ -427,8 +438,11 @@ def _come_home(payload):
         "dispatch_id": str(record.id) if record else None,
         "reason": payload["reason"],
     }, _actor(payload))
-    actor = User.objects.filter(pk=payload["actor_id"]).first() if payload.get("actor_id") else None
+    actor = _actor_user(payload)
     DispatchService.audit_return(soul, record, residence, home, actor, payload["trigger"], payload["reason"])
+    if record is not None:
+        tell_other_halls([residence, home], actor, "dispatch_returned", soul=soul, hall=residence,
+                         record_id=str(record.id))
 
 
 def _left_residence(payload):

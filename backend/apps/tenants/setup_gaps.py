@@ -5,8 +5,8 @@ to the hall-less administrators in the hall list. `GET /tenants/setup-gaps/`.
 * `judge` -- no active officer besides administrators may judge. An invited one counts: nothing more to do there.
 * `soul` -- nobody is registered.
 """
-from apps.core.civilization import Civilization
 from apps.core.tenant import is_admin
+from apps.judgment import city_gods
 from apps.judgment.models import CityGod
 from apps.perm.checker import holders
 from apps.soul_assist.eval_identities import OFFICER_USERNAME
@@ -14,7 +14,7 @@ from apps.souls.models import Soul
 
 
 def _missing(tenant):
-    if (tenant.known_civilization == Civilization.CHINESE
+    if (city_gods.applies(tenant.known_civilization)
             and not CityGod.objects.filter(tenant=tenant, is_default=True).exists()):
         yield "city_god"
     if not any(not is_admin(u) and u.username != OFFICER_USERNAME for u in holders([tenant.pk], "judgment.execute")):

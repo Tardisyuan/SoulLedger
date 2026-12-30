@@ -141,7 +141,7 @@ KNOWN_PARTIAL = {}
 
 #: Paths with no on_commit side effect at all: convening a bench notifies nobody, and its audit row (its only
 #: deferred write until 2026-11-19) is now a write step inside the transaction -- covered by the injection loop.
-NO_ON_COMMIT = {"joint_activate"}
+NO_ON_COMMIT: set[str] = set()
 
 
 def _guard(name, *args):

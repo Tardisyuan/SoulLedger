@@ -229,7 +229,7 @@
  "apps/workflow/preview.py": 2,
  "apps/workflow/segments.py": 32,
  "apps/workflow/serializers.py": 18,
- "apps/workflow/services.py": 21,
+ "apps/workflow/services.py": 19,
  "apps/workflow/tasks.py": 5,
  "apps/workflow/timeouts.py": 8,
  "apps/workflow/versioning.py": 1,

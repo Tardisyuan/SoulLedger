@@ -37,6 +37,7 @@ from apps.sentence_plan.services import (
     SentencePlanService,
     hall_params,
     in_progress_plan,
+    judges_of,
     notify_judges,
     pardon_served,
     soul_params,
@@ -64,6 +65,25 @@ def _notify_localized(users, notification_type, params, record_id):
             user, title=title, message=body, notification_type=notification_type,
             related_resource="DispatchRecord", related_id=record_id, params=params,
         )
+
+
+def tell_other_halls(halls, actor, kind, *, soul, hall, record_id):
+    """调拨执行 / 暂居结束之后告诉另一殿持 `dispatch.read` 的人:`halls` 里除了动手的人自己那一殿。系统动的手、没有殿的
+    管理员动的手:两殿都告诉。`{{tenant}}` 是灵魂去(或离开)的那一殿。走 `DISPATCH_APPROVED` 的变体,不另立通知类型。"""
+    others = [h for h in halls if h.pk != getattr(actor, "tenant_id", None)]
+    params = {"soul": soul.name, "kind": kind, **hall_params([hall.code])}
+    _after_commit(lambda: _notify_localized(_holders(others, "dispatch.read"), "DISPATCH_APPROVED", params, record_id))
+
+
+def _tell_reopened(case, soul_name, holder_id):
+    """Whoever held the withdrawn case, if still an officer of the hall; else everyone there who can judge."""
+    judges = judges_of({case.tenant_id})
+    params = {"soul": soul_name, "kind": "judgment_reopened_on_return"}
+    title, body = messages.render(messages.DEFAULT_LOCALE, "judgment_reopened_on_return", params)
+    for user in [u for u in judges if u.pk == holder_id] or judges:
+        EventService.notify_user(
+            user, title=title, message=body, notification_type="JUDGMENT_CLAIM_CHANGED",
+            related_resource="judgment", related_id=str(case.pk), params=params)
 
 
 def _decider(actor):
@@ -640,6 +660,8 @@ class DispatchService:
                 DispatchStatus.EXECUTED, executed_at=timezone.now(), source_owner_org_id=source_owner_org_id,
             ):
                 raise ValueError(f"Cannot execute dispatch in status: {dispatch_record.status}")
+            tell_other_halls([old_tenant, dispatch_record.target_tenant], executor, "dispatch_executed",
+                             soul=soul, hall=dispatch_record.target_tenant, record_id=str(dispatch_record.id))
 
         return dispatch_record
 
@@ -796,11 +818,19 @@ class DispatchService:
 
     @staticmethod
     def advance_plan_after_manual_return(locked, record):
-        """A residence ended by hand: the plan's side (the home hall's rows)."""
+        """A residence ended by hand: the home hall's rows -- the plan's side, and the case the dispatch withdrew,
+        opened again when the soul came back unjudged."""
         # 手动结束:这一站的节点 ABORTED,然后推进(设计稿 §3.3 调用点表)。自动回归由
         # `SentencePlanService.advance` 发起,它自己接着推进,这里不再调。
         SentencePlanService.on_residence_ended_by_hand(locked, record)
         SentencePlanService.advance(locked)
+        # cycle: apps.judgment.services leads back here
+        from apps.judgment.services import JudgmentService
+
+        reopened = JudgmentService.reopen_on_return(locked)
+        if reopened is not None:
+            case, holder_id = reopened
+            _after_commit(lambda: _tell_reopened(case, locked.name, holder_id))
 
     @staticmethod
     def end_residence(soul, *, actor, trigger, reason="", then_advance=False):
@@ -856,6 +886,9 @@ class DispatchService:
             }
             _log(locked, payload, actor)  # 灵魂已回到原属殿,记在那里
             DispatchService.audit_return(locked, record, residence, home, actor, trigger, reason)
+            if record is not None:
+                tell_other_halls([residence, home], actor, "dispatch_returned", soul=locked, hall=residence,
+                                 record_id=str(record.id))
             if trigger == DispatchService.RETURN_MANUAL:
                 DispatchService.void_residence_dispositions(locked, residence, record)
                 DispatchService.advance_plan_after_manual_return(locked, record)
@@ -1071,6 +1104,11 @@ class CrossTenantJudgmentService:
                 )
 
         _after_commit(send)
+        if participant_tenant.pk != judgment.initiating_tenant_id:
+            CrossTenantJudgmentService._notify_halls(
+                judgment, [participant_tenant], "CROSS_JUDGMENT_INVITED",
+                {"title": judgment.title, "kind": "cross_judgment_seated",
+                 **hall_params([judgment.initiating_tenant.code])})
 
         return participant
 
@@ -1266,14 +1304,20 @@ class CrossTenantJudgmentService:
             raise ValueError("Cannot activate a judgment with no participants")
         if not judgment.transition_to(JudgmentStatus.ACTIVE):
             raise ValueError(f"Cannot activate judgment in status: {judgment.status}")
+        CrossTenantJudgmentService._notify_participants(
+            judgment, {"title": judgment.title, "kind": "cross_judgment_convened"}, "CROSS_JUDGMENT_INVITED")
         return judgment
 
     @staticmethod
-    def _notify_participants(judgment, params):
-        """结案 / 取消都通知席上各方租户里持 `cross_judgment.read` 的在职官员(经事件总线,事务提交后发)。
-        存 zh-Hans 与 params,读时按请求语言重渲染(apps/notifications/messages.py)。"""
+    def _notify_participants(judgment, params, notification_type="JUDGMENT_CONCLUDED"):
+        """开庭 / 结案 / 取消都通知席上各方租户里持 `cross_judgment.read` 的在职官员。"""
         tenants = [p.participant_tenant for p in judgment.participants.all()]
-        title, message = messages.render(messages.DEFAULT_LOCALE, messages.kind_for("JUDGMENT_CONCLUDED", params), params)
+        CrossTenantJudgmentService._notify_halls(judgment, tenants, notification_type, params)
+
+    @staticmethod
+    def _notify_halls(judgment, tenants, notification_type, params):
+        """经事件总线,事务提交后发。存 zh-Hans 与 params,读时按请求语言重渲染(apps/notifications/messages.py)。"""
+        title, message = messages.render(messages.DEFAULT_LOCALE, messages.kind_for(notification_type, params), params)
         judgment_id = str(judgment.id)
 
         def send():
@@ -1282,7 +1326,7 @@ class CrossTenantJudgmentService:
                     user,
                     title=title,
                     message=message,
-                    notification_type="JUDGMENT_CONCLUDED",
+                    notification_type=notification_type,
                     related_resource="CrossTenantJudgment",
                     related_id=judgment_id,
                     params=params,
