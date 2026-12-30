@@ -150,8 +150,6 @@ const realmNumber = (code: string | null | undefined, re: RegExp): number | null
 /** 否认灵魂不灭(异端)在第六圈(docs/01、docs/03)。 */
 const HERESY_CIRCLE = 6;
 
-const SIN_TERRACE: Record<string, number> = { pride: 1, envy: 2, wrath: 3, sloth: 4, greed: 5, gluttony: 6, lust: 7 };
-
 export function verdictDocument(input: VerdictDocumentInput, t: T): VerdictDocumentText | null {
   const civ = CIV[input.civilization];
   if (!civ || !input.verdict || !FINAL.has(input.verdict)) return null;
@@ -225,9 +223,9 @@ export function verdictDocument(input: VerdictDocumentInput, t: T): VerdictDocum
       const cited = input.citedDeadlySins ?? [];
       if (passed) verdict = t(k("verdict.heaven"));
       else if (input.verdict === "PURGATORY") {
-        const lowest = cited.length ? Math.min(...cited.map((s) => SIN_TERRACE[s] ?? 99)) : null;
-        const n = realmNumber(input.realmCode, /^EU_PURGATORY_T(\d+)_/) ?? (lowest != null && lowest < 99 ? lowest : null);
-        verdict = t(k("verdict.purgatory"), { n: num(n) });
+        // 层数只认处置的界域;没落到具体一层(整座炼狱山、没有处置)就不写层数,不从引用的罪去猜(2026-12-29)。
+        const n = realmNumber(input.realmCode, /^EU_PURGATORY_T(\d+)_/);
+        verdict = n == null ? t(k("verdict.purgatory_whole")) : t(k("verdict.purgatory"), { n: num(n) });
         if (cited.length) sins = cited.map((s) => t(`reject_reason.eu.sin.${s}`)).join(" · ");
       } else if (input.realmCode === "EU_ANTINFERNO" || (!input.realmCode && reasons.includes("NEUTRAL"))) {
         verdict = t(k("verdict.antinferno"));

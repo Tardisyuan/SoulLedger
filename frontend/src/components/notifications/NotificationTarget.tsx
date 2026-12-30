@@ -37,6 +37,8 @@ export const NAVIGABLE: Record<string, (n: NotificationRef, id: string) => Notif
         ? { kind: "href", href: `/city-god-cases?case=${encodeURIComponent(id)}`, label: "notifications.open_case" }
         : { kind: "href", href: `/judgment/${id}`, label: "notifications.open_case" }
       : null,
+  // 申诉流程走完、等人作结论(`appeals.on_ladder_finished`)。
+  judgment_appeal: (_n, id) => (id ? { kind: "href", href: `/judgment/appeals/${id}`, label: "notifications.open_appeal" } : null),
   // 只认调度类通知:同一个资源名将来若挂到别的通知上,不该被当成「打开移交」。
   DispatchRecord: (n, id) =>
     id && n.notification_type?.startsWith("DISPATCH_")

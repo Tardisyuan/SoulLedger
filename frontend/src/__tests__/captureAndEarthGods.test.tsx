@@ -15,6 +15,7 @@ const mockTudiList = jest.fn();
 const mockRegister = jest.fn();
 const mockCaseGet = jest.fn();
 const mockSendOn = jest.fn();
+const mockResubmit = jest.fn();
 
 jest.mock("@/src/contexts/I18nContext", () => require("./support/mocks").i18nMock({ actual: true, zh: "stable", tf: (_k: string, f: string) => f, locale: "zh-Hans", hydrated: true, formatDate: (v: string) => v.slice(0, 10), formatDateTime: (v: string) => v.slice(0, 16).replace("T", " ") }));
 jest.mock("@/src/contexts/ToastContext", () => ({ useToast: () => ({ showToast: mockShowToast }) }));
@@ -46,6 +47,7 @@ jest.mock("@soulledger/core/api", () => ({
     sendOn: (...a: unknown[]) => mockSendOn(...a),
     returnCase: jest.fn(),
     transfer: jest.fn(),
+    resubmit: (...a: unknown[]) => mockResubmit(...a),
   },
 }));
 
@@ -327,12 +329,45 @@ describe("缓存:勾魂与城隍初审的动作让别的键族也失效(客户�
     mockSendOn.mockResolvedValue({ data: {} });
     const qc = createTestQueryClient();
     const spy = jest.spyOn(qc, "invalidateQueries");
-    renderWithProviders(<CityGodCaseDrawer caseId="j1" gods={[]} canTransfer={false} onClose={jest.fn()} />, { client: qc, i18n: false });
+    renderWithProviders(<CityGodCaseDrawer caseId="j1" gods={[]} canManage={false} onClose={jest.fn()} />, { client: qc, i18n: false });
     fireEvent.click(await screen.findByTestId("city-god-send-on"));
     fireEvent.click(screen.getByTestId("city-god-case-confirm"));
     await waitFor(() => expect(mockSendOn).toHaveBeenCalledWith("j1", ""));
     await waitFor(() => expect(spy).toHaveBeenCalledWith({ queryKey: ["souls"] }));
     expect(spy).toHaveBeenCalledWith({ queryKey: ["city-gods"] });
     expect(spy).toHaveBeenCalledWith({ queryKey: ["judgments"] });
+  });
+});
+
+describe("退回的案子:已补正", () => {
+  const returned = (over = {}) => ({
+    data: {
+      id: "j1", case_number: "J-1", city_god: "cg1", city_god_name: "常熟县城隍", city_god_status: "RETURNED", can_act: false,
+      city_god_note: "缺籍贯", created_at: "2026-10-29T00:00:00Z", matched_region: null, origin_location: "", registered_via: "",
+      returned_at: "2026-10-30T00:00:00Z", sent_on_at: null, soul: "s-9", soul_name: "钱谦益", soul_birth_year: null, soul_death_year: null,
+      soul_fated_death_year: null, ...over,
+    },
+  });
+  const open = (canManage: boolean) => wrap(<CityGodCaseDrawer caseId="j1" gods={[]} canManage={canManage} onClose={jest.fn()} />);
+
+  it("持 city_god.manage 的能送回待初审;灵魂名链到灵魂详情", async () => {
+    mockCaseGet.mockResolvedValue(returned());
+    mockResubmit.mockResolvedValue({ data: {} });
+    open(true);
+    expect(await screen.findByRole("link", { name: "钱谦益" })).toHaveAttribute("href", "/souls/s-9");
+    fireEvent.click(screen.getByTestId("city-god-resubmit"));
+    await waitFor(() => expect(mockResubmit).toHaveBeenCalledWith("j1"));
+  });
+
+  it("名下官员没有这个键;没退回的案子也没有", async () => {
+    mockCaseGet.mockResolvedValue(returned({ can_act: true }));
+    const a = open(false);
+    expect(await screen.findByTestId("city-god-send-on")).toBeInTheDocument();
+    expect(screen.queryByTestId("city-god-resubmit")).toBeNull();
+    a.unmount();
+    mockCaseGet.mockResolvedValue(returned({ city_god_status: "PENDING", returned_at: null }));
+    open(true);
+    expect(await screen.findByTestId("city-god-return")).toBeInTheDocument();
+    expect(screen.queryByTestId("city-god-resubmit")).toBeNull();
   });
 });

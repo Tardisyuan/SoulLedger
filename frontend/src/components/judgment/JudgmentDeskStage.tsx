@@ -163,8 +163,8 @@ export function JudgmentConfirmLayer({
   onClose,
   verdict,
   court,
-  withWorkflow,
   toApproval,
+  heardAgain = false,
   pending,
   done,
   stampKey,
@@ -182,7 +182,8 @@ export function JudgmentConfirmLayer({
   onClose: () => void;
   verdict: string;
   court: string | null | undefined;
-  withWorkflow: boolean;
+  /** 不进审批,落印当场另开一案再审(RETRY、地府与埃及的存疑)。 */
+  heardAgain?: boolean;
   /** 落印后进入审批(`sealGoesToApproval`):是就写「落印后进入审批」,不是(再审裁决、非原审不要流程)才写「不可撤回」。 */
   toApproval: boolean;
   pending: boolean;
@@ -229,7 +230,7 @@ export function JudgmentConfirmLayer({
   useEffect(() => {
     if (done) doneRef.current?.focus();
   }, [done]);
-  const picking = !done && withWorkflow && !!stations && step === 2;
+  const picking = !done && toApproval && !!stations && step === 2;
   const choice = (
     <p className="font-title text-display-lg text-[oklch(var(--color-ink))]">
       <span aria-hidden="true" className="mr-3 font-normal">{verdictGlyph(code)}</span>
@@ -281,7 +282,7 @@ export function JudgmentConfirmLayer({
                     <Kbd>⌘⏎</Kbd>
                   </Button>
                 </div>
-                <p className="mt-2 text-2xs text-[oklch(var(--color-ink-subtle))]">{t(toApproval ? "judgment.desk.to_approval" : "judgment.desk.irreversible")}</p>
+                <p className="mt-2 text-2xs text-[oklch(var(--color-ink-subtle))]">{t(toApproval ? "judgment.desk.to_approval" : heardAgain ? "judgment.desk.to_retrial" : "judgment.desk.irreversible")}</p>
               </>
             ) : choosing ? (
               <>
@@ -304,7 +305,7 @@ export function JudgmentConfirmLayer({
                 )}
                 <Dialog.Title className="text-lg text-[oklch(var(--color-ink))]">{t("judgment.desk.confirm_title")}</Dialog.Title>
                 <Dialog.Description className="mt-3 text-sm text-[oklch(var(--color-ink-muted))]">
-                  {t(toApproval ? "judgment.desk.confirm_body_flow" : "judgment.desk.confirm_body", { verdict: verdictLabel })}
+                  {t(toApproval ? "judgment.desk.confirm_body_flow" : heardAgain ? "judgment.desk.confirm_body_retry" : "judgment.desk.confirm_body", { verdict: verdictLabel })}
                 </Dialog.Description>
                 <div className="my-8">{choice}</div>
                 <div className="flex items-center gap-4 border-t border-[oklch(var(--color-line))] pt-4 text-left">
@@ -330,25 +331,25 @@ export function JudgmentConfirmLayer({
                     size="lg"
                     className="flex-1 gap-2"
                     loading={pending}
-                    onClick={withWorkflow && stations ? () => onStep?.(2) : onConfirm}
+                    onClick={toApproval && stations ? () => onStep?.(2) : onConfirm}
                     ref={stampRef}
                     disabled={!!refusal || !reasonsReady}
                   >
                     {pending
                       ? t("judgment.detail.concluding")
-                      : withWorkflow && stations
+                      : toApproval && stations
                         ? t("workflow.pick.next")
                         : code === "FAILED" && reasons
                           ? t("reject.sheet.confirm")
                           : chooseFirst
                             ? t("judgment.greek_account.confirm_pass")
-                          : withWorkflow
+                          : toApproval
                             ? t("judgment.detail.conclude_with_workflow")
                             : t("judgment.desk.stamp")}
                     <Kbd>⌘⏎</Kbd>
                   </Button>
                 </div>
-                <p className="mt-2 text-2xs text-[oklch(var(--color-ink-subtle))]">{t(toApproval ? "judgment.desk.to_approval" : "judgment.desk.irreversible")}</p>
+                <p className="mt-2 text-2xs text-[oklch(var(--color-ink-subtle))]">{t(toApproval ? "judgment.desk.to_approval" : heardAgain ? "judgment.desk.to_retrial" : "judgment.desk.irreversible")}</p>
               </>
             )}
           </div>

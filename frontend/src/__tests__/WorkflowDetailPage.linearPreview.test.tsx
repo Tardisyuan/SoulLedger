@@ -247,7 +247,20 @@ describe("escalated appeal", () => {
     expect(row.querySelector("a")).toHaveAttribute("href", "/judgment/appeals/ap1");
     expect(row).toHaveTextContent("CN-2026-0007");
     expect(row).toHaveTextContent(tZh("appeals.round", { round: "2" }));
+    // Still in approval: no conclusion to write yet.
+    expect(screen.queryByTestId("workflow-appeal-decide")).toBeNull();
     unmount();
+
+    const finished = payload("COMPLETED", null);
+    workflowApi.get.mockResolvedValue({ data: { ...finished.data, is_appeal: true, judgment_appeal } });
+    const done = renderPage();
+    expect(await screen.findByTestId("workflow-appeal-decide")).toHaveAttribute("href", "/judgment/appeals/ap1");
+    done.unmount();
+    workflowApi.get.mockResolvedValue({ data: { ...finished.data, is_appeal: true, judgment_appeal: { ...judgment_appeal, status: "AMENDED" } } });
+    const closed = renderPage();
+    await screen.findByTestId("workflow-judgment-appeal");
+    expect(screen.queryByTestId("workflow-appeal-decide")).toBeNull();
+    closed.unmount();
 
     workflowApi.get.mockResolvedValue(payload("IN_PROGRESS", "n2"));
     renderPage();

@@ -20,6 +20,7 @@ import { APPEAL_IN_DIALOG_CODES, appealRefusalMessage, appealRefusalOf } from "@
  * 复核结论弹层(Design 第五十二批 W-3)。
  *
  * - 维持 / 改判分段二选一,默认都不选;「作出结论」置灰到选了为止。
+ * - 上诉走完(`must_amend`):「维持」置灰并写明原因,「不通过」也不能选 —— 只能改轻,服务端同一条(409 `appeal_granted`)。
  * - 改判时原判那一项留在原位但不可选(「· 原判」),界面上撞不上 `verdict_unchanged`。
  * - 复核意见必填,灵魂会看到。
  * - 外地站:接口只在改判碰到联审带进来、还没开始的外地站时才说(400 `foreign_stops_choice_required`
@@ -133,13 +134,17 @@ export function AppealDecideDialog({
               type="button"
               data-testid={`appeal-outcome-${o}`}
               aria-pressed={outcome === o}
+              disabled={o === "UPHELD" && appeal.must_amend}
               onClick={() => setOutcome(o)}
-              className={`${SEGMENT} ${outcome === o ? SEG_ON : SEG_OFF}`}
+              className={`${SEGMENT} ${outcome === o ? SEG_ON : SEG_OFF} disabled:opacity-50`}
             >
               {t(o === "UPHELD" ? "appeals.uphold" : "appeals.amend")}
             </button>
           ))}
         </div>
+        {appeal.must_amend && (
+          <p data-testid="appeal-must-amend" className="text-xs text-[oklch(var(--color-ink-muted))]">{t("appeals.error.appeal_granted")}</p>
+        )}
         {outcome === "AMENDED" && (
           <fieldset className="space-y-1" data-testid="appeal-verdicts">
             <legend className="text-sm text-[oklch(var(--color-ink-muted))] mb-1">{t("appeals.pick_verdict")}</legend>
@@ -147,7 +152,7 @@ export function AppealDecideDialog({
               const original = v === appeal.original_verdict;
               return (
                 <label key={v} className={`flex items-center gap-2 text-sm ${original ? "text-[oklch(var(--color-ink-subtle))]" : ""}`}>
-                  <input type="radio" name="appeal-verdict" value={v} disabled={original} checked={verdict === v} onChange={() => setVerdict(v)} />
+                  <input type="radio" name="appeal-verdict" value={v} disabled={original || (appeal.must_amend && v === "FAILED")} checked={verdict === v} onChange={() => setVerdict(v)} />
                   <DomainEnum namespace={verdictNamespace(t, civilization, v)} value={v} />
                   {original && <span>· {t("appeals.original_verdict")}</span>}
                 </label>

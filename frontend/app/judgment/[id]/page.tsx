@@ -314,7 +314,7 @@ export default function JudgmentDetailPage({ params }: PageProps) {
   const [confirmStep, setConfirmStep] = useState<1 | 2>(1);
   /* 第四十五批:本域的流程没有一站能跳过(希腊常规流程)时不进选站那一步 ——「结案」还是「结案」,没有「下一步」。
      与第 2 步的选站列表同一个 query。没取到之前照旧走两步。 */
-  const flowPreview = useFlowPreview({ judgment: id }, withWorkflow && !!judgment && !judgment.is_final);
+  const flowPreview = useFlowPreview({ judgment: id }, sealFlows && !!judgment && !judgment.is_final);
   const noPick = flowPreview.data?.nothing_to_pick === true;
   /** 提交时才被 409 `cross_judgment_open` 挡下(并发):确认层里换成同一句话。 */
   const [crossRefused, setCrossRefused] = useState(false);
@@ -339,7 +339,11 @@ export default function JudgmentDetailPage({ params }: PageProps) {
     onSuccess: () => {
       setStamp((n) => n + 1); // 落判即盖印:落印带翻成结案态时,印按这一次的 key 落下
       queryClient.invalidateQueries({ queryKey: judgmentKeys.all });
-      showToast(t("judgment.detail.conclude_success"), "success");
+      // 不进审批的两种:再审裁决另开一案,非原审不要流程的当场落定 —— 都不说「待审批」。
+      showToast(
+        t(sealFlows ? "judgment.detail.conclude_success" : withWorkflow ? "judgment.detail.conclude_success_retry" : "judgment.desk.recorded"),
+        "success"
+      );
     },
     onError: (err: unknown) => {
       // 分类在 core(`concludeRefusalOf`);这里只决定每一类在页面上做什么。
@@ -471,7 +475,7 @@ export default function JudgmentDetailPage({ params }: PageProps) {
       verdict: selectedVerdict,
       notes,
       create_workflow: withWorkflow,
-      ...(withWorkflow && skipOrders.size ? { skip_node_orders: [...skipOrders].map(Number) } : {}),
+      ...(sealFlows && skipOrders.size ? { skip_node_orders: [...skipOrders].map(Number) } : {}),
       ...(planChanges ? { plan_changes: planChanges } : {}),
       // 不可医者永罚于塔尔塔罗斯(D7):不带去处、年数、永久与否,由服务端落到塔尔塔罗斯。
       ...(isOriginal && !incurable ? placementFor(placement, selectedVerdict) : {}),
@@ -590,7 +594,7 @@ export default function JudgmentDetailPage({ params }: PageProps) {
       "mod+Enter": () => {
         if (!canExecute || atCityGod || concludeHeld || !selectedVerdict || concludeMutation.isPending || crossBlocked || crossRefused) return;
         if (confirming && !reasonsOk) return; // 理由没选够:「不过 · 落印」是灰的,⌘⏎ 同样不接
-        if (confirming && withWorkflow && !noPick && confirmStep === 1) setConfirmStep(2);
+        if (confirming && sealFlows && !noPick && confirmStep === 1) setConfirmStep(2);
         else if (confirming) handleConclude();
         else openConfirm();
       },
@@ -940,6 +944,17 @@ export default function JudgmentDetailPage({ params }: PageProps) {
       actions={
         previousId || nextId || isFinal || canDefer || canReassignTo || releaseFor ? (
           <span className="inline-flex items-center gap-4">
+            {/* 审批被驳回 / 撤回的原审:标出来,链到重新审的那一案。 */}
+            {judgment.voided && (
+              <span data-testid="judgment-voided" className="inline-flex items-center gap-2 text-sm">
+                <Badge tone="warning">{t(`caseDesk.dossier.judge.voided_${judgment.voided.ending.toLowerCase()}`)}</Badge>
+                {judgment.voided.retrial && (
+                  <Link href={`/judgment/${judgment.voided.retrial}`} className="underline underline-offset-2">
+                    {t("caseDesk.dossier.judge.voided_retrial", { case: judgment.voided.retrial_case_number ?? "" })}
+                  </Link>
+                )}
+              </span>
+            )}
             {canReassignTo && <ReassignToButton judgmentId={judgment.id} />}
             {releaseFor && <ReleaseForButton judgmentId={judgment.id} holder={judgment.claimed_by_name ?? ""} />}
             {/* 「放进待定」是页头的一个动作,不是第五个裁决(Design 第十一批 1a);理由框见下(D5 仍必填)。 */}
@@ -960,7 +975,7 @@ export default function JudgmentDetailPage({ params }: PageProps) {
             {/* 落印后、审批人动手前:落印的判官「撤回落印」(服务端定窗口,`can_withdraw`)。 */}
             {judgment.can_withdraw && <WithdrawConclusionButton judgmentId={judgment.id} />}
             {/* 判词(结案后的文书)可以打印;未结案的草稿不是文书,不给入口。 */}
-            {isFinal && (
+            {isFinal && !judgment.voided && (
               <Button type="button" variant="secondary" size="sm" onClick={() => window.print()}>
                 {t("print.button")}
               </Button>
@@ -1119,7 +1134,7 @@ export default function JudgmentDetailPage({ params }: PageProps) {
           </div>
           {/* 判决文书(v4 S06 文书卡 / S15):取最后一次盖印;未结案或裁决不是 通过 / 不过 / 待定 时组件自己不画。
               右栏的「看判词全文」跳到这里。 */}
-          {isFinal && (
+          {isFinal && !judgment.voided && (
             <section id="desk-doc-card" data-testid="desk-doc-card" aria-label={t("desk.doc_card")} className="min-w-0 scroll-mt-28">
               <JudgmentSectionHead title={t("desk.doc_card")} />
               <VerdictDocument judgment={judgment} soul={soulData} />
@@ -1202,11 +1217,17 @@ export default function JudgmentDetailPage({ params }: PageProps) {
                     <span aria-hidden="true" className="mx-2">·</span>
                     <DomainText value={localName(judgment, locale, "judge_name")} />
                   </p>
-                  <Badge tone="neutral">{t("judgment.detail.final")}</Badge>
-                  <p>{t(civKey(t, judgment.workflow ? "caseDesk.dossier.judge.sealed_note_flow" : "caseDesk.dossier.judge.sealed_note", judgment.civilization))}</p>
-                  <a href="#desk-doc-card" data-print-hide="" className="text-sm text-[oklch(var(--color-ink))] underline underline-offset-2">
-                    {t("caseDesk.dossier.judge.full_text")}
-                  </a>
+                  {judgment.voided ? (
+                    <p>{t("caseDesk.dossier.judge.voided_note")}</p>
+                  ) : (
+                    <>
+                      <Badge tone="neutral">{t("judgment.detail.final")}</Badge>
+                      <p>{t(civKey(t, judgment.workflow ? "caseDesk.dossier.judge.sealed_note_flow" : "caseDesk.dossier.judge.sealed_note", judgment.civilization))}</p>
+                      <a href="#desk-doc-card" data-print-hide="" className="text-sm text-[oklch(var(--color-ink))] underline underline-offset-2">
+                        {t("caseDesk.dossier.judge.full_text")}
+                      </a>
+                    </>
+                  )}
                 </div>
               </div>
               {judgment.weighing_result && (
@@ -1400,7 +1421,7 @@ export default function JudgmentDetailPage({ params }: PageProps) {
               {/* ── 印与落印:落印前是虚线预览;主按钮进盖印确认层,落判在层里。 ─────── */}
               <div data-print-hide="" className={dossier.sealBox}>
                 <DossierSeal civ={spineCiv} hall={hallOf(judgment.court)} pending />
-                <p>{t(sealFlows ? "caseDesk.dossier.judge.hint_flow" : "caseDesk.dossier.judge.hint")}</p>
+                <p>{t(sealFlows ? "caseDesk.dossier.judge.hint_flow" : withWorkflow ? "caseDesk.dossier.judge.hint_retry" : "caseDesk.dossier.judge.hint")}</p>
               </div>
               <div data-print-hide="" className="flex flex-col gap-2">
                 {crossBlocked && crossId && <CrossJudgmentBlockedNotice crossId={crossId} cross={cross} />}
@@ -1438,7 +1459,7 @@ export default function JudgmentDetailPage({ params }: PageProps) {
                   <input
                     id={createWorkflowId}
                     type="checkbox"
-                    checked={withWorkflow}
+                    checked={sealFlows}
                     disabled={crossForced || weighingForced || originalForced}
                     onChange={(event) => setCreateWorkflow(event.target.checked)}
                     className="mt-1 h-4 w-4 shrink-0 accent-[oklch(var(--color-accent))]"
@@ -1446,7 +1467,9 @@ export default function JudgmentDetailPage({ params }: PageProps) {
                   <label htmlFor={createWorkflowId} className="cursor-pointer min-w-0">
                     <span className="text-sm text-[oklch(var(--color-ink))] block">{t("judgment.detail.create_workflow")}</span>
                     <span className="text-xs text-[oklch(var(--color-ink-subtle))] block mt-1 max-w-prose">
-                      {weighingForced
+                      {withWorkflow && !sealFlows
+                        ? t("judgment.detail.workflow_not_for_retry")
+                        : weighingForced
                         ? t("judgment.weighing.workflow_forced")
                         : crossForced
                           ? t("workflow.pick.cross_forced")
@@ -1483,12 +1506,12 @@ export default function JudgmentDetailPage({ params }: PageProps) {
         verdictNamespace={verdictNamespace(t, judgment.civilization, selectedVerdict)}
         chooseFirst={isOriginal && judgment.civilization === "GREEK" && selectedVerdict === "PASSED"}
         court={judgment.court}
-        withWorkflow={withWorkflow}
         toApproval={sealFlows}
+        heardAgain={withWorkflow && !sealFlows}
         step={confirmStep}
         onStep={setConfirmStep}
         stations={
-          withWorkflow && !isFinal && !noPick ? (
+          sealFlows && !isFinal && !noPick ? (
             <FlowStationPicker params={{ judgment: id }} skipped={skipOrders} onChange={setSkipOrders} />
           ) : undefined
         }

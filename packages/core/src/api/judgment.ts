@@ -255,6 +255,10 @@ export interface JudgmentDetail extends Judgment {
   cited_deadly_sins?: string[];
   /** 实际做了终裁的那一位(Actor 的 id):审批流程里已决定的终审节点;没走到终审为 null(GR-5)。 */
   final_review_by?: string | null;
+  /** 审批被驳回 / 撤回 / 取消的原审:结论不作数、没有判决文书,`retrial` 是重新审的那一案;否则 null。 */
+  voided?: Schemas["JudgmentVoided"] | null;
+  /** 判决文书读的处置(炼狱第几层、六道建议);没有处置为 null。 */
+  disposition?: Schemas["JudgmentDispositionSummary"] | null;
 }
 
 export interface EvidenceRulingPayload {
@@ -918,6 +922,9 @@ export const APPEAL_ERROR_CODES = [
   "verdict_unchanged",
   // 上诉到申诉流程的那一轮:流程走完前不能认领、作结论(2026-10-27)。
   "ladder_running",
+  // 走完的申诉:只有终审官员(或管理员)作结论,只能改轻(2026-12-29)。
+  "not_final_judge",
+  "appeal_granted",
   // 欧洲申诉改判成「重审」:不是去处(apps/sentence_plan/requests.py)。
   "retry_not_a_destination",
   // 欧洲 大罪 / 小罪(2026-10-28):改判与已采信的罪不符。
@@ -969,6 +976,8 @@ export const cityGodCasesApi = {
   get: (id: string) => api.get<CityGodCase>(`/judgment/city-god-cases/${id}/`),
   sendOn: (id: string, note = "") => api.post<CityGodCase>(`/judgment/city-god-cases/${id}/send_on/`, { note }),
   returnCase: (id: string, note: string) => api.post<CityGodCase>(`/judgment/city-god-cases/${id}/return/`, { note }),
+  /** 已补正:退回的案子送回待初审(`city_god.manage`)。 */
+  resubmit: (id: string) => api.post<CityGodCase>(`/judgment/city-god-cases/${id}/resubmit/`),
   transfer: (id: string, cityGod: string) =>
     api.post<CityGodCase>(`/judgment/city-god-cases/${id}/transfer/`, { city_god: cityGod }),
 };

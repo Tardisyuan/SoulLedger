@@ -1,6 +1,7 @@
 "use client";
 
 import { MissingValue } from "@/src/components/ui/DomainValue";
+import Link from "next/link";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { cityGodCasesApi, cityGodKeys, type CityGod, type CityGodCase } from "@soulledger/core/api";
@@ -17,8 +18,9 @@ import { cn } from "@/lib/utils";
 
 /*
  * 初审的案子抽屉(第五十三批 Q-1 / Q-2):没有单独的初审页,点一行右侧打开,队列不动。
- * 动作在底部:待初审 = 解送十殿(主)+ 退回补正(描边);退回补正 = 只剩解送(后端不许再退)。
- * 点了在原处展开批语框和确认,不叠弹层;解送批语选填,退回批语必填。改交只给持 `city_god.manage` 的,
+ * 动作在底部:待初审 = 解送十殿(主)+ 退回补正(描边);退回补正 = 解送,持 `city_god.manage` 的
+ * 另有「已补正」(送回待初审,通知名下官员)。
+ * 点了在原处展开批语框和确认,不叠弹层;解送批语选填,退回批语必填。改交只给持 `city_god.manage` 的(`canManage`),
  * 收在下拉里,选了直接提交。`can_act=false` 时三个按钮都置灰,上方一句「你不在这位城隍名下」。
  * `not_pending`(别人刚处理过)时刷新抽屉、toast 那一句,不关抽屉。
  */
@@ -26,14 +28,15 @@ import { cn } from "@/lib/utils";
 interface Props {
   caseId: string;
   gods: readonly CityGod[];
-  canTransfer: boolean;
+  /** 持 `city_god.manage`:改交、已补正。 */
+  canManage: boolean;
   onClose: () => void;
 }
 
 const ROW = "grid grid-cols-[6rem_1fr] gap-3 py-2 text-sm";
 const KEY = "text-[oklch(var(--color-ink-muted))]";
 
-export function CityGodCaseDrawer({ caseId, gods, canTransfer, onClose }: Props) {
+export function CityGodCaseDrawer({ caseId, gods, canManage, onClose }: Props) {
   const { t, formatDateTime } = useI18n();
   const qc = useQueryClient();
   const [mode, setMode] = useState<"send" | "return" | null>(null);
@@ -118,7 +121,19 @@ export function CityGodCaseDrawer({ caseId, gods, canTransfer, onClose }: Props)
                     {t("cityGodCases.return")}
                   </Button>
                 )}
-                {canTransfer && (
+                {canManage && c.city_god_status === "RETURNED" && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    data-testid="city-god-resubmit"
+                    disabled={act.isPending}
+                    onClick={() => act.mutate(() => cityGodCasesApi.resubmit(caseId), { onSuccess: () => done(t("cityGodCases.resubmitted_toast")) })}
+                  >
+                    {t("cityGodCases.resubmit")}
+                  </Button>
+                )}
+                {canManage && (
                   <select
                     aria-label={t("cityGodCases.transfer_pick")}
                     data-testid="city-god-transfer"
@@ -142,7 +157,9 @@ export function CityGodCaseDrawer({ caseId, gods, canTransfer, onClose }: Props)
       {c && (
         <div className="space-y-4 p-4">
           <div className="flex items-center gap-2">
-            <p className="font-title text-xl text-[oklch(var(--color-ink))]">{c.soul_name}</p>
+            <Link href={`/souls/${c.soul}`} className="font-title text-xl text-[oklch(var(--color-ink))] underline-offset-2 hover:underline">
+              {c.soul_name}
+            </Link>
             <StatusBadge namespace="cityGodCases.status" value={c.city_god_status} tone={c.city_god_status ? CITY_GOD_STATUS_TONES[c.city_god_status] : undefined} />
           </div>
           <div className="border-t border-[oklch(var(--color-rule))]">

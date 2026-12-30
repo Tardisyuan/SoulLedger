@@ -130,7 +130,13 @@ function AppealReviewContent({ id }: { id: string }) {
   const over = !appeal.workflow || ladderOver(appeal);
   const running = !over && appeal.status === "IN_REVIEW";
   const claimable = appeal.status === "PENDING" || (appeal.status === "IN_REVIEW" && !appeal.reviewer && !!appeal.workflow);
-  const claimReason = running ? t("appeals.error.ladder_running") : original ? t("appeals.claim_disabled_original") : null;
+  const claimReason = running
+    ? t("appeals.error.ladder_running")
+    : original
+      ? t("appeals.claim_disabled_original")
+      : over && appeal.workflow && appeal.can_claim === false
+        ? t("appeals.error.not_final_judge") // 走完的申诉只收终审官员与管理员
+        : null;
   // 待终审:流程还停在终审节点(running),或已走完且有复核人(on_ladder_finished 记下的终审官员)。走完而没有复核人时走上面的认领。
   const awaiting = appeal.status === "IN_REVIEW" && awaitingFinal(appeal.ladder) && (running || !!appeal.reviewer);
   const finalReason = running ? t("appeals.error.ladder_running") : mine ? null : t("appeals.error.not_final_judge");
@@ -170,7 +176,12 @@ function AppealReviewContent({ id }: { id: string }) {
               )}
             </div>
           )}
-          {awaiting ? (
+          {/* 走完了,而终审官员已停用或不能再办案:管理员接手,不让它停在这里。 */}
+          {awaiting && appeal.can_claim ? (
+            <Button type="button" data-testid="appeal-take-over" loading={claim.isPending} onClick={() => claim.mutate()}>
+              {t("appeals.take_over")}
+            </Button>
+          ) : awaiting ? (
             <div className="flex flex-col items-end gap-1">
               <Button type="button" data-testid="appeal-final-decide" disabled={!!finalReason} onClick={() => setDeciding(true)}>
                 {t("appeals.decide_action")}
