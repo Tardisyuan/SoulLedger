@@ -1,6 +1,6 @@
 """官员邮件通道:把**待你处理**的站内通知再发一封到邮箱。
 
-只发「要人去做点什么」的那几种(`EMAILED_TYPES`):待审批与审批超时(`WORKFLOW_ASSIGNED`,
+只发「要人去做点什么」的那几种(`categories.EMAILED_TYPES`):待审批与审批超时(`WORKFLOW_ASSIGNED`,
 `ApprovalWorkflow` 的指派与 `timeouts.py` 的转交 / 提醒都写它)、改派请求、密码求助。
 结论类(审判结束、受刑节点)不发:站内看得到,邮箱里只会是噪音。
 
@@ -22,9 +22,9 @@ from datetime import timedelta
 from celery import shared_task
 from django.utils import timezone
 
+from apps.notifications.categories import EMAILED_TYPES
 from apps.scheduler.registry import time_limits
 
-EMAILED_TYPES = ("WORKFLOW_ASSIGNED", "JUDGMENT_REASSIGN_REQUESTED", "PASSWORD_HELP_REQUESTED", "IMPERSONATION_STARTED")
 WINDOW = timedelta(hours=24)
 
 MESSAGES = {

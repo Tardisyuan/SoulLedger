@@ -282,7 +282,7 @@ def configure_default_handlers() -> None:
     from apps.events.handlers.audit_handler import AuditHandler
     from apps.events.handlers.notification_handler import NotificationHandler
     from apps.events.handlers.registry import handler_registry
-    from apps.events.handlers.webhook_handler import WebhookHandler
+    from apps.events.handlers.webhook_handler import WEBHOOK_DOMAINS, WebhookHandler
     from apps.events.handlers.websocket_handler import WebSocketHandler
 
     counts = handler_registry.handler_count()
@@ -329,7 +329,7 @@ def configure_default_handlers() -> None:
     # one officer's own inbox — password help, impersonation notices, letters handed over — addressed to a
     # person, not business facts an external integration subscribes to.
     # 调拨与受刑计划事件也发 webhook(用户 2026-10-30)。
-    for domain in ("workflow", "dispatch", "sentence_plan", "deathsync", "social"):
+    for domain in WEBHOOK_DOMAINS:
         handler_registry.register_domain(domain, WebhookHandler())
 
     # Scheduler: by event type, not by domain. Of the scheduler events only a

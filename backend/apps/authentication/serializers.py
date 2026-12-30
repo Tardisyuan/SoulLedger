@@ -41,6 +41,14 @@ class UserTenantRefSerializer(serializers.Serializer):
     civilization = serializers.CharField()
 
 
+class UserActorRefSerializer(serializers.Serializer):
+    """The deity an account acts as (`User.actor`): the approval stops that name it are this account's."""
+
+    id = serializers.UUIDField()
+    name = serializers.CharField()
+    name_en = serializers.CharField(allow_blank=True)
+
+
 class UserOrganizationRefSerializer(serializers.Serializer):
     """The three keys `UserManagementSerializer.get_organization` returns.
 
@@ -652,8 +660,9 @@ class UserDeactivateSerializer(SecondFactorProofSerializer):
 
 
 class MigrateCivilizationSerializer(SecondFactorProofSerializer):
-    """`POST /users/{id}/migrate-civilization/` (SYSTEM_ADMIN). `tenant` = hall code of the new civilization, required
-    for a hall-bound account and refused for a civilization ADMIN; `organization` defaults to that hall's root."""
+    """`POST /users/{id}/migrate-civilization/` (SYSTEM_ADMIN). `tenant` = code of the new hall, in another civilization
+    or another hall of the account's own; required for a hall-bound account and refused for a civilization ADMIN;
+    `organization` defaults to that hall's root."""
 
     civilization = serializers.ChoiceField(choices=Civilization.choices)
     tenant = serializers.SlugRelatedField(slug_field="code", queryset=Tenant.objects.all(), required=False,
@@ -701,8 +710,18 @@ class UserManagementSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ['id', 'username', 'email', 'first_name', 'last_name', 'role', 'tenant', 'civilization', 'organization', 'position', 'is_active', 'create_time', 'avatar', 'is_eval_identity', 'extra_roles', 'mfa', 'invite_pending']
+        fields = ['id', 'username', 'email', 'first_name', 'last_name', 'role', 'tenant', 'civilization', 'organization', 'position', 'actor', 'is_active', 'create_time', 'avatar', 'is_eval_identity', 'extra_roles', 'mfa', 'invite_pending']
         read_only_fields = ['id', 'create_time', 'extra_roles', 'civilization']
+
+    # 担任神祇:审批流程的站点指名神祇,这里说这个账号是哪一位(`ApprovalNode.can_approve`)。
+    # ponytail: 一行一查,只有担任神祇的那几行才查;跨库外键不能 select_related。
+    actor = serializers.SerializerMethodField()
+
+    @extend_schema_field(UserActorRefSerializer(allow_null=True))
+    def get_actor(self, obj):
+        if obj.actor_id is None or obj.actor is None:
+            return None
+        return {"id": str(obj.actor_id), "name": obj.actor.name, "name_en": obj.actor.name_en}
 
     # 两步验证列(A12):三态 = enabled / required。`get_queryset` 把 `mfa` 行 select_related 进来,这里不另查。
     mfa = serializers.SerializerMethodField()
@@ -752,6 +771,13 @@ class UserManagementSerializer(serializers.ModelSerializer):
         return None
 
 
+def actor_in_tenant(actor, tenant_id):
+    """An account acts as a deity of its own hall only (shared by user create and update)."""
+    if tenant_id is None or actor.tenant_id != tenant_id or actor.is_deleted or not actor.is_active:
+        raise serializers.ValidationError("The deity must be a live one of the account's own hall.", code="actor_of_another_hall")
+    return actor
+
+
 def organization_in_tenant(organization, tenant_id):
     """An organization may only hang under an account of its own tenant (shared by user create and update)."""
     if organization.tenant_id != tenant_id:
@@ -785,7 +811,7 @@ class UserCreateSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ['id', 'username', 'email', 'password', 'first_name', 'last_name', 'role', 'tenant', 'civilization', 'organization', 'position', 'is_active']
+        fields = ['id', 'username', 'email', 'password', 'first_name', 'last_name', 'role', 'tenant', 'civilization', 'organization', 'position', 'actor', 'is_active']
 
     def validate_email(self, value):
         """See `validate_email_is_unclaimed` (BP-04)."""
@@ -833,6 +859,12 @@ class UserCreateSerializer(serializers.ModelSerializer):
                     {'role': 'Cannot assign a role more privileged than your own.'}
                 )
 
+        # An ADMIN with neither reaches nothing (`user_civilization_halls`). The one administrator of no hall and no
+        # civilization is SYSTEM_ADMIN, which no API creates (authentication/0030, `bootstrap_system_admin`).
+        if attrs.get('role') == 'ADMIN' and attrs.get('tenant') is None and not attrs.get('civilization'):
+            raise serializers.ValidationError(
+                {'tenant': 'An administrator needs a hall, or a civilization to administer.'})
+
         organization = attrs.get('organization')
         if organization is not None:
             tenant = attrs.get('tenant')
@@ -840,6 +872,11 @@ class UserCreateSerializer(serializers.ModelSerializer):
                 organization_in_tenant(organization, getattr(tenant, 'pk', None))
             except serializers.ValidationError as exc:
                 raise serializers.ValidationError({'organization': exc.detail}) from None
+        if attrs.get('actor') is not None:
+            try:
+                actor_in_tenant(attrs['actor'], getattr(attrs.get('tenant'), 'pk', None))
+            except serializers.ValidationError as exc:
+                raise serializers.ValidationError({'actor': exc.detail}) from None
 
         try:
             RoleMinimumLengthValidator().validate(
@@ -865,7 +902,7 @@ class UserUpdateSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ['email', 'first_name', 'last_name', 'role', 'is_active', 'organization', 'position']
+        fields = ['email', 'first_name', 'last_name', 'role', 'is_active', 'organization', 'position', 'actor']
 
     def validate_email(self, value):
         """See `validate_email_is_unclaimed` (BP-04). `self.instance` is the
@@ -901,6 +938,11 @@ class UserUpdateSerializer(serializers.ModelSerializer):
             return value
         return organization_in_tenant(value, self.instance.tenant_id)
 
+    def validate_actor(self, value):
+        if value is None or self.instance is None or value.pk == self.instance.actor_id:
+            return value
+        return actor_in_tenant(value, self.instance.tenant_id)
+
     def validate(self, attrs):
         # 清空机构或从 ADMIN 降级时,有殿的非管理员落回本殿根机构(数据范围 B1)。
         if self.instance is not None:
@@ -927,6 +969,9 @@ class UserUpdateSerializer(serializers.ModelSerializer):
             )
         if value == 'ADMIN' and self.instance is not None and self.instance.extra_roles:
             raise serializers.ValidationError('ADMIN already holds everything; remove the additional roles first.')
+        if value == 'ADMIN' and self.instance is not None and self.instance.tenant_id is None \
+                and not self.instance.civilization:
+            raise serializers.ValidationError('An administrator needs a hall, or a civilization to administer.')
         if not may_assign_role(caller, value):
             raise serializers.ValidationError(
                 'Cannot assign a role more privileged than your own.'
@@ -1213,12 +1258,15 @@ class NotificationPrefsSerializer(_StrictSerializer):
     city_god = ChannelPrefsSerializer(required=False)
 
     def validate(self, attrs):
-        from apps.notifications.categories import LOCKED
+        from apps.notifications.categories import LOCKED, MAILED
 
         errors = {
             category: {channel: ["Always on."] for channel in LOCKED.get(category, ()) if cell.get(channel) is False}
             for category, cell in attrs.items()
         }
+        for category, cell in attrs.items():
+            if category not in MAILED and cell.get("mail"):
+                errors[category]["mail"] = ["This category sends no e-mail."]
         errors = {c: e for c, e in errors.items() if e}
         if errors:
             raise serializers.ValidationError(errors)

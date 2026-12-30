@@ -25,3 +25,8 @@ def test_the_locked_cells_are_the_backend_locked_cells():
     block = re.search(r"NOTIFICATION_LOCKED[^=]*= \{(.*?)\n\};", _source(), re.S).group(1)
     found = {name: tuple(re.findall(r'"(\w+)"', cells)) for name, cells in re.findall(r"(\w+): \[(.*?)\]", block)}
     assert found == categories.LOCKED
+
+
+def test_the_mailed_categories_are_the_backend_ones():
+    block = re.search(r"NOTIFICATION_MAILED[^=]*= \[(.*?)\];", _source(), re.S).group(1)
+    assert set(re.findall(r'"(\w+)"', block)) == categories.MAILED

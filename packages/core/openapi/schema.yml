@@ -67,6 +67,10 @@ paths:
         description: A search term.
         schema:
           type: string
+      - in: query
+        name: tenant
+        schema:
+          type: integer
       tags:
       - v1
       security:
@@ -4127,9 +4131,8 @@ paths:
       description: |-
         The event names a webhook can subscribe to.
 
-        `EventType` is the enum every publisher writes `envelope.event_type`
-        from, and the handler filters on it verbatim — so this list, not a
-        hand-written one in the client, is what a checklist must offer.
+        Only what is really delivered (`WEBHOOK_EVENTS`), not all of `EventType`: most of those
+        stay on the soul's timeline. A saved subscription may still name one of the others.
       parameters:
       - in: query
         name: api_key
@@ -6871,6 +6874,27 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/RealmLocalized'
+          description: ''
+  /api/v1/dispatch/records/target-halls/:
+    get:
+      operationId: v1_dispatch_records_target_halls_list
+      description: |-
+        发起移交时能选的殿:所有在用的殿,本殿在内(页面标「来源」),关了调拨的也列(页面写明不收)。
+
+        与 `realm_options` 一样跨租户只读:只有名称、文明与收不收调拨。此前页面拿总簿概览当列表,官员在那里只看得到
+        本殿,谁也发不出调拨(走查 S3)。
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DispatchTargetHall'
           description: ''
   /api/v1/disposition/:
     get:
@@ -22768,6 +22792,23 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedHallOverviewList'
           description: ''
+  /api/v1/tenants/setup-gaps/:
+    get:
+      operationId: v1_tenants_setup_gaps_list
+      description: 启用中的殿还差什么才能办第一件案子(`apps/tenants/setup_gaps.py`):绑殿的管理员只有本殿,无殿的是够得着的各殿。
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/HallSetupGaps'
+          description: ''
   /api/v1/users/:
     get:
       operationId: v1_users_list
@@ -29383,6 +29424,28 @@ components:
         * `EXECUTED` - 已执行
         * `RETURNED` - 已回归
         * `CANCELLED` - 已取消
+    DispatchTargetHall:
+      type: object
+      description: |-
+        A row of `GET /dispatch/records/target-halls/`: a hall a dispatch may name (`dispatch_enabled` false = listed,
+        not selectable).
+      properties:
+        tenant_id:
+          type: integer
+        tenant_code:
+          type: string
+        tenant_name:
+          type: string
+        tenant_name_en:
+          type: string
+        dispatch_enabled:
+          type: boolean
+      required:
+      - dispatch_enabled
+      - tenant_code
+      - tenant_id
+      - tenant_name
+      - tenant_name_en
     Disposition:
       type: object
       description: |-
@@ -31820,6 +31883,20 @@ components:
       - open_appeals
       - rebirth_quota
       - todo
+    HallSetupGaps:
+      type: object
+      description: One row of `GET /tenants/setup-gaps/` (`apps/tenants/setup_gaps.py`);
+        a hall with nothing missing has no row.
+      properties:
+        code:
+          type: string
+        missing:
+          type: array
+          items:
+            $ref: '#/components/schemas/MissingEnum'
+      required:
+      - code
+      - missing
     HallViewStart:
       type: object
       description: '`POST /tenants/{code}/view/` 的 201:进殿查看的只读令牌(无刷新令牌)。规则见 `apps/authentication/impersonation.py`。'
@@ -37474,8 +37551,9 @@ components:
     MigrateCivilization:
       type: object
       description: |-
-        `POST /users/{id}/migrate-civilization/` (SYSTEM_ADMIN). `tenant` = hall code of the new civilization, required
-        for a hall-bound account and refused for a civilization ADMIN; `organization` defaults to that hall's root.
+        `POST /users/{id}/migrate-civilization/` (SYSTEM_ADMIN). `tenant` = code of the new hall, in another civilization
+        or another hall of the account's own; required for a hall-bound account and refused for a civilization ADMIN;
+        `organization` defaults to that hall's root.
       properties:
         mfa_method:
           $ref: '#/components/schemas/MfaSecondFactorMethodEnum'
@@ -37519,6 +37597,16 @@ components:
       - cross
       - dispatch
       - kinds
+    MissingEnum:
+      enum:
+      - city_god
+      - judge
+      - soul
+      type: string
+      description: |-
+        * `city_god` - city_god
+        * `judge` - judge
+        * `soul` - soul
     ModelEntry:
       type: object
       properties:
@@ -43127,6 +43215,11 @@ components:
           type: string
           description: 职位：如 第一殿殿主
           maxLength: 100
+        actor:
+          type: string
+          format: uuid
+          nullable: true
+          description: Linked underworld actor (e.g. Yanluo Wang as ADMIN)
     PatchedWebhookConfig:
       type: object
       description: |-
@@ -44249,6 +44342,7 @@ components:
       - origin_refused
       - original_judge
       - overwrite_disabled
+      - own_request
       - parent_not_found
       - parse_error
       - passed_has_no_destination
@@ -44782,6 +44876,7 @@ components:
         * `origin_refused` - origin_refused
         * `original_judge` - original_judge
         * `overwrite_disabled` - overwrite_disabled
+        * `own_request` - own_request
         * `parent_not_found` - parent_not_found
         * `parse_error` - parse_error
         * `passed_has_no_destination` - passed_has_no_destination
@@ -51891,6 +51986,22 @@ components:
       - role
       - tenant
       - username
+    UserActorRef:
+      type: object
+      description: 'The deity an account acts as (`User.actor`): the approval stops
+        that name it are this account''s.'
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        name_en:
+          type: string
+      required:
+      - id
+      - name
+      - name_en
     UserBatchDeactivateResult:
       type: object
       description: |-
@@ -51995,6 +52106,11 @@ components:
           type: string
           description: 职位：如 第一殿殿主
           maxLength: 100
+        actor:
+          type: string
+          format: uuid
+          nullable: true
+          description: Linked underworld actor (e.g. Yanluo Wang as ADMIN)
         is_active:
           type: boolean
           title: Active
@@ -52101,6 +52217,11 @@ components:
           type: string
           description: 职位：如 第一殿殿主
           maxLength: 100
+        actor:
+          allOf:
+          - $ref: '#/components/schemas/UserActorRef'
+          nullable: true
+          readOnly: true
         is_active:
           type: boolean
           title: Active
@@ -52127,6 +52248,7 @@ components:
           type: boolean
           readOnly: true
       required:
+      - actor
       - civilization
       - create_time
       - extra_roles
@@ -52444,6 +52566,11 @@ components:
           type: string
           description: 职位：如 第一殿殿主
           maxLength: 100
+        actor:
+          type: string
+          format: uuid
+          nullable: true
+          description: Linked underworld actor (e.g. Yanluo Wang as ADMIN)
     UserWithTenant:
       type: object
       description: User serializer with tenant info + role permissions for login response.

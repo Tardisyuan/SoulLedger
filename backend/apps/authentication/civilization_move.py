@@ -1,11 +1,12 @@
-"""Moving an account to another civilization (user decision 2026-11-16).
+"""Moving an account to another civilization (user decision 2026-11-16), or to another hall of its own (2026-12-30).
 
 No ordinary edit path changes a user's civilization: the profile, `PATCH /users/{id}/` and the Django admin all
 refuse or hide it (`UserUpdateSerializer.to_internal_value`, `UserAdmin.readonly_fields`). This is the one way,
 for SYSTEM_ADMIN only (`POST /users/{id}/migrate-civilization/`, `manage.py migrate_account_civilization`).
 
 A hall-bound account moves hall, organization and civilization in one save -- never a hall of one civilization
-with a civilization of another. A civilization ADMIN (no hall) moves its `civilization` only. Soul accounts are
+with a civilization of another. Another hall of the same civilization is the same move under the same rules: only
+`civilization` stays. A civilization ADMIN (no hall) moves its `civilization` only. Soul accounts are
 refused: a soul changes civilization only by cross-civilization dispatch. SYSTEM_ADMIN has no civilization.
 
 Refused while the account holds open work (`OPEN_WORK`, derived from every foreign key to User whose row has an
@@ -160,15 +161,15 @@ def migrate(user, *, civilization, hall=None, organization=None, reason, actor, 
     if user.role == "SYSTEM_ADMIN":
         raise MoveRefusedError("system_admin_account", "The system administrator belongs to no civilization.", status=409)
     before = civilization_of(user)
-    if before == civilization:
-        raise MoveRefusedError("same_civilization", f"The account is already of {civilization}.")
     hall_less_admin = user.role == "ADMIN" and user.tenant_id is None
+    if before == civilization and (hall_less_admin or (hall is not None and hall.pk == user.tenant_id)):
+        raise MoveRefusedError("same_civilization", f"The account is already there ({civilization}).")
     if hall_less_admin:
         if hall is not None:
             raise MoveRefusedError("hall_not_allowed", "A civilization administrator has no hall.")
     else:
         if hall is None:
-            raise MoveRefusedError("hall_required", "Give a hall of the new civilization for this account.")
+            raise MoveRefusedError("hall_required", "Give the hall this account moves to.")
         if hall.known_civilization != civilization:
             raise MoveRefusedError("hall_of_another_civilization", f"{hall.code} is not a hall of {civilization}.")
         if not hall.is_active:
@@ -192,7 +193,8 @@ def migrate(user, *, civilization, hall=None, organization=None, reason, actor, 
             user.tenant = hall
             user.organization = default_officer_organization(hall, user.role, organization)
             user.civilization = None
-            fields = ["tenant", "organization", "civilization"]
+            user.actor = None  # a deity belongs to the hall it was given in
+            fields = ["tenant", "organization", "civilization", "actor"]
         with explicit_audit_for(user):
             user.save(update_fields=fields)
         end_sessions(user)
@@ -200,9 +202,11 @@ def migrate(user, *, civilization, hall=None, organization=None, reason, actor, 
         close_user_sockets(user.pk)
         new = {"civilization": civilization, "tenant": hall.code if hall is not None else None,
                "organization": user.organization_id}
+        moved = (f"hall moved {old['tenant']} -> {new['tenant']}" if before == civilization
+                 else f"civilization moved {before} -> {civilization}")
         return write_audit_row(
             tenant=hall, user=actor, action=AuditAction.UPDATE, resource="user", resource_id=str(user.pk),
-            description=f"civilization moved {before} -> {civilization}: {reason}"[:500],
+            description=f"{moved}: {reason}"[:500],
             changes={k: [old[k], new[k]] for k in old if old[k] != new[k]} | {"reason": reason},
             ip_address=get_client_ip(request) if request is not None else None,
             user_agent=request.META.get("HTTP_USER_AGENT", "")[:500] if request is not None else "",

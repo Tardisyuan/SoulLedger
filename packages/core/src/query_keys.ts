@@ -42,6 +42,7 @@ export const tenantKeys = {
   names: ["tenants", "names"] as const,
   page: (page: number) => ["tenants", "list", page] as const,
   overview: ["tenants", "overview"] as const,
+  setupGaps: ["tenants", "setup-gaps"] as const,
   mfaRoles: (code: string) => ["tenants", code, "mfa-roles"] as const,
 };
 
@@ -82,6 +83,7 @@ export const recycleBinKeys = {
 export const dispatchKeys = {
   all: ["dispatch"] as const,
   detail: (id: string) => [...dispatchKeys.all, "detail", id] as const,
+  targetHalls: () => [...dispatchKeys.all, "target-halls"] as const,
   realmOptions: (targetTenantCode: string) => [...dispatchKeys.all, "realm-options", targetTenantCode] as const,
 };
 

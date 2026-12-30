@@ -1585,6 +1585,7 @@
         "role": "角色 {{role}} 的持有人",
         "nobody": "无人(SYSTEM)—— 只能越级推进",
         "no_accounts": "当前没有账号能审批它",
+        "stand_in": "没有官员担任，由本殿管理员代办",
         "accounts": "{{n}} 个账号:{{names}}"
       },
       "roles_title": "角色 · 由连线推导",
@@ -1650,7 +1651,9 @@
       "kind_locked": "不可改",
       "legend": {
         "unconnected_exit": "□ 端点 = 出口未连 · 从端点拖到节点即连上 · 也可在右侧下拉里选"
-      }
+      },
+      "hall_select_label": "所属殿",
+      "hall_required": "先选这个模板用在哪座殿，再保存。"
     },
     "templates": "流程模板",
     "select_template": "选择模板进行编辑",
@@ -3053,7 +3056,8 @@
         "password_help": "只有管理员收",
         "dispatch": "提出、批准、驳回、取消",
         "city_god": "收案待初审、退回补正"
-      }
+      },
+      "no_mail": "这一类不发邮件"
     },
     "email_notifications_no_address": "账号没有邮箱，开启后也不会发送。",
     "email_last_failure": "上次发送失败：{{error}}（{{at}}）",
@@ -3558,7 +3562,8 @@
     },
     "soul_on_sentence_plan_by_civ": {
       "cn": "这个灵魂的受刑计划正在进行，调拨按计划走"
-    }
+    },
+    "propose_needs_hall": "调拨由灵魂所在的殿提出。你的账号不属于任何殿，请让那座殿的官员发起。"
   },
   "crossJudgments": {
     "title": "跨域审判",
@@ -3788,17 +3793,17 @@
     },
     "row_menu": "{{name}} 的更多操作",
     "migrate_civ": {
-      "menu": "迁移文明",
-      "title": "迁移文明 · {{name}}",
+      "menu": "换殿或迁移文明",
+      "title": "换殿或迁移文明 · {{name}}",
       "from": "现在",
       "to": "迁到",
       "current": "当前",
-      "hall": "新文明里的殿",
+      "hall": "迁到哪一殿",
       "hall_wait": "先选文明",
       "reason": "原因",
       "reason_hint": "写进审计记录，之后不能改。",
       "reason_required": "请写原因。",
-      "consequence": "迁移后这个账号所有设备都会下线，重新登录后只能看到新文明的数据。",
+      "consequence": "迁移后这个账号所有设备都会下线，重新登录后只能看到新地方的数据。",
       "submit": "迁到{{civ}}",
       "blocked_title": "还有没办完的事，暂时不能迁移",
       "blocked_body": "先办完，或转给别人，再迁移。",
@@ -3810,8 +3815,14 @@
         "open": "去看 ›"
       },
       "done": "已把 {{name}} 迁到{{civ}} · {{hall}}",
-      "done_no_hall": "已把 {{name}} 迁到{{civ}}"
-    }
+      "done_no_hall": "已把 {{name}} 迁到{{civ}}",
+      "submit_hall": "换殿"
+    },
+    "admin_scope_required": "管理员要选一座殿，或选一个文明。",
+    "admin_scope_hint": "不选殿的管理员管这个文明的每一殿。",
+    "actor": "担任神祇",
+    "actor_none": "不担任",
+    "actor_hint": "审批流程的站点指名神祇，由担任这位神祇的官员审批；没人担任时由本殿管理员代办。"
   },
   "settings": {
     "title": "设置",
@@ -4248,7 +4259,9 @@
       "redeliver": "重投",
       "redelivered": "已重新排入投递",
       "redeliver_not_finished": "这条投递还在自动重试，等它放弃后再重投",
-      "redeliver_failed": "重投没能发起"
+      "redeliver_failed": "重投没能发起",
+      "dispatch_event": "调拨动态（提议、批准、驳回、执行、归还）",
+      "never_sent": "不会投递"
     },
     "error": {
       "SOUL_NOT_FOUND": "查无此魂",
@@ -7539,7 +7552,8 @@
       "request_closed": "这条请求已被处理",
       "not_home": "只有原属文明能这样做",
       "not_requester": "只有提出方能撤回",
-      "not_original_judge": "重开请求由原判官本人决定；他不在职时，由原属殿能改派案子的官员决定",
+      "not_original_judge": "这项请求由原判官本人决定；原判官不在职，或请求就是原判官提的，由原属殿能改派案子的官员决定",
+      "own_request": "这项请求是你提的，要由别的官员决定",
       "node_not_pending": "要减的站已经开始",
       "eternal_not_last": "永久刑期只能排在最后一站",
       "soul_state": "灵魂当前的状态不允许结束计划",
@@ -9355,7 +9369,7 @@
     "resend": "重发邀请",
     "error": {
       "email_invalid": "邮箱格式不对",
-      "role_invalid": "只能邀请官员角色，不能是灵魂或全局管理员",
+      "role_invalid": "只能邀请官员角色，不能是灵魂或系统管理员",
       "email_taken": "这个邮箱属于另一个账号",
       "username_taken": "这个用户名已被占用"
     }
@@ -9460,7 +9474,19 @@
       "view_start": "以管理员身份查看 {{hall}}",
       "view_end": "以管理员身份查看 {{hall}} · {{minutes}} 分钟 · 看过 {{pages}} 个页面"
     },
-    "case_prefix_shared": "另一个文明的殿已在用这个案号前缀。各文明的案号要分得开，请换一个。"
+    "case_prefix_shared": "另一个文明的殿已在用这个案号前缀。各文明的案号要分得开，请换一个。",
+    "gaps": {
+      "title": "这座殿还差",
+      "line": "还差：{{items}}",
+      "city_god": "兜底城隍",
+      "judge": "判官",
+      "soul": "灵魂",
+      "hint": {
+        "city_god": "没有兜底城隍，出身地对不上的亡者开不了案",
+        "judge": "邀请一位判官来办案",
+        "soul": "登记第一名亡者"
+      }
+    }
   },
   "earthGods": {
     "title": "土地公",

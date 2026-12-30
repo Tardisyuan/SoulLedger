@@ -216,8 +216,9 @@ class WorkflowTemplateSerializer(serializers.ModelSerializer):
             "updated_at",
             "tenant",
         ]
-        # `tenant` is set by TenantCreateMixin.perform_create from the request
-        # (a save() kwarg, so read-only here does not disturb creation). It was
+        # `tenant` is set by `WorkflowTemplateViewSet.perform_create` (a save()
+        # kwarg, so read-only here does not disturb creation): the request's
+        # hall, or for a caller bound to none the hall the body names. It was
         # writable, and a MODERATOR could PATCH a template into another tenant
         # in one request -- measured 2026-08-29.
         read_only_fields = ["id", "created_at", "updated_at", "tenant"]

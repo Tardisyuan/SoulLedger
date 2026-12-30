@@ -8,6 +8,7 @@ from django.db import models
 
 from apps.core.models import AuditUserFields
 from apps.tenants.managers import TenantManager
+from apps.workflow import stand_in
 
 
 class ApprovalWorkflowStatus(models.TextChoices):
@@ -1655,12 +1656,13 @@ class ApprovalNode(AuditUserFields, models.Model):
         rather than falling back to role or to "cannot tell, allow" — 18 of the
         100 users in the live data have ``actor=NULL``, so an
         allow-when-unknown branch would have been the common case, not the edge
-        case. ADMIN gets no bypass either: tenant-exemption
-        (``apps/core/tenant.py``) is about which rows a user may *see*, and
-        approving in another actor's name is an authorization decision, not a
-        visibility one. An admin who must move a stuck flow has
-        ``ApprovalWorkflowViewSet.escalate``, which demands a written reason and
-        writes an ``AuditLog`` — the override stays available, but visible.
+        case. ADMIN gets no bypass while somebody holds the named deity:
+        tenant-exemption (``apps/core/tenant.py``) is about which rows a user
+        may *see*, and approving in another actor's name is an authorization
+        decision, not a visibility one. ONE EXCEPTION (user 2026-12-30): a deity
+        nobody acts as is decided by an administrator who reaches the hall
+        (``stand_in.py``) — a FINAL stop can be neither advanced nor escalated,
+        so without it no original case ever finished.
 
         **A node that designates nobody answers False, and that is now a
         refusal rather than a formality.** Until
@@ -1720,10 +1722,9 @@ class ApprovalNode(AuditUserFields, models.Model):
         if self.approver_type == "ACTOR":
             if self.approver_actor_id is None:
                 return False  # designates nobody — nobody satisfies it
-            user_actor_id = getattr(user, "actor_id", None)
-            if user_actor_id is None:
-                return False  # no identity to compare
-            return user_actor_id == self.approver_actor_id
+            if getattr(user, "actor_id", None) == self.approver_actor_id:
+                return True
+            return stand_in.may_stand_in(self, self.approver_actor_id, user)
 
         if self.approver_type == "ROLE":
             if not self.approver_role:

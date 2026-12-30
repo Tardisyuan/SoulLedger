@@ -5,6 +5,7 @@ import { authApi, notificationsApi } from "@soulledger/core/api";
 import {
   NOTIFICATION_CATEGORIES,
   NOTIFICATION_LOCKED,
+  NOTIFICATION_MAILED,
   type NotificationCategory,
   type NotificationChannel,
   type UserPreferences,
@@ -13,6 +14,7 @@ import { useI18n } from "@/src/contexts/I18nContext";
 import { useTenant } from "@/src/contexts/TenantContext";
 import { showToast } from "@/src/components/ui/Toast";
 import { Skeleton } from "@/components/ui/skeleton";
+import { MissingValue } from "@/src/components/ui/DomainValue";
 import { Switch } from "@/src/components/ui/Switch";
 import { isAdminRole } from "@soulledger/core/api/perm";
 
@@ -162,6 +164,9 @@ function Cell({
         {t("profile.notifications.locked")}
       </button>
     );
+  }
+  if (channel === "mail" && !NOTIFICATION_MAILED.includes(category)) {
+    return <MissingValue kind="inapplicable" reason={t("profile.notifications.no_mail")} className="text-sm" />;
   }
   return <Switch checked={on} label={name} disabled={disabled} onChange={onToggle} />;
 }

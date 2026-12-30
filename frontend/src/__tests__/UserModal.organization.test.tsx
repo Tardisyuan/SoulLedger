@@ -9,19 +9,22 @@
  */
 import { screen, fireEvent, waitFor } from "@testing-library/react";
 import { UserModal } from "@/src/components/users/UserModal";
-import { usersApi, organizationsApi, tenantsApi, type User } from "@soulledger/core/api";
+import { actorsApi, usersApi, organizationsApi, permApi, tenantsApi, type User } from "@soulledger/core/api";
 import { renderWithProviders } from "./support/render";
 import { userRow } from "./support/mocks";
 
 jest.mock("@/src/contexts/I18nContext", () => require("./support/mocks").i18nMock({ locale: "zh-Hans", hydrated: true }));
 
 jest.mock("@soulledger/core/api", () => ({
+  actorsApi: { list: jest.fn() },
   usersApi: { update: jest.fn().mockResolvedValue({ data: {} }), create: jest.fn() },
   permApi: { roles: { list: jest.fn().mockResolvedValue({ data: [] }) } },
   organizationsApi: { all: jest.fn() },
   tenantsApi: { list: jest.fn() },
 }));
 
+const mockTenant = { user: { id: 1, role: "SYSTEM_ADMIN", tenant: null as unknown } };
+jest.mock("@/src/contexts/TenantContext", () => ({ useTenant: () => mockTenant }));
 jest.mock("@/src/components/ui/Toast", () => ({ showToast: jest.fn() }));
 
 const mockedUpdate = usersApi.update as jest.Mock;
@@ -44,7 +47,13 @@ function renderModal(u: User | null) {
   return renderWithProviders(<UserModal isOpen onClose={() => {}} user={u} />, { i18n: false });
 }
 
+const KINGS = [
+  { id: "a10", name: "转轮王", display_name: "转轮王", assessor_index: null },
+  { id: "a42", name: "判官四十二", display_name: "判官四十二", assessor_index: 42 },
+];
+
 beforeEach(() => {
+  (actorsApi.list as jest.Mock).mockResolvedValue({ data: { results: KINGS } });
   mockedCreate.mockReset();
   mockedCreate.mockResolvedValue({ data: {} });
   mockedTenants.mockResolvedValue({
@@ -146,4 +155,78 @@ it("creating: changing the tenant drops the old unit for the new hall's default,
   submit();
   await waitFor(() => expect(mockedCreate).toHaveBeenCalledTimes(1));
   expect(mockedCreate.mock.calls[0][0]).toMatchObject({ tenant: 1, organization: 11, position: "主簿" });
+});
+
+describe("新建管理员:有殿,或有文明 (2026-12-30)", () => {
+  async function fillAdmin() {
+    (permApi.roles.list as jest.Mock).mockResolvedValue({
+      data: ["ADMIN", "JUDGE", "VIEWER"].map((name) => ({ name, is_builtin: true })),
+    });
+    renderModal(null);
+    await screen.findByLabelText("users.tenant");
+    await waitFor(() => expect(screen.getByRole("option", { name: /ADMIN/ })).toBeInTheDocument());
+    for (const [label, value] of [["users.username", "yan"], ["users.email", "y@x"], ["users.password", "A-good-passphrase"]]) {
+      fireEvent.change(screen.getByLabelText(new RegExp(`^${label}`)), { target: { value } });
+    }
+    expect(screen.queryByLabelText("halls.civilization")).toBeNull(); // 查看者:没有这一格
+    fireEvent.change(screen.getByLabelText("users.role"), { target: { value: "ADMIN" } });
+  }
+  afterEach(() => {
+    mockTenant.user = { id: 1, role: "SYSTEM_ADMIN", tenant: null };
+    (permApi.roles.list as jest.Mock).mockResolvedValue({ data: [] });
+  });
+
+  it("两样都没选不发请求;选了文明才发,带上文明、不带殿", async () => {
+    await fillAdmin();
+    submit();
+    expect(await screen.findByText("users.admin_scope_required")).toBeInTheDocument();
+    expect(mockedCreate).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText("halls.civilization"), { target: { value: "GREEK" } });
+    submit();
+    await waitFor(() => expect(mockedCreate).toHaveBeenCalledTimes(1));
+    expect(mockedCreate.mock.calls[0][0]).toMatchObject({ role: "ADMIN", civilization: "GREEK" });
+    expect(mockedCreate.mock.calls[0][0].tenant).toBeUndefined();
+  });
+
+  it("选了文明又改选殿:文明那一格收起,也不再发出去", async () => {
+    await fillAdmin();
+    fireEvent.change(screen.getByLabelText("halls.civilization"), { target: { value: "GREEK" } });
+    fireEvent.change(screen.getByLabelText("users.tenant"), { target: { value: "4" } });
+    expect(screen.queryByLabelText("halls.civilization")).toBeNull();
+    submit();
+    await waitFor(() => expect(mockedCreate).toHaveBeenCalledTimes(1));
+    expect(mockedCreate.mock.calls[0][0]).toMatchObject({ role: "ADMIN", tenant: 4 });
+    expect(mockedCreate.mock.calls[0][0].civilization).toBeUndefined();
+  });
+
+  it("文明管理员任命不了文明管理员:没有文明那一格,只要求选殿", async () => {
+    mockTenant.user = { id: 1, role: "ADMIN", tenant: null };
+    await fillAdmin();
+    expect(screen.queryByLabelText("halls.civilization")).toBeNull();
+    submit();
+    expect(await screen.findByText("users.admin_scope_required")).toBeInTheDocument();
+    expect(mockedCreate).not.toHaveBeenCalled();
+  });
+});
+
+describe("担任神祇", () => {
+  it("lists the hall's own deities without the assessors, and PATCHes the chosen one", async () => {
+    renderModal(user);
+    await screen.findByRole("option", { name: "转轮王" });
+    expect(screen.queryByRole("option", { name: "判官四十二" })).not.toBeInTheDocument();
+    expect(actorsApi.list).toHaveBeenCalledWith({ tenant: "1" });
+    fireEvent.change(screen.getByLabelText("users.actor"), { target: { value: "a10" } });
+    submit();
+    await waitFor(() => expect(mockedUpdate).toHaveBeenCalledTimes(1));
+    expect(mockedUpdate.mock.calls[0][1]).toMatchObject({ actor: "a10" });
+  });
+
+  it("keeps the one an account holds when something else is saved, even if the list did not load", async () => {
+    (actorsApi.list as jest.Mock).mockRejectedValue(new Error("500"));
+    renderModal({ ...user, actor: { id: "a10", name: "转轮王", name_en: "" } });
+    expect(await screen.findByRole("option", { name: "转轮王" })).toBeInTheDocument();
+    submit();
+    await waitFor(() => expect(mockedUpdate).toHaveBeenCalledTimes(1));
+    expect(mockedUpdate.mock.calls[0][1]).toMatchObject({ actor: "a10" });
+  });
 });

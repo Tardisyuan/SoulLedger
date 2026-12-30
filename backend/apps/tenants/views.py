@@ -23,6 +23,7 @@ from apps.tenants.models import (
 )
 from apps.tenants.serializers import (
     HallOverviewSerializer,
+    HallSetupGapsSerializer,
     HallViewStartSerializer,
     TenantCreateSerializer,
     TenantMfaRoleRowSerializer,
@@ -30,6 +31,7 @@ from apps.tenants.serializers import (
     TenantSerializer,
     TenantSettingsSerializer,
 )
+from apps.tenants.setup_gaps import setup_gaps
 
 #: 管理员改殿时审计逐字段记 [旧, 新] 的模型字段;`soul_rebirth_cooldown_days` 与 `seal_glyphs` 在 `_snapshot` 里另取。
 _AUDITED_FIELDS = ("description", "dispatch_enabled", "hall_name", "hall_name_en", "hall_name_egy")
@@ -145,6 +147,13 @@ class TenantViewSet(AuditUserViewSetMixin, CodenameViewSetMixin, mixins.CreateMo
         from apps.tenants.overview import overview
 
         return Response(overview(self.get_queryset().order_by("code")))
+
+    @extend_schema(responses={200: HallSetupGapsSerializer(many=True)})
+    @action(detail=False, methods=["get"], url_path="setup-gaps", pagination_class=None, filter_backends=[],
+            permission_classes=[TenantPermission, IsAdminPermission])
+    def setup_gaps(self, request):
+        """启用中的殿还差什么才能办第一件案子(`apps/tenants/setup_gaps.py`):绑殿的管理员只有本殿,无殿的是够得着的各殿。"""
+        return Response(setup_gaps(self.get_queryset().filter(is_active=True)))
 
     @extend_schema(request=None, responses={201: HallViewStartSerializer})
     @action(detail=True, methods=["post"], permission_classes=[TenantPermission, IsHallLessAdminPermission])

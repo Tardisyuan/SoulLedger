@@ -9,6 +9,7 @@ import { usePlaque } from "@/src/components/plaque/Plaque";
 import { useHall } from "@/src/components/plaque/useHall";
 import { tenantsApi, PAGE_SIZE, type Tenant } from "@soulledger/core/api";
 import { tenantKeys } from "@soulledger/core/query_keys";
+import { useHallSetupGaps } from "@soulledger/core/hooks/useTenants";
 import { DataTable } from "@/components/ui/data-table";
 import { PageShell } from "@/src/components/ui/PageShell";
 import { Badge } from "@/src/components/ui/Badge";
@@ -47,6 +48,9 @@ function TenantsPageContent() {
     queryFn: () => tenantsApi.list({ page }).then((r) => r.data),
     enabled: !!user,
   });
+
+  const gaps = useHallSetupGaps();
+  const gapsOf = (code: string) => gaps.data?.find((row) => row.code === code)?.missing ?? [];
 
   const tenants = data?.results ?? [];
   const count = data?.count ?? 0;
@@ -96,6 +100,13 @@ function TenantsPageContent() {
             {/* 停用的殿整行灰字(K-1)。 */}
             <td className={`whitespace-nowrap px-4 py-3 font-medium ${tenant.is_active === false ? "text-[oklch(var(--color-ink-subtle))]" : "text-[oklch(var(--color-ink))]"}`}>
               {tenantLabel(t, tenant, locale)}
+              {gapsOf(tenant.code).length > 0 ? (
+                <span data-testid="hall-gaps" className="block text-xs font-normal text-[oklch(var(--color-ink-muted))]">
+                  {t("halls.gaps.line", {
+                    items: gapsOf(tenant.code).map((gap) => t(`halls.gaps.${gap}`)).join(locale === "zh-Hans" ? "、" : ", "),
+                  })}
+                </span>
+              ) : null}
             </td>
             <td className="px-4 py-3 font-mono text-xs text-[oklch(var(--color-ink-muted))]">{tenant.code}</td>
             <td className="px-4 py-3">
@@ -151,8 +162,8 @@ function TenantsPageContent() {
         <TenantSettingsDialog key={editingSettings.code} tenant={editingSettings} onClose={() => setEditingSettings(null)} />
       ) : null}
       {creating ? <CreateHallDialog onClose={() => setCreating(false)} onCreated={(hall) => setInvitingTo(hall.code)} /> : null}
-      {/* 新殿的界域、神祇、条文建殿时已备好,只差官员:接着打开邀请,殿已选好;取消就是以后再说。 */}
-      {invitingTo ? <OfficerInviteDialog isOpen hall={invitingTo} onClose={() => setInvitingTo(null)} /> : null}
+      {/* 新殿的界域、神祇、条文建殿时已备好,只差官员:接着打开邀请,殿已选好,先请的是殿管理员;取消就是以后再说。 */}
+      {invitingTo ? <OfficerInviteDialog isOpen hall={invitingTo} initialRole="ADMIN" onClose={() => setInvitingTo(null)} /> : null}
       {deactivating ? (
         <DeactivateHallDialog key={deactivating.code} tenant={deactivating} onClose={() => setDeactivating(null)} />
       ) : null}

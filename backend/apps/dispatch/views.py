@@ -52,6 +52,7 @@ from apps.dispatch.serializers import (
     DispatchRejectSerializer,
     DispatchReturnSerializer,
     DispatchSubmitSerializer,
+    DispatchTargetHallSerializer,
     SeatableActorSerializer,
 )
 from apps.dispatch.services import (
@@ -163,6 +164,7 @@ class DispatchRecordViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUs
         # 目标殿撤回自己的批准(F-DISP-01):与驳回同一权限。
         'withdraw_approval': ['dispatch.reject'],
         'realm_options': ['dispatch.manage'],
+        'target_halls': ['dispatch.manage'],
         'create': ['dispatch.manage'],
         'update': ['dispatch.manage'],
         'partial_update': ['dispatch.manage'],
@@ -435,6 +437,17 @@ class DispatchRecordViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUs
         finally:
             clear_current_user()
         return Response(DispatchRecordSerializer(record, context=self.get_serializer_context()).data)
+
+    @extend_schema(responses=DispatchTargetHallSerializer(many=True))
+    @action(detail=False, methods=["get"], url_path="target-halls", pagination_class=None, filter_backends=[])
+    def target_halls(self, request):
+        """发起移交时能选的殿:所有在用的殿,本殿在内(页面标「来源」),关了调拨的也列(页面写明不收)。
+
+        与 `realm_options` 一样跨租户只读:只有名称、文明与收不收调拨。此前页面拿总簿概览当列表,官员在那里只看得到
+        本殿,谁也发不出调拨(走查 S3)。
+        """
+        halls = Tenant.objects.filter(is_active=True).order_by("pk")
+        return Response(DispatchTargetHallSerializer(halls, many=True).data)
 
     @extend_schema(
         parameters=[

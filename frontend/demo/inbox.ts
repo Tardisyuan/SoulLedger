@@ -26,7 +26,7 @@ const THREADS = [
     replied: { zh: "饮过孟婆汤便不记得了。", en: "Not after the soup." },
   },
 ];
-const HALLS: Record<string, Record<string, string>> = {
+export const HALLS: Record<string, Record<string, string>> = {
   zh: { CN_DIYU: "中国地府", EU_HEAVEN_HELL: "欧洲天堂与地狱", EG_DUAT: "埃及冥界", GR_HADES: "希腊冥界" },
   en: { CN_DIYU: "Diyu", EU_HEAVEN_HELL: "Heaven and Hell", EG_DUAT: "The Duat", GR_HADES: "Hades" },
 };

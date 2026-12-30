@@ -12,13 +12,14 @@
  */
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import WelcomePage from "@/app/welcome/page";
-import { auditApi, authApi, ledgerApi, permApi } from "@soulledger/core/api";
+import { auditApi, authApi, ledgerApi, permApi, tenantsApi } from "@soulledger/core/api";
 import type { SidebarMenu } from "@/src/hooks/useSidebarMenus";
 import { tZh, zh } from "./support/zhBundle";
 import { renderWithProviders } from "./support/render";
 
 jest.mock("@soulledger/core/api", () => ({
   ledgerApi: { statsOverview: jest.fn() },
+  tenantsApi: { setupGaps: jest.fn() },
   auditApi: { list: jest.fn() },
   // RoleName reads the role table for a custom role's display_name.
   permApi: { roles: { list: jest.fn() } },
@@ -61,6 +62,7 @@ jest.mock("@/src/contexts/I18nContext", () => ({
 }));
 
 const mockedStats = ledgerApi.statsOverview as jest.Mock;
+const mockedGaps = tenantsApi.setupGaps as jest.Mock;
 const mockedAudit = auditApi.list as jest.Mock;
 const mockedRoles = permApi.roles.list as jest.Mock;
 const mockedPrefs = authApi.preferences as jest.Mock;
@@ -96,6 +98,7 @@ beforeEach(() => {
   mockTranslate = keyEcho;
   mockedStats.mockResolvedValue({ data: stats });
   mockedAudit.mockResolvedValue({ data: { results: [], count: 0 } });
+  mockedGaps.mockResolvedValue({ data: [] });
   mockedRoles.mockResolvedValue({ data: [] });
   mockedPrefs.mockResolvedValue({ data: { default_view: null, onboarded: false } });
   mockedSavePrefs.mockImplementation(async (body: Record<string, unknown>) => ({
@@ -674,5 +677,38 @@ describe("first-time setup: its own screen until `onboarded`", () => {
       await waitFor(() => expect(screen.getByTestId("welcome-view-admin")).toBeChecked());
       expect(screen.getByTestId("welcome-view-operator")).not.toBeChecked();
     });
+  });
+});
+
+describe("这座殿还差 (2026-12-30)", () => {
+  const title = "halls.gaps.title";
+
+  it("a hall's administrator sees what is missing, each linked to where it is done — and only that", async () => {
+    signedInJudge({ role: "ADMIN" });
+    mockedGaps.mockResolvedValue({ data: [{ code: "CN_DIYU", missing: ["city_god", "soul"] }] });
+    renderPage();
+    await screen.findByText(title);
+    const links = within(panel("welcome-gaps-title")).getAllByRole("link");
+    expect(links.map((a) => a.getAttribute("href"))).toEqual(["/city-gods", "/souls"]);
+  });
+
+  it("nothing missing: no panel", async () => {
+    signedInJudge({ role: "ADMIN" });
+    renderPage();
+    await waitFor(() => expect(mockedGaps).toHaveBeenCalled());
+    await settled();
+    expect(screen.queryByText(title)).toBeNull();
+  });
+
+  it("a judge, and an administrator of no hall, are not asked about it", async () => {
+    signedInJudge();
+    const { unmount } = renderPage();
+    await settled();
+    unmount();
+    signedInJudge({ role: "SYSTEM_ADMIN", tenant: null });
+    renderPage();
+    await settled();
+    expect(mockedGaps).not.toHaveBeenCalled();
+    expect(screen.queryByText(title)).toBeNull();
   });
 });

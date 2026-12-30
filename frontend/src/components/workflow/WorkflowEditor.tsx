@@ -101,6 +101,9 @@ import {
   ExitConditionsSection,
   VersionHistorySection,
 } from "@/src/components/workflow/WorkflowInspectorExtras";
+import { useTenant } from "@/src/contexts/TenantContext";
+import { tenantLabel } from "@/src/lib/domainNames";
+import { useTenantNames } from "@soulledger/core/hooks/useTenants";
 import { useWideViewport } from "@/src/hooks/useWideViewport";
 import {
   ISSUE_FIELD,
@@ -313,6 +316,8 @@ export interface WorkflowTemplateInput {
   description: string;
   civilization: CivilizationOption;
   case_type: string;
+  /** The hall a new template is for: only an administrator bound to none names it (backend `hall_required`). */
+  tenant?: number;
   /**
    * 本模板默认的急缓：0=普通, 1=紧急, 2=特急。对应后端
    * `WorkflowTemplate.priority`，是 `ApprovalWorkflow.priority` 的默认值——
@@ -389,6 +394,15 @@ export default function WorkflowEditor({
   // relabels somebody else's flow, and saving would file Aeacus, Rhadamanthus
   // and Plato's Minos under the Chinese ten courts.
   const [templateCiv, setTemplateCiv] = useState<CivilizationOption>("CHINESE");
+  // 新模板归哪座殿:有殿的人归自己的殿;没有殿的管理员在本文明有几座殿时要选(只有一座时后端自己定)。
+  const [templateHall, setTemplateHall] = useState<number | undefined>(undefined);
+  const { user } = useTenant();
+  const choosesHall = !templateId && !!user && !user.tenant;
+  const hallsQuery = useTenantNames({ enabled: choosesHall });
+  const hallChoices = choosesHall
+    ? (hallsQuery.data ?? []).filter((h) => h.civilization === templateCiv && h.is_active)
+    : [];
+  const hallMissing = hallChoices.length > 1 && !hallChoices.some((h) => h.id === templateHall);
   const caseTypes = CASE_TYPES_BY_CIVILIZATION[templateCiv];
   const [templateCaseType, setTemplateCaseType] = useState("ROUTINE");
   // 0=普通 by default, the same floor the model column has.
@@ -1457,16 +1471,19 @@ export default function WorkflowEditor({
       civilization: templateCiv,
       case_type: templateCaseType,
       priority: templatePriority,
+      ...(templateHall == null ? {} : { tenant: templateHall }),
       nodes: getTemplateNodes(),
     }),
-    [templateName, templateNameEn, templateDescription, templateDescriptionEn, templateCiv, templateCaseType, templatePriority, getTemplateNodes]
+    [templateName, templateNameEn, templateDescription, templateDescriptionEn, templateCiv, templateCaseType, templatePriority, templateHall, getTemplateNodes]
   );
   const handleSave = useCallback(() => {
-    saveMutation.mutate(templatePayload());
-  }, [templatePayload, saveMutation]);
+    if (hallMissing) showToast(t("workflow.editor.hall_required"), "error");
+    else saveMutation.mutate(templatePayload());
+  }, [hallMissing, showToast, t, templatePayload, saveMutation]);
   const handlePublish = useCallback(() => {
-    publishMutation.mutate(templatePayload());
-  }, [templatePayload, publishMutation]);
+    if (hallMissing) showToast(t("workflow.editor.hall_required"), "error");
+    else publishMutation.mutate(templatePayload());
+  }, [hallMissing, showToast, t, templatePayload, publishMutation]);
 
   // 三档急缓的文案复用 `workflow.detail.*`——`app/workflow/[id]/page.tsx` 用同一
   // 组键把 `ApprovalWorkflow.priority` 的 0/1/2 显示成普通/紧急/特急，三份 bundle
@@ -1795,6 +1812,7 @@ export default function WorkflowEditor({
             onChange={(e) => {
               const civ = e.target.value as typeof templateCiv;
               setTemplateCiv(civ);
+              setTemplateHall(undefined); // a hall belongs to one civilization
               // A case type the new civilization does not have falls back to ROUTINE, which every one has.
               if (!CASE_TYPES_BY_CIVILIZATION[civ].includes(templateCaseType)) setTemplateCaseType("ROUTINE");
             }}
@@ -1812,6 +1830,24 @@ export default function WorkflowEditor({
             ))}
           </select>
         </label>
+        {hallChoices.length > 1 && (
+          <label className={`${TOOL_SELECT} w-[150px]`}>
+            <select
+              value={templateHall ?? ""}
+              onChange={(e) => setTemplateHall(e.target.value ? Number(e.target.value) : undefined)}
+              aria-label={t("workflow.editor.hall_select_label")}
+              title={t("workflow.editor.hall_select_label")}
+              className="h-full min-w-0 flex-1 bg-transparent text-sm text-[oklch(var(--color-ink))] outline-none"
+            >
+              <option value="">{t("workflow.editor.hall_select_label")}</option>
+              {hallChoices.map((h) => (
+                <option key={h.id} value={h.id}>
+                  {tenantLabel(t, h, locale)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         {/* 120 wide holds the value only; the prefix is the select's accessible name and its title. */}
         <label className={`${TOOL_SELECT} w-[120px]`}>
           <select

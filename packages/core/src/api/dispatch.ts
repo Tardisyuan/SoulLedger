@@ -166,6 +166,9 @@ export interface DispatchDraftInput {
 /** A row of `realm-options/`: a live realm of the target civilization's tenant. */
 export type DispatchRealmOption = components["schemas"]["RealmLocalized"];
 
+/** A row of `target-halls/`: every active hall, the caller's own and those that take no dispatch included. */
+export type DispatchTargetHall = components["schemas"]["DispatchTargetHall"];
+
 export const dispatchApi = {
   list: (params?: Record<string, string>) => api.get<PaginatedResponse<DispatchRecord>>("/dispatch/records/", { params }),
   /** CSV of the list ; same scope and filters (`settled` picks one of the page's two tables), `dispatch.read`. */
@@ -197,6 +200,8 @@ export const dispatchApi = {
     api.post<DispatchRecord>(`/dispatch/records/${id}/submit/`, data),
   /** Discard a draft: it moves to the recycle bin, where an ADMIN can restore it. */
   discardDraft: (id: string) => api.delete(`/dispatch/records/${id}/`),
+  /** The halls a dispatch may name (`dispatch_enabled` false: listed, not selectable). */
+  targetHalls: () => api.get<DispatchTargetHall[]>("/dispatch/records/target-halls/"),
   /** Realms of the target civilization a dispatch may name as its destination. */
   realmOptions: (targetTenantCode: string) =>
     api.get<DispatchRealmOption[]>("/dispatch/records/realm-options/", {

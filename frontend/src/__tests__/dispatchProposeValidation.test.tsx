@@ -17,7 +17,7 @@
 import { screen, fireEvent, waitFor } from "@testing-library/react";
 
 import ProposeDispatchPage from "@/app/dispatch/propose/page";
-import { dispatchApi, soulsApi, ledgerApi } from "@soulledger/core/api";
+import { dispatchApi, soulsApi } from "@soulledger/core/api";
 import { mockShowToast } from "./support/mocks";
 import { renderWithProviders, createTestQueryClient } from "./support/render";
 
@@ -36,9 +36,9 @@ jest.mock("@soulledger/core/api", () => {
     submitDraft: jest.fn(),
     discardDraft: jest.fn(),
     realmOptions: jest.fn(),
+    targetHalls: jest.fn(),
   },
   soulsApi: { list: jest.fn(), get: jest.fn() },
-  ledgerApi: { statsOverview: jest.fn() },
   };
 });
 
@@ -51,9 +51,8 @@ jest.mock("next/navigation", () => ({
   useSearchParams: () => mockSearch,
 }));
 
-jest.mock("@/src/contexts/TenantContext", () => ({
-  useTenant: () => ({ user: { id: 1, tenant: { code: "CN_DIYU" } } }),
-}));
+let mockUser: { id: number; tenant: { code: string } | null } = { id: 1, tenant: { code: "CN_DIYU" } };
+jest.mock("@/src/contexts/TenantContext", () => ({ useTenant: () => ({ user: mockUser }) }));
 
 jest.mock("@/src/contexts/I18nContext", () => ({
   useI18n: () => ({
@@ -86,14 +85,12 @@ function renderPage(extraTenants: object[] = []) {
   (soulsApi.list as jest.Mock).mockResolvedValue({
     data: { results: [{ id: "s1", name: "孟婆", current_state: "ALIVE" }], count: 1 },
   });
-  (ledgerApi.statsOverview as jest.Mock).mockResolvedValue({
-    data: {
-      tenants: [
-        { tenant_id: 1, tenant_code: "CN_DIYU", tenant_name: "地府" },
-        { tenant_id: 2, tenant_code: "GR_HADES", tenant_name: "冥界" },
-        ...extraTenants,
-      ],
-    },
+  (dispatchApi.targetHalls as jest.Mock).mockResolvedValue({
+    data: [
+      { tenant_id: 1, tenant_code: "CN_DIYU", tenant_name: "地府" },
+      { tenant_id: 2, tenant_code: "GR_HADES", tenant_name: "冥界" },
+      ...extraTenants,
+    ],
   });
   const client = createTestQueryClient();
   return renderWithProviders(<ProposeDispatchPage />, { client, i18n: false });
@@ -240,7 +237,7 @@ describe("proposing a dispatch", () => {
   describe("喂数据的查询失败 ≠ 没有可选项", () => {
     it("灵魂检索失败时,字段自己报错,而不是说「没有匹配」", async () => {
       (soulsApi.list as jest.Mock).mockRejectedValue(new Error("500"));
-      (ledgerApi.statsOverview as jest.Mock).mockResolvedValue({ data: { tenants: [] } });
+      (dispatchApi.targetHalls as jest.Mock).mockResolvedValue({ data: [] });
       const client = createTestQueryClient();
       renderWithProviders(<ProposeDispatchPage />, { client, i18n: false });
 
@@ -255,7 +252,7 @@ describe("proposing a dispatch", () => {
 
     it("租户列表失败时,下拉里不再只剩一个占位项", async () => {
       (soulsApi.list as jest.Mock).mockResolvedValue({ data: { results: [], count: 0 } });
-      (ledgerApi.statsOverview as jest.Mock).mockRejectedValue(new Error("500"));
+      (dispatchApi.targetHalls as jest.Mock).mockRejectedValue(new Error("500"));
       const client = createTestQueryClient();
       renderWithProviders(<ProposeDispatchPage />, { client, i18n: false });
 
@@ -490,4 +487,16 @@ describe("dispatch drafts and the target realm", () => {
     expect(await screen.findByText("Realm X is not a realm of GR_HADES")).toBeInTheDocument();
     expect(screen.getByLabelText(/dispatch\.target_realm/)).toHaveAttribute("aria-invalid", "true");
   });
+});
+
+it("an account bound to no hall is told a proposal leaves from one, and can neither submit nor save", async () => {
+  mockUser = { id: 1, tenant: null };
+  try {
+    renderPage();
+    expect(await screen.findByText("dispatch.propose_needs_hall")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "dispatch.submit_proposal" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "dispatch.save_draft" })).toBeDisabled();
+  } finally {
+    mockUser = { id: 1, tenant: { code: "CN_DIYU" } };
+  }
 });
