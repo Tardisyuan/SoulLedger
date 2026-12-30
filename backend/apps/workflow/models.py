@@ -920,6 +920,26 @@ class ApprovalWorkflow(AuditUserFields, models.Model):
             rounds.update(e["round"] for e in history or [] if isinstance(e, dict) and "round" in e)
         return len(rounds)
 
+    def refusal_outcome(self) -> dict | None:
+        """What refusing the current node would do, for the page to say before the button is pressed: RETURN to a
+        node, JUMP to one (`on_fail`), or END the flow. None when the flow stands on no node. Same order and same
+        helpers as the FAIL branch of `complete_node`."""
+        node = self.current_node
+        if node is None or self.status in TERMINAL_WORKFLOW_STATUSES:
+            return None
+        spent = self._returns_spent(node)
+        back = self._return_target(node.reject_to, node) if node.reject_to_id else None
+        if back is not None:
+            kind, target = ("RETURN", back) if spent < MAX_REJECT_RETURNS else ("END", None)
+        else:
+            target = self._fail_target(node)
+            kind = "JUMP" if target is not None else "END"
+        return {"kind": kind, "node_name": target.node_name if target else None,
+                "node_name_en": target.node_name_en if target else None,
+                "returns_used": spent, "returns_max": MAX_REJECT_RETURNS,
+                # A refused original judgment is withdrawn and heard again (`_finish`).
+                "reopens_case": kind == "END" and self.decides_judgment and self.case_type != CaseType.APPEAL}
+
     def _return_to(self, target: "ApprovalNode", failed: "ApprovalNode", now) -> bool:
         """驳回到: re-open `target`..`failed` and make `target` current.
 
@@ -944,6 +964,11 @@ class ApprovalWorkflow(AuditUserFields, models.Model):
             return True
 
         self.return_count += 1
+        # The refusal on the soul's timeline, while `failed` still carries it: below, every node of the range goes back
+        # to PENDING, so `WorkflowService.record_events` (which reads the node's status afterwards) finds nothing to log.
+        from apps.events.services import EventService  # registry: this module defines models
+
+        EventService.log_workflow_rejected(self, node=failed)
         # `of=("self",)`: `approver` is a nullable join, and PostgreSQL refuses
         # FOR UPDATE on the nullable side of an outer join
         # (apps/core/lock_join_guard.py raises on it in tests).
@@ -990,6 +1015,11 @@ class ApprovalWorkflow(AuditUserFields, models.Model):
         target.refresh_from_db()
         self._enter(target, now)
         return True
+
+    def sealed_by(self, user) -> bool:
+        """Whether `user` sealed the verdict this flow examines: nobody pushes their own case past its approvers
+        (`advance` / `escalate`), an administrator included."""
+        return bool(self.judgment_id and user.pk and self.judgment.concluded_by_id == user.pk)
 
     def _lock_and_reload(self):
         """Take this workflow's row lock and re-read it. Call inside atomic()."""

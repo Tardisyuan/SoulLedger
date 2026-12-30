@@ -190,6 +190,36 @@ def test_the_approver_of_the_next_node_is_notified(judge_client, soul, cn_tenant
 
 
 @pytest.mark.django_db
+def test_everyone_a_role_station_designates_is_notified_once(
+    judge_client, soul, cn_tenant, django_capture_on_commit_callbacks
+):
+    """按角色指定的节点:本殿持该角色的在职账号各收一条;停用的、别的角色的、别殿的不收。"""
+    from apps.authentication.models import User
+    from apps.notifications.models import UserNotification
+    from apps.tenants.models import Tenant
+
+    other = Tenant.objects.get_or_create(code="EU_HEAVEN", defaults={"display_name": "天堂"})[0]
+
+    def account(name, role="GUARDIAN", tenant=cn_tenant, **extra):
+        return User.objects.create_user(username=name, password="x", role=role, tenant=tenant, **extra)
+
+    told = {account("role_a").pk, account("role_b").pk}
+    account("role_off", is_active=False)
+    account("role_else", role="RECORDER")
+    account("role_abroad", tenant=other)
+
+    workflow, nodes = make_flow(soul, cn_tenant, first_actor=judge_client.first_node_actor)
+    ApprovalNode.objects.filter(pk=nodes[1].pk).update(approver_type="ROLE", approver_role="GUARDIAN")
+    with django_capture_on_commit_callbacks(execute=True):
+        response = judge_client.post(
+            f"/api/v1/workflows/{workflow.id}/approve_node/", {"verdict": "PASSED"}, format="json")
+    assert response.status_code == 200, response.data
+
+    rows = list(UserNotification.objects.filter(notification_type="WORKFLOW_ASSIGNED").values_list("user_id", flat=True))
+    assert sorted(rows) == sorted(told)
+
+
+@pytest.mark.django_db
 def test_nobody_is_notified_when_the_flow_ends(judge_client, soul, cn_tenant):
     """反对照:终止之后 `current_node` 是 None,那正是该通知谁都不通知的时候。"""
     from apps.notifications.models import UserNotification

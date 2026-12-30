@@ -51,6 +51,7 @@ from apps.workflow.serializers import (
     refuse_started,
 )
 from apps.workflow.services import WorkflowInProgressError, WorkflowService, decide
+from apps.workflow.templates import SUSPENDED_CASE_TYPES
 
 
 def _written_reason(request, detail):
@@ -252,6 +253,20 @@ def _hook_refused(exc):
     return problem(status.HTTP_409_CONFLICT, exc.code, str(exc), **getattr(exc, "extra", {}))
 
 
+def _own_sealed_case():
+    """推进 / 越级 on a case whose verdict the requester sealed: skipping its approvers is not theirs to do."""
+    return problem(status.HTTP_403_FORBIDDEN, "own_sealed_case",
+                   "You sealed this verdict, so someone else has to move its approval flow forward.")
+
+
+def _case_type_suspended(case_type):
+    """The refusal for a case type that is off the shelf (`SUSPENDED_CASE_TYPES`), else None."""
+    if case_type not in SUSPENDED_CASE_TYPES:
+        return None
+    return problem(status.HTTP_400_BAD_REQUEST, "case_type_suspended",
+                   f"Case type {case_type} is not offered at present")
+
+
 class ApprovalWorkflowViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, TenantQuerySetMixin, TenantCreateMixin, AuditUserViewSetMixin, viewsets.ModelViewSet):
     """
     ApprovalWorkflow CRUD + node actions.
@@ -338,7 +353,8 @@ class ApprovalWorkflowViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, Tenan
     )
     @action(detail=False, methods=["get"], url_path="case-types", pagination_class=None)
     def case_types(self, request):
-        """The case types `start` accepts for a civilization (`VALID_CASE_TYPES_BY_CIVILIZATION`), in
+        """The case types `start` accepts for a civilization (`VALID_CASE_TYPES_BY_CIVILIZATION`, less
+        `SUSPENDED_CASE_TYPES`), in
         `CaseType` declaration order. Labels are the client's (`workflow.case_types.*` in the language packs)."""
         import uuid
 
@@ -368,7 +384,7 @@ class ApprovalWorkflowViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, Tenan
         rows = [
             {"value": c.value, "builtin": bool((formal_template(civilization, c) or {}).get("nodes"))}
             for c in CaseType
-            if c in valid
+            if c in valid and c not in SUSPENDED_CASE_TYPES
         ]
         return Response(WorkflowCaseTypeSerializer(rows, many=True).data)
 
@@ -444,6 +460,8 @@ class ApprovalWorkflowViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, Tenan
             if invalid:
                 return problem(status.HTTP_400_BAD_REQUEST, "invalid_case_type", invalid)
             template, _priority = WorkflowService._resolve_template(soul.civilization, case_type, tenant)
+        if soul_id and (suspended := _case_type_suspended(case_type)):
+            return suspended
         body = segments.flow_preview(soul, case_type, tenant, template, judgment)
         return Response(FlowPreviewSerializer(body).data)
 
@@ -509,6 +527,8 @@ class ApprovalWorkflowViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, Tenan
             template = WorkflowService.stored_template(db_template)
             case_type = db_template.case_type
 
+        if suspended := _case_type_suspended(case_type):
+            return suspended
         reason = data["reason"]
         try:
             with transaction.atomic():
@@ -581,6 +601,8 @@ class ApprovalWorkflowViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, Tenan
         moved the flow past which stop and why (2026-10-29).
         """
         workflow = self.get_object()
+        if workflow.sealed_by(request.user):
+            return _own_sealed_case()
         reason = _written_reason(request, "推进必须说明理由")
         node = workflow.current_node  # None on a hand-built flow with no pointer: advance only sets it
         try:
@@ -633,6 +655,8 @@ class ApprovalWorkflowViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, Tenan
         it is visible.
         """
         workflow = self.get_object()
+        if workflow.sealed_by(request.user):
+            return _own_sealed_case()
 
         reason = _written_reason(request, "越级推进必须说明理由")
 
@@ -835,6 +859,8 @@ class ApprovalWorkflowViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, Tenan
             # go up their flow from the soul's side (`apps/judgment/appeals.py::file(escalate=True)`).
             return problem(status.HTTP_400_BAD_REQUEST, "appeal_not_from_judgment",
                            "An appeal flow is opened by the soul's appeal, not from a judgment")
+        if suspended := _case_type_suspended(case_type):
+            return suspended
         # Absent arrives as None ("not specified", the serializer's default) and falls through to the template; a
         # sent `"priority": 0` arrives as 0 and wins. A default of 0 would turn every omitted field into an explicit
         # "normal" that `WorkflowService._resolve_priority` cannot tell from a chosen one, and leave

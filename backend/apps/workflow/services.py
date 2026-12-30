@@ -891,6 +891,8 @@ class WorkflowService:
         CALL INSIDE THE TRANSACTION of the change it records. The event row is part of the business record: if it
         cannot be written, `AuditHandler` raises (`propagate_errors`) and the approval / rejection / creation
         rolls back with it. The notification half is `announce`, which runs after commit.
+        A refusal that returned the flow (驳回到) is logged by `ApprovalWorkflow._return_to` instead: by now its node
+        is PENDING again.
         """
         from apps.events.services import EventService
 
@@ -940,33 +942,20 @@ class WorkflowService:
         # Whoever the now-current node names. `None` after a terminal decision,
         # which is the correct time to tell nobody.
         current = workflow.current_node
-        from apps.workflow.models import NodeKind
-
         if node is not None and current is not None and node.pk == current.pk:
             # A 会签 signature that did not settle the node: the flow has not
             # moved, and the remaining signers were told when it arrived.
             return
-        if current is not None:
-            # 官员端 App 的「有 N 件待你处理」。节点指定的人(角色或个人,含转生申请)都算;
-            # 没有设备的人在 `send_to_user` 里被跳过。
-            from apps.officer_app.push import notify_users
-
-            notify_users(WorkflowService.designated_users(current, workflow.tenant_id),
-                         target=WorkflowService.push_target(workflow))
-        if current is not None and current.kind == NodeKind.COUNTERSIGN:
-            # Every signer still owed a signature, actor-designated or not:
-            # a 会签 is addressed to named people by construction.
-            for assignee in WorkflowService.designated_users(current, workflow.tenant_id):
-                EventService.notify_workflow_assigned(assignee, workflow)
+        if current is None:
             return
-        if current is None or current.approver_actor_id is None:
-            return
-        from apps.authentication.models import User
+        # Everyone the node designates (its actor's accounts, its role's holders, the signers still owed), once each:
+        # an account can answer to more than one of them.
+        assignees = list({u.pk: u for u in WorkflowService.designated_users(current, workflow.tenant_id)}.values())
+        # 官员端 App 的「有 N 件待你处理」。没有设备的人在 `send_to_user` 里被跳过。
+        from apps.officer_app.push import notify_users
 
-        assignee = User.objects.filter(
-            actor_id=current.approver_actor_id, is_active=True
-        ).first()
-        if assignee is not None:
+        notify_users(assignees, target=WorkflowService.push_target(workflow))
+        for assignee in assignees:
             EventService.notify_workflow_assigned(assignee, workflow)
 
     @staticmethod
