@@ -30,10 +30,11 @@ import { civKey } from "@soulledger/core/domain/sentenceNodeStates";
  */
 
 const RECORD_TYPES = ["MERIT", "DEMERIT"] as const;
-const CATEGORIES = [
-  "CHARITY", "COMPASSION", "HONESTY", "COURAGE", "WISDOM", "PIETY", "DEDICATION",
-  "CRUELTY", "DECEPTION", "COWARDICE", "GREED", "BLASPHEMY", "MURDER", "OTHER",
-] as const;
+/** 类目随「功 / 过」分组(与后端 `record_models.MERIT_CATEGORIES / DEMERIT_CATEGORIES` 同一张表)。 */
+const CATEGORIES: Record<string, readonly string[]> = {
+  MERIT: ["CHARITY", "COMPASSION", "HONESTY", "COURAGE", "WISDOM", "PIETY", "DEDICATION", "OTHER"],
+  DEMERIT: ["CRUELTY", "DECEPTION", "COWARDICE", "GREED", "BLASPHEMY", "MURDER", "OTHER"],
+};
 const LIFE_STAGES = ["CHILDHOOD", "YOUTH", "ADULTHOOD", "OLD_AGE"] as const;
 const EVIDENCE_SOURCES = ["REGISTRY", "WITNESS", "SELF_ACCOUNT", "OTHER"] as const;
 /** 超度回向只登给这两种状态的灵魂(`SoulRecordSerializer._check_dedication`)。 */
@@ -51,6 +52,7 @@ type Errors = Partial<Record<FieldKey, string>> & { general?: string };
 /** 后端稳定的错误码 → 文案键。码在校验问题每条 `errors` 的 `code`;不认识的码退回后端原文。 */
 function messageKeyOf(field: string, code: string | undefined): string | null {
   if (code === "statute_other_civilization") return "ledger.book.form.err.statute_civ";
+  if (code === "category_side") return "ledger.book.form.err.category_side";
   if (code === "clause_count_pair") return "ledger.book.form.err.pair";
   if (field === "occurrence_count" && code === "min_value") return "ledger.book.form.err.count_min";
   if (field === "weight" && (code === "min_value" || code === "max_value")) return "ledger.book.form.weight_range";
@@ -133,6 +135,10 @@ function SoulRecordForm({ isOpen, onClose, soulId, civilization, record, soulSta
   const dedication = category === "DEDICATION";
   // 欧洲的过分大罪 / 小罪(2026-10-28,docs/03 §二):结案时与裁决核对。别的文明、功、回向都不画、不发。
   const hasGravity = civilization === "EUROPEAN" && recordType === "DEMERIT" && !dedication;
+  // 旧记录里功过与类目不符的那一对照样显示:不动它就能保存(后端只拒新写入)。
+  const categories = CATEGORIES[recordType] ?? [];
+  const shownCategories =
+    record && record.type === recordType && !categories.includes(record.category) ? [record.category, ...categories] : categories;
   const dedicationAllowed = !soulState || DEDICATION_STATES.includes(soulState);
 
   const own = (statutes.data ?? []).filter((s) => s.civilization === civilization);
@@ -265,7 +271,11 @@ function SoulRecordForm({ isOpen, onClose, soulId, civilization, record, soulSta
           <SelectField
             label={t("ledger.book.form.type")}
             value={dedication ? "MERIT" : recordType}
-            onChange={(e) => setRecordType(e.target.value)}
+            onChange={(e) => {
+              setRecordType(e.target.value);
+              if (!CATEGORIES[e.target.value].includes(category)) setCategory("OTHER");
+              clear("category");
+            }}
             disabled={pending || dedication}
             options={RECORD_TYPES.map((v) => ({
               value: v,
@@ -277,6 +287,7 @@ function SoulRecordForm({ isOpen, onClose, soulId, civilization, record, soulSta
             value={category}
             onChange={(e) => {
               setCategory(e.target.value);
+              clear("category");
               if (e.target.value === "DEDICATION") setRecordType("MERIT");
             }}
             disabled={pending}
@@ -286,7 +297,7 @@ function SoulRecordForm({ isOpen, onClose, soulId, civilization, record, soulSta
                 ? undefined
                 : t(civKey(t, "souls.dedication.not_eligible", civilization), { name: soulName ?? "", state: t(`souls.states.${soulState}`) })
             }
-            options={CATEGORIES.map((v) => ({
+            options={shownCategories.map((v) => ({
               value: v,
               label: t(`souls.categories.${v}`),
               disabled: v === "DEDICATION" && !dedicationAllowed && record?.category !== "DEDICATION",

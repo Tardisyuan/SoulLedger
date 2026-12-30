@@ -176,6 +176,7 @@ export const EVENT_LABELS: Record<string, string> = {
   // Officer handover / Duat passage (2026-10-27)
   OFFICER_HANDOVER: "souls.events.OFFICER_HANDOVER",
   DUAT_PASSAGE_CHANGED: "souls.events.DUAT_PASSAGE_CHANGED",
+  FERRY_PASSAGE_CHANGED: "souls.events.FERRY_PASSAGE_CHANGED",
 
   // Diyu thirteen stations / capture warrants (2026-10-28)
   DIYU_STATION_CHANGED: "souls.events.DIYU_STATION_CHANGED",

@@ -130,6 +130,34 @@ describe("creating a soul", () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  it("a namesake born the same day is shown, and only a second, explicit press creates another", async () => {
+    const twin = { id: "s-old", name: "孟婆", soul_code: null, current_state: "JUDGING", origin_location: "湖州" };
+    mockedCreate.mockRejectedValueOnce({ response: { status: 409, data: { code: "duplicate_soul", existing: [twin] } } });
+    const { onCreated } = renderModal();
+    expect(screen.queryByTestId("soul-duplicates")).toBeNull();
+
+    submitWithName("孟婆");
+    const box = await screen.findByTestId("soul-duplicates");
+    expect(box.querySelector("a")).toHaveAttribute("href", "/souls/s-old");
+    expect(mockedCreate.mock.calls[0][0]).not.toHaveProperty("allow_duplicate");
+    expect(onCreated).not.toHaveBeenCalled();
+    expect(mockShowToast).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "souls.form.create_anyway" }));
+    await waitFor(() => expect(mockedCreate).toHaveBeenCalledTimes(2));
+    expect(mockedCreate.mock.calls[1][0]).toMatchObject({ name: "孟婆", allow_duplicate: true });
+  });
+
+  it("changing the name withdraws the confirmation: the new name is checked afresh", async () => {
+    mockedCreate.mockRejectedValueOnce({ response: { status: 409, data: { code: "duplicate_soul", existing: [] } } });
+    renderModal();
+    submitWithName("孟婆");
+    expect(await screen.findByText("souls.form.duplicate_hidden")).toBeInTheDocument();
+    submitWithName("孟姜");
+    await waitFor(() => expect(mockedCreate).toHaveBeenCalledTimes(2));
+    expect(mockedCreate.mock.calls[1][0]).not.toHaveProperty("allow_duplicate");
+  });
+
   it("sends a blank origin as an empty string, which the model accepts and null is not", async () => {
     mockedCreate.mockResolvedValue({ data: { id: "s-1" } });
     renderModal();

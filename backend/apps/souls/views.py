@@ -177,11 +177,12 @@ class SoulViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUserViewSetM
                         and check_permission(self.request.user, 'recycle_bin.read'))
         if not show_deleted:
             qs = qs.filter(is_deleted=False)
-        # 详情与取消归档要找得到已归档的灵魂(链接、搜索打开时详情页显示横条);列表默认不带。
+        # 详情、它的三个只读动作与取消归档要找得到已归档的灵魂(链接、搜索打开时详情页显示横条);列表默认不带。
         # `?show_archived=1` 让列表(与导出)把已归档的也列出来 —— 同处置列表的开关(审计 1017 #9):
         # 否则取消归档的按钮在详情页上,而那个详情页除了直接链接找不到。
         show_archived = self.request.query_params.get('show_archived', '').lower() in ('1', 'true', 'yes')
-        if not show_archived and getattr(self, 'action', None) not in ('retrieve', 'unarchive'):
+        if not show_archived and getattr(self, 'action', None) not in (
+                'retrieve', 'unarchive', 'karma', 'records', 'path'):
             qs = qs.filter(is_archived=False)
         # Apply tenant isolation + DataScope filtering (equivalent to
         # DataScopeViewSetMixin, which this viewset cannot simply inherit

@@ -156,7 +156,7 @@ def test_only_a_european_demerit_is_mortal_or_venial(admin_user):
     assert client.post(f"/api/v1/souls/{european.pk}/add_record/", body, format="json").status_code in (200, 201)
     res = client.post(f"/api/v1/souls/{chinese.pk}/add_record/", body, format="json")
     assert res.status_code == 400 and "sin_gravity" in field_errors(res), res.data
-    res = client.post(f"/api/v1/souls/{european.pk}/add_record/", {**body, "record_type": "MERIT"}, format="json")
+    res = client.post(f"/api/v1/souls/{european.pk}/add_record/", {**body, "record_type": "MERIT", "category": "HONESTY"}, format="json")
     assert res.status_code == 400 and "sin_gravity" in field_errors(res), res.data
 
 
@@ -205,13 +205,13 @@ def test_the_vestibule_comes_before_the_first_circle_in_the_placement_list():
     欧洲各圈都没有 order,前庭的 tier 0 让它排在 tier 1 的第一圈之前 —— 这条钉住它,改 tier 或排序会红。"""
     from types import SimpleNamespace
 
-    from apps.disposition.destination import destination_options
+    from apps.disposition.destination import destinations_for
 
     call_command("seed_mythology", stdout=io.StringIO(), stderr=io.StringIO())
     tenant = Tenant.objects.get(code="EU_HEAVEN_HELL")
-    judgment = SimpleNamespace(tenant_id=tenant.pk, tenant=tenant, soul=SimpleNamespace(civilization="EUROPEAN"),
-                               judgment_method="STANDARD")
-    codes = [r.realm_code for r in destination_options(judgment, Verdict.FAILED)]
+    soul = SimpleNamespace(civilization="EUROPEAN", baptism="UNBAPTISED", denied_immortality=None, neutral_in_life=True)
+    judgment = SimpleNamespace(tenant_id=tenant.pk, tenant=tenant, soul=soul, judgment_method="STANDARD")
+    codes = [r.realm_code for r in destinations_for(judgment, Verdict.FAILED)[0]]
     assert "EU_ANTINFERNO" in codes and D.EU_HELL_CIRCLES[1] in codes, codes
     assert codes.index("EU_ANTINFERNO") < codes.index(D.EU_HELL_CIRCLES[1]), codes
 

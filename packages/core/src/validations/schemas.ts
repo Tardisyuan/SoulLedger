@@ -78,12 +78,6 @@ export const soulUpdateSchema = z.object({
   denied_immortality: z.boolean().nullable().optional(),
   neutral_in_life: z.boolean().nullable().optional(),
   ferry_passage: z.enum(['', 'UNBURIED', 'NO_FARE']).optional(),
-  // Includes SETTLED even though nothing lets an operator pick it (it is the
-  // terminal state the backend assigns when a terminal disposition executes,
-  // never a manual transition target): this schema validates the edit form,
-  // which round-trips whatever state the soul already has. A soul already at
-  // SETTLED must still pass validation so the rest of the form stays usable.
-  current_state: z.enum(['ALIVE', 'JUDGING', 'DISPOSED', 'REINCARNATING', 'LOST', 'SETTLED']).optional(),
 })
 
 // ── Disposition ──────────────────────────────────────

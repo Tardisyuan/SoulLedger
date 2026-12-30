@@ -136,6 +136,9 @@ class EventType(models.TextChoices):
     # 放行入殿、退回杜阿特入口、或在两种未竟之间改记。只在有案子跟着动时写,与那次编辑同一事务。
     # payload:`from` / `to`(passage)与动到的审判 id。
     DUAT_PASSAGE_CHANGED = "DUAT_PASSAGE_CHANGED"
+    # 希腊的同一件事(2026-12-30;Soul.follow_ferry_passage):死后改了 `ferry_passage`(未葬 / 无渡资 / 已可渡),
+    # 有未结的原审时写,与那次编辑同一事务。payload 同上。
+    FERRY_PASSAGE_CHANGED = "FERRY_PASSAGE_CHANGED"
 
     # 地府十三站与勾魂(2026-10-28,只在地府)。都记在灵魂自己的时间线上,与那一笔写入同一事务,不推送给灵魂。
     # DIYU_STATION_CHANGED(apps/souls/stations.py):换了一站。payload:from / to / via(death / court / soup / officer)。

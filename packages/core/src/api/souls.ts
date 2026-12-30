@@ -1,5 +1,5 @@
 import axios from "axios";
-import { api } from "./client";
+import { api, responseCode, responseData, responseStatus } from "./client";
 import type { PaginatedResponse } from "./users";
 import type { LedgerSummary, StatuteSnapshot } from "./ledger";
 import type { HistoricalDate } from "../domain/dates";
@@ -161,6 +161,8 @@ export interface Soul extends SoulBase, ArchiveFields {
   owner_org_name_en?: string | null;
   /** 本世已批准的转生申请里灵魂选的道;办转世时默认选它,改道要写原因(2026-10-29)。没有为 null。 */
   desired_rebirth_form?: string | null;
+  /** The hall of another civilization its approved rebirth goes to, while it awaits rebirth; null = its own. */
+  rebirth_target_hall?: { code: string; display_name: string } | null;
   /** 本世饮孟婆汤的时刻(只在中国/地府);没饮是 null。转世完成时清空。 */
   soup_taken_at?: string | null;
   /** 灵魂编号(登录名);还没开过号是 null。不论调用者有没有账号权限都给。 */
@@ -398,6 +400,16 @@ export function soulImportRowsRefusalOf(error: unknown): SoulImportPreview | nul
   if (!axios.isAxiosError(error) || error.response?.status !== 422) return null;
   const data = error.response.data as Partial<SoulImportPreview> | undefined;
   return data && Array.isArray(data.rows) ? (data as SoulImportPreview) : null;
+}
+
+/** A soul of the same name and birth date, as the 409 `duplicate_soul` of `POST /souls/` lists it. */
+export type DuplicateSoul = Pick<Soul, "id" | "name" | "soul_code" | "current_state" | "origin_location">;
+
+/** The hall already has a soul of this name and birth date: those the caller may see (possibly none). Sending
+ *  `allow_duplicate: true` creates it anyway. null for any other error. */
+export function duplicateSoulsOf(error: unknown): DuplicateSoul[] | null {
+  if (responseStatus(error) !== 409 || responseCode(error) !== "duplicate_soul") return null;
+  return responseData<{ existing?: DuplicateSoul[] }>(error)?.existing ?? [];
 }
 
 export const soulsApi = {

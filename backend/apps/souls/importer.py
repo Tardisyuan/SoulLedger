@@ -225,14 +225,19 @@ def validate_csv(data: bytes, tenant) -> list[RowResult]:
     return results
 
 
+def souls_named(tenant, names):
+    """This hall's souls (not in the recycle bin) with one of these names, case aside. With the birth date that is
+    the natural key: the import refuses a match, and so does `SoulSerializer.create` until it is confirmed."""
+    return (Soul.all_objects.filter(tenant=tenant, is_deleted=False)
+            .annotate(_lname=Lower("name")).filter(_lname__in={name.lower() for name in names}))
+
+
 def _flag_duplicates(results, tenant):
     named = [r for r in results if r.parsed]
     if not named:
         return
     existing = set(
-        Soul.all_objects.filter(tenant=tenant, is_deleted=False)
-        .annotate(_lname=Lower("name"))
-        .filter(_lname__in={r.parsed["name"].lower() for r in named})
+        souls_named(tenant, [r.parsed["name"] for r in named])
         .values_list("_lname", "birth_year", "birth_month", "birth_day")
     )
     seen = set()

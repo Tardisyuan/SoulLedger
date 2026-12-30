@@ -19,7 +19,7 @@ import { SelectField, TextAreaField } from "@/src/components/ui/Field";
 import { responseCode } from "@soulledger/core/api/client";
 import { pad2 } from "@soulledger/core/domain/dates";
 
-const CAPTURE_CODES = ["not_diyu", "not_alive", "lifespan_not_ended", "warrant_open", "wrong_status", "reason_required"];
+const CAPTURE_CODES = ["not_diyu", "not_alive", "lifespan_not_ended", "warrant_open", "wrong_status", "reason_required", "soul_deleted"];
 const ESCORTS: CaptureEscort[] = ["WUCHANG", "NIUTOU_MAMIAN"];
 const LIVE = new Set<CaptureWarrant["status"]>(["ISSUED", "CAPTURED"]);
 

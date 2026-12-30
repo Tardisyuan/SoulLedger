@@ -2,7 +2,7 @@
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { soulsApi, type SoulBatchRecycleRequest, type SoulInput } from "../api/index";
-import { soulBatchRecycleErrorOf } from "../api/souls";
+import { duplicateSoulsOf, soulBatchRecycleErrorOf } from "../api/souls";
 import { isArchivableConflict, isResidingDeleteRefusal } from "../api/archive";
 import { problemErrors } from "../api/problem";
 import { responseStatus } from "../api/client";
@@ -62,8 +62,8 @@ export function useCreateSoul() {
       notify("souls.form.create_success", "success");
     },
     onError: (error) => {
-      // 字段错误由表单画在字段下(`SoulCreateModal`)。
-      if (!isFieldValidationError(error)) notify("souls.form.create_error", "error");
+      // 字段错误与「已有同名同生日的灵魂」由表单画(`SoulCreateModal`)。
+      if (!isFieldValidationError(error) && !duplicateSoulsOf(error)) notify("souls.form.create_error", "error");
     },
   });
 }

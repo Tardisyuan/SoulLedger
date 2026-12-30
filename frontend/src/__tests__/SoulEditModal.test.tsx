@@ -1,15 +1,8 @@
 /**
- * Tests for SoulEditModal, specifically the SETTLED case.
- *
- * SETTLED is a terminal soul state (see lib/validations/schemas.ts) that
- * nothing transitions out of — not even LOST — so an operator must not be
- * able to pick it manually. But the edit form still needs to round-trip a
- * soul that is already SETTLED: before soulUpdateSchema accepted SETTLED,
- * opening this modal on a settled soul made validation fail and the
- * operator couldn't even change the name. That is the bug these tests
- * guard against.
+ * SoulEditModal: it edits the register, not the state. States move by actions, so the form has no state
+ * control and sends none; a SETTLED soul must still be editable (its state once failed validation here).
  */
-import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { SoulEditModal } from "@/src/components/souls/SoulEditModal";
 import type { Soul } from "@soulledger/core/api";
 
@@ -44,31 +37,14 @@ describe("SoulEditModal", () => {
     jest.clearAllMocks();
   });
 
-  it("renders the state control disabled and showing the settled label for a SETTLED soul", () => {
-    render(
-      <SoulEditModal isOpen={true} onClose={jest.fn()} soul={settledSoul} onUpdated={jest.fn()} />
-    );
-
-    const stateSelect = screen.getByLabelText("souls.form.state_label") as HTMLSelectElement;
-    expect(stateSelect).toBeDisabled();
-    expect(stateSelect.value).toBe("SETTLED");
-    // Only the settled option is offered — SETTLED is not appended to the
-    // normal pick-list, it replaces it once the soul is already settled.
-    expect(within(stateSelect).getAllByRole("option")).toHaveLength(1);
+  it.each([["SETTLED", settledSoul], ["ALIVE", aliveSoul]])("offers no state control on a %s soul: states move by actions", (_state, soul) => {
+    render(<SoulEditModal isOpen={true} onClose={jest.fn()} soul={soul} onUpdated={jest.fn()} />);
+    expect(screen.getByDisplayValue("Ammit's Ward")).toBeInTheDocument();
+    expect(screen.queryByLabelText(/souls\.form\.state_label/)).toBeNull();
+    expect(screen.queryByRole("option", { name: "souls.states.LOST" })).toBeNull();
   });
 
-  it("does not offer SETTLED as a pick for a soul that isn't already settled", () => {
-    render(
-      <SoulEditModal isOpen={true} onClose={jest.fn()} soul={aliveSoul} onUpdated={jest.fn()} />
-    );
-
-    const stateSelect = screen.getByLabelText("souls.form.state_label") as HTMLSelectElement;
-    expect(stateSelect).not.toBeDisabled();
-    const values = within(stateSelect).getAllByRole("option").map((o) => (o as HTMLOptionElement).value);
-    expect(values).not.toContain("SETTLED");
-  });
-
-  it("submits a name change on a SETTLED soul without failing validation, round-tripping current_state", async () => {
+  it("submits a name change on a SETTLED soul without failing validation, and sends no current_state", async () => {
     render(
       <SoulEditModal isOpen={true} onClose={jest.fn()} soul={settledSoul} onUpdated={jest.fn()} />
     );
@@ -83,7 +59,7 @@ describe("SoulEditModal", () => {
     expect(id).toBe("soul-1");
     expect(data.name).toBe("Renamed Ward");
     // Round-trips the existing state rather than sending undefined or ALIVE.
-    expect(data.current_state).toBe("SETTLED");
+    expect(data).not.toHaveProperty("current_state");
   });
 });
 
@@ -123,6 +99,21 @@ describe("SoulEditModal · 阳寿 (第五十一批 F-1)", () => {
     expect(screen.getByTestId("fated-death-preview")).toHaveTextContent("souls.fated_death_preview");
     fireEvent.change(fatedBox(), { target: { value: "1529-01-09" } });
     expect(screen.queryByTestId("fated-death-preview")).toBeNull();
+  });
+
+  it("the death date is read-only once the soul is dead, with the reason; missing or alive it is not", () => {
+    const death = () => screen.getByLabelText(/^souls\.death/);
+    const show = (soul: Soul) => render(<SoulEditModal isOpen={true} onClose={jest.fn()} soul={soul} onUpdated={jest.fn()} />);
+    const dead = show(diyuSoul);
+    expect(death()).toBeDisabled();
+    expect(screen.getByText("souls.form.death_date_fixed")).toBeInTheDocument();
+    dead.unmount();
+    for (const soul of [{ ...diyuSoul, death_date: null }, { ...diyuSoul, current_state: "ALIVE" as const }]) {
+      const view = show(soul);
+      expect(death()).toBeEnabled();
+      expect(screen.queryByText("souls.form.death_date_fixed")).toBeNull();
+      view.unmount();
+    }
   });
 
   it("sends the fated date only when it changed, and an untouched death date not at all", async () => {

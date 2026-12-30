@@ -1074,18 +1074,39 @@ class Soul(ArchivableMixin, AuditUserFields, models.Model):
                 setattr(case, name, value)
             case.save(update_fields=list(fields))
 
-    def follow_ferry_passage(self, waited: bool):
-        """The soul left the bank of Acheron (an officer recorded the burial or the fare): the open first-instance
-        case's deadline runs from now, not from the day it was opened (user 2026-12-28). `waited`: `acheron.waiting`
-        before the edit."""
-        from apps.judgment.models import OPEN_Q, Judgment, JudgmentKind  # cycle: judgment.models imports this module
+    def follow_ferry_passage(self, old: str, waited: bool):
+        """An officer changed `ferry_passage` after death; the rules of `follow_duat_passage` (user 2026-12-30).
 
-        if not waited or acheron.waiting(self, timezone.localdate()):
+        * Back to the bank (blank → UNBURIED / NO_FARE) is refused once an officer has claimed this life's
+          first-instance case or it is concluded (`DjangoValidationError`, the serializer's 400).
+        * Off the bank (the burial or the fare recorded): the open case's deadline runs from now, not from the day it
+          was opened (user 2026-12-28). `waited`: `acheron.waiting` before the edit.
+        * One `FERRY_PASSAGE_CHANGED` when an open case is affected, in the caller's transaction.
+        """
+        from django.core.exceptions import ValidationError as DjangoValidationError
+
+        from apps.events.services import EventService  # cycle: events.models imports this module
+        from apps.judgment.models import Judgment, JudgmentKind  # cycle: judgment.models imports this module
+
+        new = self.ferry_passage
+        left_the_bank = waited and not acheron.waiting(self, timezone.localdate())
+        if old == new and not left_the_bank:
             return
-        for case in Judgment.objects.select_for_update(of=("self",)).filter(
-                OPEN_Q, soul=self, kind=JudgmentKind.ORIGINAL):
-            case.claimable_since = None  # `Judgment.save` sets the new start (`refresh_claimable_since`)
-            case.save(update_fields=["claimable_since"])
+        cases = list(Judgment.objects.select_for_update(of=("self",)).filter(
+            soul=self, kind=JudgmentKind.ORIGINAL, cycle=self.life_index))
+        if new and not old:
+            if any(case.is_concluded for case in cases):
+                raise DjangoValidationError("This soul's case is concluded; it has crossed already.")
+            if any(case.claimed_by_id for case in cases):
+                raise DjangoValidationError("An officer has claimed this soul's case; it is being decided.")
+        cases = [case for case in cases if case.is_open]
+        if left_the_bank:
+            for case in cases:
+                case.claimable_since = None  # `Judgment.save` sets the new start (`refresh_claimable_since`)
+                case.save(update_fields=["claimable_since"])
+        if cases and old != new:
+            EventService.log(self, "FERRY_PASSAGE_CHANGED", {
+                "from": old, "to": new, "judgments": [str(case.pk) for case in cases]})
 
     def _arrive_in_the_hall(self, judgment):
         """埃及:亡者穿过杜阿特,抵达两真之殿受审(docs/02 §1.1、01 §2.1)。案子挂在殿上,行程从杜阿特入口

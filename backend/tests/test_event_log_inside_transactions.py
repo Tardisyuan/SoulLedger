@@ -377,6 +377,24 @@ def _duat_passage(old, new):
     return path
 
 
+def _ferry_passage():
+    """2026-12-30:希腊死后改 ferry_passage,有未结的原审时 FERRY_PASSAGE_CHANGED 与那次编辑同一事务。"""
+    from apps.authentication.models import User
+    from tests.soul_account_support import officer_client
+
+    soul = Soul.objects.create(name="Elpenor", tenant=plan.tenant("GR_HADES"), ferry_passage="UNBURIED")
+    soul.die(death_date=datetime.date.today() - datetime.timedelta(days=10))
+    admin = User.objects.get_or_create(username="evlog_admin", defaults={"role": "SYSTEM_ADMIN", "is_staff": True,
+                                                                         "is_superuser": True})[0]
+
+    def run():
+        res = officer_client(admin).patch(f"/api/v1/souls/{soul.pk}/", {"ferry_passage": ""}, format="json")
+        assert res.status_code == 200, res.data
+        return res
+
+    return run, lambda: Soul.all_objects.get(pk=soul.pk).ferry_passage == "", "FERRY_PASSAGE_CHANGED"
+
+
 def _workflow_timeout_reject():
     from apps.workflow import timeouts
     from apps.workflow.models import ApprovalNode, ApprovalWorkflow, ApprovalWorkflowStatus
@@ -875,6 +893,7 @@ PATHS = {
     "purgatory_review/PURGATORY_ASCENDED": _purgatory_review_ascends,
     "officer_handover/OFFICER_HANDOVER": _handover,
     "duat_release/DUAT_PASSAGE_CHANGED": _duat_passage("NAMELESS", ""),
+    "ferry/FERRY_PASSAGE_CHANGED": _ferry_passage,
     "duat_bar/DUAT_PASSAGE_CHANGED": _duat_passage("", "IMPROPER_BURIAL"),
     # the application's status follows the decision IN the decision's transaction (`sync_from_workflow`)
     "rebirth_approve+sync/REBIRTH_STATUS_CHANGED": _rebirth_decision_syncs_the_application,

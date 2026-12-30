@@ -96,6 +96,8 @@ const EVENT_REGISTRY: Record<string, Record<string, EventHandler>> = {
     // 官员交接(backend/apps/judgment/handover.py::commit)与杜阿特行程改动(Soul.follow_duat_passage)。
     OFFICER_HANDOVER: handleSoulEvent,
     DUAT_PASSAGE_CHANGED: handleSoulEvent,
+    // 希腊:死后补记已葬 / 渡资,或标回未葬(Soul.follow_ferry_passage)。
+    FERRY_PASSAGE_CHANGED: handleSoulEvent,
     // 地府十三站(backend/apps/souls/stations.py)与勾魂牒(backend/apps/dispatch/capture.py)。
     DIYU_STATION_CHANGED: handleSoulEvent,
     CAPTURE_WARRANT_ISSUED: handleSoulEvent,
@@ -389,6 +391,8 @@ export const BACKEND_EVENT_TYPES = [
   // Officer handover; Duat passage changed after death (Egyptian only)
   "OFFICER_HANDOVER",
   "DUAT_PASSAGE_CHANGED",
+  // Burial or fare changed after death (Greek only)
+  "FERRY_PASSAGE_CHANGED",
   // Diyu thirteen stations; capture warrants (Diyu only)
   "DIYU_STATION_CHANGED",
   "CAPTURE_WARRANT_ISSUED",
@@ -416,6 +420,7 @@ export const SOUL_EVENT_GROUPS = {
   lifecycle: [
     "SOUL_CREATED", "STATE_CHANGED", "KARMA_RECALCULATED", "SETTLEMENT_CORRECTED", "RECORD_ADDED",
     "JUDGMENT_INITIATED", "CITY_GOD_RECEIVED", "CITY_GOD_RETURNED", "CITY_GOD_SENT_ON", "DUAT_PASSAGE_CHANGED",
+    "FERRY_PASSAGE_CHANGED",
     "OFFICER_HANDOVER", "CAPTURE_WARRANT_ISSUED", "SOUL_CAPTURED", "CAPTURE_HANDED_OVER",
     "CAPTURE_WARRANT_CANCELLED", "DIYU_STATION_CHANGED",
     "JUDGMENT_CONCLUDED", "JUDGMENT_CONCLUSION_WITHDRAWN", "JUDGMENT_APPEAL_FILED", "JUDGMENT_APPEAL_WITHDRAWN",

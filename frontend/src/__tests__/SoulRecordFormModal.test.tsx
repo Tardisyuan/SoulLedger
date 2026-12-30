@@ -86,6 +86,19 @@ describe("新增", () => {
     await waitFor(() => expect(onClose).toHaveBeenCalled());
   });
 
+  it("offers only the categories of the chosen side, and a flip drops one that no longer fits", () => {
+    openAdd();
+    const category = label("ledger.journal.category") as HTMLSelectElement;
+    const offered = () => Array.from(category.options).map((o) => o.value);
+    expect(offered()).toContain("CHARITY");
+    expect(offered()).not.toContain("MURDER");
+    fireEvent.change(category, { target: { value: "CHARITY" } });
+    fireEvent.change(label("ledger.book.form.type"), { target: { value: "DEMERIT" } });
+    expect(offered()).toContain("MURDER");
+    expect(offered()).not.toContain("CHARITY");
+    expect(category).toHaveValue("OTHER");
+  });
+
   it("blocks an empty description and a weight outside 1–100 before any request", () => {
     openAdd();
     fireEvent.change(label("ledger.figure_scale_weight"), { target: { value: "101" } });
@@ -151,12 +164,13 @@ describe("新增", () => {
     ["weight out of range", { code: "invalid", errors: [{ field: "weight", code: "max_value", detail: "Ensure this value is less than or equal to 100." }] }, "ledger.book.form.weight_range"],
     ["unknown enum", { code: "invalid", errors: [{ field: "life_stage", code: "invalid_choice", detail: '"X" is not a valid choice.' }] }, "ledger.book.form.err.unknown_enum"],
     ["statute of another civilization", { code: "invalid", errors: [{ field: "statute", code: "statute_other_civilization", detail: "CN-1 belongs to EUROPEAN" }] }, "ledger.book.form.err.statute_civ"],
+    ["a merit category on a demerit", { code: "invalid", errors: [{ field: "category", code: "category_side", detail: "CHARITY is a merit" }] }, "ledger.book.form.err.category_side"],
     ["unpaired clause and count", { code: "invalid", errors: [{ code: "clause_count_pair", detail: "statute_clause and occurrence_count are the two halves" }] }, "ledger.book.form.err.pair"],
   ])("translates the server's code for %s and raises no generic toast", async (_name, data, key) => {
     notify().mockClear();
     save(bad(data));
     expect(await screen.findByText(tZh(key))).toBeInTheDocument();
-    expect(screen.queryByText(/Ensure this value|is not a valid choice|belongs to EUROPEAN|two halves/)).toBeNull();
+    expect(screen.queryByText(/Ensure this value|is not a valid choice|belongs to EUROPEAN|is a merit|two halves/)).toBeNull();
     expect(notify()).not.toHaveBeenCalled();
   });
 
@@ -282,7 +296,6 @@ describe("超度回向 (第五十一批 D-1 / D-2)", () => {
   it("choosing it reshapes the form in place: merit locked, required source, rite date, the explanation; no 事目, no 证据来源", async () => {
     soulsApi.addRecord.mockResolvedValue({ data: { statute_snapshot: null } });
     wrap(<SoulRecordFormModal isOpen onClose={jest.fn()} soulId="s1" civilization="CHINESE" soulState="JUDGING" soulName="王守仁" />);
-    fireEvent.change(label("ledger.book.form.type"), { target: { value: "DEMERIT" } });
     fireEvent.change(category(), { target: { value: "DEDICATION" } });
 
     expect(label("ledger.book.form.type")).toBeDisabled();

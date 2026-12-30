@@ -113,7 +113,12 @@ def issue(soul, escort=None) -> CaptureWarrant:
 
 
 def _lock(pk) -> CaptureWarrant:
-    return CaptureWarrant.all_objects.select_for_update(of=("self",)).get(pk=pk)
+    """The warrant, locked. A soul in the recycle bin takes no further step (409 `soul_deleted`): its events are
+    refused, so the step used to end in a 500; restoring the soul lets the warrant go on."""
+    warrant = CaptureWarrant.all_objects.select_for_update(of=("self",)).get(pk=pk)
+    if Soul.all_objects.filter(pk=warrant.soul_id, is_deleted=True).exists():
+        raise CaptureRefused("soul_deleted", "The soul is in the recycle bin; restore it first.")
+    return warrant
 
 
 def _assert_status(warrant, *statuses):

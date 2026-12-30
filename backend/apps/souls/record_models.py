@@ -65,6 +65,18 @@ class RecordCategory(models.TextChoices):
     OTHER = "OTHER", "Other"
 
 
+#: The categories that belong to one side of the ledger; OTHER fits either. A new write must match its
+#: `record_type` (`SoulRecordSerializer._check_category_side`); rows written before 2026-12-30 are left as they are.
+MERIT_CATEGORIES = frozenset({
+    RecordCategory.CHARITY, RecordCategory.COMPASSION, RecordCategory.HONESTY, RecordCategory.COURAGE,
+    RecordCategory.WISDOM, RecordCategory.PIETY, RecordCategory.DEDICATION, RecordCategory.COMPENSATION,
+})
+DEMERIT_CATEGORIES = frozenset({
+    RecordCategory.CRUELTY, RecordCategory.DECEPTION, RecordCategory.COWARDICE, RecordCategory.GREED,
+    RecordCategory.BLASPHEMY, RecordCategory.MURDER,
+})
+
+
 class LifeStage(models.TextChoices):
     """When in the life a deed happened, when no date is known. Four members
     on purpose: a finer ladder would be a classification the sources do not

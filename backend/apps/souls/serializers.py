@@ -9,11 +9,14 @@ from rest_framework.exceptions import APIException
 from apps.core.archive import ARCHIVE_FIELDS, ArchiveSerializerMixin
 from apps.core.csv_safe import csv_safe
 from apps.core.field_permissions import DROP, FieldPermissionMixin, hidden_fields, withhold
-from apps.core.problems import ProblemSerializer
+from apps.core.problems import Problem, ProblemSerializer
 from apps.core.reason import ReasonSerializer, StrictTextField
 from apps.core.tenant import is_civilization_admin, is_hall_less_admin, request_civilization, request_tenant
 from apps.ledger.serializers import StatuteSnapshotField
 from apps.org.ownership import check_owner_org, owner_org_field
+from apps.perm.filters import DataScopeFilter
+from apps.soul_accounts.rebirth import approved_cross_application, target_hall_of
+from apps.soul_accounts.serializers import TargetHallSerializer
 from apps.souls import acheron
 from apps.souls.dates import (
     ERROR,
@@ -26,7 +29,7 @@ from apps.souls.dates import (
 )
 from apps.souls.fields import HistoricalDateField
 from apps.souls.models import CIVILIZATION_TENANT, Civilization, Soul, SoulState
-from apps.souls.record_models import SoulRecord
+from apps.souls.record_models import DEMERIT_CATEGORIES, MERIT_CATEGORIES, RecordCategory, RecordType, SoulRecord
 from apps.tenants.models import Tenant
 
 
@@ -402,7 +405,6 @@ class SoulRecordSerializer(serializers.ModelSerializer):
     def validate_category(self, value):
         """改判补偿 is written only by an amended appeal (apps/judgment/appeals.py), never by hand, and a
         compensation row cannot be re-categorised into an ordinary deed either."""
-        from apps.souls.record_models import RecordCategory
 
         current = getattr(self.instance, "category", None)
         if RecordCategory.COMPENSATION in (value, current) and value != current:
@@ -570,7 +572,21 @@ class SoulRecordSerializer(serializers.ModelSerializer):
             self._check_dedication(attrs, soul)
             self._check_sin_gravity(attrs, soul)
         self._check_granularity_pair(attrs)
+        self._check_category_side(attrs)
         return attrs
+
+    def _check_category_side(self, attrs) -> None:
+        """A merit takes a merit category, a demerit a demerit one (MERIT + MURDER was accepted until 2026-12-30).
+        An edit that leaves an old row's mismatched pair as it was is not refused: the form resends both."""
+
+        old = (getattr(self.instance, "record_type", None), getattr(self.instance, "category", RecordCategory.OTHER))
+        new = (attrs.get("record_type", old[0]), attrs.get("category", old[1]))
+        if new == old:
+            return
+        wrong = {RecordType.MERIT: DEMERIT_CATEGORIES, RecordType.DEMERIT: MERIT_CATEGORIES}.get(new[0], ())
+        if new[1] in wrong:
+            raise serializers.ValidationError(
+                {"category": [f"{new[1]} is not a category of a {new[0].lower()} record."]}, code="category_side")
 
     def _check_sin_gravity(self, attrs, soul) -> None:
         """大罪 / 小罪 is a European distinction about a sin (docs/03 §二): only a European DEMERIT carries it."""
@@ -636,7 +652,6 @@ class SoulRecordSerializer(serializers.ModelSerializer):
     @staticmethod
     def _check_dedication(attrs, soul) -> None:
         """超度回向 is merit the living send to a soul still under judgment or sentence (2026-10-24)."""
-        from apps.souls.record_models import RecordCategory, RecordType
 
         if attrs.get("category") != RecordCategory.DEDICATION:
             return
@@ -766,8 +781,12 @@ class SoulSerializer(ArchiveSerializerMixin, FieldPermissionMixin, serializers.M
     # 灵魂编号是灵魂的标识,不是账号数据(Design 第四十批 第四节 4):不论调用者有没有 `soul_account.read`
     # 都给,审判官在官员端灵魂详情的页头要看到它。还没开过号的灵魂是 null。
     soul_code = serializers.CharField(read_only=True, allow_null=True)
+    # 新建时的「仍然新建」:本殿已有同名同生日的灵魂也照建(`_refuse_a_duplicate`);修改时不看。
+    allow_duplicate = serializers.BooleanField(write_only=True, required=False, default=False)
     # 本世已批准的转生申请里灵魂选的道(用户 2026-10-29):办转世时默认选它,改了要写原因。没有为 null。
     desired_rebirth_form = serializers.SerializerMethodField()
+    # 跨文明投生的目标殿(`get_rebirth_target_hall`)。
+    rebirth_target_hall = serializers.SerializerMethodField()
     # 所属机构(数据范围 B3a):建时可显式给,缺省按 `default_owner_org`;建后持 soul.update 可改。
     owner_org = owner_org_field()
     owner_org_name = serializers.CharField(source="owner_org.name", read_only=True, default=None)
@@ -825,6 +844,15 @@ class SoulSerializer(ArchiveSerializerMixin, FieldPermissionMixin, serializers.M
 
         return approved_desired_form(obj)
 
+    @extend_schema_field(TargetHallSerializer(allow_null=True))
+    def get_rebirth_target_hall(self, obj):
+        """The hall of another civilization this soul is reborn into, from its approved application; null = its own.
+        Only while it awaits rebirth: the page names it on the action (user 2026-12-30)."""
+        if obj.current_state != SoulState.REINCARNATING:
+            return None
+        application = approved_cross_application(obj)
+        return target_hall_of(application) if application is not None else None
+
     class Meta:
         model = Soul
         fields = [
@@ -836,7 +864,7 @@ class SoulSerializer(ArchiveSerializerMixin, FieldPermissionMixin, serializers.M
             "description", "merit_score", "demerit_score",
             "karmic_balance", "create_time", "update_time", "records",
             "date_problems", "life_index", "inherited_merit", "inherited_demerit", "is_eval_identity",
-            "soup_taken_at", "desired_rebirth_form", "owner_org", "owner_org_name", "owner_org_name_en",
+            "soup_taken_at", "desired_rebirth_form", "rebirth_target_hall", "owner_org", "owner_org_name", "owner_org_name_en", "allow_duplicate",
             *ARCHIVE_FIELDS,
         ]
         read_only_fields = [
@@ -909,6 +937,7 @@ class SoulSerializer(ArchiveSerializerMixin, FieldPermissionMixin, serializers.M
                 raise serializers.ValidationError({"birth_date": [p.message for p in future]})
         if not _touches_dates(attrs, self.instance, "birth", "death", "fated_death"):
             return attrs
+        self._refuse_rewriting_a_death(attrs)
         # 阳寿 is a day of this life too: before the birth it put the soul on the 勾魂牒 list at once.
         birth, fated = (_date_after_write(attrs, self.instance, prefix) for prefix in ("birth", "fated_death"))
         if birth[0] is not None and fated[0] is not None and compare_historical_dates(fated, birth) < 0:
@@ -919,14 +948,37 @@ class SoulSerializer(ArchiveSerializerMixin, FieldPermissionMixin, serializers.M
         ))
         return attrs
 
+    def _refuse_rewriting_a_death(self, attrs) -> None:
+        """A soul that is not alive keeps its death date, and once its case is open the date is not edited at all
+        (user 2026-12-30): 枉死, the embalming and the verdict all stand on it. Registering a death goes through
+        `Soul.die`, not here. A blank left by the old, unchecked edit may still be filled in."""
+        soul = self.instance
+        if soul is None or soul.current_state == SoulState.ALIVE:
+            return
+        old = (soul.death_year, soul.death_month, soul.death_day)
+        new = _date_after_write(attrs, soul, "death")
+        if new == old or old[0] is None:
+            return
+        if new[0] is None:
+            raise serializers.ValidationError(
+                {"death_date": ["This soul is dead; its date of death cannot be cleared."]}, code="death_date_required")
+        if soul.judgments.exists():
+            raise serializers.ValidationError(
+                {"death_date": ["This soul's case has opened; its date of death can no longer be changed."]},
+                code="death_date_fixed")
+
     def _civilization_of(self, attrs) -> str | None:
         """更新时是这个灵魂的管辖文明;新建时是请求所在殿的文明(与 `Soul.save` 取租户同一个来源)。"""
         if self.instance is not None:
             return self.instance.civilization
-        request = self.context.get("request")
-        tenant = (attrs.get("tenant") or getattr(request, "tenant", None)
-                  or getattr(getattr(request, "user", None), "tenant", None))
+        tenant = self._hall_of(attrs)
         return tenant.civilization if tenant is not None else None
+
+    def _hall_of(self, attrs):
+        """The hall a new soul is filed under (`Soul.save` takes it from the same places); None when there is none."""
+        request = self.context.get("request")
+        return (attrs.get("tenant") or getattr(request, "tenant", None)
+                or getattr(getattr(request, "user", None), "tenant", None))
 
     def create(self, validated_data):
         """Turn `Soul.save`'s "Tenant is required" into a 400 (BD-07).
@@ -936,21 +988,51 @@ class SoulSerializer(ArchiveSerializerMixin, FieldPermissionMixin, serializers.M
         converts its own ValidationError, so that one left as a 500.
         """
         from django.core.exceptions import ValidationError as DjangoValidationError
+        from django.db import transaction
 
+        allow_duplicate = validated_data.pop("allow_duplicate", False)
         try:
-            return super().create(validated_data)
+            with transaction.atomic():
+                if not allow_duplicate:
+                    self._refuse_a_duplicate(validated_data)
+                return super().create(validated_data)
         except DjangoValidationError as exc:
             raise serializers.ValidationError({"tenant": exc.messages}) from exc
+
+    def _refuse_a_duplicate(self, attrs) -> None:
+        """409 `duplicate_soul` for a name + birth date this hall already has, the CSV import's key (user 2026-12-30).
+        `existing` lists the ones there are; `allow_duplicate: true` creates the namesake anyway."""
+        from apps.souls.importer import souls_named  # cycle: souls.importer imports this module
+
+        hall = self._hall_of(attrs)
+        if hall is None:
+            return  # `Soul.save` refuses it
+        # Two submits of one form: the second waits here and then sees the first one's soul (as the import does).
+        Tenant.objects.select_for_update().get(pk=hall.pk)
+        twins = souls_named(hall, [attrs["name"]]).filter(
+            **{f"birth_{part}": attrs.get(f"birth_{part}") for part in ("year", "month", "day")})
+        if not twins.exists():
+            return
+        # Named only where the caller could open them anyway; the refusal itself says no more than the import's.
+        shown = DataScopeFilter.filter_queryset(self.context["request"], twins, Soul).order_by("create_time")[:5]
+        raise Problem(409, "duplicate_soul",
+                      "This hall already has a soul with this name and birth date; send allow_duplicate to create "
+                      "another.", existing=[{
+                          "id": str(s.pk), "name": s.name, "soul_code": s.soul_code, "current_state": s.current_state,
+                          "origin_location": s.origin_location} for s in shown])
 
     def update(self, instance, validated_data):
         """A changed `duat_passage` moves the open case with it, in the same transaction (`Soul.follow_duat_passage`)."""
         from django.core.exceptions import ValidationError as DjangoValidationError
         from django.db import transaction
 
-        old = instance.duat_passage
+        old, old_ferry = instance.duat_passage, instance.ferry_passage
         old_dates = instance.death_dates()
         waited = acheron.waiting(instance, timezone.localdate())
-        self._require_assign_to_move_an_open_case(instance, old, validated_data.get("duat_passage", old))
+        validated_data.pop("allow_duplicate", None)
+        self._require_assign_to_move_an_open_case(
+            instance, old, validated_data.get("duat_passage", old),
+            old_ferry, validated_data.get("ferry_passage", old_ferry))
         field = "duat_passage"
         try:
             with transaction.atomic():
@@ -960,27 +1042,32 @@ class SoulSerializer(ArchiveSerializerMixin, FieldPermissionMixin, serializers.M
                 # death, and a correction afterwards left the soul page and the case disagreeing.
                 field = "death_date"
                 soul.follow_death_dates(old_dates)
-                soul.follow_ferry_passage(waited)
+                field = "ferry_passage"
+                soul.follow_ferry_passage(old_ferry, waited)
         except DjangoValidationError as exc:
             raise serializers.ValidationError({field: exc.messages}) from exc
         return soul
 
-    def _require_assign_to_move_an_open_case(self, instance, old, new):
-        """Moving an open case (what `follow_duat_passage` does) is reassigning work: `judgment.assign`, not just
-        `soul.update` (user 2026-10-29, rbac-be1 L11). With no open case the edit stays a plain soul field."""
+    def _require_assign_to_move_an_open_case(self, instance, old, new, old_ferry, new_ferry):
+        """Moving an open case (what `follow_duat_passage` does, and `follow_ferry_passage` for a Greek one, user
+        2026-12-30) is reassigning work: `judgment.assign`, not just `soul.update` (user 2026-10-29, rbac-be1 L11).
+        With no open case the edit stays a plain soul field."""
         from rest_framework.exceptions import PermissionDenied
 
         from apps.judgment.models import DUAT_BARRED, OPEN_Q, Judgment, JudgmentKind
         from apps.perm.checker import check_permission
 
-        if old == new or (old not in DUAT_BARRED and new not in DUAT_BARRED):
+        duat_moves = old != new and (old in DUAT_BARRED or new in DUAT_BARRED)
+        if not duat_moves and old_ferry == new_ferry:
             return
         has_open_case = Judgment.objects.filter(
             OPEN_Q, soul=instance, kind=JudgmentKind.ORIGINAL,
         ).exists()
         request = self.context.get("request")
         if has_open_case and not check_permission(getattr(request, "user", None), "judgment.assign"):
-            raise PermissionDenied("Changing the Duat passage moves this soul's open case; that needs judgment.assign.")
+            raise PermissionDenied(
+                f"Changing the {'Duat passage' if duat_moves else 'ferry passage'} moves this soul's open case; "
+                "that needs judgment.assign.")
 
     def get_merit_score(self, obj) -> int | None:
         if is_viewer(self.context):

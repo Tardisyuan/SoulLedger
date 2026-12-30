@@ -19,6 +19,10 @@ import { useFormValidation } from "@soulledger/core/validations/useFormValidatio
 import type { SoulOriginRegion } from "@soulledger/core/api";
 import { OriginRegionField } from "@/src/components/souls/OriginRegion";
 import { problemErrors, responseStatus } from "@soulledger/core/api/client";
+import { duplicateSoulsOf, type DuplicateSoul } from "@soulledger/core/api/souls";
+import { SoulStateBadge } from "@/src/components/ui/StatusBadge";
+import { formatSoulCode } from "@soulledger/core/domain/soulCode";
+import Link from "next/link";
 
 const SOUL_CREATE_FIELDS = ["name", "civilization", "birth_date", "origin_location"] as const;
 type SoulCreateField = (typeof SOUL_CREATE_FIELDS)[number];
@@ -88,6 +92,8 @@ function SoulCreateForm({ isOpen, onClose, onCreated }: SoulCreateModalProps) {
   const [originLocation, setOriginLocation] = useState("");
   const [loading, setLoading] = useState(false);
   const [serverErrors, setServerErrors] = useState<Partial<Record<SoulCreateField, string>>>({});
+  // 409 `duplicate_soul`:本殿已有同名同生日的(看得到的)那几位。改了姓名或生日就不算数,重新查。
+  const [duplicates, setDuplicates] = useState<DuplicateSoul[] | null>(null);
   const clearServerError = (field: SoulCreateField) => setServerErrors(({ [field]: _drop, ...rest }) => rest);
 
   async function handleSubmit(e: React.FormEvent) {
@@ -118,12 +124,17 @@ function SoulCreateForm({ isOpen, onClose, onCreated }: SoulCreateModalProps) {
       // No toast here: `useCreateSoul` owns both the success and failure
       // message. Toasting again would show two identical banners for one
       // create, which is what the edit path did until this commit.
-      await createSoul.mutateAsync(result.data);
+      await createSoul.mutateAsync({ ...result.data, ...(duplicates ? { allow_duplicate: true } : {}) });
       onCreated();
       onClose();
     } catch (error) {
       // The hook toasts every failure except a 400 with an object body, which is
       // this form's to draw. Leaving the modal open is the recovery.
+      const twins = duplicateSoulsOf(error);
+      if (twins) {
+        setDuplicates(twins);
+        return;
+      }
       const { fields, general } = soulCreateErrorsOf(error);
       setServerErrors(fields);
       if (general) showToast(general, "error");
@@ -165,7 +176,7 @@ function SoulCreateForm({ isOpen, onClose, onCreated }: SoulCreateModalProps) {
         loading={loading}
         disabled={!name.trim()}
       >
-        {loading ? t("souls.form.submitting") : t("souls.form.submit")}
+        {loading ? t("souls.form.submitting") : t(duplicates ? "souls.form.create_anyway" : "souls.form.submit")}
       </Button>
     </div>
   );
@@ -191,6 +202,22 @@ function SoulCreateForm({ isOpen, onClose, onCreated }: SoulCreateModalProps) {
           matches `:focus-visible`, a mouse click on a `<select>` stops matching
           — and the select is where the repainted border was noise. */}
       <form id="soul-create-form" onSubmit={handleSubmit} className="space-y-4">
+        {duplicates && (
+          <div role="alert" data-testid="soul-duplicates" className="space-y-2 border border-[oklch(var(--color-line-strong))] p-3 text-sm text-[oklch(var(--color-ink))]">
+            <p className="m-0">{t("souls.form.duplicate")}</p>
+            {duplicates.length === 0 && <p className="m-0 text-[oklch(var(--color-ink-muted))]">{t("souls.form.duplicate_hidden")}</p>}
+            <ul className="space-y-1">
+              {duplicates.map((soul) => (
+                <li key={soul.id} className="flex flex-wrap items-center gap-2">
+                  <Link href={`/souls/${soul.id}`} className="underline underline-offset-2">{soul.name}</Link>
+                  {soul.soul_code && <span className="font-mono text-xs">{formatSoulCode(soul.soul_code)}</span>}
+                  <SoulStateBadge state={soul.current_state} />
+                  {soul.origin_location && <span className="text-[oklch(var(--color-ink-muted))]">{soul.origin_location}</span>}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         <TextField
           id={nameId}
           label={t("souls.form.name_label")}
@@ -199,6 +226,7 @@ function SoulCreateForm({ isOpen, onClose, onCreated }: SoulCreateModalProps) {
           value={name}
           onChange={(e) => {
             setName(e.target.value)
+            setDuplicates(null)
             clearFieldError('name')
             clearServerError('name')
           }}
@@ -213,6 +241,7 @@ function SoulCreateForm({ isOpen, onClose, onCreated }: SoulCreateModalProps) {
             value={civilization}
             onChange={(e) => {
               setCivilization(e.target.value as typeof civilization)
+              setDuplicates(null)
               clearFieldError('civilization')
               clearServerError('civilization')
             }}
@@ -231,6 +260,7 @@ function SoulCreateForm({ isOpen, onClose, onCreated }: SoulCreateModalProps) {
           value={birthDate}
           onChange={(e) => {
             setBirthDate(e.target.value)
+            setDuplicates(null)
             clearFieldError('birth_date')
             clearServerError('birth_date')
           }}

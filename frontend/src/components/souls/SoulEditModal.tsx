@@ -20,8 +20,6 @@ interface SoulEditModalProps {
   onUpdated: () => void;
 }
 
-const STATE_OPTION_VALUES = ["ALIVE", "JUDGING", "DISPOSED", "REINCARNATING", "LOST"] as const;
-
 /** Convert HistoricalDate to HTML date input format (YYYY-MM-DD). */
 const historicalDateToInputValue = (date: HistoricalDate | null | undefined): string => {
   if (!date || !date.month || !date.day) return "";
@@ -55,7 +53,6 @@ function SoulEditForm({ isOpen, onClose, soul, onUpdated }: SoulEditModalProps) 
   const deathDateId = `${formId}-death-date`;
   const fatedDateId = `${formId}-fated-death-date`;
   const locationId = `${formId}-location`;
-  const stateId = `${formId}-state`;
   const regionId = `${formId}-origin-region`;
   const duatId = `${formId}-duat-passage`;
   const continentId = `${formId}-birth-continent`;
@@ -76,15 +73,9 @@ function SoulEditForm({ isOpen, onClose, soul, onUpdated }: SoulEditModalProps) 
   const [deniedImmortality, setDeniedImmortality] = useState<boolean | null>(soul.denied_immortality ?? null);
   const [neutralInLife, setNeutralInLife] = useState<boolean | null>(soul.neutral_in_life ?? null);
   const [ferryPassage, setFerryPassage] = useState<SoulFerryPassage>(soul.ferry_passage ?? "");
-  const [currentState, setCurrentState] = useState<Soul["current_state"]>(soul.current_state || "ALIVE");
 
-  // SETTLED is terminal to an operator — its one way out (back to DISPOSED
-  // when a cross-realm judgment reopens a finished sentence plan) is the
-  // server's, not a pick here; not even LOST — so an operator must not be
-  // able to pick it manually. The control is
-  // disabled rather than removed: `currentState` still holds "SETTLED" and
-  // round-trips on submit instead of silently reverting to the default.
-  const isSettled = soul.current_state === "SETTLED";
+  // 死后的死亡日期不改(服务端 `death_date_required` / `death_date_fixed`):审判与期限都从它算起。没记的可以补。
+  const deathIsFixed = soul.current_state !== "ALIVE" && !!soul.death_date;
   // 阳寿(第五十一批 F-1):只有地府登记;别的文明连字段一起不画,也不发。
   const hasFatedDate = soul.civilization === "CHINESE";
   // 入殿前情形(review P2-9):只有埃及登记,同阳寿一样别的文明不画、不发。
@@ -114,7 +105,6 @@ function SoulEditForm({ isOpen, onClose, soul, onUpdated }: SoulEditModalProps) 
       ...(hasFerryPassage ? { ferry_passage: ferryPassage } : {}),
       // 四大部洲(docs/07 §人道):与阳寿一样只地府登记,别的文明不画、不发。
       ...(hasFatedDate ? { birth_continent: birthContinent } : {}),
-      current_state: currentState,
     };
 
     const result = validate(formData);
@@ -247,7 +237,8 @@ function SoulEditForm({ isOpen, onClose, soul, onUpdated }: SoulEditModalProps) 
             type="date"
             value={deathDate}
             onChange={(e) => setDeathDate(e.target.value)}
-            disabled={updateMutation.isPending}
+            disabled={updateMutation.isPending || deathIsFixed}
+            description={deathIsFixed ? t("souls.form.death_date_fixed") : undefined}
           />
           {hasFatedDate && (
             <TextField
@@ -385,25 +376,6 @@ function SoulEditForm({ isOpen, onClose, soul, onUpdated }: SoulEditModalProps) 
             civilization={soul.civilization}
           />
         </div>
-
-        {/* SETTLED replaces the pick-list rather than joining it — see the
-            `isSettled` note above. The option set is still built two ways, it
-            is just an array now instead of two JSX branches. */}
-        <SelectField
-          id={stateId}
-          label={t("souls.form.state_label")}
-          value={currentState}
-          onChange={(e) => setCurrentState(e.target.value as Soul["current_state"])}
-          disabled={updateMutation.isPending || isSettled}
-          options={
-            isSettled
-              ? [{ value: "SETTLED", label: t("souls.states.SETTLED") }]
-              : STATE_OPTION_VALUES.map((val) => ({
-                  value: val,
-                  label: t(`souls.states.${val}`),
-                }))
-          }
-        />
       </form>
     </BaseModal>
   );
