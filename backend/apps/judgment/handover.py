@@ -19,7 +19,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.judgment import claims
-from apps.judgment.appeals import original_officers
+from apps.judgment.appeals import granted, may_conclude_granted, original_officers
 from apps.judgment.claims import ClaimRefusedError
 from apps.judgment.models import OPEN_APPEAL_STATUSES, OPEN_Q, AppealStatus, CityGod, Judgment, JudgmentAppeal
 
@@ -60,7 +60,8 @@ def _letters(source, tenant_id):
 
 
 def _target_takes_appeal(appeal, target, can_judge) -> bool:
-    return can_judge and target.pk not in original_officers(Judgment.all_objects.get(pk=appeal.judgment_id))
+    return (can_judge and target.pk not in original_officers(Judgment.all_objects.get(pk=appeal.judgment_id))
+            and (not granted(appeal) or may_conclude_granted(appeal, target)))
 
 
 def _target_sees_all(target, rows) -> bool:

@@ -4,6 +4,7 @@ import pytest
 
 from apps.events.models import SoulEvent
 from apps.judgment.models import Judgment, JudgmentAppeal
+from apps.notifications.models import UserNotification
 from apps.souls.models import Soul
 from apps.workflow.models import ApprovalWorkflow, ApprovalWorkflowStatus, CaseType
 from apps.workflow.services import NoAppealAboveMinosError, WorkflowService
@@ -200,8 +201,8 @@ def test_a_finished_ladder_awaits_the_final_decision_then_is_passed_to_the_end(c
     assert _states(ladder)[-1] == (4, "AWAITING_FINAL", None)
     assert [s["state"] for s in ladder["stations"][:3]] == ["PASSED"] * 3
 
-    response = officer_client(final_judge).post(f"{HALL}{appeal_id}/decide/", {"outcome": "UPHELD", "note": "维持"},
-                                                format="json")
+    response = officer_client(final_judge).post(
+        f"{HALL}{appeal_id}/decide/", {"outcome": "AMENDED", "verdict": "PASSED", "note": "改判"}, format="json")
     assert response.status_code == 200, response.data
     assert [s["state"] for s in _ladder(case, appeal_id)["stations"]] == ["PASSED"] * 4
 
@@ -229,3 +230,125 @@ def gr_tenant(db):
     from apps.tenants.models import Tenant
 
     return Tenant.objects.get_or_create(code="GR_HADES", defaults={"display_name": "Hades"})[0]
+
+
+# ── 走完的申诉别人推翻不了,也不会没人能收尾(用户 2026-12-29)────────────────────────
+
+
+def _completed(case, final_judge):
+    """The appeal taken up its flow and passed at every station, `final_judge` at the last."""
+    _upheld_once(case)
+    appeal = JudgmentAppeal.all_objects.get(pk=_escalate(case).data["id"])
+    stations = appeal.workflow.nodes.count()
+    _drive(appeal.workflow, ["PASSED"] * (stations - 1), case["reviewer"])
+    assert _drive(appeal.workflow, ["PASSED"], final_judge).status == ApprovalWorkflowStatus.COMPLETED
+    appeal.refresh_from_db()
+    return appeal
+
+
+def _decide(user, appeal, **body):
+    return officer_client(user).post(f"{HALL}{appeal.pk}/decide/", {"note": "结论", **body}, format="json")
+
+
+def _awaiting(user=None):
+    rows = UserNotification.objects.filter(notification_type="APPEAL_REQUIRED")
+    return list(rows if user is None else rows.filter(user=user))
+
+
+@pytest.fixture
+def final_judge(case):
+    return sp.officer("fengdu", "JUDGE", case["judgment"].tenant)
+
+
+def test_a_granted_appeal_cannot_be_upheld_nor_made_heavier(case, final_judge, django_capture_on_commit_callbacks):
+    with django_capture_on_commit_callbacks(execute=True):
+        appeal = _completed(case, final_judge)
+    [note] = _awaiting()
+    assert note.user_id == final_judge.pk and note.params["kind"] == "appeal_awaiting_decision"
+    assert (note.related_resource, note.related_id) == ("judgment_appeal", str(appeal.pk))
+    detail = officer_client(final_judge).get(f"{HALL}{appeal.pk}/").data
+    assert detail["must_amend"] is True and detail["can_claim"] is False
+
+    refused = _decide(final_judge, appeal, outcome="UPHELD")
+    assert refused.status_code == 409 and refused.data["code"] == "appeal_granted", refused.data
+    appeal.refresh_from_db()
+    assert appeal.status == "IN_REVIEW" and appeal.decided_at is None
+    assert _decide(final_judge, appeal, outcome="AMENDED", verdict="PASSED").status_code == 200
+
+
+def test_a_released_granted_appeal_is_not_open_to_any_other_judge(case, final_judge):
+    appeal = _completed(case, final_judge)
+    assert officer_client(final_judge).post(f"{HALL}{appeal.pk}/release/").status_code == 200
+    other = officer_client(case["reviewer"])
+    assert other.get(f"{HALL}{appeal.pk}/").data["can_claim"] is False
+    refused = other.post(f"{HALL}{appeal.pk}/claim/")
+    assert refused.status_code == 403 and refused.data["code"] == "not_final_judge", refused.data
+    appeal.refresh_from_db()
+    assert appeal.reviewer_id is None
+    assert officer_client(final_judge).post(f"{HALL}{appeal.pk}/claim/").status_code == 200
+
+
+def test_an_administrator_finishes_for_a_final_judge_who_left(case, final_judge):
+    appeal = _completed(case, final_judge)
+    lead = sp.officer("lead", "ADMIN", case["judgment"].tenant)
+    # 终审人还在:管理员不能直接接手(可以先放回)。
+    assert officer_client(lead).post(f"{HALL}{appeal.pk}/claim/").data["code"] == "already_claimed"
+    final_judge.is_active = False
+    final_judge.save()
+    assert officer_client(case["reviewer"]).post(f"{HALL}{appeal.pk}/claim/").data["code"] == "not_final_judge"
+    client = officer_client(lead)
+    assert client.get(f"{HALL}{appeal.pk}/").data["can_claim"] is True
+    assert client.post(f"{HALL}{appeal.pk}/claim/").status_code == 200
+    assert _decide(lead, appeal, outcome="UPHELD").data["code"] == "appeal_granted"
+    response = _decide(lead, appeal, outcome="AMENDED", verdict="PASSED")
+    assert response.status_code == 200, response.data
+
+
+def test_a_flow_finished_by_the_original_judge_calls_the_administrators(case, django_capture_on_commit_callbacks):
+    lead = sp.officer("lead", "ADMIN", case["judgment"].tenant)
+    with django_capture_on_commit_callbacks(execute=True):
+        appeal = _completed(case, case["decider"])
+    assert appeal.reviewer_id is None
+    [note] = _awaiting()
+    assert note.user_id == lead.pk and note.params["kind"] == "appeal_awaiting_claim"
+    assert officer_client(case["decider"]).post(f"{HALL}{appeal.pk}/claim/").data["code"] == "original_judge"
+    assert officer_client(lead).post(f"{HALL}{appeal.pk}/claim/").status_code == 200
+
+
+def test_a_granted_appeal_no_lighter_verdict_is_open_to_can_still_be_closed(case, final_judge):
+    """五逆:不能改判无罪,地府也没有别的更轻的终局裁决 —— 「维持」是唯一能收尾的结论,不能一起堵死。"""
+    Judgment.all_objects.filter(pk=case["judgment"].pk).update(offence="FIVE_HEINOUS")
+    appeal = _completed(case, final_judge)
+    assert officer_client(final_judge).get(f"{HALL}{appeal.pk}/").data["must_amend"] is False
+    assert _decide(final_judge, appeal, outcome="AMENDED", verdict="PASSED").data["code"] == "five_heinous_must_fail"
+    response = _decide(final_judge, appeal, outcome="UPHELD")
+    assert response.status_code == 200, response.data
+
+
+def test_handing_over_a_granted_appeal_to_another_judge_puts_it_back(case, final_judge):
+    from apps.judgment import handover
+
+    appeal = _completed(case, final_judge)
+    assert handover._target_takes_appeal(appeal, case["reviewer"], True) is False
+    lead = sp.officer("lead", "ADMIN", case["judgment"].tenant)
+    assert handover._target_takes_appeal(appeal, lead, True) is True
+
+
+@pytest.mark.parametrize("code, sin, lighter", [
+    ("EU_HEAVEN_HELL", "VENIAL", ["PASSED", "PURGATORY"]),
+    ("EU_HEAVEN_HELL", "MORTAL", []),
+    ("EG_DUAT", None, ["PASSED"]),
+    ("EG_DUAT", "heavy", []),
+])
+def test_the_other_civilizations_each_leave_a_way_to_close(db, code, sin, lighter):
+    """欧洲按大罪 / 小罪、埃及按天平:许可的更轻裁决空了就能维持,没空就必须改轻 —— 两种都收得了尾。"""
+    from apps.judgment import appeals
+    from apps.souls.record_models import RecordType, SoulRecord
+
+    hall = sp.tenant(code)
+    soul, judgment = sp.open_case(hall, name="上诉魂")
+    if sin:
+        SoulRecord.objects.create(soul=soul, record_type=RecordType.DEMERIT, category="GREED", description="罪",
+                                  weight=100, **({"sin_gravity": sin} if sin != "heavy" else {}))
+    judgment.verdict = "FAILED"
+    assert appeals.lighter_verdicts(judgment) == lighter

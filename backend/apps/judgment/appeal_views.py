@@ -15,6 +15,7 @@ from apps.core.viewsets import AuditUserViewSetMixin, CodenameViewSetMixin, Data
 from apps.judgment import appeals
 from apps.judgment.models import AppealStatus, Judgment, JudgmentAppeal, JudgmentKind, Verdict
 from apps.judgment.serializers import JudgmentClaimRefusalSerializer
+from apps.perm.checker import check_permission
 from apps.soul_accounts.me_views import SoulAPIView
 from apps.soul_accounts.serializers import SoulErrorSerializer
 from apps.souls.models import Civilization
@@ -97,16 +98,29 @@ class JudgmentAppealSerializer(_AppealBase):
     original_officer_ids = serializers.SerializerMethodField()
     #: 申诉期截止(`appeals.deadline`:第二次申诉从第一次的结论算)。
     deadline = serializers.SerializerMethodField()
+    #: 请求者此刻能认领(或接手)吗:与 `claim/` 同一条规则。
+    can_claim = serializers.SerializerMethodField()
+    #: 申诉流程已走完、判定成立:只能改轻,不能「维持」(`decide/` 409 `appeal_granted`)。
+    must_amend = serializers.SerializerMethodField()
 
     class Meta:
         model = JudgmentAppeal
         fields = (*_AppealBase.FIELDS, "soul", "soul_name", "reviewer", "reviewer_name", "claimed_at",
-                  "judgment_notes", "original_officer_ids", "deadline")
+                  "judgment_notes", "original_officer_ids", "deadline",
+                  "can_claim", "must_amend")
         read_only_fields = fields
 
     @extend_schema_field(serializers.DateTimeField(allow_null=True))
     def get_deadline(self, obj):
         return serializers.DateTimeField().to_representation(appeals.deadline(obj.judgment))
+
+    def get_can_claim(self, obj) -> bool:
+        user = getattr(self.context.get("request"), "user", None)
+        return (user is not None and user.is_authenticated and obj.reviewer_id != user.pk
+                and check_permission(user, "judgment.execute") and appeals.claim_refusal(obj, user) is None)
+
+    def get_must_amend(self, obj) -> bool:
+        return appeals.must_amend(obj)
 
     def get_reviewer_name(self, obj) -> str | None:
         return (obj.reviewer.display_name or obj.reviewer.username) if obj.reviewer_id else None
@@ -210,7 +224,8 @@ class JudgmentAppealViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUs
     @extend_schema(request=None, responses={200: JudgmentAppealSerializer, **_REFUSALS})
     @action(detail=True, methods=["post"])
     def claim(self, request, pk=None):
-        """认领复核。作出原判的官员 → 403 `original_judge`;别人已认领 → 409 `already_claimed`。"""
+        """认领复核。作出原判的官员 → 403 `original_judge`;别人已认领 → 409 `already_claimed`;申诉流程已走完的只收
+        终审人与持 judgment.assign 的管理员 → 403 `not_final_judge`。"""
         return self._answer(lambda pk: appeals.claim(pk, request.user))
 
     @extend_schema(request=None, responses={200: JudgmentAppealSerializer, **_REFUSALS})
@@ -223,7 +238,8 @@ class JudgmentAppealViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUs
                    responses={200: JudgmentAppealSerializer, 400: JudgmentClaimRefusalSerializer, **_REFUSALS})
     @action(detail=True, methods=["post"])
     def decide(self, request, pk=None):
-        """维持(UPHELD)或改判(AMENDED + verdict)。`note` 必填,灵魂看得到。"""
+        """维持(UPHELD)或改判(AMENDED + verdict)。`note` 必填,灵魂看得到。申诉流程已走完(判定成立)而有更轻的
+        裁决可改时,维持或改重 → 409 `appeal_granted`(`verdicts`:可改的)。"""
         body = JudgmentAppealDecideSerializer(data=request.data)
         body.is_valid(raise_exception=True)
         data = body.validated_data

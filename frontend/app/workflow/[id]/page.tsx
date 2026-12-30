@@ -479,6 +479,16 @@ export default function WorkflowDetailPage() {
                 href={`/judgment/appeals/${workflow.judgment_appeal.id}`}
               />{" "}
               · {t("appeals.round", { round: String(workflow.judgment_appeal.round) })}
+              {/* 流程走完而申诉还没有结论:终审官员下一步在申诉页上作结论。 */}
+              {workflow.status === "COMPLETED" && ["PENDING", "IN_REVIEW"].includes(workflow.judgment_appeal.status) && (
+                <Link
+                  data-testid="workflow-appeal-decide"
+                  href={`/judgment/appeals/${workflow.judgment_appeal.id}`}
+                  className="ml-2 underline underline-offset-2"
+                >
+                  {t("appeals.go_decide")}
+                </Link>
+              )}
             </span>
           )}
         </div>

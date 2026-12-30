@@ -7,7 +7,8 @@
   土地公登记一律拒绝,整笔回滚(`Soul.opening_fields` 里抛,调用方的事务一起撤)。别的文明不经城隍。
 * 初审:分在这位城隍名下的官员(或持 `judgment.assign` 的殿管理员)
   - 解送(SENT_ON,批语可空):案子进十殿的队列,此后照常认领、结案。横死的仍按 `held_until` 押在枉死城。
-  - 退回补正(RETURNED,批语必填):缺资料,案子留在城隍处;通知本殿管理员。补好之后同一位城隍解送。
+  - 退回补正(RETURNED,批语必填):缺资料,案子留在城隍处;通知本殿管理员。补好之后管理员点「已补正」
+    (`resubmit`)送回 PENDING、通知名下官员,或由城隍直接解送。
   - 改交(管理员):出身地写错、分错了城隍时,改交另一位,状态回到 PENDING。
 * PENDING / RETURNED 时十殿不能认领、改派、暂缓、结案(`claims._assert_pending` / `lock_for_conclude` 409
   `at_city_god`),十殿的队列(`views.PENDING`)也不列它。
@@ -92,18 +93,28 @@ def initial_fields(soul) -> dict:
     return {"city_god": god, "city_god_status": CityGodStatus.PENDING}
 
 
-def received(judgment, transferred_from=None, transferred_from_name="") -> None:
+def received(judgment, transferred_from=None, transferred_from_name="", corrected_by=None) -> None:
     """记一笔 CITY_GOD_RECEIVED(在调用方的事务里),提交后通知这位城隍名下的官员;名下没有官员时通知本殿管理员
-    (只有他们能办,2026-10-24 用户决定)。没交城隍的不做事。"""
+    (只有他们能办,2026-10-24 用户决定)。`corrected_by`:补正过又送回来的(`resubmit`),不再通知补正的那个人自己。
+    没交城隍的不做事。"""
     if judgment.city_god_id is None or judgment.city_god_status != CityGodStatus.PENDING:
+        return
+    if corrected_by is not None:
+        _event(judgment, "CITY_GOD_RECEIVED", corrected=True)
+        _notify_after_commit([pk for pk in _receivers(judgment) if pk != corrected_by.pk], "CITY_GOD_CASE_RECEIVED",
+                             judgment, city_god=judgment.city_god.name, kind="city_god_case_corrected",
+                             by=corrected_by.display_name or corrected_by.username)
         return
     extra = ({"transferred_from": str(transferred_from), "transferred_from_name": transferred_from_name}
              if transferred_from else {})
     _event(judgment, "CITY_GOD_RECEIVED", **extra)
-    god = judgment.city_god
-    officers = list(control_m2m(god, "officers").filter(is_active=True).values_list("pk", flat=True))
-    _notify_after_commit(officers or _hall_admins(judgment.tenant_id), "CITY_GOD_CASE_RECEIVED", judgment,
-                         city_god=god.name)
+    _notify_after_commit(_receivers(judgment), "CITY_GOD_CASE_RECEIVED", judgment, city_god=judgment.city_god.name)
+
+
+def _receivers(judgment) -> list:
+    """收案的人:这位城隍名下的在职官员,一个都没有时是本殿管理员。"""
+    officers = list(control_m2m(judgment.city_god, "officers").filter(is_active=True).values_list("pk", flat=True))
+    return officers or _hall_admins(judgment.tenant_id)
 
 
 # ── 初审 ────────────────────────────────────────────────────────────────
@@ -181,6 +192,18 @@ def return_case(pk, user, note: str) -> Judgment:
     return judgment
 
 
+def resubmit(pk, user) -> Judgment:
+    """已补正(视图要 `city_god.manage`):退回的案子资料补好了,送回待初审,通知名下官员。只有 RETURNED 的能送回。
+    退回的批语留着:名下官员据它核对补的是不是那几样。"""
+    with transaction.atomic():
+        judgment = _lock(pk)
+        _assert_at_city_god(judgment, CityGodStatus.RETURNED)
+        judgment.city_god_status = CityGodStatus.PENDING
+        _save(judgment, "city_god_status")
+        received(judgment, corrected_by=user)
+    return judgment
+
+
 def transfer(pk, user, target: CityGod) -> Judgment:
     """改交另一位城隍(视图要 `judgment.assign`)。目标必须是同一殿、未删除的城隍。"""
     with transaction.atomic():
@@ -235,7 +258,7 @@ def _notify_after_commit(user_ids, notification_type, judgment, **params) -> Non
         from apps.notifications import messages
         from apps.perm.data_scope import visible_to
 
-        title, body = messages.render(messages.DEFAULT_LOCALE, messages.KIND_BY_TYPE[notification_type], params)
+        title, body = messages.render(messages.DEFAULT_LOCALE, messages.kind_for(notification_type, params), params)
         cache = {}
         for user in User.objects.filter(pk__in=user_ids, is_active=True):
             # 数据范围(B3b):名下官员是指派人,恒可见;退路里的殿主若看不到这件案子,不收它的灵魂名。

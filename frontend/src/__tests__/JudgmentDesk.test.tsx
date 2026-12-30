@@ -143,7 +143,9 @@ const concludeViaLayer = async () => {
     fireEvent.click(within(layer).getByRole("button", { name: tZh("reject.sheet.confirm") }));
     return;
   }
-  fireEvent.click(await within(layer).findByRole("button", { name: tZh("judgment.detail.conclude_with_workflow") }));
+  // 再审裁决(地府的存疑、重审)不进审批,那一键就是「盖印并结案」。
+  const labels = [tZh("judgment.detail.conclude_with_workflow"), tZh("judgment.desk.stamp")];
+  fireEvent.click(await within(layer).findByRole("button", { name: (name) => labels.some((l) => name.startsWith(l)) }));
 };
 
 beforeEach(() => {
@@ -217,7 +219,7 @@ describe("裁决键 1–4 与 ⌘⏎", () => {
     fireEvent.change(notesBox(), { target: { value: "功过相抵,暂入救济门" } });
     fireEvent.keyDown(notesBox(), { key: "Enter", metaKey: true });
     const layer = await screen.findByTestId("confirm-layer");
-    expect(layer).toHaveTextContent(tZh("judgment.desk.confirm_body", { verdict: tZh("judgment.verdicts.purgatory") }));
+    expect(layer).toHaveTextContent(tZh("judgment.desk.confirm_body_retry", { verdict: tZh("judgment.verdicts.purgatory") }));
     await act(async () => {});
     expect(judgmentApi.conclude).not.toHaveBeenCalled();
     // 层开着时 1–4 不改裁决:层上写着的就是要落的那一个。
@@ -246,13 +248,12 @@ describe("裁决键 1–4 与 ⌘⏎", () => {
     });
     renderPage();
     await screen.findAllByRole("radio");
+    fireEvent.keyDown(document.body, { key: "1" });
     const box = screen.getByRole("checkbox", { name: new RegExp(tZh("judgment.detail.create_workflow")) }) as HTMLInputElement;
     expect(box.checked).toBe(true);
     expect(box.disabled).toBe(true);
     expect(screen.getByText(tZh("judgment.detail.workflow_forced_original"))).toBeInTheDocument();
     expect(screen.queryByText(tZh("judgment.detail.create_workflow_hint"))).toBeNull();
-
-    fireEvent.keyDown(document.body, { key: "1" });
     fireEvent.click(toConfirm());
     const layer = await screen.findByTestId("confirm-layer");
     expect(within(layer).queryByRole("button", { name: tZh("judgment.desk.stamp") })).toBeNull();
@@ -288,6 +289,27 @@ describe("裁决键 1–4 与 ⌘⏎", () => {
     await waitFor(() => expect(judgmentApi.conclude).toHaveBeenCalledTimes(1));
     expect(judgmentApi.conclude.mock.calls[0][1]).toMatchObject({ create_workflow: true });
     expect(judgmentApi.conclude.mock.calls[0][1]).not.toHaveProperty("skip_node_orders");
+  });
+
+  it("判重审:跳过选站,不勾审批流,提示另开一案,不写「待审批」", async () => {
+    workflowApi.flowPreview.mockResolvedValue({
+      data: { name: "十殿审判流程", stations: [{ node_order: 1, node_name: "分流", court_code: "", approver: "秦广王", approver_role: null, is_required: false }], foreign: [] },
+    });
+    renderPage();
+    await screen.findAllByRole("radio");
+    fireEvent.keyDown(document.body, { key: "4" });
+    expect((screen.getByRole("checkbox", { name: new RegExp(tZh("judgment.detail.create_workflow")) }) as HTMLInputElement).checked).toBe(false);
+    expect(screen.getByText(tZh("judgment.detail.workflow_not_for_retry"))).toBeInTheDocument();
+    expect(screen.queryByText(tZh("judgment.detail.workflow_forced_original"))).toBeNull();
+    fireEvent.click(toConfirm());
+    const layer = await screen.findByTestId("confirm-layer");
+    expect(within(layer).queryByRole("button", { name: tZh("workflow.pick.next") })).toBeNull();
+    // ⌘⏎ 一下就落,不先走一个看不见的「第 2 步」。
+    fireEvent.keyDown(document.body, { key: "Enter", metaKey: true });
+    await waitFor(() => expect(judgmentApi.conclude).toHaveBeenCalledTimes(1));
+    expect(judgmentApi.conclude.mock.calls[0][1]).not.toHaveProperty("skip_node_orders");
+    await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith(tZh("judgment.detail.conclude_success_retry"), "success"));
+    expect(mockShowToast).not.toHaveBeenCalledWith(tZh("judgment.detail.conclude_success"), "success");
   });
 
   it("⌘⏎ 与落判按钮同一道门:没有 judgment.execute 就不落判", async () => {
@@ -1279,7 +1301,7 @@ describe("卷宗 · 台:去处 1–4", () => {
     await screen.findAllByRole("radio");
     expect(screen.getByTestId("dossier-seal-pending")).toBeInTheDocument();
     expect(screen.queryByTestId("dossier-seal")).toBeNull();
-    expect(screen.getByText(tZh("caseDesk.dossier.judge.hint"))).toBeInTheDocument();
+    expect(screen.getByText(tZh("caseDesk.dossier.judge.hint_retry"))).toBeInTheDocument();
     a.unmount();
 
     judgmentApi.get.mockResolvedValue({ data: judgment({ is_final: true, verdict: "FAILED", notes: "所犯属实", concluded_at: "2026-06-01T08:00:00Z" }) });
@@ -1294,6 +1316,26 @@ describe("卷宗 · 台:去处 1–4", () => {
     // 落印之后不再有去处可选,也没有落印键。
     expect(within(decision).queryByRole("radio")).toBeNull();
     expect(screen.queryByRole("button", { name: tZh("caseDesk.dossier.judge.seal") })).toBeNull();
+  });
+
+  it("审批被驳回 / 撤回的原审:页头标出并链到新案,没有文书、下载、打印,也没有「看判词全文」", async () => {
+    const sealed = { is_final: true, verdict: "FAILED", notes: "所犯属实", concluded_at: "2026-06-01T08:00:00Z", workflow: "wf-1" };
+    judgmentApi.get.mockResolvedValue({ data: judgment(sealed) });
+    const a = renderPage();
+    expect(await screen.findByTestId("desk-doc-card")).toBeInTheDocument();
+    expect(screen.queryByTestId("judgment-voided")).toBeNull();
+    a.unmount();
+
+    judgmentApi.get.mockResolvedValue({ data: judgment({ ...sealed, voided: { ending: "REJECTED", retrial: "j-new", retrial_case_number: "CN-2026-0043" } }) });
+    renderPage();
+    const mark = await screen.findByTestId("judgment-voided");
+    expect(mark).toHaveTextContent(tZh("caseDesk.dossier.judge.voided_rejected"));
+    expect(within(mark).getByRole("link")).toHaveAttribute("href", "/judgment/j-new");
+    expect(within(mark).getByRole("link")).toHaveTextContent("CN-2026-0043");
+    expect(screen.queryByTestId("desk-doc-card")).toBeNull();
+    expect(screen.queryByRole("button", { name: tZh("print.button") })).toBeNull();
+    expect(screen.queryByText(tZh("caseDesk.dossier.judge.full_text"))).toBeNull();
+    expect(screen.getByText(tZh("caseDesk.dossier.judge.voided_note"))).toBeInTheDocument();
   });
 });
 
@@ -1364,14 +1406,14 @@ describe("v3 · 盖印确认层", () => {
     expect(radio("FAILED").checked).toBe(true);
   });
 
-  it("再审裁决(地府的存疑)和不要流程的加减项落印即定:写「不可撤回」,不写进入审批", async () => {
+  it("再审裁决(地府的存疑)和不要流程的加减项落印即定:再审的写另开一案,加减项写「不可撤回」,都不写进入审批", async () => {
     const a = renderPage();
     await screen.findAllByRole("radio");
     fireEvent.keyDown(document.body, { key: "3" });
-    expect(screen.getByText(tZh("caseDesk.dossier.judge.hint"))).toBeInTheDocument();
+    expect(screen.getByText(tZh("caseDesk.dossier.judge.hint_retry"))).toBeInTheDocument();
     fireEvent.click(toConfirm());
     let layer = await screen.findByTestId("confirm-layer");
-    expect(layer).toHaveTextContent(tZh("judgment.desk.irreversible"));
+    expect(layer).toHaveTextContent(tZh("judgment.desk.to_retrial"));
     expect(layer).not.toHaveTextContent(tZh("judgment.desk.to_approval"));
     a.unmount();
 

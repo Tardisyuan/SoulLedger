@@ -167,6 +167,7 @@ describe("where a tapped push lands", () => {
     expect(noticeLanding({ related_resource: "soul", related_id: "s1" })).toEqual({ tab: "todo", soul: "s1" });
     expect(noticeIsDeskOnly({ related_resource: "scheduler" })).toBe(true);
     expect(noticeIsDeskOnly({ related_resource: "CrossTenantJudgment" })).toBe(true);
+    expect(noticeIsDeskOnly({ related_resource: "judgment_appeal" })).toBe(true);
     expect(noticeIsDeskOnly({ related_resource: "judgment" })).toBe(false);
     expect(noticeLanding({ related_resource: "workflow", related_id: null })).toBeNull();
     expect(noticeLanding({})).toBeNull();

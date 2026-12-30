@@ -94,6 +94,16 @@ describe("欧洲", () => {
     expect(verdictDocument(purg, tz)!.sins).toBeUndefined();
   });
 
+  it("炼狱第几层只认处置的界域:没落到具体一层就不写层数,也不从引用的罪去猜", () => {
+    for (const realmCode of ["EU_PURGATORY", "EU_ANTEPURGATORY", null]) {
+      const doc = verdictDocument({ ...eu, verdict: "PURGATORY", realmCode, citedDeadlySins: ["greed", "envy"] }, tz)!;
+      expect(doc.ruling).toBe("无未悔的大罪，入炼狱，由下而上涤罪。");
+      expect(doc.ruling).not.toMatch(/层|未记录|\d/);
+    }
+    // 引用的罪与处置不在同一层时,写处置的那一层。
+    expect(verdictDocument({ ...eu, verdict: "PURGATORY", realmCode: "EU_PURGATORY_T5_AVARICE", citedDeadlySins: ["envy"] }, tz)!.ruling).toContain("第 5 层");
+  });
+
   it("第一圈林勃不是刑罚,也不是大罪(措辞审查 EU-1)", () => {
     const limbo = verdictDocument({ ...eu, verdict: "FAILED", realmCode: "EU_HELL_1ST", citedDeadlySins: ["pride"] }, tz)!;
     expect(limbo.ruling).toBe("未受洗，又没有更重的罪，入第一圈林勃。此处不施刑罚。");

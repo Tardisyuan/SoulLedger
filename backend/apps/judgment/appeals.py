@@ -18,6 +18,9 @@
 灵魂可用剩下的次数把申诉送进本文明的多站申诉流程(`CaseType.APPEAL` 模板:地府 魏征 → 原殿 → 上级殿 → 酆都大帝,
 杜阿特 Isis → Nephthys → Osiris,彼岸 受理 → Michael 呈上 → Christ 终审)。流程驳回 = 申诉不成立、维持原判(自动);
 流程走完 = 申诉成立,终审那位官员成为复核人,照常 `decide`(改判的计划与补偿同一套)。流程跑着时不能认领、决定、撤回。
+走完之后别的官员不能推翻它(用户 2026-12-29):只有终审站的审批人,或他不能作结论时持 `judgment.assign` 的管理员接手
+(`claim_refusal`);结论只能改轻(409 `appeal_granted`),除非案子的事实一条更轻的裁决都不许(`must_amend`)——
+那时才能维持,否则这份申诉永远结不了。
 
 事件写在同一事务里(CLAUDE.md 事件日志一节);推送由事件经 `apps/soul_push` 在提交后发出。
 拒绝一律 `AppealRefusedError`(稳定的 `code`),在任何写入之前抛出。
@@ -27,7 +30,8 @@ from datetime import timedelta
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
-from apps.judgment.claims import ClaimRefusedError
+from apps.judgment import weighing
+from apps.judgment.claims import ClaimRefusedError, notify_after_commit
 from apps.judgment.models import (
     APPEAL_MAX_ROUNDS,
     APPEAL_WINDOW_DAYS,
@@ -37,6 +41,7 @@ from apps.judgment.models import (
     JudgmentAppeal,
     JudgmentKind,
 )
+from apps.perm.checker import check_permission, holders_or_hall_less_admins
 from apps.souls.models import Civilization, Soul
 
 
@@ -149,17 +154,16 @@ def appeal_refusal(judgment, account):
     if judgment.kind != JudgmentKind.ORIGINAL:
         return AppealRefusedError("Only an original judgment can be appealed.", "not_appealable")
     from apps.judgment.models import case_civilization, hears_again
-    from apps.judgment.weighing import has_retrial, origin_flow_open
 
     # A conclusion that no longer stands (flow walk 2026-11-12 F-JUDG-01): a verdict that hears the case again
     # (RETRY, a wavering scale) or a case withdrawn and heard again after its flow was refused / cancelled. The
     # retrial carries the soul's fate; amending the old case only rewrote its `verdict`, moving nothing.
-    if hears_again(case_civilization(judgment), judgment.verdict) or has_retrial(judgment):
+    if hears_again(case_civilization(judgment), judgment.verdict) or weighing.has_retrial(judgment):
         # `not_appealable`, the code the soul apps already word (not a new one): to the soul it is the same answer.
         return AppealRefusedError("This judgment is being heard again; appeal the new judgment instead.",
                                   "not_appealable")
 
-    if origin_flow_open(judgment=judgment):
+    if weighing.origin_flow_open(judgment=judgment):
         # 原审的审批流程没走完,结论还不算定(用户 2026-10-29,审查 B):申诉与上诉都等它走完。
         return AppealRefusedError("The judgment's approval flow has not finished.", "origin_flow_open")
     rounds = JudgmentAppeal.all_objects.filter(judgment_id=judgment.pk, is_deleted=False)
@@ -324,21 +328,25 @@ def on_ladder_finished(workflow, status, end_reason=""):
         workflow_id=workflow.pk, is_deleted=False, status__in=OPEN_APPEAL_STATUSES).first()
     if appeal is None:
         return
-    from apps.workflow.models import AUTOMATIC_KINDS, NodeStatus
-
     last = workflow.nodes.filter(decided_at__isnull=False).order_by("-decided_at").first()
     if status == ApprovalWorkflowStatus.COMPLETED and not end_reason:
-        # 走完:复核人是最后一位**批准**的人工站审批人(2026-10-29)。此前取「最后决定的人」,那可能是越级推进
-        # 越过终审站的人(节点 ESCALATED),或空;而结果是原判官员时同样不能复核(`original_officers`)——
-        # 这两种都置空,申诉留在待认领队列里由别人认领。
-        final = (workflow.nodes.filter(status=NodeStatus.APPROVED).exclude(kind__in=AUTOMATIC_KINDS)
-                 .order_by("-decided_at").first())
-        reviewer = final.approver_id if final is not None else None
-        if reviewer in original_officers(Judgment.all_objects.get(pk=appeal.judgment_id)):
-            reviewer = None
-        appeal.reviewer_id = reviewer
+        # 走完:复核人是终审那位(`_final_approver`)。他是原判官员(`original_officers`)、已停用或不能办案时置空,
+        # 由管理员认领(`claim_refusal`)。两种都通知要作结论的人。
+        judgment = Judgment.all_objects.get(pk=appeal.judgment_id)
+        final = _final_approver(workflow)
+        reviewer = final if _can_judge(final) and final.pk not in original_officers(judgment) else None
+        appeal.reviewer = reviewer
         appeal.claimed_at = timezone.now() if reviewer is not None else None
         appeal.save(update_fields=["reviewer", "claimed_at"])
+        params = {"soul": appeal.soul.name, "case": judgment.case_number}
+        if reviewer is not None:
+            notify_after_commit([reviewer.pk], "APPEAL_REQUIRED", "appeal_awaiting_decision", appeal.pk, params,
+                                related_resource="judgment_appeal")
+        else:
+            admins = [u.pk for u in holders_or_hall_less_admins(appeal.tenant_id, ASSIGN_CODENAME)
+                      if u.pk not in original_officers(judgment)]
+            notify_after_commit(admins, "APPEAL_REQUIRED", "appeal_awaiting_claim", appeal.pk, params,
+                                related_resource="judgment_appeal", visible=judgment)
         return
     appeal.reviewer_id = last.approver_id if last is not None else None
     appeal.claimed_at = timezone.now()
@@ -369,23 +377,91 @@ def withdraw(account, appeal_id):
 
 # ── 官员 ────────────────────────────────────────────────────────────────
 
+ASSIGN_CODENAME = "judgment.assign"
+
+
+def _can_judge(user) -> bool:
+    """这个人此刻能不能作结论:在职、持 `judgment.execute`(认领与决定两个接口的码)。"""
+    return user is not None and user.is_active and check_permission(user, "judgment.execute")
+
+
+def _final_approver(workflow):
+    """最后一位**批准**的人工站审批人(2026-10-29);越过终审站的越级推进(ESCALATED)不算。"""
+    from apps.workflow.models import AUTOMATIC_KINDS, NodeStatus
+
+    passed = [n for n in workflow.nodes.all()
+              if n.status == NodeStatus.APPROVED and n.kind not in AUTOMATIC_KINDS and n.decided_at is not None]
+    return max(passed, key=lambda n: n.decided_at).approver if passed else None
+
+
+def granted(appeal) -> bool:
+    """申诉流程走完了:申诉成立,只差结论。"""
+    return (appeal.workflow_id is not None and appeal.workflow.status == "COMPLETED"
+            and not appeal.workflow.end_reason)
+
+
+def may_conclude_granted(appeal, user) -> bool:
+    """走完的申诉由谁作结论:终审站的审批人,或持 `judgment.assign` 的管理员(终审人停用、离任时收尾)。"""
+    final = _final_approver(appeal.workflow)
+    return (final is not None and final.pk == user.pk) or check_permission(user, ASSIGN_CODENAME)
+
+
+def claim_refusal(appeal, user):
+    """`user` 此刻能否认领:None,或拒绝它的 `AppealRefusedError`。`claim` 与序列化器的 `can_claim` 问同一条。"""
+    if appeal.status not in OPEN_APPEAL_STATUSES:
+        return AppealRefusedError(f"This appeal is {appeal.status}.", "appeal_closed")
+    if (running := _ladder_running(appeal)) is not None:
+        return running
+    if user.pk in original_officers(appeal.judgment):
+        return AppealRefusedError("The officer who decided the judgment cannot review its appeal.",
+                                  "original_judge", status=403)
+    if appeal.reviewer_id == user.pk:
+        return None
+    done = granted(appeal)
+    if done and not may_conclude_granted(appeal, user):
+        return AppealRefusedError("The appeal flow has upheld this appeal; only its final judge, or an officer who "
+                                  "may reassign cases, can conclude it.", "not_final_judge", status=403)
+    # 走完的申诉,认领着的人已停用或不能再办案:管理员直接接手,不必先放回。
+    if appeal.reviewer_id is not None and not (done and not _can_judge(appeal.reviewer)):
+        return AppealRefusedError("Another officer is reviewing this appeal.", "already_claimed",
+                                  reviewer=appeal.reviewer_id)
+    return None
+
+
+def lighter_verdicts(judgment) -> list:
+    """比现在的裁决轻、而且这件案子的事实许可的裁决(大罪、不实的告白、五逆、天平;与改判时同一组检查)。"""
+    from apps.sentence_plan import requests as plan_requests
+
+    found = []
+    for verdict in VERDICT_SEVERITY:
+        if not _lighter(verdict, judgment.verdict):
+            continue
+        try:
+            plan_requests.refuse_verdict_by_facts(judgment.soul, judgment, verdict)
+            if weighing.applies(judgment):
+                weighing.weigh(judgment, verdict)
+        except (plan_requests.PlanChangeRefusedError, weighing.WeighingRefusedError):
+            continue
+        found.append(verdict)
+    return found
+
+
+def must_amend(appeal) -> bool:
+    """走完的申诉不能再选「维持」。一条更轻的裁决都不许(天平判重、五逆、未悔的大罪,或原判已是最轻)时可以,
+    不然它永远结不了。"""
+    return (appeal.status in OPEN_APPEAL_STATUSES and granted(appeal)
+            and bool(lighter_verdicts(appeal.judgment)))
+
 
 def claim(appeal_id, user):
-    """认领复核。原判官员 → 403 `original_judge`;别人已认领 → 409 `already_claimed`;重复认领自己的 → 不写。"""
+    """认领复核。原判官员 → 403 `original_judge`;别人已认领 → 409 `already_claimed`;走完的申诉只收终审人与管理员
+    → 403 `not_final_judge`;重复认领自己的 → 不写。"""
     with transaction.atomic():
         appeal = _lock_appeal(appeal_id)
-        if appeal.status not in OPEN_APPEAL_STATUSES:
-            raise AppealRefusedError(f"This appeal is {appeal.status}.", "appeal_closed")
-        if (running := _ladder_running(appeal)) is not None:
-            raise running
-        if user.pk in original_officers(Judgment.all_objects.get(pk=appeal.judgment_id)):
-            raise AppealRefusedError("The officer who decided the judgment cannot review its appeal.",
-                                     "original_judge", status=403)
+        if (refusal := claim_refusal(appeal, user)) is not None:
+            raise refusal
         if appeal.reviewer_id == user.pk:
             return appeal
-        if appeal.reviewer_id is not None:
-            raise AppealRefusedError("Another officer is reviewing this appeal.", "already_claimed",
-                                     reviewer=appeal.reviewer_id)
         appeal.reviewer = user
         appeal.claimed_at = timezone.now()
         appeal.status = AppealStatus.IN_REVIEW
@@ -397,15 +473,13 @@ def release(appeal_id, user):
     """把认领了的申诉放回待复核(流程走查 2026-11-12 F-JUDG-06):复核人自己,或持 `judgment.assign` 的殿主。
     此前认领后只有整人交接才改得动复核人,误认领或长期不在的那一份就停在 IN_REVIEW。
     没人认领 → 409 `not_claimed`;别人认领的、自己又不持 `judgment.assign` → 403 `not_reviewer`。"""
-    from apps.perm.checker import check_permission
-
     with transaction.atomic():
         appeal = _lock_appeal(appeal_id)
         if appeal.status not in OPEN_APPEAL_STATUSES:
             raise AppealRefusedError(f"This appeal is {appeal.status}.", "appeal_closed")
         if appeal.reviewer_id is None:
             raise AppealRefusedError("Nobody is reviewing this appeal.", "not_claimed")
-        if appeal.reviewer_id != user.pk and not check_permission(user, "judgment.assign"):
+        if appeal.reviewer_id != user.pk and not check_permission(user, ASSIGN_CODENAME):
             raise AppealRefusedError("Only its reviewer or the hall lead can put this appeal back.", "not_reviewer",
                                      status=403)
         appeal.reviewer = None
@@ -435,6 +509,12 @@ def decide(appeal_id, user, *, outcome, note, verdict=None, keep_foreign_stops=N
         if appeal.reviewer_id != user.pk:
             raise AppealRefusedError("Only the officer reviewing this appeal can decide it; claim it first.",
                                      "not_reviewer", status=403, reviewer=appeal.reviewer_id)
+        judgment = appeal.judgment
+        if ((outcome == AppealStatus.UPHELD or (verdict and verdict != judgment.verdict
+                                                and not _lighter(verdict, judgment.verdict)))
+                and must_amend(appeal)):
+            raise AppealRefusedError("The appeal flow has upheld this appeal; amend the judgment to a lighter verdict.",
+                                     "appeal_granted", verdicts=lighter_verdicts(judgment))
         _settle(soul, appeal, outcome, note, verdict, keep_foreign_stops)
     return appeal
 
@@ -454,8 +534,6 @@ def _settle(soul, appeal, outcome, note, verdict=None, keep_foreign_stops=None):
                                      "verdict_unchanged", status=400)
         # 埃及:改判同样是天平给的(review 2026-11-01 #9;docs/02 §5)—— FAILED 改 PASSED 必须心比羽轻,
         # 与结案同一条 `weighing.weigh`,在任何写入之前拒绝。
-        from apps.judgment import weighing
-
         weighed = None
         if weighing.applies(judgment) and verdict not in weighing.WAVERING_VERDICTS:
             try:

@@ -9792,7 +9792,9 @@ paths:
   /api/v1/judgment/appeals/{id}/claim/:
     post:
       operationId: v1_judgment_appeals_claim_create
-      description: 认领复核。作出原判的官员 → 403 `original_judge`;别人已认领 → 409 `already_claimed`。
+      description: |-
+        认领复核。作出原判的官员 → 403 `original_judge`;别人已认领 → 409 `already_claimed`;申诉流程已走完的只收
+        终审人与持 judgment.assign 的管理员 → 403 `not_final_judge`。
       parameters:
       - in: path
         name: id
@@ -9833,7 +9835,9 @@ paths:
   /api/v1/judgment/appeals/{id}/decide/:
     post:
       operationId: v1_judgment_appeals_decide_create
-      description: 维持(UPHELD)或改判(AMENDED + verdict)。`note` 必填,灵魂看得到。
+      description: |-
+        维持(UPHELD)或改判(AMENDED + verdict)。`note` 必填,灵魂看得到。申诉流程已走完(判定成立)而有更轻的
+        裁决可改时,维持或改重 → 409 `appeal_granted`(`verdicts`:可改的)。
       parameters:
       - in: path
         name: id
@@ -10117,10 +10121,58 @@ paths:
               schema:
                 $ref: '#/components/schemas/CityGodCase'
           description: ''
+  /api/v1/judgment/city-god-cases/{id}/resubmit/:
+    post:
+      operationId: v1_judgment_city_god_cases_resubmit_create
+      description: 已补正:退回的案子送回待初审,通知名下官员。不是退回的 → 409 `not_at_city_god`。
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this Judgment.
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CityGodCase'
+          description: ''
+        '400':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/CityGodCaseRefusal'
+          description: ''
+        '403':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/CityGodCaseRefusal'
+          description: ''
+        '404':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/CityGodCaseRefusal'
+          description: ''
+        '409':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/CityGodCaseRefusal'
+          description: ''
   /api/v1/judgment/city-god-cases/{id}/return/:
     post:
       operationId: v1_judgment_city_god_cases_return_create
-      description: 退回补正(缺资料)。`note` 必填。只有 PENDING 的能退回;补好之后用 `send_on/` 解送。
+      description: 退回补正(缺资料)。`note` 必填。只有 PENDING 的能退回;补好之后 `resubmit/` 送回待初审,或直接
+        `send_on/` 解送。
       parameters:
       - in: path
         name: id
@@ -30398,6 +30450,16 @@ components:
       - error_kind
       - latency_ms
       - ok
+    EndingEnum:
+      enum:
+      - WITHDRAWN
+      - REJECTED
+      - CANCELLED
+      type: string
+      description: |-
+        * `WITHDRAWN` - WITHDRAWN
+        * `REJECTED` - REJECTED
+        * `CANCELLED` - CANCELLED
     EntityTypeEnum:
       enum:
       - soul
@@ -33243,7 +33305,14 @@ components:
           format: date-time
           nullable: true
           readOnly: true
+        can_claim:
+          type: boolean
+          readOnly: true
+        must_amend:
+          type: boolean
+          readOnly: true
       required:
+      - can_claim
       - case_number
       - claimed_at
       - compensations
@@ -33258,6 +33327,7 @@ components:
       - judgment_concluded_at
       - judgment_notes
       - ladder
+      - must_amend
       - new_verdict
       - original_officer_ids
       - original_verdict
@@ -34087,6 +34157,16 @@ components:
           format: uuid
           nullable: true
           readOnly: true
+        voided:
+          allOf:
+          - $ref: '#/components/schemas/JudgmentVoided'
+          nullable: true
+          readOnly: true
+        disposition:
+          allOf:
+          - $ref: '#/components/schemas/JudgmentDispositionSummary'
+          nullable: true
+          readOnly: true
       required:
       - admitted_balance
       - amends_plan_id
@@ -34121,6 +34201,7 @@ components:
       - deferred_by
       - deferred_by_name
       - demerit_score
+      - disposition
       - draft_destination_realm_id
       - draft_eternal
       - draft_saved_at
@@ -34169,9 +34250,23 @@ components:
       - stale_since
       - untimely
       - verdict
+      - voided
       - wangsi_held
       - weighing_result
       - workflow
+    JudgmentDispositionSummary:
+      type: object
+      description: What the verdict document reads of the case's disposition.
+      properties:
+        realm_code:
+          type: string
+          nullable: true
+        suggested_rebirth_form:
+          type: string
+          nullable: true
+      required:
+      - realm_code
+      - suggested_rebirth_form
     JudgmentDraft:
       type: object
       description: 'The draft as stored: what a save returns, and what a 409 hands
@@ -35069,6 +35164,23 @@ components:
           readOnly: true
       required:
       - notified
+    JudgmentVoided:
+      type: object
+      description: The approval of this sealed case ended without passing (`weighing.voided`).
+      properties:
+        ending:
+          $ref: '#/components/schemas/EndingEnum'
+        retrial:
+          type: string
+          format: uuid
+          nullable: true
+        retrial_case_number:
+          type: string
+          nullable: true
+      required:
+      - ending
+      - retrial
+      - retrial_case_number
     JumpSource:
       type: object
       description: |-
@@ -44110,6 +44222,7 @@ components:
       - already_resolved
       - api_key_required
       - appeal_closed
+      - appeal_granted
       - appeal_not_from_judgment
       - appeal_open
       - appeal_rounds_used
@@ -44383,6 +44496,7 @@ components:
       - not_empty
       - not_enabled
       - not_escalatable
+      - not_final_judge
       - not_finished
       - not_foreign
       - not_found
@@ -44643,6 +44757,7 @@ components:
         * `already_resolved` - already_resolved
         * `api_key_required` - api_key_required
         * `appeal_closed` - appeal_closed
+        * `appeal_granted` - appeal_granted
         * `appeal_not_from_judgment` - appeal_not_from_judgment
         * `appeal_open` - appeal_open
         * `appeal_rounds_used` - appeal_rounds_used
@@ -44916,6 +45031,7 @@ components:
         * `not_empty` - not_empty
         * `not_enabled` - not_enabled
         * `not_escalatable` - not_escalatable
+        * `not_final_judge` - not_final_judge
         * `not_finished` - not_finished
         * `not_foreign` - not_foreign
         * `not_found` - not_found

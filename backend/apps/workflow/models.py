@@ -840,23 +840,27 @@ class ApprovalWorkflow(AuditUserFields, models.Model):
             from apps.judgment import appeals
 
             appeals.on_ladder_finished(self, status, end_reason)
-        elif (status == ApprovalWorkflowStatus.REJECTED and self.decides_judgment
+            return
+        from apps.judgment import weighing
+
+        retrial = None
+        if (status == ApprovalWorkflowStatus.REJECTED and self.decides_judgment
               and end_reason not in SYSTEM_END_REASONS):
             # A refused original judgment's flow opens the case again (Egyptian weighing 2026-10-27, every
             # civilization 2026-10-29); a no-op for any other flow. Not for an appeal ladder: a refused appeal
             # closes as upheld (above). Not when the engine ended the flow on nobody's refusal
             # (`SYSTEM_END_REASONS`): only a person refusing withdraws the conclusion. RETURN_LIMIT is a person's
             # FAIL past the cap, so it does.
-            from apps.judgment import weighing
-
-            weighing.reweigh_after_rejection(self)
+            retrial = weighing.reweigh_after_rejection(self)
         if status == ApprovalWorkflowStatus.COMPLETED and self.case_type == CaseType.PURGATORY_REVIEW:
             self._purgatory_review_passed(now)
-        if status == ApprovalWorkflowStatus.COMPLETED and self.decides_judgment and self.case_type != CaseType.APPEAL:
+        if status == ApprovalWorkflowStatus.COMPLETED and self.decides_judgment:
             # 地府判无罪没有处置可执行:原审流程走完,那份没有节点的计划就完成 → 灵魂候转世(用户 2026-10-29)。
             from apps.sentence_plan.services import SentencePlanService
 
             SentencePlanService.on_origin_flow_completed(self.judgment_id)
+        if self.decides_judgment:
+            weighing.tell_sealer(self, retrial)
 
     def _purgatory_review_passed(self, now) -> None:
         """炼狱复核 approved (天堂准入): the soul's purgatory counts as served and it goes up to heaven

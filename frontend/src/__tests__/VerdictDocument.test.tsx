@@ -40,6 +40,8 @@ const judgment: VerdictDocumentProps["judgment"] = {
   cited_deadly_sins: [],
   judge: null,
   final_review_by: null,
+  disposition: null,
+  voided: null,
 };
 
 beforeEach(() => {
@@ -58,6 +60,10 @@ it("renders nothing for a case that is not concluded, or concluded without a fin
   open.unmount();
   const retry = render(<VerdictDocument judgment={{ ...judgment, verdict: "RETRY" }} />);
   expect(retry.container).toBeEmptyDOMElement();
+  retry.unmount();
+  // 审批被驳回 / 撤回:那份结论不作数。
+  const voided = render(<VerdictDocument judgment={{ ...judgment, voided: { ending: "WITHDRAWN", retrial: null, retrial_case_number: null } }} />);
+  expect(voided.container).toBeEmptyDOMElement();
 });
 
 it("lays the Diyu document out vertically in Chinese only, and offers no way to undo the stamp", () => {
@@ -73,6 +79,19 @@ it("lays the Diyu document out vertically in Chinese only, and offers no way to 
   mockLocale = "en";
   const en = render(<VerdictDocument judgment={judgment} />);
   expect(en.container.querySelector("[data-verdict-paper]")).not.toHaveAttribute("data-vertical");
+});
+
+it("names the purgatory terrace of the case's own disposition, and no number without one", () => {
+  const purgatory = { ...judgment, civilization: "EUROPEAN", verdict: "PURGATORY" as const, cited_deadly_sins: ["envy"] };
+  const at = (disposition: VerdictDocumentProps["judgment"]["disposition"]) => {
+    const { container, unmount } = render(<VerdictDocument judgment={{ ...purgatory, disposition }} />);
+    const text = container.querySelector("[data-doc-verdict]")!.textContent;
+    unmount();
+    return text;
+  };
+  expect(at({ realm_code: "EU_PURGATORY_T5_AVARICE", suggested_rebirth_form: null })).toBe("verdict_doc.eu.verdict.purgatory");
+  expect(at({ realm_code: "EU_PURGATORY", suggested_rebirth_form: null })).toBe("verdict_doc.eu.verdict.purgatory_whole");
+  expect(at(null)).toBe("verdict_doc.eu.verdict.purgatory_whole");
 });
 
 it("picks the Republic set for a Greek case stamped REPUBLIC", () => {

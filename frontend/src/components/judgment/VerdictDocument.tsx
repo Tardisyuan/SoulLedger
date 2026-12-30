@@ -52,11 +52,11 @@ export interface VerdictDocumentProps {
     | "cited_deadly_sins"
     | "judge"
     | "final_review_by"
+    | "disposition"
+    | "voided"
   >;
   /** 灵魂的生卒(`Soul.birth_date` / `death_date`),地府正文的生年卒年;没给就写「未记录」。 */
   soul?: { birth_date?: HistoricalDate | null; death_date?: HistoricalDate | null } | null;
-  /** 这件案子的处置:欧洲的圈台号、地府「功多于过」的道别读它;没给就写「未记录」。 */
-  disposition?: { realm_code?: string | null; suggested_rebirth_form?: string | null } | null;
 }
 
 const DownloadIcon = () => (
@@ -173,10 +173,11 @@ export function VerdictPaper({ doc, caseNumber }: { doc: VerdictDocumentText; ca
 
 const yearOf = (d: HistoricalDate | null | undefined) => d?.year ?? null;
 
-/** 文书的字:网页上的卡与 PDF 打印页同一个算法、同一组输入。不是已结的案子就是 null。 */
-export function useVerdictDoc({ judgment, soul, disposition }: VerdictDocumentProps): VerdictDocumentText | null {
+/** 文书的字:网页上的卡与 PDF 打印页同一个算法、同一组输入。不是已结的案子、或审批被驳回 / 撤回的
+ *  (`voided`:那份结论不作数)就是 null。处置(欧洲的圈台号、地府「功多于过」的道别)读详情的 `disposition`。 */
+export function useVerdictDoc({ judgment, soul }: VerdictDocumentProps): VerdictDocumentText | null {
   const { t, locale } = useI18n();
-  return judgment.is_final
+  return judgment.is_final && !judgment.voided
     ? verdictDocument(
         {
           civilization: judgment.civilization,
@@ -193,8 +194,8 @@ export function useVerdictDoc({ judgment, soul, disposition }: VerdictDocumentPr
           offence: judgment.offence,
           failReasons: judgment.fail_reasons,
           failReasonNote: judgment.fail_reason_note,
-          realmCode: disposition?.realm_code,
-          rebirthForm: disposition?.suggested_rebirth_form,
+          realmCode: judgment.disposition?.realm_code,
+          rebirthForm: judgment.disposition?.suggested_rebirth_form,
           greekAccount: judgment.greek_account,
           greekCurability: judgment.greek_curability,
           citedDeadlySins: judgment.cited_deadly_sins,

@@ -5,6 +5,7 @@
 """
 import pytest
 
+from apps.judgment import claims
 from apps.notifications.models import UserNotification
 from tests.soul_account_support import officer_client
 from tests.test_judgment_claim import _case, _fresh, _post, world  # noqa: F401
@@ -38,8 +39,30 @@ class TestTheHolderHears:
         assert note.params["reason"] == "下周轮值" and note.params["to"] == world.users["b"].username
         assert note.message == f"崔珏 把你手上的案件 张三 改派给了 {world.users['b'].username}。理由：下周轮值"
         assert (note.related_resource, note.related_id) == ("judgment", str(case.pk))
-        # 接手的人不收这一条(他收的是别的),改派人自己也不收。
-        assert _notes(world.users["b"]) == [] and _notes(world.users["mod"]) == []
+        # 接手的人收他自己的那一条,改派人自己不收。
+        [handed] = _notes(world.users["b"])
+        assert handed.params["kind"] == "judgment_reassigned_to_you"
+        assert handed.message == "崔珏 把案件 张三 交给了你办理。理由：下周轮值"
+        assert (handed.related_resource, handed.related_id) == ("judgment", str(case.pk))
+        assert _notes(world.users["mod"]) == []
+
+    def test_an_unclaimed_case_assigned_to_someone_tells_only_them(self, world, django_capture_on_commit_callbacks):  # noqa: F811
+        case = _case(world.cn, name="李四")
+        with django_capture_on_commit_callbacks(execute=True):
+            assert _post(world.clients["mod"], case, "reassign", {"to": world.users["b"].pk}).status_code == 200
+        assert [n.params["kind"] for n in _notes(world.users["b"])] == ["judgment_reassigned_to_you"]
+        assert UserNotification.objects.filter(notification_type=TYPE).count() == 1
+
+    def test_a_batch_tells_the_taker_once_and_skips_what_was_already_theirs(self, world, django_capture_on_commit_callbacks):  # noqa: F811
+        cases = [_case(world.cn, name=n) for n in ("甲", "乙")]
+        theirs = _case(world.cn, name="丙")
+        assert _post(world.clients["b"], theirs, "claim").status_code == 200
+        with django_capture_on_commit_callbacks(execute=True):
+            claims.batch([c.pk for c in (*cases, theirs)], "reassign", world.users["mod"], target=world.users["b"])
+        [note] = _notes(world.users["b"])
+        assert note.params["kind"] == "judgment_batch_assigned_to_you" and note.params["count"] == 2
+        assert note.params["soul"] in ("甲", "乙")
+        assert "{{" not in note.message
 
     def test_release_for_someone_else_carries_the_reason(self, world, django_capture_on_commit_callbacks):  # noqa: F811
         case = _claimed_by_a(world)

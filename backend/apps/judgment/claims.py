@@ -383,6 +383,7 @@ def reassign(pk, target, *, actor=None, reason: str = "") -> Judgment:
         if holder != target.pk:
             _tell_holder(judgment, holder, actor, "judgment_reassigned_away", reason,
                          to=target.display_name or target.username)
+            _tell_holder(judgment, target.pk, actor, "judgment_reassigned_to_you", reason)
     return judgment
 
 
@@ -404,27 +405,34 @@ def undefer(pk, user, *, may_override: bool, reason: str = "") -> Judgment:
 
 def _tell_holder(judgment: Judgment, holder_id, actor, kind: str, reason: str = "", **extra) -> None:
     """替别人放回 / 改派 / 暂缓 / 取消暂缓(Design 第四十批 O-a):原经办人收到一条站内通知,带理由。
-    自己对自己手上的案子做的不发;没有经办人的也不发。**提交之后才发**(通知失败不回滚动作)。
+    改派 / 派案时接手人也收一条(`judgment_reassigned_to_you`)。自己对自己手上的案子做的不发;没有经办人的也不发。**提交之后才发**(通知失败不回滚动作)。
     理由手机端必填;网页的改派 / 放回不带理由,通知里写「—」。"""
     if holder_id is None or actor is None or holder_id == actor.pk:
         return
-    params = {"by": actor.display_name or actor.username, "soul": judgment.soul.name,
-              "reason": reason.strip() or "—", "kind": kind, **extra}
-    judgment_id = str(judgment.pk)
+    notify_after_commit([holder_id], "JUDGMENT_CLAIM_CHANGED", kind, judgment.pk, {
+        "by": actor.display_name or actor.username, "soul": judgment.soul.name, "reason": reason.strip() or "—", **extra})
+
+
+def notify_after_commit(user_ids, notification_type: str, kind: str, resource_id, params: dict, *,
+                        related_resource: str = "judgment", visible=None) -> None:
+    """提交之后给 `user_ids` 里在职的各发一条站内通知,文案是 `kind`(`messages.VARIANTS` 里登记过的)。
+    `visible`:给了就只发给数据范围看得到这一行的人(按码名选出来的一群人;点了名的那一位不用问)。"""
+    params = {**params, "kind": kind}
+    resource_id = str(resource_id)
 
     def send():
         from apps.authentication.models import User
         from apps.events.services import EventService
         from apps.notifications import messages
+        from apps.perm.data_scope import visible_to  # cycle: data_scope reads this app's models
 
-        holder = User.objects.filter(pk=holder_id, is_active=True).first()
-        if holder is None:
-            return
         title, body = messages.render(messages.DEFAULT_LOCALE, kind, params)
-        EventService.notify_user(
-            holder, title=title, message=body, notification_type="JUDGMENT_CLAIM_CHANGED",
-            related_resource="judgment", related_id=judgment_id, params=params,
-        )
+        cache = {}
+        for user in User.objects.filter(pk__in=user_ids, is_active=True):
+            if visible is not None and not visible_to(user, visible, cache):
+                continue
+            EventService.notify_user(user, title=title, message=body, notification_type=notification_type,
+                                     related_resource=related_resource, related_id=resource_id, params=params)
 
     transaction.on_commit(send)
 
@@ -444,6 +452,7 @@ def batch(pks, operation: str, user, *, target=None, reason: str = "", may_overr
                 "Some judgments were not found.", "not_found", status=404,
                 missing=[str(pk) for pk in pks if pk not in found],
             )
+        handed = [j for j in judgments if operation == "reassign" and j.claimed_by_id != target.pk]
         for judgment in judgments:
             try:
                 if operation == "claim":
@@ -458,6 +467,10 @@ def batch(pks, operation: str, user, *, target=None, reason: str = "", may_overr
             except ClaimRefusedError as exc:
                 exc.extra["id"] = str(judgment.pk)
                 raise
+        if len(handed) == 1:
+            _tell_holder(handed[0], target.pk, user, "judgment_reassigned_to_you", reason)
+        elif handed:  # 一次派多件只发一条汇总,不是每件一条
+            _tell_holder(handed[0], target.pk, user, "judgment_batch_assigned_to_you", reason, count=len(handed))
     return judgments
 
 

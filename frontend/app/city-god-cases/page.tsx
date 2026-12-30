@@ -40,7 +40,7 @@ function CityGodCasesContent() {
   usePlaque({ hall: useHall(t("plaque.office.trials")) });
   const { user } = useTenant();
   const { hasPermission } = usePermissions();
-  const canTransfer = hasPermission("city_god.manage");
+  const canManage = hasPermission("city_god.manage");
   const urlParams = useSearchParams();
   const [tab, setTab] = useState<Tab>("open");
   const [page, setPage] = useState(1);
@@ -52,7 +52,7 @@ function CityGodCasesContent() {
   const godList = gods.data ?? [];
   const defaults = new Set(godList.filter((g) => g.is_default).map((g) => g.id));
   const hasMine = godList.some((g) => g.officers.some((o) => o.id === user?.id));
-  const mine = onlyMine ?? (!canTransfer && hasMine);
+  const mine = onlyMine ?? (!canManage && hasMine);
 
   const params: Record<string, string> = { page: String(page) };
   if (tab === "SENT_ON") params.status = "SENT_ON";
@@ -175,7 +175,7 @@ function CityGodCasesContent() {
         onPageChange={setPage}
       />
       {openId && (
-        <CityGodCaseDrawer key={openId} caseId={openId} gods={godList} canTransfer={canTransfer} onClose={() => setOpenId(null)} />
+        <CityGodCaseDrawer key={openId} caseId={openId} gods={godList} canManage={canManage} onClose={() => setOpenId(null)} />
       )}
     </PageShell>
   );

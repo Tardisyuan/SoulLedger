@@ -76,6 +76,14 @@ MESSAGES = {
         "assistant_cap_closed": {"title": "助手已自动关闭:本月花费到达上限", "body": "本月估算花费 {{spent}} 已到上限 {{cap}},助手总开关已自动关闭。次月 1 日早上 8 点(北京时间)会自动重开;也可以到「助手管理」页调高上限后手动打开。"},
         "assistant_reopened": {"title": "助手已自动重开:新的一个月", "body": "上个月助手因花费到达上限被自动关闭,本月已自动重开(每月 1 日早上 8 点北京时间换月)。"},
         "city_god_case_received": {"title": "城隍收案待初审", "body": "灵魂「{{soul}}」的案子已交到{{city_god}}，等待初审。"},
+        "judgment_reassigned_to_you": {"title": "案件交给了你", "body": "{{by}} 把案件 {{soul}} 交给了你办理。理由：{{reason}}"},
+        "judgment_batch_assigned_to_you": {"title": "一批案件交给了你", "body": "{{by}} 把 {{soul}} 等 {{count}} 件案件交给了你办理。"},
+        "city_god_case_corrected": {"title": "退回的案子已补正", "body": "{{by}} 补正了灵魂「{{soul}}」的资料，案子已送回{{city_god}}，等待初审。"},
+        "judgment_approval_passed": {"title": "审批已通过", "body": "你落印的案件 {{case}}（{{soul}}）审批已全部通过。"},
+        "judgment_approval_rejected": {"title": "审批被驳回", "body": "你落印的案件 {{case}}（{{soul}}）审批最终被驳回。"},
+        "judgment_approval_rejected_reopened": {"title": "审批被驳回，已重开新案", "body": "你落印的案件 {{case}}（{{soul}}）审批最终被驳回，已重开新案 {{retrial}}，打开查看。"},
+        "appeal_awaiting_decision": {"title": "申诉待你作结论", "body": "灵魂「{{soul}}」对案件 {{case}} 的申诉已走完审批，判定成立，等你作出结论。"},
+        "appeal_awaiting_claim": {"title": "申诉待认领作结论", "body": "灵魂「{{soul}}」对案件 {{case}} 的申诉已走完审批，判定成立，但终审官员不能作结论。请认领后作出结论。"},
         "city_god_case_returned": {"title": "城隍退回补正", "body": "{{city_god}}退回了灵魂「{{soul}}」的案子，需要补正资料。经办：{{by}}。批语：{{reason}}"},
         "push_device_claimed": {"title": "推送设备已被另一个账号登记", "body": "这个推送设备已被另一个账号登记，这部手机不再收到待办推送。如果不是本人换的手机，请联系管理员。"},
         "wangsi_grievance_filed": {"title": "枉死城有新申诉", "body": "灵魂「{{soul}}」提出了冤情申诉，等待审核。"},
@@ -150,6 +158,14 @@ MESSAGES = {
         "assistant_cap_closed": {"title": "Assistant switched off: monthly cap reached", "body": "Estimated spend this month, {{spent}}, has reached the cap of {{cap}}, and the assistant master switch is off. It switches back on by itself on the 1st at 8:00 Beijing time, or raise the cap on the Assistant admin page and switch it on by hand."},
         "assistant_reopened": {"title": "Assistant switched back on: new month", "body": "The assistant was switched off last month when spend reached the cap. It is back on for the new month (the month rolls over on the 1st at 8:00 Beijing time)."},
         "city_god_case_received": {"title": "New case for first review", "body": "The case of {{soul}} has reached {{city_god}} and is waiting for first review."},
+        "judgment_reassigned_to_you": {"title": "Case assigned to you", "body": "{{by}} assigned the case of {{soul}} to you. Reason: {{reason}}"},
+        "judgment_batch_assigned_to_you": {"title": "Cases assigned to you", "body": "{{by}} assigned {{count}} cases to you, {{soul}} among them."},
+        "city_god_case_corrected": {"title": "Returned case corrected", "body": "{{by}} corrected the record of {{soul}}; the case is back with {{city_god}} for first review."},
+        "judgment_approval_passed": {"title": "Approval passed", "body": "The case you sealed, {{case}} ({{soul}}), has passed its approval."},
+        "judgment_approval_rejected": {"title": "Approval refused", "body": "The case you sealed, {{case}} ({{soul}}), was refused in approval."},
+        "judgment_approval_rejected_reopened": {"title": "Approval refused, new case opened", "body": "The case you sealed, {{case}} ({{soul}}), was refused in approval. A new case, {{retrial}}, is open."},
+        "appeal_awaiting_decision": {"title": "Appeal awaiting your decision", "body": "The appeal of {{soul}} on case {{case}} has passed every station and stands. It awaits your decision."},
+        "appeal_awaiting_claim": {"title": "Appeal needs someone to conclude it", "body": "The appeal of {{soul}} on case {{case}} has passed every station and stands, but its final judge cannot conclude it. Claim it and decide."},
         "city_god_case_returned": {"title": "Case returned for correction", "body": "{{city_god}} returned the case of {{soul}}: the record needs correcting. By {{by}}. Note: {{reason}}"},
         "push_device_claimed": {"title": "Your push device was registered by another account", "body": "This push device was registered by another account and no longer gets to-do pushes. If the phone was not changed by its owner, contact an administrator."},
         "wangsi_grievance_filed": {"title": "New grievance in the City of Wrongful Death", "body": "{{soul}} has filed a grievance, waiting for review."},
@@ -253,6 +269,10 @@ KIND_BY_TYPE = {
     "CITY_GOD_CASE_RETURNED": "city_god_case_returned",
     # 枉死城的冤情申诉待审(`apps/judgment/wangsi.py::_notify_filed`)。
     "WANGSI_GRIEVANCE_FILED": "wangsi_grievance_filed",
+    # 落印人收到的审批结果(`apps/judgment/weighing.py::tell_sealer`)。
+    "JUDGMENT_COMPLETED": "judgment_approval_passed",
+    # 上诉流程走完,等人作结论(`apps/judgment/appeals.py::on_ladder_finished`)。
+    "APPEAL_REQUIRED": "appeal_awaiting_decision",
 }
 
 #: `SYSTEM` 类型没有自己的文案键(它是各种运维消息的兜底类型);发送方把下面之一写进 `params["kind"]`
@@ -303,8 +323,13 @@ VARIANTS = {
     "cross_judgment_concluded": {"cross_judgment_concluded_fail", "cross_judgment_cancelled"},
     # 替别人做的四件事共用一个类型(JUDGMENT_CLAIM_CHANGED),各自一句(apps/judgment/claims.py::_tell_holder)。
     "judgment_reassigned_away": {"judgment_released_for_you", "judgment_deferred_for_you", "judgment_undeferred_for_you",
+                                 # 改派 / 派案的接手人:一件一句,一次多件一条汇总。
+                                 "judgment_reassigned_to_you", "judgment_batch_assigned_to_you",
                                  # 官员交接(apps/judgment/handover.py):给接手人的一条汇总。
                                  "officer_handover_received"},
+    "city_god_case_received": {"city_god_case_corrected"},
+    "judgment_approval_passed": {"judgment_approval_rejected", "judgment_approval_rejected_reopened"},
+    "appeal_awaiting_decision": {"appeal_awaiting_claim"},
 }
 
 

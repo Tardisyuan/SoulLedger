@@ -182,6 +182,10 @@ def _city_god(action):
         if action == "sent_on":
             return (lambda: city_gods.send_on(case.pk, lead, "解送"),
                     lambda: Judgment.all_objects.get(pk=case.pk).city_god_status == "SENT_ON", "CITY_GOD_SENT_ON")
+        if action == "resubmitted":
+            city_gods.return_case(case.pk, lead, "补正")
+            return (lambda: city_gods.resubmit(case.pk, lead),
+                    lambda: Judgment.all_objects.get(pk=case.pk).city_god_status == "PENDING", "CITY_GOD_RECEIVED")
         return (lambda: city_gods.return_case(case.pk, lead, "补正"),
                 lambda: Judgment.all_objects.get(pk=case.pk).city_god_status == "RETURNED", "CITY_GOD_RETURNED")
     return path
@@ -869,6 +873,7 @@ PATHS = {
     "die+city_god/CITY_GOD_RECEIVED": _city_god("received"),
     "city_god_send_on/CITY_GOD_SENT_ON": _city_god("sent_on"),
     "city_god_return/CITY_GOD_RETURNED": _city_god("returned"),
+    "city_god_resubmit/CITY_GOD_RECEIVED": _city_god("resubmitted"),
     "expire_for_tenant/DISPOSITION_EXPIRED": _expiry,
     "soulrecord_create/KARMA_RECALCULATED": _karma,
     "soul_create/SOUL_CREATED": _soul_created,
