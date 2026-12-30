@@ -7503,6 +7503,7 @@ paths:
           - DISPOSITION_EXPIRED
           - DIYU_STATION_CHANGED
           - DUAT_PASSAGE_CHANGED
+          - FERRY_PASSAGE_CHANGED
           - JUDGMENT_APPEAL_DECIDED
           - JUDGMENT_APPEAL_FILED
           - JUDGMENT_APPEAL_WITHDRAWN
@@ -7617,6 +7618,7 @@ paths:
           * `PURGATORY_ASCENDED` - Purgatory Ascended
           * `OFFICER_HANDOVER` - Officer Handover
           * `DUAT_PASSAGE_CHANGED` - Duat Passage Changed
+          * `FERRY_PASSAGE_CHANGED` - Ferry Passage Changed
           * `DIYU_STATION_CHANGED` - Diyu Station Changed
           * `CAPTURE_WARRANT_ISSUED` - Capture Warrant Issued
           * `SOUL_CAPTURED` - Soul Captured
@@ -7755,6 +7757,7 @@ paths:
           - DISPOSITION_EXPIRED
           - DIYU_STATION_CHANGED
           - DUAT_PASSAGE_CHANGED
+          - FERRY_PASSAGE_CHANGED
           - JUDGMENT_APPEAL_DECIDED
           - JUDGMENT_APPEAL_FILED
           - JUDGMENT_APPEAL_WITHDRAWN
@@ -7869,6 +7872,7 @@ paths:
           * `PURGATORY_ASCENDED` - Purgatory Ascended
           * `OFFICER_HANDOVER` - Officer Handover
           * `DUAT_PASSAGE_CHANGED` - Duat Passage Changed
+          * `FERRY_PASSAGE_CHANGED` - Ferry Passage Changed
           * `DIYU_STATION_CHANGED` - Diyu Station Changed
           * `CAPTURE_WARRANT_ISSUED` - Capture Warrant Issued
           * `SOUL_CAPTURED` - Soul Captured
@@ -8829,8 +8833,9 @@ paths:
 
         `destination_realm_id` / `term_years` / `eternal` (审判台「戊 · 发落」)
         are optional; none given = the automatic routing, unchanged. Refusals
-        carry a `code`: realm_not_found, realm_not_allowed, realm_full (409),
-        term_conflict, eternal_not_allowed, destination_not_applicable. There is
+        carry a `code`: realm_not_found, realm_not_allowed (with
+        `blocked_reason` when the soul's record lacks the gate's fact), term_conflict,
+        term_not_applicable, eternal_not_allowed, destination_not_applicable. There is
         no undo window: the conclusion is written when this call returns.
 
         `fail_reasons` / `fail_reason_note` (v4 D6): a FAILED original case needs
@@ -16598,8 +16603,8 @@ paths:
         Change `capacity` — and nothing else (any other field is a 400).
 
         Lowering it below the number of souls already there is allowed: nobody
-        is moved, and from now on the destination picker refuses this realm
-        with 409 `realm_full` (`disposition/destination.py`). `is_full` in the
+        is moved, and new placements still go there; the destination picker only
+        marks it full (`disposition/destination.py::realm_held`). `is_full` in the
         response says whether that is now the case, counted the same way.
       parameters:
       - in: path
@@ -16951,6 +16956,42 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Reincarnation'
+          description: ''
+  /api/v1/reincarnation/awaiting/:
+    get:
+      operationId: v1_reincarnation_awaiting_list
+      description: |-
+        Approved applications whose rebirth is still to be done, the longest waiting first, with whether the soup
+        was drunk (user 2026-12-30). An account is retired by its rebirth, so a live one is this life's.
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedAwaitingRebirthList'
           description: ''
   /api/v1/reincarnation/drink-soup/:
     post:
@@ -25001,6 +25042,33 @@ components:
       - not_admitted_net
       - reading_kind
       - reason_code
+    AfterTerm:
+      type: object
+      description: '`sentence_plan.services.after_terms`: what comes after a served
+        term. `tenant_code` only with NEXT_STOP.'
+      properties:
+        code:
+          $ref: '#/components/schemas/AfterTermCodeEnum'
+        tenant_code:
+          type: string
+          nullable: true
+      required:
+      - code
+      - tenant_code
+    AfterTermCodeEnum:
+      enum:
+      - REBIRTH
+      - SETTLED
+      - OPEN_JUDGMENT
+      - REQUEST_PENDING
+      - NEXT_STOP
+      type: string
+      description: |-
+        * `REBIRTH` - REBIRTH
+        * `SETTLED` - SETTLED
+        * `OPEN_JUDGMENT` - OPEN_JUDGMENT
+        * `REQUEST_PENDING` - REQUEST_PENDING
+        * `NEXT_STOP` - NEXT_STOP
     ApiKeyRateLimit:
       type: object
       description: |-
@@ -26492,6 +26560,70 @@ components:
       - role
       - tenant
       - username
+    AwaitingEnum:
+      enum:
+      - ORIGINAL_JUDGE
+      - HALL_ADMIN
+      type: string
+      description: |-
+        * `ORIGINAL_JUDGE` - ORIGINAL_JUDGE
+        * `HALL_ADMIN` - HALL_ADMIN
+    AwaitingRebirth:
+      type: object
+      description: 'One row of `GET /reincarnation/awaiting/`: an approved application
+        whose rebirth nobody has done yet.'
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        soul:
+          type: string
+          format: uuid
+          readOnly: true
+        soul_name:
+          type: string
+          readOnly: true
+        soul_code:
+          type: string
+          readOnly: true
+          nullable: true
+        civilization:
+          type: string
+          readOnly: true
+        desired_form:
+          allOf:
+          - $ref: '#/components/schemas/RebirthFormEnum'
+          readOnly: true
+        decided_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        needs_soup:
+          type: boolean
+          readOnly: true
+        soup_taken_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        target_hall:
+          allOf:
+          - $ref: '#/components/schemas/TargetHall'
+          nullable: true
+          readOnly: true
+      required:
+      - civilization
+      - decided_at
+      - desired_form
+      - id
+      - needs_soup
+      - soul
+      - soul_code
+      - soul_name
+      - soup_taken_at
+      - target_hall
     BackupConfig:
       type: object
       properties:
@@ -26633,6 +26765,16 @@ components:
     BlankEnum:
       enum:
       - ''
+    BlockedReasonEnum:
+      enum:
+      - needs_unbaptised
+      - needs_denied_immortality
+      - needs_neutral_life
+      type: string
+      description: |-
+        * `needs_unbaptised` - needs_unbaptised
+        * `needs_denied_immortality` - needs_denied_immortality
+        * `needs_neutral_life` - needs_neutral_life
     Breaker:
       type: object
       properties:
@@ -29475,6 +29617,11 @@ components:
           type: integer
           nullable: true
           readOnly: true
+        after_term:
+          allOf:
+          - $ref: '#/components/schemas/AfterTerm'
+          nullable: true
+          readOnly: true
         is_archived:
           type: boolean
           readOnly: true
@@ -29491,6 +29638,7 @@ components:
           type: string
           readOnly: true
       required:
+      - after_term
       - archive_reason
       - archived_at
       - archived_by_name
@@ -30787,6 +30935,7 @@ components:
       - PURGATORY_ASCENDED
       - OFFICER_HANDOVER
       - DUAT_PASSAGE_CHANGED
+      - FERRY_PASSAGE_CHANGED
       - DIYU_STATION_CHANGED
       - CAPTURE_WARRANT_ISSUED
       - SOUL_CAPTURED
@@ -30861,6 +31010,7 @@ components:
         * `PURGATORY_ASCENDED` - Purgatory Ascended
         * `OFFICER_HANDOVER` - Officer Handover
         * `DUAT_PASSAGE_CHANGED` - Duat Passage Changed
+        * `FERRY_PASSAGE_CHANGED` - Ferry Passage Changed
         * `DIYU_STATION_CHANGED` - Diyu Station Changed
         * `CAPTURE_WARRANT_ISSUED` - Capture Warrant Issued
         * `SOUL_CAPTURED` - Soul Captured
@@ -33412,7 +33562,13 @@ components:
           type: integer
           nullable: true
           readOnly: true
+        blocked_reason:
+          readOnly: true
+          oneOf:
+          - $ref: '#/components/schemas/BlockedReasonEnum'
+          - $ref: '#/components/schemas/BlankEnum'
       required:
+      - blocked_reason
       - capacity
       - default_term_years
       - id
@@ -33431,7 +33587,8 @@ components:
         `default_term_years` is the default term of that realm, written onto the disposition when the judge
         gives none (2026-10-29, `apps.disposition.default_terms`); null when eternal or without a default.
         `not_applicable` is the rest of the tenant's realms for this civilization —
-        ones this verdict cannot reach, listed so the picker can show them disabled
+        ones this verdict cannot reach, or a European gate whose fact the soul's
+        record lacks (`blocked_reason`), listed so the picker can show them disabled
         with the reason; `conclude` refuses them (`realm_not_allowed`).
       properties:
         verdict:
@@ -39149,6 +39306,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/AuditLog'
+    PaginatedAwaitingRebirthList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/AwaitingRebirth'
     PaginatedCaptureWarrantList:
       type: object
       required:
@@ -41450,6 +41630,11 @@ components:
           type: integer
           nullable: true
           readOnly: true
+        after_term:
+          allOf:
+          - $ref: '#/components/schemas/AfterTerm'
+          nullable: true
+          readOnly: true
         is_archived:
           type: boolean
           readOnly: true
@@ -42505,6 +42690,11 @@ components:
           type: string
           nullable: true
           readOnly: true
+        rebirth_target_hall:
+          allOf:
+          - $ref: '#/components/schemas/TargetHall'
+          nullable: true
+          readOnly: true
         owner_org:
           type: integer
         owner_org_name:
@@ -42513,6 +42703,10 @@ components:
         owner_org_name_en:
           type: string
           readOnly: true
+        allow_duplicate:
+          type: boolean
+          writeOnly: true
+          default: false
         is_archived:
           type: boolean
           readOnly: true
@@ -43919,6 +44113,7 @@ components:
       - duplicate
       - duplicate_columns
       - duplicate_media
+      - duplicate_soul
       - duplicate_word
       - email_in_person
       - email_invalid
@@ -44159,7 +44354,6 @@ components:
       - proof_required
       - rate_limited
       - read_only
-      - realm_full
       - realm_not_allowed
       - realm_not_found
       - reason_locked
@@ -44222,6 +44416,7 @@ components:
       - soul_away
       - soul_cannot_reincarnate
       - soul_cannot_reopen
+      - soul_deleted
       - soul_devoured
       - soul_has_pending_judgment
       - soul_in_transit
@@ -44450,6 +44645,7 @@ components:
         * `duplicate` - duplicate
         * `duplicate_columns` - duplicate_columns
         * `duplicate_media` - duplicate_media
+        * `duplicate_soul` - duplicate_soul
         * `duplicate_word` - duplicate_word
         * `email_in_person` - email_in_person
         * `email_invalid` - email_invalid
@@ -44690,7 +44886,6 @@ components:
         * `proof_required` - proof_required
         * `rate_limited` - rate_limited
         * `read_only` - read_only
-        * `realm_full` - realm_full
         * `realm_not_allowed` - realm_not_allowed
         * `realm_not_found` - realm_not_found
         * `reason_locked` - reason_locked
@@ -44753,6 +44948,7 @@ components:
         * `soul_away` - soul_away
         * `soul_cannot_reincarnate` - soul_cannot_reincarnate
         * `soul_cannot_reopen` - soul_cannot_reopen
+        * `soul_deleted` - soul_deleted
         * `soul_devoured` - soul_devoured
         * `soul_has_pending_judgment` - soul_has_pending_judgment
         * `soul_in_transit` - soul_in_transit
@@ -45293,8 +45489,8 @@ components:
       description: |-
         The realm after a capacity change, plus what the new number means now.
 
-        `held` is the count placement compares against (`disposition.destination.realm_held`);
-        `is_full` = new placements get 409 `realm_full`. Nobody already there is moved.
+        `held` is the count the destination picker shows (`disposition.destination.realm_held`);
+        `is_full` = it marks the realm full. Placements still go there, and nobody already there is moved.
       properties:
         id:
           type: string
@@ -47441,7 +47637,18 @@ components:
           type: string
           format: date-time
           readOnly: true
+        can_decide:
+          type: boolean
+          readOnly: true
+        awaiting:
+          nullable: true
+          readOnly: true
+          oneOf:
+          - $ref: '#/components/schemas/AwaitingEnum'
+          - $ref: '#/components/schemas/NullEnum'
       required:
+      - awaiting
+      - can_decide
       - changes
       - create_time
       - decided_at
@@ -48078,6 +48285,11 @@ components:
           type: string
           nullable: true
           readOnly: true
+        rebirth_target_hall:
+          allOf:
+          - $ref: '#/components/schemas/TargetHall'
+          nullable: true
+          readOnly: true
         owner_org:
           type: integer
         owner_org_name:
@@ -48086,6 +48298,10 @@ components:
         owner_org_name_en:
           type: string
           readOnly: true
+        allow_duplicate:
+          type: boolean
+          writeOnly: true
+          default: false
         is_archived:
           type: boolean
           readOnly: true
@@ -48121,6 +48337,7 @@ components:
       - name
       - owner_org_name
       - owner_org_name_en
+      - rebirth_target_hall
       - records
       - soul_code
       - soup_taken_at
