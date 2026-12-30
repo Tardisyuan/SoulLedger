@@ -40,7 +40,8 @@ from apps.death_sync.serializers import (
     WebhookConfigSerializer,
 )
 from apps.death_sync.throttling import ApiKeyRateThrottle
-from apps.events.models import EventType, EventWebhookDelivery
+from apps.events.handlers.webhook_handler import WEBHOOK_EVENTS
+from apps.events.models import EventWebhookDelivery
 
 logger = logging.getLogger(__name__)
 
@@ -541,11 +542,10 @@ class AdminWebhookViewSet(
     def event_types(self, request):
         """The event names a webhook can subscribe to.
 
-        `EventType` is the enum every publisher writes `envelope.event_type`
-        from, and the handler filters on it verbatim — so this list, not a
-        hand-written one in the client, is what a checklist must offer.
+        Only what is really delivered (`WEBHOOK_EVENTS`), not all of `EventType`: most of those
+        stay on the soul's timeline. A saved subscription may still name one of the others.
         """
-        return Response(EventType.values)
+        return Response(list(WEBHOOK_EVENTS))
 
     @extend_schema(request=None, responses={201: EventWebhookDeliverySerializer, 409: OpenApiTypes.OBJECT})
     @action(detail=True, methods=["post"], url_path="test")

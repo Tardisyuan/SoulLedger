@@ -4244,7 +4244,9 @@
       "redeliver": "Redeliver",
       "redelivered": "Queued for delivery again",
       "redeliver_not_finished": "This delivery is still being retried; redeliver once it has given up",
-      "redeliver_failed": "Could not redeliver"
+      "redeliver_failed": "Could not redeliver",
+      "dispatch_event": "Dispatch steps (proposed, approved, rejected, carried out, returned)",
+      "never_sent": "Never delivered"
     },
     "error": {
       "SOUL_NOT_FOUND": "No matching soul",

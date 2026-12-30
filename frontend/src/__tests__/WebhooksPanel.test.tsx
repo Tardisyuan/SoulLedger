@@ -203,6 +203,27 @@ describe("create: the checklist comes from the server and the secret is shown on
     expect(deathSyncApi.webhooks.mock.calls.length).toBeGreaterThanOrEqual(2);
   });
 
+  it("a dispatch is named as one, not 状态变更; a saved event that is never delivered is shown, marked, and kept", async () => {
+    deathSyncApi.webhookEventTypes.mockResolvedValue({ data: ["STATE_CHANGED", "DEATH_SYNC_PROCESSED"] });
+    deathSyncApi.webhooks.mockResolvedValue(page([hook({ events: ["SOUL_CREATED"] })]));
+    deathSyncApi.updateWebhook.mockResolvedValue({ data: hook() });
+    renderRoute();
+    await screen.findByText("https://hooks.example.org/a");
+    fireEvent.click(screen.getByRole("button", { name: tZh("common.edit") }));
+    const form = await screen.findByRole("dialog");
+    await waitFor(() => expect(within(form).getAllByRole("checkbox")).toHaveLength(3));
+    expect(boxFor(form, "STATE_CHANGED").labels?.[0]).toHaveTextContent(tZh("death_sync.webhooks.dispatch_event"));
+    expect(within(form).queryByText(tZh("souls.events.STATE_CHANGED"))).toBeNull();
+    expect(boxFor(form, "SOUL_CREATED")).toBeChecked();
+    expect(boxFor(form, "SOUL_CREATED").labels?.[0]).toHaveTextContent(tZh("death_sync.webhooks.never_sent"));
+    expect(within(form).getAllByText(tZh("death_sync.webhooks.never_sent"))).toHaveLength(1);
+    fireEvent.click(boxFor(form, "STATE_CHANGED"));
+    fireEvent.click(within(form).getByRole("button", { name: tZh("common.save") }));
+    await waitFor(() =>
+      expect(deathSyncApi.updateWebhook).toHaveBeenCalledWith("w1", expect.objectContaining({ events: ["SOUL_CREATED", "STATE_CHANGED"] }))
+    );
+  });
+
   it("a non-http(s) URL cannot be submitted, and a refused create stays in the form with no secret", async () => {
     deathSyncApi.createWebhook.mockRejectedValue(new Error("HTTP 400"));
     renderRoute();
