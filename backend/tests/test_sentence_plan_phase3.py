@@ -11,6 +11,7 @@
 import pytest
 
 from apps.audit.models import AuditLog
+from apps.authentication.models import User
 from apps.core.problems import field_errors
 from apps.dispatch.models import DispatchRecord
 from apps.disposition.models import Disposition
@@ -60,6 +61,7 @@ def _two_stops(cn, eg, eu):
     soul, p = plan.planned(cn, [(eg, plan.stop_realm(eg), 5), (eu, plan.stop_realm(eu), 7)])
     plan.serve(soul, p, 1)
     plan.arrive(soul, p, 2)
+    plan.judged_by(p, User.objects.filter(username="judge_cn").first())  # the original judge decides (2026-12-30)
     return soul, p
 
 

@@ -283,6 +283,7 @@ async function sweepWithParams(rec, access, login) {
   const own = login.user?.tenant;
   const tenantIds = [...new Set([...tenants.map((t) => t.id), ...(own?.id != null ? [own.id] : [])])];
   const codes = [...new Set([...TENANT_CODES, ...tenants.map((t) => t.code).filter(Boolean)])];
+  await getAll(rec, access, `${rec.api}/dispatch/records/target-halls/`);
   for (const code of codes) await getAll(rec, access, `${rec.api}/dispatch/records/realm-options/?target_tenant_code=${code}`);
   for (const civ of CIVILIZATIONS) await getAll(rec, access, `${rec.api}/workflows/case-types/?civilization=${civ}`);
   // The officer app's reads the web makes too (the schema sweep skips `/officer-app/`): the to-do and its groups,

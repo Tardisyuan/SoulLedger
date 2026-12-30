@@ -228,3 +228,19 @@ def test_whoever_sealed_the_verdict_cannot_push_its_flow(stuck, action):
     assert moved.status_code == 200, moved.data
     wf.refresh_from_db()
     assert wf.current_node_id == nodes[1].pk
+
+
+@pytest.mark.django_db
+def test_whoever_sealed_the_verdict_cannot_push_the_appeal_against_it(stuck):
+    """An appeal's flow carries no judgment of its own; the one appealed is on the appeal."""
+    from apps.judgment.models import Judgment, JudgmentAppeal
+
+    wf, nodes, client = stuck
+    judgment = Judgment.objects.create(soul=wf.soul, tenant=wf.tenant)
+    Judgment.objects.filter(pk=judgment.pk).update(concluded_by=User.objects.get(username="esc_admin"))
+    JudgmentAppeal.objects.create(judgment=judgment, soul=wf.soul, tenant=wf.tenant, round=2, reason="r",
+                                  original_verdict="FAILED", workflow=wf)
+    refused = client.post(f"{WORKFLOWS}/{wf.pk}/advance/", {"reason": "r"}, format="json")
+    assert (refused.status_code, refused.data["code"]) == (403, "own_sealed_case")
+    wf.refresh_from_db()
+    assert wf.current_node_id == nodes[0].pk

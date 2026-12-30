@@ -1585,6 +1585,7 @@
         "role": "Holders of role {{role}}",
         "nobody": "Nobody (SYSTEM) — only escalation moves it",
         "no_accounts": "No account can decide it yet",
+        "stand_in": "No officer acts as this deity; the hall’s administrator decides",
         "accounts": "{{n}} accounts: {{names}}"
       },
       "roles_title": "Roles · read off the edges",
@@ -1650,7 +1651,9 @@
       "kind_locked": "Can’t be changed",
       "legend": {
         "unconnected_exit": "□ Open end = exit not connected · drag from it to a node to connect · or pick a target on the right"
-      }
+      },
+      "hall_select_label": "Hall",
+      "hall_required": "Choose which hall this template is for, then save."
     },
     "templates": "Workflow Templates",
     "select_template": "Select a template to edit",
@@ -3578,7 +3581,8 @@
     },
     "soul_on_sentence_plan_by_civ": {
       "cn": "This soul has a sentence plan in progress; its dispatches follow the plan"
-    }
+    },
+    "propose_needs_hall": "A dispatch is proposed by the hall the soul is in. Your account belongs to no hall; ask an officer of that hall."
   },
   "crossJudgments": {
     "title": "Cross-Realm Judgment",
@@ -3831,7 +3835,10 @@
       },
       "done": "Moved {{name}} to {{civ}} · {{hall}}",
       "done_no_hall": "Moved {{name}} to {{civ}}"
-    }
+    },
+    "actor": "Acts as",
+    "actor_none": "Nobody",
+    "actor_hint": "Approval steps name a deity; the officer who acts as that deity decides them. With nobody acting as it, the hall’s administrator does."
   },
   "settings": {
     "title": "Settings",
@@ -7547,7 +7554,8 @@
       "request_closed": "This request has already been handled",
       "not_home": "Only the home civilization can do this",
       "not_requester": "Only the civilization that filed it can withdraw it",
-      "not_original_judge": "A reopening request is decided by the original judge; when they are no longer on duty, by an officer of the home hall who can reassign cases",
+      "not_original_judge": "This request is decided by the original judge; when they are no longer on duty, or filed it themselves, by an officer of the home hall who can reassign cases",
+      "own_request": "You filed this request, so another officer decides it",
       "node_not_pending": "A stop to be removed has already begun",
       "eternal_not_last": "An eternal term must be the last stop",
       "soul_state": "The soul’s current state does not allow the plan to close",

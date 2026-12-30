@@ -37,7 +37,7 @@
 """
 from types import SimpleNamespace
 
-from apps.core.tenant import scope_to_tenant
+from apps.core.tenant import is_admin, scope_to_tenant
 from apps.dispatch.models import DispatchRecord, DispatchStatus
 from apps.officer_app import facts as item_facts
 from apps.perm.checker import check_permission
@@ -48,7 +48,7 @@ from apps.soul_accounts.models import (
     CooldownShorteningStatus,
     RebirthApplication,
 )
-from apps.workflow import cosign, decision_codes
+from apps.workflow import cosign, decision_codes, stand_in
 from apps.workflow.models import (
     ApprovalWorkflow,
     ApprovalWorkflowStatus,
@@ -151,8 +151,10 @@ def _waiting_workflows(scope):
         current_node__approver_type="ROLE", current_node__approver_role=user.role)
     if user.actor_id:
         mine |= Q(current_node__approver_type="ACTOR", current_node__approver_actor_id=user.actor_id)
-    qs = _workflows(scope).filter(mine, status=ApprovalWorkflowStatus.IN_PROGRESS,
-                                  current_node__status=NodeStatus.PENDING).order_by("created_at")
+    waiting = _workflows(scope).filter(status=ApprovalWorkflowStatus.IN_PROGRESS, current_node__status=NodeStatus.PENDING)
+    if is_admin(user):  # the stops whose deity nobody acts as (`workflow/stand_in.py`)
+        mine |= Q(current_node__approver_actor_id__in=stand_in.unheld_actor_ids(waiting))
+    qs = waiting.filter(mine).order_by("created_at")
     return [(wf, wf.current_node) for wf in qs if wf.current_node.can_approve(user)]
 
 

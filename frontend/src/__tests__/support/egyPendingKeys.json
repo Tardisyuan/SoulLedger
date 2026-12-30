@@ -13,7 +13,15 @@
   "caseDesk.dossier.judge.sealed_note_by_civ.gr",
   "caseDesk.dossier.judge.sealed_note_flow_by_civ.gr",
   "death_sync.webhooks.url_refused",
+  "dispatch.propose_needs_hall",
   "official_notify.cross_judgment_joined.body",
   "official_notify.cross_judgment_joined.title",
-  "souls.detail.reincarnate_confirm"
+  "sentence_plan.errors.own_request",
+  "souls.detail.reincarnate_confirm",
+  "users.actor",
+  "users.actor_hint",
+  "users.actor_none",
+  "workflow.editor.hall_required",
+  "workflow.editor.hall_select_label",
+  "workflow.editor.preview_approver.stand_in"
 ]

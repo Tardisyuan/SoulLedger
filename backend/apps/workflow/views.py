@@ -7,7 +7,7 @@ from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
-from rest_framework.exceptions import MethodNotAllowed, ValidationError
+from rest_framework.exceptions import ErrorDetail, MethodNotAllowed, ValidationError
 from rest_framework.response import Response
 
 from apps.core.client_ip import get_client_ip
@@ -16,9 +16,10 @@ from apps.core.mixins import TenantCreateMixin, TenantQuerySetMixin
 from apps.core.permissions import CodenamePermission, TenantPermission
 from apps.core.problems import Problem, problem
 from apps.core.shard_reads import with_fanout
-from apps.core.tenant import request_tenant, scope_to_tenant
+from apps.core.tenant import is_hall_less_admin, request_tenant, scope_to_tenant, within_reach
 from apps.core.viewsets import AuditUserViewSetMixin, CodenameViewSetMixin, DataScopeViewSetMixin
 from apps.perm.filters import DataScopeFilter
+from apps.tenants.models import Tenant
 from apps.workflow import segments
 from apps.workflow.filters import WorkflowFilter
 from apps.workflow.models import (
@@ -109,6 +110,23 @@ class WorkflowTemplateViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, Tenan
         )
         return DataScopeFilter.filter_queryset(self.request, scope_to_tenant(qs, self.request), WorkflowTemplate)
 
+    def create_tenant(self, serializer):
+        """The request's hall. An administrator bound to none names it (`tenant`, a hall of the template's
+        civilization within reach; the only one there is needs no naming): filed under no hall, a template is never
+        read — `get_template` asks by hall (flow walk S5)."""
+        own = super().create_tenant(serializer)
+        if own is not None or not is_hall_less_admin(self.request.user):
+            return own
+        civilization = serializer.validated_data.get("civilization") or WorkflowTemplate._meta.get_field("civilization").default
+        halls = [h for h in within_reach(Tenant.objects.filter(is_active=True), self.request, field="pk")
+                 if h.known_civilization == civilization]
+        wanted = self.request.data.get("tenant")
+        chosen = halls if wanted in (None, "") else [h for h in halls if str(h.pk) == str(wanted)]
+        if len(chosen) != 1:
+            raise ValidationError({"tenant": ErrorDetail("Name the hall this template is for: one of its civilization.",
+                                                         code="hall_required")})
+        return chosen[0]
+
     def get_serializer_class(self):
         if self.action == "list":
             return WorkflowTemplateListSerializer
@@ -161,9 +179,8 @@ class WorkflowTemplateViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, Tenan
     )
     @action(detail=True, methods=["get"], url_path="approver-preview")
     def approver_preview(self, request, pk=None):
-        from apps.core.tenant import is_hall_less_admin, reaches_hall
+        from apps.core.tenant import reaches_hall
         from apps.souls.models import CIVILIZATION_TENANT, Civilization
-        from apps.tenants.models import Tenant
         from apps.workflow import preview, versioning
 
         template = self.get_object()

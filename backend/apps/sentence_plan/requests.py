@@ -267,19 +267,23 @@ def _locked_pending_request(plan, request_id):
     return req
 
 
-def _assert_may_decide_reopen(plan, user):
-    """REOPEN 由原审判官本人批(用户 2026-10-29 第 20 条):原审的结案人(`Judgment.concluded_by`)。他不在职
-    (停用、调离原属殿)或没有记录(流程代结)时,原属殿持 `judgment.assign` 的人批。批准 REOPEN 是租户隔离唯一
+def _assert_may_decide(plan, req, user):
+    """REOPEN 与 AMEND 都由原审判官本人批(用户 2026-10-29 第 20 条;AMEND 自 2026-12-30:此前原属殿任一判官能自己
+    提加项、自己批):原审的结案人(`Judgment.concluded_by`)。他不在职(停用、调离原属殿)、没有记录(流程代结)或
+    就是提出请求的人时,原属殿持 `judgment.assign` 的人批。提出的人永远不能批自己的。批准 REOPEN 是租户隔离唯一
     一条写例外(`RESIDENCE_WRITE_REOPEN`)的入口,所以不能是「原属殿任一判官」。"""
+    if req.create_user_id is not None and req.create_user_id == getattr(user, "pk", None):
+        raise PlanChangeRefusedError("Whoever filed a request does not decide it", "own_request", status=403)
     origin = Judgment.all_objects.filter(pk=plan.origin_judgment_id).select_related("concluded_by").first()
     judge = origin.concluded_by if origin is not None else None
-    on_duty = judge is not None and judge.is_active and judge.tenant_id == plan.tenant_id
+    on_duty = (judge is not None and judge.is_active and judge.tenant_id == plan.tenant_id
+               and judge.pk != req.create_user_id)
     if on_duty and judge.pk == getattr(user, "pk", None):
         return
     if not on_duty and check_permission(user, "judgment.assign"):
         return
     raise PlanChangeRefusedError(
-        "Only the original judge decides a reopening request (or, when they are no longer on duty, an officer of "
+        "Only the original judge decides this request (or, when they are no longer on duty or filed it, an officer of "
         "the home hall who may reassign cases)", "not_original_judge", status=403,
         original_judge=judge.pk if on_duty else None,
     )
@@ -291,8 +295,7 @@ def decide(plan, request_id, *, accept, reason, user):
         soul = Soul.lock(plan.soul_id)
         plan = lock_plan(plan.pk)
         req = _locked_pending_request(plan, request_id)
-        if req.kind == SentenceRequestKind.REOPEN:
-            _assert_may_decide_reopen(plan, user)
+        _assert_may_decide(plan, req, user)
         if accept:
             if plan.status not in IN_PROGRESS_PLAN_STATUSES:
                 raise PlanChangeRefusedError(f"This plan is {plan.status}", "plan_closed", status=409)

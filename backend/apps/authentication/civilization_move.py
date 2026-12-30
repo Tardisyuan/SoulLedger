@@ -192,7 +192,8 @@ def migrate(user, *, civilization, hall=None, organization=None, reason, actor, 
             user.tenant = hall
             user.organization = default_officer_organization(hall, user.role, organization)
             user.civilization = None
-            fields = ["tenant", "organization", "civilization"]
+            user.actor = None  # a deity belongs to the hall it was given in
+            fields = ["tenant", "organization", "civilization", "actor"]
         with explicit_audit_for(user):
             user.save(update_fields=fields)
         end_sessions(user)

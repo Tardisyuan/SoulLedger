@@ -7,7 +7,7 @@
  * conclusion of a concluded case (`ALREADY_CONCLUDED`).
  */
 import { aiRead, aiWrite } from "./aiReplay";
-import { inboxRead, inboxWrite, letterCounts } from "./inbox";
+import { HALLS, inboxRead, inboxWrite, letterCounts } from "./inbox";
 import { tourOf } from "./tour";
 import { spineNow } from "@/src/components/dossier/spineModel";
 import { isDuatBarred, isHeldUntilFatedDate } from "@soulledger/core/domain/dates";
@@ -984,6 +984,12 @@ export function derived(rec: Recording, path: string, query: URLSearchParams): A
   if (path === "/workflows/case-types/" && query.has("soul")) {
     const civilization = find(rec, "/souls/", query.get("soul"))?.civilization;
     if (civilization) return read(rec, path, new URLSearchParams({ civilization: String(civilization) }));
+  }
+  // Every active hall, the same for every officer (a recording made before the endpoint existed has none).
+  if (path === "/dispatch/records/target-halls/" && !rec.docs[path]) {
+    return ok(["CN_DIYU", "EU_HEAVEN_HELL", "EG_DUAT", "GR_HADES"].map((tenant_code, i) => ({
+      tenant_id: i + 1, tenant_code, tenant_name: HALLS[rec.lang][tenant_code], tenant_name_en: HALLS.en[tenant_code], dispatch_enabled: true,
+    })));
   }
   // Who may sit depends on the invited hall and the seat, not on the bench: recorded on the seed's one PROPOSED bench.
   if (/^\/dispatch\/cross-tenant-judgments\/[^/]+\/seatable-actors\/$/.test(path) && !rec.docs[`${path}?role=${query.get("role")}&tenant_code=${query.get("tenant_code")}`]) {

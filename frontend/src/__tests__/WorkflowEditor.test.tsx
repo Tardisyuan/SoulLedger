@@ -81,6 +81,7 @@ jest.mock("@soulledger/core/api", () => ({
       update: jest.fn().mockResolvedValue({ data: { id: "updated-1" } }),
     },
   },
+  tenantsApi: { list: jest.fn() },
   // The node modal's approver role is a select over the role table.
   permApi: {
     roles: {
@@ -162,7 +163,11 @@ jest.mock("@/src/contexts/ToastContext", () => ({
   }),
 }));
 
+let mockUser: { id: number; tenant: object | null } | null = null;
+jest.mock("@/src/contexts/TenantContext", () => ({ useTenant: () => ({ user: mockUser }) }));
+
 import WorkflowEditor from "@/src/components/workflow/WorkflowEditor";
+import { tenantsApi, workflowApi } from "@soulledger/core/api";
 import { renderWithProviders as renderInProviders } from "./support/render";
 
 function renderWithProviders(ui: React.ReactElement) {
@@ -921,5 +926,44 @@ describe("WorkflowEditor · case types follow the civilization", () => {
     expect(workflowApi.templates.create).toHaveBeenLastCalledWith(
       expect.objectContaining({ civilization: "EGYPTIAN", case_type: "ROUTINE" })
     );
+  });
+});
+
+// Flow walk 2026-12-30 S5: a template saved by an administrator bound to no hall belonged to no hall, and no case used it.
+describe("which hall a new template is for", () => {
+  const hall = (id: number, civilization = "CHINESE", is_active = true) => ({ id, code: `H${id}`, display_name: `Hall ${id}`, civilization, is_active });
+  const halls = (...results: object[]) => (tenantsApi.list as jest.Mock).mockResolvedValue({ data: { count: results.length, next: null, previous: null, results } });
+  const create = workflowApi.templates.create as jest.Mock;
+  beforeEach(() => {
+    create.mockClear();
+    mockUser = { id: 1, tenant: null };
+  });
+  afterEach(() => {
+    mockUser = null;
+  });
+
+  it("is asked of an administrator without one where the civilization has several, and sent", async () => {
+    halls(hall(1), hall(5), hall(6, "CHINESE", false), hall(2, "EUROPEAN"));
+    renderWithProviders(<WorkflowEditor />);
+    const select = await screen.findByLabelText("workflow.editor.hall_select_label");
+    expect(within(select).getAllByRole("option").map((o) => (o as HTMLOptionElement).value)).toEqual(["", "1", "5"]);
+    fireEvent.click(screen.getByText(/Save Template/));
+    expect(create).not.toHaveBeenCalled();
+    fireEvent.change(select, { target: { value: "5" } });
+    fireEvent.click(screen.getByText(/Save Template/));
+    await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
+    expect(create.mock.calls[0][0]).toMatchObject({ tenant: 5 });
+  });
+
+  it("is not asked where there is one hall, nor of an officer who has their own", async () => {
+    halls(hall(1), hall(2, "EUROPEAN"));
+    const { unmount } = renderWithProviders(<WorkflowEditor />);
+    await waitFor(() => expect(tenantsApi.list).toHaveBeenCalled());
+    expect(screen.queryByLabelText("workflow.editor.hall_select_label")).not.toBeInTheDocument();
+    unmount();
+    (tenantsApi.list as jest.Mock).mockClear();
+    mockUser = { id: 2, tenant: { id: 1, code: "CN_DIYU" } };
+    renderWithProviders(<WorkflowEditor />);
+    expect(tenantsApi.list).not.toHaveBeenCalled();
   });
 });

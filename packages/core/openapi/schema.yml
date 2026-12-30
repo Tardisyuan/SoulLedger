@@ -67,6 +67,10 @@ paths:
         description: A search term.
         schema:
           type: string
+      - in: query
+        name: tenant
+        schema:
+          type: integer
       tags:
       - v1
       security:
@@ -6871,6 +6875,27 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/RealmLocalized'
+          description: ''
+  /api/v1/dispatch/records/target-halls/:
+    get:
+      operationId: v1_dispatch_records_target_halls_list
+      description: |-
+        发起移交时能选的殿:所有在用的殿,本殿在内(页面标「来源」),关了调拨的也列(页面写明不收)。
+
+        与 `realm_options` 一样跨租户只读:只有名称、文明与收不收调拨。此前页面拿总簿概览当列表,官员在那里只看得到
+        本殿,谁也发不出调拨(走查 S3)。
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DispatchTargetHall'
           description: ''
   /api/v1/disposition/:
     get:
@@ -29342,6 +29367,28 @@ components:
         * `EXECUTED` - 已执行
         * `RETURNED` - 已回归
         * `CANCELLED` - 已取消
+    DispatchTargetHall:
+      type: object
+      description: |-
+        A row of `GET /dispatch/records/target-halls/`: a hall a dispatch may name (`dispatch_enabled` false = listed,
+        not selectable).
+      properties:
+        tenant_id:
+          type: integer
+        tenant_code:
+          type: string
+        tenant_name:
+          type: string
+        tenant_name_en:
+          type: string
+        dispatch_enabled:
+          type: boolean
+      required:
+      - dispatch_enabled
+      - tenant_code
+      - tenant_id
+      - tenant_name
+      - tenant_name_en
     Disposition:
       type: object
       description: |-
@@ -43034,6 +43081,11 @@ components:
           type: string
           description: 职位：如 第一殿殿主
           maxLength: 100
+        actor:
+          type: string
+          format: uuid
+          nullable: true
+          description: Linked underworld actor (e.g. Yanluo Wang as ADMIN)
     PatchedWebhookConfig:
       type: object
       description: |-
@@ -44155,6 +44207,7 @@ components:
       - origin_refused
       - original_judge
       - overwrite_disabled
+      - own_request
       - own_sealed_case
       - parent_not_found
       - parse_error
@@ -44688,6 +44741,7 @@ components:
         * `origin_refused` - origin_refused
         * `original_judge` - original_judge
         * `overwrite_disabled` - overwrite_disabled
+        * `own_request` - own_request
         * `own_sealed_case` - own_sealed_case
         * `parent_not_found` - parent_not_found
         * `parse_error` - parse_error
@@ -51798,6 +51852,22 @@ components:
       - role
       - tenant
       - username
+    UserActorRef:
+      type: object
+      description: 'The deity an account acts as (`User.actor`): the approval stops
+        that name it are this account''s.'
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        name_en:
+          type: string
+      required:
+      - id
+      - name
+      - name_en
     UserBatchDeactivateResult:
       type: object
       description: |-
@@ -51902,6 +51972,11 @@ components:
           type: string
           description: 职位：如 第一殿殿主
           maxLength: 100
+        actor:
+          type: string
+          format: uuid
+          nullable: true
+          description: Linked underworld actor (e.g. Yanluo Wang as ADMIN)
         is_active:
           type: boolean
           title: Active
@@ -52008,6 +52083,11 @@ components:
           type: string
           description: 职位：如 第一殿殿主
           maxLength: 100
+        actor:
+          allOf:
+          - $ref: '#/components/schemas/UserActorRef'
+          nullable: true
+          readOnly: true
         is_active:
           type: boolean
           title: Active
@@ -52034,6 +52114,7 @@ components:
           type: boolean
           readOnly: true
       required:
+      - actor
       - civilization
       - create_time
       - extra_roles
@@ -52351,6 +52432,11 @@ components:
           type: string
           description: 职位：如 第一殿殿主
           maxLength: 100
+        actor:
+          type: string
+          format: uuid
+          nullable: true
+          description: Linked underworld actor (e.g. Yanluo Wang as ADMIN)
     UserWithTenant:
       type: object
       description: User serializer with tenant info + role permissions for login response.
