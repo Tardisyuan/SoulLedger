@@ -7,7 +7,7 @@
 - 码名 `realms.manage`,默认只 ADMIN;perm 迁移 0026 播种。
 - 按租户:别的租户的界域 404,与读同一条 `get_object`。
 - 审计:Realm 是 AuditUserFields 模型,写入落 AuditLog,带操作人。
-- 降到在押人数以下是允许的:谁都不挪,之后的发落拿 409 `realm_full`;响应里说出来。
+- 降到在押人数以下是允许的:谁都不挪,之后的发落照收(2026-12-30);响应里说已满。
 """
 import pytest
 
@@ -119,13 +119,13 @@ def test_holder_of_realms_manage_cannot_reach_another_tenants_realm(django_user_
     assert foreign.capacity == 5
 
 
-def test_lowering_below_occupancy_moves_nobody_and_future_placements_are_refused(
+def test_lowering_below_occupancy_moves_nobody_and_future_placements_still_go_there(
     admin, django_user_model, cn_tenant
 ):
     hell5 = _realm(HELL_5, cn_tenant, capacity=5)
     _occupy(hell5, cn_tenant, n=2)
 
-    # Exactly at occupancy is already full: placement refuses at `held >= capacity`.
+    # Exactly at occupancy is already full.
     at_edge = admin.patch(_url(hell5), {"capacity": 2}, format="json")
     assert (at_edge.data["held"], at_edge.data["is_full"]) == (2, True)
     assert admin.patch(_url(hell5), {"capacity": 3}, format="json").data["is_full"] is False
@@ -137,5 +137,5 @@ def test_lowering_below_occupancy_moves_nobody_and_future_placements_are_refused
     assert SoulPathEntry.all_objects.filter(realm=hell5, left_at__isnull=True).count() == 2
 
     judge = _judge_client(django_user_model, cn_tenant, "cap_desk_judge")
-    refused = _conclude(judge, _case(cn_tenant), destination_realm_id=str(hell5.pk))
-    assert (refused.status_code, refused.data["code"]) == (409, "realm_full")
+    placed = _conclude(judge, _case(cn_tenant), destination_realm_id=str(hell5.pk))
+    assert placed.status_code == 200, placed.data

@@ -853,17 +853,38 @@ describe("戊 · 发落", () => {
     fireEvent.keyDown(document.body, { key: "2" });
     await screen.findByLabelText(tZh("judgment.placement.destination"));
     expect(judgmentApi.destinations).toHaveBeenCalledWith(ID, "FAILED");
-    // 一张平铺的名单:已满的与不适用的照样列出、禁用、写明原因(第三类 F 组 2.5)。
+    // 一张平铺的名单:已满的写「已满」、照样可选;不适用的列出、禁用、写明原因。
     const rows = Array.from(destinationBox().options).map((o) => [o.textContent, o.disabled]);
     expect(rows).toEqual([
       [tZh("judgment.placement.auto", { name: "第五殿" }), false],
       ["第五殿 · 3 / 10", false],
-      [`第七殿 · 10 / 10 · ${tZh("judgment.placement.full")}`, true],
+      [`第七殿 · 10 / 10 · ${tZh("judgment.placement.full")}`, false],
       ["第九殿 · 10 / 12", false],
       ["阿鼻 · 1", false],
       [`天堂 · ${tZh("judgment.placement.not_applicable", { verdict: tZh("judgment.verdicts.failed") })}`, true],
     ]);
     expect(screen.getByText(tZh("judgment.placement.filtered_by", { verdict: tZh("judgment.verdicts.failed") }))).toBeInTheDocument();
+  });
+
+  it("灵魂的登记不满足的门:列出、禁用、写明缺什么;永恒的界域不收年数(走查 2026-12-30)", async () => {
+    judgmentApi.destinations.mockResolvedValue({ data: {
+      verdict: "FAILED", options: DESTINATIONS, default_realm_id: "r-5", default_term_years: null,
+      not_applicable: [{ ...realm("r-l", "幼童林勃", 0, null), blocked_reason: "needs_unbaptised" }],
+    } });
+    renderPage();
+    await screen.findAllByRole("radio");
+    fireEvent.keyDown(document.body, { key: "2" });
+    await screen.findByLabelText(tZh("judgment.placement.destination"));
+    const limbo = Array.from(destinationBox().options).find((o) => o.value === "r-l")!;
+    expect(limbo).toBeDisabled();
+    expect(limbo).toHaveTextContent(`幼童林勃 · ${tZh("judgment.placement.blocked.needs_unbaptised")}`);
+    expect(limbo).not.toHaveTextContent(tZh("judgment.placement.not_applicable", { verdict: tZh("judgment.verdicts.failed") }));
+
+    fireEvent.change(destinationBox(), { target: { value: "r-9" } });
+    fireEvent.change(termBox(), { target: { value: "12" } });
+    fireEvent.change(destinationBox(), { target: { value: "r-a" } });
+    expect(termBox()).toBeDisabled();
+    expect(termBox().value).toBe("");
   });
 
   it("选了发落、还没落判,标题行挂「草稿 · 未提交」;什么都没选就不挂", async () => {
@@ -931,8 +952,8 @@ describe("戊 · 发落", () => {
     });
   });
 
-  it("realm_full:在这一节写「! 执行失败：目的地已满」,不弹通用 toast,并重取占用", async () => {
-    judgmentApi.conclude.mockRejectedValue({ response: { status: 409, data: { detail: "R9 is full (10/10)", code: "realm_full" } } });
+  it("realm_not_allowed:在这一节写「! 执行失败…」,不弹通用 toast,并重取占用", async () => {
+    judgmentApi.conclude.mockRejectedValue({ response: { status: 400, data: { detail: "no", code: "realm_not_allowed" } } });
     renderPage();
     await screen.findAllByRole("radio");
     fireEvent.keyDown(document.body, { key: "2" });
@@ -941,7 +962,7 @@ describe("戊 · 发落", () => {
     const calls = judgmentApi.destinations.mock.calls.length;
     await conclude();
     const alert = await within(screen.getByTestId("placement")).findByRole("alert");
-    expect(alert).toHaveTextContent(`! ${tZh("judgment.placement.errors.realm_full")}`);
+    expect(alert).toHaveTextContent(`! ${tZh("judgment.placement.errors.realm_not_allowed")}`);
     // 拒绝写在 戊 里,所以确认层收起 —— 盖着的话那条拒绝没人看得见。
     await waitFor(() => expect(screen.queryByTestId("confirm-layer")).toBeNull());
     expect(mockShowToast).not.toHaveBeenCalled();
@@ -1395,8 +1416,8 @@ describe("v3 · 盖印确认层", () => {
 });
 
 describe("卷宗 · 判词在台上", () => {
-  it("判词框一直摊开在右栏(没有平板的草稿开关);realm_full 被拒时确认层收起,拒绝写在发落那一节", async () => {
-    judgmentApi.conclude.mockRejectedValue({ response: { status: 409, data: { detail: "full", code: "realm_full" } } });
+  it("判词框一直摊开在右栏(没有平板的草稿开关);目的地被拒时确认层收起,拒绝写在发落那一节", async () => {
+    judgmentApi.conclude.mockRejectedValue({ response: { status: 400, data: { detail: "no", code: "realm_not_allowed" } } });
     renderPage();
     await screen.findAllByRole("radio");
     expect(screen.queryByTestId("draft-toggle")).toBeNull();

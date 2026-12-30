@@ -386,6 +386,7 @@
       "PURGATORY_ASCENDED": "Rose from purgatory to heaven",
       "OFFICER_HANDOVER": "Case handed to another officer",
       "DUAT_PASSAGE_CHANGED": "Duat passage changed",
+      "FERRY_PASSAGE_CHANGED": "Ferry passage changed",
       "DIYU_STATION_CHANGED": "Moved to another station",
       "CAPTURE_WARRANT_ISSUED": "Capture warrant issued",
       "SOUL_CAPTURED": "Captured by the escorts",
@@ -483,16 +484,19 @@
       "name_placeholder": "Soul name",
       "civilization_label": "Civilization",
       "birth_date_label": "Birth Date",
+      "death_date_fixed": "The case and its deadlines run from this date, so it cannot be changed after death.",
       "location_label": "Location",
       "location_placeholder": "e.g. Chengdu",
       "submit": "Create Soul",
       "submitting": "Creating…",
       "create_success": "Soul created successfully",
       "create_error": "Failed to create soul",
+      "duplicate": "This hall already has a soul with this name and birth date. If this is someone else, choose “Create anyway”.",
+      "duplicate_hidden": "You cannot open the existing one with your access.",
+      "create_anyway": "Create anyway",
       "update_success": "Soul updated successfully",
       "updating": "Saving…",
       "location_edit_label": "Origin Location",
-      "state_label": "Current State",
       "edit_title": "Edit Soul",
       "origin_region_hint_greek": "The Greek Underworld uses this to choose the presiding judge; “Unknown” goes straight to the final review."
     },
@@ -529,7 +533,9 @@
       "verdict_retry": "Retry",
       "reincarnate": "Reincarnate →",
       "reincarnate_confirm": "Once {{name}} is reborn, this life’s soul account closes and this cannot be undone. Go ahead?",
+      "rebirth_target_hall": "Approved to be reborn into {{hall}}: afterwards the soul leaves this hall and belongs there.",
       "reincarnate_success": "Reincarnation complete",
+      "reincarnate_success_across": "{{name}} was reborn into {{hall}}",
       "rebirth_suggestion": "Suggested by the tenth court from the merit and demerit at conclusion: {{form}}",
       "rebirth_pick_form": "Negative merit, but not low enough for the hell path: the tenth court gives no suggestion. Choose a path.",
       "being_reborn": "Soul is being reborn…",
@@ -961,6 +967,7 @@
         "not_alive": "This soul is no longer alive.",
         "lifespan_not_ended": "The fated date has not come, or is not recorded.",
         "warrant_open": "This soul already has an open capture warrant.",
+        "soul_deleted": "The soul is in the recycle bin. Restore it before acting on this warrant.",
         "wrong_status": "The warrant can’t do that now; refresh and try again.",
         "reason_required": "Write a reason to cancel."
       },
@@ -2135,7 +2142,8 @@
           "statute_civ": "This statute belongs to another civilization",
           "pair": "Give a count and a clause together, or neither",
           "count_min": "Count must be a whole number, 1 or more",
-          "unknown_enum": "Not one of the allowed values"
+          "unknown_enum": "Not one of the allowed values",
+          "category_side": "This category does not fit the chosen side; pick another"
         }
       }
     },
@@ -2562,19 +2570,23 @@
       "none": "No destination can be chosen for this verdict; concluding routes it automatically.",
       "load_error": "The destinations could not be loaded; concluding routes it automatically.",
       "errors": {
-        "realm_full": "Not executed: the destination is full",
-        "realm_not_allowed": "Not executed: this verdict cannot send a soul there",
+        "realm_not_allowed": "Not executed: this verdict, or the soul's record, cannot send it there",
         "realm_not_found": "Not executed: no such destination",
         "term_conflict": "Not executed: choose a term or eternal, not both",
         "eternal_not_allowed": "Not executed: this destination cannot hold an eternal sentence",
         "destination_not_applicable": "Not executed: this case has no placement",
-        "term_not_applicable": "Egyptian outcomes take no term: neither the Field of Reeds nor the second death has one.",
+        "term_not_applicable": "This destination takes no term: eternal realms and the Egyptian outcomes have none.",
         "retry_has_no_destination": "A RETRY sends the soul nowhere: the case is heard again. Clear the placement and conclude.",
         "passed_has_no_destination": "Acquitted in Diyu, the soul is not placed: once the case is concluded (and its approval flow completes) it awaits rebirth. Clear the placement and conclude."
       },
       "draft": "Draft · not submitted",
-      "filtered_by": "Filtered by the verdict “{{verdict}}”; full realms and ones it cannot reach are listed but cannot be chosen.",
-      "not_applicable": "not for {{verdict}}"
+      "filtered_by": "Filtered by the verdict “{{verdict}}”; realms it cannot reach are listed but cannot be chosen, full ones still can.",
+      "not_applicable": "not for {{verdict}}",
+      "blocked": {
+        "needs_unbaptised": "only for a soul recorded as unbaptised",
+        "needs_denied_immortality": "only for a soul recorded as denying immortality",
+        "needs_neutral_life": "only for a soul recorded as neutral in life"
+      }
     },
     "row_mark": {
       "mine": "Awaiting me"
@@ -3301,12 +3313,12 @@
       "empty_civ": "No realms are configured for this civilization",
       "occupancy_failed": "Occupancy failed to load",
       "not_a_place": "— · not a place",
-      "edit_scope": "Only capacity can be changed; every other column comes from the mythology corpus. Lowering it below the souls held moves nobody — new placements here are refused.",
+      "edit_scope": "Only capacity can be changed; every other column comes from the mythology corpus. Lowering it below the souls held moves nobody; new placements may still go here.",
       "edit_capacity_of": "Edit capacity of {{name}}",
       "capacity_label": "Capacity",
-      "full_warning": "Full: {{held}} held. Nobody is moved; new placements here will be refused.",
+      "full_warning": "Full: {{held}} held. Nobody is moved; new placements may still go here, marked full.",
       "saved": "{{code}}: capacity saved",
-      "saved_full": "{{code}}: capacity saved · full ({{held}} / {{cap}}): nobody is moved; new placements here will be refused.",
+      "saved_full": "{{code}}: capacity saved · full ({{held}} / {{cap}}): nobody is moved; new placements may still go here.",
       "save_failed": "Could not save the capacity",
       "near": "nearly full",
       "near_warning": "Nearly full: {{held}} held; at {{cap}} it is {{pct}}% occupied.",
@@ -4601,6 +4613,12 @@
     "days_left": "{{n}} days left",
     "expired_on": "Served {{date}}",
     "arrange_reincarnation": "Arrange rebirth",
+    "after_term": {
+      "SETTLED": "Settled for good",
+      "OPEN_JUDGMENT": "Waiting for an open judgment",
+      "REQUEST_PENDING": "Waiting for a decision on a plan request",
+      "NEXT_STOP": "Waiting for the next stop: "
+    },
     "serving_until": "Serving · until {{date}}",
     "term_default": "Default {{n}} years",
     "release": "Release at term end",
@@ -7051,6 +7069,14 @@
       "title": "Rebirth application update",
       "body": "Your rebirth application was approved."
     },
+    "rebirth_ready": {
+      "title": "Rebirth approved, waiting to be done",
+      "body": "The rebirth application of {{soul}} was approved. The rebirth is waiting to be done."
+    },
+    "soul_reborn_here": {
+      "title": "A soul was reborn into this hall",
+      "body": "{{soul}} was reborn into this hall from {{tenant}}."
+    },
     "cooldown_decided_approved": {
       "title": "Cooldown shortening decided",
       "body": "Your request to shorten the cooldown was approved."
@@ -7468,6 +7494,10 @@
     "request_remove": "Remove stop {{order}}",
     "decision_reason_shown": "Decision: {{reason}}",
     "awaiting_you": "Awaiting your decision",
+    "awaiting": {
+      "ORIGINAL_JUDGE": "Waiting for the original judge",
+      "HALL_ADMIN": "Waiting for an administrator of the home hall"
+    },
     "accept": "Accept",
     "reject": "Reject",
     "withdraw": "Withdraw",
@@ -8968,6 +8998,11 @@
     "col_time": "Time",
     "total": "{{n}} records",
     "empty": "No rebirths yet",
+    "awaiting": {
+      "title": "Approved, rebirth to be done",
+      "to": "To {{hall}}",
+      "approved_on": "Approved {{date}}"
+    },
     "all_forms": "All forms",
     "quota": {
       "title": "This month’s quota · {{month}}",

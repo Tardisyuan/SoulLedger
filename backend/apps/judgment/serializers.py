@@ -779,10 +779,14 @@ class JudgmentDestinationOptionSerializer(serializers.ModelSerializer):
     occupancy = serializers.IntegerField(read_only=True)
     # 判官不写刑期时这扇门填的默认年数(2026-10-29,`disposition.default_terms`);永久或没有默认为 null。
     default_term_years = serializers.SerializerMethodField()
+    # 裁决去得了、但灵魂的登记够不上的门缺哪一项(`disposition.destination.unmet_fact`);其余为空。
+    blocked_reason = serializers.ChoiceField(
+        choices=["needs_unbaptised", "needs_denied_immortality", "needs_neutral_life"], allow_blank=True, read_only=True)
 
     class Meta:
         model = Realm
-        fields = ["id", "name", "realm_code", "kind", "capacity", "occupancy", "is_eternal", "default_term_years"]
+        fields = ["id", "name", "realm_code", "kind", "capacity", "occupancy", "is_eternal", "default_term_years",
+                  "blocked_reason"]
         read_only_fields = fields
 
     def get_default_term_years(self, obj) -> int | None:
@@ -802,7 +806,8 @@ class JudgmentDestinationsSerializer(serializers.Serializer):
     `default_term_years` is the default term of that realm, written onto the disposition when the judge
     gives none (2026-10-29, `apps.disposition.default_terms`); null when eternal or without a default.
     `not_applicable` is the rest of the tenant's realms for this civilization —
-    ones this verdict cannot reach, listed so the picker can show them disabled
+    ones this verdict cannot reach, or a European gate whose fact the soul's
+    record lacks (`blocked_reason`), listed so the picker can show them disabled
     with the reason; `conclude` refuses them (`realm_not_allowed`).
     """
     verdict = serializers.CharField()

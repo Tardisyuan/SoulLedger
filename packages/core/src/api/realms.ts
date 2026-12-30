@@ -45,12 +45,12 @@ export const realmsApi = {
   /**
    * The one write on a realm: `capacity` (non-negative int or null), needs
    * `realms.manage`. Any other field is a 400 server-side. Lowering it below
-   * `held` is allowed — nobody moves; new placements get 409 `realm_full`.
+   * `held` is allowed — nobody moves, and new placements still go there, marked full.
    */
   setCapacity: (id: string, capacity: number | null) =>
     api.patch<RealmCapacityResult>(`/realms/${id}/`, { capacity }),
 };
 
 /** `PATCH /realms/{id}/` response: the realm (detail shape), plus what the new capacity means now — `held`, the
- *  souls in it now, and `is_full` (`held >= capacity`: new placements are refused with `realm_full`). */
+ *  souls in it now, and `is_full` (`held >= capacity`: the destination picker marks it full). */
 export type RealmCapacityResult = Omit<Required<Schemas["RealmCapacityResult"]>, keyof Topology> & Topology;

@@ -27,7 +27,7 @@ from apps.core.request_local import clear_current_user, set_current_request, set
 from apps.core.shard_search import ShardSearchFilter
 from apps.core.tenant import request_tenant, scope_to_tenant
 from apps.core.viewsets import AuditUserViewSetMixin, CodenameViewSetMixin, DataScopeViewSetMixin
-from apps.disposition.destination import destination_options, inapplicable_destinations
+from apps.disposition.destination import destinations_for
 from apps.disposition.services import DispositionService
 from apps.judgment import attachments as _attachments  # noqa: F401  (注册 post_delete 收文件的接收器)
 from apps.judgment import claims, sources, verdict_pdf, weighing
@@ -765,8 +765,7 @@ class JudgmentViewSet(JudgmentAIActionsMixin, NegativeConfessionActionsMixin, Ca
         default_realm_id = None
         default_term = None
         if judgment.kind == JudgmentKind.ORIGINAL:
-            options = list(destination_options(judgment, verdict))
-            not_applicable = list(inapplicable_destinations(judgment, verdict))
+            options, not_applicable = destinations_for(judgment, verdict)
             default = DispositionService.route_realm(judgment.soul, verdict, judgment.judgment_method, judgment=judgment)
             if default is not None and any(r.pk == default.pk for r in options):
                 default_realm_id = default.pk
@@ -1469,8 +1468,9 @@ class JudgmentViewSet(JudgmentAIActionsMixin, NegativeConfessionActionsMixin, Ca
 
         `destination_realm_id` / `term_years` / `eternal` (审判台「戊 · 发落」)
         are optional; none given = the automatic routing, unchanged. Refusals
-        carry a `code`: realm_not_found, realm_not_allowed, realm_full (409),
-        term_conflict, eternal_not_allowed, destination_not_applicable. There is
+        carry a `code`: realm_not_found, realm_not_allowed (with
+        `blocked_reason` when the soul's record lacks the gate's fact), term_conflict,
+        term_not_applicable, eternal_not_allowed, destination_not_applicable. There is
         no undo window: the conclusion is written when this call returns.
 
         `fail_reasons` / `fail_reason_note` (v4 D6): a FAILED original case needs

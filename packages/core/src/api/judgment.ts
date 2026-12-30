@@ -540,8 +540,8 @@ export interface ConcludeJudgmentPayload {
    * 审判台「戊 · 发落」. All three optional; none given = automatic routing,
    * unchanged. Pick from `judgmentApi.destinations`. Refusals come back with a
    * `code`: realm_not_found / realm_not_allowed / term_conflict /
-   * eternal_not_allowed / destination_not_applicable (400), realm_full (409,
-   * 「执行失败：目的地已满」), claimed_by_other (409, a `JudgmentClaimRefusal`
+   * eternal_not_allowed / term_not_applicable / destination_not_applicable (400),
+   * claimed_by_other (409, a `JudgmentClaimRefusal`
    * naming the claimant). Written immediately — there is no undo window.
    */
   destination_realm_id?: string | null;
@@ -1029,7 +1029,6 @@ export const SENTENCE_PLAN_REFUSAL_CODES = [
 
 /** 结案接口的拒绝码里属于发落的那几个 —— 页面据此把拒绝画在 戊 · 发落 那一节,而不是弹通用 toast。 */
 export const PLACEMENT_REFUSALS = [
-  "realm_full",
   "realm_not_allowed",
   "realm_not_found",
   "term_conflict",

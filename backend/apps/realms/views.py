@@ -85,8 +85,8 @@ class RealmViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUserViewSet
         """Change `capacity` — and nothing else (any other field is a 400).
 
         Lowering it below the number of souls already there is allowed: nobody
-        is moved, and from now on the destination picker refuses this realm
-        with 409 `realm_full` (`disposition/destination.py`). `is_full` in the
+        is moved, and new placements still go there; the destination picker only
+        marks it full (`disposition/destination.py::realm_held`). `is_full` in the
         response says whether that is now the case, counted the same way."""
         from apps.disposition.destination import realm_held
 

@@ -422,8 +422,7 @@ class JudgmentConclusionService:
                     "This judgment already has an approval workflow", "judgment_has_workflow", status=409)
 
             # Step -½: the officer's own destination / term (审判台「戊 · 发落」).
-            # Validated — and the chosen realm row locked for its capacity —
-            # before anything is written. None of the three given = the
+            # Validated before anything is written. None of the three given = the
             # automatic routing, untouched.
             placement = {}
             if destination_realm_id is not None or term_years is not None or eternal is not None:

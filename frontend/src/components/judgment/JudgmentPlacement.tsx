@@ -11,9 +11,9 @@ import { SelectField, TextField } from "@/src/components/ui/Field";
 /**
  * 戊 · 发落(原审判):目的地与刑期。都不选 = 自动分派,与以前一样 —— 所以空的发落不往结案
  * 请求里写任何字段。目的地是 `GET /judgment/{id}/destinations/?candidate_verdict=` 给的界域,
- * 一张平铺的名单(第三类 F 组 2.5,地府就是各殿的殿名):可选的在前;已满的照样列出但禁用、
- * 写「已满」;这个裁决去不了的(`not_applicable`)列在后面、禁用、写「不适用于 <裁决>」。
- * 其余校验(容量、永恒)在结案事务里,拒绝以 `code` 回来,显示在这一节。
+ * 一张平铺的名单(第三类 F 组 2.5,地府就是各殿的殿名):可选的在前;已满的写「已满」、照样可选
+ * (容量只是读数,自动分派也不看它,2026-12-30);去不了的(`not_applicable`)列在后面、禁用,写「不适用于 <裁决>」,
+ * 或灵魂的登记缺哪一项(`blocked_reason`,欧洲三扇门)。其余校验(永恒)在结案事务里,拒绝以 `code` 回来,显示在这一节。
  *
  * 选择随判词草稿自动保存(同一个 `draft/`、同一个版本号与 409),重开页面时还原,标题行右侧
  * 写「已自动保存 HH:MM」;结案时服务端清空。
@@ -103,6 +103,7 @@ export function JudgmentPlacement({
   const defaultRealm = options.find((o) => o.id === data?.default_realm_id);
   const chosen = options.find((o) => o.id === current.realmId) ?? (current.realmId ? undefined : defaultRealm);
   const canBeEternal = !!chosen?.is_eternal;
+  const isFull = (o: { capacity: number | null; occupancy: number }) => o.capacity !== null && o.occupancy >= o.capacity;
   const verdictName = verdict ? verdictText(t, civilization, verdict) : "";
 
   let body;
@@ -121,28 +122,35 @@ export function JudgmentPlacement({
           label={t("judgment.placement.destination")}
           description={t("judgment.placement.filtered_by", { verdict: verdictName })}
           value={current.realmId}
-          onChange={(e) => set({ realmId: e.target.value, eternal: false })}
+          onChange={(e) => {
+            // 永恒界域不收年数(服务端 `term_not_applicable`):换到那里时把写过的年数一并清掉。
+            const next = options.find((o) => o.id === e.target.value) ?? defaultRealm;
+            set({ realmId: e.target.value, eternal: false, ...(next?.is_eternal ? { term: "" } : {}) });
+          }}
           options={[
             {
               value: "",
               label: defaultRealm
-                ? t("judgment.placement.auto", { name: defaultRealm.name })
+                ? t("judgment.placement.auto", {
+                    name: `${defaultRealm.name}${isFull(defaultRealm) ? ` · ${t("judgment.placement.full")}` : ""}`,
+                  })
                 : t("judgment.placement.auto_plain"),
             },
-            // 已满的照样列出但禁用,并写明原因(第三类 F 组 2.5);服务端结案时同样拒收 realm_full。
             ...options.map((o) => {
-              const full = o.capacity !== null && o.occupancy >= o.capacity;
               const load = o.capacity === null ? `${o.occupancy}` : `${o.occupancy} / ${o.capacity}`;
               return {
                 value: o.id,
-                label: `${o.name} · ${load}${full ? ` · ${t("judgment.placement.full")}` : ""}`,
-                disabled: full && o.id !== current.realmId,
+                label: `${o.name} · ${load}${isFull(o) ? ` · ${t("judgment.placement.full")}` : ""}`,
               };
             }),
             // 这个裁决去不了的界域:同样列出、禁用、写明「不适用于 <裁决>」。结案时服务端拒收 realm_not_allowed。
             ...(data?.not_applicable ?? []).map((o) => ({
               value: o.id,
-              label: `${o.name} · ${t("judgment.placement.not_applicable", { verdict: verdictName })}`,
+              label: `${o.name} · ${
+                o.blocked_reason
+                  ? t(`judgment.placement.blocked.${o.blocked_reason}`)
+                  : t("judgment.placement.not_applicable", { verdict: verdictName })
+              }`,
               disabled: true,
             })),
           ]}
@@ -150,15 +158,15 @@ export function JudgmentPlacement({
         {!noTerm && <TextField
           label={t("judgment.placement.term")}
           inputMode="numeric"
-          value={current.eternal ? "" : current.term}
+          value={current.eternal || canBeEternal ? "" : current.term}
           // 不填就按这扇门的默认刑期(2026-10-29,服务端 `disposition.default_terms`):占位写出年数,说明「可改」。
-          placeholder={chosen?.default_term_years != null && !current.eternal ? String(chosen.default_term_years) : undefined}
+          placeholder={canBeEternal ? t("judgment.placement.eternal") : chosen?.default_term_years != null && !current.eternal ? String(chosen.default_term_years) : undefined}
           description={
             chosen?.default_term_years != null && !current.eternal
               ? t("judgment.placement.term_default", { n: String(chosen.default_term_years) })
               : undefined
           }
-          disabled={current.eternal}
+          disabled={current.eternal || canBeEternal}
           // 只收正整数:非数字剥掉,前导零与单独的 0 归空。
           onChange={(e) => set({ term: String(Number(e.target.value.replace(/\D/g, "")) || "") })}
         />}

@@ -4,7 +4,7 @@
 `destination_realm_id` / `term_years` / `eternal` 之一时才被调用。
 
 「这个裁决能去哪些门」不另立一张表。它就是自动分派那几个路由函数
-(`DispositionService._route_chinese` / `_route_european` / `_route_egyptian` /
+(`D._route_chinese` / `_route_european` / `_route_egyptian` /
 `_route_greek`)在裁决固定之后、严重度取遍所有值时能给出的全部答案:裁决决定
 去哪一类地方,严重度只在那一类里挑深浅(见 `_route_chinese` 的 docstring)。
 所以允许集合是路由函数的像,由 `allowed_realm_codes` 把严重度扫一遍求出来 ——
@@ -15,9 +15,17 @@ from functools import cache
 from django.db.models import Count, Q
 
 from apps.core.problems import Refusal
-from apps.judgment.models import JudgmentMethod, Verdict, case_civilization
+from apps.disposition.services import DispositionService as D
+from apps.judgment.models import (
+    JudgmentKind,
+    JudgmentMethod,
+    Verdict,
+    acquitted_to_rebirth,
+    case_civilization,
+    hears_again,
+)
 from apps.realms.models import RETIRED_REALM_CODES, Realm, SoulPathEntry
-from apps.souls.models import Civilization
+from apps.souls.models import Civilization, Soul
 
 #: 刑期上界就是列的上界(`Disposition.sentence_years` 是 IntegerField;
 #: 现有规则只有「非负整数或 null」,这里再要求正数)。
@@ -34,21 +42,19 @@ class DestinationRefusedError(Refusal):
     """结案时选的发落不成立。在结案事务里抛出,裁决与处置随之回滚,什么都没写。"""
 
 
+def realm_held(realm_id) -> int:
+    """How many souls stand in this realm now. One definition, so the capacity editor (`PATCH /realms/{id}/`) and
+    the realms page report "full" by the same count the destination picker shows.
+
+    `capacity` is a figure to read, not a gate (2026-12-30): most verdicts have one road (the Field of Reeds is the
+    only place a passed Egyptian goes), so a full realm must still take the soul the verdict sends there. A picked
+    full realm used to be refused with 409 while the automatic routing put the soul in it."""
+    return SoulPathEntry.all_objects.filter(realm_id=realm_id, left_at__isnull=True).count()
+
+
 @cache
-def realm_held(realm_id, *, exclude_soul_id=None) -> int:
-    """How many souls stand in this realm now — the count `realm_full` compares
-    against `capacity`. One definition, so the capacity editor
-    (`PATCH /realms/{id}/`) reports "full" by the same rule placement refuses by."""
-    qs = SoulPathEntry.all_objects.filter(realm_id=realm_id, left_at__isnull=True)
-    if exclude_soul_id is not None:
-        qs = qs.exclude(soul_id=exclude_soul_id)
-    return qs.count()
-
-
 def allowed_realm_codes(civilization, verdict, judgment_method=JudgmentMethod.STANDARD) -> frozenset:
     """这个文明、这个裁决(与审法)下,自动分派可能送去的全部 realm_code。"""
-    from apps.disposition.services import DispositionService as D
-    from apps.judgment.models import acquitted_to_rebirth, hears_again
 
     # 重审与地府判无罪不发落(用户 2026-10-29):没有门可选,结案时给了发落就拒绝(`judgment/services.py`)。
     if hears_again(civilization, verdict) or acquitted_to_rebirth(civilization, verdict):
@@ -89,27 +95,39 @@ def _tenant_realms(judgment):
     )
 
 
-def destination_options(judgment, verdict):
-    """这件案子、这个候选裁决下可选的目的地:本案租户、本文明、裁决路由得到的门。"""
-    codes = allowed_realm_codes(case_civilization(judgment), verdict, judgment.judgment_method)
-    return _tenant_realms(judgment).filter(realm_code__in=codes)
+def unmet_fact(soul, realm_code) -> str:
+    """The recorded fact a European gate needs and this soul does not have ("" = open), by the same facts
+    `D._route_european` sends a soul there on (docs/01 「系统自设」): Limbo takes only the
+    unbaptised, the sixth circle only those who denied immortality, the vestibule only the neutral."""
+
+    if realm_code == D.EU_HELL_CIRCLES[D.EU_LIMBO_CIRCLE]:
+        return "" if soul.baptism in (Soul.Baptism.UNBAPTISED, Soul.Baptism.BEFORE_CHRIST) else "needs_unbaptised"
+    if realm_code == D.EU_HELL_CIRCLES[D.EU_HERESY_CIRCLE]:
+        return "" if soul.denied_immortality else "needs_denied_immortality"
+    if realm_code == D.EU_ANTINFERNO:
+        return "" if soul.neutral_in_life else "needs_neutral_life"
+    return ""
 
 
-def inapplicable_destinations(judgment, verdict):
-    """同一租户、同一文明里这个裁决去不了的界域 —— 选单照样列出、禁用并写明「不适用」
-    (第三类 F 组 2.5),与 `destination_options` 合起来正是本案租户、本文明的全部界域。"""
+def destinations_for(judgment, verdict) -> tuple[list, list]:
+    """`(可选的目的地, 去不了的)`:合起来是本案租户、本文明的全部界域。
+
+    可选 = 裁决路由得到、且灵魂登记的事实够得上的门(`resolve_placement` 收的就是这一组)。去不了的照样列出、禁用
+    并写明原因(第三类 F 组 2.5):`blocked_reason` 空 = 不适用于这个裁决,有值 = 缺哪一项登记(`unmet_fact`)。"""
     codes = allowed_realm_codes(case_civilization(judgment), verdict, judgment.judgment_method)
-    return _tenant_realms(judgment).exclude(realm_code__in=codes)
+    options, rest = [], []
+    for realm in _tenant_realms(judgment):
+        reachable = realm.realm_code in codes
+        realm.blocked_reason = unmet_fact(judgment.soul, realm.realm_code) if reachable else ""
+        (options if reachable and not realm.blocked_reason else rest).append(realm)
+    return options, rest
 
 
 def resolve_placement(judgment, verdict, *, realm_id=None, term_years=None, eternal=None):
-    """校验判官选的发落,返回交给 `DispositionService.create_from_judgment` 的参数。
+    """校验判官选的发落,返回交给 `D.create_from_judgment` 的参数。
 
-    必须在结案事务里调用:选中的门行被 `select_for_update` 锁到事务结束,容量
-    检查与随后写入的行程一站之间没有别人能再占一个位子。
+    容量不拦(`realm_held`):满了照收,选单上写「已满」。
     """
-    from apps.disposition.services import DispositionService
-    from apps.judgment.models import JudgmentKind
 
     if judgment.kind != JudgmentKind.ORIGINAL:
         raise DestinationRefusedError(
@@ -128,7 +146,7 @@ def resolve_placement(judgment, verdict, *, realm_id=None, term_years=None, eter
         soul = judgment.soul
         # 本案租户 + 本文明;别的租户的门与不存在的门同一个回答,不透露它存在。
         realm = (
-            Realm.all_objects.select_for_update()
+            Realm.all_objects
             .filter(pk=realm_id, tenant_id=judgment.tenant_id,
                     civilization=case_civilization(judgment), is_deleted=False)
             .first()
@@ -138,22 +156,23 @@ def resolve_placement(judgment, verdict, *, realm_id=None, term_years=None, eter
         if realm.realm_code not in allowed_realm_codes(case_civilization(judgment), verdict, judgment.judgment_method):
             raise DestinationRefusedError(
                 f"A {verdict} verdict cannot send a soul to {realm.realm_code}", "realm_not_allowed")
-        if realm.capacity is not None:
-            # 已经站在这扇门里的灵魂(例如待审所里判 PURGATORY)不占第二个位子。
-            held = realm_held(realm.pk, exclude_soul_id=soul.pk)
-            if held >= realm.capacity:
-                raise DestinationRefusedError(
-                    f"{realm.realm_code} is full ({held}/{realm.capacity})", "realm_full", status=409)
+        if missing := unmet_fact(soul, realm.realm_code):
+            raise DestinationRefusedError(
+                f"{realm.realm_code} takes only a soul whose record says so ({missing})", "realm_not_allowed",
+                blocked_reason=missing)
         placement["realm"] = realm
         # The automatic answer, kept next to the chosen one for the audit event.
-        placement["auto_realm"] = DispositionService.route_realm(
+        placement["auto_realm"] = D.route_realm(
             soul, verdict, judgment.judgment_method, judgment=judgment)
     else:
-        realm = DispositionService.route_realm(judgment.soul, verdict, judgment.judgment_method, judgment=judgment)
+        realm = D.route_realm(judgment.soul, verdict, judgment.judgment_method, judgment=judgment)
 
     if eternal and (realm is None or not realm.is_eternal):
         raise DestinationRefusedError("This destination cannot hold an eternal sentence",
                                       "eternal_not_allowed")
+    if realm is not None and realm.is_eternal and (term_years is not None or eternal is False):
+        # 天国、地狱九圈、前庭没有期满的那天(docs/01 §1);此前给了年数就悄悄存成非永恒。
+        raise DestinationRefusedError("This destination is eternal and takes no term", "term_not_applicable")
     if term_years is not None:
         placement.update(sentence_years=term_years, is_eternal=False)
     elif eternal is not None:

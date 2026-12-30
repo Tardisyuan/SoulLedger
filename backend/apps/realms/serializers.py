@@ -134,8 +134,8 @@ class RealmCapacitySerializer(serializers.ModelSerializer):
 class RealmCapacityResultSerializer(RealmSerializer):
     """The realm after a capacity change, plus what the new number means now.
 
-    `held` is the count placement compares against (`disposition.destination.realm_held`);
-    `is_full` = new placements get 409 `realm_full`. Nobody already there is moved."""
+    `held` is the count the destination picker shows (`disposition.destination.realm_held`);
+    `is_full` = it marks the realm full. Placements still go there, and nobody already there is moved."""
     held = serializers.IntegerField(read_only=True)
     is_full = serializers.BooleanField(read_only=True)
 

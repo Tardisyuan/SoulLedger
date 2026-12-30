@@ -230,30 +230,35 @@ def test_a_realm_the_verdict_cannot_route_to_is_refused(cn_judge, cn_realms, cn_
     _nothing_written(case)
 
 
-def test_a_full_realm_is_refused_with_realm_full(cn_judge, cn_realms, cn_tenant):
+def test_a_full_realm_takes_a_chosen_soul_as_it_takes_a_routed_one(cn_judge, cn_realms, cn_tenant):
+    """容量只是读数(2026-12-30):此前手选满了的门 409 `realm_full`,自动分派却照样往里送。"""
     _occupy(cn_realms["hell5"], cn_tenant)  # capacity 1
     case = _case(cn_tenant)
-    response = _conclude(cn_judge, case, destination_realm_id=str(cn_realms["hell5"].pk))
-    assert (response.status_code, response.data["code"]) == (409, "realm_full")
-    _nothing_written(case)
-
-
-def test_a_departed_soul_frees_its_seat(cn_judge, cn_realms, cn_tenant):
-    _occupy(cn_realms["hell5"], cn_tenant)
-    SoulPathEntry.all_objects.filter(realm=cn_realms["hell5"]).update(left_at=timezone.now())
-    case = _case(cn_tenant)
     assert _conclude(cn_judge, case, destination_realm_id=str(cn_realms["hell5"].pk)).status_code == 200
+    assert Disposition.all_objects.get(judgment=case).destination_realm_id == cn_realms["hell5"].pk
 
 
-def test_the_soul_already_standing_there_does_not_count_against_itself(cn_judge, cn_realms, cn_tenant):
-    """灵魂本来就在那扇门里,不占第二个位子。(原来用待审所判 PURGATORY;地府的 PURGATORY 现在是再审、
-    不发落,2026-10-29 —— 改用一殿。)"""
-    hell = cn_realms["hell5"]  # capacity 1
+def test_the_head_count_is_read_each_time(cn_realms, cn_tenant):
+    """Mutation: put `@cache` back on `realm_held` (it sat there by accident) -> the second read is still 0."""
+    from apps.disposition.destination import realm_held
+
+    assert realm_held(cn_realms["hell5"].pk) == 0
+    _occupy(cn_realms["hell5"], cn_tenant)
+    assert realm_held(cn_realms["hell5"].pk) == 1
+    SoulPathEntry.all_objects.filter(realm=cn_realms["hell5"]).update(left_at=timezone.now())
+    assert realm_held(cn_realms["hell5"].pk) == 0
+
+
+@pytest.mark.parametrize("body", [{"term_years": 3}, {"eternal": False}])
+@pytest.mark.parametrize("picked", [True, False])
+def test_an_eternal_realm_takes_no_term(cn_judge, cn_realms, cn_tenant, body, picked):
+    """接口曾能把永恒的界域写成 3 年(走查 EU-2026-0028);自动分派到的永恒界域同样。"""
+    Realm.objects.filter(pk=cn_realms["hell2"].pk).update(is_eternal=True)  # 自动分派到的那一殿
+    door = {"destination_realm_id": str(cn_realms["hell9"].pk)} if picked else {}
     case = _case(cn_tenant)
-    SoulPathEntry.all_objects.create(
-        soul=case.soul, realm=hell, sequence=1, entered_at=timezone.now(), tenant=cn_tenant)
-    response = _conclude(cn_judge, case, verdict="FAILED", destination_realm_id=str(hell.pk))
-    assert response.status_code == 200, response.data
+    response = _conclude(cn_judge, case, **door, **body)
+    assert (response.status_code, response.data["code"]) == (400, "term_not_applicable")
+    _nothing_written(case)
 
 
 def test_a_diyu_purgatory_verdict_takes_no_destination(cn_judge, cn_realms, cn_tenant):
@@ -324,7 +329,7 @@ def test_options_are_filtered_by_verdict(cn_judge, cn_realms, cn_tenant, eu_tena
     hell5 = next(o for o in failed.data["options"] if o["realm_code"] == HELL_5)
     assert (hell5["capacity"], hell5["occupancy"], hell5["is_eternal"]) == (1, 1, False)
     assert set(hell5) == {"id", "name", "realm_code", "kind", "capacity", "occupancy", "is_eternal",
-                          "default_term_years"}
+                          "default_term_years", "blocked_reason"}
     assert hell5["default_term_years"] == 40
     assert str(failed.data["default_realm_id"]) == str(cn_realms["hell2"].pk)
     assert failed.data["default_term_years"] == 10  # 第二殿的默认刑期(工程设定)
@@ -376,6 +381,36 @@ def test_an_amendment_has_no_options(cn_judge, cn_realms, cn_tenant):
     response = _options(cn_judge, case, "FAILED")
     assert (response.data["options"], response.data["default_realm_id"]) == ([], None)
     assert response.data["not_applicable"] == []
+
+
+# ── 欧洲三扇门认灵魂的登记 ──────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize("code, fact, reason", [
+    ("EU_HELL_1ST", {"baptism": "UNBAPTISED"}, "needs_unbaptised"),
+    ("EU_HELL_6TH", {"denied_immortality": True}, "needs_denied_immortality"),
+    ("EU_ANTINFERNO", {"neutral_in_life": True}, "needs_neutral_life"),
+])
+def test_a_european_gate_needs_the_fact_on_the_souls_record(eu_judge, eu_tenant, code, fact, reason):
+    gate = _realm(code, eu_tenant, civilization="EUROPEAN", eternal=True)
+    fifth = _realm("EU_HELL_5TH", eu_tenant, civilization="EUROPEAN", eternal=True)
+    case = _case(eu_tenant)
+    # A baptised soul: recorded, and still not the fact any of the three needs.
+    Soul.objects.filter(pk=case.soul_id).update(baptism="BAPTISED", denied_immortality=False, neutral_in_life=False)
+    listed = _options(eu_judge, case, "FAILED").data
+    assert [o["realm_code"] for o in listed["options"]] == [fifth.realm_code]
+    assert {o["realm_code"]: o["blocked_reason"] for o in listed["not_applicable"]}[code] == reason
+    refused = _conclude(eu_judge, case, destination_realm_id=str(gate.pk))
+    assert (refused.status_code, refused.data["code"], refused.data["blocked_reason"]) == (
+        400, "realm_not_allowed", reason)
+    _nothing_written(case)
+
+    Soul.objects.filter(pk=case.soul_id).update(**fact)
+    listed = _options(eu_judge, case, "FAILED").data
+    assert code in {o["realm_code"] for o in listed["options"]}
+    assert code not in {o["realm_code"] for o in listed["not_applicable"]}
+    done = _conclude(eu_judge, case, destination_realm_id=str(gate.pk))
+    assert done.status_code == 200, done.data
 
 
 # ── 上一件 ─────────────────────────────────────────────────────────────────

@@ -362,7 +362,7 @@ def _one_decimal(value) -> float | None:
 def _attach_capacity(rows) -> None:
     """给「界域前十」每行补 `capacity` 与 `held`(此刻在押)。
 
-    口径与界域页、发落拒绝(`realm_full`)同一个:`apps.disposition.destination.realm_held`
+    口径与界域页、发落选单的「已满」同一个:`apps.disposition.destination.realm_held`
     数这个界域里未离开的行程站。按界域主键配(`realm_code` 自 2026-10-27 起只在一殿内唯一)。
     `Realm.all_objects`:界域软删了,在押的人与记下的容量仍然是事实。
     """

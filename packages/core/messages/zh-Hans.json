@@ -386,6 +386,7 @@
       "PURGATORY_ASCENDED": "出炼狱，升天国",
       "OFFICER_HANDOVER": "经办官员交接",
       "DUAT_PASSAGE_CHANGED": "杜阿特行程改记",
+      "FERRY_PASSAGE_CHANGED": "渡河情形改记",
       "DIYU_STATION_CHANGED": "十三站换站",
       "CAPTURE_WARRANT_ISSUED": "发勾魂牒",
       "SOUL_CAPTURED": "鬼差拘到",
@@ -483,16 +484,19 @@
       "name_placeholder": "灵魂名称",
       "civilization_label": "文明",
       "birth_date_label": "出生日期",
+      "death_date_fixed": "审判与期限都从这一天算起，死后不能再改。",
       "location_label": "籍贯",
       "location_placeholder": "如：成都",
       "submit": "新建灵魂",
       "submitting": "创建中…",
       "create_success": "灵魂创建成功",
       "create_error": "创建失败",
+      "duplicate": "本殿已有同名、同出生日期的灵魂。若确实是另一位，点「仍然新建」。",
+      "duplicate_hidden": "已有的那位不在你能查看的范围内。",
+      "create_anyway": "仍然新建",
       "update_success": "更新成功",
       "updating": "更新中…",
       "location_edit_label": "起源地点",
-      "state_label": "当前状态",
       "edit_title": "编辑灵魂",
       "origin_region_hint_greek": "希腊冥府按这一项定由谁主审；「不详」直接交终审。"
     },
@@ -529,7 +533,9 @@
       "verdict_retry": "重审",
       "reincarnate": "轮回 →",
       "reincarnate_confirm": "「{{name}}」转世后，这一世的灵魂账号随即停用，不能撤回。现在就办？",
+      "rebirth_target_hall": "获批投生到{{hall}}：办完后灵魂离开本殿，由那边接手。",
       "reincarnate_success": "轮回完成",
+      "reincarnate_success_across": "「{{name}}」已投生到{{hall}}",
       "rebirth_suggestion": "第十殿按结案时的功过建议：{{form}}",
       "rebirth_pick_form": "功过为负而未至地狱道，第十殿不作建议：请选择一道",
       "being_reborn": "灵魂正在轮回中…",
@@ -961,6 +967,7 @@
         "not_alive": "这个灵魂已经不在世。",
         "lifespan_not_ended": "阳寿未到，或没有登记阳寿。",
         "warrant_open": "这个灵魂已有一张未了结的勾魂牒。",
+        "soul_deleted": "灵魂在回收站里，还原之后才能办这张牒。",
         "wrong_status": "勾魂牒此刻不能这样办，刷新后再试。",
         "reason_required": "撤销要写理由。"
       },
@@ -2135,7 +2142,8 @@
           "statute_civ": "该律条不属于这个灵魂的文明",
           "pair": "次数与条款须同时填写,或同时留空",
           "count_min": "次数须是不小于 1 的整数",
-          "unknown_enum": "取值不在可选范围内"
+          "unknown_enum": "取值不在可选范围内",
+          "category_side": "这个类别与所选的功或过不符，请换一类"
         }
       }
     },
@@ -2562,19 +2570,23 @@
       "none": "此裁决没有可选的目的地，结案时自动分派。",
       "load_error": "目的地未能取到；结案时自动分派。",
       "errors": {
-        "realm_full": "执行失败：目的地已满",
-        "realm_not_allowed": "执行失败：此裁决不能去往该目的地",
+        "realm_not_allowed": "执行失败：此裁决或灵魂的登记不能去往该目的地",
         "realm_not_found": "执行失败：目的地不存在",
         "term_conflict": "执行失败：年限与永久只能选一个",
         "eternal_not_allowed": "执行失败：该目的地不收永恒之刑",
         "destination_not_applicable": "执行失败：此案不设发落",
-        "term_not_applicable": "埃及的去处不计年限：芦苇原与第二次死亡都没有年限。",
+        "term_not_applicable": "该去处不计年限：永恒之所与埃及的去处都没有年限。",
         "retry_has_no_destination": "「重审」不发落：这件案子会另开一案再审，清空发落再结案。",
         "passed_has_no_destination": "地府判无罪不发落：结案（审批流程走完）后直接进入轮回中，清空发落再结案。"
       },
       "draft": "草稿 · 未提交",
-      "filtered_by": "按裁决「{{verdict}}」过滤；已满的与不适用的列出但不可选。",
-      "not_applicable": "不适用于{{verdict}}"
+      "filtered_by": "按裁决「{{verdict}}」过滤；不适用的列出但不可选，已满的仍可选。",
+      "not_applicable": "不适用于{{verdict}}",
+      "blocked": {
+        "needs_unbaptised": "只收登记为未受洗的灵魂",
+        "needs_denied_immortality": "只收登记为否认灵魂不灭的灵魂",
+        "needs_neutral_life": "只收登记为中立者的灵魂"
+      }
     },
     "row_mark": {
       "mine": "待我处理"
@@ -3301,12 +3313,12 @@
       "empty_civ": "此文明尚未配置界域",
       "occupancy_failed": "在押人数加载失败",
       "not_a_place": "— · 不是地方",
-      "edit_scope": "只有容量可改;其余各列来自神话语料,不经接口改。容量降到在押人数以下时谁都不挪,之后发落到这里会被拒。",
+      "edit_scope": "只有容量可改;其余各列来自神话语料,不经接口改。容量降到在押人数以下时谁都不挪,之后仍可发落到这里。",
       "edit_capacity_of": "改 {{name}} 的容量",
       "capacity_label": "容量",
-      "full_warning": "已满:在押 {{held}}。谁都不挪,之后发落到这里会被拒。",
+      "full_warning": "已满:在押 {{held}}。谁都不挪,之后仍可发落到这里,选单会标「已满」。",
       "saved": "{{code}} 容量已保存",
-      "saved_full": "{{code}} 容量已保存 · 已满({{held}} / {{cap}}):谁都不挪,之后发落到这里会被拒。",
+      "saved_full": "{{code}} 容量已保存 · 已满({{held}} / {{cap}}):谁都不挪,之后仍可发落到这里。",
       "save_failed": "容量保存失败",
       "near": "将满",
       "near_warning": "将满：在押 {{held}}，改为 {{cap}} 后占用 {{pct}}%。",
@@ -4601,6 +4613,12 @@
     "days_left": "余 {{n}} 天",
     "expired_on": "期满 {{date}}",
     "arrange_reincarnation": "安排轮回",
+    "after_term": {
+      "SETTLED": "已终局",
+      "OPEN_JUDGMENT": "还有审判没结案",
+      "REQUEST_PENDING": "计划的变更请求待决",
+      "NEXT_STOP": "等候去下一站："
+    },
     "serving_until": "服刑中 · 至 {{date}}",
     "term_default": "默认 {{n}} 年",
     "release": "期满释放",
@@ -7051,6 +7069,14 @@
       "title": "转生申请状态更新",
       "body": "你的转生申请状态：已批准。"
     },
+    "rebirth_ready": {
+      "title": "转生申请已批准，待办转世",
+      "body": "灵魂「{{soul}}」的转生申请已批准，等待办理转世。"
+    },
+    "soul_reborn_here": {
+      "title": "有灵魂投生到本殿",
+      "body": "灵魂「{{soul}}」由 {{tenant}} 办理转世，已投生到本殿。"
+    },
     "cooldown_decided_approved": {
       "title": "缩短冷却申请有了结果",
       "body": "你的缩短冷却申请：已批准。"
@@ -7468,6 +7494,10 @@
     "request_remove": "减去第 {{order}} 站",
     "decision_reason_shown": "决定理由：{{reason}}",
     "awaiting_you": "待你决定",
+    "awaiting": {
+      "ORIGINAL_JUDGE": "等原判官决定",
+      "HALL_ADMIN": "等原属殿的管理员决定"
+    },
     "accept": "批准",
     "reject": "驳回",
     "withdraw": "撤回",
@@ -8968,6 +8998,11 @@
     "col_time": "时间",
     "total": "共 {{n}} 条",
     "empty": "还没有转生记录",
+    "awaiting": {
+      "title": "已批准、待办转生",
+      "to": "投生到{{hall}}",
+      "approved_on": "{{date}} 批准"
+    },
     "all_forms": "全部形态",
     "quota": {
       "title": "本月配额 · {{month}}",

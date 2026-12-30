@@ -489,7 +489,6 @@
       "update_success": "Ba Wehem-N",
       "updating": "Em Semawy-N…",
       "location_edit_label": "Nut",
-      "state_label": "Kheperu Tepy",
       "edit_title": "Semawy Ba",
       "origin_region_hint_greek": "Haunebut: Sab Wedja Mi Ta En Mesut. Nen Rekh: Wedja Pehwy Min."
     },
@@ -2555,7 +2554,6 @@
       "none": "Nen Ta Setep Em Wedja Pen; Wat Djes-Ef Em Khetem.",
       "load_error": "Nen Ini Ta; Wat Djes-Ef Em Khetem.",
       "errors": {
-        "realm_full": "Nen Iri: Ta Nen Aq",
         "realm_not_allowed": "Nen Iri: Wedja Pen Nen Wat Er Ta Pen",
         "realm_not_found": "Nen Iri: Ta Nen Gem",
         "term_conflict": "Nen Iri: Renpet Wa, Djet Wa",

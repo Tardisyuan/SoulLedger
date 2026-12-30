@@ -376,7 +376,7 @@ class SoulsByRealmSerializer(serializers.Serializer):
     count = serializers.IntegerField()
     #: 容量;null = 未记录。
     capacity = serializers.IntegerField(allow_null=True)
-    #: 此刻在押(未离开的行程站),与界域页、发落的 `realm_full` 同一口径。
+    #: 此刻在押(未离开的行程站),与界域页、发落选单的「已满」同一口径。
     held = serializers.IntegerField()
 
 

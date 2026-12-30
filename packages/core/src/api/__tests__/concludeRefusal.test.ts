@@ -39,7 +39,7 @@ describe("concludeRefusalOf", () => {
   it("reads nothing for a code it does not know, a segment refusal, or a failure without a code", () => {
     expect(concludeRefusalOf(refused("segment_closed"))).toBeNull();
     expect(concludeRefusalOf(refused("final_needs_flow"))).toBeNull();
-    expect(concludeRefusalOf(refused(["realm_full"], 400))).toBeNull();
+    expect(concludeRefusalOf(refused(["realm_not_allowed"], 400))).toBeNull();
     expect(concludeRefusalOf({ response: { status: 500 } })).toBeNull();
     expect(concludeRefusalOf(new Error("Network Error"))).toBeNull();
     expect(concludeRefusalOf(null)).toBeNull();
