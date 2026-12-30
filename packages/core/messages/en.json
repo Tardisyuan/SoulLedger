@@ -9376,7 +9376,7 @@
     "return": "Return for correction",
     "return_note": "What needs correcting",
     "return_note_required": "Say what needs correcting",
-    "return_hint": "The hall's administrators are told. Once corrected, “Corrected” puts it back in first review, or the same city god sends it on.",
+    "return_hint": "The hall’s administrators are told. Once corrected, “Corrected” puts it back in first review, or the same city god sends it on.",
     "returned_toast": "Returned; the hall administrators have been notified",
     "resubmit": "Corrected",
     "resubmitted_toast": "Back in first review; the city god’s officers are notified",

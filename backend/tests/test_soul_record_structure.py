@@ -222,7 +222,10 @@ def test_editing_the_weight_or_type_recomputes_the_souls_scores(cn_soul, api_cli
     assert api_client.patch(url, {"weight": 40}, format="json", **auth_headers).status_code == 200
     cn_soul.refresh_from_db()
     assert cn_soul.merit_score > before[0]
-    assert api_client.patch(url, {"record_type": "DEMERIT"}, format="json", **auth_headers).status_code == 200
+    # A type and a category of the other side do not go together (2026-12-30): the two change in one edit.
+    assert api_client.patch(url, {"record_type": "DEMERIT"}, format="json", **auth_headers).status_code == 400
+    demerit = {"record_type": "DEMERIT", "category": RecordCategory.GREED}
+    assert api_client.patch(url, demerit, format="json", **auth_headers).status_code == 200
     cn_soul.refresh_from_db()
     assert cn_soul.merit_score == 0 and cn_soul.demerit_score > 0
 

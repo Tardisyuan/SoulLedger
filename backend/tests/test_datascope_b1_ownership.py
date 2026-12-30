@@ -10,7 +10,7 @@ from apps.authentication.models import User
 from apps.core.problems import field_errors
 from apps.dispatch.models import DispatchRecord, DispatchStatus
 from apps.dispatch.services import DispatchService
-from apps.judgment.models import Judgment
+from apps.judgment.models import Judgment, open_judgments
 from apps.org.models import Organization
 from apps.org.ownership import default_owner_org, tenant_root
 from apps.perm.models import Role, RoleDataScope
@@ -152,6 +152,8 @@ def test_a_soul_dispatched_across_civilizations_twice_keeps_every_key_inside_its
         DispatchService.end_residence(soul, actor="system", trigger=DispatchService.RETURN_MANUAL)
         soul.refresh_from_db()
         assert (soul.tenant_id, soul.owner_org_id) == (cn.pk, unit.pk)
+        # Back unjudged, it has a case at home again; `propose` withdraws that one, and these records skip `propose`.
+        open_judgments(soul).get().delete_or_raise(user=None, reason="dispatched again")
 
 
 def test_residence_ends_at_the_home_root_when_the_source_unit_is_gone(cn, eg):
