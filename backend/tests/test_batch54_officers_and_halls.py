@@ -207,6 +207,17 @@ class TestInvite:
 
 
 @pytest.mark.django_db
+def test_an_officer_with_no_hall_and_no_civilization_is_not_made_an_administrator(global_admin_client):
+    """The create form refuses such an administrator; giving the role afterwards made the same empty account."""
+    officer = User.objects.create_user(username="nowhere", password="x", role="JUDGE", tenant=None)
+    url = f"/api/v1/users/{officer.pk}/"
+    assert global_admin_client.patch(url, {"role": "ADMIN"}, format="json").status_code == 400
+    assert global_admin_client.post(f"{url}assign_roles/", {"role": "ADMIN"}, format="json").status_code == 400
+    officer.refresh_from_db()
+    assert officer.role == "JUDGE"
+
+
+@pytest.mark.django_db
 class TestSetupGaps:
     URL = "/api/v1/tenants/setup-gaps/"
 
@@ -219,6 +230,8 @@ class TestSetupGaps:
         Tenant.objects.create(code="CN_OTHER", display_name="Other", declared_civilization="CHINESE")
         # 本殿的管理员只看见本殿;管理员自己持有一切权限,不算判官。
         assert admin_client.get(self.URL).data == [{"code": hall.code, "missing": ["city_god", "judge", "soul"]}]
+        CityGod.objects.create(tenant=hall, name="杭州府城隍", regions=["杭州"])  # holds one place only
+        assert "city_god" in admin_client.get(self.URL).data[0]["missing"]
         CityGod.objects.create(tenant=hall, name="兜底城隍", is_default=True)
         judge_user.is_active = True
         judge_user.save(update_fields=["is_active"])

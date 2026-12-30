@@ -135,6 +135,8 @@ def role_assignment_refusal(caller, user, new_role, extra_roles):
         return extras, ('ADMIN cannot be an additional role', status.HTTP_400_BAD_REQUEST)
     if extras and new_role == 'ADMIN':
         return extras, ('ADMIN already holds everything; no additional roles', status.HTTP_400_BAD_REQUEST)
+    if new_role == 'ADMIN' and user.role != 'ADMIN' and user.tenant_id is None and not user.civilization:
+        return extras, ('An administrator needs a hall, or a civilization to administer.', status.HTTP_400_BAD_REQUEST)
     # Prevent privilege escalation: the caller may not assign any role more
     # privileged than their own (rank shared with create/update, see
     # ROLE_HIERARCHY). No `caller_role != 'ADMIN'` short-circuit: ADMIN

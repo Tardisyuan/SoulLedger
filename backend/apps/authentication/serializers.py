@@ -969,6 +969,9 @@ class UserUpdateSerializer(serializers.ModelSerializer):
             )
         if value == 'ADMIN' and self.instance is not None and self.instance.extra_roles:
             raise serializers.ValidationError('ADMIN already holds everything; remove the additional roles first.')
+        if value == 'ADMIN' and self.instance is not None and self.instance.tenant_id is None \
+                and not self.instance.civilization:
+            raise serializers.ValidationError('An administrator needs a hall, or a civilization to administer.')
         if not may_assign_role(caller, value):
             raise serializers.ValidationError(
                 'Cannot assign a role more privileged than your own.'

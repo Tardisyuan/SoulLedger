@@ -9434,11 +9434,11 @@
     "gaps": {
       "title": "This hall still needs",
       "line": "Still needs: {{items}}",
-      "city_god": "City God",
+      "city_god": "Default City God",
       "judge": "Judge",
       "soul": "Souls",
       "hint": {
-        "city_god": "No case can open without one: set a default City God first",
+        "city_god": "Without a default one, a soul from a place no City God covers cannot have a case",
         "judge": "Invite a judge to hear cases",
         "soul": "Register the first soul"
       }
