@@ -660,8 +660,9 @@ class UserDeactivateSerializer(SecondFactorProofSerializer):
 
 
 class MigrateCivilizationSerializer(SecondFactorProofSerializer):
-    """`POST /users/{id}/migrate-civilization/` (SYSTEM_ADMIN). `tenant` = hall code of the new civilization, required
-    for a hall-bound account and refused for a civilization ADMIN; `organization` defaults to that hall's root."""
+    """`POST /users/{id}/migrate-civilization/` (SYSTEM_ADMIN). `tenant` = code of the new hall, in another civilization
+    or another hall of the account's own; required for a hall-bound account and refused for a civilization ADMIN;
+    `organization` defaults to that hall's root."""
 
     civilization = serializers.ChoiceField(choices=Civilization.choices)
     tenant = serializers.SlugRelatedField(slug_field="code", queryset=Tenant.objects.all(), required=False,
@@ -858,6 +859,12 @@ class UserCreateSerializer(serializers.ModelSerializer):
                     {'role': 'Cannot assign a role more privileged than your own.'}
                 )
 
+        # An ADMIN with neither reaches nothing (`user_civilization_halls`). The one administrator of no hall and no
+        # civilization is SYSTEM_ADMIN, which no API creates (authentication/0030, `bootstrap_system_admin`).
+        if attrs.get('role') == 'ADMIN' and attrs.get('tenant') is None and not attrs.get('civilization'):
+            raise serializers.ValidationError(
+                {'tenant': 'An administrator needs a hall, or a civilization to administer.'})
+
         organization = attrs.get('organization')
         if organization is not None:
             tenant = attrs.get('tenant')
@@ -962,6 +969,9 @@ class UserUpdateSerializer(serializers.ModelSerializer):
             )
         if value == 'ADMIN' and self.instance is not None and self.instance.extra_roles:
             raise serializers.ValidationError('ADMIN already holds everything; remove the additional roles first.')
+        if value == 'ADMIN' and self.instance is not None and self.instance.tenant_id is None \
+                and not self.instance.civilization:
+            raise serializers.ValidationError('An administrator needs a hall, or a civilization to administer.')
         if not may_assign_role(caller, value):
             raise serializers.ValidationError(
                 'Cannot assign a role more privileged than your own.'
@@ -1248,12 +1258,15 @@ class NotificationPrefsSerializer(_StrictSerializer):
     city_god = ChannelPrefsSerializer(required=False)
 
     def validate(self, attrs):
-        from apps.notifications.categories import LOCKED
+        from apps.notifications.categories import LOCKED, MAILED
 
         errors = {
             category: {channel: ["Always on."] for channel in LOCKED.get(category, ()) if cell.get(channel) is False}
             for category, cell in attrs.items()
         }
+        for category, cell in attrs.items():
+            if category not in MAILED and cell.get("mail"):
+                errors[category]["mail"] = ["This category sends no e-mail."]
         errors = {c: e for c, e in errors.items() if e}
         if errors:
             raise serializers.ValidationError(errors)

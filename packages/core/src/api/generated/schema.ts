@@ -2019,9 +2019,8 @@ export interface paths {
         /**
          * @description The event names a webhook can subscribe to.
          *
-         *     `EventType` is the enum every publisher writes `envelope.event_type`
-         *     from, and the handler filters on it verbatim — so this list, not a
-         *     hand-written one in the client, is what a checklist must offer.
+         *     Only what is really delivered (`WEBHOOK_EVENTS`), not all of `EventType`: most of those
+         *     stay on the soul's timeline. A saved subscription may still name one of the others.
          */
         get: operations["v1_death_sync_admin_webhooks_event_types_list"];
         put?: never;
@@ -10225,6 +10224,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tenants/setup-gaps/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description 启用中的殿还差什么才能办第一件案子(`apps/tenants/setup_gaps.py`):绑殿的管理员只有本殿,无殿的是够得着的各殿。 */
+        get: operations["v1_tenants_setup_gaps_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/users/": {
         parameters: {
             query?: never;
@@ -14305,6 +14321,11 @@ export interface components {
             }[];
             open_appeals: number;
         };
+        /** @description One row of `GET /tenants/setup-gaps/` (`apps/tenants/setup_gaps.py`); a hall with nothing missing has no row. */
+        HallSetupGaps: {
+            code: string;
+            missing: components["schemas"]["MissingEnum"][];
+        };
         /** @description `POST /tenants/{code}/view/` 的 201:进殿查看的只读令牌(无刷新令牌)。规则见 `apps/authentication/impersonation.py`。 */
         HallViewStart: {
             access: string;
@@ -16518,8 +16539,9 @@ export interface components {
             remember_device: boolean;
         };
         /**
-         * @description `POST /users/{id}/migrate-civilization/` (SYSTEM_ADMIN). `tenant` = hall code of the new civilization, required
-         *     for a hall-bound account and refused for a civilization ADMIN; `organization` defaults to that hall's root.
+         * @description `POST /users/{id}/migrate-civilization/` (SYSTEM_ADMIN). `tenant` = code of the new hall, in another civilization
+         *     or another hall of the account's own; required for a hall-bound account and refused for a civilization ADMIN;
+         *     `organization` defaults to that hall's root.
          */
         MigrateCivilization: {
             mfa_method?: components["schemas"]["MfaSecondFactorMethodEnum"];
@@ -16543,6 +16565,13 @@ export interface components {
                 [key: string]: number;
             };
         };
+        /**
+         * @description * `city_god` - city_god
+         *     * `judge` - judge
+         *     * `soul` - soul
+         * @enum {string}
+         */
+        MissingEnum: "city_god" | "judge" | "soul";
         ModelEntry: {
             /** @description 模型名(平台 API 里的 id),填进「模型名」 */
             name: string;
@@ -43555,6 +43584,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaginatedHallOverviewList"];
+                };
+            };
+        };
+    };
+    v1_tenants_setup_gaps_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HallSetupGaps"][];
                 };
             };
         };

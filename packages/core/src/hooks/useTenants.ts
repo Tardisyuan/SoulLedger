@@ -18,3 +18,13 @@ function allTenants(): Promise<Tenant[]> {
 export function useTenantNames(options: { enabled?: boolean; staleTime?: number } = {}) {
   return useQuery({ queryKey: tenantKeys.names, queryFn: allTenants, ...options });
 }
+
+/** What each open hall the caller administers still lacks. Never served stale: it is read right after filling a gap. */
+export function useHallSetupGaps(options: { enabled?: boolean } = {}) {
+  return useQuery({
+    queryKey: tenantKeys.setupGaps,
+    queryFn: async () => (await tenantsApi.setupGaps()).data,
+    staleTime: 0,
+    ...options,
+  });
+}

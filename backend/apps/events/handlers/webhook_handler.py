@@ -12,6 +12,24 @@ from apps.events.event_bus import DomainEventHandler, EventEnvelope
 
 logger = logging.getLogger(__name__)
 
+#: The bus domains whose events go to tenant webhooks (`event_bus.configure_default_handlers`).
+WEBHOOK_DOMAINS = ("workflow", "dispatch", "sentence_plan", "deathsync", "social")
+
+#: The `EventType` members a webhook can receive: what is published in `WEBHOOK_DOMAINS`, and SCHEDULER_RUN_FAILED
+#: (registered by type). The subscription checklist offers these and no others: an event that only goes on a soul's
+#: timeline (domain "soul") is never delivered. `tests/test_webhook_events_are_the_ones_delivered.py` reads the
+#: publish sites and compares. Every dispatch event travels as STATE_CHANGED, the step in `payload.action`.
+WEBHOOK_EVENTS = (
+    "STATE_CHANGED",
+    "SENTENCE_PLAN_CREATED", "SENTENCE_NODE_ACTIVATED", "SENTENCE_NODE_WAITING", "SENTENCE_NODE_COMPLETED",
+    "SENTENCE_NODE_REFUSED", "SENTENCE_NODE_REDISPATCHED", "SENTENCE_PLAN_AMENDED", "SENTENCE_REQUEST_CREATED",
+    "SENTENCE_REQUEST_DECIDED", "SENTENCE_PLAN_COMPLETED", "SENTENCE_PLAN_CANCELLED", "REINCARNATION_TRIGGERED",
+    "DEATH_SYNC_PROCESSED",
+    "POST_CREATED", "POST_UPDATED", "POST_DELETED", "COMMENT_CREATED", "COMMENT_DELETED",
+    "USER_FOLLOWED", "USER_UNFOLLOWED",
+    "SCHEDULER_RUN_FAILED",
+)
+
 
 def _reject_if_not_publicly_routable(url):
     """Raise unless `url` resolves somewhere off this machine's private nets.

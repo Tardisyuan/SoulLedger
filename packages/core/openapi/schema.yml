@@ -4131,9 +4131,8 @@ paths:
       description: |-
         The event names a webhook can subscribe to.
 
-        `EventType` is the enum every publisher writes `envelope.event_type`
-        from, and the handler filters on it verbatim — so this list, not a
-        hand-written one in the client, is what a checklist must offer.
+        Only what is really delivered (`WEBHOOK_EVENTS`), not all of `EventType`: most of those
+        stay on the soul's timeline. A saved subscription may still name one of the others.
       parameters:
       - in: query
         name: api_key
@@ -22782,6 +22781,23 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedHallOverviewList'
           description: ''
+  /api/v1/tenants/setup-gaps/:
+    get:
+      operationId: v1_tenants_setup_gaps_list
+      description: 启用中的殿还差什么才能办第一件案子(`apps/tenants/setup_gaps.py`):绑殿的管理员只有本殿,无殿的是够得着的各殿。
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/HallSetupGaps'
+          description: ''
   /api/v1/users/:
     get:
       operationId: v1_users_list
@@ -31955,6 +31971,20 @@ components:
       - open_appeals
       - rebirth_quota
       - todo
+    HallSetupGaps:
+      type: object
+      description: One row of `GET /tenants/setup-gaps/` (`apps/tenants/setup_gaps.py`);
+        a hall with nothing missing has no row.
+      properties:
+        code:
+          type: string
+        missing:
+          type: array
+          items:
+            $ref: '#/components/schemas/MissingEnum'
+      required:
+      - code
+      - missing
     HallViewStart:
       type: object
       description: '`POST /tenants/{code}/view/` 的 201:进殿查看的只读令牌(无刷新令牌)。规则见 `apps/authentication/impersonation.py`。'
@@ -37566,8 +37596,9 @@ components:
     MigrateCivilization:
       type: object
       description: |-
-        `POST /users/{id}/migrate-civilization/` (SYSTEM_ADMIN). `tenant` = hall code of the new civilization, required
-        for a hall-bound account and refused for a civilization ADMIN; `organization` defaults to that hall's root.
+        `POST /users/{id}/migrate-civilization/` (SYSTEM_ADMIN). `tenant` = code of the new hall, in another civilization
+        or another hall of the account's own; required for a hall-bound account and refused for a civilization ADMIN;
+        `organization` defaults to that hall's root.
       properties:
         mfa_method:
           $ref: '#/components/schemas/MfaSecondFactorMethodEnum'
@@ -37611,6 +37642,16 @@ components:
       - cross
       - dispatch
       - kinds
+    MissingEnum:
+      enum:
+      - city_god
+      - judge
+      - soul
+      type: string
+      description: |-
+        * `city_god` - city_god
+        * `judge` - judge
+        * `soul` - soul
     ModelEntry:
       type: object
       properties:

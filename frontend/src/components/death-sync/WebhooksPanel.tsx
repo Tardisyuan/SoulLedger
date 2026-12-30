@@ -44,8 +44,8 @@ const DELIVERY_TONE: Record<WebhookDeliveryStatus, BadgeTone> = {
  * `create`, and is kept in this component's `useState` only — same shape as
  * `ApiKeysPanel`. Closing the dialog drops it; the server cannot show it again.
  *
- * The event checklist is `GET admin-webhooks/event-types/` — the `EventType`
- * enum the delivery handler filters on. Each is shown by its readable name
+ * The event checklist is `GET admin-webhooks/event-types/` — the events really
+ * delivered — plus whatever else this webhook was saved with, marked as never sent. Each is shown by its readable name
  * (`EVENT_LABELS`, the one table every event type has a row in), with the wire name under it in
  * small mono, because that name is what the receiver sees in
  * `X-SoulLedger-Event` (review-2026-11-01 Web 6: the list showed codes only).
@@ -53,7 +53,8 @@ const DELIVERY_TONE: Record<WebhookDeliveryStatus, BadgeTone> = {
 /** An event type by its readable name; the wire name stays in `title`. A type with no label shows raw. */
 function EventName({ value, className }: { value: string; className?: string }) {
   const { t } = useI18n();
-  const key = EVENT_LABELS[value];
+  // The only STATE_CHANGED a webhook gets is a dispatch step (`WEBHOOK_EVENTS` in webhook_handler.py).
+  const key = value === "STATE_CHANGED" ? "death_sync.webhooks.dispatch_event" : EVENT_LABELS[value];
   return (
     <span title={value} className={className}>
       {key ? t(key) : value}
@@ -252,6 +253,8 @@ function WebhookDialog({
     queryKey: ["death-sync", "webhook-event-types"],
     queryFn: async () => (await deathSyncApi.webhookEventTypes()).data,
   });
+  const delivered = eventTypes.data ?? [];
+  const neverSent = eventTypes.data ? (webhook?.events ?? []).filter((ev) => !delivered.includes(ev)) : [];
   const keyOptions = keys.data ?? [];
   const selectedKey = apiKey || keyOptions[0]?.id || "";
 
@@ -320,11 +323,14 @@ function WebhookDialog({
           <legend className="text-sm text-[oklch(var(--color-ink-muted))]">{t("death_sync.webhooks.events")}</legend>
           <p className="text-xs text-[oklch(var(--color-ink-subtle))]">{t("death_sync.webhooks.events_hint")}</p>
           <div className="grid max-h-64 grid-cols-1 gap-1 overflow-y-auto sm:grid-cols-2">
-            {(eventTypes.data ?? []).map((ev) => (
+            {[...delivered, ...neverSent].map((ev) => (
               <label key={ev} className="flex items-start gap-2 text-xs">
                 <input type="checkbox" className="mt-0.5" checked={events.includes(ev)} onChange={(e) => toggle(ev, e.target.checked)} />
                 <span className="min-w-0">
                   <EventName value={ev} className="block text-[oklch(var(--color-ink))]" />
+                  {neverSent.includes(ev) ? (
+                    <span className="block text-[oklch(var(--color-status-warning))]">{t("death_sync.webhooks.never_sent")}</span>
+                  ) : null}
                   <span className="block break-all font-mono text-2xs text-[oklch(var(--color-ink-subtle))]">{ev}</span>
                 </span>
               </label>

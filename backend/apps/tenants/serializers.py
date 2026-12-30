@@ -261,6 +261,13 @@ class HallOverviewSerializer(serializers.Serializer):
     open_appeals = serializers.IntegerField()
 
 
+class HallSetupGapsSerializer(serializers.Serializer):
+    """One row of `GET /tenants/setup-gaps/` (`apps/tenants/setup_gaps.py`); a hall with nothing missing has no row."""
+
+    code = serializers.CharField()
+    missing = serializers.ListField(child=serializers.ChoiceField(choices=["city_god", "judge", "soul"]))
+
+
 class HallViewStartSerializer(serializers.Serializer):
     """`POST /tenants/{code}/view/` 的 201:进殿查看的只读令牌(无刷新令牌)。规则见 `apps/authentication/impersonation.py`。"""
 
