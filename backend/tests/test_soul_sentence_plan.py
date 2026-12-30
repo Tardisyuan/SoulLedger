@@ -148,6 +148,7 @@ def test_a_removed_station_is_gone_entirely_and_the_rest_renumber(cn, eg, eu, ju
     plan.arrive(soul, p, 2)
     third = plan.node(p, 3)
     PushDelivery.objects.all().delete()
+    plan.judged_by(p, judges["cn"])
     req = officer_client(judges["eu"]).post(f"{PLANS}{p.pk}/requests/",
                                             {"kind": "AMEND", "changes": {"remove": [str(third.pk)]}}, format="json")
     assert req.status_code == 201, req.data
@@ -169,6 +170,7 @@ def test_an_added_station_is_pushed_once_and_named_for_the_new_tag(cn, eg, eu, j
     plan.serve(soul, p, 1)
     plan.arrive(soul, p, 2)
     PushDelivery.objects.all().delete()
+    plan.judged_by(p, judges["cn"])
     req = officer_client(judges["eu"]).post(
         f"{PLANS}{p.pk}/requests/",
         {"kind": "AMEND", "changes": {"add": [{"realm_code": plan.stop_realm(eu), "sentence_years": 2}]}},

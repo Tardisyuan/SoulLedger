@@ -192,8 +192,9 @@ def _accepted_twice(cn, eg, eu, run):
     from apps.sentence_plan.models import SentenceNode
 
     soul, p, request_id = _pending_addition(cn, eg, eu)
-    a = _client(plan.officer("pg3_a", "JUDGE", cn))
-    b = _client(plan.officer("pg3_b", "JUDGE", cn))
+    judge = plan.officer("pg3_a", "JUDGE", cn)  # only the original judge decides (2026-12-30): one officer, two windows
+    plan.judged_by(p, judge)
+    a, b = _client(judge), _client(judge)
     url = f"{PLANS}{p.pk}/requests/{request_id}/decide/"
     results = run({
         "a": lambda: a.post(url, {"decision": "ACCEPT"}, format="json").status_code,
@@ -213,7 +214,7 @@ def test_accepting_one_request_twice_in_a_row_adds_once():
 
 @pytest.mark.skipif(SQLITE, reason=NEEDS_ROW_LOCKS)
 @pytest.mark.django_db(transaction=True)
-def test_two_judges_accepting_one_request_at_once_add_once():
+def test_one_request_accepted_in_two_windows_at_once_adds_once():
     _accepted_twice(plan.tenant("CN_DIYU"), plan.tenant("EG_DUAT"), plan.tenant("EU_HEAVEN_HELL"), _race)
 
 
