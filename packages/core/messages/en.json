@@ -3808,7 +3808,9 @@
       "done": "Moved {{name}} to {{civ}} · {{hall}}",
       "done_no_hall": "Moved {{name}} to {{civ}}",
       "submit_hall": "Move to this hall"
-    }
+    },
+    "admin_scope_required": "Choose a hall for the administrator, or a civilization.",
+    "admin_scope_hint": "An administrator without a hall runs every hall of this civilization."
   },
   "settings": {
     "title": "Settings",
@@ -9315,7 +9317,7 @@
     "resend": "Resend invite",
     "error": {
       "email_invalid": "That isn’t a valid email",
-      "role_invalid": "Invite officer roles only, not Soul or Administrator",
+      "role_invalid": "Invite officer roles only, not Soul or System Administrator",
       "email_taken": "This email belongs to another account",
       "username_taken": "That username is taken"
     }
@@ -9420,7 +9422,19 @@
       "view_start": "Viewed {{hall}} as administrator",
       "view_end": "Viewed {{hall}} as administrator · {{minutes}} min · {{pages}} pages"
     },
-    "case_prefix_shared": "A hall in another civilization already uses this case-number prefix. Prefixes must differ between civilizations; choose another."
+    "case_prefix_shared": "A hall in another civilization already uses this case-number prefix. Prefixes must differ between civilizations; choose another.",
+    "gaps": {
+      "title": "This hall still needs",
+      "line": "Still needs: {{items}}",
+      "city_god": "City God",
+      "judge": "Judge",
+      "soul": "Souls",
+      "hint": {
+        "city_god": "No case can open without one: set a default City God first",
+        "judge": "Invite a judge to hear cases",
+        "soul": "Register the first soul"
+      }
+    }
   },
   "earthGods": {
     "title": "Earth Gods",

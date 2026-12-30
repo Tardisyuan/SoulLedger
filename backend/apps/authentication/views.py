@@ -756,8 +756,6 @@ class UserViewSet(AuditUserViewSetMixin, CodenameViewSetMixin, viewsets.ModelVie
                     problems.append(('password', 'password_required', 'password is required'))
                 if not problems and not may_assign_role(request.user, role):
                     problems.append(('role', 'role_forbidden', f"you may not assign role '{role}'"))
-                if not problems and invite_row and role == 'ADMIN':
-                    problems.append(('role', 'role_invalid', 'an ADMIN cannot be invited; give a password'))
                 if not problems and not invite_row:
                     try:
                         RoleMinimumLengthValidator().validate(password, User(username=username, role=role))

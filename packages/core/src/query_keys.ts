@@ -42,6 +42,7 @@ export const tenantKeys = {
   names: ["tenants", "names"] as const,
   page: (page: number) => ["tenants", "list", page] as const,
   overview: ["tenants", "overview"] as const,
+  setupGaps: ["tenants", "setup-gaps"] as const,
   mfaRoles: (code: string) => ["tenants", code, "mfa-roles"] as const,
 };
 

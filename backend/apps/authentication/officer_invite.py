@@ -92,7 +92,7 @@ def validate(email, role, tenant, *, username=""):
         validate_email(email)
     except ValidationError:
         raise InviteRefusedError("email_invalid", "invalid email", "email") from None
-    if role in (UserRole.SOUL, UserRole.ADMIN) or not is_assignable_role(role):
+    if not is_assignable_role(role):  # SOUL and SYSTEM_ADMIN are not; who may invite an ADMIN is `may_assign_role`'s
         raise InviteRefusedError("role_invalid", f"invalid role '{role}'", "role")
     existing = User.objects.filter(email__iexact=email).first()
     if existing is not None:
@@ -131,7 +131,8 @@ def invite(email, role, tenant, *, actor, username="", display_name="", request=
     existing = validate(email, role, tenant, username=username)
     # The ceiling every other way of giving a role applies (create, update, assign_roles, CSV import, the role
     # drawer): an invitation is an account with that role, sent to an address the inviter chooses (audit P-04).
-    if not may_assign_role(actor, role):
+    # A resend mails the link of the account as it is, so its own role counts too.
+    if not all(may_assign_role(actor, r) for r in {role, existing.role if existing else role}):
         raise InviteRefusedError("role_forbidden", "Cannot assign a role more privileged than your own.", "role")
     if existing is None:
         try:

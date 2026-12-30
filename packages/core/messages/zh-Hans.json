@@ -3808,7 +3808,9 @@
       "done": "已把 {{name}} 迁到{{civ}} · {{hall}}",
       "done_no_hall": "已把 {{name}} 迁到{{civ}}",
       "submit_hall": "换殿"
-    }
+    },
+    "admin_scope_required": "管理员要选一座殿，或选一个文明。",
+    "admin_scope_hint": "不选殿的管理员管这个文明的每一殿。"
   },
   "settings": {
     "title": "设置",
@@ -9315,7 +9317,7 @@
     "resend": "重发邀请",
     "error": {
       "email_invalid": "邮箱格式不对",
-      "role_invalid": "只能邀请官员角色，不能是灵魂或全局管理员",
+      "role_invalid": "只能邀请官员角色，不能是灵魂或系统管理员",
       "email_taken": "这个邮箱属于另一个账号",
       "username_taken": "这个用户名已被占用"
     }
@@ -9420,7 +9422,19 @@
       "view_start": "以管理员身份查看 {{hall}}",
       "view_end": "以管理员身份查看 {{hall}} · {{minutes}} 分钟 · 看过 {{pages}} 个页面"
     },
-    "case_prefix_shared": "另一个文明的殿已在用这个案号前缀。各文明的案号要分得开，请换一个。"
+    "case_prefix_shared": "另一个文明的殿已在用这个案号前缀。各文明的案号要分得开，请换一个。",
+    "gaps": {
+      "title": "这座殿还差",
+      "line": "还差：{{items}}",
+      "city_god": "城隍",
+      "judge": "判官",
+      "soul": "灵魂",
+      "hint": {
+        "city_god": "没有城隍开不了案，先设一位兜底城隍",
+        "judge": "邀请一位判官来办案",
+        "soul": "登记第一名亡者"
+      }
+    }
   },
   "earthGods": {
     "title": "土地公",

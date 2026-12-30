@@ -7,6 +7,8 @@ import { userKeys } from "@soulledger/core/query_keys";
 import { useRoles } from "@soulledger/core/hooks/usePermissionMatrix";
 import { useAllOrganizations } from "@soulledger/core/hooks/useOrganizations";
 import { useTenantNames } from "@soulledger/core/hooks/useTenants";
+import { usePermissions } from "@/src/hooks/usePermissions";
+import { HALL_CIVILIZATIONS } from "@/src/components/tenants/HallLifecycleDialogs";
 import { BaseModal } from "@/src/components/ui/Modal";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { roleLabel, tenantLabel } from "@/src/lib/domainNames";
@@ -157,6 +159,9 @@ function UserForm({ isOpen, onClose, user }: UserModalProps) {
       setFormData((f) => (f.tenant == null ? { ...f, tenant: tenantChoices[0].id } : f));
     }
   }, [isEditing, tenantChoices]);
+  // 管理员没有殿就得有文明(文明管理员,只有系统管理员能任命);两样都没有的账号什么也看不到,后端同样拒绝。
+  const { isSystemAdmin } = usePermissions();
+  const adminWithoutHall = !isEditing && formData.role === "ADMIN" && formData.tenant == null;
   const tenantOrgs = useMemo(
     () => (orgsQuery.data ?? []).filter((o) => userTenant != null && o.tenant === userTenant),
     [orgsQuery.data, userTenant],
@@ -185,6 +190,7 @@ function UserForm({ isOpen, onClose, user }: UserModalProps) {
     if (!formData.email?.trim()) next.email = t("users.email_empty");
     if (!isEditing && !formData.password) next.password = t("users.password_empty");
     if (orgRequired && formData.organization == null) next.organization = t("users.organization_required");
+    if (adminWithoutHall && !formData.civilization) next.scope = t("users.admin_scope_required");
     setFieldErrors(next);
     if (Object.keys(next).length > 0) return;
 
@@ -200,7 +206,11 @@ function UserForm({ isOpen, onClose, user }: UserModalProps) {
       };
       updateMutation.mutate({ id: String(user.id), data: updateData });
     } else {
-      createMutation.mutate({ ...formData, position: formData.position || undefined });
+      createMutation.mutate({
+        ...formData,
+        position: formData.position || undefined,
+        civilization: adminWithoutHall ? formData.civilization : undefined,
+      });
     }
   };
 
@@ -344,7 +354,9 @@ function UserForm({ isOpen, onClose, user }: UserModalProps) {
             id={tenantId}
             label={t("users.tenant") || "租户"}
             value={formData.tenant != null ? String(formData.tenant) : ""}
+            error={isSystemAdmin ? undefined : fieldErrors.scope}
             onChange={(e) => {
+              setFieldErrors(({ scope: _drop, ...rest }) => rest);
               const next = e.target.value ? Number(e.target.value) : undefined;
               // 机构属于租户:换租户就不能留着旧租户的机构。
               setFormData({ ...formData, tenant: next, organization: undefined });
@@ -353,6 +365,24 @@ function UserForm({ isOpen, onClose, user }: UserModalProps) {
             options={[
               { value: "", label: t("users.tenant_pick") },
               ...tenantChoices.map((x) => ({ value: String(x.id), label: tenantLabel(t, x, locale) })),
+            ]}
+          />
+        )}
+
+        {adminWithoutHall && isSystemAdmin && (
+          <SelectField
+            label={t("halls.civilization")}
+            description={t("users.admin_scope_hint")}
+            value={formData.civilization ?? ""}
+            error={fieldErrors.scope}
+            onChange={(e) => {
+              setFieldErrors(({ scope: _drop, ...rest }) => rest);
+              setFormData({ ...formData, civilization: (e.target.value || undefined) as CreateUserInput["civilization"] });
+            }}
+            disabled={createMutation.isPending}
+            options={[
+              { value: "", label: t("halls.civilization_pick") },
+              ...HALL_CIVILIZATIONS.map((c) => ({ value: c, label: t(`tenant.civilizations.${c}`) })),
             ]}
           />
         )}

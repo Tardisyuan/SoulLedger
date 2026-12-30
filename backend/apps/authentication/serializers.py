@@ -834,6 +834,12 @@ class UserCreateSerializer(serializers.ModelSerializer):
                     {'role': 'Cannot assign a role more privileged than your own.'}
                 )
 
+        # An ADMIN with neither reaches nothing (`user_civilization_halls`). The one administrator of no hall and no
+        # civilization is SYSTEM_ADMIN, which no API creates (authentication/0030, `bootstrap_system_admin`).
+        if attrs.get('role') == 'ADMIN' and attrs.get('tenant') is None and not attrs.get('civilization'):
+            raise serializers.ValidationError(
+                {'tenant': 'An administrator needs a hall, or a civilization to administer.'})
+
         organization = attrs.get('organization')
         if organization is not None:
             tenant = attrs.get('tenant')
