@@ -2573,7 +2573,7 @@
       "none": "No destination can be chosen for this verdict; concluding routes it automatically.",
       "load_error": "The destinations could not be loaded; concluding routes it automatically.",
       "errors": {
-        "realm_not_allowed": "Not executed: this verdict, or the soul's record, cannot send it there",
+        "realm_not_allowed": "Not executed: this verdict, or the soul’s record, cannot send it there",
         "realm_not_found": "Not executed: no such destination",
         "term_conflict": "Not executed: choose a term or eternal, not both",
         "eternal_not_allowed": "Not executed: this destination cannot hold an eternal sentence",

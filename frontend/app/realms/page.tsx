@@ -40,7 +40,7 @@ import { loadOf, stationLoadsOf } from "@/src/lib/underworldMapLayers";
  * **只有容量可改。** `PATCH /realms/{id}/` 只收 `capacity`(别的字段 400),持
  * `realms.manage`(默认只 ADMIN)的人点容量数字就地改(窄屏从底部抽屉改);其余各列来自
  * 神话语料,不经接口改。不持有的人看到的仍是只读表,表下写明原因。容量降到在押人数以下
- * 是允许的(后端不拒):谁都不挪,之后发落到这里会被拒(409 `realm_full`)—— 编辑时与
+ * 是允许的(后端不拒):谁都不挪,之后仍可发落到这里(容量只是读数)—— 编辑时与
  * 保存后都说出来。Design 稿那句「低于在押数的容量会被拒绝」与后端不符,没有照抄。
  *
  * 在押来自 `GET /realms/occupancy/`(未离开的行程站计数,按租户划界)。容量 null
