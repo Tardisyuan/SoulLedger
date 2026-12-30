@@ -342,3 +342,33 @@ def test_the_officer_todo_has_a_city_god_group_for_its_officers_only(assigned, c
     assert todo.build(assigned["lead"])["city_god"]["count"] == 0
     city_gods.send_on(first.pk, assigned["clerk"])
     assert todo.build(assigned["clerk"])["city_god"]["count"] == 1
+
+
+# ── 已补正:退回的案子送回待初审 ─────────────────────────────────────────
+
+
+def test_a_returned_case_corrected_goes_back_to_first_review_and_tells_its_officers(
+        assigned, cn_tenant, django_capture_on_commit_callbacks):
+    case = _dead(cn_tenant, "浙江省杭州市")
+    lead = officer_client(assigned["lead"])
+    early = lead.post(f"{CASES}{case.pk}/resubmit/")
+    assert early.status_code == 409 and early.data["code"] == "not_at_city_god"  # 没退回过
+    city_gods.return_case(case.pk, assigned["clerk"], "缺籍贯")
+    UserNotification.objects.all().delete()
+    # 名下官员自己不能替管理员说「已补正」:要 city_god.manage。
+    assert officer_client(assigned["clerk"]).post(f"{CASES}{case.pk}/resubmit/").status_code == 403
+
+    with django_capture_on_commit_callbacks(execute=True):
+        response = lead.post(f"{CASES}{case.pk}/resubmit/")
+    assert response.status_code == 200, response.data
+    case.refresh_from_db()
+    assert (case.city_god_status, case.city_god_note) == ("PENDING", "缺籍贯")
+    [note] = UserNotification.objects.all()  # 只有名下官员,补正的管理员自己不收
+    assert note.user_id == assigned["clerk"].pk and note.params["kind"] == "city_god_case_corrected"
+    assert (note.related_resource, note.related_id) == ("judgment", str(case.pk)) and "{{" not in note.message
+    events = SoulEvent.objects.filter(soul=case.soul, event_type="CITY_GOD_RECEIVED")
+    assert sorted(bool(e.payload.get("corrected")) for e in events) == [False, True]
+    # 仍在城隍处:十殿照旧认领不了。
+    with pytest.raises(ClaimRefusedError) as refused:
+        claims.claim(case.pk, assigned["judge"])
+    assert refused.value.code == "at_city_god"

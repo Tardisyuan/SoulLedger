@@ -183,19 +183,20 @@ def test_a_judgments_soul_is_fixed(cn, mod):
                         format="json").status_code == 200
 
 
-def test_a_concluded_judgment_keeps_only_its_notes_writable(cn, mod):
+def test_a_concluded_judgment_is_frozen_its_notes_included(cn, mod):
     _soul, case = plan.open_case(cn)
     Judgment.all_objects.filter(pk=case.pk).update(verdict="FAILED", is_final=True, concluded_at=timezone.now())
+    notes = case.notes
     client = officer_client(mod)
     court = _realm("BE1_COURT_2", cn)
-    for body in ({"court": "第二殿"}, {"summary": "改案由"}, {"confession": "改供词"}, {"realm_id": str(court.pk)}):
+    for body in ({"court": "第二殿"}, {"summary": "改案由"}, {"confession": "改供词"}, {"realm_id": str(court.pk)},
+                 {"notes": "补记"}):
         response = client.patch(f"/api/v1/judgment/{case.pk}/", body, format="json")
         assert response.status_code == 400, (body, response.data)
     case.refresh_from_db()
-    assert (case.court, case.summary, case.realm_id) == ("第一殿", "", None)
-    assert client.patch(f"/api/v1/judgment/{case.pk}/", {"notes": "补记"}, format="json").status_code == 200
+    assert (case.court, case.summary, case.realm_id, case.notes) == ("第一殿", "", None, notes)
     # Sending an unchanged value back is not a change.
-    assert client.patch(f"/api/v1/judgment/{case.pk}/", {"court": "第一殿", "notes": "再补"},
+    assert client.patch(f"/api/v1/judgment/{case.pk}/", {"court": "第一殿", "notes": notes},
                         format="json").status_code == 200
 
 

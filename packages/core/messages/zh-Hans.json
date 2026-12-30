@@ -2280,6 +2280,8 @@
       "concluded_at": "结案时间",
       "notes": "判词",
       "conclude_success": "已落印，待审批",
+      "conclude_success_retry": "已落印，另开一案再审",
+      "workflow_not_for_retry": "这个裁决不进审批：落印后当场另开一案再审。",
       "conclude_error": "审判完结失败",
       "select_verdict": "请选择裁决",
       "concluding": "结案处理中…",
@@ -2389,6 +2391,8 @@
       "cite_from_corpus_closed": "这件案子已结案,不能再引用律条。",
       "irreversible": "落印不可撤回",
       "to_approval": "落印后进入审批",
+      "to_retrial": "落印后另开一案再审",
+      "confirm_body_retry": "已选「{{verdict}}」。落印后写入审判记录，不进审批，当场另开一案再审。",
       "materials": "资料舱",
       "tab_evidence": "功过记录",
       "tab_law": "律条引用",
@@ -3099,6 +3103,7 @@
     "help_open_users": "去用户页",
     "help_ignore": "不是本人 · 忽略",
     "open_case": "打开案件",
+    "open_appeal": "打开申诉",
     "open_dispatch": "打开调拨",
     "select_all": "全选",
     "select_row": "选择通知:{{title}}",
@@ -7075,6 +7080,38 @@
       "title": "城隍收案待初审",
       "body": "灵魂「{{soul}}」的案子已交到{{city_god}}，等待初审。"
     },
+    "judgment_reassigned_to_you": {
+      "title": "案件交给了你",
+      "body": "{{by}} 把案件 {{soul}} 交给了你办理。理由：{{reason}}"
+    },
+    "judgment_batch_assigned_to_you": {
+      "title": "一批案件交给了你",
+      "body": "{{by}} 把 {{soul}} 等 {{count}} 件案件交给了你办理。"
+    },
+    "city_god_case_corrected": {
+      "title": "退回的案子已补正",
+      "body": "{{by}} 补正了灵魂「{{soul}}」的资料，案子已送回{{city_god}}，等待初审。"
+    },
+    "judgment_approval_passed": {
+      "title": "审批已通过",
+      "body": "你落印的案件 {{case}}（{{soul}}）审批已全部通过。"
+    },
+    "judgment_approval_rejected": {
+      "title": "审批被驳回",
+      "body": "你落印的案件 {{case}}（{{soul}}）审批最终被驳回。"
+    },
+    "judgment_approval_rejected_reopened": {
+      "title": "审批被驳回，已重开新案",
+      "body": "你落印的案件 {{case}}（{{soul}}）审批最终被驳回，已重开新案 {{retrial}}，打开查看。"
+    },
+    "appeal_awaiting_decision": {
+      "title": "申诉待你作结论",
+      "body": "灵魂「{{soul}}」对案件 {{case}} 的申诉已走完审批，判定成立，等你作出结论。"
+    },
+    "appeal_awaiting_claim": {
+      "title": "申诉待认领作结论",
+      "body": "灵魂「{{soul}}」对案件 {{case}} 的申诉已走完审批，判定成立，但终审官员不能作结论。请认领后作出结论。"
+    },
     "city_god_case_returned": {
       "title": "城隍退回补正",
       "body": "{{city_god}}退回了灵魂「{{soul}}」的案子，需要补正资料。经办：{{by}}。批语：{{reason}}"
@@ -8822,9 +8859,11 @@
       "hold": "按住落印",
       "hold_note": "按住「落印」1 秒落下。落印后不能撤回；要改判只能走申诉。",
       "hold_note_flow": "按住「落印」1 秒落下。落印后进入审批；驳回会重开一案。",
+      "hold_note_retry": "按住「落印」1 秒落下。落印后不进审批，另开一案再审。",
       "pending_a11y": "印 · 待落印",
       "a11y": "已落印",
-      "done": "已落印"
+      "done": "已落印",
+      "done_retry": "已落印，另开一案再审"
     }
   },
   "print": {
@@ -9057,6 +9096,8 @@
     "claimed_toast": "已认领，这份申诉由你复核",
     "claim_disabled_original": "你作出了原判，这份申诉要由另一位官员复核",
     "decide_action": "作出结论",
+    "take_over": "接手作结论",
+    "go_decide": "去作结论",
     "decide_title": "复核结论 · {{case}}",
     "uphold": "维持原判",
     "amend": "改判",
@@ -9075,6 +9116,7 @@
       "ladder_running": "这份申诉在申诉流程里，流程走完前不能认领或作结论",
       "retry_not_a_destination": "「重审」（及欧洲以外的「待审」）不是去处：请改判为终局裁决，或另开一件审判。",
       "not_final_judge": "只有终审官员能作出结论",
+      "appeal_granted": "申诉流程已判定申诉成立，不能维持原判，只能改轻。",
       "mortal_sin_unrepented": "已采信的证据里有未悔的大罪：只能改判不通过。",
       "no_mortal_sin": "已采信的罪都是小罪或已告解的大罪：不能改判下地狱。",
       "unbaptised_no_purgatory": "这个灵魂未受洗或生于基督之前：不能改判炼狱（炼狱只收死于恩宠的人）。",
@@ -9235,8 +9277,10 @@
     "return": "退回补正",
     "return_note": "补正什么",
     "return_note_required": "请写明要补正什么",
-    "return_hint": "会通知本殿管理员。补好之后，由同一位城隍解送。",
+    "return_hint": "会通知本殿管理员。补好之后点「已补正」送回待初审，或由同一位城隍直接解送。",
     "returned_toast": "已退回，本殿管理员会收到通知",
+    "resubmit": "已补正",
+    "resubmitted_toast": "已送回待初审，名下城隍官员会收到通知",
     "transfer": "改交",
     "transfer_pick": "交给哪一位城隍",
     "transferred_toast": "已改交{{city_god}}，回到待初审",
@@ -10297,6 +10341,7 @@
         "heaven": "无未悔的大罪，蒙召入天国。",
         "hell": "有未悔的大罪，下地狱第 {{n}} 圈。",
         "purgatory": "无未悔的大罪，入炼狱第 {{n}} 层，由下而上涤罪。",
+        "purgatory_whole": "无未悔的大罪，入炼狱，由下而上涤罪。",
         "limbo": "未受洗，又没有更重的罪，入第一圈林勃。此处不施刑罚。",
         "heresy": "否认灵魂不灭，入地狱第六圈。"
       }
@@ -10461,6 +10506,12 @@
         "hint_flow": "选定去处、写好判词后落印。落印后进入审批。",
         "sealed_note": "落印后不能撤回；要改判只能走申诉。",
         "sealed_note_flow": "落印后进入了审批：驳回会重开一案；审批走完后，要改判只能走申诉。",
+        "hint_retry": "选定去处、写好判词后落印。落印后不进审批，另开一案再审。",
+        "voided_withdrawn": "已撤回",
+        "voided_rejected": "已驳回",
+        "voided_cancelled": "审批已取消",
+        "voided_note": "这份落印没有走完审批，不再作数，也没有判决文书。",
+        "voided_retrial": "新案 {{case}}",
         "sealed_note_flow_by_civ": {
           "gr": "落印后进入了审批：驳回会重开一案；审批走完后就是终裁，无可申诉。"
         },

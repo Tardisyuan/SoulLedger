@@ -1,6 +1,8 @@
 """
 REST serializers for Judgment app.
 """
+from types import SimpleNamespace
+
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
@@ -8,11 +10,14 @@ from apps.core.archive import ARCHIVE_FIELDS, ArchiveSerializerMixin
 from apps.core.field_permissions import FieldPermissionMixin, SoulFieldRulesMixin
 from apps.core.locale import locale_from_context
 from apps.core.problems import ProblemSerializer
+from apps.core.shard_reads import related_of, with_fanout
 from apps.core.tenant import ADMIN_ROLES
 from apps.core.tenant_fields import same_tenant_or_404_message, tenant_scoped
 from apps.core.viewer import sees, viewer_tenant_id
 from apps.disposition.destination import MAX_TERM_YEARS
-from apps.judgment import deadline, snapshot, sources, wangsi
+from apps.disposition.models import Disposition
+from apps.disposition.serializers import DispositionSerializer
+from apps.judgment import deadline, snapshot, sources, wangsi, weighing
 from apps.judgment.claims import BATCH_LIMIT, ClaimRefusedError, assert_concludable, ferry_barred, may_edit
 from apps.judgment.models import (
     CitationSnapshotKind,
@@ -480,13 +485,13 @@ class JudgmentSerializer(ArchiveSerializerMixin, FieldPermissionMixin, SoulField
         self._validate_chinese_case_fields(attrs)
         return attrs
 
-    #: 已结案的案子还能改的列(用户 2026-10-29 第 18 条):只有备注。判官、法庭、界域、证据、供词、摘要……
-    #: 都是判决的依据,事后改它们记录就和判决对不上;改错走重开 / 更正结算。
-    _WRITABLE_AFTER_CONCLUSION = frozenset({"notes", "owner_org"})
+    #: 已结案的案子还能改的列:没有判决内容。判官、法庭、界域、证据、供词、摘要……都是判决的依据(用户 2026-10-29
+    #: 第 18 条);`notes` 就是判词本身,印在文书上,同样冻结。改错走重开 / 更正结算。
+    _WRITABLE_AFTER_CONCLUSION = frozenset({"owner_org"})
 
     def _validate_fixed_after_creation(self, attrs):
         """M1:案子是关于哪个灵魂的,建后不改 —— 换灵魂会把已采信的证据、引条文、认领一并挪到别人头上,
-        原灵魂停在 JUDGING 却没有案子。第 18 条:已结案的案子除备注外全部冻结。只拦真的改了值的列,
+        原灵魂停在 JUDGING 却没有案子。第 18 条:已结案的案子全部冻结,判词(`notes`)在内。只拦真的改了值的列,
         原样回传的 PUT 照过。"""
         instance = self.instance
         if "soul" in attrs and attrs["soul"].pk != instance.soul_id:
@@ -498,7 +503,7 @@ class JudgmentSerializer(ArchiveSerializerMixin, FieldPermissionMixin, SoulField
                          if f not in self._WRITABLE_AFTER_CONCLUSION and v != getattr(instance, f, v))
         if changed:
             raise serializers.ValidationError(
-                {f: "This judgment is concluded; only its notes can change. Reopen or correct the settlement."
+                {f: "This judgment is concluded and can no longer change. Reopen it or correct the settlement."
                  for f in changed}, code="judgment_concluded")
 
     def _validate_chinese_case_fields(self, attrs):
@@ -595,6 +600,20 @@ class JudgmentListSerializer(JudgmentSerializer):
         fields = [f for f in JudgmentSerializer.Meta.fields if f not in ("citations", "can_withdraw")]
 
 
+class JudgmentVoidedSerializer(serializers.Serializer):
+    """The approval of this sealed case ended without passing (`weighing.voided`)."""
+    ending = serializers.ChoiceField(choices=["WITHDRAWN", "REJECTED", "CANCELLED"])
+    #: The case that hears it again, null when none was opened.
+    retrial = serializers.UUIDField(allow_null=True)
+    retrial_case_number = serializers.CharField(allow_null=True)
+
+
+class JudgmentDispositionSummarySerializer(serializers.Serializer):
+    """What the verdict document reads of the case's disposition."""
+    realm_code = serializers.CharField(allow_null=True)
+    suggested_rebirth_form = serializers.CharField(allow_null=True)
+
+
 class JudgmentDetailSerializer(JudgmentSerializer):
     """`GET /judgment/{id}/` — the list shape plus the evidence rulings and the
     admitted balance. Detail only: the balance walks the soul's ledger, which
@@ -614,10 +633,44 @@ class JudgmentDetailSerializer(JudgmentSerializer):
     # 没指定就取决定它的官员绑定的 Actor;流程没走到终审、或没有流程是 null。希腊《高尔吉亚》文书只在这里有值时
     # 才落「米诺斯 终裁」—— 艾亚哥斯、拉达曼迪斯判通过就结案,米诺斯没有参与(GR-5,用户 2026-11-07)。
     final_review_by = serializers.SerializerMethodField()
+    # 审批被驳回 / 撤回的原审:结论不作数,没有判决文书,页头标出并链到新案;否则 null。
+    voided = serializers.SerializerMethodField()
+    # 判决文书读的处置(炼狱第几层、第十殿的六道建议);没有处置为 null。
+    disposition = serializers.SerializerMethodField()
 
     class Meta(JudgmentSerializer.Meta):
         fields = [*JudgmentSerializer.Meta.fields, "evidence_admissions", "admitted_balance", "cross_judgment_id",
-                  "flow_progress", "cited_deadly_sins", "final_review_by"]
+                  "flow_progress", "cited_deadly_sins", "final_review_by", "voided", "disposition"]
+
+    @extend_schema_field(JudgmentVoidedSerializer(allow_null=True))
+    def get_voided(self, obj):
+        voided = weighing.voided(obj)
+        if voided is None:
+            return None
+        retrial = voided["retrial"]
+        return {"ending": voided["ending"], "retrial": retrial and str(retrial.pk),
+                "retrial_case_number": retrial and retrial.case_number}
+
+    def _own_disposition(self, obj):
+        """The judgment's live disposition or None, read once per serialized case (`flow_progress`, `disposition`)."""
+        if not hasattr(obj, "_live_disposition"):
+            # Not `obj.disposition`: the accessor reads the database the judgment came from, and a disposition with no
+            # hall (written before `DispositionViewSet.create_tenant` filled one in) lives in control only (D2), so a
+            # judgment read from its hall's shard found none and read the flow as holding nothing (shadow_read_diff
+            # --all, 2026-11-16). Every database is asked; one query while nothing is cut over, as before.
+            obj._live_disposition = with_fanout(
+                Disposition._base_manager.filter(judgment_id=obj.pk, is_deleted=False)).first()
+        return obj._live_disposition
+
+    @extend_schema_field(JudgmentDispositionSummarySerializer(allow_null=True))
+    def get_disposition(self, obj):
+        disposition = self._own_disposition(obj)
+        if disposition is None:
+            return None
+        realm = related_of(disposition, "destination_realm")
+        # Read off this case, not `disposition.soul`: a hall-less disposition lives in another database than its soul.
+        form = DispositionSerializer().get_suggested_rebirth_form(SimpleNamespace(soul=obj.soul, judgment=obj))
+        return {"realm_code": realm.realm_code if realm else None, "suggested_rebirth_form": form}
 
     @extend_schema_field(serializers.UUIDField(allow_null=True))
     def get_final_review_by(self, obj):
@@ -642,7 +695,6 @@ class JudgmentDetailSerializer(JudgmentSerializer):
 
     @extend_schema_field(JudgmentFlowProgressSerializer(allow_null=True))
     def get_flow_progress(self, obj):
-        from apps.judgment.weighing import unfinished_flow
         from apps.workflow.models import AUTOMATIC_KINDS
 
         wf = getattr(obj, "approval_workflow", None)  # 没有时反向一对一抛的也是 AttributeError
@@ -653,17 +705,10 @@ class JudgmentDetailSerializer(JudgmentSerializer):
         if at is None:
             decided = [n for n in steps if n.decided_at is not None]
             at = max(decided, key=lambda n: n.decided_at).pk if decided else None
-        from apps.core.shard_reads import with_fanout
-        from apps.disposition.models import Disposition
-
-        # Not `obj.disposition`: the accessor reads the database the judgment came from, and a disposition with no
-        # hall (written before `DispositionViewSet.create_tenant` filled one in) lives in control only (D2), so a
-        # judgment read from its hall's shard found none and read the flow as holding nothing (shadow_read_diff
-        # --all, 2026-11-16). Every database is asked; one query while nothing is cut over, as before.
-        disposition = with_fanout(Disposition._base_manager.filter(judgment_id=obj.pk)).first()
+        disposition = self._own_disposition(obj)
         waiting = None
-        if disposition is not None and not disposition.is_executed and not getattr(disposition, "is_deleted", False):
-            waiting = unfinished_flow(disposition, flow_status=wf.status)
+        if disposition is not None and not disposition.is_executed:
+            waiting = weighing.unfinished_flow(disposition, flow_status=wf.status)
         # A finished flow reads 「第 n / 共 n 站」: a flow that skipped stations (五逆, a balanced PASS jumping to
         # the tenth court) last decides a node in the middle, and 「第 2 / 10 站 · 已完成」 reads as stuck.
         index = len(steps) if wf.status == "COMPLETED" else next(

@@ -13,7 +13,10 @@ soul is never left SETTLED at no station (user decision 2026-10-27).
 The scale reads the case's admitted evidence — the same sums the desk shows —
 through the Egyptian reading (demerit lightened by merit — also 系统自设, same section).
 """
+from django.utils import timezone
+
 from apps.core.problems import Refusal
+from apps.judgment import claims
 from apps.judgment.models import DuatStage, Judgment, JudgmentKind, JudgmentMethod, Verdict, WeighingResult
 
 WAVERING_VERDICTS = (Verdict.PURGATORY, Verdict.RETRY)
@@ -96,6 +99,48 @@ def open_retrial(judgment, reason=WeighingResult.WAVERING.value, method=Judgment
     return retrial
 
 
+def _claim_for(retrial, officer) -> None:
+    retrial.claimed_by = officer
+    retrial.claimed_at = timezone.now()
+    retrial.save(update_fields=["claimed_by", "claimed_at"])
+
+
+def voided(judgment) -> dict | None:
+    """The sealed original whose approval flow ended without passing, or None: `{"ending", "retrial"}`.
+
+    ending: WITHDRAWN (the judge took the seal back), REJECTED (a station refused it), CANCELLED (its merged
+    cross-realm bench was cancelled). Its conclusion does not stand, so it has no verdict document (user 2026-12-29);
+    `retrial` is the case that hears it again, None when none was opened (`reweigh_after_rejection`)."""
+    from apps.workflow.models import (  # registry: workflow.models reaches this module back through its hooks
+        END_REASON_WITHDRAWN,
+        ApprovalWorkflowStatus,
+    )
+
+    flow = getattr(judgment, "approval_workflow", None)
+    if (flow is None or flow.is_deleted or judgment.kind != JudgmentKind.ORIGINAL or not judgment.is_final
+            or not flow.decides_judgment
+            or flow.status not in (ApprovalWorkflowStatus.CANCELLED, ApprovalWorkflowStatus.REJECTED)):
+        return None
+    ending = "WITHDRAWN" if flow.end_reason == END_REASON_WITHDRAWN else str(flow.status)
+    return {"ending": ending,
+            "retrial": Judgment.objects.filter(retrial_of_id=judgment.pk).order_by("-created_at").first()}
+
+
+def tell_sealer(flow, retrial=None) -> None:
+    """The officer who sealed the case hears how its approval ended, after commit: passed, refused, or refused and
+    heard again (the notice then opens the new case). `ApprovalWorkflow._finish` calls it."""
+    judgment = flow.judgment
+    if judgment is None or judgment.concluded_by_id is None:
+        return
+    kind = ("judgment_approval_passed" if flow.status == "COMPLETED"
+            else "judgment_approval_rejected_reopened" if retrial is not None else "judgment_approval_rejected")
+    params = {"soul": judgment.soul.name, "case": judgment.case_number}
+    if retrial is not None:
+        params["retrial"] = retrial.case_number
+    claims.notify_after_commit([judgment.concluded_by_id], "JUDGMENT_COMPLETED", kind,
+                               (retrial or judgment).pk, params)
+
+
 def has_retrial(judgment) -> bool:
     """A case opened to hear this one again (`retrial_of`) and not withdrawn."""
     return Judgment.objects.filter(retrial_of_id=judgment.pk).exists()
@@ -170,7 +215,11 @@ def reweigh_after_rejection(flow, because: str = "REJECTED") -> Judgment | None:
         # answered 409 with this code (`workflow/views.py::_hook_refusals`).
         raise WeighingRefusedError(f"Soul {soul.pk} could not go back to JUDGING after its approval flow was "
                                    f"rejected", "soul_cannot_reopen", status=409)
-    return open_retrial(judgment, reason=because, method=judgment.judgment_method)
+    retrial = open_retrial(judgment, reason=because, method=judgment.judgment_method)
+    # Refused in approval: the case goes back to the officer who sealed it, unless they left or may no longer judge.
+    if because == "REJECTED" and claims.is_assignable(judgment.concluded_by, judgment.tenant_id):
+        _claim_for(retrial, judgment.concluded_by)
+    return retrial
 
 
 def withdrawal_refusal(judgment, user=None) -> str | None:
@@ -238,15 +287,13 @@ def withdraw_conclusion(judgment, by=None) -> Judgment:
     `withdrawal_refusal` (403 `not_your_seal`, the rest 409), plus 409 `cannot_withdraw` when the soul moved on.
     """
     from django.db import transaction
-    from django.utils import timezone
 
     from apps.events.models import EventType
     from apps.events.services import EventService
-    from apps.judgment.claims import _lock
     from apps.workflow.models import END_REASON_WITHDRAWN
 
     with transaction.atomic():
-        locked = _lock(judgment.pk)
+        locked = claims._lock(judgment.pk)
         flow = getattr(locked, "approval_workflow", None)
         if flow is not None:
             flow._lock_and_reload()
@@ -258,9 +305,7 @@ def withdraw_conclusion(judgment, by=None) -> Judgment:
         if retrial is None:
             _refuse_withdrawal("cannot_withdraw")
         if by is not None:
-            retrial.claimed_by = by
-            retrial.claimed_at = timezone.now()
-            retrial.save(update_fields=["claimed_by", "claimed_at"])
+            _claim_for(retrial, by)
         EventService.log(locked.soul, EventType.JUDGMENT_CONCLUSION_WITHDRAWN, {
             "judgment_id": str(locked.pk), "verdict": locked.verdict, "workflow_id": str(flow.pk),
             "retrial_id": str(retrial.pk),

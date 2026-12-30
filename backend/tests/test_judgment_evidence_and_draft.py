@@ -582,14 +582,16 @@ class TestDraft:
         response = judge_client.patch(f"/api/v1/judgment/{judgment.id}/", {"court": "第二殿"}, format="json")
         assert response.status_code == 200, response.data
 
-    def test_a_plain_patch_of_notes_on_a_concluded_case_is_unchanged(self, judge_client, cn_case):
+    def test_a_plain_patch_cannot_rewrite_the_notes_of_a_concluded_case(self, judge_client, cn_case):
         judgment, _, _ = cn_case
         judge_client.post(f"/api/v1/judgment/{judgment.id}/conclude/", {"verdict": "PASSED", "notes": "判"},
                           format="json")
+        before = Judgment.objects.get(pk=judgment.pk).draft_version
         response = judge_client.patch(f"/api/v1/judgment/{judgment.id}/", {"notes": "补记"}, format="json")
-        assert response.status_code == 200, response.data
+        assert response.status_code == 400, response.data
+        assert ("notes", "judgment_concluded") in {(e.get("field"), e["code"]) for e in response.data["errors"]}
         judgment.refresh_from_db()
-        assert judgment.notes == "补记" and judgment.draft_version == 1
+        assert judgment.notes == "判" and judgment.draft_version == before
 
     def test_draft_fields_are_not_writable_through_the_plain_patch(self, judge_client, cn_case):
         judgment, _, _ = cn_case

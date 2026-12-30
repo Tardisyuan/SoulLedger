@@ -2280,6 +2280,8 @@
       "concluded_at": "Concluded at",
       "notes": "Verdict",
       "conclude_success": "Judgment recorded; awaiting approval",
+      "conclude_success_retry": "Judgment recorded; a new case is open to hear it again",
+      "workflow_not_for_retry": "This verdict does not go to approval: sealing it opens a new case to hear it again.",
       "conclude_error": "Failed to conclude judgment",
       "select_verdict": "Please select a verdict",
       "concluding": "Concluding…",
@@ -2389,6 +2391,8 @@
       "cite_from_corpus_closed": "This case is concluded; no article can be cited now.",
       "irreversible": "A ruling cannot be withdrawn",
       "to_approval": "A seal goes to approval",
+      "to_retrial": "A seal opens a new case to hear it again",
+      "confirm_body_retry": "You chose “{{verdict}}”. Once sealed it goes on the record; it does not go to approval, and a new case opens at once to hear it again.",
       "materials": "Case materials",
       "tab_evidence": "Merit and demerit",
       "tab_law": "Cited articles",
@@ -3099,6 +3103,7 @@
     "help_open_users": "Open users",
     "help_ignore": "Not them · ignore",
     "open_case": "Open the case",
+    "open_appeal": "Open the appeal",
     "open_dispatch": "Open the dispatch",
     "select_all": "Select all",
     "select_row": "Select notification: {{title}}",
@@ -7075,6 +7080,38 @@
       "title": "New case for first review",
       "body": "The case of {{soul}} has reached {{city_god}} and is waiting for first review."
     },
+    "judgment_reassigned_to_you": {
+      "title": "Case assigned to you",
+      "body": "{{by}} assigned the case of {{soul}} to you. Reason: {{reason}}"
+    },
+    "judgment_batch_assigned_to_you": {
+      "title": "Cases assigned to you",
+      "body": "{{by}} assigned {{count}} cases to you, {{soul}} among them."
+    },
+    "city_god_case_corrected": {
+      "title": "Returned case corrected",
+      "body": "{{by}} corrected the record of {{soul}}; the case is back with {{city_god}} for first review."
+    },
+    "judgment_approval_passed": {
+      "title": "Approval passed",
+      "body": "The case you sealed, {{case}} ({{soul}}), has passed its approval."
+    },
+    "judgment_approval_rejected": {
+      "title": "Approval refused",
+      "body": "The case you sealed, {{case}} ({{soul}}), was refused in approval."
+    },
+    "judgment_approval_rejected_reopened": {
+      "title": "Approval refused, new case opened",
+      "body": "The case you sealed, {{case}} ({{soul}}), was refused in approval. A new case, {{retrial}}, is open."
+    },
+    "appeal_awaiting_decision": {
+      "title": "Appeal awaiting your decision",
+      "body": "The appeal of {{soul}} on case {{case}} has passed every station and stands. It awaits your decision."
+    },
+    "appeal_awaiting_claim": {
+      "title": "Appeal needs someone to conclude it",
+      "body": "The appeal of {{soul}} on case {{case}} has passed every station and stands, but its final judge cannot conclude it. Claim it and decide."
+    },
     "city_god_case_returned": {
       "title": "Case returned for correction",
       "body": "{{city_god}} returned the case of {{soul}}: the record needs correcting. By {{by}}. Note: {{reason}}"
@@ -8822,9 +8859,11 @@
       "hold": "Hold to seal",
       "hold_note": "Hold Seal for one second. A seal cannot be withdrawn; only an appeal can change the verdict.",
       "hold_note_flow": "Hold Seal for one second. A seal goes to approval; a rejection reopens the case.",
+      "hold_note_retry": "Hold “Seal” for 1 second. It does not go to approval; a new case opens to hear it again.",
       "pending_a11y": "Seal · not yet set",
       "a11y": "Sealed",
-      "done": "Sealed"
+      "done": "Sealed",
+      "done_retry": "Sealed; a new case is open to hear it again"
     }
   },
   "print": {
@@ -9057,6 +9096,8 @@
     "claimed_toast": "Claimed — you’re reviewing this appeal",
     "claim_disabled_original": "You made the original ruling; another officer must review this appeal",
     "decide_action": "Decide",
+    "take_over": "Take over and decide",
+    "go_decide": "Go to the decision",
     "decide_title": "Appeal decision · {{case}}",
     "uphold": "Uphold the verdict",
     "amend": "Change the verdict",
@@ -9075,6 +9116,7 @@
       "ladder_running": "This appeal is before the appeal court; it can’t be claimed or decided until the court is done",
       "retry_not_a_destination": "A RETRY (or, outside Europe, a pending verdict) is not a destination: amend to a final verdict, or open a new judgment.",
       "not_final_judge": "Only the final judge can decide",
+      "appeal_granted": "The appeal flow has upheld this appeal: the verdict can only be amended to a lighter one, not upheld.",
       "mortal_sin_unrepented": "The admitted evidence holds an unrepented mortal sin: the amended verdict can only be Failed.",
       "no_mortal_sin": "Every admitted sin is venial or absolved: the amended verdict can’t be hell.",
       "unbaptised_no_purgatory": "This soul is unbaptised or was born before Christ: the amended verdict can’t be Purgatory, which holds those who died in grace.",
@@ -9235,8 +9277,10 @@
     "return": "Return for correction",
     "return_note": "What needs correcting",
     "return_note_required": "Say what needs correcting",
-    "return_hint": "The hall administrators will be notified. Once it’s fixed, the same City God sends it on.",
+    "return_hint": "The hall's administrators are told. Once corrected, “Corrected” puts it back in first review, or the same city god sends it on.",
     "returned_toast": "Returned; the hall administrators have been notified",
+    "resubmit": "Corrected",
+    "resubmitted_toast": "Back in first review; the city god’s officers are notified",
     "transfer": "Move to another City God",
     "transfer_pick": "Which City God takes it",
     "transferred_toast": "Moved to {{city_god}}; back to awaiting review",
@@ -10297,6 +10341,7 @@
         "heaven": "No unrepented mortal sin: called into Heaven.",
         "hell": "An unrepented mortal sin: down to Circle {{n}} of Hell.",
         "purgatory": "No unrepented mortal sin: to Terrace {{n}} of Purgatory, to be cleansed from the lowest terrace upward.",
+        "purgatory_whole": "No unrepented mortal sin: to Purgatory, to be cleansed from the lowest terrace upward.",
         "limbo": "Unbaptised, with no graver sin: to the first circle, Limbo. No punishment is given there.",
         "heresy": "Denied that the soul outlives the body: to the sixth circle of Hell."
       }
@@ -10461,6 +10506,12 @@
         "hint_flow": "Choose a destination and write the verdict, then seal it. A seal goes to approval.",
         "sealed_note": "A seal cannot be withdrawn; only an appeal can change the verdict.",
         "sealed_note_flow": "The seal went to approval: a rejection reopens the case; once approved, only an appeal can change the verdict.",
+        "hint_retry": "Choose a destination and write the verdict, then seal it. It does not go to approval; a new case opens to hear it again.",
+        "voided_withdrawn": "Withdrawn",
+        "voided_rejected": "Refused in approval",
+        "voided_cancelled": "Approval cancelled",
+        "voided_note": "This seal did not get through approval. It no longer stands and has no verdict document.",
+        "voided_retrial": "New case {{case}}",
         "sealed_note_flow_by_civ": {
           "gr": "The seal went to approval: a rejection reopens the case; once approved, the verdict is final and cannot be appealed."
         },

@@ -292,7 +292,7 @@ class CityGodCaseViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUserV
     permission_classes = [TenantPermission, CodenamePermission]
     permission_codename = "city_god"
     extra_permissions = {"send_on": ["city_god.execute"], "return_case": ["city_god.execute"],
-                         "transfer": ["city_god.manage"]}
+                         "transfer": ["city_god.manage"], "resubmit": ["city_god.manage"]}
     queryset = Judgment.objects.filter(city_god__isnull=False).select_related("soul", "city_god", "sent_on_by")
     serializer_class = CityGodCaseSerializer
 
@@ -344,10 +344,16 @@ class CityGodCaseViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUserV
     @extend_schema(request=CityGodReturnSerializer, responses={200: CityGodCaseSerializer, **_REFUSALS})
     @action(detail=True, methods=["post"], url_path="return")
     def return_case(self, request, pk=None):
-        """退回补正(缺资料)。`note` 必填。只有 PENDING 的能退回;补好之后用 `send_on/` 解送。"""
+        """退回补正(缺资料)。`note` 必填。只有 PENDING 的能退回;补好之后 `resubmit/` 送回待初审,或直接 `send_on/` 解送。"""
         body = CityGodReturnSerializer(data=request.data)
         body.is_valid(raise_exception=True)
         return self._answer(lambda pk: city_gods.return_case(pk, request.user, body.validated_data["note"]))
+
+    @extend_schema(request=None, responses={200: CityGodCaseSerializer, **_REFUSALS})
+    @action(detail=True, methods=["post"])
+    def resubmit(self, request, pk=None):
+        """已补正:退回的案子送回待初审,通知名下官员。不是退回的 → 409 `not_at_city_god`。"""
+        return self._answer(lambda pk: city_gods.resubmit(pk, request.user))
 
     @extend_schema(request=CityGodTransferSerializer, responses={200: CityGodCaseSerializer, **_REFUSALS})
     @action(detail=True, methods=["post"])

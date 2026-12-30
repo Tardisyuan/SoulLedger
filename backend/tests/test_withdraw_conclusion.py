@@ -7,7 +7,10 @@ import pytest
 
 from apps.disposition.models import Disposition
 from apps.events.models import SoulEvent
+from apps.judgment import verdict_pdf
 from apps.judgment.models import Judgment
+from apps.notifications.models import UserNotification
+from apps.realms.models import Realm
 from apps.souls.models import SoulState
 from apps.workflow.models import END_REASON_WITHDRAWN, ApprovalWorkflow, ApprovalWorkflowStatus
 from tests import sentence_plan_support as plan
@@ -137,3 +140,76 @@ def test_an_open_case_has_no_seal_to_withdraw(cn, judge):
 
     assert response.status_code == 409 and response.data["code"] == "not_withdrawable"
     assert not SoulEvent.all_objects.filter(soul=soul, event_type="JUDGMENT_CONCLUSION_WITHDRAWN").exists()
+
+
+# ── 审批的结果告诉落印人;驳回的案子回到落印人手上;不作数的结论没有文书(2026-12-29)──────────
+
+
+def _results(user):
+    return list(UserNotification.objects.filter(notification_type="JUDGMENT_COMPLETED", user=user))
+
+
+def _reject(flow, approver):
+    flow.refresh_from_db()
+    assert flow.complete_node(flow.current_node_id, "FAILED", notes="驳", user=approver)
+    flow.refresh_from_db()
+
+
+def test_the_sealer_hears_that_the_approval_passed(cn, judge, django_capture_on_commit_callbacks):
+    _soul, case, flow = _sealed(cn, judge)
+    realm = Realm.objects.create(realm_code="CN_HELL_2", civilization="CHINESE", name_local="二殿", name_en="Second",
+                                 realm_type="HELL")
+    Disposition.objects.filter(judgment=case).update(destination_realm=realm)
+    with django_capture_on_commit_callbacks(execute=True):
+        plan.walk_flow(case)
+    [note] = _results(judge)
+    assert note.params["kind"] == "judgment_approval_passed" and case.case_number in note.message
+    assert (note.related_resource, note.related_id) == ("judgment", str(case.pk))
+    assert UserNotification.objects.filter(notification_type="JUDGMENT_COMPLETED").count() == 1
+    detail = officer_client(judge).get(f"/api/v1/judgment/{case.pk}/").data
+    assert detail["voided"] is None
+    assert detail["disposition"]["realm_code"] == "CN_HELL_2"
+
+
+def test_a_refused_case_goes_back_to_its_sealer_and_loses_its_document(cn, judge, django_capture_on_commit_callbacks):
+    _soul, case, flow = _sealed(cn, judge)
+    assert verdict_pdf.has_document(case)
+    with django_capture_on_commit_callbacks(execute=True):
+        _reject(flow, plan.officer("wd_approver", "ADMIN", cn))
+    assert flow.status == ApprovalWorkflowStatus.REJECTED
+    retrial = Judgment.all_objects.get(retrial_of=case)
+    assert retrial.claimed_by_id == judge.pk and retrial.claimed_at is not None
+    [note] = _results(judge)
+    assert note.params["kind"] == "judgment_approval_rejected_reopened"
+    assert (note.related_id, retrial.case_number in note.message) == (str(retrial.pk), True)
+
+    client = officer_client(judge)
+    detail = client.get(f"/api/v1/judgment/{case.pk}/").data
+    assert detail["voided"] == {"ending": "REJECTED", "retrial": str(retrial.pk),
+                                "retrial_case_number": retrial.case_number}
+    assert detail["disposition"] is None  # the voided disposition is not read as the case's
+    refused = client.get(f"/api/v1/judgment/{case.pk}/verdict-document.pdf/")
+    assert refused.status_code == 404 and refused.json()["code"] == "no_verdict_document"
+    assert client.get(f"/api/v1/judgment/{retrial.pk}/").data["voided"] is None
+
+
+def test_a_refused_case_whose_sealer_left_is_unclaimed(cn, judge, django_capture_on_commit_callbacks):
+    _soul, case, flow = _sealed(cn, judge)
+    judge.is_active = False
+    judge.save()
+    with django_capture_on_commit_callbacks(execute=True):
+        _reject(flow, plan.officer("wd_approver", "ADMIN", cn))
+    retrial = Judgment.all_objects.get(retrial_of=case)
+    assert retrial.claimed_by_id is None and retrial.claimed_at is None
+    assert _results(judge) == []
+
+
+def test_a_withdrawn_seal_reads_withdrawn_and_tells_nobody_a_result(cn, judge, django_capture_on_commit_callbacks):
+    _soul, case, _flow = _sealed(cn, judge)
+    client = officer_client(judge)
+    with django_capture_on_commit_callbacks(execute=True):
+        retrial_id = client.post(_url(case)).data["id"]
+    voided = client.get(f"/api/v1/judgment/{case.pk}/").data["voided"]
+    assert (voided["ending"], voided["retrial"]) == ("WITHDRAWN", retrial_id)
+    assert client.get(f"/api/v1/judgment/{case.pk}/verdict-document.pdf/").status_code == 404
+    assert _results(judge) == []

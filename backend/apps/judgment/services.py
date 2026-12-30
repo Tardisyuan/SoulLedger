@@ -712,18 +712,6 @@ class JudgmentDraftService:
             raise DraftConflictError(current)
         return current
 
-    @staticmethod
-    def touch_after_plain_update(judgment):
-        """A `notes` write through the plain PATCH/PUT still moves the draft
-        version, so an autosave loaded before it gets a 409 instead of
-        silently replacing it."""
-        from django.db.models import F
-
-
-        Judgment.all_objects.filter(pk=judgment.pk).update(
-            draft_version=F("draft_version") + 1, draft_saved_at=timezone.now(),
-        )
-
 
 # ── Opening a case ───────────────────────────────────────────────────────────
 
