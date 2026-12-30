@@ -2564,7 +2564,7 @@
         "passed_has_no_destination": "Duat Sherer · Menkh: Nen Wat. Wedja Khetem-N (Wat Hesy Neb): Em Smen Wehem Mesut. Fekh Wat Er Ta, Er Khet Khetem."
       },
       "draft": "Sesh · Nen Hab",
-      "filtered_by": "Setep Em «{{verdict}}»; Nen Aq Hena Nen Er: Maa Wa.",
+      "filtered_by": "Setep Em «{{verdict}}»; Nen Er: Maa Wa.",
       "not_applicable": "Nen Er {{verdict}}",
       "term_default": "Tepy: Renpet {{n}} · Semawy Wenen"
     },
