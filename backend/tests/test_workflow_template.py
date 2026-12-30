@@ -4,6 +4,7 @@ Tests for WorkflowTemplate API endpoints.
 import pytest
 from rest_framework.test import APIClient
 
+from apps.tenants.models import Tenant
 from apps.workflow.models import WorkflowTemplate
 
 
@@ -208,7 +209,9 @@ class TestWorkflowTemplateAPI:
         assert response.status_code == 400
 
     def test_workflow_templates_all_civilizations(self, cn_tenant):
-        """Templates can be created for different civilizations."""
+        """Templates can be created for different civilizations, each filed under a hall of its own."""
+        for code in ("EU_HEAVEN_HELL", "EG_DUAT"):
+            Tenant.objects.get_or_create(code=code, defaults={"display_name": code})
         templates_data = [
             {"civilization": "CHINESE", "case_type": "ROUTINE"},
             {"civilization": "EUROPEAN", "case_type": "CANONIZATION"},
