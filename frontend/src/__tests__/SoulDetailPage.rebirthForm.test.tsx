@@ -20,8 +20,9 @@ import { mockShowToast } from "./support/mocks";
 const SOUL_ID = "soul-1";
 const DISPOSITION_ID = "disp-1";
 
+const mockPush = jest.fn();
 jest.mock("next/navigation", () => ({
-  useRouter: () => ({ push: jest.fn() }),
+  useRouter: () => ({ push: mockPush }),
   useParams: () => ({ id: SOUL_ID }),
 }));
 
@@ -251,6 +252,37 @@ describe("SoulDetailPage — rebirth form selection", () => {
     await waitFor(() => expect(mockDispositionList).toHaveBeenCalled());
     expect(screen.queryByRole("radio")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /souls\.detail\.reincarnate/ })).not.toBeInTheDocument();
+  });
+});
+
+describe("SoulDetailPage — a rebirth into another civilization (walk 2026-12-30)", () => {
+  const reborn = async () => {
+    fireEvent.click(await screen.findByRole("button", { name: /souls\.detail\.reincarnate/ }));
+    const dialog = await screen.findByRole("alertdialog");
+    fireEvent.click(screen.getByRole("button", { name: "common.confirm" }));
+    return dialog.textContent;
+  };
+
+  it("names the hall in the card and the question, then goes back to the list: the soul is no longer this hall's", async () => {
+    mockSoulsGet.mockResolvedValue({
+      data: { ...disposedSoul, civilization: "GREEK", home_civilization: "GREEK", rebirth_target_hall: { code: "EU_HEAVEN_HELL", display_name: "Heaven and Hell" } },
+    });
+    renderPage();
+    expect(await screen.findByTestId("rebirth-target-hall")).toHaveTextContent("souls.detail.rebirth_target_hall");
+    expect(await reborn()).toContain("souls.detail.rebirth_target_hall");
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/souls"));
+    expect(mockShowToast).toHaveBeenCalledWith(expect.stringContaining("souls.detail.reincarnate_success_across"), "success");
+    expect(mockSoulsGet).toHaveBeenCalledTimes(1);
+  });
+
+  it("a rebirth at home names no hall and stays on the page", async () => {
+    mockSoulsGet.mockResolvedValue({ data: { ...disposedSoul, civilization: "GREEK", home_civilization: "GREEK", rebirth_target_hall: null } });
+    renderPage();
+    expect(await reborn()).not.toContain("souls.detail.rebirth_target_hall");
+    await waitFor(() => expect(mockReborn).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(mockSoulsGet.mock.calls.length).toBeGreaterThan(1));
+    expect(screen.queryByTestId("rebirth-target-hall")).toBeNull();
+    expect(mockPush).not.toHaveBeenCalled();
   });
 });
 

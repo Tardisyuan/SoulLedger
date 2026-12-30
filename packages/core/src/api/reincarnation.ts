@@ -28,6 +28,9 @@ export interface Reincarnation {
  */
 export type RebirthQuotaUsage = components["schemas"]["RebirthQuotaUsage"];
 
+/** One row of `GET /reincarnation/awaiting/`: approved, the rebirth still to be done (longest waiting first). */
+export type AwaitingRebirth = components["schemas"]["AwaitingRebirth"];
+
 /** The 409 `reborn` answers when the chosen path is full this month; the soul stays where it was. */
 export interface RebirthQuotaFull {
   code: "rebirth_quota_full";
@@ -102,6 +105,7 @@ export const reincarnationApi = {
   reborn: (data: object) => api.post<Reincarnation>("/reincarnation/reborn/", data),
   /** 登记这一世已饮孟婆汤。没有撤销:登记后只会在转世完成时清空。 */
   drinkSoup: (soulId: string) => api.post<{ soul_id: string; soup_taken_at: string }>("/reincarnation/drink-soup/", { soul_id: soulId }),
+  awaiting: () => api.get<PaginatedResponse<AwaitingRebirth>>("/reincarnation/awaiting/"),
   /** The caller's hall, this month, per path. */
   quota: () => api.get<RebirthQuotaUsage[]>("/reincarnation/quota/"),
 };

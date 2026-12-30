@@ -65,6 +65,8 @@ MESSAGES = {
         "rebirth_status_appealing": {"title": "转生申请状态更新", "body": "你的转生申请状态：申诉中。"},
         "rebirth_status_appeal_rejected": {"title": "转生申请状态更新", "body": "你的转生申请状态：申诉被驳回。"},
         "rebirth_status_approved": {"title": "转生申请状态更新", "body": "你的转生申请状态：已批准。"},
+        "rebirth_ready": {"title": "转生申请已批准，待办转世", "body": "灵魂「{{soul}}」的转生申请已批准，等待办理转世。"},
+        "soul_reborn_here": {"title": "有灵魂投生到本殿", "body": "灵魂「{{soul}}」由 {{tenant}} 办理转世，已投生到本殿。"},
         "rebirth_status_exception": {"title": "转生申请状态更新", "body": "你的转生申请状态：暂停审理。"},
         "rebirth_status_reconsidering": {"title": "转生申请状态更新", "body": "你的转生申请状态：复议中。"},
         "rebirth_status_terminated": {"title": "转生申请状态更新", "body": "你的转生申请状态：已终止。"},
@@ -137,6 +139,8 @@ MESSAGES = {
         "rebirth_status_appealing": {"title": "Rebirth application update", "body": "Your rebirth application is under appeal."},
         "rebirth_status_appeal_rejected": {"title": "Rebirth application update", "body": "The appeal on your rebirth application was rejected."},
         "rebirth_status_approved": {"title": "Rebirth application update", "body": "Your rebirth application was approved."},
+        "rebirth_ready": {"title": "Rebirth approved, waiting to be done", "body": "The rebirth application of {{soul}} was approved. The rebirth is waiting to be done."},
+        "soul_reborn_here": {"title": "A soul was reborn into this hall", "body": "{{soul}} was reborn into this hall from {{tenant}}."},
         "rebirth_status_exception": {"title": "Rebirth application update", "body": "The review of your rebirth application is paused."},
         "rebirth_status_reconsidering": {"title": "Rebirth application update", "body": "Your rebirth application is being looked at again."},
         "rebirth_status_terminated": {"title": "Rebirth application update", "body": "Your rebirth application was ended by the hall."},
@@ -264,6 +268,9 @@ SYSTEM_KINDS = {
     "assistant_cap_warning", "assistant_cap_closed", "assistant_reopened",
     # 这位官员的推送设备被另一个账号登记走了(`apps/officer_app/push.py::_register`,审计 A2-04)。
     "push_device_claimed",
+    # 给官员:转生申请批准了,等本殿办转世(`apps/soul_accounts/rebirth.py`);有灵魂从别的文明投生到本殿
+    # (`apps/reincarnation/services.py`)。
+    "rebirth_ready", "soul_reborn_here",
 }
 
 

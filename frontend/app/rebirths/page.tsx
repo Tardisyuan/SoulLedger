@@ -7,6 +7,7 @@ import { reincarnationApi, type Reincarnation } from "@soulledger/core/api";
 import { PAGE_SIZE } from "@soulledger/core/api/client";
 import { formatSoulCode } from "@soulledger/core/domain/soulCode";
 import { formatListDate } from "@soulledger/core/domain/dates";
+import { tenantLabel } from "@/src/lib/domainNames";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { useTenant } from "@/src/contexts/TenantContext";
 import { hasRebirth } from "@/src/lib/hasRebirth";
@@ -66,6 +67,46 @@ function NoRebirthHere({ civilization }: { civilization: string }) {
         </Link>
       </div>
     </PageShell>
+  );
+}
+
+/** 「已批准、待办转世」(2026-12-30):转世没有别的待办入口。最早批准的在前,只列第一页,总数写在标题旁。 */
+function AwaitingRebirths() {
+  const { t, locale } = useI18n();
+  const { data } = useQuery({
+    queryKey: ["reincarnations", "awaiting"],
+    queryFn: () => reincarnationApi.awaiting().then((res) => res.data),
+  });
+  if (!data?.count) return null;
+  return (
+    <section aria-labelledby="rebirths-awaiting" data-testid="rebirths-awaiting" className="mb-6">
+      <h2 id="rebirths-awaiting" className="border-b border-[oklch(var(--color-block))] pb-1 text-2xs uppercase text-[oklch(var(--color-ink-subtle))]">
+        {t("rebirths.awaiting.title")} <span className="tabular-nums">{data.count}</span>
+      </h2>
+      <ul>
+        {data.results.map((r) => (
+          <li key={r.id} className="flex min-h-(--table-row-h) flex-wrap items-center gap-x-4 gap-y-1 border-b border-[oklch(var(--color-rule))] px-3 py-1 text-sm">
+            <Link href={`/souls/${r.soul}`} className="font-medium text-[oklch(var(--color-ink))] hover:underline underline-offset-2">
+              {r.soul_name || <MissingValue kind="unrecorded" />}
+            </Link>
+            {r.civilization === "CHINESE" && (
+              <span>{t("reincarnation.desired_form", { form: t(`reincarnation.forms.${r.desired_form}`) })}</span>
+            )}
+            {r.target_hall && <span>{t("rebirths.awaiting.to", { hall: tenantLabel(t, r.target_hall, locale) ?? r.target_hall.code })}</span>}
+            {r.needs_soup && (
+              <span data-testid="awaiting-soup" className="text-[oklch(var(--color-ink-muted))]">
+                {t("mengpoSoup.title")}: {r.soup_taken_at ? t("mengpoSoup.taken", { time: formatListDate(r.soup_taken_at, locale) ?? "" }) : t("mengpoSoup.not_taken")}
+              </span>
+            )}
+            {r.decided_at && (
+              <span className="ml-auto font-mono text-xs tabular-nums text-[oklch(var(--color-ink-muted))]">
+                {t("rebirths.awaiting.approved_on", { date: formatListDate(r.decided_at, locale) ?? "" })}
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -136,6 +177,7 @@ function RebirthsContent({ sixPaths }: { sixPaths: boolean }) {
         </>
       }
     >
+      <AwaitingRebirths />
       {/* 本月配额(第五十一批 Q-2):表格上方一行,每道一格。希腊没有六道,不显示。 */}
       {sixPaths ? <RebirthQuotaStrip /> : null}
       <DataTable<Reincarnation>

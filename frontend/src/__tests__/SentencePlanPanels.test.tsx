@@ -60,7 +60,7 @@ const node = (order: number, tenant_code: string, status: string, over: Record<s
 const request = (over: Record<string, unknown> = {}) => ({
   id: "r1", from_tenant_code: "EU_HEAVEN_HELL", kind: "AMEND", status: "PENDING",
   changes: { remove: ["n3"] }, requested_by_judgment_id: null, reason: "另案已抵", decision_reason: "",
-  decided_at: null, create_time: "2026-09-10T00:00:00Z", ...over,
+  decided_at: null, create_time: "2026-09-10T00:00:00Z", can_decide: true, awaiting: null, ...over,
 });
 const plan = (over: Record<string, unknown> = {}) => ({
   id: "p1", soul: "s1", soul_name: "张三", tenant: 1, tenant_code: "CN_DIYU", cycle: 0, status: "ACTIVE",
@@ -141,8 +141,24 @@ describe("受刑请求收件箱", () => {
     await waitFor(() => expect(planApi.decide).toHaveBeenCalledWith("p1", "r1", { decision: "REJECT", reason: "" }));
   });
 
+  it("按服务端的 can_decide 给按钮:原属殿里不能决定的人没有,写明等谁(走查 2026-12-30)", async () => {
+    as("JUDGE", "CN_DIYU", ...JUDGE);
+    planApi.list.mockResolvedValue(page([plan({ requests: [request({ can_decide: false, awaiting: "ORIGINAL_JUDGE" })] })]));
+    const view = renderWith(<SentenceRequestsPage />);
+    const row = (await screen.findByText("张三")).closest("li") as HTMLElement;
+    expect(within(row).queryAllByRole("button")).toHaveLength(0);
+    expect(within(row).getByTestId("sentence-request-awaiting")).toHaveTextContent(tZh("sentence_plan.awaiting.ORIGINAL_JUDGE"));
+    view.unmount();
+
+    planApi.list.mockResolvedValue(page([plan()]));
+    renderWith(<SentenceRequestsPage />);
+    expect(await screen.findByRole("button", { name: tZh("sentence_plan.accept") })).toBeInTheDocument();
+    expect(screen.queryByTestId("sentence-request-awaiting")).toBeNull();
+  });
+
   it("提出方只能撤回,不能批准", async () => {
     as("JUDGE", "EU_HEAVEN_HELL", ...JUDGE);
+    planApi.list.mockResolvedValue(page([plan({ requests: [request({ can_decide: false, awaiting: "HALL_ADMIN" })] })]));
     renderWith(<SentenceRequestsPage />);
     const row = (await screen.findByText("张三")).closest("li") as HTMLElement;
     expect(within(row).queryByRole("button", { name: tZh("sentence_plan.accept") })).toBeNull();
@@ -155,6 +171,7 @@ describe("受刑请求收件箱", () => {
 
   it("第三个文明、或没有 judgment.execute:一个按钮都没有", async () => {
     as("JUDGE", "EG_DUAT", ...JUDGE);
+    planApi.list.mockResolvedValue(page([plan({ requests: [request({ can_decide: false, awaiting: "ORIGINAL_JUDGE" })] })]));
     const { unmount } = renderWith(<SentenceRequestsPage />);
     let row = (await screen.findByText("张三")).closest("li") as HTMLElement;
     expect(within(row).queryAllByRole("button")).toHaveLength(0);

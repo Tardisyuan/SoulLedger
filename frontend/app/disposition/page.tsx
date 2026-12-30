@@ -31,7 +31,8 @@ import { MenuGloss } from "@/src/components/layout/MenuGloss";
 import { formatHistoricalDate } from "@/lib/utils";
 import { formatListDate, formatIsoDay, localDateString } from "@soulledger/core/domain/dates";
 import { termState, type TermState } from "@/src/lib/dispositionTerm";
-import { VerdictBadge as DomainVerdictBadge } from "@/src/components/ui/StatusBadge";
+import { SoulStateBadge, VerdictBadge as DomainVerdictBadge } from "@/src/components/ui/StatusBadge";
+import { TenantName } from "@/src/components/sentence-plan/sentencePlanDisplay";
 import { PermissionDenied } from "@/src/components/rbac/PermissionDenied";
 import { responseCode } from "@soulledger/core/api/client";
 import { sectionMark } from "@/src/lib/sectionMark";
@@ -42,6 +43,7 @@ import { sectionMark } from "@/src/lib/sectionMark";
  * 三段各是一次 `?section=` 查询,各自分页,段标上的数是那次查询的 `count` —— 服务端的总数,
  * 不是本页的行数。期满由服务端的期满检查写下 `expired_at`,前端不再从 `term_start + 年限`
  * 推算;「期满」一段带 `soul_reborn=false`,已经转世的灵魂不再排着等「安排轮回」。
+ * 只有候转世的灵魂给「安排轮回」;别的写明卡在哪(`after_term`:下一站 / 待决请求 / 未结案 / 已终局)。
  *
  * 规则 15 的例外只在这里和回收站:待执行段的「执行」、期满段的「安排轮回」是行尾按钮,
  * 因为这两段的工作就是那一个动作。执行中段没有动作,只有期限条;永恒处置画虚线框。
@@ -347,7 +349,7 @@ function DispositionPageContent() {
         {expired.map((d) => {
           const end = formatHistoricalDate(d.term_end ?? null, locale) ?? (d.expired_at ? formatIsoDay(localDateString(new Date(d.expired_at)), locale) : null);
           return (
-            <Row key={d.id} archived={d.is_archived} testId="disposition-expired-row" cols="md:grid-cols-[1.3fr_1.3fr_1fr_8rem]">
+            <Row key={d.id} archived={d.is_archived} testId="disposition-expired-row" cols="md:grid-cols-[1.3fr_1.3fr_1fr_14rem]">
               {soulLink(d)}
               {realm(d)}
               <span className="font-mono text-xs tabular-nums text-[oklch(var(--color-ink))]">
@@ -356,10 +358,18 @@ function DispositionPageContent() {
               </span>
               <span className="flex items-center justify-end gap-2">
                 {archivedMark(d)}
-                {!d.is_archived && (
+                {d.is_archived ? null : d.after_term?.code === "REBIRTH" ? (
                   <Link href={`/souls/${d.soul}`} className={buttonVariants({ variant: "primary", size: "sm" })}>
                     {t("disposition.arrange_reincarnation")}
                   </Link>
+                ) : d.after_term ? (
+                  <span data-testid="disposition-after-term" className="text-xs text-[oklch(var(--color-ink-muted))]">
+                    {t(`disposition.after_term.${d.after_term.code}`)}
+                    {d.after_term.tenant_code && <TenantName code={d.after_term.tenant_code} />}
+                  </span>
+                ) : (
+                  // 没有计划可等的(暂居在外、失踪…):写灵魂此刻的状态;字段被藏了就不写。
+                  d.soul_state && <SoulStateBadge state={d.soul_state} />
                 )}
                 {rowMenu(d)}
               </span>

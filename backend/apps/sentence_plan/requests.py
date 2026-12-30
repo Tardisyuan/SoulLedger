@@ -15,7 +15,7 @@ from apps.audit.signals import write_audit_row
 from apps.core.bare_ids import primary_alias
 from apps.core.problems import Refusal
 from apps.core.recycle_bin import system_void
-from apps.core.tenant import RESIDENCE_WRITE_REOPEN, residence_writable
+from apps.core.tenant import RESIDENCE_WRITE_REOPEN, reaches_hall, residence_writable
 from apps.dispatch import transfer
 from apps.dispatch.models import DispatchRecord, DispatchStatus, ParticipantRole
 from apps.disposition.default_terms import default_term_years
@@ -314,6 +314,29 @@ def decide(plan, request_id, *, accept, reason, user):
         notify_judges({_tenant_id(req.from_tenant_code)}, "sentence_request_decided", soul_params(soul), plan.pk)
         SentencePlanService.advance(soul)
     return req
+
+
+def awaited_judge(plan, req):
+    """The original judge (`Judgment.concluded_by`) when it is them this request waits for: on duty in the home hall,
+    and not the one who filed it. None: the home hall's holders of `judgment.assign` decide it."""
+    origin = Judgment.all_objects.filter(pk=plan.origin_judgment_id).select_related("concluded_by").first()
+    judge = origin.concluded_by if origin is not None else None
+    if judge is None or not judge.is_active or judge.tenant_id != plan.tenant_id or judge.pk == req.create_user_id:
+        return None
+    return judge
+
+
+def can_decide(user, req) -> bool:
+    """Whether `user` may decide this pending request, REOPEN and AMEND alike (user 2026-12-30): whoever filed it
+    never; else the original judge, or without one on duty an officer of the home hall who may reassign cases.
+    The page shows its buttons by this; `decide` checks again."""
+    plan = req.plan
+    if (req.status != SentenceRequestStatus.PENDING or req.create_user_id == user.pk
+            or not (user.tenant_id == plan.tenant_id or reaches_hall(user, plan.tenant_id))
+            or not check_permission(user, "judgment.execute")):
+        return False
+    judge = awaited_judge(plan, req)
+    return judge.pk == user.pk if judge is not None else check_permission(user, "judgment.assign")
 
 
 def withdraw(plan, request_id, *, tenant, exempt, user):

@@ -10,13 +10,13 @@ import { tZh } from "./support/zhBundle";
 import { renderWithProviders } from "./support/render";
 
 jest.mock("@soulledger/core/api", () => ({
-  reincarnationApi: { list: jest.fn(), quota: jest.fn() },
+  reincarnationApi: { list: jest.fn(), quota: jest.fn(), awaiting: jest.fn() },
   menusApi: {
     all: jest.fn().mockResolvedValue({ data: [] }),
     list: jest.fn().mockResolvedValue({ data: { results: [] } }),
   },
 }));
-const mockedApi = (jest.requireMock("@soulledger/core/api") as { reincarnationApi: { list: jest.Mock; quota: jest.Mock } }).reincarnationApi;
+const mockedApi = (jest.requireMock("@soulledger/core/api") as { reincarnationApi: { list: jest.Mock; quota: jest.Mock; awaiting: jest.Mock } }).reincarnationApi;
 const mockedList = mockedApi.list;
 const mockedQuota = mockedApi.quota;
 
@@ -66,6 +66,8 @@ beforeEach(() => {
   mockCiv = undefined;
   mockedList.mockReset();
   mockedList.mockResolvedValue({ data: { count: 1, next: null, previous: null, results: [row()] } });
+  mockedApi.awaiting.mockReset();
+  mockedApi.awaiting.mockResolvedValue({ data: { count: 0, results: [] } });
   mockedQuota.mockReset();
   mockedQuota.mockResolvedValue({ data: [] });
 });
@@ -104,6 +106,31 @@ describe("本月配额 (第五十一批 Q-2)", () => {
     renderPage();
     await screen.findByRole("link", { name: "周阿满" });
     expect(screen.queryByTestId("rebirth-quota-strip")).toBeNull();
+  });
+});
+
+describe("已批准、待办转世 (走查 2026-12-30)", () => {
+  const waiting = { id: "a1", soul: "soul-9", soul_name: "沈青萝", civilization: "CHINESE", desired_form: "HUMAN", target_hall: null, needs_soup: true, soup_taken_at: null, decided_at: "2026-12-01T00:00:00Z" };
+
+  it("列出灵魂、是否已饮汤,链到灵魂页去办;投生别殿的写明去哪", async () => {
+    mockedApi.awaiting.mockResolvedValue({ data: { count: 2, results: [
+      waiting,
+      { ...waiting, id: "a2", soul: "soul-10", soul_name: "吕西斯", needs_soup: false, target_hall: { code: "GR_HADES", display_name: "Hades" } },
+    ] } });
+    renderPage();
+    const section = await screen.findByTestId("rebirths-awaiting");
+    expect(within(section).getByRole("link", { name: "沈青萝" })).toHaveAttribute("href", "/souls/soul-9");
+    const [first, second] = within(section).getAllByRole("listitem");
+    expect(within(first).getByTestId("awaiting-soup")).toHaveTextContent(tZh("mengpoSoup.not_taken"));
+    expect(within(second).queryByTestId("awaiting-soup")).toBeNull();
+    expect(second).toHaveTextContent(tZh("rebirths.awaiting.to", { hall: "希腊冥界" }));
+  });
+
+  it("没有人在等就不画这一栏", async () => {
+    renderPage();
+    await screen.findByRole("link", { name: "周阿满" });
+    await waitFor(() => expect(mockedApi.awaiting).toHaveBeenCalled());
+    expect(screen.queryByTestId("rebirths-awaiting")).toBeNull();
   });
 });
 

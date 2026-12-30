@@ -9,16 +9,20 @@ from rest_framework.response import Response
 from apps.core.idempotency import idempotent
 from apps.core.permissions import CodenamePermission, TenantPermission
 from apps.core.problems import ProblemSerializer, problem
-from apps.core.tenant import request_tenant
+from apps.core.tenant import request_tenant, scope_to_tenant
 from apps.core.viewsets import AuditUserViewSetMixin, CodenameViewSetMixin, DataScopeViewSetMixin
+from apps.perm.filters import DataScopeFilter
 from apps.reincarnation.models import Reincarnation
 from apps.reincarnation.serializers import (
+    AwaitingRebirthSerializer,
     DrinkSoupResultSerializer,
     DrinkSoupSerializer,
     RebirthQuotaUsageSerializer,
     RebirthRequestSerializer,
     ReincarnationSerializer,
 )
+from apps.soul_accounts.models import RebirthApplication, RebirthApplicationStatus
+from apps.souls.models import Soul, SoulState
 
 
 def _state_conflict(soul, target_state):
@@ -64,6 +68,7 @@ class ReincarnationViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUse
         'reborn': ['reincarnation.reborn'],
         'quota': ['reincarnation.read'],
         'drink_soup': ['reincarnation.manage'],
+        'awaiting': ['reincarnation.read'],
     }
     filterset_fields = ["soul", "rebirth_form", "cycle_count"]
     ordering_fields = ["reincarnated_at", "cycle_count"]
@@ -73,10 +78,7 @@ class ReincarnationViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUse
     def drink_soup(self, request):
         """POST /reincarnation/drink-soup/ {soul_id} — 记下这一世已饮孟婆汤(地府,候转世的灵魂;2026-10-25)。
         地府的灵魂没饮过,`reborn` 答 409 `soup_not_taken`。别的殿的灵魂答 404。"""
-        from apps.core.tenant import scope_to_tenant
-        from apps.perm.filters import DataScopeFilter
         from apps.reincarnation.services import drink_soup
-        from apps.souls.models import Soul
 
         body = DrinkSoupSerializer(data=request.data)
         body.is_valid(raise_exception=True)
@@ -86,6 +88,19 @@ class ReincarnationViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUse
             return problem(status.HTTP_404_NOT_FOUND, "not_found", "Soul not found")
         soul = drink_soup(soul)
         return Response({"soul_id": str(soul.pk), "soup_taken_at": soul.soup_taken_at})
+
+    @extend_schema(responses=AwaitingRebirthSerializer(many=True))
+    @action(detail=False, methods=["get"], serializer_class=AwaitingRebirthSerializer, filterset_fields=None)
+    def awaiting(self, request):
+        """Approved applications whose rebirth is still to be done, the longest waiting first, with whether the soup
+        was drunk (user 2026-12-30). An account is retired by its rebirth, so a live one is this life's."""
+        rows = RebirthApplication.objects.filter(
+            status=RebirthApplicationStatus.APPROVED, account__retired_at__isnull=True,
+            soul__current_state=SoulState.REINCARNATING,
+        ).select_related("soul__home_tenant", "soul__tenant").order_by("decided_at", "pk")
+        rows = DataScopeFilter.through_soul(request, scope_to_tenant(rows, request, field="soul__home_tenant"))
+        page = self.paginate_queryset(rows)
+        return self.get_paginated_response(self.get_serializer(page, many=True).data)
 
     @extend_schema(responses=RebirthQuotaUsageSerializer(many=True))
     @action(detail=False, methods=["get"])
@@ -111,17 +126,14 @@ class ReincarnationViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUse
                 "rebirth_form_reason": "..." }
         `rebirth_form` 省略 = 灵魂已批准申请里的意愿(没有申请时地府为人道);与意愿不同须写 `rebirth_form_reason`。
         """
-        from apps.core.tenant import scope_to_tenant
         from apps.disposition.models import Disposition
         from apps.ledger.services import LedgerService
-        from apps.perm.filters import DataScopeFilter
         from apps.reincarnation.services import (
             ReincarnationService,
             assert_continent_applies,
             assert_may_be_reborn,
             resolve_rebirth_form,
         )
-        from apps.souls.models import Soul, SoulState
 
         # Body first, before the soul and disposition lookups: a malformed
         # rebirth_form is a 400 whether or not the referenced soul exists, and

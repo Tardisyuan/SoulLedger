@@ -2,6 +2,7 @@
 
 import type { Disposition, Reincarnation, Soul } from "@soulledger/core/api";
 import { quotaIsFull, type RebirthQuotaFull, type RebirthQuotaUsage } from "@soulledger/core/api/reincarnation";
+import { tenantLabel } from "@/src/lib/domainNames";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { Skeleton } from "@/components/ui/skeleton";
 import { RequirePermission } from "@/src/components/rbac/RequirePermission";
@@ -223,6 +224,11 @@ export function SoulActionsCard({
                     </p>
                   )}
                 </div>
+              )}
+              {soul.rebirth_target_hall && (
+                <p data-testid="rebirth-target-hall" className="mb-2 text-xs text-[oklch(var(--color-ink))]">
+                  {t("souls.detail.rebirth_target_hall", { hall: tenantLabel(t, soul.rebirth_target_hall, locale) })}
+                </p>
               )}
               <Button
                 type="button"

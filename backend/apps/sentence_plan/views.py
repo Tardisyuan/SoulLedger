@@ -174,7 +174,8 @@ class SentencePlanViewSet(CodenameViewSetMixin, AuditUserViewSetMixin, viewsets.
             plan, tenant, kind=body.validated_data["kind"], changes=body.validated_data.get("changes"),
             reason=body.validated_data.get("reason", ""), user=request.user,
         )
-        return Response(SentencePlanRequestSerializer(req).data, status=status.HTTP_201_CREATED)
+        return Response(SentencePlanRequestSerializer(req, context=self.get_serializer_context()).data,
+                        status=status.HTTP_201_CREATED)
 
     @extend_schema(parameters=[REQUEST_ID], request=SentencePlanRequestDecideSerializer,
                    responses=SentencePlanSerializer)

@@ -35,7 +35,7 @@ from apps.disposition.services import DispositionService
 from apps.events.event_bus import event_bus
 from apps.events.models import EventType, SoulEvent
 from apps.events.services import EventService
-from apps.judgment.models import Judgment, JudgmentKind
+from apps.judgment.models import OPEN_Q, Judgment, JudgmentKind
 from apps.ledger.services import REBIRTH_CAPABLE_CIVILIZATIONS
 from apps.notifications import messages
 from apps.perm.checker import holders
@@ -207,6 +207,30 @@ def in_progress_plan(soul, *, lock=False):
     if lock:
         qs = qs.select_for_update(of=("self",))
     return qs.first()
+
+
+def after_terms(souls):
+    """{soul id: `(code, hall code or None)`}: what comes for souls whose term is served (the disposition page's served
+    section, user 2026-12-30), a page's worth at a time. REBIRTH: it awaits rebirth, the one case with something to
+    arrange. SETTLED: its last state. While its plan is unfinished, what the plan waits for, in `_step`'s order:
+    OPEN_JUDGMENT, REQUEST_PENDING, or NEXT_STOP with that stop's hall. Missing: none of these; its state says it."""
+    ended = {SoulState.REINCARNATING: ("REBIRTH", None), SoulState.SETTLED: ("SETTLED", None)}
+    out = {s.pk: ended[s.current_state] for s in souls if s.current_state in ended}
+    plans = dict(SentencePlan.all_objects.filter(
+        soul_id__in=[s.pk for s in souls if s.pk not in out], is_deleted=False, status__in=IN_PROGRESS_PLAN_STATUSES,
+    ).values_list("pk", "soul_id"))
+    if not plans:
+        return out
+    stops = SentenceNode.all_objects.filter(
+        plan_id__in=plans, is_deleted=False, status__in=(SentenceNodeStatus.PENDING, *OCCUPYING_NODE_STATUSES),
+    ).order_by("-order").values_list("plan_id", "tenant_code")
+    # Weakest first: each later answer replaces the one before it.
+    out.update({plans[plan_id]: ("NEXT_STOP", code) for plan_id, code in stops})
+    out.update({plans[plan_id]: ("REQUEST_PENDING", None) for plan_id in SentencePlanRequest.all_objects.filter(
+        plan_id__in=plans, is_deleted=False, status=SentenceRequestStatus.PENDING).values_list("plan_id", flat=True)})
+    out.update({soul_id: ("OPEN_JUDGMENT", None) for soul_id in Judgment.objects.filter(
+        OPEN_Q, soul_id__in=plans.values()).values_list("soul_id", flat=True)})
+    return out
 
 
 def lock_plan(plan_id):

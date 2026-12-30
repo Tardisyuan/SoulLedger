@@ -11,14 +11,22 @@ from apps.core.tenant_fields import same_tenant_or_404_message, tenant_scoped
 from apps.disposition.expiry import effective_term_start, term_end
 from apps.disposition.models import Disposition, DispositionSection
 from apps.judgment.models import Verdict
+from apps.sentence_plan.services import after_terms
 from apps.souls.dates import ERROR, check_term_start, to_representation
 from apps.souls.fields import HistoricalDateField
 from apps.souls.models import SoulState
 
 
+class AfterTermSerializer(serializers.Serializer):
+    """`sentence_plan.services.after_terms`: what comes after a served term. `tenant_code` only with NEXT_STOP."""
+
+    code = serializers.ChoiceField(choices=["REBIRTH", "SETTLED", "OPEN_JUDGMENT", "REQUEST_PENDING", "NEXT_STOP"])
+    tenant_code = serializers.CharField(allow_null=True)
+
+
 class DispositionSerializer(ArchiveSerializerMixin, FieldPermissionMixin, SoulFieldRulesMixin, serializers.ModelSerializer):
     # What the disposition quotes from its soul follows the Soul field rules (SoulFieldRulesMixin, P-11).
-    soul_field_keys = {"soul_name": "name", "soul_state": "current_state"}
+    soul_field_keys = {"soul_name": "name", "soul_state": "current_state", "after_term": "current_state"}
     soul_name =serializers.CharField(source="soul.name", read_only=True)
     realm_code = serializers.CharField(source="destination_realm.realm_code", read_only=True)
     # `get_localized_name`, not `name_en`.
@@ -78,6 +86,19 @@ class DispositionSerializer(ArchiveSerializerMixin, FieldPermissionMixin, SoulFi
     can_release = serializers.SerializerMethodField()
     # 这扇门没写刑期时的默认年数(2026-10-29,`default_terms`):页面在 `sentence_years` 等于它时标「默认 · 可改」。
     default_term_years = serializers.SerializerMethodField()
+
+    # 期满之后轮到什么(2026-12-30):候转世才「安排轮回」,其余写明卡在哪。没期满为 null。
+    after_term = serializers.SerializerMethodField()
+
+    @extend_schema_field(AfterTermSerializer(allow_null=True))
+    def get_after_term(self, obj):
+        if obj.expired_at is None:
+            return None
+        if not hasattr(self, "_after_terms"):  # the whole page at once, not a query per row
+            rows = self.parent.instance if isinstance(self.parent, serializers.ListSerializer) else [obj]
+            self._after_terms = after_terms([row.soul for row in rows if row.expired_at is not None])
+        code, tenant_code = self._after_terms.get(obj.soul_id, (None, None))
+        return {"code": code, "tenant_code": tenant_code} if code else None
 
     def get_default_term_years(self, obj) -> int | None:
         from apps.disposition.default_terms import default_term_years
@@ -144,7 +165,7 @@ class DispositionSerializer(ArchiveSerializerMixin, FieldPermissionMixin, SoulFi
             "sentence_years", "term_start", "is_executed", "executed_at",
             "notes", "created_at", "sentence_node_id",
             "expired_at", "term_end", "section", "verdict", "soul_state", "soul_reborn",
-            "suggested_rebirth_form", "flow_waiting", "can_release", "default_term_years",
+            "suggested_rebirth_form", "flow_waiting", "can_release", "default_term_years", "after_term",
             *ARCHIVE_FIELDS,
         ]
         # This serializer had no `read_only_fields` at all. Measured

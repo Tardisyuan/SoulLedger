@@ -93,7 +93,7 @@ describe("处置页按服务端分三段", () => {
     },
     expired: {
       count: 2,
-      results: [row({ id: "x", expired_at: "2026-06-01T00:00:00Z", term_end: { year, month: 6, day: 1 } })],
+      results: [row({ id: "x", expired_at: "2026-06-01T00:00:00Z", term_end: { year, month: 6, day: 1 }, after_term: { code: "REBIRTH", tenant_code: null } })],
     },
   };
 
@@ -181,6 +181,26 @@ describe("处置页按服务端分三段", () => {
       expect(within(r).queryAllByRole("button").filter((b) => b.getAttribute("aria-haspopup") !== "menu")).toEqual([]);
       expect(within(r).queryByRole("link", { name: "disposition.arrange_reincarnation" })).toBeNull();
     }
+  });
+
+  it("期满但还不能转世的:没有「安排轮回」,写明卡在哪(走查 2026-12-30)", async () => {
+    const expiredAt = "2026-06-01T00:00:00Z";
+    const results = [
+      row({ id: "next", expired_at: expiredAt, after_term: { code: "NEXT_STOP", tenant_code: "EG_DUAT" } }),
+      row({ id: "ask", expired_at: expiredAt, after_term: { code: "REQUEST_PENDING", tenant_code: null } }),
+      row({ id: "away", expired_at: expiredAt, after_term: null, soul_state: "LOST" }),
+    ];
+    (dispositionApi.list as jest.Mock).mockImplementation(async (params: Record<string, string>) => ({
+      data: { next: null, previous: null, section_counts: {}, count: 3, results: params.section === "expired" ? results : [] },
+    }));
+    renderPage();
+    await screen.findByText("Soul next");
+    const [next, ask, away] = screen.getAllByTestId("disposition-expired-row");
+    expect(within(next).getByTestId("disposition-after-term")).toHaveTextContent("disposition.after_term.NEXT_STOP");
+    expect(within(ask).getByTestId("disposition-after-term")).toHaveTextContent("disposition.after_term.REQUEST_PENDING");
+    expect(within(away).queryByTestId("disposition-after-term")).toBeNull();
+    expect(away.querySelector('[data-soul-state-badge="LOST"]')).not.toBeNull();
+    expect(screen.queryByRole("link", { name: "disposition.arrange_reincarnation" })).toBeNull();
   });
 
   it("执行成功:处置与灵魂两处缓存都失效(灵魂的状态与界域跟着变)", async () => {

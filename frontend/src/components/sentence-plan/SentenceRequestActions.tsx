@@ -16,7 +16,8 @@ import { civKey } from "@soulledger/core/domain/sentenceNodeStates";
 /**
  * 一条 PENDING 请求上的按钮。
  *
- * * 批准 / 驳回:只有原属租户(计划的 `tenant_code`)或 ADMIN —— 原审判官决定(Q2);
+ * * 批准 / 驳回:服务端说了算(`can_decide`:原审判官,他不在职或就是提出的人时由原属殿管理员;提出的人不批自己的);
+ *   不能的写明等谁(`awaiting`,只说角色 —— 审批人不公开);
  * * 撤回:只有提出方(`from_tenant_code`)或 ADMIN(§4.2);
  * * 三个都要 `judgment.execute`(视图的 `extra_permissions`)。
  *
@@ -35,9 +36,10 @@ export function SentenceRequestActions({ plan, request }: { plan: SentencePlan; 
 
   const mine = user?.tenant?.code ?? null;
   const canAct = request.status === "PENDING" && hasPermission("judgment.execute");
-  const canDecide = canAct && (isAdmin || (mine !== null && mine === plan.tenant_code));
+  const canDecide = canAct && request.can_decide;
   const canWithdraw = canAct && (isAdmin || (mine !== null && mine === request.from_tenant_code));
-  if (!canDecide && !canWithdraw) return null;
+  const awaiting = !request.can_decide && request.awaiting ? t(`sentence_plan.awaiting.${request.awaiting}`) : null;
+  if (!canDecide && !canWithdraw && !awaiting) return null;
 
   const closeDecision = () => {
     setDecision(null);
@@ -73,7 +75,10 @@ export function SentenceRequestActions({ plan, request }: { plan: SentencePlan; 
     );
 
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="flex flex-wrap items-center gap-2">
+      {awaiting && (
+        <span data-testid="sentence-request-awaiting" className="text-sm text-[oklch(var(--color-ink-muted))]">{awaiting}</span>
+      )}
       {canDecide && (
         <>
           <Button type="button" size="sm" variant="primary" onClick={() => setDecision("ACCEPT")}>

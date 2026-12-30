@@ -1,10 +1,16 @@
 """
 REST serializers for Reincarnation app.
 """
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
+from apps.core.field_permissions import SoulFieldRulesMixin
 from apps.core.tenant_fields import tenant_scoped
 from apps.reincarnation.models import SIX_PATHS, RebirthForm, Reincarnation
+from apps.reincarnation.services import needs_soup
+from apps.soul_accounts.models import RebirthApplication
+from apps.soul_accounts.rebirth import target_hall_of
+from apps.soul_accounts.serializers import TargetHallSerializer
 from apps.souls.models import Soul
 
 
@@ -101,6 +107,34 @@ class ReincarnationSerializer(serializers.ModelSerializer):
             "rebirth_form", "rebirth_continent", "cycle_count", "previous_realm", "new_identity",
             "notes", "reincarnated_at",
         ]
+
+
+class AwaitingRebirthSerializer(SoulFieldRulesMixin, serializers.ModelSerializer):
+    """One row of `GET /reincarnation/awaiting/`: an approved application whose rebirth nobody has done yet."""
+
+    soul_field_keys = {"soul_name": "name", "soup_taken_at": "soup_taken_at"}
+    soul_name = serializers.CharField(source="soul.name", read_only=True)
+    soul_code = serializers.CharField(source="soul.soul_code", read_only=True, allow_null=True)
+    #: The soul's own civilization: the wording of `desired_form`, and whether the soup is asked for (`needs_soup`).
+    civilization = serializers.CharField(source="soul.home_civilization", read_only=True)
+    needs_soup = serializers.SerializerMethodField()
+    soup_taken_at = serializers.DateTimeField(source="soul.soup_taken_at", read_only=True, allow_null=True)
+    target_hall = serializers.SerializerMethodField()
+
+    def get_needs_soup(self, obj) -> bool:
+        return needs_soup(obj.soul)
+
+    @extend_schema_field(TargetHallSerializer(allow_null=True))
+    def get_target_hall(self, obj):
+        return target_hall_of(obj)
+
+    class Meta:
+        model = RebirthApplication
+        fields = [
+            "id", "soul", "soul_name", "soul_code", "civilization", "desired_form", "decided_at", "needs_soup",
+            "soup_taken_at", "target_hall",
+        ]
+        read_only_fields = fields
 
 
 class DrinkSoupSerializer(serializers.Serializer):

@@ -7,8 +7,12 @@ from django.utils import timezone
 from rest_framework.exceptions import APIException
 
 from apps.core.problems import Problem
-from apps.disposition.models import Disposition
+from apps.core.shard_reads import with_fanout
+from apps.disposition.models import Disposition, MemoryResetMechanism
+from apps.events.services import EventService
 from apps.ledger.services import LedgerService
+from apps.notifications import messages
+from apps.perm.checker import holders_or_hall_less_admins
 from apps.souls.models import Continent, Soul, SoulState
 
 #: 四大部洲人寿(docs/07 §人道「四大部洲」表,与《俱舍论》一致;南瞻部洲「寿不定,今百岁」)。
@@ -321,6 +325,26 @@ class RebirthRefusedError(Exception):
     """
 
 
+def _notify_target_hall(soul, origin, hall):
+    """The target hall's administrators hear that a soul was born into their hall (user 2026-12-30): the hall's
+    holders of `reincarnation.reborn`, or the hall-less administrators who answer for it. After commit; users and
+    notifications are control's rows, so this is the same whichever database the hall is in."""
+    from django.db import transaction
+
+    from apps.sentence_plan.services import hall_params  # cycle: sentence_plan.services imports this module
+
+    params = {"kind": "soul_reborn_here", "soul": soul.name, **hall_params([origin.code])}
+    soul_id, hall_id = str(soul.pk), hall.pk
+
+    def send():
+        title, body = messages.render(messages.DEFAULT_LOCALE, params["kind"], params)
+        for user in holders_or_hall_less_admins(hall_id, "reincarnation.reborn"):
+            EventService.notify_user(user, title=title, message=body, notification_type="SYSTEM",
+                                     related_resource="soul", related_id=soul_id, params=params)
+
+    transaction.on_commit(send)
+
+
 class ReincarnationService:
     """
     Handles reincarnation execution and rebirth completion.
@@ -426,13 +450,6 @@ class ReincarnationService:
         # both ends of the road, and so are Heaven and Hell.
         LedgerService.assert_rebirth_capable(soul)
 
-        # Determine target realm from disposition
-        target_realm = ""
-        previous_realm = ""
-        if disposition and disposition.destination_realm:
-            target_realm = disposition.destination_realm.realm_code
-            previous_realm = disposition.destination_realm.realm_code
-
         with transaction.atomic():
             # THE LOCK COMES BEFORE THE COUNT. It used to be
             #
@@ -509,14 +526,25 @@ class ReincarnationService:
             inheritance = LedgerService.get_reincarnation_inheritance(soul)
             cycle_count = soul.life_index + 1
 
+            # What this life was sentenced to is read here, not taken from the request (user 2026-12-30): the page sends
+            # no `disposition`, so the memory reset never ran and the register's realm column stayed empty. Every
+            # hall's executed dispositions count; the row links only to one of this hall's (the key is its shard's).
+            served = list(with_fanout(Disposition.all_objects.filter(
+                soul_id=soul.pk, cycle=soul.life_index, is_executed=True, is_deleted=False,
+            ).select_related("destination_realm")))
+            last = disposition or max(served, key=lambda d: d.executed_at or d.created_at, default=None)
+            if disposition is None and last is not None and last.tenant_id == soul.tenant_id:
+                disposition = last
+            last_realm = last.destination_realm.realm_code if last is not None and last.destination_realm else ""
+
             # Create reincarnation record
             reincarnation = Reincarnation.objects.create(
                 soul=soul,
                 disposition=disposition,
-                target_realm=target_realm,
+                target_realm=last_realm,
                 rebirth_form=rebirth_form,
                 cycle_count=cycle_count,
-                previous_realm=previous_realm,
+                previous_realm=last_realm,
                 new_identity=new_identity or soul.name,
                 notes=notes,
                 rebirth_continent=rebirth_continent,
@@ -526,8 +554,9 @@ class ReincarnationService:
                 to_tenant=target_hall or soul.tenant,
             )
 
-            # Memory reset
-            if disposition and disposition.memory_reset != "NONE":
+            # Memory reset: a disposition of this life says so, or the soul drank Meng Po's soup.
+            if soul.soup_taken_at is not None or any(
+                    d.memory_reset != MemoryResetMechanism.NONE for d in [*served, *([last] if last else [])]):
                 # Partial reset: keep birth_name, clear description
                 soul.description = ""
 
@@ -644,6 +673,7 @@ class ReincarnationService:
             # 与调拨执行同一条规则(`DispatchService.execute`)。上一世的记录、事件、转世记录留在原文明。
             # 灵魂此刻不在暂居(`assert_may_be_reborn` 要求 REINCARNATING,暂居的灵魂进不了那个状态)。
             if target_hall is not None:
+                _notify_target_hall(soul, origin, target_hall)
                 from apps.org.ownership import tenant_root
                 from apps.tenants import shard_saga
 

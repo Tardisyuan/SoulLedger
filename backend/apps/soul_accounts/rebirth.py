@@ -30,6 +30,9 @@ from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.utils import timezone
 
+from apps.events.services import EventService
+from apps.notifications import messages
+from apps.perm.checker import holders, holders_or_hall_less_admins
 from apps.soul_accounts.models import (
     OPEN_APPLICATION_STATUSES,
     CooldownShorteningRequest,
@@ -514,6 +517,8 @@ def sync_from_workflow(workflow_id):
         application.save()
         _log_status_change(application, old)
         transaction.on_commit(lambda: _notify_status_change(application))
+        if new == RebirthApplicationStatus.APPROVED:
+            transaction.on_commit(lambda: _notify_rebirth_ready(application))
     return application
 
 
@@ -558,6 +563,22 @@ def _notify_status_change(application):
         related_resource="rebirth_application",
         related_id=str(application.pk),
     )
+
+
+def _notify_rebirth_ready(application):
+    """Approved: the soul's home hall is told, so somebody does the rebirth (user 2026-12-30). Those who may do it
+    (`reincarnation.reborn`) and those who may only record the soup (`reincarnation.manage`); a hall with neither
+    falls back to the administrators who answer for it. Best-effort, after the transaction."""
+
+    soul = application.soul
+    hall = soul.home_tenant_id
+    people = {u.pk: u for u in (*holders_or_hall_less_admins(hall, "reincarnation.reborn"),
+                                *holders([hall], "reincarnation.manage"))}
+    params = {"kind": "rebirth_ready", "soul": soul.name}
+    title, body = messages.render(messages.DEFAULT_LOCALE, params["kind"], params)
+    for user in people.values():
+        EventService.notify_user(user, title=title, message=body, notification_type="SYSTEM",
+                                 related_resource="soul", related_id=str(soul.pk), params=params)
 
 
 def cross_civilization_refusal(application, user):
@@ -633,6 +654,13 @@ def _target_refusal(soul, code):
     return SoulAccountError("目标殿与灵魂原属同一文明,不是跨文明。", "cross_civilization_target_same", 400)
 
 
+def approved_cross_application(soul):
+    """本世已批准、初审定为跨文明并选了目标殿的申请;没有为 None。"""
+    return soul.rebirth_applications.filter(
+        cycle=soul.life_index, status=RebirthApplicationStatus.APPROVED, cross_civilization=True,
+    ).exclude(target_tenant_code="").order_by("-created_at").first()
+
+
 def approved_rebirth_target(soul):
     """本世已批准、且初审定为跨文明的申请所选的目标殿;没有就是 None(照旧在原文明转世)。
 
@@ -641,11 +669,10 @@ def approved_rebirth_target(soul):
     那会违背判官的决定;殿重新启用后再办。没有目标的旧申请(此前跨文明只是标记)照旧不迁。"""
     from apps.reincarnation.services import RebirthTargetUnavailable
 
-    code = (soul.rebirth_applications.filter(
-        cycle=soul.life_index, status=RebirthApplicationStatus.APPROVED, cross_civilization=True,
-    ).exclude(target_tenant_code="").order_by("-created_at").values_list("target_tenant_code", flat=True).first())
-    if not code:
+    application = approved_cross_application(soul)
+    if application is None:
         return None
+    code = application.target_tenant_code
     for hall in cross_civilization_targets(soul):
         if hall.code == code:
             return hall

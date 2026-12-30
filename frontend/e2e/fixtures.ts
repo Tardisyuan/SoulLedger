@@ -1093,6 +1093,8 @@ export const SENTENCE_PLAN = {
       decision_reason: "",
       decided_at: null as string | null,
       create_time: "2026-09-10T00:00:00Z",
+      can_decide: true,
+      awaiting: null as string | null,
     },
   ],
   create_time: "2026-09-01T00:00:00Z",
@@ -1105,7 +1107,7 @@ export const SENTENCE_PLAN_DECIDED = {
   nodes: SENTENCE_PLAN.nodes.map((n) =>
     n.order === 3 ? { ...n, status: "REMOVED", removed_by_request_id: SENTENCE_PLAN.requests[0].id } : n
   ),
-  requests: [{ ...SENTENCE_PLAN.requests[0], status: "ACCEPTED", decided_at: "2026-09-11T00:00:00Z" }],
+  requests: [{ ...SENTENCE_PLAN.requests[0], status: "ACCEPTED", decided_at: "2026-09-11T00:00:00Z", can_decide: false }],
 };
 
 /** POST `.../mark-delivered/` — the REVEALED row, now DELIVERED. */
@@ -1890,6 +1892,7 @@ export class ApiMock {
     // 没有让它变好也没有让它变坏;要走那条路径需要各自的 spec,是另一件事。
     this.on("GET", "/disposition/", paginated([]));
     this.on("GET", "/reincarnation/", paginated([]));
+    this.on("GET", "/reincarnation/awaiting/", paginated([]));
     this.on("GET", "/events/", paginated([]));
     // 「灵魂事件」页(/events)的「全部操作人」下拉(第三十七批 W-13):一个裸数组,不分页。
     this.on("GET", "/events/actors/", []);

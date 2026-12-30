@@ -436,6 +436,15 @@ export default function SoulDetailPage() {
           : {}),
       }),
     onSuccess: () => {
+      // 投生到别的文明:灵魂已不在本殿,这一页再取就是 404。回列表,说明它去了哪;缓存只标脏,到列表再取。
+      if (soul?.rebirth_target_hall) {
+        showToast(t("souls.detail.reincarnate_success_across", { name: soul.name, hall: tenantLabel(t, soul.rebirth_target_hall, locale) }), "success");
+        router.push("/souls");
+        for (const queryKey of [soulKeys.all, judgmentKeys.all, dispositionKeys.all, REBIRTH_QUOTA_KEY]) {
+          void queryClient.invalidateQueries({ queryKey, refetchType: "none" });
+        }
+        return;
+      }
       // 转生会写出一条新的处置执行记录,所以这里用三族全标脏的那一个。
       refreshSoulViews();
       // Same as `dieMutation` above: silent success, loud failure. Reincarnation
@@ -534,7 +543,9 @@ export default function SoulDetailPage() {
     if (formOverridden && !formReason.trim()) return;
     setQuotaRefusal(null);
     // 执行、饮汤、释放都先问一句,唯独这一步不能撤回却点了就办(走查 2026-12-30)。
-    confirm.ask(t("souls.detail.reincarnate_confirm", { name: soul?.name ?? "" }), () => reincarnateMutation.mutate());
+    const hall = soul?.rebirth_target_hall ? tenantLabel(t, soul.rebirth_target_hall, locale) : null;
+    const question = t("souls.detail.reincarnate_confirm", { name: soul?.name ?? "" });
+    confirm.ask(hall ? `${t("souls.detail.rebirth_target_hall", { hall })} ${question}` : question, () => reincarnateMutation.mutate());
   }
 
   function handleRelease(dispositionId: string) {

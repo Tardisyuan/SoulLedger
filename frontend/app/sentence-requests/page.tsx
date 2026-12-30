@@ -10,7 +10,6 @@ import { useI18n } from "@/src/contexts/I18nContext";
 import { usePlaque } from "@/src/components/plaque/Plaque";
 import { useHall, useHallCivilization } from "@/src/components/plaque/useHall";
 import { civKey } from "@soulledger/core/domain/sentenceNodeStates";
-import { useTenant } from "@/src/contexts/TenantContext";
 import { RequirePermission } from "@/src/components/rbac/RequirePermission";
 import { PermissionDenied } from "@/src/components/rbac/PermissionDenied";
 import { PageShell } from "@/src/components/ui/PageShell";
@@ -39,13 +38,11 @@ const MUTED = "text-xs text-[oklch(var(--color-ink-subtle))]";
 function SentenceRequestsContent() {
   const { t, locale } = useI18n();
   usePlaque({ hall: useHall(t("plaque.office.trials")) });
-  const { user } = useTenant();
   const [page, setPage] = useState(1);
   const soul = useSearchParams()?.get("soul") || undefined;
   const list = useSentencePlans({ pending_request: true, page, soul });
   const plans = list.data?.results ?? [];
   const count = list.data?.count ?? 0;
-  const mine = user?.tenant?.code;
   // 地府叫「受刑请求」,别处与全局管理员是中性的「去处请求」(第十三批)。
   const hallCiv = useHallCivilization();
   const inboxTitle = t(civKey(t, "sentence_plan.inbox_title", hallCiv));
@@ -81,7 +78,7 @@ function SentenceRequestsContent() {
                       {plan.soul_name === undefined ? <MissingValue kind="unrecorded" reason={t("souls.field_withheld")} /> : plan.soul_name}
                     </Link>
                     <StatusBadge namespace="sentence_plan.plan_states" value={plan.status} tone={PLAN_TONES[plan.status] ?? "neutral"} />
-                    {mine === plan.tenant_code && <Badge tone="accent" glyph="→">{t("sentence_plan.awaiting_you")}</Badge>}
+                    {request.can_decide && <Badge tone="accent" glyph="→">{t("sentence_plan.awaiting_you")}</Badge>}
                   </p>
                   <p className="flex flex-wrap items-center gap-2 text-sm">
                     <DomainEnum namespace="sentence_plan.request_kinds" value={request.kind} />
