@@ -301,6 +301,17 @@ class DispatchRecordListSerializer(SoulFieldRulesMixin, serializers.ModelSeriali
 # The real propose path is `DispatchService.propose`, called from
 # `DispatchRecordViewSet.create`.
 
+class DispatchTargetHallSerializer(serializers.Serializer):
+    """A row of `GET /dispatch/records/target-halls/`: a hall a dispatch may name (`dispatch_enabled` false = listed,
+    not selectable)."""
+
+    tenant_id = serializers.IntegerField(source="pk")
+    tenant_code = serializers.CharField(source="code")
+    tenant_name = serializers.CharField(source="display_name")
+    tenant_name_en = serializers.CharField(source="display_name_en")
+    dispatch_enabled = serializers.BooleanField()
+
+
 class DispatchRejectSerializer(serializers.Serializer):
     """驳回移交。理由必填:发起殿只凭它知道为什么(走查 2026-12-30)。"""
     reason = serializers.CharField(max_length=1000)

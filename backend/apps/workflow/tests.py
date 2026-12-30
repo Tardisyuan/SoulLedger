@@ -725,10 +725,11 @@ class TestCanApproveUnit:
         assert node.can_approve(self._user("ca_noactor", actor=None)) is False
 
     def test_admin_without_matching_actor_is_false(self):
-        """ADMIN is tenant-exempt for *visibility*; approving as someone else is
-        an authorization decision, and the audited `escalate` action is the
-        sanctioned way for an admin to move a stuck flow."""
+        """ADMIN is tenant-exempt for *visibility*; approving in the name of a
+        deity somebody acts as is an authorization decision. (A deity nobody
+        acts as: `stand_in.py`, `tests/test_walk_2026_12_30.py`.)"""
         node = self._node(approver_actor=self.actor_a)
+        self._user("ca_holder", actor=self.actor_a)
         admin = self._user("ca_admin", actor=None, role="ADMIN")
         assert node.can_approve(admin) is False
 

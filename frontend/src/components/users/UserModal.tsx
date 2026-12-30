@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, useEffect, useId, useMemo, useRef } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { usersApi, type User, type CreateUserInput, type UpdateUserInput } from "@soulledger/core/api";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { actorsApi, usersApi, type User, type CreateUserInput, type UpdateUserInput } from "@soulledger/core/api";
 import { userKeys } from "@soulledger/core/query_keys";
 import { useRoles } from "@soulledger/core/hooks/usePermissionMatrix";
 import { useAllOrganizations } from "@soulledger/core/hooks/useOrganizations";
@@ -48,6 +48,7 @@ function UserForm({ isOpen, onClose, user }: UserModalProps) {
   const firstNameId = `${formId}-first-name`;
   const lastNameId = `${formId}-last-name`;
   const positionId = `${formId}-position`;
+  const actorId = `${formId}-actor`;
   const tenantId = `${formId}-tenant`;
 
   const [formData, setFormData] = useState<CreateUserInput>(() =>
@@ -62,6 +63,7 @@ function UserForm({ isOpen, onClose, user }: UserModalProps) {
           tenant: user.tenant?.id,
           organization: user.organization?.id,
           position: user.position || "",
+          actor: user.actor?.id ?? null,
         }
       : {
           username: "",
@@ -148,6 +150,22 @@ function UserForm({ isOpen, onClose, user }: UserModalProps) {
    * 与机构页共用 `["organizations"]` 这把键,机构增删改后两边一起刷新。
    */
   const userTenant = isEditing ? user?.tenant?.id : formData.tenant;
+  // 担任神祇:只列本殿的;四十二审判官不是审批站,不列。
+  const actorsQuery = useQuery({
+    queryKey: ["actors", "of-hall", userTenant],
+    queryFn: async () => (await actorsApi.list({ tenant: String(userTenant) })).data.results,
+    enabled: isOpen && userTenant != null,
+  });
+  const actorOptions = [
+    { value: "", label: t("users.actor_none") },
+    ...(actorsQuery.data ?? [])
+      .filter((a) => a.assessor_index == null)
+      .map((a) => ({ value: a.id, label: a.display_name || a.name })),
+  ];
+  // 读到名单之前(或没读到)也显示现在担任的那一位,不显示成「不担任」。
+  if (formData.actor && !actorOptions.some((o) => o.value === formData.actor)) {
+    actorOptions.push({ value: formData.actor, label: user?.actor?.name ?? formData.actor });
+  }
   const orgsQuery = useAllOrganizations({ enabled: isOpen && userTenant != null });
   // 新建时租户在这里选(只有选了才出现机构与职务);只有一个可选租户(非管理员)就直接选上。
   const tenantsQuery = useTenantNames({ enabled: isOpen && !isEditing });
@@ -197,6 +215,7 @@ function UserForm({ isOpen, onClose, user }: UserModalProps) {
         // `null` 清空所属机构;后端校验机构与被编辑的账号同租户(`UserUpdateSerializer.validate_organization`)。
         organization: formData.organization ?? null,
         position: formData.position ?? "",
+        actor: formData.actor ?? null,
       };
       updateMutation.mutate({ id: String(user.id), data: updateData });
     } else {
@@ -347,7 +366,7 @@ function UserForm({ isOpen, onClose, user }: UserModalProps) {
             onChange={(e) => {
               const next = e.target.value ? Number(e.target.value) : undefined;
               // 机构属于租户:换租户就不能留着旧租户的机构。
-              setFormData({ ...formData, tenant: next, organization: undefined });
+              setFormData({ ...formData, tenant: next, organization: undefined, actor: undefined });
             }}
             disabled={createMutation.isPending}
             options={[
@@ -367,6 +386,15 @@ function UserForm({ isOpen, onClose, user }: UserModalProps) {
               value={formData.position ?? ""}
               onChange={(e) => setFormData({ ...formData, position: e.target.value })}
               disabled={createMutation.isPending || updateMutation.isPending}
+            />
+            <SelectField
+              id={actorId}
+              label={t("users.actor")}
+              description={t("users.actor_hint")}
+              value={formData.actor ?? ""}
+              onChange={(e) => setFormData({ ...formData, actor: e.target.value || null })}
+              disabled={createMutation.isPending || updateMutation.isPending}
+              options={actorOptions}
             />
             <OrgTreeSelect
               mode="single"

@@ -20,6 +20,8 @@ waits for signatures that cannot change it.
 """
 from __future__ import annotations
 
+from apps.workflow import stand_in
+
 OPEN = "OPEN"
 PASSED = "PASSED"
 FAILED = "FAILED"
@@ -56,7 +58,8 @@ def open_slot(node, user) -> int | None:
     if any(str(s.get("user_id")) == str(user.pk) for s in node.signatures_json or []):
         return None
     for index, slot in enumerate(node.signers_json or []):
-        if index not in signed and _matches(slot, user):
+        if index not in signed and (_matches(slot, user) or (
+                slot.get("approver_type") == "ACTOR" and stand_in.may_stand_in(node, slot.get("approver_actor_id"), user))):
             return index
     return None
 

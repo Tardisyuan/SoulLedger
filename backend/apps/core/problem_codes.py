@@ -295,6 +295,7 @@ class ProblemCode(StrEnum):
     ORDER_LOCKED = "order_locked"
     ORIGIN_FLOW_OPEN = "origin_flow_open"
     ORIGINAL_JUDGE = "original_judge"
+    OWN_REQUEST = "own_request"
     OVERWRITE_DISABLED = "overwrite_disabled"
     PARENT_NOT_FOUND = "parent_not_found"
     PARSE_ERROR = "parse_error"

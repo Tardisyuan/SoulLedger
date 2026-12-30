@@ -24,7 +24,7 @@ class ActorFilter(SearchFieldsMixin, filters.FilterSet):
 
     class Meta:
         model = Actor
-        fields = ["civilization", "role", "is_active"]
+        fields = ["civilization", "role", "is_active", "tenant"]
 
     search_fields = ["name", "name_zh", "name_en", "name_egy", "title", "description"]
     ordering_fields = ["civilization", "role", "name"]

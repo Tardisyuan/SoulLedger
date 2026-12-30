@@ -900,6 +900,9 @@ def seat_benches():
     for code, actor in judges.items():
         if actor is None:
             print("  no judge actor:", code, JUDGE_OF[code])
+    # 担任神祇: the approval stops that name them are these accounts' own (`ApprovalNode.can_approve`).
+    for username, code in (("demo_judge", "CN_DIYU"), ("demo_judge_eu", "EU_HEAVEN_HELL"), ("demo_judge_eg", "EG_DUAT"), ("demo_judge_gr", "GR_HADES")):
+        User.objects.filter(username=username).update(actor=judges[code])
     seated = 0
     for i, case in enumerate(Judgment.all_objects.filter(tenant__isnull=False).select_related("tenant").order_by("created_at", "pk")):
         court = case.court or court_for(case, i)
