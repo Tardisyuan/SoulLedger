@@ -10,6 +10,7 @@ import {
   SOUL_ACCOUNT,
   SOUL_DETAIL,
   REBIRTH_WORKFLOW,
+  zh,
 } from "./fixtures";
 
 /**
@@ -234,10 +235,10 @@ test.describe("Rebirth applications", () => {
     const api = await setupAuthenticatedPage(page);
     await page.goto(`/workflow/${REBIRTH_APPLICATIONS[0].workflow}`);
 
-    await page.getByLabel("通过", { exact: true }).check();
+    await page.getByLabel(zh("workflow.detail.decision.other.approve"), { exact: true }).check();
     await expect(page.getByLabel(/给灵魂的驳回理由/)).toHaveCount(0);
 
-    await page.getByLabel("拒绝", { exact: true }).check();
+    await page.getByLabel(zh("workflow.detail.decision.other.refuse"), { exact: true }).check();
     const reason = page.getByLabel(/给灵魂的驳回理由/);
     await expect(reason).toBeVisible();
     await expect(page.getByText("此理由对灵魂可见;内部备注不可见。最多 2000 字。")).toBeVisible();
@@ -256,6 +257,7 @@ test.describe("Rebirth applications", () => {
       verdict: "REJECTED",
       notes: "内部:证据不足",
       rejection_reason_for_soul: "功过未清",
+      require_reason: true,
     });
   });
 });

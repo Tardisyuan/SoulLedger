@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { zh } from "../fixtures";
 import { clean, enter, recording, rows, signOut, watch } from "./support";
 
 /** Claims the first unclaimed case in the queue and returns the soul's name. */
@@ -162,9 +163,8 @@ test("an approval flow can be rejected", async ({ page, context }) => {
   const seen = watch(context, page);
   await enter(page, "judge_eg");
   await page.goto(`/workflow/${judgedFlow()}`);
-  await page.locator('input[type="radio"][value="FAILED"]').first().locator("xpath=ancestor::label").click();
-  const why = page.getByLabel(/告诉灵魂|理由/).first();
-  if (await why.isVisible().catch(() => false)) await why.fill("演示:驳回");
+  await page.locator('input[type="radio"][value="REJECTED"]').first().locator("xpath=ancestor::label").click();
+  await page.getByRole("textbox", { name: zh("workflow.detail.decision.reason") }).first().fill("演示:驳回");
   await page.getByRole("button", { name: "提交决定" }).click();
   await expect(page.locator("main")).toContainText("已拒绝");
   await page.goto("/workflow");
