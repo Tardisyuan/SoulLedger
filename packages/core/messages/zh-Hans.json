@@ -385,6 +385,8 @@
       "CITY_GOD_RETURNED": "城隍退回补正",
       "MENGPO_SOUP_TAKEN": "饮孟婆汤",
       "PURGATORY_ASCENDED": "出炼狱，升天国",
+      "SOUL_CANONIZED": "封圣",
+      "HERESY_TRIAL_DECIDED": "异端审判裁定",
       "OFFICER_HANDOVER": "经办官员交接",
       "DUAT_PASSAGE_CHANGED": "杜阿特行程改记",
       "FERRY_PASSAGE_CHANGED": "渡河情形改记",
@@ -864,6 +866,7 @@
       "NO": "否",
       "help": "生前主张灵魂随肉体而死（伊壁鸠鲁派，Inf. X）：判有罪时入第六圈（异端），除非引用的罪更深。不是渎神，渎神在第七圈。"
     },
+    "canonized_at": "封圣日期",
     "neutral_in_life": {
       "label": "中立者",
       "UNRECORDED": "未记录",
@@ -986,7 +989,10 @@
       "hand_over_hint": "交接即登记死亡、开案，不能撤回。"
     },
     "timeline": {
-      "earthly_paradise": "经地上乐园 · 饮忘川、忆善河"
+      "earthly_paradise": "经地上乐园 · 饮忘川、忆善河",
+      "heresy_upheld": "裁定：否认灵魂不灭，成立",
+      "heresy_cleared": "裁定：不成立",
+      "heresy_not_applied": "判决已先落印，登记未改"
     },
     "diyu_station_desc": {
       "TUDI_TEMPLE": "亡魂先到土地庙报到，由土地公通报城隍、接引上路。",
@@ -1664,8 +1670,7 @@
         "unconnected_exit": "□ 端点 = 出口未连 · 从端点拖到节点即连上 · 也可在右侧下拉里选"
       },
       "hall_select_label": "所属殿",
-      "hall_required": "先选这个模板用在哪座殿，再保存。",
-      "case_type_suspended": "这类流程已下架，不能新建或保存它的模板"
+      "hall_required": "先选这个模板用在哪座殿，再保存。"
     },
     "templates": "流程模板",
     "select_template": "选择模板进行编辑",
@@ -1874,7 +1879,10 @@
         "forbidden": "你没有发起审批的权限",
         "failed": "没能发起，请重试",
         "origin_flow_open": "这个灵魂的原审审批流程还没走完，走完之后才能发起申诉审批",
-        "case_type_suspended": "这类审批暂不受理，请换一种案件类型"
+        "purgatory_review_not_serving": "这个灵魂此刻不在炼狱服刑，不能发起炼狱复核",
+        "canonization_not_in_heaven": "只有已在天国、归本殿管的灵魂才能发起封圣审查",
+        "already_canonized": "这个灵魂已经封圣",
+        "heresy_trial_no_open_case": "这个灵魂没有未结的原审，不能发起异端审判"
       }
     },
     "filter": {
@@ -2553,6 +2561,7 @@
       "duat_unfinished": "这桩审判不能认领：灵魂到不了两真之殿。",
       "duat_barred_short": "到不了殿，不能认领",
       "unferried": "这桩审判不能认领：亡魂未葬或没有渡资，滞留在阿刻戎岸边。",
+      "heresy_trial_open": "异端审判还没裁定，裁定之后才能落印。",
       "not_yours_readonly": "此案由{{name}}认领，只有认领人能改；你可以查看。",
       "override_recorded": "你不是认领人（此案由{{name}}认领），此操作会留痕。",
       "release_for_hint": "放回后回到「待认领」，{{name}}会收到这条理由。",

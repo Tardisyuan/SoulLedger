@@ -80,6 +80,8 @@ it("deadline and days waited", () => {
   // 候审中:期限还没开始,不按「从候至那天起」的剩余天数写。
   expect(deadlineText(t, { deadline_remaining_seconds: 86_400 * 10_956, held_until: "2056-11-01" })).toBe("候审中 · 不计期限");
   expect(deadlineText(t, { deadline_remaining_seconds: 86_400, conclude_refusal: "at_city_god" })).toBe("候审中 · 不计期限");
+  // 异端审判未裁只挡落印:期限照走,也照样能认领(2026-12-31)。
+  expect(deadlineText(t, { deadline_remaining_seconds: 86_400, conclude_refusal: "heresy_trial_open" })).toBe("1 天");
   expect(deadlineText(t, { deadline_remaining_seconds: 86_400, duat_stage: "NAMELESS" })).toBe("候审中 · 不计期限");
   const now = Date.parse("2026-11-06T12:00:00Z");
   expect(waitedDays({ claimable_since: "2026-11-02T11:00:00Z", created_at: "2026-10-01T00:00:00Z" }, now)).toBe(4);

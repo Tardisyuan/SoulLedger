@@ -225,6 +225,7 @@ tables:
         values: {UNRECORDED: 未记录, BAPTISED: 已受洗, UNBAPTISED: 未受洗, BEFORE_CHRIST: 生于基督之前}
       - {name: denied_immortality, type: boolean, granted: true, label: 否认灵魂不朽(欧洲,但丁第六圈)}
       - {name: neutral_in_life, type: boolean, granted: true, label: 生前骑墙(欧洲,地狱前庭)}
+      - {name: canonized_at, type: timestamptz, granted: true, label: 封圣时间(欧洲), synonyms: [封圣, 圣人]}
       - {name: merit_score, type: integer, granted: true, label: 功分, synonyms: [功, 功德, 善]}
       - {name: demerit_score, type: integer, granted: true, label: 过分, synonyms: [过, 罪孽, 恶]}
       - {name: needs_ledger_recalculation, type: boolean, granted: false, label: 待重算功过(内部)}

@@ -139,6 +139,14 @@ const judging = async () => {
   await waitFor(() => expect(screen.getByTestId("desk-rail")).toHaveAttribute("data-state", "judge"));
 };
 
+it("an open heresy trial (2026-12-31): my case shows no verdict keys and says what it waits for", async () => {
+  dossierOf({ actions: { claim: false, release: true, conclude: false, refusals: { claim: "already_yours", conclude: "heresy_trial_open" } } });
+  renderWithProviders(<CaseDesk />);
+  await waitFor(() => expect(screen.getByTestId("desk-rail-why")).toHaveTextContent("异端审判还没裁定，裁定之后才能落印。"));
+  expect(screen.getByTestId("desk-rail")).toHaveAttribute("data-state", "read");
+  expect(document.querySelector("[data-verdict]")).toBeNull();
+});
+
 describe("案卷台就地判", () => {
   it("1 only selects; ⌘⏎ seals: the row leaves, the next is selected, and conclude/ goes out only after 5 s", async () => {
     await judging();

@@ -94,6 +94,9 @@ const EVENT_REGISTRY: Record<string, Record<string, EventHandler>> = {
     // 孟婆汤(backend/apps/reincarnation/services.py::drink_soup):地府转世前饮汤,落在灵魂时间线上。
     MENGPO_SOUP_TAKEN: handleSoulEvent,
     PURGATORY_ASCENDED: handleSoulEvent,
+    // 封圣审查通过、异端审判有了裁定(backend/apps/workflow/subjects.py)。
+    SOUL_CANONIZED: handleSoulEvent,
+    HERESY_TRIAL_DECIDED: handleSoulEvent,
     // 官员交接(backend/apps/judgment/handover.py::commit)与杜阿特行程改动(Soul.follow_duat_passage)。
     OFFICER_HANDOVER: handleSoulEvent,
     DUAT_PASSAGE_CHANGED: handleSoulEvent,
@@ -389,6 +392,9 @@ export const BACKEND_EVENT_TYPES = [
   "MENGPO_SOUP_TAKEN",
   // Purgatory → heaven (European only)
   "PURGATORY_ASCENDED",
+  // Canonized; heresy trial ruled (European only)
+  "SOUL_CANONIZED",
+  "HERESY_TRIAL_DECIDED",
   // Officer handover; Duat passage changed after death (Egyptian only)
   "OFFICER_HANDOVER",
   "DUAT_PASSAGE_CHANGED",
@@ -428,7 +434,7 @@ export const SOUL_EVENT_GROUPS = {
     "JUDGMENT_APPEAL_DECIDED", "WANGSI_GRIEVANCE_FILED", "WANGSI_GRIEVANCE_UPHELD", "WANGSI_GRIEVANCE_REJECTED",
     "WANGSI_GRIEVANCE_DELIVERED", "NEGATIVE_CONFESSION_HEARD", "DISPOSITION_CREATED", "DISPOSITION_EXPIRED",
     "REINCARNATION_TRIGGERED", "MENGPO_SOUP_TAKEN", "REINCARNATION_COMPLETED", "REBIRTH_ARRIVED",
-    "PURGATORY_ASCENDED",
+    "PURGATORY_ASCENDED", "SOUL_CANONIZED", "HERESY_TRIAL_DECIDED",
   ],
   workflow: ["WORKFLOW_CREATED", "WORKFLOW_ASSIGNED", "WORKFLOW_APPROVED", "WORKFLOW_REJECTED", "WORKFLOW_TERMINATED"],
   dispatch: ["DISPATCH_CREATED", "DISPATCH_APPROVED", "DISPATCH_REJECTED", "DISPATCH_EXECUTED", "DISPATCH_STATUS_CHANGED"],

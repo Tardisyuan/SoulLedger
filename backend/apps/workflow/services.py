@@ -10,7 +10,7 @@ from apps.core.problems import Refusal
 from apps.judgment.models import Judgment, case_civilization
 from apps.soul_accounts import rebirth
 from apps.souls.models import Civilization
-from apps.workflow import cosign, decision_codes, stand_in
+from apps.workflow import cosign, decision_codes, stand_in, subjects
 from apps.workflow.models import (
     ApprovalNode,
     ApprovalWorkflow,
@@ -749,6 +749,7 @@ class WorkflowService:
             ValueError: case_type not valid for the soul's civilization, or a node-less template.
             WorkflowInProgressError: ``exclusive`` and the soul already has a live workflow of this case type.
             segments.SegmentRefusedError: a skipped station is unknown or is the final review.
+            subjects.SubjectRefusedError: the soul is not one this case type may be started for.
         """
         from apps.souls.models import Soul
         from apps.workflow.models import TERMINAL_WORKFLOW_STATUSES
@@ -773,9 +774,12 @@ class WorkflowService:
         template, template_priority = template
         priority = cls._resolve_priority(priority, template_priority, floor=0)
 
+        exclusive = exclusive or case_type in subjects.SUBJECT_RULES
         with transaction.atomic():
             if exclusive:
-                if Soul.lock(soul.pk).is_deleted:
+                subjects.lock_case(soul, case_type)
+                locked = Soul.lock(soul.pk)
+                if locked.is_deleted:
                     raise Soul.DoesNotExist("A soft-deleted soul cannot start a workflow.")
                 live = (
                     ApprovalWorkflow.objects.filter(soul=soul, case_type=case_type)
@@ -784,6 +788,8 @@ class WorkflowService:
                 )
                 if live is not None:
                     raise WorkflowInProgressError(live)
+                if refused := subjects.refusal(locked, case_type):
+                    raise refused
 
             workflow, cross = cls._build(
                 soul, template, civilization, case_type=case_type, tenant=tenant, judgment=judgment,

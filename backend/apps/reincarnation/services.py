@@ -611,6 +611,7 @@ class ReincarnationService:
             soul.baptism = Soul.Baptism.UNRECORDED
             soul.denied_immortality = None
             soul.neutral_in_life = None
+            soul.canonized_at = None
             # 这一世生于转世完成这一天(用户 2026-10-29):birth_* 改成今天,不再留着上一世的出生日。
             # 四大部洲各有人寿(docs/07 §人道表):生在某洲,阳寿默认 = 这个出生日 + 该洲人寿,官员仍可改。
             born = timezone.localdate()

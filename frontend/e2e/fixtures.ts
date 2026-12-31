@@ -1957,10 +1957,10 @@ export class ApiMock {
     }));
     this.on("GET", "/workflows/:id/", REBIRTH_WORKFLOW);
     // 手动发起审批(W-11)。登记在 `/workflows/:id/` 之后:后登记的先匹配,否则 `case-types` 会被当成一个 id。
-    // `?civilization=`: the template editor and the preset list ask by civilization; `?soul=` is the start dialog.
+    // `?soul=` is the start dialog; `?civilization=` lists every type the civilization has.
     const offered: Record<string, string[]> = {
       CHINESE: ["ROUTINE", "APPEAL", "CROSS_REALM", "SPECIAL"],
-      EUROPEAN: ["ROUTINE", "APPEAL"],
+      EUROPEAN: ["ROUTINE", "APPEAL", "CANONIZATION", "PURGATORY_REVIEW", "HERESY_TRIAL"],
       EGYPTIAN: ["ROUTINE", "APPEAL", "HEART_WEIGHING", "DIVINE_TRIAL"],
       GREEK: ["ROUTINE"],
     };

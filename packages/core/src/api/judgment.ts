@@ -123,9 +123,9 @@ export interface Judgment extends ArchiveFields {
   wangsi_held?: boolean;
   /**
    * 此刻为什么不能结案(`claims.assert_concludable` 的码),能结案是 ""。审判台据此置灰「落判」,
-   * 拒绝文案走 `claimRefusalMessage`(同一组码)。
+   * 拒绝文案走 `claimRefusalMessage`(同一组码)。`heresy_trial_open`(异端审判未裁)只挡落印:照样能认领,期限照走。
    */
-  conclude_refusal?: "" | "at_city_god" | "held_until_fated_date" | "embalming" | "duat_unfinished" | "unferried";
+  conclude_refusal?: "" | "at_city_god" | "held_until_fated_date" | "embalming" | "duat_unfinished" | "unferried" | "heresy_trial_open";
   /**
    * 调用者此刻能不能改这件案子(`claims.may_edit`,与 `assert_may_edit` 同一条规则):别人认领中、自己又不持
    * judgment.assign 是 false —— 审判台藏起编辑控件。没给按 true(只读的旧响应不该把控件藏掉)。
@@ -1072,7 +1072,7 @@ export const FAIL_REASON_REFUSALS = [
 ] as const;
 
 /** `claims.assert_concludable` 的拒绝码(结案与认领同一组,即 `conclude_refusal`),译文在 `claimRefusalMessage` 里。 */
-export const NOT_CONCLUDABLE_REFUSALS = ["at_city_god", "held_until_fated_date", "embalming", "duat_unfinished", "unferried"] as const;
+export const NOT_CONCLUDABLE_REFUSALS = ["at_city_god", "held_until_fated_date", "embalming", "duat_unfinished", "unferried", "heresy_trial_open"] as const;
 
 /**
  * 结案(`conclude/`)被拒,按页面要做的事分好类;认不出的码(以及没有码的失败)为 null。

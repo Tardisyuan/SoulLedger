@@ -378,6 +378,7 @@ class DossierViewSet(JudgmentViewSet):
             for group, _label in QueueGroup.CHOICES
         }
         sources.attach([j for page in rows.values() for j in page])
+        claims.attach_heresy_trials([j for page in rows.values() for j in page])
         context = self.get_serializer_context()
         return Response({
             "groups": [

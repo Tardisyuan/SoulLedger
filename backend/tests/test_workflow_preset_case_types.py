@@ -87,7 +87,6 @@ from apps.core.problems import field_errors
 from apps.souls.models import Civilization
 from apps.workflow.models import ApprovalWorkflow, CaseType, WorkflowTemplate
 from apps.workflow.services import VALID_CASE_TYPES_BY_CIVILIZATION
-from apps.workflow.templates import SUSPENDED_CASE_TYPES
 
 # The parser and the HTTP helpers are the ones `5a5dd17` wrote for the node_type
 # half of this same boundary. Copying them would give two parsers that drift;
@@ -325,7 +324,6 @@ def test_every_preset_saves_through_the_api(seeded):  # noqa: F811  (imported fi
 
     rejected = {}
     saved = {}
-    suspended = 0
     for key, preset in presets.items():
         response = clients[preset["civilization"]].post(
             "/api/v1/workflow/templates/",
@@ -339,16 +337,13 @@ def test_every_preset_saves_through_the_api(seeded):  # noqa: F811  (imported fi
             },
             format="json",
         )
-        if preset["caseType"] in SUSPENDED_CASE_TYPES:  # off the shelf (user 2026-12-30): said, not stored
-            assert (response.status_code, response.data["code"]) == (400, "case_type_suspended"), key
-            suspended += 1
-        elif response.status_code != 201:
+        if response.status_code != 201:
             rejected[key] = (response.status_code, response.data)
         else:
             saved[key] = response.data["id"]
 
     assert rejected == {}, f"presets the API refused: {rejected}"
-    assert suspended and len(saved) + suspended == 17
+    assert len(saved) == 17
 
     # Absence as well as presence: what came back is the case type that was
     # sent, on a row that carries a tenant. A 201 that stored something else,
@@ -540,13 +535,6 @@ def test_a_template_for_a_case_type_its_civilization_has_not_is_refused(seeded):
     response = client.patch(f"/api/v1/workflow/templates/{pk}/", {"civilization": "GREEK"}, format="json")
     assert response.status_code == 400 and response.data["code"] == "case_type_not_for_civilization", response.data
     assert WorkflowTemplate.all_objects.get(pk=pk).civilization == "CHINESE"
-
-    # A template of a suspended case type: no new content, but it can still be taken out of service.
-    shelved = WorkflowTemplate.objects.create(name="旧封圣", civilization="EUROPEAN", case_type="CANONIZATION", tenant=tenant)
-    url = f"/api/v1/workflow/templates/{shelved.pk}/"
-    response = client.patch(url, {"name": "改名"}, format="json")
-    assert response.status_code == 400 and response.data["code"] == "case_type_suspended", response.data
-    assert client.patch(url, {"is_active": False}, format="json").status_code == 200
 
     # A row stored before the check (straight through the ORM) is refused at publish, with a draft in hand.
     stale = WorkflowTemplate.objects.create(name="旧错配", civilization="GREEK", case_type="SPECIAL", tenant=tenant)

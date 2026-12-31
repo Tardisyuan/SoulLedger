@@ -74,7 +74,6 @@ jest.mock("@xyflow/react/dist/style.css", () => {});
 
 jest.mock("@soulledger/core/api", () => ({
   workflowApi: {
-    caseTypes: jest.fn().mockRejectedValue(new Error("not asked here")),
     templates: {
       get: jest.fn().mockResolvedValue({ data: null }),
       create: jest.fn().mockResolvedValue({ data: { id: "new-1" } }),
@@ -164,7 +163,6 @@ jest.mock("@/src/contexts/TenantContext", () => ({ useTenant: () => ({ user: moc
 
 import WorkflowEditor from "@/src/components/workflow/WorkflowEditor";
 import { tenantsApi, workflowApi } from "@soulledger/core/api";
-import { mockShowToast } from "./support/mocks";
 import { renderWithProviders as renderInProviders } from "./support/render";
 
 function renderWithProviders(ui: React.ReactElement) {
@@ -885,15 +883,6 @@ describe("WorkflowEditor · below 1024 px", () => {
  * must not offer one. Switching to a civilization without the chosen case type falls back to ROUTINE.
  */
 describe("WorkflowEditor · case types follow the civilization", () => {
-  it("says a suspended case type is off the shelf when the server refuses to save it", async () => {
-    const { workflowApi } = require("@soulledger/core/api");
-    mockShowToast.mockClear();
-    workflowApi.templates.create.mockRejectedValueOnce({ response: { status: 400, data: { code: "case_type_suspended" } } });
-    renderWithProviders(<WorkflowEditor />);
-    fireEvent.click(screen.getByText(/Save Template/));
-    await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith("workflow.editor.case_type_suspended", "error"));
-  });
-
   const caseTypeSelect = () => screen.getByRole("combobox", { name: "Case Type" });
   const civilizationSelect = () => screen.getByRole("combobox", { name: "Civilization" });
   const offered = () => within(caseTypeSelect()).getAllByRole("option").map((o) => (o as HTMLOptionElement).value);
@@ -905,19 +894,10 @@ describe("WorkflowEditor · case types follow the civilization", () => {
     expect(offered()).toEqual(["ROUTINE"]);
   });
 
-  // 2026-12-30: 封圣审查 / 炼狱复核 / 异端审判 are off the shelf; the server's list no longer has them.
-  it("leaves out what the server does not offer, but keeps a template's own case type", async () => {
-    const { workflowApi } = require("@soulledger/core/api");
-    workflowApi.caseTypes.mockResolvedValue({ data: [{ value: "ROUTINE", builtin: true }, { value: "APPEAL", builtin: true }] });
-    const blank = renderWithProviders(<WorkflowEditor />);
+  it("offers all five European case types", () => {
+    renderWithProviders(<WorkflowEditor />);
     fireEvent.change(civilizationSelect(), { target: { value: "EUROPEAN" } });
-    await waitFor(() => expect(offered()).toEqual(["ROUTINE", "APPEAL"]));
-    blank.unmount();
-    renderWithProviders(
-      <WorkflowEditor initialTemplateData={{ name: "t", civilization: "EUROPEAN", case_type: "PURGATORY_REVIEW", priority: 0, nodes_json: [] }} />,
-    );
-    await waitFor(() => expect(offered()).toEqual(["ROUTINE", "APPEAL", "PURGATORY_REVIEW"]));
-    expect((caseTypeSelect() as HTMLSelectElement).value).toBe("PURGATORY_REVIEW");
+    expect(offered().sort()).toEqual(["APPEAL", "CANONIZATION", "HERESY_TRIAL", "PURGATORY_REVIEW", "ROUTINE"]);
   });
 
   it("a case type the new civilization lacks falls back to ROUTINE, and that is what is saved", async () => {

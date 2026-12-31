@@ -355,6 +355,35 @@ def _purgatory_review_ascends():
             lambda: ApprovalNode.all_objects.get(pk=node.pk).status != NodeStatus.PENDING, "PURGATORY_ASCENDED")
 
 
+def _european_ruling(case_type, event_type):
+    """2026-12-31:封圣审查 / 异端审判的最后一站通过 → 灵魂上的那一笔与它的事件,与那次决定同一事务。"""
+    from apps.realms.models import Realm
+    from apps.realms.path import SoulPathService
+    from apps.workflow.services import WorkflowService
+
+    def build():
+        tenant = plan.tenant("EU_HEAVEN_HELL")
+        soul = Soul.objects.create(name="欧洲魂", tenant=tenant, current_state=SoulState.JUDGING)
+        if case_type == "CANONIZATION":
+            Soul.objects.filter(pk=soul.pk).update(current_state=SoulState.SETTLED)
+            SoulPathService.enter(soul, Realm.all_objects.create(
+                realm_code="EU_HEAVEN", civilization="EUROPEAN", name_local="天堂", realm_type="BLISS", tenant=tenant),
+                tenant_id=tenant.pk)
+        else:
+            Judgment.objects.create(soul=soul, civilization="EUROPEAN", court="—", tenant=tenant)
+        flow = WorkflowService.start_workflow(Soul.objects.get(pk=soul.pk), case_type=case_type, tenant=tenant)
+        while flow.nodes.filter(status="PENDING").exclude(pk=flow.current_node_id).exists():
+            flow.complete_node(flow.current_node_id, "PASSED")
+            flow.refresh_from_db()
+        last = flow.current_node_id
+
+        def persisted():
+            now = Soul.objects.get(pk=soul.pk)
+            return now.canonized_at is not None or now.denied_immortality is not None
+        return lambda: flow.complete_node(last, "PASSED"), persisted, event_type
+    return build
+
+
 def _handover():
     """2026-10-27:官员交接把审判移给另一位官员,每个受影响的灵魂一条 OFFICER_HANDOVER,与交接同一事务。"""
     from apps.judgment import handover
@@ -910,6 +939,8 @@ PATHS = {
     "workflow_timeout_reject/WORKFLOW_REJECTED": _workflow_timeout_reject,
     "workflow_terminate/WORKFLOW_TERMINATED": _workflow_terminated,
     "purgatory_review/PURGATORY_ASCENDED": _purgatory_review_ascends,
+    "canonization/SOUL_CANONIZED": _european_ruling("CANONIZATION", "SOUL_CANONIZED"),
+    "heresy_trial/HERESY_TRIAL_DECIDED": _european_ruling("HERESY_TRIAL", "HERESY_TRIAL_DECIDED"),
     "officer_handover/OFFICER_HANDOVER": _handover,
     "duat_release/DUAT_PASSAGE_CHANGED": _duat_passage("NAMELESS", ""),
     "ferry/FERRY_PASSAGE_CHANGED": _ferry_passage,

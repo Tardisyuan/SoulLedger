@@ -247,6 +247,7 @@ function IdentityTab({ soul }: { soul: Soul }) {
       <Fact testID="soul-origin-region" label={t("souls.origin_region.label")} value={originRegionLabel(t, soul.origin_region, locale)} />
       <Fact label={t("souls.detail.death")} value={dateText(soul.death_date, locale)} />
       {soul.birth_name && soul.birth_name !== soul.name ? <Fact label={t("officer_app.soul.birth_name")} value={soul.birth_name} /> : null}
+      {soul.canonized_at ? <Fact testID="soul-canonized-at" label={t("souls.canonized_at")} value={formatWhen(soul.canonized_at).slice(0, 10)} /> : null}
       <ServingFact soulId={soul.id} />
       {diyu ? <StationFact soul={soul} /> : null}
       {diyu ? <CaptureFact soulId={soul.id} /> : null}

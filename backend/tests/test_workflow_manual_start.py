@@ -231,12 +231,12 @@ CASE_TYPES = "/api/v1/workflows/case-types/"
 
 @pytest.mark.django_db
 def test_case_types_by_civilization_are_the_validator_s_set(cn):
-    from apps.workflow.templates import SUSPENDED_CASE_TYPES, VALID_CASE_TYPES_BY_CIVILIZATION, formal_template
+    from apps.workflow.templates import VALID_CASE_TYPES_BY_CIVILIZATION, formal_template
 
     for civilization, valid in VALID_CASE_TYPES_BY_CIVILIZATION.items():
         response = cn["moderator"].get(CASE_TYPES, {"civilization": civilization})
         assert response.status_code == 200, response.data
-        assert {row["value"] for row in response.data} == {c.value for c in valid - SUSPENDED_CASE_TYPES}
+        assert {row["value"] for row in response.data} == {c.value for c in valid}
         for row in response.data:
             builtin = bool((formal_template(civilization, row["value"]) or {}).get("nodes"))
             assert row["builtin"] is builtin, (civilization, row)
@@ -247,28 +247,35 @@ def test_case_types_by_civilization_are_the_validator_s_set(cn):
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("case_type", [CaseType.CANONIZATION, CaseType.PURGATORY_REVIEW, CaseType.HERESY_TRIAL])
-def test_a_suspended_case_type_cannot_be_started_by_any_door(seeded, case_type):
-    """封圣审查 / 炼狱复核 / 异端审判先下架(用户 2026-12-30):类型、模板、从审判三个入口都拒,列表里没有。"""
+@pytest.mark.parametrize(("case_type", "code"), [
+    (CaseType.CANONIZATION, "canonization_not_in_heaven"),
+    (CaseType.PURGATORY_REVIEW, "purgatory_review_not_serving"),
+    (CaseType.HERESY_TRIAL, "heresy_trial_no_open_case"),
+])
+def test_a_flow_about_a_soul_refuses_the_wrong_soul_by_every_door(seeded, case_type, code):
+    """封圣审查 / 炼狱复核 / 异端审判(用户 2026-12-31):对象不对,类型、模板、预览都拒,这个灵魂的列表里也没有;
+    文明的列表照列。从审判生成这个入口不收它们:那样的流程会决定那件审判,驳回会撤回它。"""
     tenant = _tenant(Civilization.EUROPEAN)
-    client = _client("ADMIN", tenant, f"w11_susp_{case_type.lower()}")
+    client = _client("ADMIN", tenant, f"w11_subj_{case_type.lower()}")
     soul = Soul.objects.create(name="欧洲之魂", tenant=tenant)
     judgment = Judgment.objects.create(soul=soul, civilization=Civilization.EUROPEAN, court="—",
                                        verdict="PASSED", is_final=True, tenant=tenant)
     template = WorkflowTemplate.objects.create(
-        name="旧模板", civilization=Civilization.EUROPEAN, case_type=case_type, tenant=tenant,
+        name="本殿模板", civilization=Civilization.EUROPEAN, case_type=case_type, tenant=tenant,
         nodes_json=[{"name": "一站", "node_type": "TRIAL"}])
 
-    offered = {row["value"] for row in client.get(CASE_TYPES, {"civilization": Civilization.EUROPEAN}).data}
+    offered = {row["value"] for row in client.get(CASE_TYPES, {"soul": str(soul.pk)}).data}
     assert case_type not in offered and CaseType.ROUTINE in offered
+    assert case_type in {row["value"] for row in client.get(CASE_TYPES, {"civilization": Civilization.EUROPEAN}).data}
     for answer in (
         client.post(START, {"soul": str(soul.pk), "case_type": case_type, "reason": "x"}, format="json"),
         client.post(START, {"soul": str(soul.pk), "template": str(template.pk), "reason": "x"}, format="json"),
-        client.post("/api/v1/workflows/create_from_judgment/",
-                    {"judgment_id": str(judgment.pk), "case_type": case_type}, format="json"),
         client.get("/api/v1/workflows/flow-preview/", {"soul": str(soul.pk), "case_type": case_type}),
     ):
-        assert (answer.status_code, answer.data["code"]) == (400, "case_type_suspended"), answer.data
+        assert (answer.status_code, answer.data["code"]) == (409, code), answer.data
+    built = client.post("/api/v1/workflows/create_from_judgment/",
+                        {"judgment_id": str(judgment.pk), "case_type": case_type}, format="json")
+    assert (built.status_code, built.data["code"]) == (400, "invalid_case_type"), built.data
     assert not ApprovalWorkflow.objects.filter(soul=soul).exists()
 
 

@@ -338,6 +338,8 @@ export interface SystemEventLabels {
   escort?: (raw: string | null) => string;
   /** 「经地上乐园 · 饮忘川、忆善河」(第五十七批 E-3)。可选,同 `appeal`。 */
   earthlyParadise?: string;
+  /** 异端审判裁了什么(2026-12-31);`applied` 为 false = 判决已先落印,登记没改。可选,同 `appeal`。 */
+  heresyRuling?: (denied: boolean, applied: boolean) => string;
 }
 
 /**
@@ -372,6 +374,9 @@ export function makeSystemEventLabels(t: Translate, civilization?: string | null
     stationReason: (reason) => t("souls.diyu_station.timeline_reason", { reason }),
     escort: via("souls.capture.escort"),
     earthlyParadise: t("souls.timeline.earthly_paradise"),
+    heresyRuling: (denied, applied) =>
+      [t(denied ? "souls.timeline.heresy_upheld" : "souls.timeline.heresy_cleared"), applied ? "" : t("souls.timeline.heresy_not_applied")]
+        .filter(Boolean).join(" · "),
   };
 }
 
@@ -499,12 +504,15 @@ export function buildLostMoveMarkers(
 }
 
 /**
- * 标题下的一行小字。目前只有一种:自炼狱升天堂经过了山顶的地上乐园(`payload.through` 有值,
+ * 标题下的一行小字。如:自炼狱升天堂经过了山顶的地上乐园(`payload.through` 有值,
  * `disposition/expiry.py`;没经过时为空串)—— 不另起事件,写在这一行下面(Design 第五十七批 E-3)。
  */
 export function systemEventNote(e: SoulEvent, labels: SystemEventLabels): string | undefined {
   const p = e.payload as Record<string, unknown>;
   if (e.event_type === "PURGATORY_ASCENDED" && typeof p.through === "string" && p.through) return labels.earthlyParadise;
+  if (e.event_type === "HERESY_TRIAL_DECIDED" && typeof p.denied_immortality === "boolean") {
+    return labels.heresyRuling?.(p.denied_immortality, p.applied !== false);
+  }
   // 挪站时官员写的理由(往前、往回都有可能写),全文、不加引号:这是官员写的记录(第六十三批 一)。
   if (e.event_type === "DIYU_STATION_CHANGED" && typeof p.reason === "string" && p.reason.trim() && labels.stationReason) {
     return labels.stationReason(p.reason.trim());

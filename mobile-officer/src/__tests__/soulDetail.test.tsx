@@ -381,6 +381,17 @@ describe("出身地域 (Design 第四十五批 O-1)", () => {
     expect(within(identity).queryAllByRole("button")).toEqual([]);
   });
 
+  it("a canonized soul has its date; any other has no such line", async () => {
+    mockSoul.mockResolvedValue({ data: { ...SOUL, canonized_at: "2026-12-31T04:00:00Z" } });
+    await openSoul();
+    expect((await screen.findByTestId("soul-canonized-at")).props.children).toBe("2026-12-31");
+    screen.unmount();
+    mockSoul.mockResolvedValue({ data: { ...SOUL, canonized_at: null } });
+    await openSoul();
+    await screen.findByTestId("soul-identity");
+    expect(screen.queryByTestId("soul-canonized-at")).toBeNull();
+  });
+
   it("a blank region reads 不详 as a word, not a dash", async () => {
     mockSoul.mockResolvedValue({ data: { ...SOUL, origin_region: "" } });
     await openSoul();

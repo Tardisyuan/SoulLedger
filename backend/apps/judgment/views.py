@@ -262,6 +262,7 @@ class JudgmentViewSet(JudgmentAIActionsMixin, NegativeConfessionActionsMixin, Ca
         page = super().paginate_queryset(queryset)
         if page is not None and self.action == "list":
             sources.attach(page)
+            claims.attach_heresy_trials(page)
         return page
 
     @extend_schema(responses={(200, "text/csv"): OpenApiTypes.BINARY, 400: OpenApiTypes.OBJECT})

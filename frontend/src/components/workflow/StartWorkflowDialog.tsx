@@ -34,6 +34,9 @@ interface Refusal {
 
 type Translate = (key: string, params?: Record<string, string>) => string;
 
+/** 这个灵魂此刻不是这类审批的对象(409,backend/apps/workflow/subjects.py)。下拉里本就不列,这里兜并发。 */
+const SUBJECT_REFUSALS = ["purgatory_review_not_serving", "canonization_not_in_heaven", "already_canonized", "heresy_trial_no_open_case"];
+
 /** 后端的拒绝 → 提示条(W-11c)。只有 409 `workflow_in_progress` 带「去看那条」。 */
 export function startWorkflowRefusal(error: unknown, t: Translate, civilization?: string): Refusal {
   const r = (error as { response?: { status?: number; data?: Record<string, unknown> } })?.response;
@@ -47,7 +50,6 @@ export function startWorkflowRefusal(error: unknown, t: Translate, civilization?
     const civ = resolveEnumDisplay(t, "souls.civilizations", civilization).label ?? "";
     return { message: t("workflow.start.errors.case_type_civ", { civ }), field: "case_type" };
   }
-  if (r?.status === 400 && code === "case_type_suspended") return { message: t("workflow.start.errors.case_type_suspended"), field: "case_type" };
   if (r?.status === 404) {
     if (code === "soul_not_found") return { message: t("workflow.start.errors.soul_not_found"), field: "soul" };
     if (code === "template_not_found") return { message: t("workflow.start.errors.template_invalid"), field: "template" };
@@ -66,6 +68,7 @@ export function startWorkflowRefusal(error: unknown, t: Translate, civilization?
         viewId: data.workflow,
       };
     }
+    if (SUBJECT_REFUSALS.includes(code)) return { message: t(`workflow.start.errors.${code}`), field: "case_type" };
     if (code === "judgment_has_workflow") return { message: t("workflow.start.errors.judgment_taken"), field: "judgment" };
   }
   // 选站被拒(终审 / 驳回目标,第四十三批):说是哪一站,而不是笼统的「没能生成」。

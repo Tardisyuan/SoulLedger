@@ -49,6 +49,8 @@ export function claimRefusalMessage(err: unknown, t: T): string {
   if (code === "duat_unfinished") return t("judgment.claim.duat_unfinished");
   // 希腊(2026-10-28):未葬或无渡资,滞留阿刻戎岸边。
   if (code === "unferried") return t("judgment.claim.unferried");
+  // 欧洲(2026-12-31):异端审判还没裁定,落印等它。
+  if (code === "heresy_trial_open") return t("judgment.claim.heresy_trial_open");
   // 城隍初审中(第五十三批):解送之前十殿不能认领、改派、暂缓、结案。
   if (code === "at_city_god") return t("judgment.error.at_city_god");
   if (code &&(REFUSAL_CODES as readonly string[]).includes(code)) return t(`judgment.claim.refused.${code}`);

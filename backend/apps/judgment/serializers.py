@@ -195,7 +195,7 @@ class JudgmentSerializer(ArchiveSerializerMixin, FieldPermissionMixin, SoulField
     # 此刻还押在枉死城(`wangsi.is_held`,按服务端的日期判):官员端「还押 / 已到期」读它,不拿手机日期比 `held_until`。
     wangsi_held = serializers.SerializerMethodField()
     # 此刻为什么不能结案(`claims.assert_concludable` 的拒绝码:at_city_god / held_until_fated_date / embalming /
-    # duat_unfinished / unferried),能结案是空串。审判台据此置灰「落判」,不在前端重抄一遍规则。
+    # duat_unfinished / unferried / heresy_trial_open),能结案是空串。审判台据此置灰「落判」,不在前端重抄一遍规则。
     conclude_refusal = serializers.SerializerMethodField()
     # 调用者此刻能不能改这件案子(`claims.may_edit`,与 `assert_may_edit` 同一条规则):别人认领中、自己又不持
     # judgment.assign 是 false,审判台据此藏起编辑控件(fix-be1 遗留,2026-10-29)。没有请求的上下文按 true。

@@ -106,9 +106,24 @@ describe("放回 / 判 (第三十批 八.6)", () => {
   it("no 判 on a case the server cannot conclude yet, nor on someone else's", () => {
     withJudge({ claimed_by: ME, conclude_refusal: "at_city_god" });
     expect(screen.queryByTestId("judgment-judge")).toBeNull();
+    expect(screen.queryByTestId("judgment-heresy-trial-open")).toBeNull();
     screen.unmount();
     withJudge({ claimed_by: 9 });
     expect(screen.queryByTestId("judgment-judge")).toBeNull();
+  });
+});
+
+describe("an open heresy trial holds the seal (2026-12-31)", () => {
+  it("my case: no 判, and a line saying why", () => {
+    bar({ claimed_by: ME, conclude_refusal: "heresy_trial_open" });
+    expect(screen.queryByTestId("judgment-judge")).toBeNull();
+    expect(screen.getByTestId("judgment-heresy-trial-open")).toHaveTextContent("异端审判还没裁定，裁定之后才能落印。");
+  });
+
+  it("unclaimed: it can still be claimed, and says nothing yet", () => {
+    bar({ conclude_refusal: "heresy_trial_open" });
+    expect(screen.getByTestId("judgment-claim")).toBeTruthy();
+    expect(screen.queryByTestId("judgment-heresy-trial-open")).toBeNull();
   });
 });
 

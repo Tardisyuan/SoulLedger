@@ -29,6 +29,8 @@ from rest_framework.exceptions import APIException
 from apps.core.problems import Refusal
 from apps.judgment.models import AT_CITY_GOD, DUAT_BARRED, DuatStage, Judgment, JudgmentKind
 from apps.souls import acheron
+from apps.workflow.models import TERMINAL_WORKFLOW_STATUSES, ApprovalWorkflow, CaseType
+from apps.workflow.templates import VALID_CASE_TYPES_BY_CIVILIZATION
 
 #: 一次批量最多多少件。与需求一致;超过的请求在序列化器上 400,不截断。
 BATCH_LIMIT = 100
@@ -74,6 +76,36 @@ def assert_concludable(judgment: Judgment) -> None:
     `held_until`, and a workflow-driven conclude (by=None) checked neither."""
     _assert_sent_on(judgment)
     _assert_not_held(judgment)
+    _assert_no_heresy_trial(judgment)
+
+
+def _assert_no_heresy_trial(judgment: Judgment) -> None:
+    """异端审判还没有结果(用户 2026-12-31):它定「否认灵魂不灭」这条登记,而登记决定第六圈能不能选,所以原审先不落印。
+    只拦结案,不拦认领与暂缓:案子照样在办。"""
+    if _may_wait_for_heresy_trial(judgment):
+        if not hasattr(judgment, "heresy_trial_open"):
+            attach_heresy_trials([judgment])
+        if judgment.heresy_trial_open:
+            raise ClaimRefusedError(
+                "A heresy trial of this soul is still open; its ruling comes before this case is sealed.",
+                "heresy_trial_open")
+
+
+def _may_wait_for_heresy_trial(judgment: Judgment) -> bool:
+    return (judgment.is_open and judgment.kind == JudgmentKind.ORIGINAL
+            and CaseType.HERESY_TRIAL in VALID_CASE_TYPES_BY_CIVILIZATION.get(judgment.civilization, ()))
+
+
+def attach_heresy_trials(judgments) -> None:
+    """给一页案子设好 `heresy_trial_open`,一条查询(没有会等它的案子就不查);`_lock` 重取的行没有它,现查。"""
+    waiting = [j for j in judgments if _may_wait_for_heresy_trial(j)]
+    if not waiting:
+        return
+    on_trial = set(ApprovalWorkflow.objects.filter(
+        case_type=CaseType.HERESY_TRIAL, soul_id__in={j.soul_id for j in waiting},
+    ).exclude(status__in=TERMINAL_WORKFLOW_STATUSES).values_list("soul_id", flat=True))
+    for judgment in waiting:
+        judgment.heresy_trial_open = judgment.soul_id in on_trial
 
 
 def ferry_barred(judgment) -> str:

@@ -857,8 +857,10 @@ class ApprovalWorkflow(AuditUserFields, models.Model):
             # (`SYSTEM_END_REASONS`): only a person refusing withdraws the conclusion. RETURN_LIMIT is a person's
             # FAIL past the cap, so it does.
             retrial = weighing.reweigh_after_rejection(self)
-        if status == ApprovalWorkflowStatus.COMPLETED and self.case_type == CaseType.PURGATORY_REVIEW:
-            self._purgatory_review_passed(now)
+        # 封圣审查 / 炼狱复核 / 异端审判: what their end leaves on the soul (user 2026-12-31).
+        from apps.workflow import subjects  # cycle: subjects imports this module
+
+        subjects.on_finished(self, status, end_reason, now)
         if status == ApprovalWorkflowStatus.COMPLETED and self.decides_judgment:
             # 地府判无罪没有处置可执行:原审流程走完,那份没有节点的计划就完成 → 灵魂候转世(用户 2026-10-29)。
             from apps.sentence_plan.services import SentencePlanService
@@ -872,26 +874,6 @@ class ApprovalWorkflow(AuditUserFields, models.Model):
 
         WorkflowService.notify_designated(self, node, kind="workflow_cosigners_signed",
                                           by=signer.display_name or signer.username)
-
-    def _purgatory_review_passed(self, now) -> None:
-        """炼狱复核 approved (天堂准入): the soul's purgatory counts as served and it goes up to heaven
-        (user decision 2026-10-27; docs/01_欧洲 §1.2). Same transaction as the decision that completed the flow."""
-        from apps.disposition.expiry import ascend_from_purgatory
-        from apps.disposition.models import Disposition
-
-        disposition = (
-            Disposition.all_objects.select_related("destination_realm", "soul")
-            .filter(soul_id=self.soul_id, is_executed=True, is_deleted=False,
-                    destination_realm__realm_type="PURGATORY")
-            .order_by("-executed_at").first()
-        )
-        if disposition is not None and ascend_from_purgatory(disposition, via="PURGATORY_REVIEW"):
-            if disposition.expired_at is None:
-                Disposition.all_objects.filter(pk=disposition.pk).update(expired_at=now)
-            # 复核通过算服满(同上):受刑中的那一站结束,计划往下走(用户 2026-10-29)。
-            from apps.disposition.services import DispositionService
-
-            DispositionService.finish_serving(disposition)
 
     def _fail_target(self, node: "ApprovalNode") -> "ApprovalNode | None":
         """Where `on_fail` jumps, or None (the FAIL then ends the flow REJECTED).

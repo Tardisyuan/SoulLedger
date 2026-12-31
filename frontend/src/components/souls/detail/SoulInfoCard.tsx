@@ -30,7 +30,7 @@ export function SoulInfoCard({
   birthDisplay: string | null;
   deathDisplay: string | null;
 }) {
-  const { t, tf, locale } = useI18n();
+  const { t, tf, locale, formatDate } = useI18n();
   // 阳寿(第五十一批 F-3):生卒一栏的第三格,顺序同编辑弹层;没登记就没有这一格。
   const fatedDisplay = formatHistoricalDate(soul?.fated_death_date, locale);
   const isEuropean = soul?.civilization === "EUROPEAN";
@@ -125,6 +125,13 @@ export function SoulInfoCard({
                 <dd className={DD}>
                   <DomainEnum namespace="souls.neutral_in_life" value={soul.neutral_in_life ? "YES" : "NO"} />
                 </dd>
+              </div>
+            )}
+            {/* 封圣(2026-12-31):封圣审查通过才有,只读。 */}
+            {isEuropean && soul.canonized_at && (
+              <div className={ROW} data-testid="soul-canonized-at">
+                <dt className={DT}>{t("souls.canonized_at")}</dt>
+                <dd className={`${DD} font-mono`}>{formatDate(soul.canonized_at)}</dd>
               </div>
             )}
             {/* 希腊过河(2026-10-28):未葬 / 无渡资才画 —— 空就是照常过河。 */}

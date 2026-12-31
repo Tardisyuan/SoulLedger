@@ -252,6 +252,10 @@ class Soul(ArchivableMixin, AuditUserFields, models.Model):
         ),
     )
 
+    #: 封圣(用户 2026-12-31,只在欧洲):封圣审查流程走完的时刻,空 = 未封圣。只经 `apps/workflow/subjects.py` 写,与时间线上的
+    #: SOUL_CANONIZED 同一事务。
+    canonized_at = models.DateTimeField(null=True, blank=True)
+
     merit_score = models.IntegerField(
         default=0,
         validators=[MinValueValidator(0)],

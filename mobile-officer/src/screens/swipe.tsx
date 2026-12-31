@@ -66,6 +66,7 @@ export function verdictFailure(t: T, e: unknown): string {
   if (refusal?.kind === "weighing") return t(`judgment.weighing.errors.${refusal.code}`);
   if (refusal?.kind === "plan") return t(`sentence_plan.errors.${refusal.code}`);
   if (refusal?.kind === "fail_reason") return t(`judgment.fail_reason_errors.${refusal.code}`);
+  if (refusal?.code === "heresy_trial_open") return t("judgment.claim.heresy_trial_open");
   return problemDetail(e)?.trim() || t("officer_app.state.error_title");
 }
 

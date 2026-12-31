@@ -7,7 +7,7 @@ import type { Judgment } from "@soulledger/core/api/judgment";
 import { judgmentApi } from "@soulledger/core/api/judgment";
 import { dossiersApi } from "@soulledger/core/api/dossiers";
 import { CaseDesk } from "@/src/components/desk/CaseDesk";
-import { deskTag, matchesSearch, onDeskCount, overviewParts, sourceChips, sourceLabel, sourceOf, step, zongbuCivilizations } from "@/src/components/desk/deskRules";
+import { deadlineText, deskTag, heldBeforeClaim, matchesSearch, onDeskCount, overviewParts, sourceChips, sourceLabel, sourceOf, step, zongbuCivilizations } from "@/src/components/desk/deskRules";
 import { renderWithProviders } from "./support/render";
 
 const mockPush = jest.fn();
@@ -74,6 +74,13 @@ describe("deskRules", () => {
     expect(sourceOf(row("1"))).toBe("queue");
     // The second line writes 城隍初审 for a case the city god sent on (user 2026-11-13), not the chip's 城隍送来.
     expect(sourceLabel(t, row("1", { source: "city_god" }))).toBe("officer_app.desk.sources.city_god");
+  });
+
+  it("an open heresy trial holds the seal only: not 候审, and the deadline keeps running (2026-12-31)", () => {
+    const tried = row("1", { conclude_refusal: "heresy_trial_open", deadline_remaining_seconds: 86_400 });
+    expect(heldBeforeClaim(tried)).toBe(false);
+    expect(deadlineText(t, tried)).toBe("queue.deadline.days(n=1)");
+    expect(heldBeforeClaim(row("1", { conclude_refusal: "at_city_god" }))).toBe(true);
   });
 
   it("writes 无超期 unmarked when nothing is overdue, and 超期 N marked when something is", () => {

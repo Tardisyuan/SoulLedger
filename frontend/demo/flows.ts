@@ -988,10 +988,16 @@ export function derived(rec: Recording, path: string, query: URLSearchParams): A
   if (path === "/demo/tour/") return ok(tourOf(rec));
   const ai = aiRead(rec, path, query);
   if (ai) return ai;
-  // The case types depend only on the soul's civilization (`VALID_CASE_TYPES_BY_CIVILIZATION`), recorded per civilization.
+  // The case types depend on the soul's civilization (`VALID_CASE_TYPES_BY_CIVILIZATION`), recorded per civilization.
+  // ponytail: three European ones also depend on where the soul stands (backend/apps/workflow/subjects.py); the demo
+  // does not model that, so it does not offer them. Port the rules here if the demo is to start one.
   if (path === "/workflows/case-types/" && query.has("soul")) {
     const civilization = find(rec, "/souls/", query.get("soul"))?.civilization;
-    if (civilization) return read(rec, path, new URLSearchParams({ civilization: String(civilization) }));
+    const recorded = civilization ? read(rec, path, new URLSearchParams({ civilization: String(civilization) })) : null;
+    if (Array.isArray(recorded?.data)) {
+      const bySubject = ["CANONIZATION", "PURGATORY_REVIEW", "HERESY_TRIAL"];
+      return ok((recorded.data as Row[]).filter((row) => !bySubject.includes(String(row.value))));
+    }
   }
   // Every active hall, the same for every officer (a recording made before the endpoint existed has none).
   if (path === "/dispatch/records/target-halls/" && !rec.docs[path]) {

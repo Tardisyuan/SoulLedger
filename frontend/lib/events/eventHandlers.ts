@@ -173,6 +173,8 @@ export const EVENT_LABELS: Record<string, string> = {
 
   // Purgatory → heaven (欧洲, 2026-10-27)
   PURGATORY_ASCENDED: "souls.events.PURGATORY_ASCENDED",
+  SOUL_CANONIZED: "souls.events.SOUL_CANONIZED",
+  HERESY_TRIAL_DECIDED: "souls.events.HERESY_TRIAL_DECIDED",
 
   // Officer handover / Duat passage (2026-10-27)
   OFFICER_HANDOVER: "souls.events.OFFICER_HANDOVER",

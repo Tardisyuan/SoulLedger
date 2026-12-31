@@ -152,6 +152,10 @@ export function JudgmentActionBar({
       {state === "reassign" ? (
         <Txt variant="bodyLg" testID="judgment-reassign-banner">{`◐ ${t("officer_app.case.reassign_pending")}`}</Txt>
       ) : null}
+      {state === "mine" && data.conclude_refusal === "heresy_trial_open" ? (
+        // 「判」不在时说为什么:异端审判还没裁定(2026-12-31)。
+        <Txt variant="caption" tone="muted" testID="judgment-heresy-trial-open">{t("judgment.claim.heresy_trial_open")}</Txt>
+      ) : null}
       {state === "other" && admin.length > 0 ? (
         <>
           <Txt variant="body" testID="judgment-admin-context">{`○ ${t("officer_app.case.admin_context", { name: holder })}`}</Txt>

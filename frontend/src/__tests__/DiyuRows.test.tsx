@@ -319,4 +319,14 @@ describe("时间线一行", () => {
     expect(buildSystemRows([ascended("")], labels)[0].note).toBeUndefined();
     expect(buildSystemRows([{ ...ascended("X"), event_type: "STATE_CHANGED" } as SoulEvent], labels)[0].note).toBeUndefined();
   });
+
+  it("异端审判裁定:标题下写裁了什么;判决已先落印的写明登记未改", () => {
+    const ruled = (denied_immortality: boolean, applied: boolean) =>
+      buildSystemRows([{ id: "h1", soul: "s1", actor: "system", create_time: "2026-12-31T09:00:00Z",
+        event_type: "HERESY_TRIAL_DECIDED", payload: { denied_immortality, applied } } as unknown as SoulEvent], labels)[0];
+    expect(ruled(true, true).title).toBe("异端审判裁定");
+    expect(ruled(true, true).note).toBe("裁定：否认灵魂不灭，成立");
+    expect(ruled(false, true).note).toBe("裁定：不成立");
+    expect(ruled(false, false).note).toBe("裁定：不成立 · 判决已先落印，登记未改");
+  });
 });

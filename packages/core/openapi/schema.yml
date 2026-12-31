@@ -7528,6 +7528,7 @@ paths:
           - DIYU_STATION_CHANGED
           - DUAT_PASSAGE_CHANGED
           - FERRY_PASSAGE_CHANGED
+          - HERESY_TRIAL_DECIDED
           - JUDGMENT_APPEAL_DECIDED
           - JUDGMENT_APPEAL_FILED
           - JUDGMENT_APPEAL_WITHDRAWN
@@ -7567,6 +7568,7 @@ paths:
           - SETTLEMENT_CORRECTED
           - SOUL_ACCOUNT_CREATED
           - SOUL_ACCOUNT_RETIRED
+          - SOUL_CANONIZED
           - SOUL_CAPTURED
           - SOUL_CREATED
           - STATE_CHANGED
@@ -7641,6 +7643,8 @@ paths:
           * `CITY_GOD_RETURNED` - City God Returned
           * `MENGPO_SOUP_TAKEN` - Mengpo Soup Taken
           * `PURGATORY_ASCENDED` - Purgatory Ascended
+          * `SOUL_CANONIZED` - Soul Canonized
+          * `HERESY_TRIAL_DECIDED` - Heresy Trial Decided
           * `OFFICER_HANDOVER` - Officer Handover
           * `DUAT_PASSAGE_CHANGED` - Duat Passage Changed
           * `FERRY_PASSAGE_CHANGED` - Ferry Passage Changed
@@ -7784,6 +7788,7 @@ paths:
           - DIYU_STATION_CHANGED
           - DUAT_PASSAGE_CHANGED
           - FERRY_PASSAGE_CHANGED
+          - HERESY_TRIAL_DECIDED
           - JUDGMENT_APPEAL_DECIDED
           - JUDGMENT_APPEAL_FILED
           - JUDGMENT_APPEAL_WITHDRAWN
@@ -7823,6 +7828,7 @@ paths:
           - SETTLEMENT_CORRECTED
           - SOUL_ACCOUNT_CREATED
           - SOUL_ACCOUNT_RETIRED
+          - SOUL_CANONIZED
           - SOUL_CAPTURED
           - SOUL_CREATED
           - STATE_CHANGED
@@ -7897,6 +7903,8 @@ paths:
           * `CITY_GOD_RETURNED` - City God Returned
           * `MENGPO_SOUP_TAKEN` - Mengpo Soup Taken
           * `PURGATORY_ASCENDED` - Purgatory Ascended
+          * `SOUL_CANONIZED` - Soul Canonized
+          * `HERESY_TRIAL_DECIDED` - Heresy Trial Decided
           * `OFFICER_HANDOVER` - Officer Handover
           * `DUAT_PASSAGE_CHANGED` - Duat Passage Changed
           * `FERRY_PASSAGE_CHANGED` - Ferry Passage Changed
@@ -24536,8 +24544,8 @@ paths:
     get:
       operationId: v1_workflows_case_types_list
       description: |-
-        The case types `start` accepts for a civilization (`VALID_CASE_TYPES_BY_CIVILIZATION`, less
-        `SUSPENDED_CASE_TYPES`), in
+        The case types `start` accepts for a civilization (`VALID_CASE_TYPES_BY_CIVILIZATION`), or for one soul
+        (less those it is no subject for, `apps/workflow/subjects.py`), in
         `CaseType` declaration order. Labels are the client's (`workflow.case_types.*` in the language packs).
       parameters:
       - in: query
@@ -31112,6 +31120,8 @@ components:
       - CITY_GOD_RETURNED
       - MENGPO_SOUP_TAKEN
       - PURGATORY_ASCENDED
+      - SOUL_CANONIZED
+      - HERESY_TRIAL_DECIDED
       - OFFICER_HANDOVER
       - DUAT_PASSAGE_CHANGED
       - FERRY_PASSAGE_CHANGED
@@ -31188,6 +31198,8 @@ components:
         * `CITY_GOD_RETURNED` - City God Returned
         * `MENGPO_SOUP_TAKEN` - Mengpo Soup Taken
         * `PURGATORY_ASCENDED` - Purgatory Ascended
+        * `SOUL_CANONIZED` - Soul Canonized
+        * `HERESY_TRIAL_DECIDED` - Heresy Trial Decided
         * `OFFICER_HANDOVER` - Officer Handover
         * `DUAT_PASSAGE_CHANGED` - Duat Passage Changed
         * `FERRY_PASSAGE_CHANGED` - Ferry Passage Changed
@@ -42913,6 +42925,11 @@ components:
           description: Whether this soul lived neither for God nor against him — Dante's
             neutrals (Inf. III), who are outside the nine circles. European only.
             Null means unrecorded.
+        canonized_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
         ferry_passage:
           oneOf:
           - $ref: '#/components/schemas/FerryPassageEnum'
@@ -44296,6 +44313,7 @@ components:
       - admin_target_global_only
       - admitted_in_concluded_case
       - alive
+      - already_canonized
       - already_claimed
       - already_concluded
       - already_decided
@@ -44341,11 +44359,11 @@ components:
       - cannot_enter_judgment
       - cannot_reopen
       - cannot_withdraw
+      - canonization_not_in_heaven
       - capture_refused
       - case_full
       - case_type_not_for_civilization
       - case_type_required
-      - case_type_suspended
       - catalogue_permission
       - chat_not_configured
       - chat_unavailable
@@ -44458,6 +44476,8 @@ components:
       - handover_blocked
       - has_children
       - held_until_fated_date
+      - heresy_trial_no_open_case
+      - heresy_trial_open
       - idempotency_in_progress
       - idempotency_key_invalid
       - idempotency_key_reused
@@ -44647,6 +44667,7 @@ components:
       - precondition_failed
       - private_address
       - proof_required
+      - purgatory_review_not_serving
       - rate_limited
       - read_only
       - realm_not_allowed
@@ -44833,6 +44854,7 @@ components:
         * `admin_target_global_only` - admin_target_global_only
         * `admitted_in_concluded_case` - admitted_in_concluded_case
         * `alive` - alive
+        * `already_canonized` - already_canonized
         * `already_claimed` - already_claimed
         * `already_concluded` - already_concluded
         * `already_decided` - already_decided
@@ -44878,11 +44900,11 @@ components:
         * `cannot_enter_judgment` - cannot_enter_judgment
         * `cannot_reopen` - cannot_reopen
         * `cannot_withdraw` - cannot_withdraw
+        * `canonization_not_in_heaven` - canonization_not_in_heaven
         * `capture_refused` - capture_refused
         * `case_full` - case_full
         * `case_type_not_for_civilization` - case_type_not_for_civilization
         * `case_type_required` - case_type_required
-        * `case_type_suspended` - case_type_suspended
         * `catalogue_permission` - catalogue_permission
         * `chat_not_configured` - chat_not_configured
         * `chat_unavailable` - chat_unavailable
@@ -44995,6 +45017,8 @@ components:
         * `handover_blocked` - handover_blocked
         * `has_children` - has_children
         * `held_until_fated_date` - held_until_fated_date
+        * `heresy_trial_no_open_case` - heresy_trial_no_open_case
+        * `heresy_trial_open` - heresy_trial_open
         * `idempotency_in_progress` - idempotency_in_progress
         * `idempotency_key_invalid` - idempotency_key_invalid
         * `idempotency_key_reused` - idempotency_key_reused
@@ -45184,6 +45208,7 @@ components:
         * `precondition_failed` - precondition_failed
         * `private_address` - private_address
         * `proof_required` - proof_required
+        * `purgatory_review_not_serving` - purgatory_review_not_serving
         * `rate_limited` - rate_limited
         * `read_only` - read_only
         * `realm_not_allowed` - realm_not_allowed
@@ -48526,6 +48551,11 @@ components:
           description: Whether this soul lived neither for God nor against him — Dante's
             neutrals (Inf. III), who are outside the nine circles. European only.
             Null means unrecorded.
+        canonized_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
         ferry_passage:
           oneOf:
           - $ref: '#/components/schemas/FerryPassageEnum'
@@ -48624,6 +48654,7 @@ components:
       - archive_reason
       - archived_at
       - archived_by_name
+      - canonized_at
       - create_time
       - current_state
       - date_problems
