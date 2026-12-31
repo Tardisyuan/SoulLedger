@@ -11,6 +11,7 @@ import { responseData, responseStatus } from "@soulledger/core/api/client";
 import { soulAccountKeys } from "@soulledger/core/query_keys";
 import {
   classifySoulAccountError,
+  useBatchResetCredential,
   useMarkCredentialDelivered,
   usePrintCredentialSlip,
   useRetryCredential,
@@ -41,6 +42,7 @@ import { SoulCode } from "@/src/components/soul-accounts/SoulCode";
 import { EmailNotSyncedNote } from "@/src/components/soul-accounts/EmailNotSyncedNote";
 import {
   CREDENTIAL_FILTERS,
+  RESET_DUE,
   credentialTone,
   credentialReason,
   failureKey,
@@ -100,10 +102,12 @@ function CredentialsPageContent() {
     }
   };
 
-  const list = useSoulCredentials({ status: status || undefined, page });
+  const list = useSoulCredentials(status === RESET_DUE ? { reset_due: true, page } : { status: status || undefined, page });
   const retry = useRetryCredential();
   const deliver = useMarkCredentialDelivered();
   const printSlip = usePrintCredentialSlip();
+  const batchReset = useBatchResetCredential();
+  const [batchAsking, setBatchAsking] = useState(false);
 
   const rows = list.data?.results ?? [];
   const count = list.data?.count ?? 0;
@@ -124,6 +128,21 @@ function CredentialsPageContent() {
       onSuccess: () => showToast(t("soul_accounts.credentials.delivered_ok"), "success"),
       onError: (error) =>
         showToast(t(failureKey(classifySoulAccountError(error), "soul_accounts.credentials.deliver_failed")), "error"),
+    });
+
+  /** 重置本页这几份。每个账号由服务端各自判断:密码还有效的不动,结果里写明没重置的有几份。 */
+  const doBatchReset = () =>
+    batchReset.mutate(rows.map((c) => c.account), {
+      onSuccess: (results) => {
+        const left = results.filter((r) => r.code !== null).length;
+        const done = t("soul_accounts.credentials.batch_reset.done", { n: String(results.length - left) });
+        if (left === 0) showToast(done, "success");
+        else showToast(`${done} ${t("soul_accounts.credentials.batch_reset.left", { n: String(left) })}`, "info");
+        setPage(1);
+      },
+      onError: (error) =>
+        showToast(t(failureKey(classifySoulAccountError(error), "soul_accounts.credentials.batch_reset.failed")), "error"),
+      onSettled: () => setBatchAsking(false),
     });
 
   // 先让服务端写审计并给出内容;失败就不打印。成功后先把三种语言的词条加载好(交付单上联按文明印文字,不跟界面语言),
@@ -182,6 +201,11 @@ function CredentialsPageContent() {
 
   const actions = (
     <div className="flex flex-wrap items-center gap-3">
+      {canManage && status === RESET_DUE && rows.length > 0 && (
+        <Button type="button" variant="warning" size="sm" disabled={list.isPlaceholderData} onClick={() => setBatchAsking(true)}>
+          {t("soul_accounts.credentials.batch_reset.action", { n: String(rows.length) })}
+        </Button>
+      )}
       {canManage && (
         <label className="inline-flex items-center gap-2 text-sm" title={t("soul_accounts.credentials.print_mono_hint")}>
           <input type="checkbox" checked={mono} onChange={(e) => changeMono(e.target.checked)} />
@@ -386,6 +410,16 @@ function CredentialsPageContent() {
           if (delivering) doDeliver(delivering);
           setDelivering(null);
         }}
+      />
+      <ConfirmDialog
+        isOpen={batchAsking}
+        variant="warning"
+        title={t("soul_accounts.credentials.batch_reset.title", { n: String(rows.length) })}
+        message={t("soul_accounts.credentials.batch_reset.body")}
+        confirmText={t("soul_accounts.credentials.batch_reset.confirm")}
+        confirmLoading={batchReset.isPending}
+        onCancel={() => setBatchAsking(false)}
+        onConfirm={doBatchReset}
       />
       {revealing && <RevealCredentialDialog key={revealing.id} credential={revealing} onClose={() => setRevealing(null)} />}
     </PageShell>

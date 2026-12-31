@@ -31,8 +31,11 @@ export const credentialTone = (status: string): BadgeTone => CREDENTIAL_TONE[sta
 export const rebirthTone = (status: string): BadgeTone => REBIRTH_TONE[status] ?? "neutral";
 export const rebirthBadgeClass = (status: string) => badgeVariants({ tone: rebirthTone(status) });
 
+/** 不是凭证状态:过期没交到、要重置的那几份(`?reset_due=true`)。 */
+export const RESET_DUE = "RESET_DUE";
+
 /** The filter buttons on the pending-delivery page, in the order an officer works through them. */
-export const CREDENTIAL_FILTERS = ["PENDING", "REVEALED", "DELIVERED", "VOID", ""] as const;
+export const CREDENTIAL_FILTERS = ["PENDING", "REVEALED", "DELIVERED", RESET_DUE, "VOID", ""] as const;
 
 /** 缩短冷却申请的筛选签:待决定在前(默认),「全部」殿后。 */
 export const COOLDOWN_FILTERS = ["PENDING", "APPROVED", "REJECTED", ""] as const;
@@ -96,6 +99,7 @@ const FAILURE_KEYS: Record<string, string> = {
   credential_not_revealable: "soul_accounts.reveal.already_revealed",
   credential_expired: "soul_accounts.credentials.expired_go_reset",
   credential_not_revealed: "soul_accounts.credentials.deliver_not_revealed",
+  credential_already_delivered: "soul_accounts.credentials.already_delivered",
   credential_not_pending: "soul_accounts.credentials.retry_not_pending",
   account_retired: "soul_accounts.account.retired_cannot_reset",
   soul_alive: "soul_accounts.account.soul_alive",
@@ -109,7 +113,8 @@ const FAILURE_KEYS: Record<string, string> = {
   cross_civilization_target_same: "soul_accounts.rebirth.cross_target_refused",
   // 关闭灵魂两步验证(SoulAccountMfaResetView)
   not_enabled: "soul_accounts.account.mfa_reset.not_enabled",
-  not_home_hall: "soul_accounts.account.mfa_reset.not_home_hall",
+  // 查看、重置、交付与关闭两步验证同一条规则
+  not_home_hall: "soul_accounts.not_home_hall",
   // 缩短冷却申请(OfficerCooldownShorteningViewSet approve/ reject/)
   already_decided: "soul_accounts.cooldown.already_decided",
   cooldown_over: "soul_accounts.cooldown.cooldown_over",
