@@ -89,12 +89,17 @@ jest.mock("@/src/components/charts/LazyWorkflowEditor", () => ({
   LazyWorkflowEditor: ({
     templateId,
     initialTemplateData,
+    onSave,
   }: {
     templateId?: string;
     initialTemplateData?: { priority?: number };
+    onSave?: () => void;
   }) => (
     <div data-testid="editor">
       {templateId ?? "new"}
+      <button type="button" onClick={() => onSave?.()}>
+        editor-saved
+      </button>
       <span data-testid="editor-priority">
         {initialTemplateData ? String(initialTemplateData.priority) : "none"}
       </span>

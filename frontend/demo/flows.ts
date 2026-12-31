@@ -956,9 +956,9 @@ function officerAppRead(rec: Recording, path: string, query: URLSearchParams): A
       appeals_in_review: appeals.filter((a) => a.status === "IN_REVIEW").length,
     });
   }
-  // 加签候选人: recorded once without `q`; the server's `q` is "username or display name contains".
-  if (path === "/officer-app/signer-candidates/" && query.get("q")) {
-    const words = String(query.get("q")).toLowerCase();
+  // 加签候选人: recorded once without parameters; the server's `q` is "username or display name contains".
+  if (path === "/officer-app/signer-candidates/") {
+    const words = String(query.get("q") ?? "").toLowerCase();
     const all = read(rec, path, qs()).data;
     return ok((Array.isArray(all) ? (all as Row[]) : []).filter((p) => `${p.username} ${p.name}`.toLowerCase().includes(words)));
   }

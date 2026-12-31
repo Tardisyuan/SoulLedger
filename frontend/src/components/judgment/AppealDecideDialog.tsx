@@ -14,7 +14,7 @@ import { TenantName } from "@/src/components/sentence-plan/sentencePlanDisplay";
 import { useHallCivilization } from "@/src/components/plaque/useHall";
 import { verdictNamespace } from "@/src/lib/domainNames";
 import { civKey } from "@soulledger/core/domain/sentenceNodeStates";
-import { APPEAL_IN_DIALOG_CODES, appealRefusalMessage, appealRefusalOf } from "@/src/components/judgment/appealDisplay";
+import { APPEAL_GONE_CODES, appealRefusalMessage, appealRefusalOf } from "@/src/components/judgment/appealDisplay";
 
 /**
  * 复核结论弹层(Design 第五十二批 W-3)。
@@ -26,7 +26,7 @@ import { APPEAL_IN_DIALOG_CODES, appealRefusalMessage, appealRefusalOf } from "@
  * - 外地站:接口只在改判碰到联审带进来、还没开始的外地站时才说(400 `foreign_stops_choice_required`
  *   + `foreign_orders`),所以这一块在那之后才出现;一个整体选择「全部保留 / 全部撤掉」→ `keep_foreign_stops`。
  *   没选就点,这一块框变 danger。
- * - 拒绝(W-3b):`plan_in_transit` / `plan_busy` 写在弹层顶部、不关、输入保留;别的关弹层 + toast + 刷新。
+ * - 拒绝(W-3b):写在弹层顶部、不关、输入保留;申诉已不归这个人的(`APPEAL_GONE_CODES`)关弹层 + toast + 刷新。
  */
 
 type Verdict = "PASSED" | "FAILED" | "PURGATORY";
@@ -85,8 +85,8 @@ export function AppealDecideDialog({
         setForeignMissing(false);
         return;
       }
-      if (refusal && APPEAL_IN_DIALOG_CODES.includes(refusal.code)) {
-        setInDialog(t(civKey(t, `appeals.error.${refusal.code}`, civilization)));
+      if (!refusal || !APPEAL_GONE_CODES.includes(refusal.code)) {
+        setInDialog(appealRefusalMessage(err, t, civilization));
         return;
       }
       showToast(appealRefusalMessage(err, t), "error");

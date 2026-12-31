@@ -185,7 +185,7 @@ describe("加签", () => {
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByTestId("cosign-rules")).toHaveTextContent(tZh("officer_app.cosign.rules"));
     fireEvent.change(within(dialog).getByLabelText(tZh("officer_app.cosign.search")), { target: { value: "孟" } });
-    await waitFor(() => expect(officerAppApi.signerCandidates).toHaveBeenLastCalledWith("孟"));
+    await waitFor(() => expect(officerAppApi.signerCandidates).toHaveBeenLastCalledWith({ kind: expect.stringMatching(/^(approval|rebirth)$/), id: expect.any(String) }, "孟"));
     const option = await screen.findByRole("option", { name: /孟判官/ });
     // 第五十九批 N10: the name on top, 「用户名 · 角色」 underneath -- the officer App's two lines.
     expect(option.querySelector("[data-option-detail]")?.previousElementSibling).toHaveTextContent(/^孟判官$/);

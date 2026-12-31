@@ -451,7 +451,7 @@ export default function WorkflowEditor({
     // This was a hand-written ["workflow-template", id] — SINGULAR — while the
     // save below invalidates ["workflow-templates"], PLURAL. One character, and
     // the prefix match missed: saving a template left its own detail entry stale,
-    // and since `onSave` unmounts the editor immediately, reopening the same
+    // so reopening the same
     // template within `gcTime` re-read the pre-save data, filled the form from it,
     // and set `initRef` — so the refetched copy was never written back. The user's
     // own edit reappeared as the *old* version.

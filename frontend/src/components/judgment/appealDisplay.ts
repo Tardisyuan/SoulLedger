@@ -1,6 +1,7 @@
 import { APPEAL_ERROR_CODES, type JudgmentAppealStatus, type JudgmentClaimRefusal } from "@soulledger/core/api";
 import type { BadgeTone } from "@/src/components/ui/Badge";
 import { DOSSIER_TAG } from "@/src/components/ui/StatusBadge";
+import { civKey } from "@soulledger/core/domain/sentenceNodeStates";
 import { responseCode, responseData } from "@soulledger/core/api/client";
 
 /** 申诉状态 → 徽章色调。改判不是失败,撤回也不是:中性;复核中是进行中。 */
@@ -33,12 +34,12 @@ export function appealRefusalOf(err: unknown): AppealRefusal | null {
 type T = (key: string, params?: Record<string, string>) => string;
 
 /** 一次被拒,译成一句话;认不出的码落到认领那一族的通用句,不回显服务端英文。 */
-export function appealRefusalMessage(err: unknown, t: T): string {
+export function appealRefusalMessage(err: unknown, t: T, civilization?: string | null): string {
   const code = appealRefusalOf(err)?.code;
   return code && (APPEAL_ERROR_CODES as readonly string[]).includes(code)
-    ? t(`appeals.error.${code}`)
+    ? t(civKey(t, `appeals.error.${code}`, civilization))
     : t("judgment.claim.refused.generic");
 }
 
-/** 弹层里就地说、不关弹层的两种(W-3b):过一会儿可以再点。 */
-export const APPEAL_IN_DIALOG_CODES = ["plan_in_transit", "plan_busy"];
+/** 这份申诉已经不归这个人作结论:弹层关掉、刷新。别的拒绝(连同断网)留在弹层里说,已写的意见不丢。 */
+export const APPEAL_GONE_CODES = ["not_found", "already_claimed", "original_judge", "not_reviewer", "appeal_closed", "not_final_judge", "ladder_running"];

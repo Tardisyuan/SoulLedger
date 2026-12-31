@@ -135,6 +135,16 @@ describe("TemplatePreview adapters do not drift", () => {
   });
 });
 
+it("a template that is only a draft says so, instead of 0 nodes; a published one keeps its count", () => {
+  const row = { ...BACKEND_SHAPE, nodes_json: undefined, node_count: 0, published_version: null } as unknown as WorkflowTemplateListItem;
+  const { container, unmount } = render(<TemplatePreview model={backendPreviewModel(row)} />);
+  expect(container).toHaveTextContent("workflow.draft_only");
+  expect(container).not.toHaveTextContent("workflow.nodes_count");
+  unmount();
+  render(<TemplatePreview model={backendPreviewModel({ ...row, node_count: 2, published_version: 1 })} />);
+  expect(screen.queryByText("workflow.draft_only")).toBeNull();
+});
+
 describe("TemplatePreview node rows", () => {
   it("numbers the steps from one, not from zero", () => {
     render(<TemplatePreview model={EXPECTED} />);

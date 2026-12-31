@@ -9,6 +9,7 @@ import { tZh } from "./support/zhBundle";
 
 const mockGet = jest.fn();
 const mockClaim = jest.fn();
+const mockDecide = jest.fn();
 jest.mock("@/src/contexts/I18nContext", () => require("./support/mocks").i18nMock({ actual: true, zh: "stable", locale: "zh-Hans", hydrated: true, formatDate: String, formatDateTime: String }));
 jest.mock("@/src/contexts/ToastContext", () => require("./support/mocks").toastMock());
 jest.mock("@/src/contexts/TenantContext", () => ({
@@ -16,7 +17,7 @@ jest.mock("@/src/contexts/TenantContext", () => ({
 }));
 jest.mock("@soulledger/core/api", () => ({
   ...jest.requireActual("@soulledger/core/api"),
-  judgmentAppealsApi: { get: (...a: unknown[]) => mockGet(...a), claim: (...a: unknown[]) => mockClaim(...a), decide: jest.fn() },
+  judgmentAppealsApi: { get: (...a: unknown[]) => mockGet(...a), claim: (...a: unknown[]) => mockClaim(...a), decide: (...a: unknown[]) => mockDecide(...a) },
 }));
 
 const appeal = (over = {}) => ({
@@ -69,4 +70,31 @@ it("放回待认领的走完申诉:不是终审官员的认领键是灰的", asy
   await open();
   expect(await screen.findByTestId("appeal-claim")).toBeDisabled();
   expect(screen.getByTestId("appeal-claim-reason")).toHaveTextContent(tZh("appeals.error.not_final_judge"));
+});
+
+describe("作结论被拒", () => {
+  const decideAndFail = async (error: unknown) => {
+    mockGet.mockResolvedValue(appeal({ workflow: null, workflow_status: null, ladder: null, must_amend: false }));
+    mockDecide.mockRejectedValue(error);
+    await open();
+    fireEvent.click(await screen.findByTestId("appeal-decide"));
+    fireEvent.click(await screen.findByTestId("appeal-outcome-UPHELD"));
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "写了很久的意见" } });
+    fireEvent.click(screen.getByTestId("appeal-decide-submit"));
+    await waitFor(() => expect(mockDecide).toHaveBeenCalled());
+  };
+
+  it.each([
+    ["事实不许的裁决", { response: { status: 409, data: { code: "mortal_sin_unrepented" } } }, "appeals.error.mortal_sin_unrepented"],
+    ["断网", new Error("offline"), "judgment.claim.refused.generic"],
+  ])("%s:弹层不关,意见还在", async (_name, error, key) => {
+    await decideAndFail(error);
+    expect(await screen.findByTestId("appeal-decide-in-dialog")).toHaveTextContent(tZh(key));
+    expect(screen.getByRole("textbox")).toHaveValue("写了很久的意见");
+  });
+
+  it("申诉已有结论:弹层关掉", async () => {
+    await decideAndFail({ response: { status: 409, data: { code: "appeal_closed" } } });
+    await waitFor(() => expect(screen.queryByTestId("appeal-decide-submit")).toBeNull());
+  });
 });

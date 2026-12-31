@@ -52,7 +52,7 @@ import { NextTodoBar } from "@/src/components/approval/NextTodoBar";
 import { rememberReason } from "@/src/lib/recentRejectReasons";
 import { AddCosignerDialog } from "@/src/components/workflow/detail/AddCosignerDialog";
 import { useApprovalRef } from "@/src/components/workflow/detail/useApprovalRef";
-import { deadlineDistance, deadlineKeys, decisionStepPosition, nodeDeadline } from "@/src/components/workflow/detail/approvalFacts";
+import { deadlineDistance, deadlineKeys, decisionStepPosition, nodeDeadline, stopOwnerName } from "@/src/components/workflow/detail/approvalFacts";
 import { tenantLabel } from "@/src/lib/domainNames";
 
 /**
@@ -456,6 +456,7 @@ export default function WorkflowDetailPage() {
   // What the 历史 tab draws, row for row: every decision, the rounds a return re-opened included, and the 选站 records.
   const historyCount = historyRows(sortedNodes).length + (workflow.history?.length ?? 0);
   const signatures = currentNode?.signatures_json ?? [];
+  const stopOwner = stopOwnerName(currentNode, t);
   // 加签: while an added signer owes a signature, a passing verdict is refused (409 cosigners_pending);
   // a refusal never is. Greyed here with the reason beside it, as in the officer App.
   const waitingOn = currentNode?.waiting_on_cosigner?.name ?? null;
@@ -712,7 +713,11 @@ export default function WorkflowDetailPage() {
 
               {!canDecide && (
                 <p data-testid="workflow-no-decision" className="text-sm text-[oklch(var(--color-ink-muted))]">
-                  {t(currentNode.kind === "END" ? "workflow.detail.end_stop" : "workflow.detail.not_your_stop")}
+                  {currentNode.kind === "END"
+                    ? t("workflow.detail.end_stop")
+                    : stopOwner
+                      ? t("workflow.detail.whose_stop", { who: stopOwner })
+                      : t("workflow.detail.not_your_stop")}
                 </p>
               )}
 

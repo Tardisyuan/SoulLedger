@@ -68,6 +68,8 @@ export interface TemplatePreviewModel {
   caseType?: string;
   description?: string;
   nodeCount: number;
+  /** 只有草稿、从没发布过:列表行数的是在用的节点,0 是「还没发布」,不是「没有节点」。 */
+  draftOnly?: boolean;
   /**
    * `null` 表示这一行**没有带节点图**，不是「带了但是空的」。列表接口
    * （WorkflowTemplateListSerializer）故意不发节点图，所以已存模板在这里
@@ -94,6 +96,7 @@ export function backendPreviewModel(tmpl: WorkflowTemplateListItem, locale?: str
     caseType: tmpl.case_type,
     description: localName(tmpl, locale, "description"),
     nodeCount: tmpl.node_count ?? (tmpl.nodes_json || []).length,
+    ...(tmpl.node_count === 0 && tmpl.published_version == null && { draftOnly: true }),
     nodes: tmpl.nodes_json
       ? tmpl.nodes_json.map((node: FlowNode) => ({
           name: localNodeName(node, locale, t),
@@ -161,7 +164,7 @@ export function TemplatePreview({
         {model.description || t("workflow.no_description")}
       </p>
       <div className="text-xs text-[oklch(var(--color-ink-subtle))] mb-3">
-        {t("workflow.nodes_count", { count: String(model.nodeCount) })}
+        {model.draftOnly ? t("workflow.draft_only") : t("workflow.nodes_count", { count: String(model.nodeCount) })}
       </div>
       {model.nodes ? (
         <div className="space-y-2">

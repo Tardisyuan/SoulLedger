@@ -119,8 +119,9 @@ export const officerAppApi = {
   /** 加载更多: one group from item `offset` on (10 a page), `{ count, items }`. */
   todoGroup: (kind: TodoKind | "unassigned_letter", offset: number) => api.get<TodoGroup>("/officer-app/todo/", { params: { kind, offset } }),
   item: (kind: TodoKind, id: string) => api.get<TodoItemDetail>(`/officer-app/items/${kind}/${id}/`),
-  /** 加签候选人: same hall only. */
-  signerCandidates: (q?: string) => api.get<SignerCandidate[]>("/officer-app/signer-candidates/", { params: q ? { q } : undefined }),
+  /** 加签候选人: same hall only, less those who already sign `target`'s current stop or can decide it alone. */
+  signerCandidates: (target: { kind: TodoKind; id: string }, q?: string) =>
+    api.get<SignerCandidate[]>("/officer-app/signer-candidates/", { params: { kind: target.kind, id: target.id, ...(q ? { q } : {}) } }),
   /**
    * 加签: add a same-hall colleague as co-signer of the current node. 403 `not_allowed` = adding is not
    * possible right now (read it with `cosignRefusalOf`); 400 `not_eligible` / `duplicate` = this person.

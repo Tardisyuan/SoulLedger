@@ -321,7 +321,7 @@ export function CosignSheet({
     return () => clearTimeout(timer);
   }, [q, asked]);
   const [all, setAll] = useState(false);
-  const load = useRemote<SignerCandidate[]>(useCandidates(asked, open));
+  const load = useRemote<SignerCandidate[]>(useCandidates(kind, id, asked, open));
   const people = load.data ?? [];
 
   const confirm = () => {
@@ -395,10 +395,10 @@ export function CosignSheet({
   );
 }
 
-function useCandidates(q: string, open: boolean) {
+function useCandidates(kind: TodoKind, id: string, q: string, open: boolean) {
   return useCallback(
-    () => (open ? officerAppApi.signerCandidates(q.trim() || undefined).then((r) => r.data) : Promise.resolve([] as SignerCandidate[])),
-    [q, open]
+    () => (open ? officerAppApi.signerCandidates({ kind, id }, q.trim() || undefined).then((r) => r.data) : Promise.resolve([] as SignerCandidate[])),
+    [kind, id, q, open]
   );
 }
 
