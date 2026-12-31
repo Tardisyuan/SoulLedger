@@ -349,7 +349,7 @@ describe("the API key is write-only", () => {
 describe("per-hall switches", () => {
   it("write at once, outside the draft, and a failure offers a retry of the same value", async () => {
     await renderConfig();
-    const sw = await screen.findByRole("switch", { name: "中国地府 · 问一问" });
+    const sw = await screen.findByRole("switch", { name: "第五殿 · 问一问" });
     patch.mockRejectedValueOnce(refusal(500, {}));
     fireEvent.click(sw);
     expect(await screen.findByText("失败")).toBeInTheDocument();
@@ -360,15 +360,15 @@ describe("per-hall switches", () => {
     expect(await screen.findByText("已保存")).toBeInTheDocument();
     expect(patch).toHaveBeenCalledTimes(2);
     expect(patch).toHaveBeenLastCalledWith("/assist-admin/halls/3/", { assistant_enabled: false });
-    expect(screen.getByRole("switch", { name: "中国地府 · 问一问" })).toHaveAttribute("aria-checked", "false");
+    expect(screen.getByRole("switch", { name: "第五殿 · 问一问" })).toHaveAttribute("aria-checked", "false");
     expect(draftCount()).toBe("没有未保存的改动");
   });
 
   it("are greyed while the master switch (in the draft) is off", async () => {
     await renderConfig();
-    await screen.findByRole("switch", { name: "中国地府 · 问一问" });
+    await screen.findByRole("switch", { name: "第五殿 · 问一问" });
     fireEvent.click(screen.getByRole("switch", { name: "总开关" }));
-    const sw = screen.getByRole("switch", { name: "中国地府 · 问一问" });
+    const sw = screen.getByRole("switch", { name: "第五殿 · 问一问" });
     expect(sw).toHaveAttribute("aria-disabled", "true");
     fireEvent.click(sw);
     expect(calls(patch, "/assist-admin/halls/3/")).toHaveLength(0);

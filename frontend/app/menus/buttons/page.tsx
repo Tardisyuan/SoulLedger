@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { menuButtonsApi, menusApi, type MenuItem } from "@soulledger/core/api";
 import { useI18n } from "@/src/contexts/I18nContext";
+import { localName } from "@soulledger/core/domain/localName";
 import { usePlaque } from "@/src/components/plaque/Plaque";
 import { useHall } from "@/src/components/plaque/useHall";
 import { useToast } from "@/src/contexts/ToastContext";
@@ -37,7 +38,7 @@ export default function MenuButtonsPage() {
 }
 
 function MenuButtonsPageContent() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   // The readable name; the code itself stays in `title`. A code with no name yet shows as itself rather than as nothing.
   const permissionLabel = (code?: string | null) => {
     const key = `permission.names.${code}`;
@@ -102,7 +103,7 @@ function MenuButtonsPageContent() {
       ) : (
         <div className="space-y-3">
           {groups.map(([path, buttons]) => {
-            const menuName = findMenuByPath(menus as SidebarMenu[], path)?.name ?? path;
+            const menuName = localName(findMenuByPath(menus as SidebarMenu[], path), locale) || path;
             return (
               <details key={path} open className="border-t border-[oklch(var(--color-block))]" data-testid={`menu-buttons-${path}`}>
                 <summary className="cursor-pointer py-2 text-sm font-medium text-[oklch(var(--color-ink))]">

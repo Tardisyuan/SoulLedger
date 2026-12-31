@@ -84,7 +84,7 @@ def template(judgment, verdict, lang="zh-Hans"):
         ", ".join(judgment.citations.values_list("statute__code", flat=True))
     word = VERDICT_WORDS[verdict][lang][0]
     if lang == "zh-Hans":
-        return f"经查,该灵魂所犯属实。依{codes or '本殿律条'},判:{word}。"
+        return f"经审理,依{codes or '本殿律条'},判:{word}。"
     return f"Having heard the case, the court finds the soul {word}" + (f" under {codes}." if codes else ".")
 
 

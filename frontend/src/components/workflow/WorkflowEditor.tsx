@@ -1700,7 +1700,7 @@ export default function WorkflowEditor({
         {/* The header's three actions are not here (no save below 1024); a 「只读」 tag stands in their place. */}
         <div className="flex items-start justify-between gap-3">
           <h2 id={titleId} className="min-w-0 font-title text-lg text-[oklch(var(--color-ink))] break-words">
-            {(locale === "en" && templateNameEn) || templateName || t("workflow.editor.template_name_placeholder")}
+            {((locale === "en" || locale === "egy") && templateNameEn) || templateName || t("workflow.editor.template_name_placeholder")}
           </h2>
           <Badge tone="neutral" glyph="◐" data-testid="read-only-tag">
             {t("workflow.editor.read_only")}

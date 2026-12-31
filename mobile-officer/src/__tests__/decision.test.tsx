@@ -258,8 +258,8 @@ describe("a rebirth's first review on the phone (O-b)", () => {
     await openRebirth(WITH_TARGETS);
     expect(await screen.findByText("批准 · 不跨")).toBeTruthy();
     fireEvent.press(screen.getByTestId("decision-cross-target-GR_HADES"));
-    expect(await screen.findByText("⇄ 跨文明：投生到哈迪斯")).toBeTruthy();
-    expect(screen.getByText("批准 · 跨到哈迪斯")).toBeTruthy();
+    expect(await screen.findByText("⇄ 跨文明：投生到岔路口的草地")).toBeTruthy();
+    expect(screen.getByText("批准 · 跨到岔路口的草地")).toBeTruthy();
     expect(screen.queryByText("批准 · 不跨")).toBeNull();
     fireEvent.press(screen.getByTestId("decision-confirm"));
     await waitFor(() => expect(mockApproveNode).toHaveBeenCalled());

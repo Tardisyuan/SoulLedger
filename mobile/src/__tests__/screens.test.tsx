@@ -259,7 +259,7 @@ describe("application detail", () => {
     });
     wrap(<ApplicationDetailScreen id="a1" />);
     await screen.findByTestId("application-detail");
-    expect(screen.getByText("是 · 投生到哈迪斯")).toBeTruthy();
+    expect(screen.getByText("是 · 投生到岔路口的草地")).toBeTruthy();
     expect(screen.queryByText("Greek Underworld")).toBeNull();
   });
 

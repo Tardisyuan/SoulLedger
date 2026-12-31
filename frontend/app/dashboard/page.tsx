@@ -32,7 +32,7 @@ import { PageShell } from "@/src/components/ui/PageShell";
 import { formatAsOf, formatListDate } from "@soulledger/core/domain/dates";
 import { saveBlob } from "@/src/lib/saveBlob";
 import { usePlaque } from "@/src/components/plaque/Plaque";
-import { useCourtOffice, useHall } from "@/src/components/plaque/useHall";
+import { useHall } from "@/src/components/plaque/useHall";
 import { TAB_BASE, TAB_ON, TAB_OFF } from "@/src/lib/tabClasses";
 import { Button } from "@/src/components/ui/Button";
 import { EmptyState } from "@/src/components/ui/EmptyState";
@@ -104,7 +104,7 @@ function DashboardContent() {
   // 身份带(A4):题是当前标签名(「概览」/「账本」),右栏「今天的日期 · 数据截至 HH:MM」。
   // 「数据截至」读统计接口的 `as_of`(这份聚合算出来的时刻,接口不缓存,所以就是这次请求的时刻);
   // 接口没给就整句不写,不放占位。
-  const hall = useHall(useCourtOffice());
+  const hall = useHall();
   const today = formatDate(new Date());
   const asOf = formatAsOf(stats?.as_of, new Date(), formatDateTime);
   usePlaque({

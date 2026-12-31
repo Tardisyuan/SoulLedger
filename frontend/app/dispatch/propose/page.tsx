@@ -15,7 +15,7 @@ import { useTenant } from "@/src/contexts/TenantContext";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { tenantLabel } from "@/src/lib/domainNames";
 import { usePlaque } from "@/src/components/plaque/Plaque";
-import { useCourtOffice, useHall, useHallCivilization } from "@/src/components/plaque/useHall";
+import { useHall, useHallCivilization } from "@/src/components/plaque/useHall";
 import { civKey } from "@soulledger/core/domain/sentenceNodeStates";
 import { useToast } from "@/src/contexts/ToastContext";
 import { RequirePermission } from "@/src/components/rbac/RequirePermission";
@@ -60,7 +60,7 @@ function ProposeDispatchForm() {
   const { t, locale } = useI18n();
   const hallCiv = useHallCivilization();
   // 题字自己报:壳的默认是面包屑末段,而这一页的末段是路径段 `propose`(原样印在了身份带上)。
-  usePlaque({ title: t("dispatch.propose"), hall: useHall(useCourtOffice()) });
+  usePlaque({ title: t("dispatch.propose"), hall: useHall() });
   const { user } = useTenant();
   const { showToast } = useToast();
   const router = useRouter();

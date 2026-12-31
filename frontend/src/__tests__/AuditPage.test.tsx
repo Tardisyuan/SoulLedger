@@ -295,7 +295,7 @@ describe("AuditPage request parameters", () => {
     await pickOption("audit.filter_resource", "tenant");
     await waitFor(() => expect(lastParams().resource).toBe("tenant"));
     await screen.findByRole("combobox", { name: "audit.filter_hall" });
-    pickChip("audit.filter_hall", "organization.civilizations.EGYPTIAN");
+    pickChip("audit.filter_hall", "organization.halls.EGYPTIAN");
     await waitFor(() => expect(lastParams()).toMatchObject({ resource: "tenant", tenant: "EG_DUAT" }));
   });
 
@@ -311,8 +311,8 @@ describe("AuditPage request parameters", () => {
     expect(within(select).queryByText("audit.all_halls")).toBeNull();
     // Two halls of one civilization read apart.
     expect(within(select).getByText("第七殿")).toBeInTheDocument();
-    expect(within(select).getAllByText("organization.civilizations.CHINESE")).toHaveLength(1);
-    pickChip("audit.filter_hall", "organization.civilizations.EGYPTIAN");
+    expect(within(select).getAllByText("organization.halls.CHINESE")).toHaveLength(1);
+    pickChip("audit.filter_hall", "organization.halls.EGYPTIAN");
 
     await waitFor(() => expect(lastParams().tenant).toBe("EG_DUAT"));
   });
@@ -329,7 +329,7 @@ describe("AuditPage request parameters", () => {
     renderPage();
     await waitFor(() => expect(mockedList).toHaveBeenCalled());
     await screen.findByRole("combobox", { name: "audit.filter_hall" });
-    pickChip("audit.filter_hall", "organization.civilizations.CHINESE");
+    pickChip("audit.filter_hall", "organization.halls.CHINESE");
     await waitFor(() => expect(lastParams().tenant).toBe("CN_DIYU"));
 
     fireEvent.click(screen.getByRole("button", { name: "audit.clear_filters" }));
@@ -667,7 +667,7 @@ describe("AuditPage remembered filters", () => {
     renderPage();
     await screen.findByText("created a soul");
     await screen.findByRole("combobox", { name: "audit.filter_hall" });
-    pickChip("audit.filter_hall", "organization.civilizations.CHINESE");
+    pickChip("audit.filter_hall", "organization.halls.CHINESE");
     await waitFor(() => expect(mockedList).toHaveBeenCalledTimes(2));
     expect(localStorage.getItem(KEY)).toBeNull();
   });

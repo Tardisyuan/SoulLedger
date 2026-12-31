@@ -295,7 +295,7 @@ describe("the thread", () => {
     await openThread();
     fireEvent.press(await screen.findByTestId("letter-template"));
     fireEvent.press(await screen.findByTestId("template-tp-1"));
-    expect(screen.getByTestId("letter-input").props.value).toBe("李白：酆都已收到您的来信。<b>x</b>");
+    expect(screen.getByTestId("letter-input").props.value).toBe("李白：第五殿已收到您的来信。<b>x</b>");
     expect(mockReply).not.toHaveBeenCalled();
     fireEvent.changeText(screen.getByTestId("letter-input"), "李白：容我细查。");
     expect(screen.getByTestId("letter-input").props.value).toBe("李白：容我细查。");

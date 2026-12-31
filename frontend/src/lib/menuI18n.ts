@@ -131,9 +131,9 @@ export function menuGlossParts(
   // The row's own English first: a menu an administrator added has no key below.
   if (locale === "en" && node.name_en) return { primary: node.name_en };
   const key = menuTranslationKey(node);
-  if (!key) return { primary: node.name };
-  const translated = t(key);
-  if (translated === key) return { primary: node.name };
+  const translated = key ? t(key) : key;
+  // No word of its own: Kemet reads the row's English beside the original (user 2027-01-01).
+  if (!translated || translated === key) return node.name_en ? { primary: node.name_en, gloss: node.name } : { primary: node.name };
   // English reads as English. Kemet keeps the original beside it: its words are not ones a reader can place.
   return locale === "en" ? { primary: translated } : { primary: translated, gloss: node.name };
 }

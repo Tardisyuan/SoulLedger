@@ -62,7 +62,7 @@ export function PickNodesGroup() {
                   {t("workflow.pick_group.row_meta", {
                     // 发起殿的租户代码 → 文明名(「中国」),同跨域审判页;认不得时留空,不印代码。
                     realm: resolveEnumDisplay(t, "souls.civilizations", TENANT_CODE_TO_CIVILIZATION[row.realm ?? ""]).label ?? "",
-                    // 冥界名 + 审判所在的殿(「酆都第十殿」);不印库里的英文展示名。
+                    // 审判所在的殿(「第十殿」);不印库里的英文展示名。
                     hall: pickHall(t, row, locale),
                     order: String(row.segment_order ?? ""),
                   })}

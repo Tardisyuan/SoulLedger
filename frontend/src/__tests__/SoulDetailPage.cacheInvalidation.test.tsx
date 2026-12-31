@@ -269,7 +269,7 @@ describe("SoulDetailPage shows a residence", () => {
     });
     renderPage();
     const residing = await screen.findByTestId("soul-residing");
-    expect(residing).toHaveTextContent("organization.civilizations.CHINESE");
+    expect(residing).toHaveTextContent("organization.halls.CHINESE");
     expect(residing).toHaveAttribute("title", "CN_DIYU");
   });
 
@@ -291,7 +291,7 @@ describe("SoulDetailPage shows a residence", () => {
       renderPage();
       const chip = await screen.findByTestId("soul-residing-read-only");
       // The hall by its name; the code stays in the title only (2026-12-30).
-      expect(chip).toHaveTextContent("organization.civilizations.EGYPTIAN");
+      expect(chip).toHaveTextContent("organization.halls.EGYPTIAN");
       expect(chip).not.toHaveTextContent("EG_DUAT");
       expect(screen.queryByTestId("soul-residing")).toBeNull();
       expect(screen.queryByRole("button", { name: "souls.detail.edit" })).toBeNull();

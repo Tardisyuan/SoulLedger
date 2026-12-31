@@ -123,7 +123,7 @@ describe("已批准、待办转世 (走查 2026-12-30)", () => {
     const [first, second] = within(section).getAllByRole("listitem");
     expect(within(first).getByTestId("awaiting-soup")).toHaveTextContent(tZh("mengpoSoup.not_taken"));
     expect(within(second).queryByTestId("awaiting-soup")).toBeNull();
-    expect(second).toHaveTextContent(tZh("rebirths.awaiting.to", { hall: "希腊冥界" }));
+    expect(second).toHaveTextContent(tZh("rebirths.awaiting.to", { hall: "岔路口的草地" }));
   });
 
   it("占着名额的写明几号前办;过了期写已超期", async () => {

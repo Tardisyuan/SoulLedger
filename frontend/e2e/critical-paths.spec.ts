@@ -223,7 +223,7 @@ test.describe("Critical path: cross-civilization dispatch approval", () => {
     const pendingCard = pendingSection.locator("tr", {
       has: page.locator(`a[href="/dispatch/${PROPOSED_DISPATCH.id}"]`),
     });
-    await expect(pendingCard).toContainText("中国地府 → 埃及冥界");
+    await expect(pendingCard).toContainText("第五殿 → 两真之殿");
     // §4.6, both halves. The badge carries the translated copy in its text
     // node and the raw member in `title`; asserting the title is what makes
     // this survive a translation edit, and the absence assertion is the half
@@ -258,8 +258,8 @@ test.describe("Critical path: cross-civilization dispatch approval", () => {
     await expect(page).toHaveURL(`/dispatch/${PROPOSED_DISPATCH.id}`);
     await expect(page.locator("h1")).toHaveText("调度详情");
     // The halls by name; their codes are not on the page (2026-12-30).
-    await expect(page.locator("dd").filter({ hasText: new RegExp(`^${zh("organization.civilizations.CHINESE")}$`) })).toBeVisible();
-    await expect(page.locator("dd").filter({ hasText: new RegExp(`^${zh("organization.civilizations.EGYPTIAN")}$`) })).toBeVisible();
+    await expect(page.locator("dd").filter({ hasText: new RegExp(`^${zh("organization.halls.CHINESE")}$`) })).toBeVisible();
+    await expect(page.locator("dd").filter({ hasText: new RegExp(`^${zh("organization.halls.EGYPTIAN")}$`) })).toBeVisible();
     await expect(page.getByText(PROPOSED_DISPATCH.source_tenant_code)).toHaveCount(0);
     // Detail goes through `DispatchRecordSerializer`, which does send these --
     // so these two assertions were always right, and they are why the fixture

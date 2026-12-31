@@ -1937,7 +1937,6 @@
       "hint": "Approval flows from other realms — pick before this realm’s turn",
       "row_title": "{{soul}} · {{n}} stations here",
       "row_meta": "{{realm}} · from {{hall}} · this realm no. {{order}}",
-      "hall": "{{realm}} {{court}}",
       "at_gate": "The flow is waiting · {{n}} days",
       "ahead": "{{n}} stations ahead",
       "action": "Pick"
@@ -1953,7 +1952,7 @@
       "two_truths": "Hall of Two Truths",
       "duat": "Duat",
       "egypt": "Egypt",
-      "crossroads": "Meadow at the Crossroads",
+      "crossroads": "The Meadow at the Crossroads",
       "second_circle_gate": "Entrance to the Second Circle",
       "ninth_circle": "Ninth Circle",
       "court_1": "First Court",
@@ -2621,7 +2620,7 @@
       "full": "full",
       "term": "Term (years)",
       "term_default": "Default {{n}} years · can be changed",
-      "eternal": "Eternal sentence",
+      "eternal": "For ever",
       "pick_verdict": "Choose a verdict first, then the placement.",
       "none": "No destination can be chosen for this verdict; concluding routes it automatically.",
       "load_error": "The destinations could not be loaded; concluding routes it automatically.",
@@ -2629,7 +2628,7 @@
         "realm_not_allowed": "Not executed: this verdict, or the soul’s record, cannot send it there",
         "realm_not_found": "Not executed: no such destination",
         "term_conflict": "Not executed: choose a term or eternal, not both",
-        "eternal_not_allowed": "Not executed: this destination cannot hold an eternal sentence",
+        "eternal_not_allowed": "Not executed: this destination cannot be made permanent",
         "destination_not_applicable": "Not executed: this case has no placement",
         "term_not_applicable": "This destination takes no term: eternal realms and the Egyptian outcomes have none.",
         "retry_has_no_destination": "A RETRY sends the soul nowhere: the case is heard again. Clear the placement and conclude.",
@@ -3381,7 +3380,7 @@
       "col_name": "Name",
       "col_code": "Code",
       "col_kind": "Type",
-      "col_held": "Held / capacity",
+      "col_held": "Souls / capacity",
       "col_eternal": "Eternal",
       "eternal_yes": "eternal",
       "eternal_no": "No",
@@ -3391,15 +3390,15 @@
       "empty_civ": "No realms are configured for this civilization",
       "occupancy_failed": "Occupancy failed to load",
       "not_a_place": "— · not a place",
-      "edit_scope": "Only capacity can be changed; every other column comes from the mythology corpus. Lowering it below the souls held moves nobody; new placements may still go here.",
+      "edit_scope": "Only capacity can be changed; every other column comes from the mythology corpus. Lowering it below the souls already there moves nobody; new placements may still go here.",
       "edit_capacity_of": "Edit capacity of {{name}}",
       "capacity_label": "Capacity",
-      "full_warning": "Full: {{held}} held. Nobody is moved; new placements may still go here, marked full.",
+      "full_warning": "Full: {{held}} here. Nobody is moved; new placements may still go here, marked full.",
       "saved": "{{code}}: capacity saved",
       "saved_full": "{{code}}: capacity saved · full ({{held}} / {{cap}}): nobody is moved; new placements may still go here.",
       "save_failed": "Could not save the capacity",
       "near": "nearly full",
-      "near_warning": "Nearly full: {{held}} held; at {{cap}} it is {{pct}}% occupied.",
+      "near_warning": "Nearly full: {{held}} here; at {{cap}} it is {{pct}}% occupied.",
       "keys": "Enter saves · Esc cancels"
     },
     "kind": {
@@ -3438,8 +3437,8 @@
       "terminal": "≡ Devoured: the end",
       "legend_held": "■ souls held",
       "legend_empty": "□ empty",
-      "legend_count": "number = held",
-      "legend_bar": "bar = held / capacity; ≥ 78% enlarged mark with a halo; ≥ 90% a tick at the end; no capacity recorded, count only",
+      "legend_count": "number = souls here now",
+      "legend_bar": "bar = souls / capacity; ≥ 78% enlarged mark with a halo; ≥ 90% a tick at the end; no capacity recorded, count only",
       "read_only": "Read-only sketch"
     },
     "facts": {
@@ -3453,9 +3452,9 @@
       "title": "Realm tree",
       "count": "{{n}} realms",
       "count_editable": "{{n}} realms · click a capacity to change it",
-      "legend_full": "■ full = held ≥ capacity",
+      "legend_full": "■ full = souls ≥ capacity",
       "legend_near": "◐ nearly full = ≥ 90%",
-      "legend_eternal": "≡ eternal = no release, no rebirth",
+      "legend_eternal": "≡ eternal = no leaving, no rebirth",
       "sheet_hint": "Tap a row to change its capacity"
     },
     "journey": {
@@ -3493,7 +3492,13 @@
     },
     "root": "Root",
     "organizations_count": "{{count}} organizations",
-    "no_organizations": "No organizations are recorded yet."
+    "no_organizations": "No organizations are recorded yet.",
+    "halls": {
+      "CHINESE": "The Fifth Court",
+      "EUROPEAN": "Purgatory",
+      "EGYPTIAN": "Hall of Two Truths",
+      "GREEK": "The Meadow at the Crossroads"
+    }
   },
   "actors": {
     "title": "Deity Roster",
@@ -7054,6 +7059,10 @@
         "cn": "Stop {{order}} ({{tenant}}) of the sentence plan of soul {{soul}} has ended."
       }
     },
+    "sentence_node_settled": {
+      "title": "Final place reached",
+      "body": "Stop {{order}} ({{tenant}}) of the placement plan of soul {{soul}} is its final place. It goes nowhere after this."
+    },
     "sentence_node_waiting": {
       "title": "Held after serving",
       "body": "Soul {{soul}} has served stop {{order}} in {{tenant}} and stays there while a judgment is open. It returns once the judgment is concluded or withdrawn."
@@ -7087,6 +7096,10 @@
       "body_by_civ": {
         "cn": "Soul {{soul}} has served every stop of its sentence plan."
       }
+    },
+    "sentence_plan_settled": {
+      "title": "Final place settled",
+      "body": "The placement plan of soul {{soul}} is finished. The soul is not reborn."
     },
     "cross_sentence_submitted": {
       "title": "Cross-realm judgment stop filled in",
@@ -7701,7 +7714,7 @@
     "home": "Home",
     "current": "Current",
     "between_stops": "The soul is at home; the next stop has not begun",
-    "eternal": "Eternal term",
+    "eternal": "For ever",
     "years": "{{years}} years",
     "years_unrecorded": "Term not recorded",
     "plan_states": {
@@ -7811,7 +7824,7 @@
       "fill_title": "Fill in your stop",
       "realm": "Realm",
       "realm_placeholder": "Choose one of your realms",
-      "eternal_hint": "This realm is an eternal term; this stop must be last",
+      "eternal_hint": "This realm is for ever; this stop must be last",
       "years": "Term (years)",
       "years_hint": "Leave empty if not recorded",
       "years_invalid": "Enter a whole number, zero or more",
@@ -8503,7 +8516,7 @@
   },
   "plaque": {
     "realms": "Realm · {{root}}",
-    "held": "Held {{n}}",
+    "held": "{{n}} souls here",
     "corpus_meta": "{{works}} rulebooks · {{n}} articles",
     "workflow_editor": "Workflow editor",
     "workflow_instance": "Workflow instance",
@@ -8519,13 +8532,7 @@
     "office": {
       "rules": "Office of Rules",
       "records": "Office of Records",
-      "trials": "Office of Trials",
-      "court": {
-        "cn": "Tenth Court",
-        "eu": "Court of Minos",
-        "eg": "Hall of Two Truths",
-        "gr": "Court of the Three Judges"
-      }
+      "trials": "Office of Trials"
     },
     "realm": {
       "cn": "Fengdu",
@@ -10138,7 +10145,7 @@
     "txn": {
       "open": "Concurrency",
       "title": "Concurrency and transactions: a case is concluded once",
-      "lede": "Two judges may press 结案 on the same case at the same moment. The backend has to conclude it once, and never leave half of it written.",
+      "lede": "Two judges may press Conclude on the same case at the same moment. The backend has to conclude it once, and never leave half of it written.",
       "step1": "Judges A and B each read the case as still open, and both submit a conclusion.",
       "step2": "A takes the row lock first (select_for_update), inside a transaction, and writes the verdict, the disposition and the event.",
       "step3": "B’s conclusion waits on the same lock. Once A commits, B gets the lock, reads the row again under it, and finds a verdict already there.",
@@ -10753,7 +10760,10 @@
         "merits": "Merits",
         "events": "Events",
         "lives": "Lives",
-        "sentence": "Sentence"
+        "sentence": "Placement",
+        "sentence_by_civ": {
+          "cn": "Sentence"
+        }
       },
       "merits_all": "All {{n}}",
       "judge": {

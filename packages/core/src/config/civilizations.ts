@@ -96,20 +96,38 @@ export function getCivilizationFromTenantCode(code: string): string {
   return TENANT_CODE_TO_CIVILIZATION[code] || code;
 }
 
+/** The hall's own names, as a tenant row (`hall_name*`) or a profile (`hall_names`) carries them. */
+export type HallNames = {
+  hall_name?: string | null;
+  hall_name_en?: string | null;
+  hall_name_egy?: string | null;
+  hall_names?: Record<string, string> | null;
+};
+
+/** The hall's own name in this language when the row carries it, otherwise "". Kemet without one reads English. */
+export function hallNameOf(row: HallNames | null | undefined, locale: string | undefined): string {
+  if (!row || !locale) return "";
+  const zh = row.hall_names?.["zh-Hans"] ?? row.hall_name ?? "";
+  if (locale === "zh-Hans") return zh;
+  const egy = row.hall_names?.egy ?? row.hall_name_egy;
+  // The server's `hall_names` falls back to the Chinese when a column is empty.
+  if (locale === "egy" && egy && egy !== zh) return egy;
+  const en = row.hall_names?.en ?? row.hall_name_en;
+  return en && en !== zh ? en : "";
+}
+
 /**
- * 一个域的名字:文明的冥界名(`plaque.realm.<civ>`:酆都 / 彼岸 / 杜阿特 / 哈迪斯),civ 是租户代码的前缀
- * (`EG_DUAT` → eg)。认不出文明才用 `fallback`(通常是服务端给的租户展示名)。
- * 租户展示名是库里的英文(「Egyptian Afterlife」),直接印出来就是中文界面里的英文(第四十三批,2026-10-19)。
- * 官员 App 的 `hallLabel` 与「待我选站」一行的殿名(`pickHall`)从这里读。
+ * 一座殿的名字,只有代码时用(`organization.halls.<文明>`:第五殿 / 炼狱 / 两真之殿 / 岔路口的草地,与种子的 `hall_name`
+ * 相同;用户 2027-01-01「同一座殿一个名字」)。不是四个种子殿才用 `fallback`(通常是服务端给的租户展示名)。
  */
 export function realmLabel(t: (key: string) => string, tenantCode: string | null | undefined, fallback = ""): string {
-  const civ = tenantCode?.split("_")[0].toLowerCase();
-  return civ && Object.values(CIVILIZATION_SHORT_CODES).includes(civ) ? t(`plaque.realm.${civ}`) : fallback;
+  const civ = TENANT_CODE_TO_CIVILIZATION[tenantCode ?? ""];
+  return civ ? t(`organization.halls.${civ}`) : fallback;
 }
 
 /**
  * 一个域按文明叫(`souls.civilizations.<CIV>`:中国 / 埃及 …),第四十三批的分段头、门口那句、「前面:中国 8 站」、
- * 跨域审判进度都这样写(Design O-3 / W-5「等待外域选站 · 埃及 · 第 2 天」)。前缀规则同 `realmLabel`;
+ * 跨域审判进度都这样写(Design O-3 / W-5「等待外域选站 · 埃及 · 第 2 天」)。
  * 认不出文明才用 `fallback`(服务端的租户展示名)。
  */
 export function civilizationLabel(t: (key: string) => string, tenantCode: string | null | undefined, fallback = ""): string {

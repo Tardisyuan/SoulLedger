@@ -17,10 +17,12 @@ MESSAGES = {
         "sentence_request_decided": {"title": "去处计划请求已决定", "body": "本殿就灵魂「{{soul}}」去处计划提出的请求，原判官已经决定，打开查看。", "title_by_civ": {"cn": "受刑计划请求已决定"}, "body_by_civ": {"cn": "本殿就灵魂「{{soul}}」受刑计划提出的请求，原判官已经决定，打开查看。"}},
         "sentence_node_active": {"title": "去处节点开始", "body": "灵魂「{{soul}}」已到达，去处计划第 {{order}} 站在 {{tenant}} 开始执行。", "title_by_civ": {"cn": "受刑节点开始"}, "body_by_civ": {"cn": "灵魂「{{soul}}」已到达，受刑计划第 {{order}} 站在 {{tenant}} 开始执行。"}},
         "sentence_node_done": {"title": "去处节点结束", "body": "灵魂「{{soul}}」去处计划第 {{order}} 站（{{tenant}}）已结束。", "title_by_civ": {"cn": "受刑节点结束"}, "body_by_civ": {"cn": "灵魂「{{soul}}」受刑计划第 {{order}} 站（{{tenant}}）已结束。"}},
+        "sentence_node_settled": {"title": "到了最后的去处", "body": "灵魂「{{soul}}」去处计划第 {{order}} 站（{{tenant}}）是最后的去处，之后不再去别处。"},
         "sentence_node_waiting": {"title": "刑满暂留", "body": "灵魂「{{soul}}」在 {{tenant}} 的第 {{order}} 站刑满，因有未结案审判暂留当地；结案或撤案后回归。"},
         "sentence_node_refused": {"title": "去处节点被拒", "body": "{{tenant}} 拒绝了灵魂「{{soul}}」去处计划第 {{order}} 站的调拨，该节点已退回待执行。", "title_by_civ": {"cn": "受刑节点被拒"}, "body_by_civ": {"cn": "{{tenant}} 拒绝了灵魂「{{soul}}」受刑计划第 {{order}} 站的调拨，该节点已退回待执行。"}},
         "sentence_node_not_dispatched": {"title": "去处节点未能发起调拨", "body": "灵魂「{{soul}}」去处计划第 {{order}} 站（{{tenant}}）没能发起调拨，该节点仍待执行，请处理后重新发起。", "title_by_civ": {"cn": "受刑节点未能发起调拨"}, "body_by_civ": {"cn": "灵魂「{{soul}}」受刑计划第 {{order}} 站（{{tenant}}）没能发起调拨，该节点仍待执行，请处理后重新发起。"}},
         "sentence_plan_completed": {"title": "去处计划完成", "body": "灵魂「{{soul}}」的去处计划已全部完成。", "title_by_civ": {"cn": "受刑计划完成"}, "body_by_civ": {"cn": "灵魂「{{soul}}」的受刑计划已全部完成。"}},
+        "sentence_plan_settled": {"title": "去处已定", "body": "灵魂「{{soul}}」的去处计划已走完，不再转生。"},
         "cross_sentence_submitted": {"title": "跨域审判节点已填写", "body": "{{tenant}} 已填写灵魂「{{soul}}」去处计划第 {{order}} 站的处置。", "body_by_civ": {"cn": "{{tenant}} 已填写灵魂「{{soul}}」受刑计划第 {{order}} 站的处置。"}},
         "password_help_requested": {"title": "重设密码求助", "body": "有人在登录页以账号「{{username}}」请求重设密码。核实身份后，请到用户管理为其重置。"},
         "password_help_requested_moderator": {"title": "重设密码求助", "body": "有人在登录页以账号「{{username}}」请求重设密码。核实身份后，请联系管理员为其重置。"},
@@ -112,10 +114,12 @@ MESSAGES = {
         "sentence_request_decided": {"title": "Placement plan request decided", "body": "The original judge has decided this hall’s request on the placement plan of soul {{soul}}. Open it to see.", "title_by_civ": {"cn": "Sentence plan request decided"}, "body_by_civ": {"cn": "The original judge has decided this hall’s request on the sentence plan of soul {{soul}}. Open it to see."}},
         "sentence_node_active": {"title": "Placement stop begun", "body": "Soul {{soul}} has arrived. Stop {{order}} of its placement plan begins in {{tenant}}.", "title_by_civ": {"cn": "Sentence stop begun"}, "body_by_civ": {"cn": "Soul {{soul}} has arrived. Stop {{order}} of its sentence plan begins in {{tenant}}."}},
         "sentence_node_done": {"title": "Placement stop ended", "body": "Stop {{order}} ({{tenant}}) of the placement plan of soul {{soul}} has ended.", "title_by_civ": {"cn": "Sentence stop ended"}, "body_by_civ": {"cn": "Stop {{order}} ({{tenant}}) of the sentence plan of soul {{soul}} has ended."}},
+        "sentence_node_settled": {"title": "Final place reached", "body": "Stop {{order}} ({{tenant}}) of the placement plan of soul {{soul}} is its final place. It goes nowhere after this."},
         "sentence_node_waiting": {"title": "Held after serving", "body": "Soul {{soul}} has served stop {{order}} in {{tenant}} and stays there while a judgment is open. It returns once the judgment is concluded or withdrawn."},
         "sentence_node_refused": {"title": "Placement stop refused", "body": "{{tenant}} refused the transfer for stop {{order}} of the placement plan of soul {{soul}}. The stop is pending again.", "title_by_civ": {"cn": "Sentence stop refused"}, "body_by_civ": {"cn": "{{tenant}} refused the transfer for stop {{order}} of the sentence plan of soul {{soul}}. The stop is pending again."}},
         "sentence_node_not_dispatched": {"title": "Placement stop not dispatched", "body": "The transfer for stop {{order}} ({{tenant}}) of the placement plan of soul {{soul}} could not be started. The stop is still pending; sort out the cause and start it again.", "title_by_civ": {"cn": "Sentence stop not dispatched"}, "body_by_civ": {"cn": "The transfer for stop {{order}} ({{tenant}}) of the sentence plan of soul {{soul}} could not be started. The stop is still pending; sort out the cause and start it again."}},
         "sentence_plan_completed": {"title": "Placement plan completed", "body": "Soul {{soul}} has completed every stop of its placement plan.", "title_by_civ": {"cn": "Sentence plan completed"}, "body_by_civ": {"cn": "Soul {{soul}} has served every stop of its sentence plan."}},
+        "sentence_plan_settled": {"title": "Final place settled", "body": "The placement plan of soul {{soul}} is finished. The soul is not reborn."},
         "cross_sentence_submitted": {"title": "Cross-realm judgment stop filled in", "body": "{{tenant}} has submitted stop {{order}} of the placement plan of soul {{soul}}.", "body_by_civ": {"cn": "{{tenant}} has submitted stop {{order}} of the sentence plan of soul {{soul}}."}},
         "password_help_requested": {"title": "Password reset help", "body": "Someone on the sign-in page asked for a password reset for account {{username}}. Once you have confirmed who is asking, reset it under User Management."},
         "password_help_requested_moderator": {"title": "Password reset help", "body": "Someone on the sign-in page asked for a password reset for account {{username}}. Once you have confirmed who is asking, ask an administrator to reset it."},
@@ -343,6 +347,9 @@ SYSTEM_KINDS = {
 VARIANTS = {
     # 系统没能发起调拨(`_dispatch_not_started`):没有哪个殿拒绝过,不能说「被拒」。
     "sentence_node_refused": {"sentence_node_not_dispatched"},
+    # 永久的一站不是「结束」,不再转生的灵魂也不是「服完」(apps/sentence_plan/services.py)。
+    "sentence_node_done": {"sentence_node_settled"},
+    "sentence_plan_completed": {"sentence_plan_settled"},
     "password_help_requested": {"password_help_requested_moderator"},
     # 驳回没写理由时用无理由的句子(没有「理由：」后面空着的一行)。
     "dispatch_rejected": {"dispatch_rejected_bare"},
@@ -411,11 +418,11 @@ def render(locale, kind, params):
     # 地府用 `<字段>_by_civ.cn` 保留「受刑计划」。`plan_civ` 是灵魂原属文明(`SentencePlan` 归它)。
     civ = PLAN_CIV_SHORT.get(params.get("plan_civ") or "")
     title, body = (entry.get(f"{f}_by_civ", {}).get(civ) or entry[f] for f in ("title", "body"))
-    if locale == "en":
+    if locale != DEFAULT_LOCALE:
         # A name with English of its own travels beside the source (`workflow` / `workflow_en`); blank = the source.
         params = {**params, **{k[:-3]: v for k, v in params.items() if k.endswith("_en") and v}}
     if locale == "egy":
-        # Same for egy (`tenant` / `tenant_egy`, the hall names of sentence_plan.services.hall_params).
+        # Kemet's own word wins over the English (`tenant` / `tenant_egy`, the hall names of sentence_plan.services.hall_params).
         params = {**params, **{k[:-4]: v for k, v in params.items() if k.endswith("_egy") and v}}
     if params.get("realm_civ"):
         names = CIVILIZATION_NAMES.get(locale, CIVILIZATION_NAMES[DEFAULT_LOCALE])

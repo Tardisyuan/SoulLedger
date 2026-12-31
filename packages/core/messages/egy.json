@@ -1881,8 +1881,7 @@
       "row_meta": "{{realm}} · {{hall}} Per Tepy Iri · Ta Pen Hesb {{order}}",
       "at_gate": "Wat Hesy Em Smen · Hru {{n}}",
       "ahead": "Sekhet {{n}} Tepy",
-      "action": "Setep Sekhet",
-      "hall": "{{court}} {{realm}}"
+      "action": "Setep Sekhet"
     },
     "segment": {
       "local": "Ta Pen",
@@ -3388,7 +3387,13 @@
     },
     "root": "Tepy",
     "organizations_count": "Hut {{count}}",
-    "no_organizations": "Nen Hut Djer"
+    "no_organizations": "Nen Hut Djer",
+    "halls": {
+      "CHINESE": "Yanluo Wesekhet",
+      "EUROPEAN": "Ta Hesmen",
+      "EGYPTIAN": "Wesekhet Maaty",
+      "GREEK": "Wat Wedja"
+    }
   },
   "actors": {
     "title": "Ren Netjeru",
@@ -8210,13 +8215,7 @@
     "office": {
       "rules": "Wesekhet Hep",
       "records": "Wesekhet Medjat",
-      "trials": "Wesekhet Wedja",
-      "court": {
-        "cn": "Wesekhet Zhuanlun",
-        "eu": "Wesekhet Minos",
-        "eg": "Wesekhet Maaty",
-        "gr": "Wesekhet Sab 3"
-      }
+      "trials": "Wesekhet Wedja"
     },
     "realm": {
       "cn": "Duat Sherer",
@@ -10426,7 +10425,10 @@
         "merits": "Nefer Hena Isfet",
         "events": "Medu",
         "lives": "Ankh",
-        "sentence": "Idryt"
+        "sentence": "Idryt",
+        "sentence_by_civ": {
+          "cn": "Idryt"
+        }
       },
       "merits_all": "Neb {{n}}",
       "judge": {

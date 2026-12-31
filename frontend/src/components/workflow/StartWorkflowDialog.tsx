@@ -11,7 +11,7 @@ import { useI18n } from "@/src/contexts/I18nContext";
 import { useToast } from "@/src/contexts/ToastContext";
 import { resolveEnumDisplay } from "@/src/lib/domainDisplay";
 import { DomainEnum } from "@/src/components/ui/DomainValue";
-import { civSkinOf } from "@/src/lib/civSkin";
+import { tenantLabel } from "@/src/lib/domainNames";
 import { BaseModal } from "@/src/components/ui/Modal";
 import { Button } from "@/src/components/ui/Button";
 import { SelectField, TextAreaField, type SelectOption } from "@/src/components/ui/Field";
@@ -77,18 +77,12 @@ export function startWorkflowRefusal(error: unknown, t: Translate, civilization?
   return failed;
 }
 
-/** 殿名按灵魂所在租户的文明取(地府 第十殿 · 欧洲 米诺斯之庭 …),同身份带。 */
-function courtOf(t: Translate, tenantCode: string | undefined) {
-  const civ = civSkinOf(tenantCode ?? null);
-  return t(`plaque.office.court.${civ === "neutral" ? "cn" : civ}`);
-}
-
 /** 搜索下拉里的「文明 · 殿」:`<option>` 只能放文字,所以是字符串。 */
 function useSoulPlace() {
   const { t } = useI18n();
   return (s: { civilization: string; tenant_code?: string }) => {
     const civLabel = resolveEnumDisplay(t, "souls.civilizations", s.civilization).label ?? "";
-    return `${civLabel} · ${courtOf(t, s.tenant_code)}`;
+    return `${civLabel} · ${tenantLabel(t, { code: s.tenant_code })}`;
   };
 }
 
@@ -332,7 +326,7 @@ export function StartWorkflowDialog({
             >
               {lockedSoul.name}
               <span data-soul-place="" className="text-xs text-[oklch(var(--color-ink-muted))]">
-                <DomainEnum namespace="souls.civilizations" value={lockedSoul.civilization} /> · {courtOf(t, lockedSoul.tenant_code)}
+                <DomainEnum namespace="souls.civilizations" value={lockedSoul.civilization} /> · {tenantLabel(t, { code: lockedSoul.tenant_code })}
               </span>
             </span>
           </div>

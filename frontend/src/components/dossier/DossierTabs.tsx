@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useI18n } from "@/src/contexts/I18nContext";
+import { civKey } from "@soulledger/core/domain/sentenceNodeStates";
 import { hasRebirth } from "@/src/lib/hasRebirth";
 import s from "./dossier.module.css";
 
@@ -29,7 +30,7 @@ export function DossierTabs({
     <nav aria-label={t("caseDesk.dossier.tabs.label")} className={s.tabs} data-testid="dossier-tabs">
       {DOSSIER_TABS.filter((key) => key !== "lives" || hasRebirth(civilization)).map((key) => (
         <Link key={key} href={hrefs[key]} className={s.tab} aria-current={key === current ? "page" : undefined} data-tab={key}>
-          {t(`caseDesk.dossier.tabs.${key}`)}
+          {t(civKey(t, `caseDesk.dossier.tabs.${key}`, civilization))}
           {key !== "dossier" && <span className={s.tabCount}>{counts[key] ?? "–"}</span>}
         </Link>
       ))}

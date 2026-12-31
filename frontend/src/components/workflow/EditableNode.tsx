@@ -74,7 +74,7 @@ function EditableNodeComponent({
   dragging?: boolean;
 }) {
   const { t, locale } = useI18n();
-  const shownLabel = (locale === "en" && data.labelEn) || data.label;
+  const shownLabel = ((locale === "en" || locale === "egy") && data.labelEn) || data.label;
   const role = data.role ?? "step";
   const issues = data.issueCount ?? 0;
   const kind = data.kind === "COUNTERSIGN" || data.kind === "NOTIFY" || data.kind === "END" ? data.kind : "APPROVAL";

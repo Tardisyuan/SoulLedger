@@ -22,7 +22,7 @@ test.describe("Scheduler page", () => {
       "tenant:CN_DIYU",
       "tenant:EU_HEAVEN_HELL",
     ]);
-    await expect(groups.nth(1)).toContainText("中国地府");
+    await expect(groups.nth(1)).toContainText("第五殿");
 
     const failing = row(page, 2);
     await expect(failing).toContainText("重算功过格");

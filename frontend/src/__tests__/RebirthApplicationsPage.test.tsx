@@ -178,7 +178,7 @@ describe("cross-civilization", () => {
    * `can_decide_cross_civilization` — the field is computed by the same function the
    * endpoint runs. Nothing here may re-derive it from the step or the role. */
   const HADES = { code: "GR_HADES", display_name: "Greek Underworld" };
-  const toHades = () => tZh("soul_accounts.rebirth.cross_to", { hall: tZh("organization.civilizations.GREEK") });
+  const toHades = () => tZh("soul_accounts.rebirth.cross_to", { hall: tZh("organization.halls.GREEK") });
 
   it("offered when the backend says so, and crossing posts the chosen target hall (F-REB-11)", async () => {
     as("JUDGE", "workflow.read", "workflow.approve");

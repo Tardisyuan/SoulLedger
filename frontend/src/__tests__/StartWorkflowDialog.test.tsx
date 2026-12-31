@@ -130,7 +130,7 @@ describe("StartWorkflowDialog — 灵魂与依赖", () => {
     expect(screen.queryByRole("combobox", { name: /workflow\.start\.soul/ })).not.toBeInTheDocument();
     expect(screen.getByText("周阿满")).toBeInTheDocument();
     const placeText = document.querySelector("[data-soul-place]");
-    expect(placeText).toHaveTextContent("中国 · plaque.office.court.cn");
+    expect(placeText).toHaveTextContent("中国 · organization.halls.CHINESE");
     expect(within(placeText as HTMLElement).getByTitle("CHINESE")).toHaveTextContent("中国");
     await waitFor(() => expect(mockCaseTypes).toHaveBeenCalledWith({ soul: "soul-1" }));
   });
@@ -143,7 +143,7 @@ describe("StartWorkflowDialog — 灵魂与依赖", () => {
 
     fireEvent.change(screen.getByLabelText(/workflow\.start\.soul/), { target: { value: "周" } });
     await waitFor(() => expect(mockSoulsList).toHaveBeenCalledWith({ page: 1, search: "周" }));
-    const option = await screen.findByRole("option", { name: "周阿满 · 中国 · plaque.office.court.cn" });
+    const option = await screen.findByRole("option", { name: "周阿满 · 中国 · organization.halls.CHINESE" });
     fireEvent.click(option);
 
     await waitFor(() => expect(mockCaseTypes).toHaveBeenCalledWith({ soul: "soul-1" }));

@@ -1937,7 +1937,6 @@
       "hint": "其他域发起的审批流程，轮到本域那一段之前要选好",
       "row_title": "{{soul}} · 本域 {{n}} 站",
       "row_meta": "{{realm}} · {{hall}}发起 · 本域排第 {{order}}",
-      "hall": "{{realm}}{{court}}",
       "at_gate": "流程已在门口等 · {{n}} 天",
       "ahead": "前面还有 {{n}} 站",
       "action": "选站"
@@ -1953,7 +1952,7 @@
       "two_truths": "两真之殿",
       "duat": "杜阿特",
       "egypt": "埃及",
-      "crossroads": "岔路口草地",
+      "crossroads": "岔路口的草地",
       "second_circle_gate": "第二圈入口",
       "ninth_circle": "第九圈",
       "court_1": "第一殿",
@@ -2621,7 +2620,7 @@
       "full": "已满",
       "term": "年限（年）",
       "term_default": "默认 {{n}} 年 · 可改",
-      "eternal": "永恒之刑",
+      "eternal": "永久",
       "pick_verdict": "先选裁决，再选发落。",
       "none": "此裁决没有可选的目的地，结案时自动分派。",
       "load_error": "目的地未能取到；结案时自动分派。",
@@ -2629,7 +2628,7 @@
         "realm_not_allowed": "执行失败：此裁决或灵魂的登记不能去往该目的地",
         "realm_not_found": "执行失败：目的地不存在",
         "term_conflict": "执行失败：年限与永久只能选一个",
-        "eternal_not_allowed": "执行失败：该目的地不收永恒之刑",
+        "eternal_not_allowed": "执行失败：该目的地不能定为永久",
         "destination_not_applicable": "执行失败：此案不设发落",
         "term_not_applicable": "该去处不计年限：永恒之所与埃及的去处都没有年限。",
         "retry_has_no_destination": "「重审」不发落：这件案子会另开一案再审，清空发落再结案。",
@@ -3381,7 +3380,7 @@
       "col_name": "名称",
       "col_code": "编号",
       "col_kind": "类型",
-      "col_held": "在押 / 容量",
+      "col_held": "人数 / 容量",
       "col_eternal": "永恒",
       "eternal_yes": "永恒",
       "eternal_no": "否",
@@ -3389,17 +3388,17 @@
       "capacity_unrecorded": "容量未记录",
       "read_only": "只读 · 只有持「管理界域」的人能改容量;其余各列来自神话语料,不经接口改",
       "empty_civ": "此文明尚未配置界域",
-      "occupancy_failed": "在押人数加载失败",
+      "occupancy_failed": "人数加载失败",
       "not_a_place": "— · 不是地方",
-      "edit_scope": "只有容量可改;其余各列来自神话语料,不经接口改。容量降到在押人数以下时谁都不挪,之后仍可发落到这里。",
+      "edit_scope": "只有容量可改;其余各列来自神话语料,不经接口改。容量降到现有人数以下时谁都不挪,之后仍可发落到这里。",
       "edit_capacity_of": "改 {{name}} 的容量",
       "capacity_label": "容量",
-      "full_warning": "已满:在押 {{held}}。谁都不挪,之后仍可发落到这里,选单会标「已满」。",
+      "full_warning": "已满:现有 {{held}}。谁都不挪,之后仍可发落到这里,选单会标「已满」。",
       "saved": "{{code}} 容量已保存",
       "saved_full": "{{code}} 容量已保存 · 已满({{held}} / {{cap}}):谁都不挪,之后仍可发落到这里。",
       "save_failed": "容量保存失败",
       "near": "将满",
-      "near_warning": "将满：在押 {{held}}，改为 {{cap}} 后占用 {{pct}}%。",
+      "near_warning": "将满：现有 {{held}}，改为 {{cap}} 后占用 {{pct}}%。",
       "keys": "Enter 保存 · Esc 取消"
     },
     "kind": {
@@ -3438,8 +3437,8 @@
       "terminal": "≡ 吞噬即终结",
       "legend_held": "■ 有灵魂",
       "legend_empty": "□ 空",
-      "legend_count": "数字 = 在押",
-      "legend_bar": "条长 = 在押 / 容量；≥ 78% 方块放大、加光圈；≥ 90% 右端一道竖线；没记容量的站只写在押",
+      "legend_count": "数字 = 此刻在这里的灵魂",
+      "legend_bar": "条长 = 人数 / 容量；≥ 78% 方块放大、加光圈；≥ 90% 右端一道竖线；没记容量的站只写人数",
       "read_only": "只读示意"
     },
     "facts": {
@@ -3453,9 +3452,9 @@
       "title": "界域树",
       "count": "{{n}} 处",
       "count_editable": "{{n}} 处 · 点容量数字可改",
-      "legend_full": "■ 满 = 在押 ≥ 容量",
+      "legend_full": "■ 满 = 人数 ≥ 容量",
       "legend_near": "◐ 将满 = ≥ 90%",
-      "legend_eternal": "≡ 永恒 = 不出狱、不轮回",
+      "legend_eternal": "≡ 永恒 = 不再离开、不轮回",
       "sheet_hint": "窄屏下点一行，从底部抽屉改容量"
     },
     "journey": {
@@ -3493,7 +3492,13 @@
     },
     "root": "根",
     "organizations_count": "{{count}} 个组织",
-    "no_organizations": "还没有登记任何机构。"
+    "no_organizations": "还没有登记任何机构。",
+    "halls": {
+      "CHINESE": "第五殿",
+      "EUROPEAN": "炼狱",
+      "EGYPTIAN": "两真之殿",
+      "GREEK": "岔路口的草地"
+    }
   },
   "actors": {
     "title": "神祇名录",
@@ -7054,6 +7059,10 @@
         "cn": "灵魂「{{soul}}」受刑计划第 {{order}} 站（{{tenant}}）已结束。"
       }
     },
+    "sentence_node_settled": {
+      "title": "到了最后的去处",
+      "body": "灵魂「{{soul}}」去处计划第 {{order}} 站（{{tenant}}）是最后的去处，之后不再去别处。"
+    },
     "sentence_node_waiting": {
       "title": "刑满暂留",
       "body": "灵魂「{{soul}}」在 {{tenant}} 的第 {{order}} 站刑满，因有未结案审判暂留当地；结案或撤案后回归。"
@@ -7087,6 +7096,10 @@
       "body_by_civ": {
         "cn": "灵魂「{{soul}}」的受刑计划已全部完成。"
       }
+    },
+    "sentence_plan_settled": {
+      "title": "去处已定",
+      "body": "灵魂「{{soul}}」的去处计划已走完，不再转生。"
     },
     "cross_sentence_submitted": {
       "title": "跨域审判节点已填写",
@@ -7701,7 +7714,7 @@
     "home": "原属",
     "current": "当前所在",
     "between_stops": "灵魂在原属地，下一站尚未开始",
-    "eternal": "永久刑期",
+    "eternal": "永久",
     "years": "刑期 {{years}} 年",
     "years_unrecorded": "刑期未记录",
     "plan_states": {
@@ -7811,7 +7824,7 @@
       "fill_title": "填写本文明这一站",
       "realm": "界域",
       "realm_placeholder": "选择本文明的界域",
-      "eternal_hint": "该界域是永久刑期，这一站只能排在最后",
+      "eternal_hint": "去该界域是永久的，这一站只能排在最后",
       "years": "刑期（年）",
       "years_hint": "留空表示未记录",
       "years_invalid": "请输入 0 或正整数",
@@ -8503,7 +8516,7 @@
   },
   "plaque": {
     "realms": "界域 · {{root}}",
-    "held": "在押 {{n}}",
+    "held": "现有 {{n}} 魂",
     "corpus_meta": "{{works}} 部 · {{n}} 条",
     "workflow_editor": "审批流编辑器",
     "workflow_instance": "审批实例",
@@ -8519,13 +8532,7 @@
     "office": {
       "rules": "规制司",
       "records": "典籍司",
-      "trials": "刑名司",
-      "court": {
-        "cn": "第十殿",
-        "eu": "米诺斯之庭",
-        "eg": "两真之殿",
-        "gr": "三判官之庭"
-      }
+      "trials": "刑名司"
     },
     "realm": {
       "cn": "酆都",
@@ -10753,7 +10760,10 @@
         "merits": "功过",
         "events": "事件",
         "lives": "轮回",
-        "sentence": "受刑"
+        "sentence": "去处",
+        "sentence_by_civ": {
+          "cn": "受刑"
+        }
       },
       "merits_all": "全部 {{n}} 条",
       "judge": {

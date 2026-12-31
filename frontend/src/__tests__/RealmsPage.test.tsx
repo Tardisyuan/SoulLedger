@@ -72,7 +72,7 @@ it("the route map marks an eternal stop with ≡ and its legend says what that m
   expect(eternal).toHaveLength(1);
   expect(map.querySelector('[data-station="DY_COURT_06_ETERNAL"]')!.querySelector('[data-eternal="true"]')).not.toBeNull();
   expect(map.querySelector('[data-station="DY_COURT_01_QINGUANG"]')!.querySelector('[data-eternal="true"]')).toBeNull();
-  expect(within(map as HTMLElement).getByTestId("map-legend-eternal")).toHaveTextContent("不出狱、不轮回");
+  expect(within(map as HTMLElement).getByTestId("map-legend-eternal")).toHaveTextContent("不再离开、不轮回");
 });
 
 it("opens a realm's structured facts on 说明 and never prints the maintainer prose", async () => {
@@ -331,7 +331,7 @@ describe("with realms.manage", () => {
     renderPage();
     const row = await editRow("SUB_GATE");
     fireEvent.change(within(row).getByRole("spinbutton"), { target: { value: "1" } });
-    expect(screen.getByTestId("capacity-full-warning")).toHaveTextContent("■ 已满:在押 3。谁都不挪");
+    expect(screen.getByTestId("capacity-full-warning")).toHaveTextContent("■ 已满:现有 3。谁都不挪");
     expect(screen.queryByTestId("capacity-near-warning")).toBeNull();
     fireEvent.click(within(row).getByRole("button", { name: "保存" }));
     expect(await screen.findByTestId("capacity-saved")).toHaveTextContent("已满(3 / 1)");
@@ -353,7 +353,7 @@ describe("with realms.manage", () => {
     await waitFor(() => expect(within(tree.querySelector('[data-realm-row="SUB_GATE"]') as HTMLElement).getByTestId("realm-held")).toHaveTextContent("9 / 10"));
     const row = await editRow("SUB_GATE");
     fireEvent.change(within(row).getByRole("spinbutton"), { target: { value: "10" } });
-    expect(screen.getByTestId("capacity-near-warning")).toHaveTextContent("◐ 将满：在押 9，改为 10 后占用 90%。");
+    expect(screen.getByTestId("capacity-near-warning")).toHaveTextContent("◐ 将满：现有 9，改为 10 后占用 90%。");
     fireEvent.change(within(row).getByRole("spinbutton"), { target: { value: "11" } });
     expect(screen.queryByTestId("capacity-near-warning")).toBeNull();
   });

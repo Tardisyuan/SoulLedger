@@ -78,8 +78,8 @@ interface CivilizationGroup {
  */
 function ActorRow({ actor, seatLabel }: { actor: Actor; seatLabel?: string }) {
   const { locale } = useI18n();
-  // `display_name` is `name_en` for an English reader (`get_localized_name`): lead with it and do not say it twice.
-  const english = locale === "en" && Boolean(actor.display_name);
+  // `display_name` is the reader's own column, or the English (`get_localized_name`): lead with it and do not say it twice.
+  const english = (locale === "en" || locale === "egy") && Boolean(actor.display_name);
   return (
     <tr
       data-actor-card={actor.name}

@@ -10,7 +10,7 @@ import { formatListDate } from "@soulledger/core/domain/dates";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { tenantLabel } from "@/src/lib/domainNames";
 import { usePlaque } from "@/src/components/plaque/Plaque";
-import { useCourtOffice, useHall } from "@/src/components/plaque/useHall";
+import { useHall } from "@/src/components/plaque/useHall";
 import { useMenuButtonConfig } from "@/src/hooks/useMenuButtonConfig";
 import { PageSection } from "@/components/ui/page-section";
 import { MenuGloss } from "@/src/components/layout/MenuGloss";
@@ -57,7 +57,7 @@ const STATUS_TONES: Record<string, BadgeTone> = {
 
 function DispatchPageContent() {
   const { t, locale } = useI18n();
-  const hall = useHall(useCourtOffice());
+  const hall = useHall();
   usePlaque({ hall });
   const buttonOn = useMenuButtonConfig();
   const { user } = useTenant();

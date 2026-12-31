@@ -616,7 +616,7 @@ describe("the shell", () => {
   it("shows the officer's hall in the identity band and the doors 审 / 册 / 我 (no 律: no page for it here)", async () => {
     renderOfficer(<Shell />);
     // The civilization's underworld name, not the tenant's English display_name (seen on the emulator).
-    expect(await screen.findByText("酆都")).toBeTruthy();
+    expect(await screen.findByText("第五殿")).toBeTruthy();
     expect(screen.queryByText("Chinese Afterlife")).toBeNull();
     // Me reads the role through the bundles, not the raw code.
     // A judge starts on 案卷台 (九.3), with 待办 the second page of 审.

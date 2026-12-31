@@ -71,10 +71,10 @@ describe("segmentRealm / pickHall", () => {
     expect(segmentRealm(tZh, null)).toBe("");
   });
 
-  it("writes the realm and the court; the realm alone without a court; the court alone without a realm", () => {
-    const withBoth = pickHall(tZh, { realm: "CN_DIYU", hall: "Diyu", court: "第十殿" });
-    expect(withBoth).toContain(tZh("plaque.realm.cn"));
-    expect(pickHall(tZh, { realm: "CN_DIYU", hall: "Diyu" })).toBe(tZh("plaque.realm.cn"));
+  it("writes 地府's court; the hall's own name without a court, and for a civilization that has one hall", () => {
+    expect(pickHall(tZh, { realm: "CN_DIYU", hall: "Diyu", court: "第十殿" })).toBe("第十殿");
+    expect(pickHall(tZh, { realm: "CN_DIYU", hall: "Diyu" })).toBe("第五殿");
+    expect(pickHall(tZh, { realm: "EU_HEAVEN_HELL", hall: "European Afterlife", court: "天堂" })).toBe("炼狱");
     expect(pickHall(tZh, { realm: "XX", court: "第十殿" })).not.toContain("XX");
     expect(pickHall(tZh, {})).toBe("");
   });

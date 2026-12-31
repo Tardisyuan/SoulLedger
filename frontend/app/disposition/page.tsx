@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTenant } from "@/src/contexts/TenantContext";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { usePlaque } from "@/src/components/plaque/Plaque";
-import { useCourtOffice, useHall, useHallCivilization } from "@/src/components/plaque/useHall";
+import { useHall, useHallCivilization } from "@/src/components/plaque/useHall";
 import { civKey } from "@soulledger/core/domain/sentenceNodeStates";
 import { useToast } from "@/src/contexts/ToastContext";
 import { dispositionApi, PAGE_SIZE, type Disposition } from "@soulledger/core/api";
@@ -76,7 +76,7 @@ export default function DispositionPage() {
 
 function DispositionPageContent() {
   const { t, locale } = useI18n();
-  const hall = useHall(useCourtOffice());
+  const hall = useHall();
   usePlaque({ hall });
   const { user } = useTenant();
   const hallCiv = useHallCivilization();

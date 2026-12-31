@@ -133,7 +133,7 @@ describe("page header", () => {
   it("names the civilization scope and offers the four segments", async () => {
     asRole("social.moderate");
     renderPage();
-    expect(screen.getByText("中国地府")).toBeInTheDocument();
+    expect(screen.getByText("第五殿")).toBeInTheDocument();
     for (const key of ["reports", "words", "mutes", "handled"]) expect(segment(key)).toBeInTheDocument();
     // The old 「待审内容」 tab is gone: rule hits are in the 举报 queue now.
     expect(screen.queryByRole("radio", { name: tZh("social_moderation.tabs.content") })).toBeNull();
@@ -792,9 +792,9 @@ describe("敏感词 · E-08b", () => {
     const target = within(dialog).getByLabelText(tZh("social_moderation.words.copy_target"));
     const source = within(dialog).getByLabelText(tZh("social_moderation.words.copy_source"));
     const confirm = within(dialog).getByRole("button", { name: tZh("social_moderation.words.copy_confirm") });
-    await within(target).findByRole("option", { name: "中国地府" });
+    await within(target).findByRole("option", { name: "第五殿" });
     fireEvent.change(target, { target: { value: "CN_DIYU" } });
-    expect(within(source).queryByRole("option", { name: "中国地府" })).toBeNull();
+    expect(within(source).queryByRole("option", { name: "第五殿" })).toBeNull();
     fireEvent.change(source, { target: { value: "EU_HEAVEN_HELL" } });
     fireEvent.click(confirm);
     await waitFor(() => expect(apiMock.copyWords).toHaveBeenCalledWith("EU_HEAVEN_HELL", "CN_DIYU"));

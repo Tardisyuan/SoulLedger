@@ -1,4 +1,4 @@
-import { CIVILIZATION_SHORT_CODES, TENANT_CODE_TO_CIVILIZATION } from "@soulledger/core/config/civilizations";
+import { CIVILIZATION_SHORT_CODES, hallNameOf, realmLabel, type HallNames } from "@soulledger/core/config/civilizations";
 import { localName } from "@soulledger/core/domain/localName";
 
 type T = (key: string) => string;
@@ -14,17 +14,15 @@ export function roleLabel(t: T, name: string, role?: { display_name?: string | n
 }
 
 /**
- * 殿的名字。四个种子殿读语言包(`organization.civilizations.*`):库里是「Chinese Afterlife」,`/realms`
- * 叫它「中国地府」。后来建的殿不在语言包里,读库里的名字。
+ * 殿的名字:殿自己的 `hall_name`(第五殿 / 炼狱 / 两真之殿 / 岔路口的草地,用户 2027-01-01),处处同一个。
+ * 行里带着就读行里的;只带代码的行,四个种子殿读语言包(`organization.halls.*`);再没有才是 `display_name`。
  */
 export function tenantLabel(
   t: T,
-  tenant: { code?: string | null; display_name?: string | null; display_name_en?: string | null } | null | undefined,
+  tenant: ({ code?: string | null; display_name?: string | null; display_name_en?: string | null } & HallNames) | null | undefined,
   locale?: string,
 ): string {
-  const civilization = TENANT_CODE_TO_CIVILIZATION[tenant?.code ?? ""];
-  if (civilization) return t(`organization.civilizations.${civilization}`);
-  return localName(tenant, locale, "display_name") || tenant?.code || "";
+  return hallNameOf(tenant, locale) || realmLabel(t, tenant?.code, localName(tenant, locale, "display_name") || tenant?.code || "");
 }
 
 /**
