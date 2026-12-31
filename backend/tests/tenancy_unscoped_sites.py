@@ -362,7 +362,7 @@ SITES = [
     ('apps/soul_push/services.py', 'Judgment.all_objects', 2, 'PK', 'CONTEXT', "_wangsi_rule: one judgment by the id in the soul's own event payload; reads only grievance_decided_at for the dedupe key ‖ _conclusion_kind: the one judgment the soul's own JUDGMENT_CONCLUDED event names, by its pk; returns which sentence to push"),
     ('apps/soul_accounts/serializers.py', 'CaptureWarrant.all_objects', 1, 'PK', 'CONTEXT', "the signed-in soul's own open warrant, by soul FK"),
     ('apps/soul_accounts/serializers.py', 'SoulPathEntry.all_objects', 1, 'PK', 'CONTEXT', "the signed-in soul's own open path entry, by soul id"),
-    ('apps/soul_accounts/serializers.py', 'Judgment.all_objects', 2, 'PK', 'CONTEXT', "the signed-in soul's own judgments of this life, by soul FK and cycle"),
+    ('apps/soul_accounts/serializers.py', 'Judgment.all_objects', 3, 'PK', 'CONTEXT', "the signed-in soul's own judgments of this life, by soul FK and cycle"),
     ('apps/soul_push/services.py', 'DispatchRecord._base_manager', 1, 'PK', 'CONTEXT', 'dispatch looked up by the pk carried in the push dedupe key'),
     ('apps/souls/admin.py', 'Soul.all_objects', 1, 'PK', 'CONTEXT', 'Django admin (superuser); reads the old email of the row being saved'),
     ('apps/souls/importer.py', 'Soul.all_objects', 1, 'FILTERED', 'CONTEXT', 'explicit tenant=tenant'),

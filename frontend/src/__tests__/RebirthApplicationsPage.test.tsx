@@ -11,7 +11,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import RebirthApplicationsPage from "@/app/rebirth-applications/page";
 import { tZh } from "./support/zhBundle";
 import { renderWithProviders } from "./support/render";
-import { mockShowToast, page, http } from "./support/mocks";
+import { page, http } from "./support/mocks";
 
 jest.mock("@soulledger/core/api", () => ({
   PAGE_SIZE: 20,

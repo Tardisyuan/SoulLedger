@@ -14,6 +14,7 @@ from apps.authentication.mfa import OWNER_CONFIRM_METHODS, SECOND_FACTOR_METHODS
 from apps.core.dates import hall_today
 from apps.core.problems import ProblemSerializer
 from apps.judgment.deadline import WAITING_STEPS, waiting_of
+from apps.judgment.models import GrievanceStatus, Judgment, JudgmentKind, JudgmentMethod
 from apps.reincarnation.models import RebirthForm
 from apps.sentence_plan.soul_view import PLAN_STATES as SOUL_PLAN_STATES
 from apps.sentence_plan.soul_view import STATION_STATUSES as SOUL_STATION_STATUSES
@@ -260,6 +261,10 @@ class MeVestibuleSerializer(serializers.Serializer):
 NEGATIVE_CONFESSION_STATES = ("TRUTHFUL", "UNTRUTHFUL", "UNHEARD")
 
 
+#: `judgment.deadline.waiting_of` 的步骤里,还没进两真之殿的三种。
+BEFORE_THE_HALL = ("EMBALMING", "NAMELESS", "IMPROPER_BURIAL")
+
+
 class MeNegativeConfessionItemSerializer(serializers.Serializer):
     n = serializers.IntegerField()
     state = serializers.ChoiceField(choices=NEGATIVE_CONFESSION_STATES)
@@ -314,6 +319,8 @@ class MeProfileSerializer(serializers.Serializer):
     european_vestibule = serializers.SerializerMethodField()
     #: 埃及:本世受称量的那件审判,四十二条否认已听的计数 `{truthful, untruthful, unheard, total}`;没有这样的案子为 null。
     negative_confession = serializers.SerializerMethodField()
+    #: 埃及:案子还没到两真之殿时停在哪一步(制作木乃伊 / 无名 / 葬仪未完);到了、或没有在办的案子,为 null。
+    before_the_hall = serializers.SerializerMethodField()
     #: 地府:本世最近一次枉死城超度(冤情属实 · 超度)的时刻;没有为 null。
     wangsi_delivered_at = serializers.SerializerMethodField()
 
@@ -348,7 +355,6 @@ class MeProfileSerializer(serializers.Serializer):
     @extend_schema_field(MeNegativeConfessionSerializer(allow_null=True))
     def get_negative_confession(self, soul):
         from apps.judgment import confessions
-        from apps.judgment.models import Judgment, JudgmentKind, JudgmentMethod
 
         judgment = (Judgment.all_objects.filter(soul=soul, cycle=self.context["account"].cycle, is_deleted=False,
                                                 judgment_method=JudgmentMethod.HEART_WEIGHING)
@@ -356,10 +362,17 @@ class MeProfileSerializer(serializers.Serializer):
         tally = judgment and confessions.tally(judgment)
         return MeNegativeConfessionSerializer({**tally, "items": confessions.items(judgment)}).data if tally else None
 
+    @extend_schema_field(serializers.ChoiceField(choices=BEFORE_THE_HALL, allow_null=True))
+    def get_before_the_hall(self, soul):
+        if soul.current_state != SoulState.JUDGING or soul.home_civilization != Civilization.EGYPTIAN:
+            return None
+        case = (Judgment.all_objects.filter(soul=soul, cycle=self.context["account"].cycle, is_deleted=False)
+                .order_by("-created_at").first())
+        waiting = case and waiting_of(case)
+        return waiting["step"] if waiting and waiting["step"] in BEFORE_THE_HALL else None
+
     @extend_schema_field(serializers.DateTimeField(allow_null=True))
     def get_wangsi_delivered_at(self, soul):
-        from apps.judgment.models import GrievanceStatus, Judgment
-
         at = (Judgment.all_objects.filter(soul=soul, cycle=self.context["account"].cycle, is_deleted=False,
                                           grievance_status=GrievanceStatus.DELIVERED)
               .order_by("-grievance_decided_at").values_list("grievance_decided_at", flat=True).first())
