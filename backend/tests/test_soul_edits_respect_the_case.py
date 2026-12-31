@@ -266,3 +266,17 @@ def test_a_guardian_serves_a_warrant_but_neither_issues_nor_revokes_it(cn_tenant
     assert guardian.post(f"{url}{warrant.pk}/capture/", {}, format="json").status_code == 200
     assert guardian.post(f"{url}{warrant.pk}/hand-over/", {}, format="json").status_code == 200
     assert Soul.objects.get(pk=soul.pk).current_state == SoulState.JUDGING
+
+
+@pytest.mark.parametrize("given, kept", [
+    ("\u202e甲\u200b魂\u2069", "甲魂"),
+    ("甲\n魂\t", "甲 魂"),
+    ("\U00013000\U00013430\U00013001", "\U00013000\U00013430\U00013001"),  # 圣书体的排版控制符是名字的一部分
+    ("نه\u200cنگ", "نه\u200cنگ"),
+])
+def test_a_name_keeps_no_invisible_control_characters(cn_admin, given, kept):
+    res = cn_admin.post("/api/v1/souls/", {"name": given, "civilization": "CHINESE"}, format="json")
+    assert res.status_code == 201, res.data
+    soul = Soul.objects.get(pk=res.data["id"])
+    assert soul.name == kept
+    assert _patch(cn_admin, soul, name="\u202e\u200b").status_code == 400  # nothing left of it

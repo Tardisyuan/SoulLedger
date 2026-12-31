@@ -92,6 +92,11 @@ def test_preview_never_writes(world):
     assert AuditLog.objects.count() == before_audit
 
 
+def test_control_characters_in_a_name_are_dropped_so_it_is_the_same_name(world):
+    r = _post(world["client"], PREVIEW, HEADER + _row() + _row(name="甲\u202e魂") + _row(name="\u202e"))
+    assert _errors(r) == [set(), {("name", "duplicate_in_file")}, {("name", "required")}]
+
+
 def test_preview_reports_every_bad_row_not_just_the_first(world):
     r = _post(world["client"], PREVIEW, HEADER + _row(name="") + _row(name="乙魂") + _row(civilization="MARS"))
     assert _errors(r) == [{("name", "required")}, set(), {("civilization", "invalid_civilization")}]

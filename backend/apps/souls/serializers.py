@@ -32,6 +32,7 @@ from apps.souls.dates import (
 )
 from apps.souls.fields import HistoricalDateField
 from apps.souls.models import CIVILIZATION_TENANT, Civilization, Soul, SoulState
+from apps.souls.names import NameField
 from apps.souls.record_models import DEMERIT_CATEGORIES, MERIT_CATEGORIES, RecordCategory, RecordType, SoulRecord
 from apps.tenants.models import Tenant
 
@@ -732,6 +733,8 @@ class SoulSerializer(ArchiveSerializerMixin, FieldPermissionMixin, serializers.M
     # "YYYY-MM-DD" strings on write for backward compatibility.
     birth_date = HistoricalDateField(prefix="birth")
     death_date = HistoricalDateField(prefix="death")
+    name = NameField(max_length=255)
+    birth_name = NameField(max_length=255, required=False, allow_blank=True)
     # 阳寿 (2026-10-24): the fated date of death an officer records; see Soul.fated_death_year.
     fated_death_date = HistoricalDateField(prefix="fated_death", required=False)
     # Soul.civilization is a property derived from the tenant code. The list

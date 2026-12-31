@@ -31,6 +31,7 @@ from django.db.models.functions import Lower
 from apps.core.dates import hall_today
 from apps.souls.dates import check_not_future, check_soul_dates, validate_historical_date
 from apps.souls.models import Civilization, Soul
+from apps.souls.names import clean_name
 from apps.tenants.models import Tenant
 
 #: Most data rows one file may carry. A product limit, not a technical one: a larger
@@ -165,7 +166,7 @@ def validate_csv(data: bytes, tenant) -> list[RowResult]:
     for line_no, cells in raw_rows:
         values = {c: "" for c in COLUMNS}
         for col, cell in zip(header, cells, strict=False):
-            values[col] = cell.strip()
+            values[col] = clean_name(cell) if col in ("name", "birth_name") else cell.strip()
         res = RowResult(row=line_no, values=values)
         if len(cells) > len(header):
             res.add("_row", "too_many_cells")
