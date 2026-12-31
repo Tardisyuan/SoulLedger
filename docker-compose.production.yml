@@ -13,6 +13,9 @@ x-logging: &logging
 
 services:
   db:
+    # Sized to the 1g limit below. pg_stat_statements says which SQL costs what (docs/DEPLOYMENT.md「数据库超时与连接数」);
+    # it keeps no parameter values, which a slow-statement log would (names, letters).
+    command: postgres -c shared_preload_libraries=pg_stat_statements -c shared_buffers=256MB -c effective_cache_size=768MB -c random_page_cost=1.1 -c log_lock_waits=on
     volumes:
       - /data/postgres:/var/lib/postgresql/data
     restart: always
@@ -70,13 +73,19 @@ services:
       DISABLE_SERVER_SIDE_CURSORS: "true"
       # PgBouncer does not pass libpq `options` on: the statement timeout goes on the role (docs/DEPLOYMENT.md「上线清单」§4).
       DB_STATEMENT_TIMEOUT_MS: "0"
+      # daphne's connections, at most (settings.py `_apply_pool`). The workers keep theirs per thread and do not set it.
+      DB_POOL_SIZE: "20"
       # 帖子图片由 nginx 发(nginx.conf `/protected-media/`);后端只验签名与可见性。
       POST_MEDIA_X_ACCEL: "true"
     depends_on:
       - pgbouncer
+    # migrate goes to the server itself, past pgbouncer, which takes no PGOPTIONS. A migration that waits 5 s for a
+    # lock gives up (the container restarts and tries again) instead of queueing every request behind it; building
+    # an index may take longer than the role's statement_timeout.
     command: >
       sh -c "python manage.py collectstatic --noinput &&
-             python manage.py migrate &&
+             DATABASE_URL=$$(echo $$DATABASE_URL | sed s/@pgbouncer:/@db:/) DB_POOL_SIZE=0
+             PGOPTIONS='-c lock_timeout=5s -c statement_timeout=0' python manage.py migrate &&
              python manage.py migrate_shards &&
              python manage.py bootstrap_system_admin &&
              python manage.py setup_scheduled_tasks &&

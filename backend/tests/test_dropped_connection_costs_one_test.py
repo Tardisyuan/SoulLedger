@@ -4,7 +4,7 @@
 `InterfaceError: connection already closed`,共 150 条。
 
 子进程跑一个小套件，用一个「每个方法都抛 connection already closed」的假连接
-顶替 Django 手里的连接 —— 这就是 psycopg2 在链路断掉之后的样子。跑两遍:
+顶替 Django 手里的连接 —— 这就是 psycopg 在链路断掉之后的样子。跑两遍:
 
   - 带钩子:断的那条照样红，下一条能查询;普通断言失败不关连接。
   - 用 `-p no:config.testdb` 去掉钩子:下一条也红。这一遍证明探针真的复现了事故,
@@ -48,7 +48,7 @@ _kept = {}
 
 
 class Dead:
-    """A psycopg2 connection after the link died: everything raises, close() does not."""
+    """A psycopg connection after the link died: everything raises, close() does not."""
 
     def close(self):
         pass
@@ -159,17 +159,17 @@ def test_without_the_hook_every_later_test_fails(tmp_path):
         "django.OperationalError:could not receive data from server: Operation timed out",
         "django.OperationalError:server closed the connection unexpectedly",
         "django.OperationalError:terminating connection due to administrator command",
-        "psycopg2.InterfaceError:connection already closed",
-        "psycopg2.OperationalError:could not receive data from server: Operation timed out",
+        "psycopg.OperationalError:the connection is closed",
+        "psycopg.OperationalError:could not receive data from server: Operation timed out",
     ],
 )
 def test_connection_level_errors_count(exc):
-    import psycopg2
+    import psycopg
     from django import db
 
     module, _, message = exc.partition(":")
     kind, _, name = module.partition(".")
-    cls = getattr(db if kind == "django" else psycopg2, name)
+    cls = getattr(db if kind == "django" else psycopg, name)
     assert testdb.is_connection_lost(cls(message))
 
 

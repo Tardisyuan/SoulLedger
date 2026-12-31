@@ -24,8 +24,8 @@ fi
 
 demo_pg() { # demo_pg "<sql>" — against the server's postgres database
     "$PY" - "$1" <<'PYEOF'
-import os, sys, psycopg2
-k = psycopg2.connect(os.environ["SL_PG_BASE"] + "/postgres")
+import os, sys, psycopg
+k = psycopg.connect(os.environ["SL_PG_BASE"] + "/postgres")
 k.autocommit = True
 k.cursor().execute(sys.argv[1])
 PYEOF

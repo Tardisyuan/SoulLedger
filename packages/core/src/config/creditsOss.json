@@ -96,9 +96,9 @@
       "url": "https://pypi.org/project/pillow-heif/"
     },
     {
-      "name": "psycopg2-binary",
-      "licence": "LGPL with exceptions",
-      "url": "https://pypi.org/project/psycopg2-binary/"
+      "name": "psycopg",
+      "licence": "LGPL-3.0-only",
+      "url": "https://pypi.org/project/psycopg/"
     },
     {
       "name": "python-dotenv",

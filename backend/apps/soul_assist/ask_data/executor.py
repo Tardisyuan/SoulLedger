@@ -9,8 +9,8 @@ alias>` (config/shard_db `ask_data_shard_databases`), where the same grants and 
 What stops a bad statement is, in order, the gate (gate.py), then `_one_statement` here, then this
 connection's role and the RLS policy (setup.py): column-level SELECT only, rows of the current hall only.
 
-`_one_statement` exists because the policy trusts `app.tenant_id`, a setting any role may write, and psycopg2
-sends a text through the simple query protocol, which runs every statement in it. So the executor itself,
+`_one_statement` exists because the policy trusts `app.tenant_id`, a setting any role may write, and psycopg
+sends a text without parameters through the simple query protocol, which runs every statement in it. So the executor itself,
 gate or no gate, sends exactly one statement, never one that ends or restarts the transaction, and never one
 that calls `set_config`: the hall setting is written by this module only (ADR 0007).
 """
@@ -164,7 +164,7 @@ def run(sql: str, tenant_id, *, using: str = ALIAS) -> Result:
                 columns = [c[0] for c in cursor.description or ()]
     except DatabaseError as exc:
         cause = exc.__cause__
-        code = _SQLSTATE.get(getattr(cause, "pgcode", None) or getattr(cause, "sqlstate", None), EXECUTION_ERROR)
+        code = _SQLSTATE.get(getattr(cause, "sqlstate", None), EXECUTION_ERROR)
         logger.warning("ask_data: %s (tenant %s): %s", code, tenant, exc)
         raise ExecutionError(code) from exc
     return Result(columns=columns, rows=rows, truncated=truncated,

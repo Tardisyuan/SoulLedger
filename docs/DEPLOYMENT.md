@@ -149,9 +149,19 @@ DC="docker compose -f docker-compose.yml -f docker-compose.production.yml"
 
 - **`statement_timeout`**:直连 PostgreSQL 时由 `DB_STATEMENT_TIMEOUT_MS`(默认 60 秒)给每个别名带上。经 PgBouncer(生产叠加文件)
   不能用连接参数,设在角色上:`ALTER ROLE soulledger SET statement_timeout = '60s';`(各分库若用不同角色,每个角色一条),
-  分库上再加 `ALTER ROLE … SET idle_in_transaction_session_timeout = '60s'`。迁移里有超过 60 秒的单条语句(大表建索引)时,
-  迁移前临时 `SET statement_timeout = 0` 或在那一条迁移里 `RunSQL("SET LOCAL statement_timeout = 0")`。
-- **连接预算**:每个线程 / worker 对每个摸到的别名各持一条长连接(`conn_max_age=600`)。分库形态下灵魂端与全局任务会摸到
+  分库上再加 `ALTER ROLE … SET idle_in_transaction_session_timeout = '60s'`。
+- **迁移**(2026-12-31):生产叠加文件的 `migrate` 直连 `db`(不经 PgBouncer),带 `lock_timeout=5s`、`statement_timeout=0`:
+  等不到锁就放弃,容器重启再试,不让后面的请求全排在它后面;大表建索引不受 60 秒限制。`migrate_shards` 走各自的 URL,
+  上分库那天照此处理。100 万灵魂、1300 万事件时一次建 / 删八个索引实测 43 秒,期间写这些表的请求会等。
+- **连接池**(2026-12-31):`DB_POOL_SIZE`(生产叠加文件里 backend 是 20)给每个别名一个进程内的池,用完还回去。
+  daphne 每个请求一条新线程,长连接从来用不上,每个请求都重连一次:100 万灵魂的压测里 `/me/` 从 30 ms 降到 16 ms。
+  celery 不设,它的线程会复用。
+- **哪条 SQL 最贵**:生产叠加文件已加载 `pg_stat_statements`,首次上线后执行一次 `CREATE EXTENSION IF NOT EXISTS pg_stat_statements;`,
+  之后 `SELECT calls, mean_exec_time, query FROM pg_stat_statements ORDER BY total_exec_time DESC LIMIT 20;`。它不存参数值;
+  慢语句日志会把姓名、书信写进日志,所以没开。
+- **Redis**:人多之前把可丢的缓存分到另一台(`REDIS_CACHE_URL`,`apps/core/cache.py` 的 `data`)。同一台满了是 `noeviction`:
+  写入被拒,登录计数与锁也跟着拒。聊天出问题时 `MATRIX_ENABLED=False` 重启 backend 即可单独关掉。
+- **连接预算**:没有池的进程里,每个线程 / worker 对每个摸到的别名各持一条长连接(`conn_max_age=600`);有池的最多 `DB_POOL_SIZE × 别名数`。分库形态下灵魂端与全局任务会摸到
   全部 5 个别名,所以按 **5 × 并发线程数** 算:daphne 线程池 + celery `--concurrency=2` + beat。生产叠加文件的 PgBouncer
   只配了一个库(`DATABASE_URL`)、`MAX_CLIENT_CONN 200`、`DEFAULT_POOL_SIZE 20`:加分库时 (a) 给 PgBouncer 配上 4 个分库的条目
   (edoburu 镜像用 `DATABASES_*` 或挂一份 `pgbouncer.ini`),`SHARD_DATABASE_URL_<CIV>` 指向 PgBouncer 而不是直连;(b) `MAX_CLIENT_CONN`

@@ -105,7 +105,7 @@ def use_templates(databases: dict, templates: dict) -> None:
 # connection by itself only when the error surfaces while it rolls back the
 # outermost atomic block (it closes and reconnects there). Anywhere else -- a
 # transactional test's flush, the next test's atomic.__enter__ -- it keeps the
-# dead psycopg2 object, and ensure_connection() never reconnects a non-None one.
+# dead connection object, and ensure_connection() never reconnects a non-None one.
 #
 # So: when any phase of a test raised a connection-level error, close every
 # connection after its teardown (pytest-django's per-test atomics are exited by
@@ -126,6 +126,7 @@ KEEPALIVES = {
 
 _CONNECTION_LOST = (
     "connection already closed",
+    "the connection is closed",  # psycopg 3's words for it
     "could not receive data",
     "server closed the connection",
     "operation timed out",
@@ -144,15 +145,15 @@ def add_keepalives(databases: dict) -> None:
 
 
 def is_connection_lost(exc) -> bool:
-    """InterfaceError / OperationalError (Django's or psycopg2's) whose message
+    """InterfaceError / OperationalError (Django's or psycopg's) whose message
     says the link is gone, anywhere along the cause/context chain."""
     from django.db import InterfaceError, OperationalError
 
     kinds = (InterfaceError, OperationalError)
     with contextlib.suppress(ImportError):
-        import psycopg2
+        import psycopg
 
-        kinds += (psycopg2.InterfaceError, psycopg2.OperationalError)
+        kinds += (psycopg.InterfaceError, psycopg.OperationalError)
     seen = set()
     while exc is not None and id(exc) not in seen:
         seen.add(id(exc))

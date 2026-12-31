@@ -206,6 +206,15 @@ class TestDockerConfiguration:
             assert 'pgbouncer' in env['DATABASE_URL'], f"{name} bypasses the pool"
             assert env.get('DISABLE_SERVER_SIDE_CURSORS') == 'true', name
 
+    def test_migrate_goes_past_the_pooler_and_does_not_wait_for_a_lock(self):
+        """PgBouncer refuses PGOPTIONS, so the limits need the direct connection; without `lock_timeout` one waiting
+        ALTER TABLE holds up every request on that table."""
+        backend = _production_services()['backend']
+        step = next(s for s in backend['command'].split('&&') if s.rstrip().endswith('manage.py migrate'))
+        assert 's/@pgbouncer:/@db:/' in step and 'lock_timeout=5s' in step and 'DB_POOL_SIZE=0' in step
+        assert int(backend['environment']['DB_POOL_SIZE']) > 0
+        assert 'DB_POOL_SIZE' not in _production_services()['celery']['environment'], "a pool the forked workers share"
+
     def test_nginx_config_exists(self):
         """nginx.conf should exist"""
         assert os.path.exists(NGINX_CONF), f"Expected {NGINX_CONF} to exist"

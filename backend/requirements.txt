@@ -6,7 +6,7 @@ django-filter>=23.0
 django-cors-headers>=4.3
 
 # Database
-psycopg2-binary>=2.9
+psycopg[binary,pool]>=3.3
 dj-database-url>=2.0
 
 # HTTP

@@ -361,7 +361,7 @@ def _kept_or_fresh_templates(config, fresh):
     import time
     from pathlib import Path
 
-    import psycopg2
+    import psycopg
     from django.conf import settings
     from django.db import connections
 
@@ -408,7 +408,7 @@ def _kept_or_fresh_templates(config, fresh):
 
     def digests(alias, name):
         d = connections[alias].settings_dict
-        conn = psycopg2.connect(dbname=name, user=d["USER"], password=d["PASSWORD"], host=d["HOST"],
+        conn = psycopg.connect(dbname=name, user=d["USER"], password=d["PASSWORD"], host=d["HOST"],
                                 port=d["PORT"] or 5432)
         try:
             with conn.cursor() as cursor:

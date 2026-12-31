@@ -266,7 +266,7 @@ def test_the_date_and_series_functions_the_gate_allows_run_as_the_read_only_role
 
 FORGES = [
     # (text, the code the executor refuses it with). Each would read hall B, or run outside the read-only
-    # transaction, if it reached the database: psycopg2 sends a text as one simple query, which runs every
+    # transaction, if it reached the database: psycopg sends a text as one simple query, which runs every
     # statement in it, and app.tenant_id is a setting any role may write (ADR 0007).
     ("SELECT set_config('app.tenant_id', '{b}', true); SELECT id FROM judgment_judgment", "multiple_statements"),
     ("SET LOCAL app.tenant_id = '{b}'; SELECT id FROM judgment_judgment", "multiple_statements"),

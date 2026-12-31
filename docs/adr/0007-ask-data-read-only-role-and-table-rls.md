@@ -65,7 +65,7 @@ request and an explicit way to cross halls. None of that is done.
   database rebuilt from migrations does not have them until `ask_data_setup` runs again. A table renamed in a
   migration leaves its old grants and policy behind until the next run, and `schema.yaml` has to change with it.
 - **The hall setting is a value any role can write; the executor makes sure only it writes it.** `app.tenant_id`
-  is a custom setting: any role can change it with `set_config` or `SET`. psycopg2 sends a statement through the
+  is a custom setting: any role can change it with `set_config` or `SET`. psycopg sends a statement through the
   simple query protocol, so a text holding several statements runs all of them. Until 2026-11-21 that was a known
   gap whenever the gate was bypassed: `SELECT set_config('app.tenant_id', '<B>', true); SELECT …` read hall B,
   and `COMMIT; SELECT …` ran the rest outside the read-only transaction and its 3 s timeout.

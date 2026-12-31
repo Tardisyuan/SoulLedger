@@ -93,6 +93,18 @@ def test_db_conn_max_age_reaches_default_and_every_shard(value, want):
                                                                                         want)
 
 
+@pytest.mark.parametrize("size, pooled", [(None, False), ("0", False), ("7", True)])
+def test_db_pool_size_gives_every_alias_its_pool_and_no_kept_connections(size, pooled):
+    """Django refuses a pool beside a CONN_MAX_AGE, on the first query and not at startup."""
+    env = {**ALL, **({"DB_POOL_SIZE": size} if size else {})}
+    proc, out = _settings_in_a_fresh_process(**env)
+    assert proc.returncode == 0, proc.stderr[-2000:]
+    for alias in civilization_aliases():  # default is SQLite here
+        db = out["databases"][alias]
+        pool = db["OPTIONS"].get("pool")
+        assert (pool["max_size"] if pool else None, db["CONN_MAX_AGE"]) == ((7, 0) if pooled else (None, 600)), alias
+
+
 def test_a_url_that_names_no_civilization_refuses_to_start():
     proc, _ = _settings_in_a_fresh_process(**{f"{ENV_PREFIX}CHINA": PG.format("china")})
     assert proc.returncode != 0 and "civ_china" in proc.stderr and "name no civilization" in proc.stderr, proc.stderr[-2000:]

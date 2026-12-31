@@ -268,6 +268,22 @@ def _apply_statement_timeout(databases: dict, ms: int) -> None:
             options["options"] = f"{options.get('options', '')} -c statement_timeout={ms}".strip()
 
 
+def _apply_pool(databases: dict, size: int) -> None:
+    """Every PostgreSQL alias takes its connections from a pool of at most `size` per process; 0 = no pool, a
+    connection per thread for DB_CONN_MAX_AGE seconds.
+
+    For daphne: each of its requests runs in a new thread, so a kept connection was never found again and every
+    request opened its own (2026-12-31, a million souls: `/me/` 30 ms without the pool, 16 ms with it). Django
+    refuses a pool together with CONN_MAX_AGE. Celery reuses its threads and keeps DB_CONN_MAX_AGE."""
+    if size <= 0:
+        return
+    for db in databases.values():
+        if "postgresql" in db["ENGINE"]:
+            db["CONN_MAX_AGE"] = 0
+            db.setdefault("OPTIONS", {})["pool"] = {"min_size": 0, "max_size": size, "timeout": 10}
+
+
+_apply_pool(DATABASES, int(os.getenv("DB_POOL_SIZE", "0") or 0))
 #: Milliseconds; applies to the control database and every shard alias alike.
 DB_STATEMENT_TIMEOUT_MS = int(os.getenv("DB_STATEMENT_TIMEOUT_MS", "60000") or 0)
 _apply_statement_timeout(DATABASES, DB_STATEMENT_TIMEOUT_MS)

@@ -135,7 +135,7 @@ SQL → 服务端命名游标(`connection.chunked_cursor()`,写语句仍用普�
 单库形态不变。
 库错按 SQLSTATE 归成 `timeout`(57014)、`permission_denied`(42501)、`read_only`(25006),其余 `execution_error`(原文进日志)。
 
-**执行器自己的单语句检查(第 2 步加的,纵深防御)。** 库墙信任 `app.tenant_id`,而这是任何角色都能写的设置;psycopg2 用简单查询协议,
+**执行器自己的单语句检查(第 2 步加的,纵深防御)。** 库墙信任 `app.tenant_id`,而这是任何角色都能写的设置;psycopg 用简单查询协议,
 一段文本里的每条语句都会执行。子代理 B 记下的缺口:绕过闸门时,`SELECT set_config('app.tenant_id','<B>',true); SELECT …` 读到 B 殿,
 `COMMIT; SELECT …` 跑到只读事务之外。现在 `executor._one_statement` 在**发送任何东西之前**用 sqlglot 解析并拒绝:
 不是恰好一条(`multiple_statements`)、根不是查询或 DML(`not_a_select`,白名单:sqlglot 把 `START TRANSACTION`、`ABORT`、
