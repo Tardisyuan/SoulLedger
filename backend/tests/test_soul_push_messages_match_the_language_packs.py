@@ -32,7 +32,8 @@ def test_backend_copy_equals_the_language_pack(locale):
 
 def test_every_kind_the_rules_can_produce_has_text_in_every_locale():
     kinds = set(services.KIND_CATEGORY)
-    assert {"rebirth_approved", "rebirth_rejected", "rebirth_appeal_rejected",
+    assert {"rebirth_approved", "rebirth_rejected", "rebirth_appeal_rejected", "rebirth_terminated",
+            "rebirth_path_proposed", "stop_served", "term_extended",
             "cooldown_shortening_approved", "cooldown_shortening_rejected", "judgment_result",
             "disposition_executed", "appeal_upheld", "appeal_amended", "residence_approved", "residence_started", "residence_returned",
             "sentence_waiting", "sentence_completed", "sentence_amended", "sentence_pardoned", "chat_message",
@@ -51,10 +52,10 @@ def test_every_kind_the_rules_can_produce_has_text_in_every_locale():
 
 
 def test_results_are_told_apart_but_each_rebirth_kind_has_its_own_text():
-    """批准与驳回在锁屏上区分(2026-09-18 用户决定):三种结果的文案两两不同。"""
+    """批准、驳回、终止在锁屏上区分(2026-09-18 用户决定):每种结果的文案两两不同。"""
     for locale, pack in MESSAGES.items():
-        texts = {(pack[k]["title"], pack[k]["body"]) for k in services.REBIRTH_STATUS_KINDS.values()}
-        assert len(texts) == 3, locale
+        kinds = [k for k in services.REBIRTH_STATUS_KINDS.values() if k in pack]  # egy may lack one (above)
+        assert len({(pack[k]["title"], pack[k]["body"]) for k in kinds}) == len(kinds) >= 3, locale
 
 
 def test_a_pending_egy_kind_reads_as_english_and_a_translated_one_does_not(monkeypatch):

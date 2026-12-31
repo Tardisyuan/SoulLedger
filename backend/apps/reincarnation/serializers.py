@@ -12,9 +12,19 @@ from apps.reincarnation.models import SIX_PATHS, RebirthForm, Reincarnation
 from apps.reincarnation.seats import held_until
 from apps.reincarnation.services import needs_soup
 from apps.soul_accounts.models import RebirthApplication
-from apps.soul_accounts.rebirth import target_hall_of
 from apps.soul_accounts.serializers import TargetHallSerializer
 from apps.souls.models import Soul
+
+
+def one_of_the_six(value):
+    """Refuses everything outside SIX_PATHS rather than naming OTHER, so a choice added to the model later for storage
+    reasons is refused here by default instead of silently becoming writable."""
+    if value not in SIX_PATHS:
+        raise serializers.ValidationError(
+            f"'{value}' is a stored-only value, not one of the six paths "
+            f"(六道). Choose one of: {', '.join(form.value for form in SIX_PATHS)}."
+        )
+    return value
 
 
 class RebirthRequestSerializer(serializers.Serializer):
@@ -41,8 +51,8 @@ class RebirthRequestSerializer(serializers.Serializer):
     remain readable through the admin and the API filter, but nothing may
     newly write it — it is not a seventh path. (`/complete/`, which fell back
     to an existing record's form, was removed 2026-10-27: it wrote a second
-    record. `/reborn/` is the one action left; omitted, it is HUMAN for a soul
-    of Diyu and OTHER for a Greek one — see `rebirth_form_for`.)
+    record. `/reborn/` is the one action left; omitted, it is what the
+    soul asked for or the merit balance suggests, and OTHER for a Greek one — see `rebirth_form_for`.)
 
     OTHER is kept in the ChoiceField's own choices and refused one layer
     later, in validate_rebirth_form. Narrowing the choices to SIX_PATHS would
@@ -74,15 +84,24 @@ class RebirthRequestSerializer(serializers.Serializer):
     rebirth_form_reason = serializers.CharField(required=False, allow_blank=True, max_length=500)
 
     def validate_rebirth_form(self, value):
-        """Refuses everything outside SIX_PATHS rather than naming OTHER, so
-        a choice added to the model later for storage reasons is refused here
-        by default instead of silently becoming writable."""
-        if value not in SIX_PATHS:
-            raise serializers.ValidationError(
-                f"'{value}' is a stored-only value, not one of the six paths "
-                f"(六道). Choose one of: {', '.join(form.value for form in SIX_PATHS)}."
-            )
-        return value
+        return one_of_the_six(value)
+
+
+class ProposePathSerializer(serializers.Serializer):
+    soul_id = serializers.UUIDField()
+    rebirth_form = serializers.ChoiceField(choices=RebirthForm.choices)
+    #: Shown to the soul.
+    reason = serializers.CharField(max_length=500)
+
+    def validate_rebirth_form(self, value):
+        return one_of_the_six(value)
+
+
+class ProposePathResultSerializer(serializers.Serializer):
+    soul_id = serializers.UUIDField()
+    desired_form = serializers.CharField()
+    proposed_form = serializers.CharField()
+    proposed_at = serializers.DateTimeField()
 
 
 class RebirthQuotaUsageSerializer(serializers.Serializer):
@@ -102,6 +121,14 @@ class ReincarnationSerializer(serializers.ModelSerializer):
     #: 登记这次转生的殿的文明(CHINESE / GREEK …):全局登记簿的「形态」一栏按它选词(希腊的 OTHER 是「自择一生」)。
     civilization = serializers.CharField(source="tenant.civilization", read_only=True, allow_null=True)
 
+    #: 从前跨文明转生的那一行,投生到的殿(转生只在本文明,用户 2027-01-01);别的行为 null。
+    to_hall = serializers.SerializerMethodField()
+
+    @extend_schema_field(TargetHallSerializer(allow_null=True))
+    def get_to_hall(self, obj):
+        hall = obj.to_tenant if obj.to_tenant_id != obj.from_tenant_id else None
+        return {"code": hall.code, "display_name": hall.display_name} if hall is not None else None
+
     validate_soul = tenant_scoped("soul")
     validate_disposition = tenant_scoped("disposition")
 
@@ -110,7 +137,7 @@ class ReincarnationSerializer(serializers.ModelSerializer):
         fields = [
             "id", "soul", "soul_name", "soul_code", "civilization", "disposition", "target_realm",
             "rebirth_form", "rebirth_continent", "cycle_count", "previous_realm", "new_identity",
-            "notes", "reincarnated_at",
+            "notes", "reincarnated_at", "to_hall",
         ]
 
 
@@ -124,7 +151,8 @@ class AwaitingRebirthSerializer(SoulFieldRulesMixin, serializers.ModelSerializer
     civilization = serializers.CharField(source="soul.home_civilization", read_only=True)
     needs_soup = serializers.SerializerMethodField()
     soup_taken_at = serializers.DateTimeField(source="soul.soup_taken_at", read_only=True, allow_null=True)
-    target_hall = serializers.SerializerMethodField()
+    #: A change of path put to the soul and not answered yet (`propose-path`); blank = none.
+    proposed_form = serializers.CharField(read_only=True)
 
     #: The held place's last day; past = the hall is late (the place stays the soul's). Null = no place held.
     seat_held_until = serializers.SerializerMethodField()
@@ -135,15 +163,11 @@ class AwaitingRebirthSerializer(SoulFieldRulesMixin, serializers.ModelSerializer
     def get_needs_soup(self, obj) -> bool:
         return needs_soup(obj.soul)
 
-    @extend_schema_field(TargetHallSerializer(allow_null=True))
-    def get_target_hall(self, obj):
-        return target_hall_of(obj)
-
     class Meta:
         model = RebirthApplication
         fields = [
             "id", "soul", "soul_name", "soul_code", "civilization", "desired_form", "decided_at", "needs_soup",
-            "soup_taken_at", "target_hall", "seat_source", "seat_held_until",
+            "soup_taken_at", "proposed_form", "seat_source", "seat_held_until",
         ]
         read_only_fields = fields
 

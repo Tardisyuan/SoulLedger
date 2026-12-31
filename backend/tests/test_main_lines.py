@@ -249,9 +249,6 @@ def test_a_soul_found_innocent_applies_for_rebirth_and_is_born_again(seeded):
                         format="json")
     assert applied.status_code == 201, applied.data
     row = admin("get", f"soul-accounts/rebirth-applications/{applied.data['id']}/")
-    if row["can_decide_cross_civilization"]:
-        admin("post", f"soul-accounts/rebirth-applications/{row['id']}/cross-civilization/",
-              {"cross_civilization": False})
     _decide_every_stop(row["workflow"], admin, judge)
 
     [waiting] = _rows(admin("get", "reincarnation/awaiting/"))

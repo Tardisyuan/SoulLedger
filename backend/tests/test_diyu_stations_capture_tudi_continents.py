@@ -151,7 +151,8 @@ def test_the_soul_app_sees_its_own_station_and_continent(cn_tenant):
 def test_only_a_diyu_human_rebirth_takes_a_continent(cn_tenant, eu_tenant):
     soul = Soul.objects.create(name="辛", tenant=cn_tenant, current_state=SoulState.REINCARNATING)
     with pytest.raises(RebirthContinentNotApplicable):
-        ReincarnationService.complete_rebirth(soul=soul, rebirth_form="ANIMAL", rebirth_continent="XINIU")
+        ReincarnationService.complete_rebirth(soul=soul, rebirth_form="ANIMAL", rebirth_form_reason="改道",
+                                              rebirth_continent="XINIU")
     assert Soul.objects.get(pk=soul.pk).current_state == SoulState.REINCARNATING
 
 

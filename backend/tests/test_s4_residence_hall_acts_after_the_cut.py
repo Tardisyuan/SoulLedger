@@ -324,15 +324,11 @@ def test_a_return_requested_by_the_home_after_the_residence_sent_the_soul_home_i
 @sharded
 @pytest.mark.parametrize("pair", [("CHINESE", "GREEK"), ("GREEK", "EUROPEAN")],  # a home with a next life
                          ids=lambda p: f"{p[0]}-{p[1]}")
-def test_dispatch_frozen_refuses_a_seat_and_a_cross_civilization_rebirth_writing_nothing(pair, monkeypatch):
+def test_dispatch_frozen_refuses_a_seat_writing_nothing(pair):
     from django.test import override_settings
 
-    from apps.core.problems import Problem
     from apps.dispatch.models import CrossTenantJudgment, CrossTenantJudgmentParticipant
     from apps.dispatch.services import CrossTenantJudgmentService
-    from apps.reincarnation.models import Reincarnation
-    from apps.reincarnation.services import ReincarnationService
-    from apps.souls.models import Soul, SoulState
     from apps.tenants.models import ShardOutbox
 
     x = _halls(pair)
@@ -340,22 +336,14 @@ def test_dispatch_frozen_refuses_a_seat_and_a_cross_civilization_rebirth_writing
     with cut():
         with _in_hall(x["home"]):
             cj = CrossTenantJudgmentService.create("联审", "d", x["home"])
-            soul = Soul.objects.create(name="迁籍", tenant=x["home"], current_state=SoulState.REINCARNATING)
         home_admin = _client(x["home"], f"r3f_{pair[0][:2]}")
         outboxes = sum(ShardOutbox._base_manager.using(a).count() for a in settings.DATABASES)
         with override_settings(DISPATCH_FROZEN=True):
             r = home_admin.post(f"/api/v1/dispatch/cross-tenant-judgments/{cj.pk}/participate/",
                                 {"participant_tenant_code": x["res"].code, "role": "ADVISOR"}, format="json")
             assert r.status_code == 423 and r.json()["code"] == "dispatch_frozen", (where, r.status_code, r.content)
-            monkeypatch.setattr("apps.soul_accounts.rebirth.approved_rebirth_target", lambda s: x["res"])
-            with _in_hall(x["home"]), pytest.raises(Problem) as refused:
-                ReincarnationService.complete_rebirth(soul=soul, new_identity="下一世")
-            assert (refused.value.status_code, refused.value.problem_code) == (423, "dispatch_frozen"), where
         assert not _read(lambda: CrossTenantJudgmentParticipant.all_objects.filter(judgment_id=cj.pk).exists()), where
-        assert not _read(lambda: Reincarnation.all_objects.filter(soul_id=soul.pk).exists()), where
         assert sum(ShardOutbox._base_manager.using(a).count() for a in settings.DATABASES) == outboxes, where
-        moved = Soul._base_manager.using(_master(x["home"])).get(pk=soul.pk)
-        assert (moved.tenant_id, moved.current_state) == (x["home"].pk, SoulState.REINCARNATING), where
         assert _read(lambda: CrossTenantJudgment.all_objects.filter(pk=cj.pk).exists()), where
         # Resumed: the seat goes through.
         r = home_admin.post(f"/api/v1/dispatch/cross-tenant-judgments/{cj.pk}/participate/",

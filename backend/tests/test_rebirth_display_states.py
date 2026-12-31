@@ -95,6 +95,7 @@ def test_a_terminated_application_cannot_be_appealed_and_its_cooldown_is_shown(c
 
     detail = client.get(f"{APPLY}{application.pk}/").data
     assert detail["status"] == "TERMINATED" and detail["can_appeal"] is False
+    assert detail["rejection_reason"] == "材料作废"  # the soul reads why (walk 2027-01-01, #18)
     assert detail["cooldown_until"] is not None and detail["cooldown_until"] > timezone.now()
     refused = client.post(f"{APPLY}{application.pk}/appeal/", {"statement": "请复核"}, format="json")
     assert refused.status_code == 409

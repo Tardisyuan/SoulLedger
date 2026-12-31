@@ -18,8 +18,7 @@ from apps.ledger.serializers import StatuteSnapshotField
 from apps.org.ownership import check_owner_org, owner_org_field
 from apps.perm.filters import DataScopeFilter
 from apps.reincarnation import seats
-from apps.soul_accounts.rebirth import approved_cross_application, target_hall_of
-from apps.soul_accounts.serializers import TargetHallSerializer
+from apps.reincarnation.services import suggested_form
 from apps.souls import acheron
 from apps.souls.dates import (
     ERROR,
@@ -781,8 +780,11 @@ class SoulSerializer(ArchiveSerializerMixin, FieldPermissionMixin, serializers.M
     desired_rebirth_form = serializers.SerializerMethodField()
     #: A rebirth place this soul holds for `desired_rebirth_form`: its last day (`reincarnation/seats.py`); null = none.
     rebirth_seat_held_until = serializers.SerializerMethodField()
-    # 跨文明投生的目标殿(`get_rebirth_target_hall`)。
-    rebirth_target_hall = serializers.SerializerMethodField()
+    #: 没有申请时系统按功过建议的道(`reincarnation.services.suggested_form`):办转世的默认,改了要写原因。
+    #: 只在等发落 / 候转世时给;不是地府、或余额落在不给建议的一档为 null(道由官员定,不必写原因)。
+    suggested_rebirth_form = serializers.SerializerMethodField()
+    #: 已提请、等灵魂答复的改道(`POST /reincarnation/propose-path/`);没有为 null。
+    proposed_rebirth_form = serializers.SerializerMethodField()
     # 死亡日期改不了了(`_refuse_death_date_edit`):非在世、已有日期、且开过案。没开案的可以更正(用户 2026-12-30)。
     death_date_locked = serializers.SerializerMethodField()
     # 所属机构(数据范围 B3a):建时可显式给,缺省按 `default_owner_org`;建后持 soul.update 可改。
@@ -851,14 +853,14 @@ class SoulSerializer(ArchiveSerializerMixin, FieldPermissionMixin, serializers.M
     def get_death_date_locked(self, obj) -> bool:
         return obj.current_state != SoulState.ALIVE and obj.death_year is not None and obj.judgments.exists()
 
-    @extend_schema_field(TargetHallSerializer(allow_null=True))
-    def get_rebirth_target_hall(self, obj):
-        """The hall of another civilization this soul is reborn into, from its approved application; null = its own.
-        Only while it awaits rebirth: the page names it on the action (user 2026-12-30)."""
+    def get_suggested_rebirth_form(self, obj) -> str | None:
+        return suggested_form(obj) if obj.current_state in (SoulState.DISPOSED, SoulState.REINCARNATING) else None
+
+    def get_proposed_rebirth_form(self, obj) -> str | None:
         if obj.current_state != SoulState.REINCARNATING:
             return None
-        application = approved_cross_application(obj)
-        return target_hall_of(application) if application is not None else None
+        application = seats.application_of(obj)
+        return (application.proposed_form or None) if application is not None else None
 
     class Meta:
         model = Soul
@@ -871,7 +873,8 @@ class SoulSerializer(ArchiveSerializerMixin, FieldPermissionMixin, serializers.M
             "description", "merit_score", "demerit_score",
             "karmic_balance", "create_time", "update_time", "records",
             "date_problems", "life_index", "inherited_merit", "inherited_demerit",
-            "soup_taken_at", "desired_rebirth_form", "rebirth_seat_held_until", "rebirth_target_hall", "death_date_locked", "owner_org", "owner_org_name", "owner_org_name_en", "allow_duplicate",
+            "soup_taken_at", "desired_rebirth_form", "rebirth_seat_held_until", "suggested_rebirth_form",
+            "proposed_rebirth_form", "death_date_locked", "owner_org", "owner_org_name", "owner_org_name_en", "allow_duplicate",
             *ARCHIVE_FIELDS,
         ]
         read_only_fields = [

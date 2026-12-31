@@ -73,6 +73,8 @@ const EVENT_REGISTRY: Record<string, Record<string, EventHandler>> = {
     REBIRTH_ARRIVED: handleSoulStateChanged,
     // A place in the month's rebirth quota (backend/apps/reincarnation/seats.py).
     REBIRTH_SEAT_TAKEN: handleSoulEvent,
+    REBIRTH_PATH_PROPOSED: handleSoulEvent,
+    REBIRTH_PATH_DECIDED: handleSoulEvent,
     KARMA_RECALCULATED: handleSoulEvent,
     // `Soul.correct_settlement` writes this. Without a handler it fell to
     // `handleUnknownEvent`, which shows a bare English toast and **invalidates
@@ -398,6 +400,8 @@ export const BACKEND_EVENT_TYPES = [
   // Mengpo soup (孟婆汤, Diyu only)
   "MENGPO_SOUP_TAKEN",
   "REBIRTH_SEAT_TAKEN",
+  "REBIRTH_PATH_PROPOSED",
+  "REBIRTH_PATH_DECIDED",
   // Purgatory → heaven (European only)
   "PURGATORY_ASCENDED",
   // Canonized; heresy trial ruled (European only)
@@ -442,7 +446,7 @@ export const SOUL_EVENT_GROUPS = {
     "JUDGMENT_APPEAL_DECIDED", "WANGSI_GRIEVANCE_FILED", "WANGSI_GRIEVANCE_UPHELD", "WANGSI_GRIEVANCE_REJECTED",
     "WANGSI_GRIEVANCE_DELIVERED", "NEGATIVE_CONFESSION_HEARD", "CROSS_JUDGMENT_CONVENED", "CROSS_JUDGMENT_ENDED",
     "DISPOSITION_CREATED", "DISPOSITION_EXECUTED", "DISPOSITION_EXPIRED",
-    "REINCARNATION_TRIGGERED", "MENGPO_SOUP_TAKEN", "REBIRTH_SEAT_TAKEN", "REINCARNATION_COMPLETED", "REBIRTH_ARRIVED",
+    "REINCARNATION_TRIGGERED", "MENGPO_SOUP_TAKEN", "REBIRTH_SEAT_TAKEN", "REBIRTH_PATH_PROPOSED", "REBIRTH_PATH_DECIDED", "REINCARNATION_COMPLETED", "REBIRTH_ARRIVED",
     "PURGATORY_ASCENDED", "SOUL_CANONIZED", "HERESY_TRIAL_DECIDED",
   ],
   workflow: ["WORKFLOW_CREATED", "WORKFLOW_ASSIGNED", "WORKFLOW_APPROVED", "WORKFLOW_REJECTED", "WORKFLOW_TERMINATED"],

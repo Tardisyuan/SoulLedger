@@ -170,8 +170,7 @@ class RebirthApplication(models.Model):
     REBIRTH_APPLICATION),申诉是另一个(is_appeal=True,original_workflow 指回来)。
     `status` 是两个工作流状态的投影,由 `rebirth.sync_from_workflow` 在工作流变化时写。
 
-    灵魂只表达期望形态(`desired_form`);是否跨文明由判官初审决定
-    (`cross_civilization`,NULL = 尚未决定),跨文明时一并选目标殿(`target_tenant_code`)。
+    灵魂只表达期望形态(`desired_form`)。转生只在本文明(用户 2027-01-01)。
     """
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -190,13 +189,11 @@ class RebirthApplication(models.Model):
         related_name="rebirth_appeal",
     )
     cross_civilization = models.BooleanField(null=True, blank=True)
-    # 跨文明时投生到哪个殿(F-REB-11,用户 2026-11-12):租户 code,不跨或未决定为空。存 code 不存外键 ——
-    # 新代码不加跨租户外键(分库约束,docs/ARCHITECTURE-soul-app-and-domain-split.md)。
-    # 只经 `rebirth.decide_cross_civilization` 写;`ReincarnationService.complete_rebirth` 读它迁籍。
+    # 跨文明转生已取消(用户 2027-01-01):这两列只留着读从前的决定(租户 code),不再写,办转世也不看。
     target_tenant_code = models.CharField(max_length=50, blank=True, default="")
     # `rejection_reason` / `decided_at` 是**最近一次**决定:未申诉时是初审结论,申诉后是申诉结论
-    # (APPROVED 或 APPEAL_REJECTED;申诉审理中两者为空)。冷却期起点读 `decided_at`,
-    # 于是始终是最近一次终局驳回 —— 这层语义不变,冷却与 can_appeal 都不用改。
+    # (APPROVED 或 APPEAL_REJECTED;申诉审理中两者为空)。冷却从**首次**驳回起算(用户 2027-01-01):
+    # `first_decided_at`,没申诉过就是 `decided_at`(`rebirth.cooldown_start`)。
     #
     # 首次驳回另存两列(2026-09-17 用户决定):`appeal()` 在清空上面两列之前把它们抄到这里,
     # 申诉期间与申诉之后灵魂仍看得到当初为何被驳回、何时被驳回。选「另存首次」而不是「另存申诉结论」,
@@ -205,6 +202,13 @@ class RebirthApplication(models.Model):
     decided_at = models.DateTimeField(null=True, blank=True)
     first_rejection_reason = models.TextField(blank=True, default="")
     first_decided_at = models.DateTimeField(null=True, blank=True)
+    # 这份申请的冷却天数:驳回 / 终止那一刻的殿规。殿规调短时跟着调短,调长不动(用户 2027-01-01;
+    # `rebirth.change_running_cooldowns`)。空 = 还没驳回过。
+    cooldown_days = models.PositiveIntegerField(null=True, blank=True)
+    # 官员提请改道、等灵魂答复(用户 2027-01-01):所愿的道没有名额时,改道要灵魂同意。`proposed_form` 空 = 没有待答复的。
+    proposed_form = models.CharField(max_length=20, choices=RebirthForm.choices, blank=True, default="")
+    proposed_reason = models.CharField(max_length=500, blank=True, default="")
+    proposed_at = models.DateTimeField(null=True, blank=True)
     # 最近一次复议(RECONSIDERING)结束的时刻:灵魂端时间线上留一行「复议 · 日期」(第六十一批 四)。
     reconsidered_at = models.DateTimeField(null=True, blank=True)
     # 占着的转世名额(用户 2027-01-01,`apps/reincarnation/seats.py`):算在哪个月、怎么得的、何时得的、上次催办时刻。

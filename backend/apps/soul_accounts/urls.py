@@ -63,6 +63,8 @@ me_urlpatterns = [
          name="me-rebirth-application"),
     path("rebirth-applications/<uuid:application_id>/appeal/", me_views.MeRebirthAppealView.as_view(),
          name="me-rebirth-appeal"),
+    path("rebirth-applications/<uuid:application_id>/path-change/", me_views.MeRebirthPathChangeView.as_view(),
+         name="me-rebirth-path-change"),
     path("judgment-appeals/", appeal_views.MeJudgmentAppealsView.as_view(), name="me-judgment-appeals"),
     path("judgment-appeals/<uuid:appeal_id>/withdraw/", appeal_views.MeJudgmentAppealWithdrawView.as_view(),
          name="me-judgment-appeal-withdraw"),

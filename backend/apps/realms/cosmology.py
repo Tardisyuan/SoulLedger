@@ -14,6 +14,8 @@ Registered so far (the rest of the chains are listed, with counts, in
     (`apps.judgment.models.hears_again` / `acquitted_to_rebirth` read it).
   * `reading` — the ledger reading builder (`CIVILIZATION_READING` is derived from it).
   * `route` — the automatic router for a concluded case (`DispositionService._route_to_realm`).
+  * `rebirth_forms` — the paths a rebirth of this cosmology may be recorded under: six in Diyu, `OTHER` for the
+    Greeks (no path to choose), none where there is no next life. The monthly quota is set and listed per these.
   * `shape` — the dossier spine's shape. Registered, read by nothing yet; the four names
     (line / funnel / scale / fork) wait on the design system's confirmation (be-domain §5).
 
@@ -72,9 +74,11 @@ class CosmologyPolicy:
     outcome: Callable[[str], str]
     reading: Callable[..., dict]
     route: Callable[..., str]
+    rebirth_forms: tuple[str, ...]
 
 
-def _policy(civilization, *, shape, rebirth_capable, purgatory_rehears, passed_acquits, name) -> CosmologyPolicy:
+def _policy(civilization, *, shape, rebirth_capable, purgatory_rehears, passed_acquits, name,
+            rebirth_forms=()) -> CosmologyPolicy:
     return CosmologyPolicy(
         civilization=civilization,
         shape=shape,
@@ -82,18 +86,24 @@ def _policy(civilization, *, shape, rebirth_capable, purgatory_rehears, passed_a
         outcome=partial(_outcome, purgatory_rehears=purgatory_rehears, passed_acquits=passed_acquits),
         reading=_deferred("apps.ledger.readings", f"_{name}_reading"),
         route=_deferred("apps.disposition.services", f"DispositionService._route_case_{name}"),
+        rebirth_forms=rebirth_forms,
     )
 
 
+#: 六道(`apps.reincarnation.models.SIX_PATHS`):只属于地府。
+SIX_PATHS = ("DIVINE", "ASURA", "HUMAN", "ANIMAL", "HUNGRY_GHOST", "HELL_BEING")
+
 COSMOLOGY: dict[str, CosmologyPolicy] = {
     Civilization.CHINESE: _policy(Civilization.CHINESE, shape="line", rebirth_capable=True,
-                                  purgatory_rehears=True, passed_acquits=True, name="chinese"),
+                                  purgatory_rehears=True, passed_acquits=True, name="chinese",
+                                  rebirth_forms=SIX_PATHS),
     Civilization.EUROPEAN: _policy(Civilization.EUROPEAN, shape="funnel", rebirth_capable=False,
                                    purgatory_rehears=False, passed_acquits=False, name="european"),
     Civilization.EGYPTIAN: _policy(Civilization.EGYPTIAN, shape="scale", rebirth_capable=False,
                                    purgatory_rehears=True, passed_acquits=False, name="egyptian"),
     Civilization.GREEK: _policy(Civilization.GREEK, shape="fork", rebirth_capable=True,
-                                purgatory_rehears=False, passed_acquits=False, name="greek"),
+                                purgatory_rehears=False, passed_acquits=False, name="greek",
+                                rebirth_forms=("OTHER",)),
 }
 
 #: The outcome for a civilization with no entry: unchanged from before the registry — an undecided verdict
@@ -104,3 +114,8 @@ UNREGISTERED_OUTCOME = partial(_outcome, purgatory_rehears=True, passed_acquits=
 def outcome_of(civilization, verdict) -> str:
     policy = COSMOLOGY.get(civilization)
     return (policy.outcome if policy is not None else UNREGISTERED_OUTCOME)(verdict)
+
+
+def rebirth_forms_of(civilization) -> tuple[str, ...]:
+    policy = COSMOLOGY.get(civilization)
+    return policy.rebirth_forms if policy is not None else ()

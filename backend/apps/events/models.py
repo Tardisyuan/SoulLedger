@@ -150,6 +150,9 @@ class EventType(models.TextChoices):
     REBIRTH_ARRIVED = "REBIRTH_ARRIVED"
     # 占到一个转世名额(2027-01-01,apps/reincarnation/seats.py)。payload:application_id、rebirth_form、source(QUEUE / GRAB)、month。
     REBIRTH_SEAT_TAKEN = "REBIRTH_SEAT_TAKEN"
+    # 官员提请改道;灵魂答复(2027-01-01)。payload:application_id、from_form、to_form,答复另带 accepted。
+    REBIRTH_PATH_PROPOSED = "REBIRTH_PATH_PROPOSED"
+    REBIRTH_PATH_DECIDED = "REBIRTH_PATH_DECIDED"
 
     # 2026-12-31. The disposition took effect (apps/disposition/services.py::_mark_executed, all three branches).
     # payload: disposition_id, realm, is_eternal, sentence_years.

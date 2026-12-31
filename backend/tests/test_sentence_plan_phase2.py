@@ -299,9 +299,9 @@ def test_each_served_stop_pushes_once_and_completion_says_rebirth_is_open(cn, eg
     plan.serve(soul, p, 1)
     plan.arrive(soul, p, 2)
     plan.serve(soul, p, 2)
-    assert _kinds() == ["disposition_executed", "disposition_executed", "residence_approved", "residence_returned",
-                        "residence_started", "sentence_completed"]
-    keys = set(PushDelivery.objects.filter(kind="disposition_executed").values_list("dedupe_key", flat=True))
+    assert _kinds() == ["residence_approved", "residence_returned", "residence_started", "sentence_completed",
+                        "stop_served", "stop_served"]
+    keys = set(PushDelivery.objects.filter(kind="stop_served").values_list("dedupe_key", flat=True))
     assert keys == {f"node:{plan.node(p, 1).pk}:done", f"node:{plan.node(p, 2).pk}:done"}
     completed = PushDelivery.objects.get(kind="sentence_completed")
     # 最后一站在埃及:按那一站的文明选词,埃及的文明层兜底是「去处计划已全部走完」(Design v4 第十三批 §2)。

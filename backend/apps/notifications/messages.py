@@ -72,6 +72,9 @@ MESSAGES = {
         "rebirth_status_approved": {"title": "转生申请状态更新", "body": "你的转生申请状态：已批准。"},
         "rebirth_ready": {"title": "转生申请已批准，待办转世", "body": "灵魂「{{soul}}」的转生申请已批准，等待办理转世。"},
         "soul_reborn_here": {"title": "有灵魂投生到本殿", "body": "灵魂「{{soul}}」由 {{tenant}} 办理转世，已投生到本殿。"},
+        "rebirth_path_proposed": {"title": "殿里请你改一道转生", "body": "你想去的那一道眼下没有名额，殿里请你改去别的道。请在「申请」里答复。"},
+        "rebirth_path_accepted": {"title": "灵魂同意改道", "body": "灵魂「{{soul}}」同意改道，已按原来的批准时间排队。"},
+        "rebirth_path_declined": {"title": "灵魂不同意改道", "body": "灵魂「{{soul}}」不同意改道，继续等原来那一道的名额。"},
         "rebirth_seat_given": {"title": "轮到你转生了", "body": "本月的转生名额已按等候先后留给你，等殿里办理。名额不会收回。"},
         "rebirth_seat_overdue": {"title": "转生名额待办已超过 7 天", "body": "灵魂「{{soul}}」已有转生名额，满 7 天还没办理转生，请尽快办理。"},
         "rebirth_status_exception": {"title": "转生申请状态更新", "body": "你的转生申请状态：暂停审理。"},
@@ -167,6 +170,9 @@ MESSAGES = {
         "rebirth_status_approved": {"title": "Rebirth application update", "body": "Your rebirth application was approved."},
         "rebirth_ready": {"title": "Rebirth approved, waiting to be done", "body": "The rebirth application of {{soul}} was approved. The rebirth is waiting to be done."},
         "soul_reborn_here": {"title": "A soul was reborn into this hall", "body": "{{soul}} was reborn into this hall from {{tenant}}."},
+        "rebirth_path_proposed": {"title": "Your hall asks you to take another path", "body": "The path you asked for has no place now, and your hall asks you to take another. Answer under Applications."},
+        "rebirth_path_accepted": {"title": "The soul agreed to change path", "body": "{{soul}} agreed to the other path and is in its line by the original approval time."},
+        "rebirth_path_declined": {"title": "The soul declined to change path", "body": "{{soul}} declined the other path and keeps waiting for a place on the first one."},
         "rebirth_seat_given": {"title": "Your turn for rebirth", "body": "A rebirth place this month is held for you by waiting order. The hall will do the rebirth; the place will not be taken back."},
         "rebirth_seat_overdue": {"title": "Rebirth place waiting over 7 days", "body": "{{soul}} has held a rebirth place for 7 days and has not been reborn. Please do the rebirth soon."},
         "rebirth_status_exception": {"title": "Rebirth application update", "body": "The review of your rebirth application is paused."},
@@ -319,6 +325,8 @@ SYSTEM_KINDS = {
     "rebirth_ready", "soul_reborn_here",
     # 转世名额(`apps/reincarnation/seats.py`):给灵魂,按等候先后得到名额;给官员,占着的名额满 7 天没办。
     "rebirth_seat_given", "rebirth_seat_overdue",
+    # 改道(`apps/soul_accounts/rebirth.py::propose_path`):给灵魂,官员提请;给官员,灵魂的答复。
+    "rebirth_path_proposed", "rebirth_path_accepted", "rebirth_path_declined",
 }
 
 

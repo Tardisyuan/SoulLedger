@@ -314,14 +314,35 @@ def test_another_path_than_the_wish_needs_a_reason_and_is_recorded(cn, admin_use
         "HUMAN", "ANIMAL", "阎罗复核:功德足人道")
 
 
-def test_without_an_application_the_officer_chooses_as_before(cn, admin_user):
+def test_without_an_application_the_merit_balance_suggests_and_another_path_needs_a_reason(cn, admin_user):
+    """用户 2027-01-01:默认是系统按功过的建议,改了要写原因;此前没有申请就随官员选,不留原因。"""
     from tests.soul_account_support import sentence_served
 
     account, _ = ready_soul(cn, name="无申请")
     sentence_served(account)
     soul = Soul.objects.get(pk=account.soul_id)
-    response = _reborn(officer_client(admin_user), soul, rebirth_form="ASURA")
+    client = officer_client(admin_user)
+    assert client.get(f"/api/v1/souls/{soul.pk}/").data["suggested_rebirth_form"] == "HUMAN"
+    refused = _reborn(client, soul, rebirth_form="ASURA")
+    assert (refused.status_code, refused.data["code"], refused.data["suggested_form"]) == (
+        400, "rebirth_form_reason_required", "HUMAN")
+    response = _reborn(client, soul, rebirth_form="ASURA", rebirth_form_reason="常怀忌慢")
     assert (response.status_code, response.data["rebirth_form"]) == (201, "ASURA")
+
+
+def test_a_balance_that_suggests_no_path_must_be_given_one(cn, admin_user):
+    """-100~-499 没有建议:官员必须选一道,不再默认人道;本来就没有默认,选哪道都不用写原因。"""
+    from tests.soul_account_support import sentence_served
+
+    account, _ = ready_soul(cn, name="小过")
+    sentence_served(account)
+    Soul.objects.filter(pk=account.soul_id).update(merit_score=0, demerit_score=200)
+    soul = Soul.objects.get(pk=account.soul_id)
+    client = officer_client(admin_user)
+    assert client.get(f"/api/v1/souls/{soul.pk}/").data["suggested_rebirth_form"] is None
+    refused = _reborn(client, soul)
+    assert (refused.status_code, refused.data["code"]) == (400, "rebirth_form_required")
+    assert _reborn(client, soul, rebirth_form="ANIMAL").status_code == 201
 
 
 # ── 6. 出生日 = 转世那天 ────────────────────────────────────────────────

@@ -35,6 +35,7 @@ from apps.soul_accounts.serializers import (
     CooldownShorteningCreateSerializer,
     MeCooldownShorteningSerializer,
     MeLifeSerializer,
+    MePathChangeAnswerSerializer,
     MeProfileSerializer,
     MeRebirthApplicationListSerializer,
     MeRebirthApplicationSerializer,
@@ -301,6 +302,10 @@ class MeWelcomedView(SoulAPIView):
         body = MeWelcomedRequestSerializer(data=request.data)
         body.is_valid(raise_exception=True)
         civilization = body.validated_data["civilization"]
+        # 只记它真的会被欢迎进的文明:此刻所在的殿,或原籍(走查 2027-01-01 4-S13)。记了别的,以后真去暂居就不再播了。
+        soul = self.account.soul
+        if civilization not in (soul.civilization, soul.home_civilization):
+            return problem(400, "civilization_not_here", "灵魂不在这个文明,也不属于它。")
         with transaction.atomic():
             account = SoulAccount.objects.select_for_update().get(pk=self.account.pk)
             welcomed = list(account.welcomed_civilizations)
@@ -490,4 +495,17 @@ class MeRebirthAppealView(SoulAPIView):
         body = RebirthAppealSerializer(data=request.data)
         body.is_valid(raise_exception=True)
         application = rebirth.appeal(self.account, application_id, **body.validated_data)
+        return Response(MeRebirthApplicationSerializer(application, context={"account": self.account}).data)
+
+
+class MeRebirthPathChangeView(SoulAPIView):
+    """答复官员提请的改道(申请里的 `path_change`)。同意即改期望的道,照原来的批准时刻排队。"""
+
+    @extend_schema(request=MePathChangeAnswerSerializer,
+                   responses={200: MeRebirthApplicationSerializer, 403: SoulErrorSerializer,
+                              404: SoulErrorSerializer, 409: SoulErrorSerializer})
+    def post(self, request, application_id):
+        body = MePathChangeAnswerSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        application = rebirth.answer_path(self.account, application_id, **body.validated_data)
         return Response(MeRebirthApplicationSerializer(application, context={"account": self.account}).data)

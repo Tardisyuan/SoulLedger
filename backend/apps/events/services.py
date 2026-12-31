@@ -35,12 +35,14 @@ class EventService:
 
     @staticmethod
     def log_soul_state_change(
-        soul: Soul, old_state: str, new_state: str, reason: str, actor: str = "system"
+        soul: Soul, old_state: str, new_state: str, reason: str, actor: str = "system", *, term_held_days: int = 0
     ) -> None:
+        """`term_held_days`: on a recall, how many days the running term was put back by (the soul is told)."""
         EventService.log(soul, "STATE_CHANGED", {
             "old_state": old_state,
             "new_state": new_state,
             "reason": reason,
+            **({"term_held_days": term_held_days} if term_held_days else {}),
         }, actor)
 
     @staticmethod

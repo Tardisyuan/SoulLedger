@@ -126,7 +126,7 @@ class TestRebirthIntoEachPath:
     def test_soul_can_be_reborn_into_any_of_the_six(self, form):
         soul = _soul_ready_for_rebirth(_tenant("CN_DIYU"), merit=10, demerit=0)
         reincarnation = ReincarnationService.complete_rebirth(
-            soul=soul, new_identity="Again", rebirth_form=form.value,
+            soul=soul, new_identity="Again", rebirth_form=form.value, rebirth_form_reason="officer's choice",
         )
         reincarnation.refresh_from_db()
         assert reincarnation.rebirth_form == form.value

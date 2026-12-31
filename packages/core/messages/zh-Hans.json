@@ -351,6 +351,8 @@
       "REINCARNATION_COMPLETED": "轮回完成",
       "REBIRTH_ARRIVED": "转世到达",
       "REBIRTH_SEAT_TAKEN": "占到转生名额",
+      "REBIRTH_PATH_PROPOSED": "提请灵魂改道",
+      "REBIRTH_PATH_DECIDED": "灵魂答复改道",
       "KARMA_RECALCULATED": "业力重算",
       "WORKFLOW_CREATED": "工作流创建",
       "WORKFLOW_ASSIGNED": "工作流指派",
@@ -6693,6 +6695,32 @@
       "title": "申诉被驳回",
       "body": "你对转生申请的申诉被驳回，打开灵魂簿查看理由。"
     },
+    "rebirth_terminated": {
+      "title": "转生申请被终止",
+      "body": "你的转生申请被殿里终止，打开灵魂簿查看理由。"
+    },
+    "rebirth_path_proposed": {
+      "title": "殿里请你改一道转生",
+      "body": "你想去的那一道眼下没有名额，殿里请你改去别的道。打开灵魂簿答复。"
+    },
+    "stop_served": {
+      "title": "这一站已结束",
+      "body": "你在这一站的期限已满，打开灵魂簿查看。",
+      "title_by_civ": {
+        "eu": {
+          "PURGATORY": "涤罪期已满"
+        }
+      },
+      "body_by_civ": {
+        "eu": {
+          "PURGATORY": "你在这一层的涤罪期已满，打开灵魂簿查看。"
+        }
+      }
+    },
+    "term_extended": {
+      "title": "期满日往后推了",
+      "body": "你失踪的那些天不计入刑期，期满日已往后推。打开灵魂簿查看。"
+    },
     "cooldown_shortening_approved": {
       "title": "缩短冷却申请已批准",
       "body": "你的缩短冷却申请已批准，打开灵魂簿查看新的冷却截止。"
@@ -7203,6 +7231,18 @@
     "soul_reborn_here": {
       "title": "有灵魂投生到本殿",
       "body": "灵魂「{{soul}}」由 {{tenant}} 办理转世，已投生到本殿。"
+    },
+    "rebirth_path_proposed": {
+      "title": "殿里请你改一道转生",
+      "body": "你想去的那一道眼下没有名额，殿里请你改去别的道。请在「申请」里答复。"
+    },
+    "rebirth_path_accepted": {
+      "title": "灵魂同意改道",
+      "body": "灵魂「{{soul}}」同意改道，已按原来的批准时间排队。"
+    },
+    "rebirth_path_declined": {
+      "title": "灵魂不同意改道",
+      "body": "灵魂「{{soul}}」不同意改道，继续等原来那一道的名额。"
     },
     "rebirth_seat_given": {
       "title": "轮到你转生了",

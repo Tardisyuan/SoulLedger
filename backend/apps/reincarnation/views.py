@@ -18,10 +18,13 @@ from apps.reincarnation.serializers import (
     AwaitingRebirthSerializer,
     DrinkSoupResultSerializer,
     DrinkSoupSerializer,
+    ProposePathResultSerializer,
+    ProposePathSerializer,
     RebirthQuotaUsageSerializer,
     RebirthRequestSerializer,
     ReincarnationSerializer,
 )
+from apps.soul_accounts import rebirth
 from apps.soul_accounts.models import RebirthApplication, RebirthApplicationStatus, SoulAccount
 from apps.souls.models import Soul, SoulState
 
@@ -59,7 +62,7 @@ def _state_conflict(soul, target_state):
 # So the one way to rebirth a soul over HTTP is `reborn`. `reincarnation.complete` stays seeded (removing
 # a codename is a grant migration) but no route asks for it any more.
 class ReincarnationViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUserViewSetMixin, viewsets.ReadOnlyModelViewSet):
-    queryset = Reincarnation.objects.select_related("soul", "disposition", "tenant").all()
+    queryset = Reincarnation.objects.select_related("soul", "disposition", "tenant", "from_tenant", "to_tenant").all()
     serializer_class = ReincarnationSerializer
     permission_classes = [TenantPermission, CodenamePermission]
     # read / manage plus the named actions. `reborn` is ADMIN only (MODERATOR too until 2026-11-07); `drink_soup` is any
@@ -67,6 +70,7 @@ class ReincarnationViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUse
     permission_codename = "reincarnation"
     extra_permissions = {
         'reborn': ['reincarnation.reborn'],
+        'propose_path': ['reincarnation.reborn'],
         'quota': ['reincarnation.read'],
         'drink_soup': ['reincarnation.manage'],
         'awaiting': ['reincarnation.read'],
@@ -90,6 +94,24 @@ class ReincarnationViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUse
         soul = drink_soup(soul)
         return Response({"soul_id": str(soul.pk), "soup_taken_at": soul.soup_taken_at})
 
+    @extend_schema(request=ProposePathSerializer,
+                   responses={200: ProposePathResultSerializer,
+                              **dict.fromkeys((400, 403, 404, 409), ProblemSerializer)})
+    @action(detail=False, methods=["post"], url_path="propose-path")
+    def propose_path(self, request):
+        """POST /reincarnation/propose-path/ {soul_id, rebirth_form, reason}: the path the soul asked for has no place;
+        ask it to take another (user 2027-01-01). It answers in the App; `reborn` with another path than its own is
+        409 `rebirth_path_consent_required` until it agrees. Asking again replaces the open question."""
+        body = ProposePathSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        soul = DataScopeFilter.filter_queryset(request, scope_to_tenant(Soul.objects.all(), request), Soul).filter(
+            pk=body.validated_data["soul_id"]).first()
+        if soul is None:
+            return problem(status.HTTP_404_NOT_FOUND, "not_found", "Soul not found")
+        application = rebirth.propose_path(soul.pk, body.validated_data["rebirth_form"], body.validated_data["reason"],
+                                           request.user)
+        return Response(ProposePathResultSerializer(application).data)
+
     @extend_schema(responses=AwaitingRebirthSerializer(many=True))
     @action(detail=False, methods=["get"], serializer_class=AwaitingRebirthSerializer, filterset_fields=None)
     def awaiting(self, request):
@@ -110,7 +132,8 @@ class ReincarnationViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUse
     @extend_schema(responses=RebirthQuotaUsageSerializer(many=True))
     @action(detail=False, methods=["get"])
     def quota(self, request):
-        """This hall's rebirth quota for the current month, per path: `limit` null = unlimited (2026-10-24)."""
+        """This hall's rebirth quota for the current month, per path: `limit` null = unlimited (2026-10-24). Only the
+        paths of the hall's civilization; a hall where nobody is reborn has no rows (2027-01-01)."""
         from apps.reincarnation.services import quota_usage
 
         tenant = request_tenant(request)
@@ -129,7 +152,8 @@ class ReincarnationViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUse
         POST /reincarnation/reborn/
         Body: { "soul_id": "...", "disposition_id": "...", "new_identity": "...", "rebirth_form": "HUMAN",
                 "rebirth_form_reason": "..." }
-        `rebirth_form` 省略 = 灵魂已批准申请里的意愿(没有申请时地府为人道);与意愿不同须写 `rebirth_form_reason`。
+        `rebirth_form` 省略 = 灵魂已批准申请里的意愿,没有申请就是系统按功过的建议(两样都没有时地府须指定,400
+        `rebirth_form_required`);与默认不同须写 `rebirth_form_reason`。灵魂所愿的道没有名额时改道还要它同意(`propose_path`)。
         """
         from apps.disposition.models import Disposition
         from apps.ledger.services import LedgerService

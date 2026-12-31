@@ -384,28 +384,31 @@ def expire_for_tenant(tenant, today: datetime.date | None = None) -> dict:
     return {"tenant": tenant.code, "expired": expired, "failed": failed, "today": today.isoformat()}
 
 
-def hold_term_while_lost(soul, old_state, new_state, now=None) -> None:
+def hold_term_while_lost(soul, old_state, new_state, now=None) -> int:
     """失踪与召回时刑期的停与走(用户 2026-10-25 决定)。由 `Soul.transition_to` 在同一事务里调。
 
     标记失踪(→ LOST):这一世在服、未期满的处置记下 `lost_since`。召回(LOST →):把
     失踪起到今天的天数(本地日期相减)加进 `lost_days`,清掉 `lost_since`。此前就已失踪、
-    没有 `lost_since` 的存量行召回时不顺延 —— 不知道从哪天算起,不猜。
+    没有 `lost_since` 的存量行召回时不顺延 —— 不知道从哪天算起,不猜。返回顺延了几天(没有为 0)。
     """
     from apps.disposition.models import Disposition
     if SoulState.LOST not in (old_state, new_state) or old_state == new_state:
-        return
+        return 0
     now = now or timezone.now()
     running = Disposition.objects.filter(
         soul_id=soul.pk, tenant_id=soul.tenant_id, is_executed=True, expired_at__isnull=True
     )
     if new_state == SoulState.LOST:
         running.update(lost_since=now)
-        return
-    today = timezone.localdate(now)
+        return 0
+    today, held = timezone.localdate(now), 0
     for row in running.filter(lost_since__isnull=False).select_for_update():
-        row.lost_days += max((today - timezone.localdate(row.lost_since)).days, 0)
+        days = max((today - timezone.localdate(row.lost_since)).days, 0)
+        row.lost_days += days
         row.lost_since = None
         row.save(update_fields=["lost_days", "lost_since"])
+        held = max(held, days if row.sentence_years and not row.is_eternal else 0)
+    return held
 
 
 def resume_plan_after_recall(soul, old_state) -> None:

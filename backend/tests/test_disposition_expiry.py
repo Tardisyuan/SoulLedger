@@ -371,6 +371,9 @@ class TestLostSoulsHoldTheirTerm:
         row.refresh_from_db()
         assert row.lost_since is None
         assert row.lost_days == 5
+        # 事件带着顺延了几天,推送(`term_extended`)读它(走查 2027-01-01 小 12)。
+        recalled = soul.events.filter(event_type="STATE_CHANGED", payload__new_state="DISPOSED").latest("create_time")
+        assert recalled.payload["term_held_days"] == 5
 
         # 原本 BOUNDARY 当天期满;顺延 5 天后,第 4 天未满、第 5 天满。
         assert expire_for_tenant(tenant, today=BOUNDARY + datetime.timedelta(days=4))["expired"] == 0

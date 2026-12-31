@@ -1,8 +1,10 @@
 import unicodedata
 
+from django.db import transaction
 from rest_framework import serializers
 
 from apps.core.civilization import Civilization
+from apps.realms.cosmology import rebirth_forms_of
 from apps.tenants.models import (
     DEADLINE_SETTING,
     REBIRTH_COOLDOWN_SETTING,
@@ -131,6 +133,11 @@ class TenantSettingsSerializer(serializers.ModelSerializer):
         unknown = [k for k in value if k not in RebirthForm.values]
         if unknown:
             raise serializers.ValidationError(f"unknown rebirth form(s): {', '.join(unknown)}")
+        # 只收本殿文明走得到的道(用户 2027-01-01);别的只许 null(清掉从前写进来的)。
+        forms = rebirth_forms_of(self.instance.civilization) if self.instance is not None else RebirthForm.values
+        foreign = [k for k, limit in value.items() if limit is not None and k not in forms]
+        if foreign:
+            raise serializers.ValidationError(f"nobody is reborn by {', '.join(foreign)} in this hall")
         return value
 
     def validate_mfa_required_roles(self, value):
@@ -176,11 +183,22 @@ class TenantSettingsSerializer(serializers.ModelSerializer):
                     merged[key] = value
                 instance.settings = merged
         if "soul_rebirth_cooldown_days" in validated_data:
+            from apps.soul_accounts.rebirth import (  # cycle: rebirth -> tenants.models
+                change_running_cooldowns,
+                cooldown_days,
+            )
+
+            before = cooldown_days(instance)
             days = validated_data.pop("soul_rebirth_cooldown_days")
             merged = {k: v for k, v in (instance.settings or {}).items() if k != REBIRTH_COOLDOWN_SETTING}
             if days is not None:
                 merged[REBIRTH_COOLDOWN_SETTING] = days
             instance.settings = merged
+            with transaction.atomic():
+                instance = super().update(instance, validated_data)
+                # 调短跟着短,调长不动在途的(用户 2027-01-01)。
+                change_running_cooldowns(instance, before, cooldown_days(instance))
+            return instance
         return super().update(instance, validated_data)
 
 

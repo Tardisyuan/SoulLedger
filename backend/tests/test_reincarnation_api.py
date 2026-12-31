@@ -223,7 +223,7 @@ class TestRebirthFormIsValidated:
 
         response = client.post(
             "/api/v1/reincarnation/reborn/",
-            {"soul_id": str(soul.id), "rebirth_form": form.value},
+            {"soul_id": str(soul.id), "rebirth_form": form.value, "rebirth_form_reason": "官员定"},
             format="json",
         )
 

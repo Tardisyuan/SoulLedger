@@ -76,39 +76,16 @@ def test_a_life_without_soup_or_reset_keeps_its_description(cn, cn_admin):
 # ── who is told ──────────────────────────────────────────────────────────
 
 
-def _approve_across(soul, target=""):
+def _approve(soul):
     account = soul.accounts.get(retired_at__isnull=True)
     application = rebirth.submit(account, desired_form="HUMAN")
     RebirthApplication.objects.filter(pk=application.pk).update(
-        status="APPROVED", decided_at=timezone.now(), cross_civilization=bool(target), target_tenant_code=target)
+        status="APPROVED", decided_at=timezone.now())
     return application
 
 
 def _told(kind):
     return {n.user_id for n in UserNotification.objects.filter(params__kind=kind)}
-
-
-def test_the_target_hall_is_named_before_and_told_after(cn, cn_admin, django_capture_on_commit_callbacks):
-    greece = plan.tenant("GR_HADES")
-    gr_admin, gr_judge = plan.officer("ats_gr_admin", "ADMIN", greece), plan.officer("ats_gr_judge", "JUDGE", greece)
-    soul = _waiting(cn)
-    assert officer_client(cn_admin).get(f"/api/v1/souls/{soul.pk}/").data["rebirth_target_hall"] is None
-    _approve_across(soul, "GR_HADES")
-    shown = officer_client(cn_admin).get(f"/api/v1/souls/{soul.pk}/").data["rebirth_target_hall"]
-    assert shown == {"code": "GR_HADES", "display_name": greece.display_name}
-    with django_capture_on_commit_callbacks(execute=True):
-        _reborn(cn_admin, soul)
-    assert _told("soul_reborn_here") == {gr_admin.pk}
-    note = UserNotification.objects.get(user=gr_admin, params__kind="soul_reborn_here")
-    assert (note.related_resource, note.related_id) == ("soul", str(soul.pk)) and "愿转" in note.message
-    assert gr_judge.pk not in _told("soul_reborn_here") and cn_admin.pk not in _told("soul_reborn_here")
-
-
-def test_a_rebirth_at_home_tells_no_other_hall(cn, cn_admin, django_capture_on_commit_callbacks):
-    soul = _waiting(cn)
-    with django_capture_on_commit_callbacks(execute=True):
-        _reborn(cn_admin, soul)
-    assert _told("soul_reborn_here") == set()
 
 
 @pytest.mark.parametrize("verdicts, told", [(("PASSED", "PASSED"), True), (("FAILED",), False)])
@@ -133,14 +110,12 @@ def test_an_approved_application_tells_whoever_does_the_rebirth(
 
 def test_the_approved_wait_in_a_list_until_reborn(cn, cn_admin):
     soul, other = _waiting(cn), _waiting(cn, name="未批")
-    _approve_across(soul, "GR_HADES")
-    plan.tenant("GR_HADES")
+    _approve(soul)
     rebirth.submit(other.accounts.get(retired_at__isnull=True), desired_form="HUMAN")
     client = officer_client(plan.officer("ats_guard", "GUARDIAN", cn))
     [row] = client.get(AWAITING).data["results"]
     assert (str(row["soul"]), row["soul_name"], row["needs_soup"], row["soup_taken_at"]) == (
         str(soul.pk), "愿转", True, None)
-    assert row["target_hall"]["code"] == "GR_HADES"
     Soul.objects.filter(pk=soul.pk).update(soup_taken_at=timezone.now())
     assert client.get(AWAITING).data["results"][0]["soup_taken_at"] is not None
     _reborn(cn_admin, soul)
@@ -148,7 +123,7 @@ def test_the_approved_wait_in_a_list_until_reborn(cn, cn_admin):
 
 
 def test_another_halls_approved_souls_are_not_listed(cn, cn_admin):
-    _approve_across(_waiting(cn))
+    _approve(_waiting(cn))
     elsewhere = plan.officer("ats_gr_admin", "ADMIN", plan.tenant("GR_HADES"))
     assert officer_client(cn_admin).get(AWAITING).data["count"] == 1
     assert officer_client(elsewhere).get(AWAITING).data["count"] == 0
