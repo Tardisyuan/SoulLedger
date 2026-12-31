@@ -8,6 +8,7 @@ import { useI18n } from "@/src/contexts/I18nContext";
 import { useToast } from "@/src/contexts/ToastContext";
 import { saveBlob } from "@/src/lib/saveBlob";
 import { Button } from "@/src/components/ui/Button";
+import { TextAreaField } from "@/src/components/ui/Field";
 import { Modal } from "@/src/components/ui/Modal";
 import { BATCH_BAR, type DataTableSelection } from "@/components/ui/data-table";
 
@@ -97,6 +98,7 @@ export function SoulBatchBar({
   const recycle = useBatchRecycleSouls();
   const [confirming, setConfirming] = useState(false);
   const [refusal, setRefusal] = useState<SoulBatchRecycleError | null>(null);
+  const [reason, setReason] = useState("");
   const [exporting, setExporting] = useState(false);
   const [transferNote, setTransferNote] = useState(false);
   const count = selection.names.size;
@@ -153,10 +155,11 @@ export function SoulBatchBar({
   const submit = () => {
     setRefusal(null);
     recycle.mutate(
-      { ids: [...selection.names.keys()] },
+      { ids: [...selection.names.keys()], ...(reason.trim() && { reason: reason.trim() }) },
       {
         onSuccess: () => {
           setConfirming(false);
+          setReason("");
           selection.clear();
         },
         // All or nothing: on a refusal NOTHING was recycled, so the selection
@@ -222,6 +225,15 @@ export function SoulBatchBar({
         }
       >
         <p className="text-sm text-[oklch(var(--color-ink-muted))]">{t("souls.detail.delete_confirm_message")}</p>
+        <TextAreaField
+          id="soul-batch-delete-reason"
+          className="mt-4"
+          label={t("records.archive.reason")}
+          rows={2}
+          maxLength={500}
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+        />
         {refusal && (
           <div role="alert" className="mt-4 border-l-2 border-[oklch(var(--color-danger))] bg-[oklch(var(--color-danger-tint))] px-3 py-2 text-sm">
             <p className="text-[oklch(var(--color-danger))]">

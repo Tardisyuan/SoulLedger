@@ -609,7 +609,7 @@ class SoulViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUserViewSetM
         try:
             success = soul.die(death_date=death_date, location=location)
         except ValueError as exc:
-            return problem(status.HTTP_400_BAD_REQUEST, None, str(exc))
+            return problem(status.HTTP_400_BAD_REQUEST, getattr(exc, "code", None), str(exc))
         if success:
             return Response(SoulSerializer(soul).data)
         return problem(status.HTTP_400_BAD_REQUEST, None, "Transition failed")

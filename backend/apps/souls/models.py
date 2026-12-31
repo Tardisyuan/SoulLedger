@@ -28,7 +28,12 @@ logger = logging.getLogger(__name__)
 
 
 class DeathDateError(ValueError):
-    """The death `Soul.die` would record contradicts the soul's birth (`apps.souls.dates.check_soul_dates`)."""
+    """The death `Soul.die` would record contradicts the soul's birth (`apps.souls.dates.check_soul_dates`).
+    `code`: that check's own (`death_before_birth`, `implausible_lifespan`)."""
+
+    def __init__(self, message, code=None):
+        super().__init__(message)
+        self.code = code
 
 
 class DiyuStation(models.TextChoices):
@@ -889,10 +894,10 @@ class Soul(ArchivableMixin, AuditUserFields, models.Model):
         # (`transition_to` 补)。此前没给也写成今天,已录的死亡日被覆盖,阳寿、防腐、衰减的锚点跟着错。
         # 跨日期规则查的是最终落库的那一天,所以在这里查,不在各个入口各查一遍。
         died = self.effective_death_date(death_date)
-        errors = [p.message for p in check_soul_dates((self.birth_year, self.birth_month, self.birth_day), died)
+        errors = [p for p in check_soul_dates((self.birth_year, self.birth_month, self.birth_day), died)
                   if p.severity == ERROR]
         if errors:
-            raise DeathDateError(" ".join(errors))
+            raise DeathDateError(" ".join(p.message for p in errors), errors[0].code)
         # 本殿没有能收案的城隍就不许开案(用户 2026-10-29):在状态变化之前问,内存里的灵魂不留一个回滚掉的 JUDGING。
         # `opening_fields` 里还会再问一次(手开审判那条路也走它),这里只是先拦。
         if self.civilization == Civilization.CHINESE and city_god is None:

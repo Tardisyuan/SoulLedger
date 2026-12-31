@@ -694,7 +694,8 @@
         "stage_current": "现在",
         "stage_future": "待办",
         "stage_na": "不适用"
-      }
+      },
+      "lifespan_not_yet": "阳寿到 {{date}}，未到之前不登记死亡。"
     },
     "date_problem_filter": "仅看有问题的",
     "balance_not_applicable": "不适用 — 详见灵魂详情",
@@ -969,7 +970,8 @@
         "warrant_open": "这个灵魂已有一张未了结的勾魂牒。",
         "soul_deleted": "灵魂在回收站里，还原之后才能办这张牒。",
         "wrong_status": "勾魂牒此刻不能这样办，刷新后再试。",
-        "reason_required": "撤销要写理由。"
+        "reason_required": "撤销要写理由。",
+        "invalid_death_date": "死亡日期与生年对不上，先更正日期再交接。"
       },
       "escort_hint": "功多于过，建议{{merit_escort}}；过多于功，建议{{demerit_escort}}。",
       "revoke_reason_required": "请写明撤销理由",
@@ -979,7 +981,8 @@
       "cancel_open": "撤销…",
       "hand_over_city_god": "交接城隍",
       "handed_line": "{{date}} 交{{city_god}}",
-      "cancelled_line": "已撤销 · {{reason}}"
+      "cancelled_line": "已撤销 · {{reason}}",
+      "hand_over_hint": "交接即登记死亡、开案，不能撤回。"
     },
     "timeline": {
       "earthly_paradise": "经地上乐园 · 饮忘川、忆善河"

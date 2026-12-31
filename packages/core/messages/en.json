@@ -694,7 +694,8 @@
         "stage_current": "now",
         "stage_future": "to do",
         "stage_na": "not applicable"
-      }
+      },
+      "lifespan_not_yet": "The fated date is {{date}}; the death is not recorded before then."
     },
     "date_problem_filter": "Problems only",
     "balance_not_applicable": "Not applicable — see soul detail",
@@ -969,7 +970,8 @@
         "warrant_open": "This soul already has an open capture warrant.",
         "soul_deleted": "The soul is in the recycle bin. Restore it before acting on this warrant.",
         "wrong_status": "The warrant can’t do that now; refresh and try again.",
-        "reason_required": "Write a reason to cancel."
+        "reason_required": "Write a reason to cancel.",
+        "invalid_death_date": "The death date contradicts the birth date. Correct the dates, then hand over."
       },
       "escort_hint": "More merit than demerit: {{merit_escort}}. More demerit than merit: {{demerit_escort}}.",
       "revoke_reason_required": "Give a reason for revoking",
@@ -979,7 +981,8 @@
       "cancel_open": "Revoke…",
       "hand_over_city_god": "Hand over to the City God",
       "handed_line": "Handed to {{city_god}} on {{date}}",
-      "cancelled_line": "Revoked · {{reason}}"
+      "cancelled_line": "Revoked · {{reason}}",
+      "hand_over_hint": "Handing over records the death and opens the case. It cannot be undone."
     },
     "timeline": {
       "earthly_paradise": "By way of the Earthly Paradise · drank of Lethe and Eunoë"

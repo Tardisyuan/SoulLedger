@@ -55,6 +55,7 @@ import { CapturePanel } from "@/src/components/souls/detail/CapturePanel";
 import { DiyuStationStrip } from "@/src/components/souls/detail/DiyuRows";
 import { TudiRegisterDeathDialog } from "@/src/components/tudi-gods/TudiRegisterDeathDialog";
 import { mayRegisterUnder } from "@/src/components/tudi-gods/tudiDisplay";
+import { untimelyLine } from "@/src/components/judgment/DiyuCaseFields";
 import { SoulActionsCard } from "@/src/components/souls/detail/SoulActionsCard";
 import { SoulHeaderActions } from "@/src/components/souls/detail/SoulHeaderActions";
 import { SoulTimelineColumn } from "@/src/components/souls/detail/SoulTimelineColumn";
@@ -122,7 +123,7 @@ export default function SoulDetailPage() {
   // a prop, which bought nothing: every one of them already called `useI18n()`
   // for `t`. It now lives on the context beside `t`, where "what happens when a
   // key is missing" is answered once for the app instead of once per page.
-  const { t, tf, locale } = useI18n();
+  const { t, tf, locale, formatDate } = useI18n();
   const { showToast } = useToast();
   const { tenantCode, user } = useTenant();
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
@@ -369,8 +370,8 @@ export default function SoulDetailPage() {
 
   const dieMutation = useMutation({
     // 日期由 MarkDeadDialog 定(F-DEATH-01):已录死亡日的不发(后端沿用),没录的发官员填的那天。
-    mutationFn: ({ soulId, deathDate }: { soulId: string; deathDate?: string }) =>
-      soulsApi.die(soulId, deathDate ? { death_date: deathDate } : {}),
+    mutationFn: ({ soulId, deathDate, location }: { soulId: string; deathDate?: string; location: string }) =>
+      soulsApi.die(soulId, { ...(deathDate && { death_date: deathDate }), ...(location && { location }) }),
     onSuccess: () => {
       // 直接调 API 而不是用 `useMarkSoulDead`,是有意的:那个 hook 的 onError
       // 走 `notify` 报一句固定文案,而这里要显示后端给的 `detail`。
@@ -388,7 +389,11 @@ export default function SoulDetailPage() {
       showToast(t("souls.detail.mark_dead_success"), "success");
     },
     // 本殿没有能收案的城隍(409 `no_city_god`,2026-10-29):死亡不登记,说清要先设兜底城隍。
-    onError: (e) => showToast(noCityGod(e) ?? (problemDetail(e) || "Failed"), "error"),
+    // 日期与生年对不上(400,`apps.souls.dates` 的码):写那个码的话,不写后端的英文。
+    onError: (e) => {
+      const key = `souls.detail.date_problems.codes.${responseCode(e)}`;
+      showToast(noCityGod(e) ?? (t(key) !== key ? t(key) : t("common.error")), "error");
+    },
   });
 
   // 重算功过(`POST /ledger/calculate/<id>/`):把 Soul 上存的功 / 过按全部事项重新算一遍。
@@ -563,10 +568,10 @@ export default function SoulDetailPage() {
     setIsDeleteModalOpen(true);
   }
 
-  async function handleDelete() {
+  async function handleDelete(reason: string) {
     if (!soul) return;
     try {
-      await deleteSoulMutation.mutateAsync(soul.id);
+      await deleteSoulMutation.mutateAsync({ id: soul.id, reason });
       router.push("/souls");
     } catch (error) {
       // 其他失败由 hook 报;可归档的 409 在这里换屏。
@@ -980,6 +985,7 @@ export default function SoulDetailPage() {
               soupRefused={soupRefused}
               onDrinkSoup={handleDrinkSoup}
               quota={rebirthQuota}
+              untimely={shownJudgment?.untimely && isOpenJudgment(shownJudgment) ? untimelyLine(shownJudgment, t, formatDate, locale) : ""}
               onDie={handleDie}
               onStartJudgment={handleStartJudgment}
               onReincarnate={handleReincarnate}
@@ -1122,7 +1128,7 @@ export default function SoulDetailPage() {
           busy={dieMutation.isPending}
           isOpen
           onClose={() => setIsMarkDeadOpen(false)}
-          onConfirm={(deathDate) => dieMutation.mutate({ soulId: soul.id, deathDate })}
+          onConfirm={(deathDate, location) => dieMutation.mutate({ soulId: soul.id, deathDate, location })}
         />
       )}
 

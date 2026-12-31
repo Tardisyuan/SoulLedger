@@ -9,7 +9,7 @@
  *
  * 真页面,只替换 HTTP 层与身份带的 setter(同 WelcomePage.test 的做法)。
  */
-import { waitFor } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import SoulDetailPage from "@/app/souls/[id]/page";
 import { makeTranslateWithFallback } from "@/src/contexts/I18nContext";
 import { renderWithProviders } from "./support/render";
@@ -104,6 +104,17 @@ describe("the identity band's case number on a soul", () => {
     await waitFor(() =>
       expect(lastCaseRef()).toEqual({ number: "CN-open", href: "/judgment/open", label: "souls.detail.case_open", allHref: `/judgment?soul=${SOUL_ID}`, allCount: 2 }),
     );
+  });
+
+  it("an open untimely case is marked on the page; an ordinary one is not", async () => {
+    withJudgments([judgment("open", { is_final: false, verdict: null, untimely: true, held_until: "2999-01-01" })]);
+    const { unmount } = renderPage();
+    expect(await screen.findByTestId("soul-untimely")).toHaveTextContent("judgment.untimely · judgment.held_until");
+    unmount();
+    withJudgments([judgment("open", { is_final: false, verdict: null, untimely: false })]);
+    renderPage();
+    await waitFor(() => expect(lastCaseRef()).toMatchObject({ number: "CN-open" }));
+    expect(screen.queryByTestId("soul-untimely")).toBeNull();
   });
 
   it("with only concluded judgments shows the most recent one, marked concluded", async () => {

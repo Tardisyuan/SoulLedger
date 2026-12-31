@@ -10,7 +10,7 @@ import { RebirthFormSelect, type RebirthFormValue } from "@/src/components/souls
 import { Button } from "@/src/components/ui/Button";
 import { SelectField, TextField } from "@/src/components/ui/Field";
 import { SoupBlock } from "@/src/components/souls/detail/SoupBlock";
-import { lifespanNotYet } from "@/src/components/souls/detail/CapturePanel";
+import { fatedText, lifespanNotYet } from "@/src/components/souls/detail/CapturePanel";
 import { formatHistoricalDate } from "@/lib/utils";
 
 /** 四大部洲(docs/07 §人道),`Soul.Continent` 的次序。 */
@@ -40,6 +40,7 @@ export function SoulActionsCard({
   quotaRefusal,
   soupRefused,
   onDrinkSoup,
+  untimely = "",
 }: {
   soul: Soul | null;
   loading: boolean;
@@ -73,6 +74,8 @@ export function SoulActionsCard({
   /** 办转世被 409 `soup_not_taken` 拒了:孟婆汤那一块多一句说明,登记之后可以直接再点「转世」。 */
   soupRefused?: boolean;
   onDrinkSoup?: () => Promise<void>;
+  /** 未结的案子是枉死的:「枉死 · 候至 …」那一句(`untimelyLine`);不是就空着。 */
+  untimely?: string;
 }) {
   const { t, locale } = useI18n();
   // 本月配额(第五十一批 Q-3):满了的道照样能选,选了它按钮置灰,下面写拒绝那句话 ——
@@ -115,8 +118,14 @@ export function SoulActionsCard({
               </Button>
             </RequirePermission>
           )}
+          {soul?.current_state === "ALIVE" && soul.civilization === "CHINESE" && lifespanNotYet(soul) && (
+            <p data-testid="soul-lifespan-not-yet" className="text-xs text-[oklch(var(--color-ink-muted))]">
+              {t("souls.detail.lifespan_not_yet", { date: fatedText(soul) })}
+            </p>
+          )}
           {soul?.current_state === "JUDGING" && (
             <div className="space-y-2">
+              {untimely && <p data-testid="soul-untimely" className="text-center text-sm text-[oklch(var(--color-ink))]">{untimely}</p>}
               <p className="text-xs text-[oklch(var(--color-ink-muted))] text-center">{t("souls.detail.render_judgment")}</p>
               <RequirePermission permissions="judgment.create">
                 <Button type="button" variant="primary" size="lg" className="w-full" onClick={onStartJudgment} disabled={!!actionLoading}>

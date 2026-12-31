@@ -1,8 +1,10 @@
 "use client";
 
+import { useState } from "react";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { BaseModal } from "@/src/components/ui/Modal";
 import { Button } from "@/src/components/ui/Button";
+import { TextAreaField } from "@/src/components/ui/Field";
 
 /** Delete Confirmation Modal */
 export function SoulDeleteModal({
@@ -16,7 +18,7 @@ export function SoulDeleteModal({
 }: {
   isOpen: boolean;
   onClose: () => void;
-  onConfirm: () => void;
+  onConfirm: (reason: string) => void;
   isPending: boolean;
   name?: string;
   /** 删除被 409 `archivable: true` 拒了:确认框原地换成「不能删、可以归档」,不另弹。 */
@@ -24,6 +26,7 @@ export function SoulDeleteModal({
   onArchive?: () => void;
 }) {
   const { t } = useI18n();
+  const [reason, setReason] = useState("");
 
   return (
     <BaseModal
@@ -47,7 +50,7 @@ export function SoulDeleteModal({
           </Button>
           {/* 移入回收站,不是抹去(见下面那句说明):可逆的风险动作 = warning(规范 v3);
               danger-strong 只给不可逆的删除。 */}
-          <Button type="button" variant="warning" onClick={onConfirm} loading={isPending}>
+          <Button type="button" variant="warning" onClick={() => onConfirm(reason.trim())} loading={isPending}>
             {isPending ? t("souls.detail.deleting") : t("souls.detail.confirm_delete_action")}
           </Button>
         </div>
@@ -57,6 +60,17 @@ export function SoulDeleteModal({
       <p className="text-[oklch(var(--color-ink))] text-sm">
         {archivable ? t("records.archive.blocked_body", { name }) : t("souls.detail.delete_confirm_message")}
       </p>
+      {!archivable && (
+        <TextAreaField
+          id="soul-delete-reason"
+          className="mt-4"
+          label={t("records.archive.reason")}
+          rows={2}
+          maxLength={500}
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+        />
+      )}
     </BaseModal>
   );
 }

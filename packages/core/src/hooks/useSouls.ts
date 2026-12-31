@@ -123,7 +123,7 @@ export function useUpdateSoul() {
 export function useDeleteSoul() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (id: string) => soulsApi.delete(id),
+    mutationFn: ({ id, reason }: { id: string; reason?: string }) => soulsApi.delete(id, reason),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: soulKeys.all });
       // The delete is soft — the record is in /recycle-bin — and this said
