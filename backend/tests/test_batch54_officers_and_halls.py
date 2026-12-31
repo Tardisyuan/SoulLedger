@@ -89,7 +89,12 @@ class TestInvite:
         user = User.objects.get(email="new@example.com")
         assert not user.has_usable_password()
         assert admin_client.get(f"/api/v1/users/{user.pk}/").data["invite_pending"] is True
-        uid, token = re.search(r"uid=([^&\s]+)&token=(\S+)", mail.outbox[-1].body).groups()
+        sent = mail.outbox[-1]
+        assert sent.subject.count("SoulLedger") == 1
+        html = sent.alternatives[0][0]
+        assert user.username in sent.body and user.username in html
+        assert '<a href="http' in html
+        uid, token = re.search(r"uid=([^&\s]+)&token=(\S+)", sent.body).groups()
         body = {"uid": uid, "token": token, "new_password": "A-very-good-passphrase-2026"}
         assert admin_client.post("/api/v1/auth/officer-invite/accept/", body, format="json").status_code == 200
         user.refresh_from_db()

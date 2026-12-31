@@ -1160,16 +1160,16 @@ def logout_view(request):
             return problem(status.HTTP_403_FORBIDDEN, refusal, "Origin not allowed")
         from_cookie = bool(refresh_token)
     try:
-        if refresh_token:
-            from . import signin_sessions
+        from . import signin_sessions
 
-            if not isinstance(refresh_token, str):  # a JSON number / object in the body
-                raise TokenError("not a token")
-            token = RefreshToken(refresh_token)
-            if str(token.payload.get("user_id")) != str(request.user.pk):
-                raise TokenError("not this user's token")
-            token.blacklist()
-            signin_sessions.sign_out(token)
+        # Nothing sent, or a JSON number / object: there is no session to end, and a 200 would say one was.
+        if not isinstance(refresh_token, str):
+            raise TokenError("not a token")
+        token = RefreshToken(refresh_token)
+        if str(token.payload.get("user_id")) != str(request.user.pk):
+            raise TokenError("not this user's token")
+        token.blacklist()
+        signin_sessions.sign_out(token)
         response = Response({"detail": "Logged out successfully"}, status=status.HTTP_200_OK)
     # Only a bad token is the caller's 400; anything else (database, sign_out) is ours and surfaces as a 500
     # instead of reading "Invalid token" while the refresh token stays valid (cq-backend 第 10 条).
