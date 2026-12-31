@@ -95,6 +95,15 @@ describe("枉死城 (D-2 / D-2b)", () => {
     await waitFor(() => expect(decide).toHaveBeenCalledWith("j-1", true, "查实", false));
   });
 
+  it("案子还在城隍处:确认框不说「现在就可以认领」", async () => {
+    renderIt(<WangsiPanel judgment={judgment({ grievance_level: "MAJOR", grievance_status: "FILED", city_god_status: "PENDING" })} editable />);
+    fireEvent.change(screen.getByRole("textbox", { name: "judgment.wangsi.decision_note" }), { target: { value: "查实" } });
+    fireEvent.click(screen.getByTestId("wangsi-uphold"));
+    const dialog = await screen.findByRole("alertdialog");
+    expect(dialog).toHaveTextContent("judgment.wangsi.release_body_at_city_god");
+    expect(dialog.textContent).not.toMatch(/release_body(?!_at)/);
+  });
+
   it("审完申诉:案子、处置、灵魂三处缓存都失效(释放 / 超度改的不只是案子)", async () => {
     decide.mockResolvedValue({});
     const qc = createTestQueryClient();

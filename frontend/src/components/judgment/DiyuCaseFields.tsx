@@ -148,6 +148,7 @@ export function WangsiPanel({ judgment, editable }: { judgment: Judgment; editab
   const [confirming, setConfirming] = useState<false | "release" | "deliver">(false);
   const held = isHeldUntilFatedDate(judgment);
   const status = judgment.grievance_status ?? "";
+  const atCityGod = judgment.city_god_status === "PENDING" || judgment.city_god_status === "RETURNED";
   const level = judgment.grievance_level ?? "";
   const canRelease = GRIEVANCE_RELEASE_LEVELS.includes(level);
 
@@ -333,10 +334,10 @@ export function WangsiPanel({ judgment, editable }: { judgment: Judgment; editab
         message={`${confirming === "deliver"
           ? t("judgment.wangsi.deliver_body", { name: judgment.soul_name }) +
             // 还在城隍初审:服务端超度时同一事务里先解送(2026-10-29),这里说一声。
-            (judgment.city_god_status === "PENDING" || judgment.city_god_status === "RETURNED"
+            (atCityGod
               ? ` ${t("judgment.wangsi.deliver_sends_on")}`
               : "")
-          : t("judgment.wangsi.release_body", { name: judgment.soul_name, date: formatIsoDay(judgment.held_until, locale) })} ${t("judgment.wangsi.release_irreversible")}`}
+          : t(atCityGod ? "judgment.wangsi.release_body_at_city_god" : "judgment.wangsi.release_body", { name: judgment.soul_name, date: formatIsoDay(judgment.held_until, locale) })} ${t("judgment.wangsi.release_irreversible")}`}
         confirmText={confirming === "deliver" ? t("judgment.wangsi.deliver") : t("judgment.wangsi.uphold")}
         confirmLoading={decide.isPending}
         onConfirm={() => decide.mutate({ upheld: true, deliver: confirming === "deliver" })}

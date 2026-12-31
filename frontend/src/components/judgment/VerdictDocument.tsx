@@ -43,6 +43,8 @@ export interface VerdictDocumentProps {
     | "judge_name_en"
     | "merit_score"
     | "demerit_score"
+    | "admitted_balance"
+    | "grievance_status"
     | "offence"
     | "fail_reasons"
     | "fail_reason_note"
@@ -177,7 +179,8 @@ const yearOf = (d: HistoricalDate | null | undefined) => d?.year ?? null;
  *  (`voided`:那份结论不作数)就是 null。处置(欧洲的圈台号、地府「功多于过」的道别)读详情的 `disposition`。 */
 export function useVerdictDoc({ judgment, soul }: VerdictDocumentProps): VerdictDocumentText | null {
   const { t, locale } = useI18n();
-  return judgment.is_final && !judgment.voided
+  // 超度的案子免审,没有审出来的判词(同 `verdict_pdf.has_document`)。
+  return judgment.is_final && !judgment.voided && judgment.grievance_status !== "DELIVERED"
     ? verdictDocument(
         {
           civilization: judgment.civilization,
@@ -187,8 +190,9 @@ export function useVerdictDoc({ judgment, soul }: VerdictDocumentProps): Verdict
           han: locale === "zh-Hans",
           court: judgment.court,
           judgeName: localName(judgment, locale, "judge_name"),
-          merit: judgment.merit_score,
-          demerit: judgment.demerit_score,
+          // 裁决依据的是采信后的功过,不是灵魂总账;往世的案子没有这两个数,退回总账。
+          merit: judgment.admitted_balance?.merit ?? judgment.merit_score,
+          demerit: judgment.admitted_balance?.demerit ?? judgment.demerit_score,
           bornYear: yearOf(soul?.birth_date),
           diedYear: yearOf(soul?.death_date),
           offence: judgment.offence,

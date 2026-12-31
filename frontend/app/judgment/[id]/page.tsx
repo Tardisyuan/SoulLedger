@@ -4,7 +4,7 @@ import { localName } from "@soulledger/core/domain/localName";
 import { civKey } from "@soulledger/core/domain/sentenceNodeStates";
 import { sealGoesToApproval } from "@soulledger/core/domain/verdictNames";
 import { thisLifeLabel } from "@soulledger/core/domain/lifeLabel";
-import { courtLabel } from "@soulledger/core/domain/courts";
+import { courtLabel, signingCourt } from "@soulledger/core/domain/courts";
 import { use, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -667,7 +667,7 @@ export default function JudgmentDetailPage({ params }: PageProps) {
   // 身份带:题「审判台」(v3 `pageTitle`;面包屑末段是「详情」)。右栏是案号(v3 `identity-case`),
   // 可复制,本页只这一处(用户 2026-10-02;CASE_NUMBER_POLICY)—— 页头 eyebrow 不再重复。
   // 殿名:这个案子的殿;案子没记殿(`court` 是空串)就写刑名司。
-  const hall = useHall(courtLabel(t, judgment?.court, locale) || t("plaque.office.trials"));
+  const hall = useHall(courtLabel(t, judgment && signingCourt(judgment), locale) || t("plaque.office.trials"));
   usePlaque({ title: t("plaque.desk"), hall, caseNumber: judgment?.case_number });
   // 「最近打开」记每一种进来的方式,不只搜索面板(D5)。与搜索面板记的是同一行字。
   useRecordOpened(
@@ -1038,7 +1038,7 @@ export default function JudgmentDetailPage({ params }: PageProps) {
               </JuanRow>
               <JuanRow label={t("judgment.detail.civilization")}>{civilisation}</JuanRow>
               <JuanRow label={t("judgment.detail.court")}>
-                <DomainText value={courtLabel(t, judgment.court, locale)} />
+                <DomainText value={courtLabel(t, signingCourt(judgment), locale)} />
               </JuanRow>
               {/* 所在界域(案子挂的那一站 `realm_id`,没挂写「未记录」)· 审判方式 · 世次 / 种类。 */}
               <JuanRow label={t("judgment.detail.current_realm")}>
@@ -1420,7 +1420,7 @@ export default function JudgmentDetailPage({ params }: PageProps) {
 
               {/* ── 印与落印:落印前是虚线预览;主按钮进盖印确认层,落判在层里。 ─────── */}
               <div data-print-hide="" className={dossier.sealBox}>
-                <DossierSeal civ={spineCiv} hall={hallOf(judgment.court)} pending />
+                <DossierSeal civ={spineCiv} hall={hallOf(signingCourt(judgment, selectedVerdict))} pending />
                 <p>{t(sealFlows ? "caseDesk.dossier.judge.hint_flow" : withWorkflow ? "caseDesk.dossier.judge.hint_retry" : "caseDesk.dossier.judge.hint")}</p>
               </div>
               <div data-print-hide="" className="flex flex-col gap-2">
@@ -1505,7 +1505,7 @@ export default function JudgmentDetailPage({ params }: PageProps) {
         verdict={selectedVerdict}
         verdictNamespace={verdictNamespace(t, judgment.civilization, selectedVerdict)}
         chooseFirst={isOriginal && judgment.civilization === "GREEK" && selectedVerdict === "PASSED"}
-        court={judgment.court}
+        court={signingCourt(judgment, selectedVerdict)}
         toApproval={sealFlows}
         heardAgain={withWorkflow && !sealFlows}
         step={confirmStep}

@@ -467,7 +467,7 @@ describe("run history drawer", () => {
             id: 77, job: 1, task_name: "ledger.recalculate_tenant", celery_task_id: "c-1", tenant: 1, trigger: "MANUAL",
             status: "FAILURE", queued_at: "2026-09-17T00:00:00Z", started_at: "2026-09-17T00:00:01Z",
             finished_at: "2026-09-17T00:00:02Z", duration_ms: 900, worker_hostname: "celery@w1",
-            error: "Traceback (most recent call last):\nValueError: boom", result: "", triggered_by: 1, triggered_by_username: "admin",
+            error: "Traceback (most recent call last):\nValueError: boom", result: "{'flagged': 3}", triggered_by: 1, triggered_by_username: "admin",
           },
         ],
       },
@@ -477,6 +477,7 @@ describe("run history drawer", () => {
     const drawer = await screen.findByRole("dialog");
     await waitFor(() => expect(schedulerApi.runs).toHaveBeenCalledWith({ job: 1, status: undefined, page: 1 }));
     await within(drawer).findByTitle("FAILURE");
+    expect(within(drawer).getByText("{'flagged': 3}")).toBeInTheDocument();
     expect(within(drawer).queryByText(/ValueError: boom/)).toBeNull();
     fireEvent.click(within(drawer).getByRole("button", { name: tZh("scheduler.runs.show_error") }));
     expect(within(drawer).getByText(/ValueError: boom/)).toBeInTheDocument();

@@ -7,7 +7,7 @@
 import en from "@soulledger/core/messages/en.json";
 import zhHans from "@soulledger/core/messages/zh-Hans.json";
 import egy from "@soulledger/core/messages/egy.json";
-import { COURT_EN, courtLabel, courtSlug } from "@soulledger/core/domain/courts";
+import { COURT_EN, courtLabel, courtSlug, signingCourt } from "@soulledger/core/domain/courts";
 import { WORKFLOW_TEMPLATES } from "@soulledger/core/config/workflow-templates";
 import { pickHall } from "@soulledger/core/domain/workflowSegments";
 import egyPendingKeys from "./support/egyPendingKeys.json";
@@ -95,5 +95,16 @@ describe("courtLabel", () => {
     expect(pickHall(tZh, row, "zh-Hans")).toBe("酆都第十殿");
     expect(pickHall(tEn, row, "en")).toContain("Tenth Court");
     expect(pickHall(tEn, row, "en")).not.toContain("第十殿");
+  });
+});
+
+describe("signingCourt", () => {
+  it("库里写了的用它;没写时地府以外是那一处法庭,地府看裁决与罪目", () => {
+    expect(signingCourt({ court: "第三殿", civilization: "CHINESE" }, "PASSED")).toBe("第三殿");
+    expect(signingCourt({ court: "", civilization: "GREEK" })).toBe("岔路口草地");
+    expect(signingCourt({ court: "", civilization: "CHINESE" }, "PASSED")).toBe("第十殿");
+    expect(signingCourt({ court: "", civilization: "CHINESE", offence: "MURDER" }, "FAILED")).toBe("第九殿");
+    expect(signingCourt({ court: "", civilization: "CHINESE" }, "FAILED")).toBe("");
+    expect(signingCourt({ court: "", civilization: "CHINESE", offence: "MURDER" })).toBe("");
   });
 });

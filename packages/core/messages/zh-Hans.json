@@ -2780,7 +2780,8 @@
       "late_hint": "阳寿已到或案子已结，亡魂已出城：审核只记结论，不再释放或超度。",
       "queue_title": "枉死申诉",
       "queue_hint": "只列你名下城隍的待审申诉；点灵魂名到审判页审核。",
-      "filed_at": "申诉时间"
+      "filed_at": "申诉时间",
+      "release_body_at_city_god": "属实：{{name}}离开枉死城，不再候到 {{date}}。案子还在城隍处，解送之后才能认领。"
     },
     "confessions": {
       "title": "四十二条否定告白",
@@ -5121,7 +5122,8 @@
       "show_error": "展开错误",
       "hide_error": "收起错误",
       "copy_error": "复制错误",
-      "error_copied": "错误已复制"
+      "error_copied": "错误已复制",
+      "result": "结果"
     },
     "empty": {
       "no_jobs": "还没有登记任何定时任务",

@@ -17,7 +17,7 @@ import { PermissionDenied } from "@/src/components/rbac/PermissionDenied";
 import { MenuGloss } from "@/src/components/layout/MenuGloss";
 import { PageShell } from "@/src/components/ui/PageShell";
 import { Badge } from "@/src/components/ui/Badge";
-import { StatusBadge } from "@/src/components/ui/StatusBadge";
+import { StaleBadge, StatusBadge } from "@/src/components/ui/StatusBadge";
 import { CaseNumber, DomainEnum } from "@/src/components/ui/DomainValue";
 import { FilterChipSelect, FilterChipToggle } from "@/src/components/ui/FilterChip";
 import { DataTable, ROW_LINK, type DataTableColumn } from "@/components/ui/data-table";
@@ -164,6 +164,7 @@ function CityGodCasesContent() {
               </td>
               <td className={cn("px-3 py-2 whitespace-nowrap", c.city_god_status === "RETURNED" && "font-semibold")}>
                 <StatusBadge namespace="cityGodCases.status" value={c.city_god_status} tone={c.city_god_status ? CITY_GOD_STATUS_TONES[c.city_god_status] : undefined} />
+                {c.stale_since && <StaleBadge className="ml-2" />}
               </td>
               <td className={cn("px-3 py-2 font-mono text-xs whitespace-nowrap", SUBTLE)}>{formatListDate(c.created_at, locale)}</td>
             </>
