@@ -160,6 +160,7 @@ SITES = [
     ('apps/core/retention.py', 'EventWebhookDelivery.all_objects', 1, 'GLOBAL', 'CONTEXT', 'retention sweep over every hall by age and finished status (PENDING kept); all_objects only includes soft-deleted rows'),
     ('apps/core/retention.py', 'UserNotification.all_objects', 1, 'GLOBAL', 'CONTROL', 'retention sweep over every hall: READ notifications older than the window only; all_objects only includes soft-deleted rows'),
     ('apps/souls/importer.py', 'Tenant.objects', 1, 'LOCK', 'CONTROL', "row lock on the importing caller's own hall (pk of the request tenant) to serialise concurrent commits; Tenant has no tenant column"),
+    ('apps/audit/signals.py', 'type(instance)._base_manager', 1, 'PK', 'USING', 'the stored value of a field the save wrote as an F() expression: the row just saved, by pk, on its own database'),
     ('apps/audit/signals.py', 'sender._base_manager', 1, 'PK', 'CONTEXT', 'pre-save snapshot of the same row by pk, for the audit diff'),
     ('apps/authentication/views.py', 'Tenant.objects', 2, 'GLOBAL', 'CONTROL', "UserViewSet.get_queryset: reads every tenant's MFA-required-roles setting to build one OR filter; the resulting User queryset is then scoped by the caller as usual ‖ civilizations_view: public list of active civilizations at login; exposes tenant codes only, no tenant rows"),
     ('apps/chat/inbox.py', 'Tenant.objects', 1, 'FANOUT', 'CONTROL', 'hall labels for tenants that already own conversations in the (already scoped) inbox queryset'),
