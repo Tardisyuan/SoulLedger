@@ -508,7 +508,7 @@ class InboxReplyTemplateViewSet(CodenameViewSetMixin, viewsets.ModelViewSet):
     pagination_class = None
 
     def get_queryset(self):
-        return scope_to_tenant(InboxReplyTemplate.objects.all(), self.request)
+        return scope_to_tenant(InboxReplyTemplate.objects.select_related("created_by"), self.request)
 
     def perform_create(self, serializer):
         tenant = getattr(self.request, "tenant", None)
