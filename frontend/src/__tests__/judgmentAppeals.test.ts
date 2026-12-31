@@ -60,7 +60,7 @@ describe("shared appeal rules", () => {
 
   it("drops only a trailing 「 · 终审」 from the final station's name, so 终审 is not said twice", () => {
     expect(finalStationName("酆都大帝 · 终审")).toBe("酆都大帝");
-    expect(finalStationName("Christ · 终审")).toBe("Christ");
+    expect(finalStationName("基督 · 终审")).toBe("Christ");
     expect(tZh("appeals.ladder_final", { name: finalStationName("酆都大帝 · 终审") })).toBe("终审 · 酆都大帝");
     expect(finalStationName("梵蒂冈")).toBe("梵蒂冈");
     expect(finalStationName("终审 · 梵蒂冈")).toBe("终审 · 梵蒂冈");

@@ -6,7 +6,7 @@
 「心脏称重流程」、节点是两真之殿(Anubis / Osiris / Ammit),而它的 `caseType`
 写的是 `ROUTINE`。后端只有 `(EGYPTIAN, HEART_WEIGHING)`。实测(2026-09-01):
 
-    (EGYPTIAN, HEART_WEIGHING) → '欧西里斯称重流程'   3 节点
+    (EGYPTIAN, HEART_WEIGHING) → '奥西里斯称重流程'   3 节点
     (EGYPTIAN, ROUTINE)        → 'EGYPTIAN 审批流程'  1 节点  ← 泛用兜底
 
 **两边各自都合法**,所以既有的跨栈守卫一条都不红:`ROUTINE` 确实在
@@ -53,7 +53,7 @@ def test_an_egyptian_routine_judgment_reaches_the_hall_of_two_truths():
     template, _row = WorkflowService._resolve_template(
         Civilization.EGYPTIAN, CaseType.ROUTINE, None
     )
-    assert template["name"] == "欧西里斯称重流程", (
+    assert template["name"] == "奥西里斯称重流程", (
         f"埃及 ROUTINE 落到了 {template['name']!r} —— 泛用兜底,不是两真之殿"
     )
     # 2026-10-27:托特、神庭、荷鲁斯、阿米特(只在不通过分支)与结束补上(docs/02 §2.1、§5.1–5.2)。
@@ -64,7 +64,7 @@ def test_an_egyptian_routine_judgment_reaches_the_hall_of_two_truths():
         "托特 · 记录并宣读",
         "神庭 · 确认",
         "荷鲁斯 · 引导",
-        "欧西里斯 · 终审",
+        "奥西里斯 · 终审",
         "阿米特 · 吞噬",
         "结束 · 称心毕",
     ], names
@@ -84,7 +84,7 @@ def test_heart_weighing_still_resolves_to_itself():
     template, _ = WorkflowService._resolve_template(
         Civilization.EGYPTIAN, CaseType.HEART_WEIGHING, None
     )
-    assert template["name"] == "欧西里斯称重流程"
+    assert template["name"] == "奥西里斯称重流程"
 
 
 @pytest.mark.django_db

@@ -131,16 +131,16 @@ EGYPTIAN_ACTORS = [
 #
 # `Actor.name` -> the other written forms that denote the same being.
 #
-# WHY THIS TABLE EXISTS. `apps/workflow/services.py`'s 「欧西里斯称重流程」 names
-# its final node 「欧西里斯 · 终审」, and this file spells the same god 「奥西里斯」.
-# One Wsir, two Chinese renderings, one in each of two files, and until now
+# WHY THIS TABLE EXISTS. Until workflow/0038 (user 2027-01-01: one spelling, 奥西里斯) the weighing flow was
+# called 「欧西里斯称重流程」 and its final node 「欧西里斯 · 终审」, while this file spells the god 「奥西里斯」.
+# One Wsir, two Chinese renderings, one in each of two files, and until this table
 # nothing in the database said they were the same god. `workflow/0011` still
 # resolved that node to the Osiris row — but only because its own frozen table
 # happens to carry the actor key `"Osiris"`, and its docstring said outright
 # that the pairing was an inference from the template's title rather than
-# something recorded anywhere. The owner's decision was to keep both renderings
-# and record the correspondence, so that is what this is: the correspondence,
-# as data, on the row it belongs to.
+# something recorded anywhere. This is the
+# correspondence, as data, on the row it belongs to; it still serves templates a hall wrote with the old
+# spelling, which 0038 leaves alone.
 #
 # WHY NOT A FIFTH NAME COLUMN. `Actor` has four, and none of them is the shape
 # this needs:
@@ -196,10 +196,8 @@ EGYPTIAN_ACTORS = [
 # Every entry below names the file that uses the other spelling, so an alias
 # whose only user disappears can be removed on evidence.
 EGYPTIAN_ACTOR_ALIASES = {
-    # 「欧」 vs 「奥」 for Wsir. The 「欧西里斯」 spelling is what
-    # apps/workflow/services.py's HEART_WEIGHING template calls both itself and
-    # its final node; `name_zh` here is 「奥西里斯」. Both are current, standard
-    # Chinese renderings of the same god and the owner kept both.
+    # 「欧」 vs 「奥」 for Wsir. The built-in weighing flow used 「欧西里斯」 until
+    # workflow/0038; a template a hall named itself may still.
     "Osiris": ["欧西里斯"],
     # ḥr transliterated two ways. `name_egy` here is "Hor";
     # scripts/populate_egyptian_actors.py wrote "Heru" for the same god before

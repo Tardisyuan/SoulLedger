@@ -278,11 +278,11 @@ def test_the_seed_writes_one_row_per_hall_and_case_type_with_the_approved_edges(
     assert _edges(_row(eg, "APPEAL"), "reject_to") == {"n2": "n1"}
     assert _edges(_row(eu, "ROUTINE"), "reject_to") == {}
     assert [n["node_name"] for n in _row(eu, "ROUTINE").nodes_json] == [
-        "Christ · 私审判", "Michael · 引领入光", "Christ · 公审判"]
+        "基督 · 私审判", "米迦勒 · 引领入光", "基督 · 公审判"]
     # 异端审判 (E-4, 2026-10-27): the 末日审判 flow with one 异端裁定 station first, decided by a JUDGE.
     heresy = _row(eu, "HERESY_TRIAL")
     assert [n["node_name"] for n in heresy.nodes_json] == [
-        "异端裁定", "Christ · 私审判", "Michael · 引领入光", "Christ · 公审判"]
+        "异端裁定", "基督 · 私审判", "米迦勒 · 引领入光", "基督 · 公审判"]
     assert (heresy.nodes_json[0]["node_type"], heresy.nodes_json[0]["approver_role"]) == ("EVALUATION", "JUDGE")
     assert _edges(heresy, "reject_to") == {}
     assert _edges(_row(eu, "APPEAL"), "reject_to") == {}
@@ -509,7 +509,7 @@ def test_an_unseeded_hall_gets_the_return_rules_from_the_code_default(halls):
 
 def test_an_unseeded_european_and_greek_hall_get_their_regular_flows(halls):
     eu = [n.node_name for n in _judged(halls["EU_HEAVEN_HELL"]).nodes.order_by("node_order")]
-    assert eu == ["Christ · 私审判", "Michael · 引领入光", "Christ · 公审判"]
+    assert eu == ["基督 · 私审判", "米迦勒 · 引领入光", "基督 · 公审判"]
     wf = _judged(halls["GR_HADES"], origin_region="ASIA")
     assert wf.current_node.node_name.startswith("Rhadamanthus")
 

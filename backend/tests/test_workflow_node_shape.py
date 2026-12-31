@@ -14,7 +14,7 @@ Measured on the code before the fix, saving a template through
 ``WorkflowTemplateSerializer`` (the shape ``WorkflowEditor.getTemplateNodes``
 POSTs) and then building a workflow from it::
 
-    STORED nodes_json = [{'id': 'n1', 'node_name': 'Christ · 私审判', ...}]
+    STORED nodes_json = [{'id': 'n1', 'node_name': '基督 · 私审判', ...}]
     apps/workflow/services.py:513: in create_from_judgment
         node_name=node_def["name"]
     E   KeyError: 'name'
@@ -76,22 +76,22 @@ from apps.workflow.services import WorkflowService
 #: `getTemplateNodes()` POSTs them back in this exact shape — including the
 #: `approver_type: "ROLE"` / `approver_role: ""` pair it defaults every node to.
 EDITOR_SAVED_NODES = [
-    {"id": "n1", "node_name": "Christ · 私审判", "node_type": "TRIAL",
+    {"id": "n1", "node_name": "基督 · 私审判", "node_type": "TRIAL",
      "court_code": "天堂", "approver_role": "", "approver_type": "ROLE",
      "node_order": 1},
-    {"id": "n2", "node_name": "Michael · 引领入光", "node_type": "TRIAL",
+    {"id": "n2", "node_name": "米迦勒 · 引领入光", "node_type": "TRIAL",
      "court_code": "天堂", "approver_role": "", "approver_type": "ROLE",
      "node_order": 2},
-    {"id": "n3", "node_name": "Christ · 公审判", "node_type": "FINAL",
+    {"id": "n3", "node_name": "基督 · 公审判", "node_type": "FINAL",
      "court_code": "天堂", "approver_role": "", "approver_type": "ROLE",
      "node_order": 3},
 ]
 
 #: The same three steps in the older spelling, to assert the two agree.
 LEGACY_SAVED_NODES = [
-    {"id": "n1", "name": "Christ · 私审判", "type": "TRIAL", "court": "天堂", "order": 1},
-    {"id": "n2", "name": "Michael · 引领入光", "type": "TRIAL", "court": "天堂", "order": 2},
-    {"id": "n3", "name": "Christ · 公审判", "type": "FINAL", "court": "天堂", "order": 3},
+    {"id": "n1", "name": "基督 · 私审判", "type": "TRIAL", "court": "天堂", "order": 1},
+    {"id": "n2", "name": "米迦勒 · 引领入光", "type": "TRIAL", "court": "天堂", "order": 2},
+    {"id": "n3", "name": "基督 · 公审判", "type": "FINAL", "court": "天堂", "order": 3},
 ]
 
 
@@ -240,7 +240,7 @@ def test_the_two_shapes_produce_the_same_nodes(seeded):
         name="Christ", civilization=Civilization.EUROPEAN, tenant=tenant
     )
     assert [row[0] for row in from_canonical] == [
-        "Christ · 私审判", "Michael · 引领入光", "Christ · 公审判"
+        "基督 · 私审判", "米迦勒 · 引领入光", "基督 · 公审判"
     ]
     assert from_canonical[0][5] == christ.pk
 
@@ -254,7 +254,7 @@ def test_the_api_renders_a_row_in_the_older_shape(seeded):
     rendered = WorkflowTemplateSerializer(row).data["nodes"]
 
     assert [node["node_name"] for node in rendered] == [
-        "Christ · 私审判", "Michael · 引领入光", "Christ · 公审判"
+        "基督 · 私审判", "米迦勒 · 引领入光", "基督 · 公审判"
     ]
     assert [node["court_code"] for node in rendered] == ["天堂", "天堂", "天堂"]
     assert [node["node_order"] for node in rendered] == [1, 2, 3]
@@ -300,12 +300,12 @@ def test_the_label_is_still_what_designates_the_approver(seeded):
     )
 
     canonical = WorkflowService._resolve_approver(
-        {"node_name": "Christ · 私审判", "node_type": "TRIAL",
+        {"node_name": "基督 · 私审判", "node_type": "TRIAL",
          "court_code": "天堂", "node_order": 1},
         Civilization.EUROPEAN, tenant.pk,
     )
     legacy = WorkflowService._resolve_approver(
-        {"name": "Christ · 私审判", "court": "天堂", "type": "TRIAL", "order": 1},
+        {"name": "基督 · 私审判", "court": "天堂", "type": "TRIAL", "order": 1},
         Civilization.EUROPEAN, tenant.pk,
     )
 
@@ -424,7 +424,7 @@ def test_normalization_is_idempotent_and_drops_the_legacy_keys():
     # Only canonical keys survive, so a future reader reaching for `name` gets
     # a KeyError instead of silently reading a key no API-saved row carries.
     assert set(once) == {"id", "node_name", "node_order", "node_type", "court_code"}
-    assert once["node_name"] == "Christ · 私审判"
+    assert once["node_name"] == "基督 · 私审判"
 
 
 def test_normalization_fills_only_what_is_missing():

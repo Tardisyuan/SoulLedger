@@ -22,10 +22,10 @@ describe("the presets' English", () => {
     expect(Object.values(PRESET_ENGLISH).filter((s) => CJK.test(s))).toEqual([]);
   });
 
-  it("shows the English only to an English reader, and the source when there is none", () => {
+  it("shows the source to a Chinese reader, the English to the others, and the source when there is none", () => {
     expect(presetLabel("十殿审判流程", "en")).toBe(presetEnglish("十殿审判流程"));
     expect(presetLabel("十殿审判流程", "zh-Hans")).toBe("十殿审判流程");
-    expect(presetLabel("十殿审判流程", "egy")).toBe("十殿审判流程");
+    expect(presetLabel("十殿审判流程", "egy")).toBe(presetEnglish("十殿审判流程"));
     expect(presetLabel("没有这个预设", "en")).toBe("没有这个预设");
     expect(presetEnglish("没有这个预设")).toBe("");
   });

@@ -88,11 +88,11 @@ export const PRESET_NODE_TYPE: Record<string, NodeTypeMember> = {
   七审: "TRIAL",
   八审: "TRIAL",
   // NodeType.FINAL 的中文标签就是「终审」。转轮王 · 终审 / 酆都大帝 · 终审
-  // 在后端也是 FINAL；欧洲的 Christ · 公审判、Christ · 终审与埃及三处
-  // Osiris · 终审同样是各自流程里最后一次裁断。
+  // 在后端也是 FINAL；欧洲的 基督 · 公审判、基督 · 终审与埃及三处
+  // 奥西里斯 · 终审同样是各自流程里最后一次裁断。
   终审: "FINAL",
   // 受理一桩申诉：魏征 · 察查司在后端记作 NodeType.APPEAL，这里的
-  // 「申诉受理」（欧洲）与「Isis · 受理」（埃及）是同一个动作。受理不裁断
+  // 「申诉受理」（欧洲）与「伊西斯 · 受理」（埃及）是同一个动作。受理不裁断
   // 案情，它决定申诉是否进入流程——APPEAL 正是为申诉环节留的成员。
   申诉受理: "APPEAL",
   // 受理之后的重审/复核是审判工作，不是受理。后端把「原殿阎王 · 复核」和
@@ -126,7 +126,7 @@ export const PRESET_NODE_TYPE: Record<string, NodeTypeMember> = {
   // 罪行核定（阿鼻流程第一步）：核定五逆十恶的轻重，为第二步的入狱定性。
   // 衡量在前、执行在后，与后端「生前告解核对」= EVALUATION 同形。
   罪行评定: "EVALUATION",
-  // 阿鼻地狱入狱 / Satan · 第九圈收押：判决的执行。
+  // 阿鼻地狱入狱 / 撒旦 · 第九圈收押：判决的执行。
   入狱执行: "EXECUTION",
   // 功德核定：功德与阈值（≥500）相比较，教科书式的衡量。
   功德评定: "EVALUATION",
@@ -149,30 +149,30 @@ export const PRESET_NODE_TYPE: Record<string, NodeTypeMember> = {
   直审: "FINAL",
 
   // ── 欧洲 ────────────────────────────────────────────────────
-  // Christ · 私审判：CCC 1021-1022 死时的个别裁断，是裁断，且后面还有公审判。
+  // 基督 · 私审判：CCC 1021-1022 死时的个别裁断，是裁断，且后面还有公审判。
   私审判: "TRIAL",
-  // Michael · 引领入光 / 引领呈上：安魂弥撒奉献经的 signifer / repraesentet
+  // 米迦勒 · 引领入光 / 引领呈上：安魂弥撒奉献经的 signifer / repraesentet
   // ——掌旗引入、呈到台前。文件自己反复写明「引领的人不作裁断」，所以这是对
   // 亡魂施加的动作而非裁断。
   引领: "EXECUTION",
-  // Aeacus / Rhadamanthus · 分区审判：《高尔吉亚篇》524a 按亡魂来处并列分区
+  // Aeacus / 拉达曼迪斯 · 分区审判：《高尔吉亚篇》524a 按亡魂来处并列分区
   // 各自审判，是裁断；Minos 的终裁在后面，所以不是最后一次。
   分区审判: "TRIAL",
-  // Minos · 终裁：524a「to Minos I will give the privilege of the final
+  // 米诺斯 · 终裁：524a「to Minos I will give the privilege of the final
   // decision」，字面上的最终裁定。
   终裁: "FINAL",
   // 结束 · 各走其路：希腊流程的终点（kind END），与 seed_workflow_templates 记的 FINAL 一致。
   结束: "FINAL",
-  // Minos · 判定圈层：《地狱篇》V.4-15「Judges, and sends according as he
+  // 米诺斯 · 判定圈层：《地狱篇》V.4-15「Judges, and sends according as he
   // girds him」——他**判**并且发送。步骤名沿用了更早的「分类」说法，但节点做
   // 的事是裁断；本预设第二步是收监（执行），所以这是唯一也是最后一次裁断。
   罪行分类: "FINAL",
-  // Christ · 紧急审判 / Osiris · 紧急审判：队列的紧急程度改变不了谁审判，两处
+  // 基督 · 紧急审判 / 奥西里斯 · 紧急审判：队列的紧急程度改变不了谁审判，两处
   // 都是各自宇宙里唯一的审判者作出的、无可再上诉的裁断，且是流程最后一步。
   紧急审判: "FINAL",
 
   // ── 埃及 ────────────────────────────────────────────────────
-  // Anubis · 引导（2026-11-13 前作「Anubis · 引导与称量」，审计 EG-23）：图版 III 铭文称他「O weigher of righteousness」，
+  // 阿努比斯 · 引导（2026-11-13 前作「引导与称量」，审计 EG-23）：图版 III 铭文称他「O weigher of righteousness」，
   // BD 30B「him who keepeth the scales」——他**操秤**，不是判官（文件的埃及一节
   // 反复写明这点）。称量产出的是一个量度，判词由托特宣读、九神会批准、
   // 奥西里斯接纳。所以是衡量。
@@ -190,14 +190,14 @@ export const PRESET_NODE_TYPE: Record<string, NodeTypeMember> = {
   // 说成了由判官执行的核查），现已改名为「四十二判官 · 否定告白」并同样记作
   // EVALUATION。
   "42审判": "EVALUATION",
-  // Thoth · 记录与宣读判词：他持芦苇笔与调色板**记录**，再向九神会宣读。判词
+  // 托特 · 记录与宣读判词：他持芦苇笔与调色板**记录**，再向九神会宣读。判词
   // 不是他的，接纳在 n4 的奥西里斯。记录一个量度即衡量。
   功过记录: "EVALUATION",
-  // Ammit · 吞噬：只在心脏未通过时动作，是判词之后的否定后果（「第二次死亡」）。
+  // 阿米特 · 吞噬：只在心脏未通过时动作，是判词之后的否定后果（「第二次死亡」）。
   // 她不裁断任何事。lore 测试锁定这个步骤名本身
   //（workflowTemplateLore.test.ts：每个 Ammit 节点的 type 必须是「失败分支」）。
   失败分支: "EXECUTION",
-  // Nephthys · 复核：埃及申诉流程里 Isis 受理之后的重审，与中国的
+  // 奈芙蒂斯 · 复核：埃及申诉流程里 Isis 受理之后的重审，与中国的
   // 「原殿阎王 · 复核」同形，后面还有 Osiris 终审。
   复核: "TRIAL",
   // 神庭 · 确认：九神会确认托特宣读的称量结果（docs/02 §5.1「Let it not be given to the devourer」）。
@@ -205,10 +205,10 @@ export const PRESET_NODE_TYPE: Record<string, NodeTypeMember> = {
   神庭确认: "EVALUATION",
   // 功德评定（死后世界分流第一步，节点名与「功德核定」的步骤名互为镜像）：
   // 按生前功德衡量，名字说的是一件事不是一个人。
-  // Osiris · 判入芦苇原：文件的注写明「分流的**裁定**在两真之殿作出；芦苇原
+  // 奥西里斯 · 判入芦苇原：文件的注写明「分流的**裁定**在两真之殿作出；芦苇原
   // 只是通过者的去向」，n2/n3 是同一个判决的两条分支。裁定在这一步作出，且
   // n3 是失败分支（执行），所以这是最后一次裁断。
-  // Horus · 引见：图版 IV，他牵着**已获判无罪**的亡者的手引入神龛，角色是
+  // 荷鲁斯 · 引见：图版 IV，他牵着**已获判无罪**的亡者的手引入神龛，角色是
   // CONDUIT。与 Michael 的引领同形。
   引见: "EXECUTION",
 };

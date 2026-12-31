@@ -164,17 +164,17 @@ export const WORKFLOW_TEMPLATES: Record<string, WorkflowTemplate> = {
       // 私审判：CCC 1021-1022 ——「人在死亡的一刻…在一个把他的一生交付基督的
       // 私审判中，即时领受永远的报应」。这是死时发生的第一次、也是唯一一次
       // 个别裁断。
-      { id: "n1", name: "Christ · 私审判", court: "天堂", type: "私审判", order: 1 },
+      { id: "n1", name: "基督 · 私审判", court: "天堂", type: "私审判", order: 1 },
       // 安魂弥撒奉献经求的是「libera eas de ore leonis… sed signifer sanctus
       // Michael repraesentet eas in lucem sanctam」：先求脱离，再求掌旗者引入
       // 圣光。所以引领跟在裁断之后，而不是之前——这也是为什么 Michael 既不是
       // 初审也不是终审：他不在审级里。
-      { id: "n2", name: "Michael · 引领入光", court: "天堂", type: "引领", order: 2 },
+      { id: "n2", name: "米迦勒 · 引领入光", court: "天堂", type: "引领", order: 2 },
       // 公审判：太 25:31-46 人子在荣耀里坐宝座分别万民；尼西亚信经；
       // CCC 1038-1041。与 n1 同一位审判者，是《要理问答》分开的两次审判
       //（死时的私审判、末日的公审判），不是一审二审——不要把它读成
       // 「同一个人既初审又终审」重新爬回来。
-      { id: "n3", name: "Christ · 公审判", court: "天堂", type: "终审", order: 3 },
+      { id: "n3", name: "基督 · 公审判", court: "天堂", type: "终审", order: 3 },
     ],
   },
   // 异端审判(2026-10-27,docs-others E-4):此前没有模板，落到泛用单节点。文档没给站点，
@@ -189,9 +189,9 @@ export const WORKFLOW_TEMPLATES: Record<string, WorkflowTemplate> = {
     priority: 0,
     nodes: [
       { id: "n1", name: "异端裁定", court: "天堂", type: "罪行评定", order: 1 },
-      { id: "n2", name: "Christ · 私审判", court: "天堂", type: "私审判", order: 2 },
-      { id: "n3", name: "Michael · 引领入光", court: "天堂", type: "引领", order: 3 },
-      { id: "n4", name: "Christ · 公审判", court: "天堂", type: "终审", order: 4 },
+      { id: "n2", name: "基督 · 私审判", court: "天堂", type: "私审判", order: 2 },
+      { id: "n3", name: "米迦勒 · 引领入光", court: "天堂", type: "引领", order: 3 },
+      { id: "n4", name: "基督 · 公审判", court: "天堂", type: "终审", order: 4 },
     ],
   },
   EUROPEAN_APPEAL: {
@@ -206,11 +206,11 @@ export const WORKFLOW_TEMPLATES: Record<string, WorkflowTemplate> = {
       { id: "n1", name: "申诉受理", court: "天堂", type: "申诉受理", order: 1 },
       // repraesentet 的字面意思就是「呈上、引到面前」（安魂弥撒奉献经），
       // 所以 Michael 在这里把灵魂呈到审判台前，同样不作裁断。
-      { id: "n2", name: "Michael · 引领呈上", court: "天堂", type: "引领", order: 2 },
+      { id: "n2", name: "米迦勒 · 引领呈上", court: "天堂", type: "引领", order: 2 },
       // 林后 5:10：「我们众人必要在基督台前显露出来」——申诉的尽头是同一个
-      // 审判台，不是一个更高的审级。原来的「天使议会 · 复核 → Michael · 终审」
+      // 审判台，不是一个更高的审级。原来的「天使议会 · 复核 → 米迦勒 · 终审」
       // 凭空造了一层复核，又让 Michael 复核他自己的初审。
-      { id: "n3", name: "Christ · 终审", court: "天堂", type: "终审", order: 3 },
+      { id: "n3", name: "基督 · 终审", court: "天堂", type: "终审", order: 3 },
     ],
   },
   // 本套原名 `EUROPEAN_GREEK`，文明字段写的是 EUROPEAN。改名与改文明是同一件事
@@ -276,9 +276,9 @@ export const WORKFLOW_TEMPLATES: Record<string, WorkflowTemplate> = {
       // 注意：这三位在《神曲》里不是一套 —— 但丁只借了 Minos，且把他放在
       // 第二圈入口（Inf. V.4-15）。不要把本模板的节点再挪进但丁九圈。
       { id: "n1", name: "按出身地域分流", court: "岔路口草地", type: "分流", order: 1 },
-      { id: "n2", name: "Aeacus · 分区审判（欧洲亡魂）", court: "岔路口草地", type: "分区审判", order: 2 },
-      { id: "n3", name: "Rhadamanthus · 分区审判（亚洲亡魂）", court: "岔路口草地", type: "分区审判", order: 3 },
-      { id: "n4", name: "Minos · 终裁（另二人存疑时）", court: "岔路口草地", type: "终裁", order: 4 },
+      { id: "n2", name: "艾亚哥斯 · 分区审判（欧洲亡魂）", court: "岔路口草地", type: "分区审判", order: 2 },
+      { id: "n3", name: "拉达曼迪斯 · 分区审判（亚洲亡魂）", court: "岔路口草地", type: "分区审判", order: 3 },
+      { id: "n4", name: "米诺斯 · 终裁（另二人存疑时）", court: "岔路口草地", type: "终裁", order: 4 },
       { id: "n5", name: "结束 · 各走其路", court: "岔路口草地", type: "结束", order: 5 },
     ],
     routes: {
@@ -333,14 +333,14 @@ export const WORKFLOW_TEMPLATES: Record<string, WorkflowTemplate> = {
       // entrance; / Judges, and sends according as he girds him」。给灵魂分配
       // 圈层的是 Minos，位置在**第二圈入口**，不是第一圈（Limbo，善良异教徒，
       // 无审无罚）。此前的「罪行核定 @ 地狱第一层」把分级判定放在了 Limbo。
-      { id: "n1", name: "Minos · 判定圈层", court: "第二圈入口", type: "罪行分类", order: 1 },
+      { id: "n1", name: "米诺斯 · 判定圈层", court: "第二圈入口", type: "罪行分类", order: 1 },
       // 他在第九圈 Judecca 冰中，三口啃噬叛徒，**不宣判**（《地狱篇》
       // XXXIV）。原文「入狱宣判」把 Minos 的职能安在了他身上。
       //
       // 名字用名册里的 `Satan` 而不是「Lucifer」：同一位（但丁称 Lucifero、
       // Dite），但模板节点名要能在 seeder 里解析到，否则这一步在流程里指向的是
       // 一个系统拿不出的人（EUROPEAN_ACTORS 有 Satan，没有 Lucifer）。
-      { id: "n2", name: "Satan · 第九圈收押", court: "第九圈", type: "入狱执行", order: 2 },
+      { id: "n2", name: "撒旦 · 第九圈收押", court: "第九圈", type: "入狱执行", order: 2 },
     ],
   },
   EUROPEAN_EMERGENCY: {
@@ -358,9 +358,9 @@ export const WORKFLOW_TEMPLATES: Record<string, WorkflowTemplate> = {
     nodes: [
       { id: "n1", name: "紧急受理", court: "天堂", type: "紧急受理", order: 1 },
       // 队列的紧急程度是本系统的调度概念，改变不了谁审判：约 5:22 把审判全给了
-      // 子，没有第二位审判者可以在赶时间的时候顶上。原来的「Michael · 紧急审判」
+      // 子，没有第二位审判者可以在赶时间的时候顶上。原来的「米迦勒 · 紧急审判」
       // 是这三处 Michael 兼审的第三处。
-      { id: "n2", name: "Christ · 紧急审判", court: "天堂", type: "紧急审判", order: 2 },
+      { id: "n2", name: "基督 · 紧急审判", court: "天堂", type: "紧急审判", order: 2 },
     ],
   },
   // ========== 埃及冥界 ==========
@@ -382,9 +382,9 @@ export const WORKFLOW_TEMPLATES: Record<string, WorkflowTemplate> = {
       // righteousness」，BD 30B 称「him who keepeth the scales」；托特持芦苇笔与
       // 调色板**记录**，并「Hear ye this judgment…」向九神会宣读。二者不可互换，
       // 此前把托特的节点排在告白之前，等于让书记先于陈述宣读判词。
-      // 2026-11-13（审计 EG-23，用户决定）：n1 由「Anubis · 引导与称量」改为「Anubis · 引导」——名字里的「称量」
+      // 2026-11-13（审计 EG-23，用户决定）：n1 由「引导与称量」改为「引导」——名字里的「称量」
       // 排在了下一站的否定告白之前；顺序不动。
-      { id: "n1", name: "Anubis · 引导", court: "两真之殿", type: "灵魂引导", order: 1 },
+      { id: "n1", name: "阿努比斯 · 引导", court: "两真之殿", type: "灵魂引导", order: 1 },
       // One aggregate node, not shorthand for 42 nodes. The forty-two
       // assessors do exist as 42 real Actor rows (powers_json.assessor_index
       // 1-42), but the negative confession is one step of the weighing: the
@@ -404,23 +404,23 @@ export const WORKFLOW_TEMPLATES: Record<string, WorkflowTemplate> = {
       // 暗示这是一级审级——四十二判官不作审级裁断，故改称「否定告白」。
       // 2026-11-13：「42审判者」改「四十二判官」，与 docs/02 §2.2、语言包和后端节点同一个叫法。
       { id: "n2", name: "四十二判官 · 否定告白", court: "两真之殿", type: "42审判", order: 2 },
-      { id: "n3", name: "Thoth · 记录与宣读判词", court: "两真之殿", type: "功过记录", order: 3 },
+      { id: "n3", name: "托特 · 记录与宣读判词", court: "两真之殿", type: "功过记录", order: 3 },
       // 神庭确认与荷鲁斯引导（docs/02 §2.1、§5.1，2026-10-27 补）：通过者先经九神会确认托特的宣读，
       // 再由荷鲁斯牵手引到奥西里斯座前。只在通过分支上（见下 routes）。
       { id: "n6", name: "神庭 · 确认", court: "两真之殿", type: "神庭确认", order: 4 },
-      { id: "n7", name: "Horus · 引导", court: "两真之殿", type: "引见", order: 5 },
+      { id: "n7", name: "荷鲁斯 · 引导", court: "两真之殿", type: "引见", order: 5 },
       // 奥西里斯在**两真之殿**受理并接纳，芦苇原（Aaru）是判决通过之后才去的
       // 地方——原值把审判地点写成了结果地点。依据：Budge/亚尼 图版 IV
       //「Ani, found just, is led into the presence of Osiris… enthroned on the
       // right within a shrine」，该 shrine 就在同一座殿内。
-      { id: "n4", name: "Osiris · 终审", court: "两真之殿", type: "终审", order: 6 },
+      { id: "n4", name: "奥西里斯 · 终审", court: "两真之殿", type: "终审", order: 6 },
       // 阿米特是**失败分支**，不是主流程里的一步：她在天平旁等待，只有心脏未
       // 通过时才吞噬（「第二次死亡」，即不再存在，而非去某个地狱）。九神会对托特
       // 的答复正是「Let it not be given to the devourer Amemet to prevail over
       // him」——可见吞噬是判词之后的**否定后果**。原值把她排在终审之前，等于让
       // 刑罚先于判决。type 标为「失败分支」以便本 schema（线性 order）也能看出
       // 它不在主链上。
-      { id: "n5", name: "Ammit · 吞噬（未通过分支）", court: "两真之殿", type: "失败分支", order: 7 },
+      { id: "n5", name: "阿米特 · 吞噬（未通过分支）", court: "两真之殿", type: "失败分支", order: 7 },
       { id: "n8", name: "结束 · 称心毕", court: "两真之殿", type: "结束", order: 8 },
     ],
     // 分支（2026-10-27，与后端 WORKFLOW_TEMPLATES 的称心流程同形）：裁决就是天平的结果，托特一站自动
@@ -451,10 +451,10 @@ export const WORKFLOW_TEMPLATES: Record<string, WorkflowTemplate> = {
       // 伊西斯与奈芙蒂斯立于奥西里斯宝座之后，在**两真之殿**内（Budge/亚尼
       // 图版 IV：「Behind him stand Nephthys on his right hand and Isis on his
       // left」），不在芦苇原、也不是泛指的「埃及」。
-      { id: "n1", name: "Isis · 受理", court: "两真之殿", type: "申诉受理", order: 1 },
-      { id: "n2", name: "Nephthys · 复核", court: "两真之殿", type: "复核", order: 2 },
+      { id: "n1", name: "伊西斯 · 受理", court: "两真之殿", type: "申诉受理", order: 1 },
+      { id: "n2", name: "奈芙蒂斯 · 复核", court: "两真之殿", type: "复核", order: 2 },
       // 芦苇原 → 两真之殿：同 EGYPTIAN_ROUTINE n4，审判地点不是结果地点。
-      { id: "n3", name: "Osiris · 终审", court: "两真之殿", type: "终审", order: 3 },
+      { id: "n3", name: "奥西里斯 · 终审", court: "两真之殿", type: "终审", order: 3 },
     ],
   },
   // 神判 / 紧急审判(2026-10-27,egypt-docs 检查 #15;用户定:埃及案不管怎么开，一律走埃及称心审法)。
@@ -469,13 +469,13 @@ export const WORKFLOW_TEMPLATES: Record<string, WorkflowTemplate> = {
     description: "神明主持的审判，同样经心脏称重",
     priority: 0,
     nodes: [
-      { id: "n1", name: "Anubis · 引导", court: "两真之殿", type: "灵魂引导", order: 1 },
+      { id: "n1", name: "阿努比斯 · 引导", court: "两真之殿", type: "灵魂引导", order: 1 },
       { id: "n2", name: "四十二判官 · 否定告白", court: "两真之殿", type: "42审判", order: 2 },
-      { id: "n3", name: "Thoth · 记录与宣读判词", court: "两真之殿", type: "功过记录", order: 3 },
+      { id: "n3", name: "托特 · 记录与宣读判词", court: "两真之殿", type: "功过记录", order: 3 },
       { id: "n6", name: "神庭 · 确认", court: "两真之殿", type: "神庭确认", order: 4 },
-      { id: "n7", name: "Horus · 引导", court: "两真之殿", type: "引见", order: 5 },
-      { id: "n4", name: "Osiris · 终审", court: "两真之殿", type: "终审", order: 6 },
-      { id: "n5", name: "Ammit · 吞噬（未通过分支）", court: "两真之殿", type: "失败分支", order: 7 },
+      { id: "n7", name: "荷鲁斯 · 引导", court: "两真之殿", type: "引见", order: 5 },
+      { id: "n4", name: "奥西里斯 · 终审", court: "两真之殿", type: "终审", order: 6 },
+      { id: "n5", name: "阿米特 · 吞噬（未通过分支）", court: "两真之殿", type: "失败分支", order: 7 },
       { id: "n8", name: "结束 · 称心毕", court: "两真之殿", type: "结束", order: 8 },
     ],
     routes: {
@@ -501,13 +501,13 @@ export const WORKFLOW_TEMPLATES: Record<string, WorkflowTemplate> = {
     description: "优先排队，仍经心脏称重",
     priority: 1,
     nodes: [
-      { id: "n1", name: "Anubis · 引导", court: "两真之殿", type: "灵魂引导", order: 1 },
+      { id: "n1", name: "阿努比斯 · 引导", court: "两真之殿", type: "灵魂引导", order: 1 },
       { id: "n2", name: "四十二判官 · 否定告白", court: "两真之殿", type: "42审判", order: 2 },
-      { id: "n3", name: "Thoth · 记录与宣读判词", court: "两真之殿", type: "功过记录", order: 3 },
+      { id: "n3", name: "托特 · 记录与宣读判词", court: "两真之殿", type: "功过记录", order: 3 },
       { id: "n6", name: "神庭 · 确认", court: "两真之殿", type: "神庭确认", order: 4 },
-      { id: "n7", name: "Horus · 引导", court: "两真之殿", type: "引见", order: 5 },
-      { id: "n4", name: "Osiris · 终审", court: "两真之殿", type: "终审", order: 6 },
-      { id: "n5", name: "Ammit · 吞噬（未通过分支）", court: "两真之殿", type: "失败分支", order: 7 },
+      { id: "n7", name: "荷鲁斯 · 引导", court: "两真之殿", type: "引见", order: 5 },
+      { id: "n4", name: "奥西里斯 · 终审", court: "两真之殿", type: "终审", order: 6 },
+      { id: "n5", name: "阿米特 · 吞噬（未通过分支）", court: "两真之殿", type: "失败分支", order: 7 },
       { id: "n8", name: "结束 · 称心毕", court: "两真之殿", type: "结束", order: 8 },
     ],
     routes: {

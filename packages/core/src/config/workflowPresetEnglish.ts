@@ -7,24 +7,24 @@
  */
 export const PRESET_ENGLISH: Readonly<Record<string, string>> = {
   "四十二判官 · 否定告白": "The forty-two assessors · negative confession",
-  "Aeacus · 分区审判（欧洲亡魂）": "Aeacus · judges the souls of Europe",
-  "Ammit · 吞噬（未通过分支）": "Ammit · devours (failed branch)",
-  "Anubis · 引导": "Anubis · guides",
-  "Christ · 公审判": "Christ · the Last Judgment",
-  "Christ · 私审判": "Christ · the Particular Judgment",
-  "Christ · 紧急审判": "Christ · urgent judgment",
-  "Christ · 终审": "Christ · final",
-  "Horus · 引导": "Horus · guides",
-  "Isis · 受理": "Isis · receives",
-  "Michael · 引领入光": "Michael · into the light",
-  "Michael · 引领呈上": "Michael · brings the soul forward",
-  "Minos · 判定圈层": "Minos · assigns the circle",
-  "Minos · 终裁（另二人存疑时）": "Minos · decides when the other two doubt",
-  "Nephthys · 复核": "Nephthys · reviews",
-  "Osiris · 终审": "Osiris · final review",
-  "Rhadamanthus · 分区审判（亚洲亡魂）": "Rhadamanthus · judges the souls of Asia",
-  "Satan · 第九圈收押": "Satan · holds in the Ninth Circle",
-  "Thoth · 记录与宣读判词": "Thoth · records and reads the verdict",
+  "艾亚哥斯 · 分区审判（欧洲亡魂）": "Aeacus · judges the souls of Europe",
+  "阿米特 · 吞噬（未通过分支）": "Ammit · devours (failed branch)",
+  "阿努比斯 · 引导": "Anubis · leads",
+  "基督 · 公审判": "Christ · the Last Judgment",
+  "基督 · 私审判": "Christ · the Particular Judgment",
+  "基督 · 紧急审判": "Christ · urgent judgment",
+  "基督 · 终审": "Christ · final",
+  "荷鲁斯 · 引导": "Horus · leads",
+  "伊西斯 · 受理": "Isis · receives",
+  "米迦勒 · 引领入光": "Michael · into the light",
+  "米迦勒 · 引领呈上": "Michael · brings the soul forward",
+  "米诺斯 · 判定圈层": "Minos · assigns the circle",
+  "米诺斯 · 终裁（另二人存疑时）": "Minos · decides when the other two doubt",
+  "奈芙蒂斯 · 复核": "Nephthys · reviews",
+  "奥西里斯 · 终审": "Osiris · final",
+  "拉达曼迪斯 · 分区审判（亚洲亡魂）": "Rhadamanthus · judges the souls of Asia",
+  "撒旦 · 第九圈收押": "Satan · holds in the Ninth Circle",
+  "托特 · 记录与宣读判词": "Thoth · records and reads the verdict",
   "上级殿阎王": "King of the court above",
   "地狱九圈罪行分类": "Offences sorted by the nine circles of Hell",
   "五官王 · 三审": "King Wuguan · third hearing",
@@ -94,6 +94,6 @@ export const PRESET_ENGLISH: Readonly<Record<string, string>> = {
 
 export const presetEnglish = (source: string): string => PRESET_ENGLISH[source] ?? "";
 
-/** What a preset shows: its English for an English reader, otherwise the source. */
+/** What a preset shows: the source for a Chinese reader, otherwise its English (Kemet has no words for these). */
 export const presetLabel = (source: string, locale: string | undefined): string =>
-  (locale === "en" && PRESET_ENGLISH[source]) || source;
+  ((locale === "en" || locale === "egy") && PRESET_ENGLISH[source]) || source;
