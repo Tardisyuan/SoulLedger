@@ -56,6 +56,15 @@ def _api(admin, method, url, body):
 GATED = {"type": "realtime_event", "data": {"_permission": "judgment.execute", "hello": 1}}
 
 
+async def _refreshed(comm):
+    """The refresh frame. The letter about the changed role (user 2027-01-01) may reach the socket before it."""
+    for _ in range(3):
+        frame = await comm.receive_json_from(timeout=5)
+        if frame.get("type") == "permission.refreshed":
+            return frame
+    raise AssertionError(f"no permission.refreshed frame, last: {frame}")
+
+
 @pytest.mark.django_db(transaction=True)
 @pytest.mark.asyncio
 async def test_assigning_a_lower_role_refreshes_the_open_socket_without_closing_it():
@@ -65,7 +74,7 @@ async def test_assigning_a_lower_role_refreshes_the_open_socket_without_closing_
         assert "judgment.execute" in before  # precondition
         assert await _api(admin, "post", f"/api/v1/users/{judge.pk}/assign_roles/", {"role": "VIEWER"}) == 200
 
-        frame = await comm.receive_json_from(timeout=5)
+        frame = await _refreshed(comm)
         assert frame["type"] == "permission.refreshed"
         assert "judgment.execute" not in frame["permissions"] and set(frame["permissions"]) < before
 
@@ -86,7 +95,7 @@ async def test_patching_the_role_refreshes_too():
     comm, _ = await _connect(judge, tenant.code)
     try:
         assert await _api(admin, "patch", f"/api/v1/users/{judge.pk}/", {"role": "VIEWER"}) == 200
-        frame = await comm.receive_json_from(timeout=5)
+        frame = await _refreshed(comm)
         assert frame["type"] == "permission.refreshed" and "judgment.execute" not in frame["permissions"]
     finally:
         await comm.disconnect()
