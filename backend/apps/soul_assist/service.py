@@ -54,6 +54,19 @@ class AssistError(Exception):
         self.status = status
 
 
+def off_error(hall) -> AssistError:
+    """助手关着时答哪一句(两端同一处,4-S16):从没开过、被人关掉、到了本月用量上限,是三件事。
+    殿的开关只有人改过才有 `False`;没有这个键就是没开过。环境变量没开时,页面上怎么设都算没开过。"""
+    eff = config.effective()
+    hall_switch = (hall.settings or {}).get("assistant_enabled") if hall is not None else True
+    if eff.env_enabled and hall_switch is not None:
+        if hall_switch and eff.cap_closed_for:
+            return AssistError("助手本月的用量已到上限,下月 1 日恢复。", "assistant_cap_reached", 503)
+        if not hall_switch or "enabled" in eff.overridden:
+            return AssistError("助手已被管理员关闭。", "assistant_turned_off", 503)
+    return AssistError("本殿尚未开通助手。", "assistant_not_configured", 503)
+
+
 def enabled_for(account) -> bool:
     """全局开关 + 原属殿的开关(决策 A6:读 home_tenant,与冷却天数同一处)。两个都默认关。
     全局开关是生效配置(管理页覆盖 env,env 为假时恒关,`config.Effective.enabled`)。"""
@@ -157,7 +170,7 @@ def answer(account, question, screen, *, locale, conversation_id=None, new=False
     if not enabled_for(account):
         soul = account.soul
         usage.record("soul", soul.home_tenant or soul.tenant, "not_configured")
-        raise AssistError("本殿尚未开通助手。", "assistant_not_configured", 503)
+        raise off_error(soul.home_tenant or soul.tenant)
     if conversation_id is not None:
         # 与 `officer_answer` 同一条:接着问时上下文(事实头、检索)按会话原来的页面算。
         # 找不到的会话照旧在 `conversation_for` 里答 404。
@@ -198,7 +211,7 @@ def officer_asker(request, screen, lang):
 def officer_answer(request, question, screen, *, locale, conversation_id=None, new=False, stream=False):
     if not officer_enabled_for(request):
         usage.record("officer", getattr(request, "tenant", None), "not_configured")
-        raise AssistError("本殿尚未开通助手。", "assistant_not_configured", 503)
+        raise off_error(getattr(request, "tenant", None))
     if conversation_id is not None:
         # 接着问:上下文(事实头、检索)按这段会话原来的页面算,不按现在所在的页 —— 不然同一段对话
         # 前后换了上下文(第三十九批 O-13 第 5 条)。找不到的会话照旧在 `conversation_for` 里答 404。

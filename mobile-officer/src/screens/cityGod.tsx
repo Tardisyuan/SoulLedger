@@ -133,12 +133,15 @@ export function CityGodCase({ id, onSettled, onDone }: { id: string; onSettled: 
           <View style={{ gap: space[3] }}>
             {!c.can_act ? <Txt variant="body" tone="muted" testID="city-god-case-cannot">{t("cityGodCases.cannot_act")}</Txt> : null}
             {offline && c.can_act ? <Txt variant="caption" tone="muted" testID="city-god-offline">{t("officer_app.offline.no_decide")}</Txt> : null}
-            <ActionButton testID="city-god-send-on" kind="primary" disabled={locked} title={t("cityGodCases.send_on")} onPress={() => setSheet("send")} style={{ minHeight: 48 }} />
+            {c.city_god_status === "PENDING" ? (
+              <ActionButton testID="city-god-send-on" kind="primary" disabled={locked} title={t("cityGodCases.send_on")} onPress={() => setSheet("send")} style={{ minHeight: 48 }} />
+            ) : null}
+            {!canManage && c.city_god_status === "RETURNED" ? <Txt variant="body" tone="muted">{t("cityGodCases.error.correction_pending")}</Txt> : null}
             {c.city_god_status === "PENDING" ? (
               <ActionButton testID="city-god-return" kind="outline" disabled={locked} title={t("cityGodCases.return")} onPress={() => setSheet("return")} style={{ minHeight: 48 }} />
             ) : null}
             {canManage && c.city_god_status === "RETURNED" ? (
-              <ActionButton testID="city-god-resubmit" kind="outline" disabled={offline} busy={busy} title={t("cityGodCases.resubmit")} onPress={resubmit} style={{ minHeight: 48 }} />
+              <ActionButton testID="city-god-resubmit" kind="primary" disabled={offline} busy={busy} title={t("cityGodCases.resubmit")} onPress={resubmit} style={{ minHeight: 48 }} />
             ) : null}
             <Txt variant="caption" tone="subtle">{t("cityGodCases.transfer_on_web")}</Txt>
           </View>

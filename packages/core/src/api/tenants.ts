@@ -29,6 +29,8 @@ export interface Tenant {
 
 /** `settings` 里转生冷却天数的键名 —— 与 `apps/tenants/models.py::REBIRTH_COOLDOWN_SETTING` 同一个字符串。 */
 export const REBIRTH_COOLDOWN_SETTING = "soul_rebirth_cooldown_days";
+/** `settings` 里枉死申诉判不属实之后隔几天能再提的键名(缺省 7)—— 与 `apps/tenants/models.py::WANGSI_REFILE_SETTING` 同一个字符串。 */
+export const WANGSI_REFILE_SETTING = "wangsi_refile_days";
 /** `settings` 里「灵魂能不能自己改联系邮箱」的键名(缺省 = 开)—— 与 `apps/tenants/models.py::SELF_SERVICE_SETTING` 同一个字符串。 */
 export const SOUL_EMAIL_SELF_SERVICE_SETTING = "soul_contact_email_self_service";
 /** 「到殿办理」三项的键名与最大长度 —— 与 `apps/tenants/models.py::VISIT_SETTINGS` 同一份。 */
@@ -57,6 +59,8 @@ export interface TenantSettingsPatch {
   hall_name_en?: string;
   hall_name_egy?: string;
   soul_rebirth_cooldown_days?: number | null;
+  /** 0–365;`null` = 回到默认 7 天。只有地府有枉死城。 */
+  wangsi_refile_days?: number | null;
   /** Role names that must use two-step verification. ADMIN is required whether or not it is listed. */
   mfa_required_roles?: string[];
   /** 到殿办理三项:选填,去首尾空格后为空 = 没填。 */

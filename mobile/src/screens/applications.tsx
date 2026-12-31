@@ -28,6 +28,7 @@ import { radius, space, GONE_OPACITY, typeScale } from "@soulledger/mobile-ui/sr
 import { Block, Button, DataRow, DataRows, EnumBadge, enumText, EnumValue, FadeIn, GUTTER, Input, Interp, Notice, OneLine, PageEmptyArt, Quote, RadioMark, Screen, ScreenError, SectionLabel, Skeleton, StaleLine, Txt, useLandingFade, useLayout, useReducedMotion, useReloadOnRefocus, useRemote, useTheme, Press } from "@soulledger/mobile-ui/src/ui";
 import { CooldownShorteningBlock } from "./cooldown";
 import { useDiscardGuard } from "./discardGuard";
+import { useWaited } from "./lifeProgress";
 import { useResidenceNames } from "../residence";
 import type { AppStackParams } from "../navTypes";
 import { SentenceBlocked } from "./sentence";
@@ -407,6 +408,7 @@ function Flow({ steps }: { steps: FlowStep[] }) {
   const theme = useTheme();
   const { t, enumLabel } = useI18n();
   const { stack } = useLayout();
+  const waited = useWaited();
   return (
     <View testID="timeline">
       {steps.map((step, i) => {
@@ -420,7 +422,7 @@ function Flow({ steps }: { steps: FlowStep[] }) {
         const name = step.name.status
           ? t(step.name.key, { status: enumText(enumLabel(STATUS_NAMESPACE, step.name.status), t) })
           : t(step.name.key);
-        const sub = [step.role ? enumText(enumLabel("users.roles", step.role), t) : null, step.note ? t(step.note) : null]
+        const sub = [step.role ? enumText(enumLabel("users.roles", step.role), t) : null, step.note ? t(step.note) : null, waited(step.since)]
           .filter(Boolean)
           .join(" · ");
         return (

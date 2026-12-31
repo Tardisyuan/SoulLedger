@@ -188,6 +188,7 @@ it("U-3: a round in the flow carries the 上诉 tag, its progress, and a station
   const live = escalated([station(1, "魏征 · 察查司", "PASSED", "理由成立"), station(2, "原殿阎王 · 复核", "CURRENT"), station(3, "酆都大帝 · 终审", "AHEAD", null, true)]);
   wrap(<AppealLine row={row({ rounds_used: 2 })} rounds={[live]} focused onChanged={() => {}} />);
   expect(screen.getByTestId("appeal-escalated-tag")).toBeTruthy();
+  expect(within(screen.getByTestId(`appeal-rounds-${live.judgment}`)).getByText(/已等/)).toBeTruthy();
   // 终审 is not counted among the stations (55b).
   expect(screen.getByTestId("appeal-progress-a2").props.children).toBe("第 2 / 2 站");
   expect(screen.getByText("第 1 站 · 魏征 · 察查司")).toBeTruthy();

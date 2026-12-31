@@ -13,7 +13,6 @@ against the vantage point of a life's end plainly does.
 import datetime
 import math
 
-from django.utils import timezone
 from rest_framework import status
 from rest_framework.exceptions import APIException
 
@@ -25,6 +24,7 @@ from apps.core.cache import data_cache as cache  # a pure cache: may be flushed 
 # 拆走的是「这些数从哪来」,留下的是「拿这些数算什么」。
 #
 # **重导出是为了不动既有 import**,不是说常量住在这里。
+from apps.core.dates import hall_today
 from apps.ledger.constants import (  # noqa: F401
     CIVILIZATION_DECAY_RATE,
     DECAY_RATE,
@@ -147,7 +147,7 @@ class LedgerService:
         """
         if soul.death_year is not None:
             return soul.death_year, soul.death_month, soul.death_day
-        today = timezone.now().date()
+        today = hall_today(soul.tenant)
         return today.year, today.month, today.day
 
     @staticmethod

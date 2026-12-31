@@ -27,6 +27,7 @@ IsProfileOwnerOrReadOnly), so authorship still governs writes.
 """
 from django.db import transaction
 from django.db.models import Count, Prefetch, Q
+from django.http import Http404
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema
 from rest_framework import mixins, serializers, status, viewsets
@@ -35,6 +36,7 @@ from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.authentication.models import User
 from apps.core.permissions import TenantPermission
 from apps.core.problems import ProblemSerializer, problem
 from apps.core.recycle_bin import cascade_soft_delete
@@ -137,6 +139,9 @@ class PostViewSet(CodenameViewSetMixin, AuditUserViewSetMixin, viewsets.ModelVie
         # resolved request.tenant fell through to the unfiltered queryset —
         # every tenant's posts, not just their own.
         qs = scope_to_tenant(super().get_queryset(), self.request)
+        author = _user_param(self.request, "author")
+        if author:
+            qs = qs.filter(author_id=author)
         # The visibility clause lived here and only here. See
         # apps/social/visibility.py for what that cost.
         # 五种表态各自的数(`PostSerializer.reaction_counts`);每页一次聚合。图随帖子一次预取。
@@ -442,16 +447,21 @@ class ReactionViewSet(CodenameViewSetMixin, AuditUserViewSetMixin, viewsets.Mode
         )
 
 
-def _user_param(request):
-    """`?user=<id>` as a user pk, or None when absent. User's pk is an integer, so `?user=abc` was a ValueError
+def _pk(raw):
+    """A user id from the path; one past the column's range names nobody (PostgreSQL refuses it, a 500)."""
+    return int(raw) if len(str(raw)) <= 9 else None
+
+
+def _user_param(request, name="user"):
+    """`?user=<id>` (or `?author=`) as a user pk, or None when absent. User's pk is an integer, so `?user=abc` was a ValueError
     inside the ORM filter — a 500 (2026-12-27); now a 400 on the parameter."""
-    raw = request.query_params.get("user")
+    raw = request.query_params.get(name)
     if not raw:
         return None
     try:
         return serializers.IntegerField(min_value=1).run_validation(raw)
     except serializers.ValidationError as e:
-        raise serializers.ValidationError({"user": e.detail}) from None
+        raise serializers.ValidationError({name: e.detail}) from None
 
 
 class FollowViewSet(CodenameViewSetMixin, AuditUserViewSetMixin, viewsets.ModelViewSet):
@@ -516,6 +526,10 @@ class FollowViewSet(CodenameViewSetMixin, AuditUserViewSetMixin, viewsets.ModelV
         # caller with no resolved request.tenant must get qs.none(), not
         # every tenant's follow graph.
         qs = scope_to_tenant(qs, self.request)
+        # Officers' edges only (4-S2): a soul's follows are its own circle's, not something the hall's officers read.
+        # The users are on control, the edges on the shard: ids, not a join.
+        officers = list(User.objects.exclude(role="SOUL").values_list("pk", flat=True))
+        qs = qs.filter(follower_id__in=officers, following_id__in=officers)
         # Allow filtering by user
         user_id = _user_param(self.request)
         if user_id:
@@ -558,7 +572,6 @@ class FollowViewSet(CodenameViewSetMixin, AuditUserViewSetMixin, viewsets.ModelV
         body = FollowToggleRequestSerializer(data=request.data)
         body.is_valid(raise_exception=True)
         following_id = body.validated_data["following"]
-        from apps.authentication.models import User
         # Scoped, not `User.objects.get(pk=...)`. Unscoped, this action was
         # two bugs at once: a caller in tenant A could follow a user in
         # tenant B (Follow.save() would stamp the row with A's tenant, so the
@@ -642,6 +655,19 @@ class UserProfileViewSet(
         if user_id:
             qs = qs.filter(user_id=user_id)
         return qs
+
+    def get_object(self):
+        """`/profiles/<user id>/` too (4-M7): every link to a profile page has the user's id, never the profile's.
+        An officer of the hall who never opened their own profile has no row yet; it is shown unsaved, as `me` does."""
+        pk = self.kwargs["pk"]
+        if not str(pk).isdigit():
+            return super().get_object()
+        user = scope_to_tenant(User.objects.exclude(role="SOUL"), self.request).filter(pk=_pk(pk)).first()
+        if user is None:
+            raise Http404
+        profile = UserProfile.objects.select_related("user").filter(user=user).first() or UserProfile(user=user)
+        self.check_object_permissions(self.request, profile)
+        return profile
 
     @action(detail=False, methods=["get"])
     def me(self, request):

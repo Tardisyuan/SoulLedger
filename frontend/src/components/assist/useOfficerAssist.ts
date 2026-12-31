@@ -256,7 +256,7 @@ export function useOfficerAssist(wide: boolean) {
         .then(finish, (error: unknown) => {
           if (waiting.current !== controller) return;
           const code = officerAssistErrorCode(error);
-          if (code === "assistant_not_configured") {
+          if (code === "assistant_not_configured" || code === "assistant_turned_off" || code === "assistant_cap_reached") {
             setFailure({ kind: "not_configured" });
             return;
           }

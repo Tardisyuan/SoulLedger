@@ -107,7 +107,8 @@ export const tudiGodsApi = {
   create: (body: TudiGodInput) => api.post<TudiGod>("/death-sync/tudi-gods/", body),
   update: (id: string, body: Partial<TudiGodInput>) => api.patch<TudiGod>(`/death-sync/tudi-gods/${id}/`, body),
   remove: (id: string) => api.delete(`/death-sync/tudi-gods/${id}/`),
-  /** 201 = 一条登记(PROCESSED 或 FAILED 带 error_code);403 `not_tudi_officer`;409 = 同一个幂等键已有的那条。 */
+  /** 201 = 登记成功;400 = 留下了一条 FAILED(`registration`);409 = 同一个幂等键已有的那条(`registration`),
+   *  或管辖地外 `tudi_outside_jurisdiction`(不留登记);403 `not_tudi_officer`。 */
   registerDeath: (id: string, body: TudiRegistrationInput) =>
     api.post<DeathRegistration>(`/death-sync/tudi-gods/${id}/register-death/`, body),
 };

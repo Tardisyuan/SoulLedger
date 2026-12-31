@@ -2,6 +2,7 @@
 Disposition service — creates disposition from judgment verdict.
 Routes to the correct realm based on civilization and verdict.
 """
+from apps.core.dates import hall_today
 from apps.disposition.models import Disposition, MemoryResetMechanism
 from apps.events.services import EventService
 from apps.judgment.models import OFFENCE_COURT, GreekCurability, Judgment, JudgmentMethod, Verdict, case_civilization
@@ -1094,7 +1095,7 @@ class DispositionService:
         disposition.is_executed = True
         disposition.executed_at = now
         if disposition.term_start_year is None:
-            today = timezone.localdate(now)
+            today = hall_today(disposition.tenant, now)
             disposition.term_start_year = today.year
             disposition.term_start_month = today.month
             disposition.term_start_day = today.day

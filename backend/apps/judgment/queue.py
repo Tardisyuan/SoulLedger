@@ -4,7 +4,6 @@ Moved out of `views.py` (2026-11-26): the dossier and the officer assistant read
 views module for a predicate. `views.py` re-exports every name.
 """
 from django.db.models import Count, Q
-from django.utils import timezone
 from django_filters import rest_framework as filters
 
 from apps.judgment import claims, sources
@@ -70,7 +69,7 @@ class JudgmentFilter(filters.FilterSet):
     def filter_wangsi(self, queryset, name, value):
         untimely = queryset.filter(untimely=True)
         if value == "held":
-            return untimely.filter(PENDING, held_until__gt=timezone.localdate()).order_by("held_until", "pk")
+            return untimely.filter(PENDING & claims.held_ahead_q()).order_by("held_until", "pk")
         return untimely.filter(grievance_decided_at__isnull=False).order_by("-grievance_decided_at", "pk")
 
     def filter_group(self, queryset, name, value):
@@ -120,7 +119,7 @@ def queue_counts_of(queryset, user) -> dict:
         returned=Count("pk", filter=RETURNED),
         # 第六十三批 二 f:「待认领」里此刻谁都认领不了的(`claims.held_q`,与认领的拒绝同一条规则)。
         # 组头读 `claimable_count`,组尾「候着的 · N」读 `held_count`;两者相加等于 `unclaimed`。
-        held_count=Count("pk", filter=group_q(QueueGroup.UNCLAIMED, user) & claims.held_q(timezone.localdate(), queryset)),
+        held_count=Count("pk", filter=group_q(QueueGroup.UNCLAIMED, user) & claims.held_q(queryset)),
         **_source_aggregates(),
     )
     counts["claimable_count"] = counts[QueueGroup.UNCLAIMED] - counts["held_count"]

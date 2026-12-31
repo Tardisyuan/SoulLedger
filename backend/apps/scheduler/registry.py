@@ -56,6 +56,9 @@ class JobSpec:
     cron: str
     kwargs: dict = field(default_factory=dict)
     timezone: str = "UTC"
+    #: The cron is read by the hall's own clock (`Tenant.hall_timezone`) instead: jobs whose row is "the day" or "the
+    #: month" of the hall (2027-01-01). Only a new row or `--reset` takes it, like every other schedule default.
+    hall_time: bool = False
     #: Seconds after which a RUNNING row is presumed dead and marked LOST, and
     #: the TTL of the single-flight lock. Must exceed the honest worst case of
     #: the task; for the every-5-minutes job it must also stay *under* the
@@ -117,21 +120,24 @@ REGISTRY: tuple[JobSpec, ...] = (
     # 满 3 天告诉发起殿的管理员一次。按发起殿一行(流程按租户存)。每天 01:30(UTC);条件写在 UPDATE 里,重跑不重发。
     JobSpec("workflow.pick_reminders_for_tenant", TENANT, "30 1 * * *", max_runtime=600),
     # 转世名额(用户 2027-01-01,apps/reincarnation/seats.py):按等候先后的那一半发给排在最前的灵魂,再催办占满 7 天
-    # 还没办的。每天 00:10(UTC),所以每月 1 日先发排队的,12:00 才开抢。幂等,漏跑一天由第二天补上。
+    # 还没办的。每天 00:10(UTC)。开抢是殿的时区每月 1 日 20:00;那之前这一条在每个时区都已在殿的 1 日跑过一次,所以先发排队的。幂等,漏跑一天由第二天补上。
     JobSpec("reincarnation.rebirth_seats_for_tenant", TENANT, "10 0 * * *", max_runtime=1800),
     # 余额月快照(apps/ledger/snapshots.py):仪表盘「平均余额 · 较上月」的上月那一半。
-    # 每天覆盖当月那一行,所以过去的月份留下的是它最后一天 23:55(UTC)的值;漏跑一天
+    # 每天覆盖当月那一行,所以过去的月份留下的是它最后一天 23:55(殿的时区)的值;漏跑一天
     # 只是那个月停在前一天。一条聚合查询加一次 upsert。
-    JobSpec("ledger.snapshot_balance_for_tenant", TENANT, "55 23 * * *", max_runtime=600),
+    JobSpec("ledger.snapshot_balance_for_tenant", TENANT, "55 23 * * *", max_runtime=600, hall_time=True),
     # 灵魂普查日快照(apps/ledger/snapshots.py::census_tenant):仪表盘「趋势」的数据点,按状态 / 文明 /
-    # 界域各数一遍。每天 23:50(UTC)覆盖当天一行,幂等;漏跑一天只是折线少一个点。三条聚合查询加一次 upsert。
-    JobSpec("ledger.snapshot_census_for_tenant", TENANT, "50 23 * * *", max_runtime=600),
+    # 界域各数一遍。每天 23:50(殿的时区)覆盖当天一行,幂等;漏跑一天只是折线少一个点。三条聚合查询加一次 upsert。
+    JobSpec("ledger.snapshot_census_for_tenant", TENANT, "50 23 * * *", max_runtime=600, hall_time=True),
     # 官员邮件通道(apps/notifications/tasks.py):待处理的站内通知再发一封给开了邮件的官员。
     # 按租户:收件人按 `User.tenant` 取。每 5 分钟 = 邮件最多晚 5 分钟;没人开开关时只是一条查询。
     # 锁 240s 的理由同上面的超时任务。
     JobSpec("notifications.email_action_needed_for_tenant", TENANT, "*/5 * * * *", max_runtime=240),
     # 同一条通道给 `tenant=None` 的全局管理员:他们没有租户,按租户那一行扫不到。GLOBAL,同样每 5 分钟。
     JobSpec("notifications.email_action_needed_global", GLOBAL, "*/5 * * * *", max_runtime=240),
+    # 每日到期汇总(用户 2027-01-01,apps/notifications/reminders.py):殿的时区每天 08:00 给殿管理员一条,没有到期的不发;
+    # 超期审判另外告诉认领的判官。幂等,重跑不重发。
+    JobSpec("notifications.daily_digest_for_tenant", TENANT, "0 8 * * *", max_runtime=600, hall_time=True),
     # 审计 / 登录日志留存(apps/audit/retention.py)。保留天数来自 AUDIT_LOG_RETENTION_DAYS /
     # LOGIN_LOG_RETENTION_DAYS,默认 365 / 180 天,设 0 = 不清理(任务只记一行日志)。每天一次,分批删除。
     JobSpec("audit.prune_logs_for_tenant", TENANT, "20 4 * * *", max_runtime=3600),

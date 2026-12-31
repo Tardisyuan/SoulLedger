@@ -31,6 +31,7 @@ from django.utils import timezone  # noqa: E402
 from apps.audit.models import AuditAction, AuditLog  # noqa: E402
 from apps.authentication.models import User  # noqa: E402
 from apps.authentication.seeding import ensure_officer  # noqa: E402
+from apps.core.dates import hall_today  # noqa: E402
 from apps.death_sync.models import DeathRegistrationRequest, ExternalApiKey, TudiGod, WebhookConfig  # noqa: E402
 from apps.dispatch.models import ParticipantRole  # noqa: E402
 from apps.disposition.models import Disposition  # noqa: E402
@@ -58,10 +59,9 @@ from apps.org.models import Organization  # noqa: E402
 from apps.org.ownership import default_owner_org, tenant_root  # noqa: E402
 from apps.realms.models import Realm  # noqa: E402
 from apps.reincarnation.services import ReincarnationService, drink_soup  # noqa: E402
-from apps.sentence_plan.models import SentencePlan, SentencePlanRequest  # noqa: E402
+from apps.sentence_plan.models import SentenceNode, SentencePlan, SentencePlanRequest  # noqa: E402
 from apps.social.models import (  # noqa: E402
     Comment,
-    Follow,
     Post,
     Report,
     ReportEntry,
@@ -70,6 +70,7 @@ from apps.social.models import (  # noqa: E402
     UserProfile,
 )
 from apps.social import soul_circle  # noqa: E402
+from apps.social.services import FollowService  # noqa: E402
 from apps.soul_accounts import rebirth  # noqa: E402
 from apps.soul_accounts import services as accounts  # noqa: E402
 from apps.soul_accounts.models import SoulAccount  # noqa: E402
@@ -614,7 +615,7 @@ def seed_social(tenants):
         for a in us:
             for b in us:
                 if a.pk != b.pk and (a.pk < b.pk or a.username.startswith("demo_")):
-                    Follow.objects.get_or_create(follower=a, following=b, tenant=tenants[code])
+                    FollowService.follow(a, b, tenants[code])  # 带上两边的计数,不只写关系行
     t = tenants["CN_DIYU"]
     cn = [p for p in posts if p.tenant_id == t.pk]
     victim = authors["CN_DIYU"][1]
@@ -953,8 +954,8 @@ def seed_sentence_requests():
 
 def seed_history():
     """一年的普查与月度账本:图才有走势。今天这一天是真普查,往前按它缩放;每个状态的走法不同,线不会平。"""
-    today = timezone.now().date()
     for t in Tenant.objects.all():
+        today = hall_today(t)
         now_row = census_tenant(t)
         for d in range(1, 400):
             grown = 0.35 + 0.65 * (1 - d / 400) ** 1.3
@@ -1059,6 +1060,19 @@ def spread_time(started):
     print("timestamps moved:", len(rows), "rows in", len(span), "groups")
 
 
+def align_term_starts():
+    """`execute()` 把起刑日写成造数那天,而受刑计划的「起于」读节点的开始时刻,`spread_time` 已把它挪到过去:
+    两处要是同一天。没有节点的处置按执行时刻。`spread_time` 之后调。"""
+    begun = dict(SentenceNode._base_manager.filter(disposition_id__isnull=False, activated_at__isnull=False)
+                 .values_list("disposition_id", "activated_at"))
+    for row in Disposition.all_objects.filter(term_start_year__isnull=False).select_related("tenant"):
+        at = begun.get(row.pk) or row.executed_at
+        if at is not None:
+            day = hall_today(row.tenant, at)
+            Disposition.all_objects.filter(pk=row.pk).update(
+                term_start_year=day.year, term_start_month=day.month, term_start_day=day.day)
+
+
 def write_lives():
     """For the recorder. A database column cannot hold 1255 BCE, so the stamps of a finished life are moved there when
     recorded (`historize` in demo-record.mjs): each soul's first stamp lands on its death, and the rest keep their distance."""
@@ -1154,6 +1168,7 @@ def main():
     seed_sentence_requests()
     seat_benches()
     spread_time(started)
+    align_term_starts()
     backdate_deaths()
     write_lives()
     seed_capacities()

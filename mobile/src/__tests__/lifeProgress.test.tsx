@@ -355,6 +355,31 @@ describe("已超度", () => {
   });
 });
 
+describe("在等哪一步(4-D9)", () => {
+  const since = new Date(Date.now() - 3 * 86_400_000 - 60_000).toISOString();
+  const openJudgment = async (over: Record<string, unknown>) => {
+    await openAs({}, {}, life(1, { judgments: [{ ...judgment, ...over }] }));
+    fireEvent.press(screen.getByTestId("section-judgments-toggle"));
+  };
+
+  it("an Egyptian case in embalming names the step, the day and how long it has waited", async () => {
+    await openJudgment({ waiting: { step: "EMBALMING", since, until: "2027-03-01", deadline: null } });
+    const row = screen.getByTestId("judgment-waiting");
+    expect(row).toHaveTextContent(/木乃伊还在制作/);
+    expect(row).toHaveTextContent(/到 2027年3月1日/);
+    expect(row).toHaveTextContent(/已等 3/);
+    expect(row).not.toHaveTextContent(/期限/);
+  });
+
+  it("a case with the judge shows the judge's deadline; a decided one shows no row", async () => {
+    await openJudgment({ waiting: { step: "HEARING", since, until: null, deadline: "2027-02-01T12:00:00Z" } });
+    expect(screen.getByTestId("judgment-waiting")).toHaveTextContent(/判官判决.*期限 2027年2月1日/);
+    screen.unmount();
+    await openJudgment({ verdict: "PASSED", is_final: true, waiting: null });
+    expect(screen.queryByTestId("judgment-waiting")).toBeNull();
+  });
+});
+
 describe("the fixed order (第 5 节)", () => {
   it("勾魂牒 → 已超度 → 十三站 → 冥河 → 前庭, under the five stages; 四十二条 later, above the judgments", async () => {
     await openAs({

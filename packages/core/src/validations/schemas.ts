@@ -37,7 +37,8 @@ export const loginSchema = z.object({
 // ── Soul ─────────────────────────────────────────────
 
 // 只比「YYYY-MM-DD」:公元前的年份以 - 开头,字典序上小于任何公元后的日期。
-const birthDate = z.string().optional().nullable().refine((v) => !v || v <= localDateString(), '出生日期不能晚于今天')
+const notAfterToday = (message: string) => z.string().optional().nullable().refine((v) => !v || v <= localDateString(), message)
+const birthDate = notAfterToday('出生日期不能晚于今天')
 
 export const soulCreateSchema = z.object({
   name: z.string().min(1, '请输入灵魂名称').max(100, '名称最多100位'),
@@ -67,7 +68,7 @@ export const soulCreateSchema = z.object({
 export const soulUpdateSchema = z.object({
   name: z.string().min(1, '请输入灵魂名称').max(100, '名称最多100位'),
   birth_date: birthDate,
-  death_date: z.string().optional().nullable(),
+  death_date: notAfterToday('死亡日期不能晚于今天'),
   fated_death_date: z.string().optional().nullable(),
   origin_location: z.string().max(255, '地点最多255位').optional(),
   origin_region: z.enum(['', 'EUROPE', 'ASIA']).optional(),

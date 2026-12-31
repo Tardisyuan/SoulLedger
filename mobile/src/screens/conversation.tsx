@@ -248,7 +248,7 @@ export function ConversationScreen({ id, landed }: { id: string; landed?: boolea
   const inboxRoom = hallRoom;
   const { progress, resend, dismiss } = chat;
   const draftBack = useRef<((text: string) => void) | null>(null);
-  const composerOpen = !!mode && !["outgoing_locked", "muted", "closed", "hall_sealed"].includes(mode.kind);
+  const composerOpen = !!mode && !["outgoing_locked", "muted", "lost", "closed", "hall_sealed"].includes(mode.kind);
   // The words are the soul's: a deleted letter goes back to the box, and is also copied when no box is showing.
   const takeBack = useCallback(
     (o: Outgoing) => {
@@ -749,6 +749,8 @@ function Band({
       );
     case "closed":
       return <View style={box}>{line("lock", tr(CLOSED_COPY[mode.reason]), "closed-reason")}</View>;
+    case "lost":
+      return <View style={box}>{line("lock", tr("soul_app.chat.lost"), "lost-reason")}</View>;
     case "muted":
       return (
         <View style={box} testID="muted-band">
@@ -1040,6 +1042,7 @@ function Dock({
         </View>
       );
     case "muted":
+    case "lost":
     case "closed":
       return <View style={{ height: bottom }} />;
     case "hall_sealed":

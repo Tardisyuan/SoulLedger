@@ -77,7 +77,7 @@ import { realmName, useResidence } from "../residence";
 import { AppealDeadlineNote, AppealLine, roundsOf } from "./appeals";
 import { ContactEmailNudge } from "./contactEmail";
 import { WangsiLine } from "./wangsi";
-import { CaptureCard, CaptureLine, ConfessionCard, DeliveredRow, FerryCard, VestibuleCard } from "./lifeProgress";
+import { CaptureCard, CaptureLine, ConfessionCard, DeliveredRow, FerryCard, VestibuleCard, WaitingRow, useWaited } from "./lifeProgress";
 import { useCurrentHall } from "../useCurrentHall";
 import { SentenceSection, useSentencePlan, type SentenceLanding } from "./sentence";
 import { formatSoulCode, spellSoulCode } from "@soulledger/core/domain/soulCode";
@@ -239,7 +239,10 @@ export function LifeSections({
   confession,
   deliveredRef,
   greekAccount,
+  waitingSince,
 }: {
+  /** 受审但还没收案:从什么时候等起(只有当前这一世传)。 */
+  waitingSince?: string | null;
   life: MeLife;
   /** 希腊本世按哪篇文书判的(`/me/sentence-plan/` 的 greek_account):《理想国》读「天上 n 年」(第十二批 GR 9)。只有当前这一世传。 */
   greekAccount?: string;
@@ -267,6 +270,7 @@ export function LifeSections({
   const t = useTheme();
   const { t: tr, locale } = useI18n();
   const gone = useGone();
+  const waited = useWaited();
   const unrecorded = tr("common.value.unrecorded");
   const count = (n: number) => (n ? String(n) : tr("soul_app.common.empty"));
   const section = (key: SectionKey) => ({
@@ -312,6 +316,7 @@ export function LifeSections({
                     tr("soul_app.life.verdict_pending")
                   )}
                 </DataRow>
+                {j.waiting && !sealed ? <WaitingRow waiting={j.waiting} /> : null}
                 {j.weighing_result && j.weighing_result !== "WAVERING" ? (
                   <DataRow label={tr("judgment.weighing.title")} testID={`weighing-${j.id}`}>
                     {tr(`judgment.weighing.result.${j.weighing_result}`)}
@@ -332,7 +337,7 @@ export function LifeSections({
             </LandingWash>
           ))
         ) : (
-          <Empty text={tr("soul_app.life.no_judgments")} />
+          <Empty text={[tr("soul_app.life.no_judgments"), waited(waitingSince)].filter(Boolean).join("\n")} />
         )}
       </Section>
       <Section title={tr("soul_app.life.dispositions")} count={count(life.dispositions.length)} {...section("dispositions")}>
@@ -1175,6 +1180,7 @@ export function MyLifeScreen() {
               life={life.data}
               lex={residence.home}
               greekAccount={sentence.data?.greek_account}
+              waitingSince={me.current_state === "JUDGING" ? me.account.created_at : null}
               numbered
               focus={focus}
               appeals={appeals}

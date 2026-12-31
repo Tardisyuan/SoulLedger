@@ -132,10 +132,11 @@ def test_a_tudi_resend_at_the_limit_answers_409_with_the_code(cn_tenant):
     url = f"/api/v1/death-sync/tudi-gods/{tudi.pk}/register-death/"
     body = {"soul_lookup": {"soul_id": str(uuid.uuid4())}, "death_date": "2026-10-01", "idempotency_key": "tudi-spent"}
     first = client.post(url, body, format="json")
-    assert (first.status_code, first.data["error_code"]) == (201, "SOUL_NOT_FOUND"), first.data
-    DeathRegistrationRequest.objects.filter(pk=first.data["id"]).update(retry_count=3)
+    assert (first.status_code, first.data["code"]) == (400, "SOUL_NOT_FOUND"), first.data
+    row = first.data["registration"]["id"]
+    DeathRegistrationRequest.objects.filter(pk=row).update(retry_count=3)
 
     res = client.post(url, body, format="json")
 
-    assert (res.status_code, res.data["registration"]["id"], res.data["registration"]["error_code"]) == (409, first.data["id"], "MAX_RETRIES"), res.data
-    assert DeathRegistrationRequest.objects.get(pk=first.data["id"]).error_code == "SOUL_NOT_FOUND"
+    assert (res.status_code, res.data["registration"]["id"], res.data["registration"]["error_code"]) == (409, row, "MAX_RETRIES"), res.data
+    assert DeathRegistrationRequest.objects.get(pk=row).error_code == "SOUL_NOT_FOUND"

@@ -28,8 +28,10 @@ from dataclasses import dataclass, field
 from django.db import transaction
 from django.db.models.functions import Lower
 
-from apps.souls.dates import check_birth_date, check_soul_dates, validate_historical_date
+from apps.core.dates import hall_today
+from apps.souls.dates import check_not_future, check_soul_dates, validate_historical_date
 from apps.souls.models import Civilization, Soul
+from apps.souls.names import clean_name
 from apps.tenants.models import Tenant
 
 #: Most data rows one file may carry. A product limit, not a technical one: a larger
@@ -159,11 +161,12 @@ def validate_csv(data: bytes, tenant) -> list[RowResult]:
     """One RowResult per data row. Raises ImportFileError for file-level problems."""
     header, raw_rows = _read(data)
     expected = tenant.known_civilization
+    today = hall_today(tenant)
     results = []
     for line_no, cells in raw_rows:
         values = {c: "" for c in COLUMNS}
         for col, cell in zip(header, cells, strict=False):
-            values[col] = cell.strip()
+            values[col] = clean_name(cell) if col in ("name", "birth_name") else cell.strip()
         res = RowResult(row=line_no, values=values)
         if len(cells) > len(header):
             res.add("_row", "too_many_cells")
@@ -202,8 +205,9 @@ def validate_csv(data: bytes, tenant) -> list[RowResult]:
                 date_bad = True
                 res.add(col, "invalid_date")
         if not date_bad:
-            for problem in check_birth_date(dates["birth_date"]):
-                res.add("birth_date", problem.code)
+            for kind in ("birth", "death"):
+                for problem in check_not_future(kind, dates[f"{kind}_date"], today):
+                    res.add(f"{kind}_date", problem.code)
             for problem in check_soul_dates(dates["birth_date"], dates["death_date"]):
                 res.add("death_date", problem.code)  # death_before_birth / implausible_lifespan
 

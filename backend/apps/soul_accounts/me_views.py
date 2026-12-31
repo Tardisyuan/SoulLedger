@@ -10,7 +10,7 @@ from django.core.cache import cache
 from drf_spectacular.utils import OpenApiResponse, PolymorphicProxySerializer, extend_schema
 from rest_framework import status
 from rest_framework.exceptions import PermissionDenied
-from rest_framework.permissions import AllowAny, BasePermission
+from rest_framework.permissions import SAFE_METHODS, AllowAny, BasePermission
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import TokenError
@@ -27,6 +27,7 @@ from apps.soul_accounts.authentication import (
     SOUL_RECYCLED,
     SoulJWTAuthentication,
     SoulRefreshToken,
+    retired_refusal_for,
     soul_is_recycled,
 )
 from apps.soul_accounts.models import RebirthApplication, SoulAccount
@@ -46,12 +47,15 @@ from apps.soul_accounts.serializers import (
     RebirthAppealSerializer,
     RebirthApplicationCreateSerializer,
     SoulErrorSerializer,
+    SoulHallSerializer,
     SoulLoginRequestSerializer,
     SoulLoginResponseSerializer,
     SoulMfaRequiredSerializer,
     SoulRefreshRequestSerializer,
     SoulTokenPairSerializer,
 )
+from apps.souls.models import SoulState
+from apps.tenants.models import Tenant
 
 #: 三层,各 15 分钟一个窗口(2026-09-17 用户决定两层;2026-11-01 改成三层,review P2 #16):
 #: 同一灵魂编号、同一 IP 5 次失败 —— 挡一台机器对单个账号猜密码(强度与此前相同);
@@ -106,7 +110,11 @@ LOGIN_OUTCOME = PolymorphicProxySerializer(
 
 
 def _error(exc: svc.SoulAccountError):
-    return problem(exc.status, exc.code, str(exc))
+    extra = dict(exc.extra)
+    hall = extra.pop("hall", None)  # 初始密码过期(4-M3):密码对了才走到这里,带上原属殿与到殿办理的信息
+    if hall is not None:
+        extra["home_tenant"] = MeTenantSerializer(hall).data
+    return problem(exc.status, exc.code, str(exc), **extra)
 
 
 class IsCurrentSoulAccount(BasePermission):
@@ -116,8 +124,12 @@ class IsCurrentSoulAccount(BasePermission):
             return False
         if account.must_change_password and not getattr(view, "allowed_before_password_change", False):
             if svc.initial_password_expired(account):
-                raise PermissionDenied({"detail": "初始密码已过期。绑定了联系邮箱的,可以在登录页点「忘记密码」用邮箱自己重置;否则请联系官员重置。", "code": "initial_password_expired"})
+                raise PermissionDenied({"detail": "初始密码已过期。绑定了联系邮箱的,可以在登录页点「忘记密码」用邮箱自己重置;否则请联系殿司重置。", "code": "initial_password_expired"})
             raise PermissionDenied({"detail": "首次登录须先修改密码。", "code": "password_change_required"})
+        # 失踪期间灵魂 App 只读(用户 2027-01-01):能看,不能申请、发帖、写信。账号自己的事(密码、会话、通知设置)不受限。
+        if (request.method not in SAFE_METHODS and getattr(view, "closed_while_lost", False)
+                and account.soul.current_state == SoulState.LOST):
+            raise PermissionDenied({"detail": "你的记录处于「失踪」状态,现在只能查看。", "code": "soul_lost"})
         return True
 
 
@@ -125,6 +137,9 @@ class SoulAPIView(APIView):
     authentication_classes = [SoulJWTAuthentication]
     permission_classes = [IsCurrentSoulAccount]
     allowed_before_password_change = False
+    #: 失踪期间这个视图的写操作一律 403 `soul_lost`。每个会写的 /me/ 视图要么为真,要么列在
+    #: `tests/test_lost_soul_is_read_only.py` 的放行名单里。
+    closed_while_lost = False
 
     @property
     def account(self):
@@ -242,12 +257,29 @@ class SoulRefreshView(APIView):
         if user_id is not None and soul_is_recycled(SoulAccount.objects.filter(user_id=user_id).first()):
             return problem(status.HTTP_401_UNAUTHORIZED, **SOUL_RECYCLED)
 
+        retired = retired_refusal_for(user_id) if user_id is not None else None
+        if retired is not None:  # 转生 / 注销:说清是哪一种,不答「刷新令牌无效」(4-S14)
+            return problem(status.HTTP_401_UNAUTHORIZED, **retired)
+
         body = _Serializer(data=request.data)
         try:
             body.is_valid(raise_exception=True)
         except TokenError:
             return problem(status.HTTP_401_UNAUTHORIZED, "token_not_valid", "刷新令牌无效或已过期。")
         return Response(body.validated_data)
+
+
+class SoulHallsView(APIView):
+    """登录页「需要帮助」用的各殿到殿办理信息(4-M3):没登录的灵魂也要能看到去哪里办。只列启用中的殿,
+    只有殿名与 `visit`(管理员在租户设置里填的公开信息)。"""
+
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    @extend_schema(responses={200: SoulHallSerializer(many=True)})
+    def get(self, request):
+        halls = Tenant.objects.filter(is_active=True).order_by("code")
+        return Response(SoulHallSerializer(halls, many=True).data)
 
 
 class SoulLogoutView(APIView):
@@ -369,7 +401,7 @@ def build_lives(account, *, past: bool):
 
     put("records", SoulRecord.objects.filter(
         COUNTED_Q, soul=soul, record_type__in=[RecordType.MERIT, RecordType.DEMERIT], **cycle_filter).order_by("recorded_at"))
-    put("judgments", Judgment.objects.filter(soul=soul, **cycle_filter).select_related("judge").order_by("created_at"))
+    put("judgments", Judgment.objects.filter(soul=soul, **cycle_filter).select_related("judge", "tenant", "soul").order_by("created_at"))
     put("dispositions", Disposition.objects.filter(soul=soul, **cycle_filter)
         .select_related("destination_realm").order_by("created_at"))
     put("rebirth_applications", RebirthApplication.objects.filter(soul=soul, **cycle_filter)
@@ -420,6 +452,7 @@ class MeSentencePlanView(SoulAPIView):
 
 
 class MeRebirthApplicationsView(SoulAPIView):
+    closed_while_lost = True
     #: Stage 4 (apps/core/shard_reads.py::soul_read_context): every leg for a soul with rows abroad --
     reads_soul_rows_abroad = (
         "rebirth.eligibility reads the served plan, which a residence court may have opened")
@@ -455,6 +488,8 @@ class MeRebirthApplicationsView(SoulAPIView):
 class MeRebirthSeatView(SoulAPIView):
     """Take one of this month's open rebirth places. The state is `seat` of `GET rebirth-applications/`."""
 
+    closed_while_lost = True
+
     @extend_schema(request=None, responses={200: MeRebirthSeatSerializer, 403: SoulErrorSerializer, 409: SoulErrorSerializer})
     def post(self, request):
         return Response(MeRebirthSeatSerializer(seats.grab(self.account.soul_id)).data)
@@ -473,6 +508,8 @@ class MeRebirthApplicationDetailView(SoulAPIView):
 class MeCooldownShorteningView(SoulAPIView):
     """冷却期内申请缩短本次冷却。状态在 `GET rebirth-applications/` 的 `cooldown_shortening` 里。"""
 
+    closed_while_lost = True
+
     @extend_schema(request=CooldownShorteningCreateSerializer,
                    responses={201: MeCooldownShorteningSerializer, 400: SoulErrorSerializer, 409: SoulErrorSerializer})
     def post(self, request):
@@ -483,6 +520,8 @@ class MeCooldownShorteningView(SoulAPIView):
 
 
 class MeRebirthAppealView(SoulAPIView):
+    closed_while_lost = True
+
     @extend_schema(request=RebirthAppealSerializer,
                    responses={200: MeRebirthApplicationSerializer, 403: SoulErrorSerializer,
                               404: SoulErrorSerializer, 409: SoulErrorSerializer})

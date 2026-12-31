@@ -1,10 +1,10 @@
 import Constants from "expo-constants";
 import { useEffect, useState, type ReactNode } from "react";
-import { Linking, Platform, StyleSheet, View, useColorScheme } from "react-native";
+import { Alert, Linking, Platform, StyleSheet, View, useColorScheme } from "react-native";
 
-import { fetchVersionPolicy, isBelowMinimum, type VersionApp, type VersionPolicy } from "./appVersion";
+import { compareVersions, fetchVersionPolicy, isBelowMinimum, type VersionApp, type VersionPolicy } from "./appVersion";
 import { BrandMark } from "./brandMarkView";
-import { onForeground } from "./platform";
+import { onForeground, persistentStore } from "./platform";
 import { useI18n } from "./i18n";
 import { space, themeFor } from "./theme";
 import { Button, Screen, ThemeContext, Txt, useTheme } from "./ui";
@@ -34,11 +34,27 @@ export function useVersionPolicy(app: VersionApp): VersionPolicy | null {
   return policy;
 }
 
+/** The newest version this phone was already told about: 「有新版本」 is said once per version. */
+export const UPDATE_TOLD_KEY = "soulledger.update.told";
+
 /** Sits above the session and the login gate: a signed-out user is held back too. */
 export function VersionGate({ app, children }: { app: VersionApp; children: ReactNode }) {
   const policy = useVersionPolicy(app);
+  const { t } = useI18n();
+  const installed = Constants.expoConfig?.version ?? "";
+  const newer = policy && !isBelowMinimum(installed, policy.minSupported) && compareVersions(installed, policy.latest) === -1 ? policy.latest : null;
+  const storeUrl = policy?.storeUrl;
+  useEffect(() => {
+    if (!newer || persistentStore.get(UPDATE_TOLD_KEY) === newer) return;
+    persistentStore.set(UPDATE_TOLD_KEY, newer);
+    // The system's own dialog: it needs no place on a screen, and 「以后再说」 is always there.
+    Alert.alert(t("soul_app.update_available.title"), t("soul_app.update_available.body", { version: newer }), [
+      { text: t("soul_app.update_available.later"), style: "cancel" },
+      ...(storeUrl ? [{ text: t("soul_app.update_required.button"), onPress: () => void Linking.openURL(storeUrl).catch(() => undefined) }] : []),
+    ]);
+  }, [newer, storeUrl, t]);
   const scheme = useColorScheme() === "dark" ? "dark" : "light";
-  if (policy && isBelowMinimum(Constants.expoConfig?.version, policy.minSupported)) {
+  if (policy && isBelowMinimum(installed, policy.minSupported)) {
     return (
       <ThemeContext.Provider value={themeFor(null, scheme)}>
         <UpdateRequired app={app} storeUrl={policy.storeUrl} min={policy.minSupported} />

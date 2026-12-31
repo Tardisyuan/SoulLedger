@@ -75,6 +75,8 @@ export const SOUL_CHAT_ERROR_CODES = [
   "peer_blocked",
   "undeliverable",
   "not_a_request",
+  // 灵魂被标记失踪:只读,召回后恢复 (2027-01-01).
+  "soul_lost",
 ] as const;
 export type SoulChatErrorCode = (typeof SOUL_CHAT_ERROR_CODES)[number];
 

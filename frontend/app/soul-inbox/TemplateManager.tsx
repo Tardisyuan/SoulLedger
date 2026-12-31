@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { problemDetail } from "@soulledger/core/api/client";
+import { problemFieldMessages } from "@soulledger/core/api/problem";
 import { TEMPLATE_PLACEHOLDERS, type InboxReplyTemplate } from "@soulledger/core/api/soul-inbox";
 import { useInboxTemplateMutations, useInboxTemplates } from "@soulledger/core/hooks/useSoulInbox";
 import { useI18n } from "@/src/contexts/I18nContext";
@@ -18,7 +19,7 @@ import { NameConfirmDialog } from "@/src/components/admin/NameConfirmDialog";
  */
 
 function detailOf(error: unknown): string | null {
-  return problemDetail(error) ?? null;
+  return problemFieldMessages(error).body?.[0] ?? problemDetail(error) ?? null;
 }
 
 export function TemplateManager({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
@@ -31,6 +32,7 @@ export function TemplateManager({ isOpen, onClose }: { isOpen: boolean; onClose:
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [titleError, setTitleError] = useState<string | null>(null);
   // 模板是硬删(InboxReplyTemplate 无软删、不进回收站)—— 不可撤回,输入模板标题以确认。
   const [deleting, setDeleting] = useState<InboxReplyTemplate | null>(null);
 
@@ -39,6 +41,7 @@ export function TemplateManager({ isOpen, onClose }: { isOpen: boolean; onClose:
     setTitle(target === "new" ? "" : target.title);
     setBody(target === "new" ? "" : target.body);
     setError(null);
+    setTitleError(null);
   };
 
   const save = () => {
@@ -47,7 +50,12 @@ export function TemplateManager({ isOpen, onClose }: { isOpen: boolean; onClose:
         showToast(t("soul_inbox.template.saved"), "success");
         setEditing(null);
       },
-      onError: (e: unknown) => setError(detailOf(e) ?? t("soul_inbox.failed")),
+      onError: (e: unknown) => {
+        // 同殿同名的模板服务端不收:写在标题那一格。
+        const title = problemFieldMessages(e).title?.[0] ?? null;
+        setTitleError(title);
+        setError(title ? null : detailOf(e) ?? t("soul_inbox.failed"));
+      },
     };
     if (editing === "new") create.mutate({ title, body }, done);
     else if (editing) update.mutate({ id: editing.id, title, body }, done);
@@ -64,7 +72,7 @@ export function TemplateManager({ isOpen, onClose }: { isOpen: boolean; onClose:
           }}
           className="flex flex-col gap-3"
         >
-          <TextField label={t("soul_inbox.template.title")} value={title} maxLength={80} required
+          <TextField label={t("soul_inbox.template.title")} value={title} maxLength={80} required error={titleError}
             onChange={(e) => setTitle(e.target.value)} />
           <TextAreaField label={t("soul_inbox.template.body")} value={body} maxLength={4000} rows={5} required
             error={error}
@@ -96,6 +104,11 @@ export function TemplateManager({ isOpen, onClose }: { isOpen: boolean; onClose:
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-medium text-[oklch(var(--color-ink))]">{tpl.title}</span>
                     <span title={tpl.body} className="block truncate font-serif text-xs text-[oklch(var(--color-ink-muted))]">{tpl.body}</span>
+                    {tpl.created_by_name && (
+                      <span className="block text-2xs text-[oklch(var(--color-ink-subtle))]">
+                        {t("soul_inbox.template.created_by", { name: tpl.created_by_name })}
+                      </span>
+                    )}
                   </span>
                   <Button type="button" size="sm" variant="ghost" onClick={() => start(tpl)}
                     aria-label={`${t("common.edit")} ${tpl.title}`}>

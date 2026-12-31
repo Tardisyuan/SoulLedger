@@ -4,7 +4,7 @@ import { hasRebirth } from "@/src/lib/hasRebirth";
 import { hasSixPaths } from "@soulledger/core/domain/sixPaths";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { tenantsApi, CLAIM_LIMIT_SETTING, REBIRTH_COOLDOWN_SETTING, REBIRTH_QUOTA_SETTING, SOUL_EMAIL_SELF_SERVICE_SETTING, VISIT_SETTING_LIMITS, type Tenant, type TenantMfaRoleRow, type TenantSettingsPatch } from "@soulledger/core/api";
+import { tenantsApi, CLAIM_LIMIT_SETTING, REBIRTH_COOLDOWN_SETTING, REBIRTH_QUOTA_SETTING, SOUL_EMAIL_SELF_SERVICE_SETTING, WANGSI_REFILE_SETTING, VISIT_SETTING_LIMITS, type Tenant, type TenantMfaRoleRow, type TenantSettingsPatch } from "@soulledger/core/api";
 import { problemErrors, responseStatus } from "@soulledger/core/api/client";
 import { tenantKeys } from "@soulledger/core/query_keys";
 import { useI18n } from "@/src/contexts/I18nContext";
@@ -22,7 +22,7 @@ import { TextAreaField, TextField, fieldControl } from "@/src/components/ui/Fiel
 import { MissingValue } from "@/src/components/ui/DomainValue";
 
 type FieldName = keyof TenantSettingsPatch;
-const FIELDS: FieldName[] = ["display_name_en", "description_en", "hall_name", "hall_name_en", "hall_name_egy", "description", "dispatch_enabled", "soul_rebirth_cooldown_days", "mfa_required_roles", "visit_address", "visit_hours", "visit_phone", "rebirth_monthly_quota", "judgment_claim_limit"];
+const FIELDS: FieldName[] = ["display_name_en", "description_en", "hall_name", "hall_name_en", "hall_name_egy", "description", "dispatch_enabled", "soul_rebirth_cooldown_days", "wangsi_refile_days", "mfa_required_roles", "visit_address", "visit_hours", "visit_phone", "rebirth_monthly_quota", "judgment_claim_limit"];
 
 /** 400 校验问题的 `errors`;只认已知字段,每个字段的消息摊平成一句(配额按道给,`rebirth_monthly_quota.HUMAN`,也归到它)。 */
 export function tenantSettingsErrors(error: unknown): Partial<Record<FieldName, string>> {
@@ -86,6 +86,9 @@ export function TenantSettingsDialog({ tenant, onClose }: { tenant: Tenant; onCl
   const queryClient = useQueryClient();
   const initialCooldown = tenant.settings?.[REBIRTH_COOLDOWN_SETTING];
   const initialClaimLimit = tenant.settings?.[CLAIM_LIMIT_SETTING];
+  const initialRefile = tenant.settings?.[WANGSI_REFILE_SETTING];
+  // 枉死城只有地府有。
+  const hasWangsi = tenant.civilization === "CHINESE";
   const [form, setForm] = useState({
     hall_name: tenant.hall_name ?? "",
     hall_name_en: tenant.hall_name_en ?? "",
@@ -96,6 +99,7 @@ export function TenantSettingsDialog({ tenant, onClose }: { tenant: Tenant; onCl
     dispatch_enabled: Boolean(tenant.dispatch_enabled),
     cooldown: typeof initialCooldown === "number" ? String(initialCooldown) : "",
     claimLimit: typeof initialClaimLimit === "number" ? String(initialClaimLimit) : "",
+    refile: typeof initialRefile === "number" ? String(initialRefile) : "",
     visit_address: String(tenant.settings?.visit_address ?? ""),
     visit_hours: String(tenant.settings?.visit_hours ?? ""),
     visit_phone: String(tenant.settings?.visit_phone ?? ""),
@@ -127,7 +131,7 @@ export function TenantSettingsDialog({ tenant, onClose }: { tenant: Tenant; onCl
     pickedRoles ?? (mfaRoles.data ? new Set(mfaRoles.data.filter((r) => r.required && !r.always).map((r) => r.role)) : null);
   const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => {
     setForm((f) => ({ ...f, [k]: v }));
-    setErrors((e) => ({ ...e, [k === "cooldown" ? "soul_rebirth_cooldown_days" : k === "claimLimit" ? "judgment_claim_limit" : k]: undefined }));
+    setErrors((e) => ({ ...e, [k === "cooldown" ? "soul_rebirth_cooldown_days" : k === "claimLimit" ? "judgment_claim_limit" : k === "refile" ? "wangsi_refile_days" : k]: undefined }));
   };
 
   const save = useMutation({
@@ -158,6 +162,11 @@ export function TenantSettingsDialog({ tenant, onClose }: { tenant: Tenant; onCl
       setErrors({ judgment_claim_limit: t("tenants.settings.claim_limit_invalid") });
       return;
     }
+    const refile = parseCooldownDays(form.refile);
+    if (refile === undefined) {
+      setErrors({ wangsi_refile_days: t("tenants.settings.cooldown_invalid") });
+      return;
+    }
     const quotaPatch: Record<string, number | null> = {};
     for (const f of rebirth ? quotaForms : []) {
       const next = parseQuotaLimit(quota[f]);
@@ -178,6 +187,7 @@ export function TenantSettingsDialog({ tenant, onClose }: { tenant: Tenant; onCl
       dispatch_enabled: form.dispatch_enabled,
       soul_rebirth_cooldown_days: days,
       judgment_claim_limit: claimLimit,
+      ...(hasWangsi ? { wangsi_refile_days: refile } : {}),
       visit_address: form.visit_address.trim(),
       visit_hours: form.visit_hours.trim(),
       visit_phone: form.visit_phone.trim(),
@@ -272,6 +282,17 @@ export function TenantSettingsDialog({ tenant, onClose }: { tenant: Tenant; onCl
           onChange={(e) => set("claimLimit", e.target.value)}
           disabled={save.isPending}
         />
+        {hasWangsi ? (
+          <TextField
+            label={t("tenants.settings.wangsi_refile_days")}
+            description={t("tenants.settings.wangsi_refile_hint")}
+            error={errors.wangsi_refile_days}
+            inputMode="numeric"
+            value={form.refile}
+            onChange={(e) => set("refile", e.target.value)}
+            disabled={save.isPending}
+          />
+        ) : null}
         <label className="flex items-center gap-2 text-sm text-[oklch(var(--color-ink))]">
           <input
             type="checkbox"

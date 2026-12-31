@@ -7,7 +7,7 @@
   是同一个答案。官员不出现在灵魂的朋友圈里,灵魂也不出现在官员的社交接口里
   (`apps/social/visibility.py::visible_posts` 排除 SOUL 作者)。
 * **先发后审 + 举报。** 发出即可见;命中本文明敏感词的内容写成 PENDING,审核通过前
-  除作者本人外不可见。禁言期间只读。
+  除作者本人外不可见。禁言期间不能发帖、评论、表态、关注、改名,可以删自己的内容、举报(2027-01-01)。
 
 **「当前所在文明」读 `Soul.tenant`。** 灵魂账号表不存 tenant 列(apps/soul_accounts/models.py
 文首),而并行分支 feat/dispatch-residence 引入的暂居让 `Soul.tenant` 表示「当前所在」、
@@ -22,17 +22,24 @@
 **可见性只有一处。** 每一个列表、详情、写路径的「目标是否存在」都经
 `visible_posts_for_soul` / `visible_comments_for_soul`;不可见与不存在答同一个 404。
 """
+import re
+import unicodedata
 from dataclasses import dataclass
 
+from django.core.cache import cache
 from django.db import transaction
 from django.db.models import Count, OuterRef, Prefetch, Q, Subquery
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 
+from apps.actors.models import Actor, resolve_actor_by_any_name
+from apps.authentication.models import User
+from apps.core.cache import count_in_window
 from apps.core.problems import Refusal
 from apps.core.tenant import SOUL_ROLE
 from apps.social import interactions
 from apps.social.models import (
+    DELETED_BY_POST_AUTHOR,
     Comment,
     Follow,
     ModerationStatus,
@@ -44,6 +51,7 @@ from apps.social.models import (
     Visibility,
 )
 from apps.social.services import CommentService, FollowService, PostService, ReactionService
+from apps.souls.models import Soul
 
 
 class SocialError(Refusal):
@@ -102,13 +110,18 @@ def is_following(follower, target) -> bool:
 
 
 def souls_in(tenant, *, include_retired=False):
-    """此刻在 `tenant` 的灵魂账号(User 查询集),按控制库上的 `SoulAccount.soul_tenant`(不 join 灵魂表,它在分库)。默认只要本世账号 —— 搜索、关注都只针对活人账号。"""
-    from apps.authentication.models import User
-
-    qs = User.objects.filter(role=SOUL_ROLE, soul_account__soul_tenant=tenant)
+    """此刻在 `tenant` 的灵魂账号(User 查询集),按控制库上的 `SoulAccount.soul_tenant`(不 join 灵魂表,它在分库)。默认只要本世账号 —— 搜索、关注都只针对活人账号。
+    回收站里的灵魂不在其中(4-S3):与它的账号暂停使用是同一件事,恢复后原样回来。"""
+    qs = User.objects.filter(role=SOUL_ROLE, soul_account__soul_tenant=tenant).exclude(
+        soul_account__soul_id__in=recycled_soul_ids(tenant))
     if not include_retired:
         qs = qs.filter(soul_account__retired_at__isnull=True, is_active=True)
     return qs
+
+
+def recycled_soul_ids(tenant) -> list:
+    """此刻在 `tenant`、躺在回收站里的灵魂。灵魂在分库、账号在控制库:给 id,不给子查询。"""
+    return list(Soul.all_objects.filter(tenant=tenant, is_deleted=True).values_list("pk", flat=True))
 
 
 def active_mute(user):
@@ -128,7 +141,7 @@ def visible_posts_for_soul(viewer, queryset=None):
 
     五个条件,每个都有变异测试(tests/test_soul_social_visibility.py):
     1. 帖子属于 viewer 所在文明(`tenant`);
-    2. 作者是灵魂,且**此刻**也在这个文明 —— 官员的帖子、迁出本文明的灵魂的旧帖子都不在;
+    2. 作者是灵魂,且**此刻**也在这个文明 —— 官员的帖子、迁出本文明的灵魂的旧帖子、回收站里的灵魂的帖子都不在;
     3. 已发布,或作者是 viewer 本人(本人看得见自己待审 / 被隐藏的内容,带状态提示);
     4. 四档可见性:PUBLIC 与 TENANT 同义(本文明)、FOLLOWERS 要求 viewer 关注作者、PRIVATE 只本人;
     5. 未删除(软删除由默认 manager 过滤)。
@@ -143,7 +156,7 @@ def visible_posts_for_soul(viewer, queryset=None):
         tenant=tenant,
         author__role=SOUL_ROLE,
         author__soul_account__soul_tenant=tenant,
-    ).filter(
+    ).exclude(author__soul_account__soul_id__in=recycled_soul_ids(tenant)).filter(
         Q(moderation_status=ModerationStatus.PUBLISHED) | Q(author=viewer)
     ).filter(
         Q(visibility__in=[Visibility.PUBLIC, Visibility.TENANT])
@@ -162,7 +175,14 @@ def visible_comments_for_soul(viewer, queryset=None):
         post__in=visible_posts_for_soul(viewer),
         author__role=SOUL_ROLE,
         author__soul_account__soul_tenant=tenant,
-    ).filter(Q(moderation_status=ModerationStatus.PUBLISHED) | Q(author=viewer))
+    ).exclude(author__soul_account__soul_id__in=recycled_soul_ids(tenant)).filter(
+        Q(moderation_status=ModerationStatus.PUBLISHED) | Q(author=viewer))
+
+
+def listed_comments_for_soul(viewer, post_id):
+    """一条帖子下的评论列表:看得见的,加上 `viewer` 自己被帖主删掉的那些(只留一个占位,正文不再给出)。"""
+    return visible_comments_for_soul(viewer, Comment.all_objects.filter(post_id=post_id).filter(
+        Q(is_deleted=False) | Q(author=viewer, delete_reason=DELETED_BY_POST_AUTHOR)))
 
 
 def _count_of(model, **where):
@@ -229,14 +249,14 @@ def my_reaction_of(viewer, target="post"):
 # ── 写路径 ──────────────────────────────────────────────────────────────
 
 
-def ensure_can_write(user):
-    """所有写操作的唯一闸门:本世账号、未被禁言。**禁言期间只读** —— 包括删自己的内容、
-    取关、举报(保守默认,待用户确认是否放开删除与取关)。"""
+def ensure_can_write(user, *, while_muted=False):
+    """所有写操作的唯一闸门:本世账号、未被禁言。禁言期间不能发帖、评论、表态、关注 / 取关、改名、传图;
+    `while_muted` 的几个动作照旧可以(用户 2027-01-01,4-D10):删自己的帖子与评论、删自己帖下的评论、举报。"""
     if not is_current_soul(user):
         raise SocialError("账号已停用,朋友圈只读。", "account_retired", 403)
-    mute = active_mute(user)
+    mute = None if while_muted else active_mute(user)
     if mute is not None:
-        raise SocialError("你已被禁言,期间朋友圈只读。", "muted", 403, muted_until=mute.until)
+        raise SocialError("你已被禁言,期间不能发帖、评论、表态、关注或改名。", "muted", 403, muted_until=mute.until)
     return civilization_of(user)
 
 
@@ -291,7 +311,7 @@ def _record_hits(screening):
 
 
 def delete_own_post(user, post_id):
-    ensure_can_write(user)
+    ensure_can_write(user, while_muted=True)
     post = visible_posts_for_soul(user).filter(pk=post_id).first()
     if post is None:
         raise _not_found()
@@ -340,14 +360,18 @@ def create_comment(author, post_id, content, parent_id=None):
     return comment
 
 
-def delete_own_comment(user, comment_id):
-    ensure_can_write(user)
-    comment = visible_comments_for_soul(user).filter(pk=comment_id).first()
+def delete_comment(user, comment_id):
+    """自己的评论,或自己帖下任何人的评论(用户 2027-01-01,4-D11)。后者留下是谁删的,评论者看到占位。"""
+    ensure_can_write(user, while_muted=True)
+    comment = visible_comments_for_soul(user).filter(pk=comment_id).select_related("post").first()
     if comment is None:
         raise _not_found()
-    if comment.author_id != user.pk:
-        raise SocialError("只能删除自己的评论。", "not_author", 403)
-    CommentService.delete_comment(comment)
+    if comment.author_id == user.pk:
+        CommentService.delete_comment(comment)
+    elif comment.post.author_id == user.pk:
+        CommentService.delete_comment(comment, by=user, reason=DELETED_BY_POST_AUTHOR)
+    else:
+        raise SocialError("只能删除自己的评论,或自己帖子下的评论。", "not_author", 403)
 
 
 @dataclass
@@ -407,6 +431,29 @@ def unfollow(user, target_id):
 
 DISPLAY_NAME_MIN = 2
 DISPLAY_NAME_MAX = 20
+#: 一天内最多改几次名。
+RENAMES_PER_DAY = 3
+#: 书信与审核里殿方的称呼:灵魂叫这个就能冒充殿方(4-M6)。中文按包含算,英文按整词算。
+_OFFICE_TITLES = re.compile(
+    r"殿司|殿方|判官|管理员|审核员|审判官|官方|客服"
+    r"|\b(?:admin|administrator|moderator|official|officer|judge|soulledger|system)\b", re.IGNORECASE)
+
+
+def clean_display_name(raw) -> str:
+    """NFKC(全角冒充半角)+ 去掉控制符与不可见的格式符(U+202E 这类反向符、零宽字符)+ 收拢空白。"""
+    text = unicodedata.normalize("NFKC", raw or "")
+    return " ".join("".join(c for c in text if c.isspace() or unicodedata.category(c) not in ("Cc", "Cf")).split())
+
+
+def _names_an_official(tenant, name) -> bool:
+    """`name` 是官职、本殿的殿名、本殿名册上的神祇,或本殿官员的显示名。"""
+    bare = "".join(name.split())
+    return bool(
+        _OFFICE_TITLES.search(name) or _OFFICE_TITLES.search(bare)
+        or bare.lower() in {"".join(n.split()).lower() for n in [tenant.display_name, *tenant.hall_names.values()] if n}
+        or any(resolve_actor_by_any_name(Actor.objects.filter(tenant=tenant), n) for n in {name, bare})
+        or User.objects.exclude(role=SOUL_ROLE).filter(tenant=tenant, display_name__iexact=name).exists()
+    )
 
 
 def rename(user, display_name):
@@ -416,9 +463,11 @@ def rename(user, display_name):
     * 敏感词**直接拒**,不走「先发后审」:名字出现在别人的每一条动态流里,
       不存在「审核通过前只有本人看得见」的名字。
     * 同文明另一个本世灵魂已经叫这个名字(不分大小写)→ 拒:防冒名。前世账号不占名。
+    * 官职、殿名、本殿神祇与官员的名字 → 拒(4-M6);自己登记的本名总是可以用。
+    * 一天最多改 `RENAMES_PER_DAY` 次。
     """
     tenant = ensure_can_write(user)
-    name = (display_name or "").strip()
+    name = clean_display_name(display_name)
     if not DISPLAY_NAME_MIN <= len(name) <= DISPLAY_NAME_MAX:
         raise SocialError("显示名要 2 到 20 个字。", "display_name_length", 400)
     from apps.social.moderation import hits_sensitive_word
@@ -427,6 +476,14 @@ def rename(user, display_name):
         raise SocialError("显示名含有不允许的词。", "display_name_sensitive", 400)
     if souls_in(tenant).exclude(pk=user.pk).filter(display_name__iexact=name).exists():
         raise SocialError("本文明已有灵魂叫这个名字。", "display_name_taken", 409)
+    if name != user.soul_account.soul.name and _names_an_official(tenant, name):
+        raise SocialError("这个名字是殿方或神祇的称呼,不能用。", "display_name_reserved", 400)
+    if name == user.display_name:
+        return user
+    limit_key = f"social:renames:{user.pk}"
+    if cache.get(limit_key, 0) >= RENAMES_PER_DAY:
+        raise SocialError(f"一天最多改 {RENAMES_PER_DAY} 次显示名,请明天再改。", "rename_limit", 429)
     user.display_name = name
     user.save(update_fields=["display_name"])
+    count_in_window(cache, limit_key, 24 * 3600, sliding=False)
     return user

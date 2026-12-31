@@ -152,7 +152,7 @@ export function WangsiReview({ id, onSettled, onDone }: { id: string; onSettled:
               role="radiogroup"
               value={level}
               onChange={setLevel}
-              disabled={busy || offline}
+              disabled={busy || offline || mine}
               options={GRIEVANCE_LEVELS.map((key) => ({ key, label: t(`judgment.grievance_levels.${key}`) }))}
             />
           )}

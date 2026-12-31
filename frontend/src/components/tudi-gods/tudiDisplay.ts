@@ -1,7 +1,7 @@
 import { problemErrors, responseCode } from "@soulledger/core/api/client";
 /** 土地公接口的拒绝码(`apps/death_sync/tudi_views.py`)。在顶层 `code`,或在校验问题的某条 `errors` 上。 */
 const KNOWN = ["name_taken", "invalid_city_god", "tudi_city_god_not_county", "invalid_officer", "tudi_gods_diyu_only",
-  "not_tudi_officer"] as const;
+  "not_tudi_officer", "tudi_outside_jurisdiction"] as const;
 export type TudiRefusalCode = (typeof KNOWN)[number];
 
 const isKnown = (code: string | null | undefined): code is TudiRefusalCode => !!code && (KNOWN as readonly string[]).includes(code);

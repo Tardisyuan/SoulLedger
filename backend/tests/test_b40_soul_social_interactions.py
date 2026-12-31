@@ -151,7 +151,7 @@ def test_a_deleted_comment_leaves_no_excerpt(cn_tenant):
     fan, _ = soul(cn_tenant, "粉丝")
     p = post(me, "帖子", Visibility.PUBLIC)
     comment = circle.create_comment(fan.user, p.pk, "要删的")
-    circle.delete_own_comment(fan.user, comment.pk)
+    circle.delete_comment(fan.user, comment.pk)
     rows_ = client.get(f"{SOCIAL}/interactions/").json()["results"]
     assert all(r["excerpt"] != "要删的" for r in rows_)
 

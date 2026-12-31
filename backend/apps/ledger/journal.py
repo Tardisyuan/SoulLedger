@@ -11,7 +11,7 @@
 只有 MERIT / DEMERIT 两类记入;JUDGMENT / DISPOSITION 是证据行,没有收支方向。还没确认、或没被确认的回向
 不记入(`COUNTED_Q`)—— 它没有计分。
 
-月份边界按 `settings.TIME_ZONE`(UTC)切。每行带一个同样按 UTC 切的 `day`,前端
+月份边界按调用者所在殿的时区切(`caller_hall_tz`,用户 2027-01-01;没有殿的按 UTC)。每行带一个同样切法的 `day`,前端
 按它分组 —— 前端若按浏览器时区自己切日,午夜附近的一条会落进与月份边界不一致的
 那一天,日小计之和就不再等于本期。
 """
@@ -23,8 +23,8 @@ import uuid
 
 from django.db.models import Count, Q, Sum
 from django.db.models.functions import Coalesce
-from django.utils import timezone
 
+from apps.core.dates import caller_hall_tz
 from apps.core.shard_reads import soul_ids
 from apps.core.tenant import scope_to_tenant
 from apps.souls.record_models import COUNTED_Q, RecordCategory, RecordType, SoulRecord
@@ -51,13 +51,12 @@ def cited_article(record) -> str:
     return (record.statute_snapshot or {}).get("code") or record.statute_clause
 
 
-def month_bounds(month: str) -> tuple[dt.datetime, dt.datetime]:
-    """[start, end) of `YYYY-MM` in the current (UTC) timezone."""
+def month_bounds(month: str, tz) -> tuple[dt.datetime, dt.datetime]:
+    """[start, end) of `YYYY-MM` in `tz`."""
     m = MONTH_RE.match(month)
     if not m:
         raise JournalParamError("month", "month must be YYYY-MM")
     year, mon = int(m.group(1)), int(m.group(2))
-    tz = timezone.get_current_timezone()
     start = dt.datetime(year, mon, 1, tzinfo=tz)
     end = dt.datetime(year + (mon == 12), mon % 12 + 1, 1, tzinfo=tz)
     return start, end
@@ -86,7 +85,7 @@ def journal_records(request, *, month: str, civilization: str = "", category: st
     所以任何一个筛选(含搜索)同时收窄每一柱,账始终是平的。"""
     if category and category not in RecordCategory.values:
         raise JournalParamError("category", "unknown category")
-    start, end = month_bounds(month)
+    start, end = month_bounds(month, caller_hall_tz(request))
 
     qs = scope_to_tenant(
         SoulRecord.objects.filter(COUNTED_Q, record_type__in=(RecordType.MERIT, RecordType.DEMERIT))
@@ -153,6 +152,7 @@ def build_journal(
         .order_by("category")
     ]
 
+    tz = caller_hall_tz(request)
     rows_qs = rows_in_data_scope(request, period)
     total = counts["records"] if rows_qs is period else rows_qs.count()
     if whole_month and total > WHOLE_MONTH_MAX:
@@ -176,7 +176,7 @@ def build_journal(
             "weight": r.weight,
             "statute_clause": cited_article(r),
             "recorded_at": r.recorded_at,
-            "day": timezone.localtime(r.recorded_at).date(),
+            "day": r.recorded_at.astimezone(tz).date(),
         }
         for r in rows
     ]

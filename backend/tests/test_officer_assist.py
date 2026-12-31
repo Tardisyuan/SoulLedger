@@ -133,6 +133,8 @@ def test_the_hall_switch_is_the_soul_sides_switch_and_defaults_off(cn_tenant, ju
     assert _ask(client).data["code"] == "assistant_not_configured"
     _enable(cn_tenant)
     assert _ask(client).status_code == 200
+    _enable(cn_tenant, False)
+    assert _ask(client).data["code"] == "assistant_turned_off"  # 开过再关,与从没开过是两句话(4-S16)
     settings.ASSISTANT_ENABLED = False
     assert _ask(client).status_code == 503
 

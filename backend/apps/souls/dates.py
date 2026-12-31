@@ -29,8 +29,6 @@ import datetime
 import re
 from typing import NamedTuple
 
-from django.utils import timezone
-
 _LEGACY_STR_RE = re.compile(r"^(-?\d{1,6})-(\d{1,2})-(\d{1,2})$")
 
 
@@ -389,16 +387,16 @@ def check_soul_dates(birth, death) -> list[DateProblem]:
     return problems
 
 
-def check_birth_date(birth) -> list[DateProblem]:
-    """A birth after today has not happened (user 2026-11-06). Only what is certainly later: a birth "some time this
-    year" is not in the future. The one rule here that reads the clock, so a third function and not a pair rule."""
-    today = timezone.localdate()
-    if birth[0] is None or compare_historical_dates(birth, (today.year, today.month, today.day)) <= 0:
+def check_not_future(kind, value, today) -> list[DateProblem]:
+    """A birth, a death or a recorded event after `today` has not happened (user 2026-11-06, 2027-01-01). `kind`:
+    "birth" / "death" / "event"; `today`: the hall's (`apps.core.dates.hall_today`). Only what is certainly later: a
+    birth "some time this year" is not in the future. Asked when a date is written, never of a stored one."""
+    if value[0] is None or compare_historical_dates(value, (today.year, today.month, today.day)) <= 0:
         return []
     return [DateProblem(
         ERROR,
-        "birth_in_future",
-        f"birth date {format_historical_date(*birth)} is in the future.",
+        f"{kind}_in_future",
+        f"{kind} date {format_historical_date(*value)} is in the future.",
     )]
 
 
@@ -508,9 +506,9 @@ def check_record_date(event, birth, death, *, ack_fingerprint: str | None = None
 # other two.
 #
 # What it does NOT check, deliberately: that a term start is in the past.
-# Of the rules in this file only `check_birth_date` reads the clock: a birth
-# cannot be in the future (user 2026-11-06), while a death, a record or a term
-# start has no such rule. `apps.ledger.readings` does compare a term start to
+# Of the rules in this file only `check_not_future` knows today: a birth, a
+# death or a recorded event cannot be in the future (user 2026-11-06,
+# 2027-01-01), while a term start has no such rule. `apps.ledger.readings` does compare a term start to
 # today, because elapsed time is what it reports, and it floors the answer at
 # zero rather than reporting a negative span.
 # ----------------------------------------------------------------------

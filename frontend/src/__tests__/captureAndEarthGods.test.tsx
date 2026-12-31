@@ -291,7 +291,7 @@ describe("以土地公名义登记死亡(S-6)", () => {
   });
 
   it("回来的登记是 FAILED:弹层不关,写出那个码的中文,不写码", async () => {
-    mockRegister.mockResolvedValue({ data: { status: "FAILED", error_code: "SOUL_NOT_ALIVE" } });
+    mockRegister.mockRejectedValue({ response: { status: 400, data: { status: 400, code: "SOUL_NOT_ALIVE", registration: { id: "r1", status: "FAILED", error_code: "SOUL_NOT_ALIVE" } } } });
     const onClose = jest.fn();
     wrap(<TudiRegisterDeathDialog soul={{ id: "s1", name: "钱谦益" }} tudi={TUDI as never} onClose={onClose} />);
     fireEvent.click(screen.getByTestId("tudi-register-submit"));
@@ -299,6 +299,14 @@ describe("以土地公名义登记死亡(S-6)", () => {
     expect(refusal).toHaveTextContent("没有登记成功：灵魂已不在阳世");
     expect(refusal).not.toHaveTextContent("SOUL_NOT_ALIVE");
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("管辖地外:写出那句拒绝;弹层里先写着他管哪几处", async () => {
+    mockRegister.mockRejectedValue({ response: { status: 409, data: { status: 409, code: "tudi_outside_jurisdiction" } } });
+    wrap(<TudiRegisterDeathDialog soul={{ id: "s1", name: "钱谦益" }} tudi={{ ...TUDI, regions: ["虞山", "尚湖"] } as never} onClose={jest.fn()} />);
+    expect(screen.getByTestId("tudi-register-scope")).toHaveTextContent("虞山、尚湖");
+    fireEvent.click(screen.getByTestId("tudi-register-submit"));
+    expect(await screen.findByTestId("tudi-register-refusal")).toHaveTextContent("都不在这位土地公的管辖地内");
   });
 
   it("同一把幂等键再发被 409(已有那条):按那条登记收尾,当成功,不写拒绝", async () => {
@@ -414,7 +422,8 @@ describe("退回的案子:已补正", () => {
   it("名下官员没有这个键;没退回的案子也没有", async () => {
     mockCaseGet.mockResolvedValue(returned({ can_act: true }));
     const a = open(false);
-    expect(await screen.findByTestId("city-god-send-on")).toBeInTheDocument();
+    expect(await screen.findByText(/等管理员补好送回/)).toBeInTheDocument();
+    expect(screen.queryByTestId("city-god-send-on")).toBeNull();
     expect(screen.queryByTestId("city-god-resubmit")).toBeNull();
     a.unmount();
     mockCaseGet.mockResolvedValue(returned({ city_god_status: "PENDING", returned_at: null }));

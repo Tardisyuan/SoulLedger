@@ -77,6 +77,21 @@ MESSAGES = {
         "rebirth_status_approved": {"title": "转生申请状态更新", "body": "你的转生申请状态：已批准。"},
         "rebirth_ready": {"title": "转生申请已批准，待办转世", "body": "灵魂「{{soul}}」的转生申请已批准，等待办理转世。"},
         "soul_reborn_here": {"title": "有灵魂投生到本殿", "body": "灵魂「{{soul}}」由 {{tenant}} 办理转世，已投生到本殿。"},
+        "soul_missing": {"title": "灵魂失踪", "body": "灵魂「{{soul}}」被标记为失踪。找到后请在灵魂详情页召回。"},
+        "judgment_overdue": {"title": "审判超过期限", "body": "你认领的灵魂「{{soul}}」的审判已超过期限，请尽快办理。"},
+        "hall_daily_digest": {
+            "title": "今日待办汇总", "body": "{{tenant}}：{{lines}}。",
+            "lines": {
+                "warrants_due": "阳寿已到、还没发勾魂牒 {{n}} 位",
+                "captured": "已拘到、还没交接 {{n}} 位",
+                "overdue": "审判超过期限 {{n}} 件",
+                "stale": "审判长期没有进展 {{n}} 件",
+                "wangsi_ripe": "枉死城期满、可以认领 {{n}} 件",
+                "missing": "失踪超过 30 天 {{n}} 位",
+                "api_keys": "7 天内到期的接入密钥 {{n}} 个",
+                "initial_passwords": "一天内过期的灵魂初始密码 {{n}} 份",
+            },
+        },
         "rebirth_seat_given": {"title": "轮到你转生了", "body": "本月的转生名额已按等候先后留给你，等殿里办理。名额不会收回。"},
         "rebirth_seat_overdue": {"title": "转生名额待办已超过 7 天", "body": "灵魂「{{soul}}」已有转生名额，满 7 天还没办理转生，请尽快办理。"},
         "rebirth_status_exception": {"title": "转生申请状态更新", "body": "你的转生申请状态：暂停审理。"},
@@ -181,6 +196,21 @@ MESSAGES = {
         "rebirth_status_approved": {"title": "Rebirth application update", "body": "Your rebirth application was approved."},
         "rebirth_ready": {"title": "Rebirth approved, waiting to be done", "body": "The rebirth application of {{soul}} was approved. The rebirth is waiting to be done."},
         "soul_reborn_here": {"title": "A soul was reborn into this hall", "body": "{{soul}} was reborn into this hall from {{tenant}}."},
+        "soul_missing": {"title": "Soul marked lost", "body": "{{soul}} was marked lost. Once found, recall the soul from its page."},
+        "judgment_overdue": {"title": "Judgment past its deadline", "body": "The judgment of {{soul}} that you claimed is past its deadline. Please handle it soon."},
+        "hall_daily_digest": {
+            "title": "Today’s summary of what is due", "body": "{{tenant}}: {{lines}}.",
+            "lines": {
+                "warrants_due": "Lifespan over, no capture warrant yet: {{n}}",
+                "captured": "Captured, not handed over yet: {{n}}",
+                "overdue": "Judgments past their deadline: {{n}}",
+                "stale": "Judgments with no progress for a long time: {{n}}",
+                "wangsi_ripe": "Untimely-death cases whose wait is over, ready to claim: {{n}}",
+                "missing": "Souls missing for over 30 days: {{n}}",
+                "api_keys": "Access keys expiring within 7 days: {{n}}",
+                "initial_passwords": "Souls’ initial passwords expiring within a day: {{n}}",
+            },
+        },
         "rebirth_seat_given": {"title": "Your turn for rebirth", "body": "A rebirth place this month is held for you by waiting order. The hall will do the rebirth; the place will not be taken back."},
         "rebirth_seat_overdue": {"title": "Rebirth place waiting over 7 days", "body": "{{soul}} has held a rebirth place for 7 days and has not been reborn. Please do the rebirth soon."},
         "rebirth_status_exception": {"title": "Rebirth application update", "body": "The review of your rebirth application is paused."},
@@ -337,6 +367,8 @@ SYSTEM_KINDS = {
     "rebirth_ready", "soul_reborn_here",
     # 转世名额(`apps/reincarnation/seats.py`):给灵魂,按等候先后得到名额;给官员,占着的名额满 7 天没办。
     "rebirth_seat_given", "rebirth_seat_overdue",
+    # 每日汇总、审判超期、灵魂失踪(`apps/notifications/reminders.py`)。
+    "hall_daily_digest", "judgment_overdue", "soul_missing",
 }
 
 
@@ -419,6 +451,10 @@ CIVILIZATION_NAMES = {
 PLAN_CIV_SHORT = {"CHINESE": "cn", "EUROPEAN": "eu", "EGYPTIAN": "eg", "GREEK": "gr"}
 
 
+#: 汇总里各行之间的分隔。
+LINE_SEPARATOR = {"zh-Hans": "；", "en": "; "}
+
+
 def render(locale, kind, params):
     # egy 可以缺 `egyPendingKeys.json` 里的 `official_notify.<kind>`:读作英文,与前端同一条规则(用户 2027-01-01:不再造新词)。
     entry = MESSAGES[locale].get(kind) or MESSAGES["en" if locale == "egy" else DEFAULT_LOCALE][kind]
@@ -435,6 +471,10 @@ def render(locale, kind, params):
     if params.get("realm_civ"):
         names = CIVILIZATION_NAMES.get(locale, CIVILIZATION_NAMES[DEFAULT_LOCALE])
         params = {**params, "realm": names.get(params["realm_civ"], params.get("realm", ""))}
+    if "lines" in entry:  # 每日汇总:`counts` 里有几项就写几项
+        lines = [entry["lines"][key].replace("{{n}}", str(n))
+                 for key, n in (params.get("counts") or {}).items() if key in entry["lines"]]
+        params = {**params, "lines": LINE_SEPARATOR.get(locale, LINE_SEPARATOR["en"]).join(lines)}
     # Titles are filled too: `workflow_pick_overdue` (第四十三批) is the first title that names something.
     for name, value in params.items():
         title = title.replace("{{" + name + "}}", str(value))
