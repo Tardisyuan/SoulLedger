@@ -73,6 +73,7 @@ export type Landing =
   | { screen: "ApplicationDetail"; id: string }
   | { screen: "Conversation"; id: string }
   | { screen: "CirclePost"; id: string; comment?: string }
+  | { screen: "Circle" }
   | { screen: "Life"; focus?: LifeFocus }
   | { screen: "Applications" }
   | { screen: "DataExport" }
@@ -90,6 +91,8 @@ export function landOn(navigate: NavigationProp<AppStackParams>["navigate"], lan
   // 被殿司警告: the post it was about (a comment's post). The author sees their own post even when hidden.
   // A comment / reply (第四十批 S-a): the post, scrolled to that comment and washed.
   else if (landing.screen === "CirclePost") navigate("CirclePost", landing.comment ? { id: landing.id, comment: landing.comment } : { id: landing.id });
+  // 被警告、被处理的内容没有帖子可指,或处分的是人(禁言): the circle itself.
+  else if (landing.screen === "Circle") navigate("Tabs", { screen: "Circle" });
   // 受刑 1d: completion lands on the life page's section (the new 「可申请转生」 row is there); the rest on the full list.
   else if (landing.screen === "Sentence" && landing.landing.kind === "sentence_completed")
     navigate("Tabs", { screen: "Life", params: { sentenceLanding: landing.landing } });
@@ -129,15 +132,15 @@ export function landingOf(data: unknown): Landing | null {
   // Reserved: the server sends no chat push yet (no Synapse → push path; see the round's report).
   // A malformed id opens the app and no more — a letter is not worth guessing at.
   if (screen === "Conversation") return typeof conversation === "string" && ID.test(conversation) ? { screen, id: conversation } : null;
-  // 被殿司警告: a malformed post id still lands on the life page, like an application's.
+  // 被殿司警告: a malformed post id still lands on the circle.
   // A comment / reply names its comment too; a malformed one still opens the post, just without the wash.
   if (screen === "CirclePost") {
-    if (typeof post !== "string" || !ID.test(post)) return { screen: "Life" };
+    if (typeof post !== "string" || !ID.test(post)) return { screen: "Circle" };
     return typeof comment === "string" && ID.test(comment) ? { screen, id: post, comment } : { screen, id: post };
   }
   // 缩短冷却申请的结果:状态在转生申请页的冷却块里。
   if (screen === "Applications") return { screen };
-  if (screen === "DataExport" || screen === "Mfa") return { screen };
+  if (screen === "DataExport" || screen === "Mfa" || screen === "Circle") return { screen };
   if (screen === "Life") {
     // 受刑 1d: the four sentence pushes say `screen: Life` (an older app still lands there) and are
     // told apart by `kind`; `node_ids` names the stations to mark 「新」. A malformed id is dropped, not guessed at.

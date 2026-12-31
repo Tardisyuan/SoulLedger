@@ -733,7 +733,7 @@ function CommentRow({
   /** The comment this one answers, when it is among those loaded; not guessed when it is not. */
   parent?: SoulComment;
   onAuthor: () => void;
-  /** Mine: delete. Anyone else's: report. */
+  /** Mine: delete. Under my post: delete or report. Anyone else's: report. */
   onMore: () => void;
   /** Absent when nothing can be written here (muted, a sealed post) or this comment cannot be answered. */
   onReply?: () => void;
@@ -761,33 +761,42 @@ function CommentRow({
             {tr("soul_app.circle.comment.reply_to", { name: parent.author.display_name })}
           </Txt>
         ) : null}
-        <Txt style={[styles.commentBody, { color: t.inkMuted, fontFamily: quoteFamily(c.content) }]}>{c.content}</Txt>
+        {c.deleted_by_post_author ? (
+          <Txt testID={`comment-deleted-${c.id}`} variant="caption" tone="subtle">
+            {tr("soul_app.circle.comment.deleted_by_post_author")}
+          </Txt>
+        ) : (
+          <Txt style={[styles.commentBody, { color: t.inkMuted, fontFamily: quoteFamily(c.content) }]}>{c.content}</Txt>
+        )}
         {onReply ? (
           <Txt testID={`comment-reply-${c.id}`} accessibilityRole="button" variant="caption" tone="subtle" style={styles.replyButton} onPress={onReply}>
             {tr("soul_app.circle.comment.reply")}
           </Txt>
         ) : null}
       </View>
-      <Press
+      {c.deleted_by_post_author ? null : <Press
         testID={`comment-more-${c.id}`}
         accessibilityRole="button"
-        accessibilityLabel={tr(c.is_mine ? "soul_app.circle.delete.action" : "soul_app.circle.report.comment")}
+        accessibilityLabel={tr(c.is_mine || c.can_delete ? "soul_app.circle.delete.action" : "soul_app.circle.report.comment")}
         onPress={onMore}
         // 32pt drawn, 44 to the finger.
         hitSlop={6}
         style={styles.commentMore}
       >
         <Icon name="more" size={14} color={t.inkSubtle} strokeWidth={2} />
-      </Press>
+      </Press>}
     </View>
   );
 }
 
 /**
- * Deleting my own post or comment: "⋯" opens 删除 / 取消, and 删除 asks once
+ * Deleting my own post or comment, or someone's comment under my post (`onReport`: that one can be reported from
+ * here too): "⋯" opens 删除 / 取消, and 删除 asks once
  * more before anything is sent. Deleting cannot be undone, so it is never one tap.
  */
-function DeleteSheet({ target, onClose, onDeleted }: { target: { kind: "post" | "comment"; id: string } | null; onClose: () => void; onDeleted: () => void }) {
+type DeleteTarget = { kind: "post" | "comment"; id: string; onReport?: () => void };
+
+function DeleteSheet({ target, onClose, onDeleted }: { target: DeleteTarget | null; onClose: () => void; onDeleted: () => void }) {
   const { gutter } = useLayout();
   const t = useTheme();
   const { t: tr } = useI18n();
@@ -823,7 +832,7 @@ function DeleteSheet({ target, onClose, onDeleted }: { target: { kind: "post" | 
               {tr(target?.kind === "post" ? "soul_app.circle.delete.post_title" : "soul_app.circle.delete.comment_title")}
             </Txt>
             <Txt variant="body" tone="muted">
-              {tr("soul_app.circle.delete.body")}
+              {tr(target?.onReport ? "soul_app.circle.delete.body_others" : "soul_app.circle.delete.body")}
             </Txt>
             <Button testID="delete-confirm" kind="danger" title={tr("soul_app.circle.delete.confirm")} busy={busy} onPress={() => void remove()} />
             <Button testID="delete-cancel" kind="secondary" title={tr("soul_app.common.cancel")} onPress={close} />
@@ -835,6 +844,21 @@ function DeleteSheet({ target, onClose, onDeleted }: { target: { kind: "post" | 
                 {tr("soul_app.circle.delete.action")}
               </Txt>
             </Press>
+            {target?.onReport ? (
+              <Press
+                testID="delete-menu-report"
+                accessibilityRole="button"
+                onPress={() => {
+                  target.onReport?.();
+                  close();
+                }}
+                style={[styles.menuRow, { paddingHorizontal: gutter }, { borderBottomColor: t.hair }]}
+              >
+                <Txt variant="bodyLg" tone="neg">
+                  {tr("soul_app.circle.report.comment")}
+                </Txt>
+              </Press>
+            ) : null}
             <Press testID="delete-menu-cancel" accessibilityRole="button" onPress={close} style={styles.menuCancel}>
               <Txt variant="body" tone="muted">
                 {tr("soul_app.common.cancel")}
@@ -864,7 +888,7 @@ export function PostScreen({ id, comment }: { id: string; comment?: string }) {
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [replyTo, setReplyTo] = useState<SoulComment | null>(null);
-  const [deleting, setDeleting] = useState<{ kind: "post" | "comment"; id: string } | null>(null);
+  const [deleting, setDeleting] = useState<DeleteTarget | null>(null);
   const input = useRef<TextInput>(null);
   const navigation = useNavigation<Nav>();
   const openSoul = useOpenSoul();
@@ -992,11 +1016,14 @@ export function PostScreen({ id, comment }: { id: string; comment?: string }) {
                 c={c}
                 parent={c.parent ? byId.get(c.parent) : undefined}
                 onAuthor={() => openSoul(c.author, c.is_mine)}
-                onMore={() =>
-                  c.is_mine ? setDeleting({ kind: "comment", id: c.id }) : navigation.navigate("CircleReport", { target: "COMMENT", id: c.id, preview: c.content })
-                }
+                onMore={() => {
+                  const report = () => navigation.navigate("CircleReport", { target: "COMMENT", id: c.id, preview: c.content });
+                  if (c.is_mine) setDeleting({ kind: "comment", id: c.id });
+                  else if (c.can_delete) setDeleting({ kind: "comment", id: c.id, onReport: report });
+                  else report();
+                }}
                 onReply={
-                  canWrite && c.moderation_status === "PUBLISHED"
+                  canWrite && c.moderation_status === "PUBLISHED" && !c.deleted_by_post_author
                     ? () => {
                         setReplyTo(c);
                         input.current?.focus();

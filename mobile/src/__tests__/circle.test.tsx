@@ -533,6 +533,38 @@ describe("deleting my own", () => {
   });
 });
 
+// 用户 2027-01-01 (4-D11): the post's author may delete anyone's comment under it.
+describe("a comment under my post", () => {
+  it("⋯ on someone else's offers 删除 and 举报; the confirm says what they will see", async () => {
+    const calls = stubApi({
+      "GET /me/social/posts/p1/": { status: 200, data: post({ is_mine: true }) },
+      "/me/social/posts/p1/comments/": page([comment("c1", { can_delete: true })]),
+      "/me/social/status/": STATUS,
+      "DELETE /me/social/comments/c1/": { status: 204 },
+    });
+    wrap(<PostScreen id="p1" />);
+    fireEvent.press(await screen.findByTestId("comment-more-c1"));
+    expect(await screen.findByTestId("delete-menu-report")).toBeTruthy();
+    expect(mockNavigate).not.toHaveBeenCalled();
+    fireEvent.press(screen.getByTestId("delete-row"));
+    expect(screen.getByText(/已被帖主删除/)).toBeTruthy();
+    fireEvent.press(screen.getByTestId("delete-confirm"));
+    await waitFor(() => expect(sent(calls, "DELETE")).toHaveLength(1));
+  });
+
+  it("one the post's author deleted is a line saying so, with nothing to press", async () => {
+    stubApi({
+      "GET /me/social/posts/p1/": { status: 200, data: post() },
+      "/me/social/posts/p1/comments/": page([comment("c1", { is_mine: true, can_delete: false, deleted_by_post_author: true, content: "" })]),
+      "/me/social/status/": STATUS,
+    });
+    wrap(<PostScreen id="p1" />);
+    expect((await screen.findByTestId("comment-deleted-c1")).props.children).toBe("已被帖主删除");
+    expect(screen.queryByTestId("comment-more-c1")).toBeNull();
+    expect(screen.queryByTestId("comment-reply-c1")).toBeNull();
+  });
+});
+
 describe("replying", () => {
   function open(rows: unknown[]) {
     const calls = stubApi({

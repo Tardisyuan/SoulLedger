@@ -13,12 +13,14 @@ import {
   onSoulPasswordChangeRequired,
   rotateSoulTokens,
   soulApi,
+  soulCodeMessage,
   soulErrorCode,
   soulErrorMessage,
   soulErrorStatus,
   soulHttp,
   soulRefreshSettled,
   storeSoulTokens,
+  takeSessionEndCode,
   type MeProfile,
   type SoulErrorMessage,
   type SoulLoginOutcome,
@@ -226,7 +228,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       clearOutbox();
       clearVoiceNumbers();
       clearSocialStatus();
-      setState({ status: "signedOut" });
+      // The life ended (reborn, devoured) or the soul is in the recycle bin: say so on the sign-in page.
+      const ended = takeSessionEndCode();
+      setState({ status: "signedOut", ...(ended ? { notice: soulCodeMessage(ended) } : {}) });
     });
     const off = onSoulPasswordChangeRequired(() =>
       setState((prev) => (prev.status === "mustChangePassword" ? prev : { status: "mustChangePassword", expiresAt: null }))

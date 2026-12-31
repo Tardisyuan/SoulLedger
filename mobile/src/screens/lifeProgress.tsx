@@ -4,8 +4,9 @@
  * `greek_ferry` / `european_vestibule` / `negative_confession`,不适用时为 null —— null 就不画。
  * 版式照「赴冥 · 十三站」(life.tsx 的 StationsCard):通栏,上下 16,底边一条细线;不加动效(四十二条新记一格时那一格除外)。
  */
-import type { MeProfile } from "@soulledger/core/api/soul";
+import type { MeProfile, MeWaiting } from "@soulledger/core/api/soul";
 import { formatIsoDay } from "@soulledger/core/domain/dates";
+import { letterWait } from "@soulledger/core/domain/letters";
 import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { Animated, StyleSheet, View, useWindowDimensions } from "react-native";
 import Svg, { Line } from "react-native-svg";
@@ -14,7 +15,7 @@ import { family } from "@soulledger/mobile-ui/src/fonts";
 import { useI18n } from "@soulledger/mobile-ui/src/i18n";
 import { formatStamp } from "../rules";
 import { motion, typeScale } from "@soulledger/mobile-ui/src/theme";
-import { EASE, SectionLabel, Txt, useLayout, useReducedMotion, useTheme } from "@soulledger/mobile-ui/src/ui";
+import { DataRow, EASE, SectionLabel, Txt, useLayout, useReducedMotion, useTheme } from "@soulledger/mobile-ui/src/ui";
 
 type Ferry = NonNullable<MeProfile["greek_ferry"]>;
 type Confession = NonNullable<MeProfile["negative_confession"]>;
@@ -23,6 +24,34 @@ type Confession = NonNullable<MeProfile["negative_confession"]>;
 export function useDay(): (iso: string | null | undefined) => string {
   const { locale } = useI18n();
   return (iso) => formatIsoDay(/^\d{4}-\d{2}-\d{2}$/.test(iso ?? "") ? iso : formatStamp(iso)?.slice(0, 10), locale);
+}
+
+/** 「已等 3 天」(4-D9),与书信的「来信已等 …」同一套单位;没有时间就是空串。 */
+export function useWaited(): (iso: string | null | undefined) => string {
+  const { t } = useI18n();
+  return (iso) => {
+    const since = iso ? Date.parse(iso) : NaN;
+    if (Number.isNaN(since)) return "";
+    const { unit, n } = letterWait(since, Date.now());
+    return t("soul_app.waiting.waited", { wait: t(`common.duration.${unit}`, { n: String(n) }) });
+  };
+}
+
+/** 没判的案子在等哪一步、等到哪天、判官的期限(4-D9)。 */
+export function WaitingRow({ waiting }: { waiting: MeWaiting }) {
+  const { t } = useI18n();
+  const day = useDay();
+  const waited = useWaited();
+  const lines = [
+    waiting.until ? t("soul_app.waiting.until", { date: day(waiting.until) }) : "",
+    waiting.deadline ? t("soul_app.waiting.deadline", { date: day(waiting.deadline) }) : "",
+    waited(waiting.since),
+  ].filter(Boolean);
+  return (
+    <DataRow label={t("soul_app.waiting.label")} testID="judgment-waiting">
+      {`${t(`soul_app.waiting.step.${waiting.step}`)} · ${lines.join(" · ")}`}
+    </DataRow>
+  );
 }
 
 const ymd = (iso: string) => iso.split("-").map(Number) as [number, number, number];

@@ -185,6 +185,20 @@ describe("before any request", () => {
   });
 });
 
+it("a fourth request in a day (429 export_limit) closes the sheet and says when to come back", async () => {
+  signedIn({
+    "POST /me/export/": { status: 429, data: { detail: "x", code: "export_limit" } },
+    "GET /me/export/": [state(null)],
+  });
+  await openPage();
+  fireEvent.press(await screen.findByTestId("export-request"));
+  await screen.findByTestId("export-sheet");
+  typePassword("the-password");
+  fireEvent.press(screen.getByTestId("export-next"));
+  expect(await screen.findByText("24 小时内申请的份数已用完，明天再来。做好的那份还可以取。")).toBeTruthy();
+  expect(screen.queryByTestId("export-queued")).toBeNull();
+});
+
 describe("face instead of the password", () => {
   const faceOn = () => {
     persistentStore.set(BIO_KEY, "face");

@@ -173,7 +173,7 @@ describe("login", () => {
     stubApi({ "/soul-auth/login/": { status: 401, data: { detail: "x", code: "initial_password_expired" } } });
     renderApp();
     await signIn(false);
-    expect((await screen.findByTestId("login-error")).props.children).toBe("初始密码已过期。绑定了联系邮箱的，可以在登录页点「忘记密码」用邮箱自己重置；否则请联系官员重置");
+    expect((await screen.findByTestId("login-error")).props.children).toBe("初始密码已过期。绑定了联系邮箱的，可以在登录页点「忘记密码」用邮箱自己重置；否则请到殿司窗口重置");
   });
 
   it("the login page carries the S-and-L balance mark, not the old ledger emblem (2026-10-03)", async () => {
@@ -215,6 +215,20 @@ describe("a stored session", () => {
     await refuseRefresh(calls, refresh);
     expect(screen.getByTestId("login-submit")).toBeOnTheScreen();
     expect(secure.get(REFRESH_TOKEN_KEY) || null).toBeNull();
+  });
+
+  it("the life has ended (reborn): the sign-in page says so instead of only appearing", async () => {
+    secure.set(REFRESH_TOKEN_KEY, "R");
+    const refresh = heldReply();
+    const calls = stubApi({
+      "/me/": { status: 401, data: { code: "account_reincarnated" } },
+      "/soul-auth/refresh/": refresh.reply,
+    });
+    renderApp();
+    await waitFor(() => expect(calls.some((c) => c.url === "/soul-auth/refresh/")).toBe(true));
+    await act(async () => refresh.answer({ status: 401, data: { code: "account_reincarnated" } }));
+    expect(screen.getByTestId("login-submit")).toBeOnTheScreen();
+    expect(screen.getByText("你已转生，上一世的账号停用了。请用这一世的初始密码登录。")).toBeOnTheScreen();
   });
 
   it("a 401 on a LATER request (not the boot /me/) also returns to login — that path is onUnauthorized alone", async () => {

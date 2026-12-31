@@ -64,6 +64,10 @@ it("a filed grievance shows its step and no second button; a decided one shows t
   expect(screen.getByTestId(`wangsi-status-${J}`).props.children).toBe("已申诉 · 待城隍核实");
   expect(screen.queryByTestId(`wangsi-file-${J}`)).toBeNull();
   first.unmount();
+  const filed = new Date(Date.now() - 3 * 86_400_000 - 60_000).toISOString();
+  const dated = wrap(<WangsiLine row={row({ grievance_status: "FILED", grievance_filed_at: filed, can_file: false, refusal_code: "grievance_open" })} />);
+  expect(screen.getByTestId(`wangsi-status-${J}`).props.children).toBe("已申诉 · 待城隍核实 · 已等 3 天");
+  dated.unmount();
   wrap(
     <WangsiLine
       row={row({ held: false, held_until: null, grievance_status: "UPHELD", grievance_note: "确属冤死", can_file: false, refusal_code: "not_in_wangsi" })}
