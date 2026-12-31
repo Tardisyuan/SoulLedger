@@ -176,6 +176,8 @@ export interface AuthProfile {
   permissions?: string[];
   /** Same shape as the login payload's `user.tenant` (UserSerializer.get_tenant). Optional: older payloads lack it. */
   tenant?: LoginUser["tenant"];
+  /** 只有系统管理员会是 true:在任的系统管理员只有这一位(5-U9)。 */
+  sole_system_admin?: boolean;
 }
 
 /**
@@ -337,6 +339,12 @@ export const authApi = {
   /** 邀请信的链接(`/accept-invite`):400 `invite_link_invalid` / `weak_password`(带 `reasons`); 429 `rate_limited`。 */
   acceptOfficerInvite: (data: { uid: string; token: string; new_password: string }) =>
     api.post<{ detail: string }>("/auth/officer-invite/accept/", data),
+  /**
+   * 打开邀请 / 重置链接时先问一句能不能用,不必填完两遍密码才知道(`apps/authentication/officer_reset_views.py`)。
+   * 只有邀请链接说得出 `expired`;重置链接过期与用过都是 `invalid`。
+   */
+  checkOfficerLink: (data: { kind: "invite" | "reset"; uid: string; token: string }) =>
+    api.post<{ state: "ok" | "expired" | "invalid" }>("/auth/officer-link/check/", data),
   /** 资料页「发送验证邮件」(每小时 5 封)。 */
   sendEmailVerification: () => api.post<{ detail: string }>("/auth/email/send-verification/"),
   /** 邮件链接落在 /verify-email,令牌本身就是凭据。 */
@@ -353,6 +361,8 @@ export const authApi = {
   // On web the token is the httpOnly cookie (sent by the interceptor's credentials); the marker is not a token.
   logout: () => api.post<{ detail: string }>("/auth/logout/", usesRefreshCookie() ? {} : { refresh: getRefreshToken() }),
   profile: () => api.get<AuthProfile>("/auth/profile/"),
+  /** 我最近的登录(成功与失败),新的在前,至多 20 条。 */
+  recentLogins: () => api.get<components["schemas"]["LoginLog"][]>("/auth/profile/logins/"),
   updateProfile: (data: object) => api.patch<AuthProfile>("/auth/profile/", data),
   /**
    * Changing the password signs every OTHER device out at once. This device keeps its login:

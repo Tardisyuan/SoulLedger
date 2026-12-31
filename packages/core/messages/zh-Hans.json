@@ -42,7 +42,7 @@
   },
   "auth": {
     "login": "登录",
-    "logout": "登出",
+    "logout": "退出登录",
     "password": "密码",
     "login_success": "登录成功",
     "confirm_logout": "确认退出登录",
@@ -118,7 +118,11 @@
     "remembered": {
       "welcome": "欢迎回来",
       "switch": "换一个账号"
-    }
+    },
+    "link_checking": "正在检查链接…",
+    "session_expired": "登录已过期，请重新登录。登录后会回到刚才的页面。",
+    "error_disabled": "这个账号已停用",
+    "error_disabled_body": "密码没有错，但账号被停用了，现在不能登录。需要恢复的话，请联系本殿管理员。"
   },
   "mfa": {
     "title": "两步验证",
@@ -229,7 +233,7 @@
       "reset_done": "两步验证已重置",
       "reset_failed": "没能重置两步验证",
       "roles_title": "安全 · 两步验证",
-      "roles_hint": "被要求的角色登录后会持续看到提醒，直到完成设置；不挡登录。管理员始终要求。",
+      "roles_hint": "保存后立即生效：被要求的角色没开两步验证的，要先设好才能继续用，我们会通知他们。管理员始终要求。",
       "role_stat": "{{enabled}}/{{total}} 已开启 · {{pending}} 人待设置",
       "require": "要求",
       "not_require": "不要求",
@@ -1141,7 +1145,12 @@
     "delete_confirm_title": "移至回收站？",
     "delete_confirm_message": "「{{name}}」将移至回收站，{{days}} 天内可从回收站恢复；超过此期限后，管理员可将其永久删除。",
     "delete_confirm_action": "移至回收站",
-    "update_error": "更新菜单失败"
+    "update_error": "更新菜单失败",
+    "error": {
+      "menu_loop": "不能放到自己或自己的下级菜单下面",
+      "path_invalid": "只能填站内页面的地址，以一个 / 开头，例如 /souls",
+      "path_taken": "已经有别的菜单指向这个地址"
+    }
   },
   "recycle_bin": {
     "title": "回收站",
@@ -1171,14 +1180,20 @@
       "role": "角色",
       "social_post": "帖子",
       "social_comment": "评论",
-      "workflow_template": "审批流模板"
+      "workflow_template": "审批流模板",
+      "user": "官员"
     },
     "col_location": "原位置",
     "col_deleted_by": "删除人",
     "restore_missing_roles": "不能恢复：此审批流模板引用的角色已不存在（{{roles}}）。请先恢复或重建这些角色。",
     "search": "搜索名称、删除理由、删除人或原位置",
     "all_types": "全部类型",
-    "no_match": "没有符合筛选的条目"
+    "no_match": "没有符合筛选的条目",
+    "restore_success_user": "已恢复。账号还是停用的，要用时到用户管理里启用。",
+    "restore_refused": {
+      "email_taken": "不能恢复：这个邮箱已经给了别的账号。先改掉那个账号的邮箱。",
+      "role_invalid": "不能恢复：这个人原来的角色已经没有了。先恢复或重建那个角色。"
+    }
   },
   "permissions": {
     "title": "权限管理",
@@ -1429,7 +1444,9 @@
         "not_found": "不在你能管理的范围内",
         "primary_needs_replacement": "主角色不能直接移除，先授别的主角色",
         "forbidden": "不能授予比你自己更高的角色",
-        "invalid": "这个角色不能这样授予"
+        "invalid": "这个角色不能这样授予",
+        "officer_has_open_work": "手上还有新角色办不了的事，先移交",
+        "last_hall_admin": "是本殿最后一位在任的管理员"
       }
     }
   },
@@ -2950,7 +2967,7 @@
       "EXECUTE": "执行",
       "READ": "读取",
       "LOGIN": "登录",
-      "LOGOUT": "登出",
+      "LOGOUT": "退出登录",
       "VIEW": "查看",
       "EXPORT": "导出",
       "IMPORT": "导入",
@@ -3006,7 +3023,18 @@
       "failure_reason": "失败原因",
       "user_agent": "客户端",
       "search_placeholder": "搜索用户名…",
-      "no_logs": "暂无登录日志"
+      "no_logs": "暂无登录日志",
+      "reason": {
+        "bad_credentials": "用户名或密码不对",
+        "account_disabled": "账号已停用",
+        "mfa_wrong": "两步验证码不对",
+        "mfa_expired": "两步验证码已过期",
+        "mfa_locked": "两步验证错得太多，暂时锁住",
+        "soul_recycled": "灵魂在回收站里",
+        "device_login_invalid": "面容或指纹登录的凭据不对",
+        "device_login_revoked": "面容或指纹登录已失效",
+        "other": "其他原因（{{code}}）"
+      }
     },
     "resource_tenant": "殿设置",
     "descriptions": {
@@ -3014,7 +3042,18 @@
       "hall_seal_glyphs": "改了 {{code}} 殿的印字",
       "hall_assistant_switch": "改了 {{code}} 殿的问一问开关",
       "impersonate_start": "以 {{name}} 的身份查看 · 理由：{{reason}}",
-      "impersonate_end": "以 {{name}} 的身份查看 · {{minutes}} 分钟 · 看过 {{pages}} 个页面"
+      "impersonate_end": "以 {{name}} 的身份查看 · {{minutes}} 分钟 · 看过 {{pages}} 个页面",
+      "hall_activated": "启用了 {{code}} 殿",
+      "hall_deactivated": "停用了 {{code}} 殿",
+      "hall_moved": "从 {{from}} 殿调到 {{to}} 殿 · 理由：{{reason}}",
+      "civilization_moved": "从 {{from}} 文明调到 {{to}} 文明 · 理由：{{reason}}",
+      "officer_handover": "把 {{from}} 手上在途的事移交给 {{to}}",
+      "grant_added": "给角色「{{role}}」加了权限",
+      "grant_removed": "去掉了角色「{{role}}」的权限",
+      "grant_updated": "改了角色「{{role}}」的权限",
+      "role_permissions": "改了角色「{{role}}」的权限",
+      "role_scope": "改了角色「{{role}}」的数据范围",
+      "role_copied": "照着「{{source}}」新建了角色「{{role}}」"
     },
     "filter_hall": "按殿",
     "all_halls": "全部殿",
@@ -3060,7 +3099,10 @@
       "cap_reached": "最多显示最近 500 条。缩小日期范围，看更早的。",
       "empty": "这段时间没有权限变更",
       "empty_all": "还没有权限变更",
-      "failed": "没能载入权限变更，请重试"
+      "failed": "没能载入权限变更，请重试",
+      "extra_roles": "兼任角色",
+      "organization": "机构",
+      "no_extra_roles": "没有兼任"
     },
     "stats": {
       "scope_hall": "本殿全部历史 · 共 {{count}} 条",
@@ -3124,7 +3166,7 @@
         "city_god": "城隍初审"
       },
       "notes": {
-        "account_security": "别处登录、密码已改、两步验证变更、有人以你的身份查看",
+        "account_security": "别处登录、密码已改、两步验证变更、管理员改了你的角色或账号、有人以你的身份查看",
         "approval": "有新的审批轮到你",
         "approval_timeout": "站内不能关，超时影响时限",
         "password_help": "只有管理员收",
@@ -3153,17 +3195,25 @@
       "intro": "退出后，那台设备下次打开要重新登录。修改密码时，除这台外会全部退出。",
       "count": "{{n}} 台",
       "in_use": "正在使用",
-      "sign_out_here": "在右上角退出",
+      "sign_out_here": "在右上角退出登录",
       "signed_out": "已退出",
       "confirm_body": "这台不受影响。其他设备上的「30 天内不再询问」也一并作废。",
       "confirm_action": "退出 {{n}} 台",
-      "audit_note": "登录记录见审计日志。",
+      "audit_note": "登录过的时间与地址见下面「我最近的登录」。",
       "load_failed": "登录设备加载失败",
-      "sign_out_failed": "退出失败，请重试"
+      "sign_out_failed": "退出失败，请重试",
+      "unknown": "未知设备",
+      "officer_app": "官员 App"
     },
     "mfa_must_setup": "你的角色要求开启两步验证。开启后才能继续使用。",
     "default_view_admin": "管理员",
-    "default_view_unset": "还没选过：按你的角色落地 —— 官员先到案卷台，管理员先到总簿。"
+    "default_view_unset": "还没选过：按你的角色落地 —— 官员先到案卷台，管理员先到总簿。",
+    "logins": {
+      "title": "我最近的登录",
+      "empty": "还没有登录记录",
+      "load_failed": "登录记录加载失败"
+    },
+    "sole_system_admin": "在任的系统管理员只有你一位。你的账号一旦登不进去，就没有人能新建殿、管跨文明的事。请让运维再建一位。"
   },
   "notifications": {
     "title": "通知中心",
@@ -3722,11 +3772,11 @@
     "all_roles": "所有角色",
     "no_users": "暂无用户",
     "active": "启用",
-    "inactive": "禁用",
+    "inactive": "停用",
     "activate": "启用",
-    "deactivate": "禁用",
-    "deactivate_title": "禁用「{{name}}」？",
-    "deactivate_body": "这个账号的所有设备立即下线，之后不能登录。随时可以再启用。",
+    "deactivate": "停用",
+    "deactivate_title": "停用「{{name}}」？",
+    "deactivate_body": "这个账号的所有设备立即下线，之后不能登录；有邮箱的会收到一封信。随时可以再启用。",
     "delete_success": "用户已删除",
     "delete_error": "用户删除失败",
     "status_updated": "状态已更新",
@@ -3790,7 +3840,18 @@
       "skipped_note": "管理员账号和你自己不在批量范围内。",
       "open_work_partial": "已停用 {{done}} 位。{{n}} 位手上还有在途的事，没有停用：请逐个停用，停用时移交。",
       "held_row": "{{name}} · 在途 {{n}} 件",
-      "held_region": "没有停用的官员"
+      "held_region": "没有停用的官员",
+      "done_partial": "已更新 {{n}} 个账号，另有 {{m}} 个没有动，原因列在表格下方",
+      "skipped_region": "没有改动的账号",
+      "skipped_row": "{{name}} · {{reason}}",
+      "skipped_reason": {
+        "not_found": "不在你能管理的范围内",
+        "self": "这是你自己",
+        "admin_account": "管理员账号不能批量改，请单独操作",
+        "target_outranks_caller": "对方的权限比你高",
+        "already_active": "本来就是启用的",
+        "already_inactive": "本来就是停用的"
+      }
     },
     "reset_password": {
       "action": "重置密码",
@@ -3902,7 +3963,16 @@
     "admin_scope_hint": "不选殿的管理员管这个文明的每一殿。",
     "actor": "担任神祇",
     "actor_none": "不担任",
-    "actor_hint": "审批流程的站点指名神祇，由担任这位神祇的官员审批；没人担任时由本殿管理员代办。"
+    "actor_hint": "审批流程的站点指名神祇，由担任这位神祇的官员审批；没人担任时由本殿管理员代办。",
+    "refusal": {
+      "last_hall_admin": "这是本殿最后一位在任的管理员，不能停用、删除或改成别的角色。先任命一位新的管理员，等对方接受邀请、设好密码。",
+      "officer_has_open_work": "这个人手上还有没办完的事。先在「⋯」菜单里移交，再来操作。",
+      "target_outranks_caller": "对方的权限比你高，你不能这样操作。",
+      "hall_inactive": "这一殿已停用，不收新的官员。先重新启用这一殿。",
+      "duplicate": "已经有同名或同编号的了，换一个再试。"
+    },
+    "password_reset_pending": "密码已被重置，等本人重设",
+    "delete_note": "账号立即下线，不能再登录。删除后进回收站，可以恢复；恢复后还要再启用。"
   },
   "settings": {
     "title": "设置",
@@ -4007,14 +4077,20 @@
       },
       "dispatch": {
         "manage": "管理调度",
-        "read": "查看调度"
+        "read": "查看调度",
+        "export": "导出调度",
+        "approve": "批准调度",
+        "reject": "驳回调度"
       },
       "disposition": {
-        "read": "查看处置"
+        "read": "查看处置",
+        "export": "导出处置",
+        "execute": "执行处置"
       },
       "judgment": {
         "read": "查看审判",
-        "execute": "裁决"
+        "execute": "裁决",
+        "export": "导出审判"
       },
       "ledger": {
         "read": "查看功德"
@@ -4044,7 +4120,11 @@
         "moderate": "审核灵魂朋友圈"
       },
       "soul": {
-        "read": "查看灵魂"
+        "read": "查看灵魂",
+        "create": "登记灵魂",
+        "export": "导出灵魂",
+        "update": "编辑灵魂",
+        "delete": "删除灵魂"
       },
       "soul_account": {
         "read": "查看灵魂账号",
@@ -4064,8 +4144,12 @@
       },
       "audit": {
         "read": "查看审计日志"
+      },
+      "cross_judgment": {
+        "export": "导出跨域审判"
       }
-    }
+    },
+    "needs_civilization_admin": "这一页管的是各殿，只对系统管理员和管整个文明的管理员开放，殿管理员也打不开。"
   },
   "icon_picker": {
     "select": "选择图标",
@@ -4150,10 +4234,12 @@
     "others_unaffected": "其余几类不受影响",
     "exact_case": "案号完全一致",
     "no_results_title": "没有找到「{{q}}」",
-    "no_results_body": "灵魂按姓名搜；案件按完整案号、编号或灵魂姓名搜，例如 {{example}}；律条按条文、出处搜。",
-    "hint": "案号要输完整才能搜到，例如 {{example}}。",
+    "no_results_body": "灵魂按姓名搜；案件按案号开头几位、编号或灵魂姓名搜，例如 {{example}}；律条按条文、出处搜；官员按用户名、邮箱搜。",
+    "hint": "案号可以只输开头几位；输完整的（例如 {{example}}）会排在第一个。",
     "footer_new_tab": "新标签页",
-    "announce_group": "{{group}} {{n}} 条"
+    "announce_group": "{{group}} {{n}} 条",
+    "group_users": "官员",
+    "view_all_users": "查看全部 {{n}} 个账号 →"
   },
   "shortcuts": {
     "title": "键盘快捷键",
@@ -4868,7 +4954,7 @@
     }
   },
   "tenants": {
-    "inactive_banner": "本殿已停用：不能登记新的亡魂，已有的记录照常可读。要恢复请找系统管理员。",
+    "inactive_banner": "本殿已停用：不再收新的亡魂，也不能邀请新的官员；手上在办的照常办完。要恢复请找系统管理员。",
     "active": "启用",
     "inactive": "停用",
     "title": "殿司管理",
@@ -8818,7 +8904,8 @@
         "bad_credentials": "用户名或密码不对",
         "locked": "尝试次数过多，请稍后再试",
         "network": "网络错误",
-        "other": "没能登录，请稍后再试"
+        "other": "没能登录，请稍后再试",
+        "account_disabled": "这个账号已停用，请联系本殿管理员"
       },
       "forgot_password": "忘记密码",
       "switch": "换一个账号",
@@ -9558,13 +9645,17 @@
     "error": {
       "same_officer": "交出人和接手人不能是同一位",
       "invalid_target": "接手人不是本殿在职官员",
-      "not_found": "找不到这位官员"
+      "not_found": "找不到这位官员",
+      "last_hall_admin": "这是本殿最后一位在任的管理员，先任命一位新的管理员。"
     },
     "deactivate_prompt": "{{name}}手上还有在途的事。停用前先移交？",
     "submit_and_deactivate_n": "移交 {{n}} 件并停用",
     "deactivated_toast": "已移交并停用{{name}}",
     "letters_kept": "你没有回信权限，{{n}} 封书信不移交，留在{{name}}名下。",
-    "result_letters_kept": "{{n}} 封书信没有移交，仍在交出人名下（你没有回信权限）。"
+    "result_letters_kept": "{{n}} 封书信没有移交，仍在交出人名下（你没有回信权限）。",
+    "role_prompt": "{{name}}手上有新角色办不了的事。改角色前先移交？手上所有在途的事会一起移交。",
+    "submit_and_role_n": "移交 {{n}} 件并改角色",
+    "role_toast": "已移交并更新{{name}}的角色"
   },
   "officerInvite": {
     "action": "邀请官员",
@@ -9584,7 +9675,9 @@
       "role_invalid": "只能邀请官员角色，不能是灵魂或系统管理员",
       "email_taken": "这个邮箱属于另一个账号",
       "username_taken": "这个用户名已被占用"
-    }
+    },
+    "expired_badge": "邀请已过期",
+    "resend_failed": "没能重发，请重试"
   },
   "acceptInvite": {
     "title": "设置你的密码",
@@ -9597,13 +9690,16 @@
     "done_body": "请用用户名或邮箱和新密码登录。",
     "go_login": "去登录",
     "invalid_title": "这个邀请链接用不了",
-    "invalid_body": "请联系本殿管理员，重新给你发一次邀请。",
+    "invalid_body": "链接已用过、不完整，或已被新发的一封替换。请先看邮箱里有没有更新的邀请信；没有的话，联系邀请你的管理员（邀请信里写了是谁），请对方重发一次。",
     "rate_limited": "试得太多了，请 {{seconds}} 秒后再试",
     "link_note": "邀请链接 7 天有效，只能用一次。",
     "reset_subtitle": "管理员重置了你的密码。在这里设一个新密码，然后用用户名或邮箱和它登录。",
     "reset_link_note": "链接 24 小时内有效，只能用一次。",
     "reset_invalid_title": "这个链接用不了",
-    "reset_invalid_body": "链接已过期或已用过。请联系管理员再重置一次。"
+    "reset_invalid_body": "链接已过期或已用过。请联系管理员再重置一次。",
+    "expired_title": "这个链接已过期",
+    "expired_body": "请联系邀请你的管理员（邀请信里写了是谁），请对方在用户列表里点「重发邀请」。",
+    "reset_expired_body": "请联系本殿管理员，再重置一次密码。"
   },
   "mengpoSoup": {
     "title": "孟婆汤",
@@ -9698,7 +9794,14 @@
         "judge": "邀请一位判官来办案",
         "soul": "登记第一名亡者"
       }
-    }
+    },
+    "deactivate_no_officers": "不能再邀请或新建官员。",
+    "in_hand_intro": "手上还有这些，停用后照常办完：",
+    "in_hand_judgments": "没审完的案件 {{n}} 件",
+    "in_hand_todo": "等人处理的审批、调拨、来信等 {{n}} 件",
+    "in_hand_appeals": "没结的申诉 {{n}} 件",
+    "in_hand_none": "手上没有在办的事。",
+    "in_hand_unknown": "没读到手上有多少件在办，不影响停用。"
   },
   "earthGods": {
     "title": "土地公",
@@ -9751,7 +9854,7 @@
   "demo": {
     "banner": "演示环境 · 数据只在你的浏览器里,重新登录即恢复",
     "login_title": "选一个身份进入",
-    "login_desc": "这是作品演示,没有后端,不用密码。你做的任何改动只留在这个标签页里,登出或重新登录后恢复原样。",
+    "login_desc": "这是作品演示,没有后端,不用密码。你做的任何改动只留在这个标签页里,退出登录或重新登录后恢复原样。",
     "enter_as": "以{{role}}身份进入",
     "role_judge": "判官",
     "role_judge_desc": "官员日常:认领案件、结案定发落、审批。",

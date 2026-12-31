@@ -229,7 +229,6 @@
       "reset_done": "Aq Sep Sen Wehem-N",
       "reset_failed": "Nen Wehem Aq Sep Sen",
       "roles_title": "Sa · Aq Sep Sen",
-      "roles_hint": "Iaut Dbh-N: Sedjem Wenen Er Khet Aq, Djer Smen-N; Aq Nen Khetem. Sab Hery: Dbh Neheh.",
       "role_stat": "{{enabled}}/{{total}} Wen-N · Remetj {{pending}} Nen Smen-N",
       "require": "Dbh",
       "not_require": "Nen Dbh",
@@ -3025,7 +3024,6 @@
         "city_god": "Chenghuang · Maa Tepy"
       },
       "notes": {
-        "account_security": "Aq Em Ikhet Ky, Sekhem Semawy, Aq Sep Sen Semawy, Ky Maa Em Ba-Ek",
         "approval": "Wat Hesy Mawy: Nen Iri-Ek Djer",
         "approval_timeout": "Hena: Nen Khetem. Unut Khetem Semawy Tera.",
         "password_help": "Sab Hery Wa",
@@ -3057,7 +3055,6 @@
       "signed_out": "Per Aq-N",
       "confirm_body": "Ikhet Pen Nen Semawy. Ikhet Ky: «Nen Wehem Dbh Hru 30» Fekh-N.",
       "confirm_action": "Per Em Ikhet {{n}}",
-      "audit_note": "Sesh Aq Em Medu Maa.",
       "load_failed": "Nen Ini Ikhet Aq",
       "sign_out_failed": "Nen Per Aq. Wehem Iri."
     },
@@ -4039,8 +4036,6 @@
     "others_unaffected": "Ky Wenen",
     "exact_case": "Ren Sep Mi",
     "no_results_title": "Nen Gem «{{q}}»",
-    "no_results_body": "Ba: Ren. Wedja: Ren Sep Neb, Ren Ba, Mi {{example}}. Hep: Medu, Medu Tera.",
-    "hint": "Ren Sep: Sesh Neb, Mi {{example}}.",
     "footer_new_tab": "Medjat Mawy",
     "announce_group": "{{group}}: {{n}}"
   },

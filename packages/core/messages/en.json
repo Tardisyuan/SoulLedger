@@ -46,7 +46,7 @@
     "password": "Password",
     "login_success": "Signed in",
     "confirm_logout": "Sign out?",
-    "confirm_logout_desc": "Are you sure you want to log out?",
+    "confirm_logout_desc": "Sign out of this account?",
     "confirm_logout_btn": "Sign out",
     "numbering": "How the four civilizations number their articles",
     "civilization": "Civilization",
@@ -118,7 +118,11 @@
     "remembered": {
       "welcome": "Welcome back",
       "switch": "Use another account"
-    }
+    },
+    "link_checking": "Checking the link…",
+    "session_expired": "Your sign-in has expired. Sign in again and you’ll return to the page you were on.",
+    "error_disabled": "This account is deactivated",
+    "error_disabled_body": "The password is right, but the account has been deactivated and can’t sign in. To have it restored, contact your hall’s administrator."
   },
   "mfa": {
     "title": "Two-step verification",
@@ -229,7 +233,7 @@
       "reset_done": "Two-step verification reset",
       "reset_failed": "Could not reset two-step verification",
       "roles_title": "Security · two-step verification",
-      "roles_hint": "Required roles see a standing reminder after sign-in until set up; sign-in itself is not blocked. Administrators are always required.",
+      "roles_hint": "Takes effect as soon as you save: anyone in a required role who hasn’t set it up must do so before carrying on, and will be notified. Administrators are always required.",
       "role_stat": "{{enabled}}/{{total}} on · {{pending}} to set up",
       "require": "Required",
       "not_require": "Not required",
@@ -1141,7 +1145,12 @@
     "delete_confirm_title": "Move to recycle bin?",
     "delete_confirm_message": "“{{name}}” will move to the recycle bin. It can be restored for {{days}} days; after that, an administrator can permanently delete it.",
     "delete_confirm_action": "Move to recycle bin",
-    "update_error": "Failed to update menu"
+    "update_error": "Failed to update menu",
+    "error": {
+      "menu_loop": "A menu can’t sit under itself or one of its own sub-menus",
+      "path_invalid": "Enter a page of this site, starting with a single /, e.g. /souls",
+      "path_taken": "Another menu already opens this page"
+    }
   },
   "recycle_bin": {
     "title": "Recycle Bin",
@@ -1171,14 +1180,20 @@
       "role": "Role",
       "social_post": "Post",
       "social_comment": "Comment",
-      "workflow_template": "Workflow template"
+      "workflow_template": "Workflow template",
+      "user": "Officer"
     },
     "col_location": "Original location",
     "col_deleted_by": "Deleted by",
     "restore_missing_roles": "Cannot restore: this workflow template names roles that no longer exist ({{roles}}). Restore or recreate them first.",
     "search": "Search name, reason, deleted by or location",
     "all_types": "All types",
-    "no_match": "Nothing matches these filters"
+    "no_match": "Nothing matches these filters",
+    "restore_success_user": "Restored. The account is still deactivated; activate it in User Management when needed.",
+    "restore_refused": {
+      "email_taken": "Can’t restore: another account now uses this e-mail. Change that account’s e-mail first.",
+      "role_invalid": "Can’t restore: this person’s role no longer exists. Restore or recreate the role first."
+    }
   },
   "permissions": {
     "title": "Permission Management",
@@ -1429,7 +1444,9 @@
         "not_found": "not someone you can manage",
         "primary_needs_replacement": "a main role cannot be removed; give another main role first",
         "forbidden": "you cannot grant a role above your own",
-        "invalid": "this role cannot be granted that way"
+        "invalid": "this role cannot be granted that way",
+        "officer_has_open_work": "still holds open work the new role can’t handle; hand it over first",
+        "last_hall_admin": "is the hall’s last administrator in service"
       }
     }
   },
@@ -2950,7 +2967,7 @@
       "EXECUTE": "Executed",
       "READ": "Read",
       "LOGIN": "Logged in",
-      "LOGOUT": "Logged out",
+      "LOGOUT": "Signed out",
       "VIEW": "Viewed",
       "EXPORT": "Exported",
       "IMPORT": "Imported",
@@ -3006,7 +3023,18 @@
       "failure_reason": "Reason",
       "user_agent": "Client",
       "search_placeholder": "Search username…",
-      "no_logs": "No login logs"
+      "no_logs": "No login logs",
+      "reason": {
+        "bad_credentials": "Wrong username or password",
+        "account_disabled": "Account deactivated",
+        "mfa_wrong": "Wrong two-step code",
+        "mfa_expired": "Two-step code expired",
+        "mfa_locked": "Two-step verification locked after too many tries",
+        "soul_recycled": "Soul is in the recycle bin",
+        "device_login_invalid": "Face or fingerprint sign-in not recognised",
+        "device_login_revoked": "Face or fingerprint sign-in no longer valid",
+        "other": "Other reason ({{code}})"
+      }
     },
     "resource_tenant": "Hall settings",
     "descriptions": {
@@ -3014,7 +3042,18 @@
       "hall_seal_glyphs": "Edited the seal glyphs of hall {{code}}",
       "hall_assistant_switch": "Changed the Ask switch of hall {{code}}",
       "impersonate_start": "Viewing as {{name}} · Reason: {{reason}}",
-      "impersonate_end": "Viewed as {{name}} · {{minutes}} min · {{pages}} pages"
+      "impersonate_end": "Viewed as {{name}} · {{minutes}} min · {{pages}} pages",
+      "hall_activated": "Reopened hall {{code}}",
+      "hall_deactivated": "Closed hall {{code}}",
+      "hall_moved": "Moved from hall {{from}} to {{to}} · Reason: {{reason}}",
+      "civilization_moved": "Moved from civilization {{from}} to {{to}} · Reason: {{reason}}",
+      "officer_handover": "Handed the open work of {{from}} to {{to}}",
+      "grant_added": "Added a permission to role {{role}}",
+      "grant_removed": "Removed a permission from role {{role}}",
+      "grant_updated": "Changed a permission of role {{role}}",
+      "role_permissions": "Changed the permissions of role {{role}}",
+      "role_scope": "Changed the data scope of role {{role}}",
+      "role_copied": "Created role {{role}} as a copy of {{source}}"
     },
     "filter_hall": "By hall",
     "all_halls": "All halls",
@@ -3060,7 +3099,10 @@
       "cap_reached": "Showing the latest 500. Narrow the dates to see earlier ones.",
       "empty": "No permission changes in this period",
       "empty_all": "No permission changes yet",
-      "failed": "Couldn’t load permission changes, please try again"
+      "failed": "Couldn’t load permission changes, please try again",
+      "extra_roles": "Additional roles",
+      "organization": "Unit",
+      "no_extra_roles": "None"
     },
     "stats": {
       "scope_hall": "All history for this hall · {{count}} entries",
@@ -3124,7 +3166,7 @@
         "city_god": "City God review"
       },
       "notes": {
-        "account_security": "Sign-in elsewhere, password changed, two-step changes, someone viewing as you",
+        "account_security": "Sign-ins elsewhere, password changes, two-step changes, an administrator changing your role or account, someone viewing as you",
         "approval": "A new approval is waiting on you",
         "approval_timeout": "In-app can’t be turned off: a timeout affects the deadline",
         "password_help": "Only administrators receive these",
@@ -3153,17 +3195,25 @@
       "intro": "A device you sign out has to sign in again next time. Changing your password signs out every device except this one.",
       "count": "{{n}} devices",
       "in_use": "In use now",
-      "sign_out_here": "Sign out at the top right",
+      "sign_out_here": "Sign out from the top right",
       "signed_out": "Signed out",
       "confirm_body": "This device is not affected. “Don’t ask for 30 days” is cancelled on the other devices too.",
       "confirm_action": "Sign out {{n}}",
-      "audit_note": "Sign-in history is in the audit log.",
+      "audit_note": "Times and addresses are under “My recent sign-ins” below.",
       "load_failed": "Couldn’t load your devices",
-      "sign_out_failed": "Couldn’t sign out. Please try again."
+      "sign_out_failed": "Couldn’t sign out. Please try again.",
+      "unknown": "Unknown device",
+      "officer_app": "Officer app"
     },
     "mfa_must_setup": "Your role requires two-step verification. Turn it on to carry on.",
     "default_view_admin": "Administrator",
-    "default_view_unset": "Not chosen yet: you land by role — officers on the case desk, administrators on the ledger."
+    "default_view_unset": "Not chosen yet: you land by role — officers on the case desk, administrators on the ledger.",
+    "logins": {
+      "title": "My recent sign-ins",
+      "empty": "No sign-ins recorded yet",
+      "load_failed": "Couldn’t load your sign-ins"
+    },
+    "sole_system_admin": "You are the only system administrator in service. If you lose access, nobody can create halls or handle matters across civilizations. Ask operations to add a second one."
   },
   "notifications": {
     "title": "Notifications",
@@ -3726,7 +3776,7 @@
     "activate": "Activate",
     "deactivate": "Deactivate",
     "deactivate_title": "Deactivate “{{name}}”?",
-    "deactivate_body": "Every device of this account is signed out now and it can no longer sign in. You can activate it again at any time.",
+    "deactivate_body": "Every device signed in to this account is signed out at once and it can’t sign in again; if it has an e-mail, a letter goes out. You can activate it again at any time.",
     "delete_success": "User deleted",
     "delete_error": "Failed to delete user",
     "status_updated": "Status updated",
@@ -3790,7 +3840,18 @@
       "skipped_note": "Administrator accounts and your own are left out of batches.",
       "open_work_partial": "{{done}} deactivated. {{n}} still hold open work and stay active: deactivate them one at a time and hand it over.",
       "held_row": "{{name}} · {{n}} open",
-      "held_region": "Officers not deactivated"
+      "held_region": "Officers not deactivated",
+      "done_partial": "Updated {{n}} accounts. {{m}} were left as they are; the reasons are listed below the table",
+      "skipped_region": "Accounts left as they are",
+      "skipped_row": "{{name}} · {{reason}}",
+      "skipped_reason": {
+        "not_found": "Outside what you manage",
+        "self": "This is you",
+        "admin_account": "Administrators can’t be changed in a batch; do it one at a time",
+        "target_outranks_caller": "Holds more permissions than you",
+        "already_active": "Already active",
+        "already_inactive": "Already inactive"
+      }
     },
     "reset_password": {
       "action": "Reset password",
@@ -3902,7 +3963,16 @@
     "admin_scope_hint": "An administrator without a hall runs every hall of this civilization.",
     "actor": "Acts as",
     "actor_none": "Nobody",
-    "actor_hint": "Approval steps name a deity; the officer who acts as that deity decides them. With nobody acting as it, the hall’s administrator does."
+    "actor_hint": "Approval steps name a deity; the officer who acts as that deity decides them. With nobody acting as it, the hall’s administrator does.",
+    "refusal": {
+      "last_hall_admin": "This is the hall’s last administrator in service, so the account can’t be deactivated, deleted or given another role. Appoint a new administrator first, and wait until they have accepted and set a password.",
+      "officer_has_open_work": "This officer still has open work. Hand it over from the ⋯ menu first, then try again.",
+      "target_outranks_caller": "This person holds more permissions than you, so you can’t do that.",
+      "hall_inactive": "This hall is closed and takes no new officers. Reopen the hall first.",
+      "duplicate": "That name or code is already in use. Choose another."
+    },
+    "password_reset_pending": "Password was reset; waiting for them to set a new one",
+    "delete_note": "The account is signed out at once and can’t sign in. It goes to the recycle bin and can be restored; a restored account also has to be activated again."
   },
   "settings": {
     "title": "Settings",
@@ -4007,14 +4077,20 @@
       },
       "dispatch": {
         "manage": "Manage transfers",
-        "read": "View transfers"
+        "read": "View transfers",
+        "export": "Export transfers",
+        "approve": "Approve transfers",
+        "reject": "Reject transfers"
       },
       "disposition": {
-        "read": "View dispositions"
+        "read": "View dispositions",
+        "export": "Export dispositions",
+        "execute": "Execute dispositions"
       },
       "judgment": {
         "read": "View judgments",
-        "execute": "Rule on cases"
+        "execute": "Rule on cases",
+        "export": "Export judgments"
       },
       "ledger": {
         "read": "View merit"
@@ -4044,7 +4120,11 @@
         "moderate": "Moderate the soul circle"
       },
       "soul": {
-        "read": "View souls"
+        "read": "View souls",
+        "create": "Register souls",
+        "export": "Export souls",
+        "update": "Edit souls",
+        "delete": "Delete souls"
       },
       "soul_account": {
         "read": "View soul accounts",
@@ -4064,8 +4144,12 @@
       },
       "audit": {
         "read": "View the audit log"
+      },
+      "cross_judgment": {
+        "export": "Export cross-realm judgments"
       }
-    }
+    },
+    "needs_civilization_admin": "This page covers all halls. It is open to system administrators and administrators of a whole civilization, not to a hall’s own administrator."
   },
   "icon_picker": {
     "select": "Select Icon",
@@ -4109,7 +4193,7 @@
     "permission_mismatch_warning": "“{{codename}}” doesn’t match a real permission — this button will be silently hidden from every non-ADMIN role",
     "rule": "A button shows only if it’s on here and the user has the permission. Off here means hidden even for users with permission.",
     "display_only_note": "This only controls whether the button is shown; the server does not refuse the action. To forbid an action, take the permission away.",
-    "count": "{{menu}} · {{n}} buttons",
+    "count": "{{menu}} · buttons: {{n}}",
     "col_show": "Show",
     "col_where": "Appears in",
     "col_perm": "Also needs",
@@ -4150,10 +4234,12 @@
     "others_unaffected": "The other groups are not affected",
     "exact_case": "Exact case number",
     "no_results_title": "Nothing found for “{{q}}”",
-    "no_results_body": "Souls are found by name; cases by a full case number, ID or soul name, e.g. {{example}}; articles by text or source.",
-    "hint": "Type the whole case number to find a case, e.g. {{example}}.",
+    "no_results_body": "Souls are found by name; cases by the start of a case number, ID or soul name, e.g. {{example}}; articles by text or source; officers by username or e-mail.",
+    "hint": "The first few characters of a case number are enough; a full one, e.g. {{example}}, comes first.",
     "footer_new_tab": "new tab",
-    "announce_group": "{{group}}: {{n}}"
+    "announce_group": "{{group}}: {{n}}",
+    "group_users": "Officers",
+    "view_all_users": "View all {{n}} accounts →"
   },
   "shortcuts": {
     "title": "Keyboard shortcuts",
@@ -4868,7 +4954,7 @@
     }
   },
   "tenants": {
-    "inactive_banner": "This hall is deactivated: no new souls can be registered. Existing records stay readable. Ask a system administrator to restore it.",
+    "inactive_banner": "This hall is closed: it takes no new souls and no new officers. Work already in hand carries on as usual. Ask a system administrator to reopen it.",
     "active": "Active",
     "inactive": "Inactive",
     "title": "Tenant Management",
@@ -8818,7 +8904,8 @@
         "bad_credentials": "Wrong username or password",
         "locked": "Too many attempts. Try again later",
         "network": "Network error",
-        "other": "Couldn’t sign in. Try again later"
+        "other": "Couldn’t sign in. Try again later",
+        "account_disabled": "This account is deactivated. Contact your hall’s administrator"
       },
       "forgot_password": "Forgot password",
       "switch": "Use another account",
@@ -9558,13 +9645,17 @@
     "error": {
       "same_officer": "Pick two different officers",
       "invalid_target": "The new officer isn’t an active officer of this hall",
-      "not_found": "Officer not found"
+      "not_found": "Officer not found",
+      "last_hall_admin": "This is the hall’s last administrator in service. Appoint a new one first."
     },
     "deactivate_prompt": "{{name}} still has open work. Hand it over before deactivating?",
     "submit_and_deactivate_n": "Hand over {{n}} and deactivate",
     "deactivated_toast": "Handed over and deactivated {{name}}",
     "letters_kept": "You cannot reply to letters, so {{n}} letters stay with {{name}} and are not handed over.",
-    "result_letters_kept": "{{n}} letters were not handed over and stay with the outgoing officer (you cannot reply to letters)."
+    "result_letters_kept": "{{n}} letters were not handed over and stay with the outgoing officer (you cannot reply to letters).",
+    "role_prompt": "{{name}} holds open work the new role can’t handle. Hand it over before changing the role? Everything they have open moves together.",
+    "submit_and_role_n": "Hand over {{n}} and change the role",
+    "role_toast": "Handed over and updated {{name}}’s role"
   },
   "officerInvite": {
     "action": "Invite an officer",
@@ -9584,7 +9675,9 @@
       "role_invalid": "Invite officer roles only, not Soul or System Administrator",
       "email_taken": "This email belongs to another account",
       "username_taken": "That username is taken"
-    }
+    },
+    "expired_badge": "Invite expired",
+    "resend_failed": "Could not send it again. Please retry"
   },
   "acceptInvite": {
     "title": "Set your password",
@@ -9597,13 +9690,16 @@
     "done_body": "Sign in with your username or email and the new password.",
     "go_login": "Go to sign in",
     "invalid_title": "This invite link can’t be used",
-    "invalid_body": "Ask your hall’s administrator to invite you again.",
+    "invalid_body": "It was already used, is incomplete, or a newer one replaced it. Look for a newer invite in your inbox; if there is none, ask the administrator who invited you (named in the letter) to send it again.",
     "rate_limited": "Too many tries. Try again in {{seconds}} s",
     "link_note": "An invite link lasts 7 days and works once.",
     "reset_subtitle": "An administrator reset your password. Set a new one here, then sign in with your username or email and it.",
     "reset_link_note": "This link lasts 24 hours and works once.",
     "reset_invalid_title": "This link can’t be used",
-    "reset_invalid_body": "It has expired or was already used. Ask your administrator to reset your password again."
+    "reset_invalid_body": "It has expired or was already used. Ask your administrator to reset your password again.",
+    "expired_title": "This link has expired",
+    "expired_body": "Ask the administrator who invited you (named in the letter) to press “Resend invite” in the user list.",
+    "reset_expired_body": "Ask your hall’s administrator to reset your password again."
   },
   "mengpoSoup": {
     "title": "Meng Po’s soup",
@@ -9698,7 +9794,14 @@
         "judge": "Invite a judge to hear cases",
         "soul": "Register the first soul"
       }
-    }
+    },
+    "deactivate_no_officers": "no new officers can be invited or created.",
+    "in_hand_intro": "Still in hand; it all carries on after closing:",
+    "in_hand_judgments": "{{n}} open judgments",
+    "in_hand_todo": "{{n}} approvals, transfers, letters and the like waiting",
+    "in_hand_appeals": "{{n}} open appeals",
+    "in_hand_none": "Nothing is in hand.",
+    "in_hand_unknown": "Couldn’t read how much is in hand. Closing still works."
   },
   "earthGods": {
     "title": "Earth Gods",
