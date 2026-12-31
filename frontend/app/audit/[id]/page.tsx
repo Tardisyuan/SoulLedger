@@ -8,6 +8,7 @@ import { usePlaque } from "@/src/components/plaque/Plaque";
 import { useHall } from "@/src/components/plaque/useHall";
 import { usePermissions } from "@/src/hooks/usePermissions";
 import { AuditRefusal } from "@/src/components/audit/AuditGate";
+import { describeAudit, impersonationSummary } from "@/src/components/audit/auditDescriptions";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageShell } from "@/src/components/ui/PageShell";
 import { BackLink } from "@/src/components/ui/BackLink";
@@ -96,7 +97,7 @@ function AuditDetailContent() {
       variant="page"
       backLink={backLink}
       title={isPending ? <Skeleton className="h-8 w-64" /> : t(`audit.actions.${log.action}`)}
-      subtitle={isPending ? undefined : log.description}
+      subtitle={isPending ? undefined : (impersonationSummary(log.action, log.changes, t) ?? describeAudit(log.description, t))}
     >
       {isPending ? (
         <Skeleton className="h-40 w-full" />

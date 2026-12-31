@@ -3,8 +3,9 @@
 import { useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { auditApi, type AuditLogEntry } from "@soulledger/core/api";
+import { auditApi, type AuditTimelineEntry } from "@soulledger/core/api";
 import { useI18n } from "@/src/contexts/I18nContext";
+import { roleLabel } from "@/src/lib/domainNames";
 import { usePlaque } from "@/src/components/plaque/Plaque";
 import { useHall } from "@/src/components/plaque/useHall";
 import { usePermissions } from "@/src/hooks/usePermissions";
@@ -36,7 +37,7 @@ interface ChangeRow {
 }
 
 /** 信号写 `{field: [old, new]}`,权限授予写 `{field: {old, new}}`;别的形状只当「后」。 */
-function changeRows(changes: AuditLogEntry["changes"]): ChangeRow[] {
+function changeRows(changes: AuditTimelineEntry["changes"]): ChangeRow[] {
   if (!changes) return [];
   return Object.entries(changes).map(([field, value]) => {
     if (Array.isArray(value) && value.length === 2) return { field, before: value[0], after: value[1] };
@@ -48,18 +49,35 @@ function changeRows(changes: AuditLogEntry["changes"]): ChangeRow[] {
   });
 }
 
-function show(value: unknown): ReactNode {
+type T = (key: string, params?: Record<string, string>) => string;
+
+/** 官员的三项写成人话的字段名;别的字段照旧是列名。 */
+const FIELD_LABELS: Record<string, string> = {
+  role: "users.role",
+  extra_roles: "audit.timeline.extra_roles",
+  organization: "audit.timeline.organization",
+};
+
+function show(value: unknown, field: string, t: T): ReactNode {
   if (value === null || value === undefined) return <MissingValue kind="unrecorded" />;
+  if (field === "role" && typeof value === "string") return roleLabel(t, value);
+  if (field === "extra_roles" && Array.isArray(value)) {
+    return value.length ? value.map((v) => roleLabel(t, String(v))).join(" · ") : t("audit.timeline.no_extra_roles");
+  }
   if (Array.isArray(value)) return value.map((v) => (typeof v === "string" ? v : JSON.stringify(v))).join(", ");
   return typeof value === "string" ? value : JSON.stringify(value);
 }
 
-function TimelineEntry({ log }: { log: AuditLogEntry }) {
+function TimelineEntry({ log }: { log: AuditTimelineEntry }) {
   const { t, formatDate } = useI18n();
   const isCreate = log.action === "CREATE";
   const rows = changeRows(log.changes);
   const shown = rows.slice(0, SHOWN_FIELDS);
   const more = rows.length - shown.length;
+  const isOfficer = log.resource === "user";
+  // 名字在前(5-U7):角色给角色名,官员给用户名,菜单给菜单名。那一行已经不在的才只剩编号。
+  const isRole = log.resource === "role" || log.resource === "rolepermission";
+  const subject = log.resource_label ? (isRole ? roleLabel(t, log.resource_label) : log.resource_label) : "";
   return (
     <li data-testid="timeline-entry" className="relative pl-6 pb-4 pointer-coarse:pb-6">
       {/* 实心点 = 修改 / 删除 / 其余，空心点 = 新建。方角:规范 v2 A2,状态点不用圆角。 */}
@@ -77,7 +95,13 @@ function TimelineEntry({ log }: { log: AuditLogEntry }) {
         <span className="text-[oklch(var(--color-ink))]">{log.user_display}</span>
         <DomainEnum namespace="audit.actions" value={log.action} className="font-semibold" />
         <span title={log.resource}>{auditResourceLabel(t, log.resource)}</span>
-        {log.resource_id && <span className="font-mono text-xs text-[oklch(var(--color-ink-subtle))]">{`#${log.resource_id}`}</span>}
+        {subject ? (
+          <span data-testid="timeline-subject" title={log.resource_id ? `#${log.resource_id}` : undefined} className="font-medium text-[oklch(var(--color-ink))]">
+            {subject}
+          </span>
+        ) : (
+          log.resource_id && <span className="font-mono text-xs text-[oklch(var(--color-ink-subtle))]">{`#${log.resource_id}`}</span>
+        )}
         <Link href={`/audit/${log.id}`} className="tap text-xs max-md:ml-auto text-[oklch(var(--color-accent-ink))] underline underline-offset-2">
           {t("audit.timeline.details")}
         </Link>
@@ -92,15 +116,15 @@ function TimelineEntry({ log }: { log: AuditLogEntry }) {
           <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 text-xs">
             {shown.map((r) => (
               <div key={r.field} data-testid="timeline-change" className="contents">
-                <dt className="text-[oklch(var(--color-ink-subtle))]">{r.field}</dt>
+                <dt className="text-[oklch(var(--color-ink-subtle))]">{isOfficer && FIELD_LABELS[r.field] ? t(FIELD_LABELS[r.field]) : r.field}</dt>
                 <dd className="min-w-0 break-all font-mono">
                   {r.before !== undefined && (
                     <>
-                      <span className="text-[oklch(var(--color-ink-muted))] line-through">{show(r.before)}</span>
+                      <span className="text-[oklch(var(--color-ink-muted))] line-through">{show(r.before, r.field, t)}</span>
                       {" → "}
                     </>
                   )}
-                  <span className="text-[oklch(var(--color-ink))]">{show(r.after)}</span>
+                  <span className="text-[oklch(var(--color-ink))]">{show(r.after, r.field, t)}</span>
                 </dd>
               </div>
             ))}
@@ -161,7 +185,7 @@ function PermissionChangesContent() {
   const logs = useMemo(() => data ?? [], [data]);
   const returned = logs.length;
   const days = useMemo(() => {
-    const out: { key: string; logs: AuditLogEntry[] }[] = [];
+    const out: { key: string; logs: AuditTimelineEntry[] }[] = [];
     for (const log of logs) {
       const key = localDayKey(log.timestamp);
       const last = out[out.length - 1];

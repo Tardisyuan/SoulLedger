@@ -137,6 +137,30 @@ it("shows at most three change rows, then 「另 N 项」; update dots are fille
   expect(entry.querySelector("[data-dot]")).toHaveAttribute("data-dot", "filled");
 });
 
+it("names the officer, and shows their role change in role names, not codes (5-U7)", async () => {
+  auditApi.timeline.mockResolvedValue({
+    data: [
+      log({
+        resource: "user", resource_id: "88", resource_label: "lu_pan",
+        changes: { role: ["VIEWER", "JUDGE"], extra_roles: [[], ["GUARDIAN"]] },
+      }),
+      log({ resource: "rolepermission", resource_id: "41", resource_label: "JUDGE" }),
+      log({ resource: "role", resource_id: "9", resource_label: "" }),
+    ],
+  });
+  renderRoute();
+  const [officer, grant, gone] = await screen.findAllByTestId("timeline-entry");
+  expect(within(officer).getByTestId("timeline-subject")).toHaveTextContent("lu_pan");
+  expect(officer).not.toHaveTextContent("#88");
+  const [role, extra] = within(officer).getAllByTestId("timeline-change");
+  expect(role).toHaveTextContent(`${tZh("users.role")}${tZh("users.roles.VIEWER")} → ${tZh("users.roles.JUDGE")}`);
+  expect(extra).toHaveTextContent(`${tZh("audit.timeline.no_extra_roles")} → ${tZh("users.roles.GUARDIAN")}`);
+  expect(within(grant).getByTestId("timeline-subject")).toHaveTextContent(tZh("users.roles.JUDGE"));
+  // The row is gone and has no name: the id is all there is.
+  expect(within(gone).queryByTestId("timeline-subject")).toBeNull();
+  expect(gone).toHaveTextContent("#9");
+});
+
 it("a create has no before: field names only, hollow dot", async () => {
   auditApi.timeline.mockResolvedValue({
     data: [log({ action: "CREATE", resource: "menubutton", changes: { name: [null, "导出处置"], code: [null, "export"] } })],
@@ -173,13 +197,13 @@ it("fewer rows than the limit: no 「显示更多」 and no cap note", async () 
   expect(screen.queryByText(tZh("audit.timeline.cap_reached"))).toBeNull();
 });
 
-it("filters: only the six permission resources; the pick goes to the server as the exact resource", async () => {
+it("filters: the permission resources and officers' role changes; the pick goes to the server as the exact resource", async () => {
   auditApi.timeline.mockResolvedValue({ data: [log({ resource: "role", resource_id: "3" })] });
   renderRoute();
   await screen.findAllByTestId("timeline-entry");
   const select = screen.getByRole("combobox", { name: tZh("audit.filter_resource") }) as HTMLSelectElement;
   expect(Array.from(select.options).map((o) => o.value)).toEqual([
-    "", "role", "rolepermission", "menu", "menubutton", "fieldpermission", "permission",
+    "", "role", "rolepermission", "menu", "menubutton", "fieldpermission", "permission", "user",
   ]);
   fireEvent.change(select, { target: { value: "role" } });
   await waitFor(() => expect(lastParams()).toEqual({ limit: 50, resource: "role" }));

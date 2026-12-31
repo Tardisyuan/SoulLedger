@@ -36,38 +36,10 @@ import { tenantLabel } from "@/src/lib/domainNames";
 import { useInitialUrlFilters, useUrlFilters, type UrlFieldRule } from "@/src/lib/useUrlFilters";
 import { AuditTabs } from "@/src/components/audit/AuditTabs";
 import { AuditAskBox } from "@/src/components/audit/AuditAskBox";
+import { describeAudit, impersonationSummary } from "@/src/components/audit/auditDescriptions";
 import { auditResourceLabel, datePresetStart, type DatePreset } from "@/src/components/audit/auditLabels";
 import { isAdminRole, isSystemAdminRole } from "@soulledger/core/domain/roles";
 import { auditActionsQuery } from "@soulledger/core/hooks/sharedQueries";
-
-/** 代看的两行摘要从 `changes` 按界面语言现拼(库里存的描述是 zh 固定句式)。其它动作返回 null。 */
-function impersonationSummary(g: AuditGroup, t: (key: string, params?: Record<string, string>) => string): string | null {
-  const changes = g.entries[0]?.changes as Record<string, unknown> | null | undefined;
-  if (!changes) return null;
-  const name = String(changes.target_name ?? "");
-  // 进殿查看(第五十四批 O-2):changes 里是 `hall`(殿代号),没有被看的人与理由。
-  if (typeof changes.hall === "string") {
-    if (g.action === "IMPERSONATE_START") return t("halls.audit.view_start", { hall: changes.hall });
-    if (g.action === "IMPERSONATE_END") {
-      return t("halls.audit.view_end", {
-        hall: changes.hall,
-        minutes: String(changes.minutes ?? 0),
-        pages: String(changes.pages ?? 0),
-      });
-    }
-  }
-  if (g.action === "IMPERSONATE_START") {
-    return t("audit.descriptions.impersonate_start", { name, reason: String(changes.reason ?? "") });
-  }
-  if (g.action === "IMPERSONATE_END") {
-    return t("audit.descriptions.impersonate_end", {
-      name,
-      minutes: String(changes.minutes ?? 0),
-      pages: String(changes.pages ?? 0),
-    });
-  }
-  return null;
-}
 
 /**
  * 动作与资源的筛选项来自后端(`/audit-logs/actions/`、`/audit-logs/resources/`),不再手写:
@@ -79,16 +51,6 @@ function withCurrent(values: readonly string[], current: string): string[] {
   return current && !values.includes(current) ? [...values, current] : [...values];
 }
 
-/**
- * 殿的设置 / 印字 / 助手开关写的审计描述是英文固定句式 + 殿代码(存库原样,向后兼容);
- * 页面按已知句式走 i18n,认不得的描述原样显示。
- */
-const HALL_DESCRIPTIONS: [prefix: string, key: string][] = [
-  ["hall settings ", "audit.descriptions.hall_settings"],
-  ["hall seal glyphs ", "audit.descriptions.hall_seal_glyphs"],
-  ["hall assistant switch ", "audit.descriptions.hall_assistant_switch"],
-];
-
 /** `changes.action` values that have a name in the lexicon; any other value stays unshown, as before. */
 const CHANGE_ACTION_KEYS: Record<string, string> = {
   "credentials.print_slip": "soul_accounts.credentials.print_slip",
@@ -97,15 +59,6 @@ const CHANGE_ACTION_KEYS: Record<string, string> = {
 function changeActionLabels(g: AuditGroup, t: (key: string) => string): string[] {
   const keys = g.entries.map((e) => CHANGE_ACTION_KEYS[String(e.changes?.action ?? "")]).filter(Boolean);
   return Array.from(new Set(keys)).map((k) => t(k));
-}
-
-function describeAudit(description: string, t: (key: string, params?: Record<string, string>) => string): string {
-  for (const [prefix, key] of HALL_DESCRIPTIONS) {
-    if (description.startsWith(prefix) && description.length > prefix.length) {
-      return t(key, { code: description.slice(prefix.length) });
-    }
-  }
-  return description;
 }
 
 /** 常驻的筛选记在本浏览器。搜索框的字不记(属于一次到访);「殿」不记:它只在全局管理员有清单时才画,
@@ -380,7 +333,7 @@ function AuditPageContent() {
           <TreeName depth={lead ? 0 : 1}>
             <div className="min-w-0">
               <div className="text-[oklch(var(--color-ink))]">
-                {impersonationSummary(g, t) ?? (g.descriptions.length > 0 ? g.descriptions.map((d) => describeAudit(d, t)).join(" · ") : g.resources.map((r) => auditResourceLabel(t, r)).join(" + "))}
+                {impersonationSummary(g.action, g.entries[0]?.changes, t) ?? (g.descriptions.length > 0 ? g.descriptions.map((d) => describeAudit(d, t)).join(" · ") : g.resources.map((r) => auditResourceLabel(t, r)).join(" + "))}
                 {lead && repeats > 1 && (
                   <button
                     type="button"

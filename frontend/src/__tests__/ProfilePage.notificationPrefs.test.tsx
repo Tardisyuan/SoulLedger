@@ -9,7 +9,7 @@ import { renderWithProviders } from "./support/render";
 
 jest.mock("next/navigation", () => ({ useRouter: () => ({ push: jest.fn() }) }));
 jest.mock("@soulledger/core/api", () => ({
-  authApi: { profile: jest.fn(), updateProfile: jest.fn(), changePassword: jest.fn(), preferences: jest.fn(), updatePreferences: jest.fn() },
+  authApi: { profile: jest.fn(), updateProfile: jest.fn(), changePassword: jest.fn(), preferences: jest.fn(), updatePreferences: jest.fn(), recentLogins: jest.fn().mockResolvedValue({ data: [] }) },
   notificationsApi: { emailStatus: jest.fn() },
   sessionsApi: { list: jest.fn().mockResolvedValue({ data: [] }) },
   mfaApi: { status: jest.fn().mockResolvedValue({ data: { enabled: false, required: false, confirmed_at: null, last_used_at: null, last_used_method: "", recovery_codes_remaining: 0 } }) },

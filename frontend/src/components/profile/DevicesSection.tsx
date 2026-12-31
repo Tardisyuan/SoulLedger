@@ -5,6 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import type { SignInSession } from "@soulledger/core/api";
 import { useRevokeOtherSessions, useRevokeSession, useSignInSessions } from "@soulledger/core/hooks/useSignInSessions";
 import { signInSessionKeys } from "@soulledger/core/query_keys";
+import { deviceName } from "@soulledger/core/domain/signInLabels";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { showToast } from "@/src/components/ui/Toast";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -147,7 +148,7 @@ function DeviceRow({
     <li data-testid="device-row" data-current={row.current ? "true" : "false"} className={ROW}>
       <span className="flex flex-col">
         <span className="flex items-center gap-2 font-medium">
-          {row.label}
+          {deviceName(t, row.label)}
           {row.current ? <Badge tone="neutral">{t("profile.devices.this")}</Badge> : null}
         </span>
         {row.trusted_until ? (
