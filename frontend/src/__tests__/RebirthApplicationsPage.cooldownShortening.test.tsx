@@ -16,7 +16,6 @@ jest.mock("@soulledger/core/api", () => ({
   PAGE_SIZE: 20,
   soulAccountsApi: {
     rebirthApplications: jest.fn(),
-    decideCrossCivilization: jest.fn(),
     cooldownShortenings: jest.fn(),
     cooldownShortening: jest.fn(),
     cooldownShorteningCounts: jest.fn(),

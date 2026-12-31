@@ -574,6 +574,8 @@ describe("data on the map (2026-11-08 B)", () => {
     expect(badgeText({ held: 40, capacity: 40 })).toBe("■ 40 / 40");
     expect(badgeText({ held: 37, capacity: 40 })).toBe("◐ 37 / 40");
     expect(badgeText({ held: 3, capacity: null })).toBe("3 / —");
+    // 永恒的去处不设容量,只写人数(用户 2027-01-01)。
+    expect(badgeText({ held: 3, capacity: null, uncapped: true })).toBe("3");
     expect(loadOf(3, null)).toBeNull();
   });
 

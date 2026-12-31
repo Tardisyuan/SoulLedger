@@ -220,10 +220,10 @@ describe("到殿办理 / 灵魂账号 (第四十一批 H-a)", () => {
 describe("转世配额 (第五十一批 Q-1)", () => {
   const limitBox = (form: string) => screen.getByLabelText(`reincarnation.forms.${form} · tenants.settings.rebirth_quota_limit_col`);
 
-  it("seven rows — the six paths, then 未归类 — seeded from the hall's stored limits, blank = no limit", () => {
+  it("Diyu: the six paths and nothing else, seeded from the hall's stored limits, blank = no limit", () => {
     renderDialog(tenant({ settings: { rebirth_monthly_quota: { DIVINE: 20, HELL_BEING: 0 } } }));
     const rows = [...document.querySelectorAll("[data-quota-form]")].map((r) => r.getAttribute("data-quota-form"));
-    expect(rows).toEqual(["DIVINE", "HUMAN", "ASURA", "ANIMAL", "HUNGRY_GHOST", "HELL_BEING", "OTHER"]);
+    expect(rows).toEqual(["DIVINE", "HUMAN", "ASURA", "ANIMAL", "HUNGRY_GHOST", "HELL_BEING"]);
     expect(limitBox("DIVINE")).toHaveValue("20");
     expect(limitBox("HUMAN")).toHaveValue("");
     expect(limitBox("HUMAN")).toHaveAttribute("placeholder", "tenants.settings.rebirth_quota_unlimited");
@@ -236,10 +236,10 @@ describe("转世配额 (第五十一批 Q-1)", () => {
     update.mockResolvedValue({ data: tenant() });
     renderDialog(tenant({ settings: { rebirth_monthly_quota: { DIVINE: 20, ASURA: 5 } } }));
     fireEvent.change(limitBox("DIVINE"), { target: { value: "" } });
-    fireEvent.change(limitBox("OTHER"), { target: { value: "0" } });
+    fireEvent.change(limitBox("ANIMAL"), { target: { value: "0" } });
     save();
     await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
-    expect(update.mock.calls[0][1].rebirth_monthly_quota).toEqual({ DIVINE: null, OTHER: 0 });
+    expect(update.mock.calls[0][1].rebirth_monthly_quota).toEqual({ DIVINE: null, ANIMAL: 0 });
   });
 
   it("nothing touched: the field is not in the request at all", async () => {

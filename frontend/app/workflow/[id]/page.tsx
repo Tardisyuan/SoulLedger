@@ -898,6 +898,8 @@ export default function WorkflowDetailPage() {
                     value={terminateReason}
                     onChange={(e) => setTerminateReason(e.target.value)}
                     placeholder={t("workflow.detail.terminate_reason_placeholder")}
+                    // 转生申请:灵魂在 App 里读到这一句(走查 2027-01-01 中 18)。
+                    description={workflow.case_type === "REBIRTH_APPLICATION" ? t("workflow.detail.terminate_reason_soul_reads") : undefined}
                     rows={3}
                   />
                   <div className="flex justify-end">

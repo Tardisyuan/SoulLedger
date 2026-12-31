@@ -1952,9 +1952,6 @@ export class ApiMock {
     // 缩短冷却申请(A11):页签上的待决定数来自 counts/,列表在点开页签时才取。
     this.on("GET", "/soul-accounts/cooldown-shortenings/counts/", { PENDING: 0, APPROVED: 0, REJECTED: 0 });
     this.on("GET", "/soul-accounts/cooldown-shortenings/", paginated([]));
-    this.on("POST", "/soul-accounts/rebirth-applications/:id/cross-civilization/", (call) => ({
-      body: { ...REBIRTH_APPLICATIONS[0], cross_civilization: call.body.cross_civilization },
-    }));
     this.on("GET", "/workflows/:id/", REBIRTH_WORKFLOW);
     // 手动发起审批(W-11)。登记在 `/workflows/:id/` 之后:后登记的先匹配,否则 `case-types` 会被当成一个 id。
     // `?soul=` is the start dialog; `?civilization=` lists every type the civilization has.
