@@ -348,7 +348,7 @@ function ActivityPanel({
 
 export default function WelcomePage() {
   const { t, formatDate } = useI18n();
-  const { user } = useTenant();
+  const { user, permissionsReady } = useTenant();
   const { hasPermission } = usePermissions();
   const name = user?.display_name || user?.username || "";
   const skin = civSkinOf(user?.tenant?.code ?? null);
@@ -396,8 +396,9 @@ export default function WelcomePage() {
   const canStats = userId === null || hasPermission("ledger.read");
   const asOf = asOfAt ? formatDate(asOfAt, { hour: "2-digit", minute: "2-digit" }) : null;
   useEffect(() => {
-    if (canStats) loadStats();
-  }, [canStats, loadStats]);
+    // On the first frame a signed-in account still reads as anonymous: ask once it is known.
+    if (permissionsReady !== false && canStats) loadStats();
+  }, [permissionsReady, canStats, loadStats]);
 
   /**
    * 最近活动:审计日志里**我的**最近六条(`?user=<id>`,AuditLogViewSet 的 filterset 字段)。

@@ -8,7 +8,7 @@ import { useI18n } from "@/src/contexts/I18nContext";
 import { BaseModal } from "@/src/components/ui/Modal";
 import { Button } from "@/src/components/ui/Button";
 import { showToast } from "@/src/components/ui/Toast";
-import { useSecondFactor } from "./SecondFactorPrompt";
+import { toastRefusal, useSecondFactor } from "./SecondFactorPrompt";
 
 /**
  * 管理员「重置密码」(2026-10-29 用户决定第 8 条):先确认(说清后果),再显示服务端给的一次性设置链接
@@ -27,8 +27,8 @@ export function PasswordResetDialog({ user, onClose }: { user: User; onClose: ()
       setResult(data);
       void queryClient.invalidateQueries({ queryKey: userKeys.all });
     },
-    onError: () => {
-      showToast(t("users.reset_password.failed"), "error");
+    onError: (error) => {
+      toastRefusal(t, error, t("users.reset_password.failed"));
       onClose();
     },
   });

@@ -122,8 +122,8 @@ class RoleCreateUpdateSerializer(serializers.ModelSerializer):
         fields = ["name", "display_name", "description"]
 
     def validate_name(self, value):
-        # Only allow uppercase letters and underscores
-        if not value.replace("_", "").isalpha():
+        # Only allow uppercase letters and underscores (ASCII: `isalpha` alone takes 中文 for letters)
+        if not (value.isascii() and value.replace("_", "").isalpha()):
             raise serializers.ValidationError(
                 "Role name must contain only letters and underscores"
             )
@@ -350,7 +350,7 @@ class ExportedRoleSerializer(serializers.Serializer):
     name = serializers.CharField(max_length=20)
 
     def validate_name(self, value):
-        if not value.replace("_", "").isalpha() or value != value.upper():
+        if not (value.isascii() and value.replace("_", "").isalpha()) or value != value.upper():
             raise serializers.ValidationError("Role name must be upper-case letters and underscores")
         if value == "SOUL":
             raise serializers.ValidationError("'SOUL' is reserved for soul accounts and cannot be a role")

@@ -248,6 +248,11 @@ def _log(soul, payload, actor, *, tenant=None):
     )
 
 
+def _hall(key, tenant):
+    """`hall_params` under a dispatch notice's own placeholder (`{{source}}` / `{{target}}`)."""
+    return {name.replace("tenant", key): value for name, value in hall_params([tenant.code]).items()}
+
+
 class DispatchService:
     """
     Service for managing cross-tenant soul dispatch operations.
@@ -486,12 +491,12 @@ class DispatchService:
         populations.
         """
         target_users = _holders([dispatch_record.target_tenant], "dispatch.read")
-        soul_name, source_code = dispatch_record.soul.name, dispatch_record.source_tenant.code
+        soul_name, source = dispatch_record.soul.name, _hall("source", dispatch_record.source_tenant)
         record_id = str(dispatch_record.id)
 
         def send():
             _notify_localized(
-                target_users, "DISPATCH_PROPOSED", {"soul": soul_name, "source": source_code}, record_id,
+                target_users, "DISPATCH_PROPOSED", {"soul": soul_name, **source}, record_id,
             )
 
         _after_commit(send)
@@ -568,7 +573,7 @@ class DispatchService:
         """Notify source tenant about dispatch approval/rejection."""
         target_users = _holders([dispatch_record.source_tenant], "dispatch.read")
         notification_type = "DISPATCH_APPROVED" if approved else "DISPATCH_REJECTED"
-        params = {"soul": dispatch_record.soul.name, "target": dispatch_record.target_tenant.code}
+        params = {"soul": dispatch_record.soul.name, **_hall("target", dispatch_record.target_tenant)}
         if not approved:
             params["reason"] = reason
             if not reason:
@@ -754,13 +759,13 @@ class DispatchService:
     def _notify_cancelled(dispatch_record, reason):
         """告诉执行地:这次移交已被发起方取消(他们的待批列表里它已经消失)。"""
         target_users = _holders([dispatch_record.target_tenant], "dispatch.read")
-        soul_name, source_code = dispatch_record.soul.name, dispatch_record.source_tenant.code
+        soul_name, source = dispatch_record.soul.name, _hall("source", dispatch_record.source_tenant)
         record_id = str(dispatch_record.id)
 
         def send():
             _notify_localized(
                 target_users, "DISPATCH_CANCELLED",
-                {"soul": soul_name, "source": source_code, "reason": reason}, record_id,
+                {"soul": soul_name, **source, "reason": reason}, record_id,
             )
 
         _after_commit(send)
@@ -1233,7 +1238,7 @@ class CrossTenantJudgmentService:
 
     @staticmethod
     def notify_sentence(judgment, seat):
-        """发起方的判官(§5.1 `cross_sentence_submitted`):只带灵魂名、文明代码、节点序号,
+        """发起方的判官(§5.1 `cross_sentence_submitted`):只带灵魂名、殿名、节点序号,
         加计划所属文明(`plan_civ`,地府的正文仍说「受刑计划」,第十三批)。提交后发。"""
         source = (Judgment.all_objects.filter(pk=judgment.judgment_id)
                   .select_related("soul__tenant", "soul__home_tenant").first())
@@ -1241,7 +1246,7 @@ class CrossTenantJudgmentService:
         notify_judges(
             {judgment.initiating_tenant_id}, "cross_sentence_submitted",
             {**(soul_params(soul) if soul else {"soul": ""}), "order": seat.node_order,
-             "tenant": seat.participant_tenant.code},
+             **hall_params([seat.participant_tenant.code])},
             judgment.pk, related_resource="CrossTenantJudgment",
         )
 

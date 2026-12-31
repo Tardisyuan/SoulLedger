@@ -120,8 +120,9 @@ MESSAGES = {
         "invite": {
             "title": "加入 SoulLedger",
             "link_label": "设置密码链接",
-            "note": "管理员邀请你成为官员。链接 7 天内有效,只能用一次;设好密码后即可登录。如不认识发件方,请忽略本邮件。",
-            "text": "管理员邀请你成为 SoulLedger 官员。设置密码的链接(7 天内有效,只能用一次):\n{{url}}\n如不认识发件方,请忽略本邮件。",
+            "username": "用户名",
+            "note": "管理员邀请你成为官员。链接 7 天内有效,只能用一次;设好密码后,用用户名或这个邮箱登录。如不认识发件方,请忽略本邮件。",
+            "text": "管理员邀请你成为 SoulLedger 官员。设置密码的链接(7 天内有效,只能用一次):\n{{url}}\n登录用的用户名:{{username}}(也可以用这个邮箱)。\n如不认识发件方,请忽略本邮件。",
         },
         "changed": {
             "title": "密码已修改",
@@ -145,8 +146,9 @@ MESSAGES = {
         "invite": {
             "title": "Join SoulLedger",
             "link_label": "Set your password",
-            "note": "An administrator invited you as an officer. The link works once and expires in 7 days; set a password and sign in. If you do not know the sender, ignore this email.",
-            "text": "An administrator invited you as a SoulLedger officer. Link to set your password (works once, expires in 7 days):\n{{url}}\nIf you do not know the sender, ignore this email.",
+            "username": "Username",
+            "note": "An administrator invited you as an officer. The link works once and expires in 7 days; set a password, then sign in with the username or this email. If you do not know the sender, ignore this email.",
+            "text": "An administrator invited you as a SoulLedger officer. Link to set your password (works once, expires in 7 days):\n{{url}}\nYour username: {{username}} (this email address works too).\nIf you do not know the sender, ignore this email.",
         },
         "changed": {
             "title": "Your password was changed",
@@ -163,9 +165,13 @@ def _send(user, kind: str, url: str | None = None) -> None:
     locale = email_locale(user)
     pack = MESSAGES[locale][kind]
     rows = [(pack["link_label"], url)] if url else []
+    if "username" in pack:
+        rows.insert(0, (pack["username"], user.username))
+    title = pack["title"]
     send_neutral_mail(
-        f"SoulLedger {pack['title']}", fill(pack["text"], url=url or ""),
-        heading=pack["title"], rows=rows, notes=[pack["note"]], to=[user.email], locale=locale,
+        title if "SoulLedger" in title else f"SoulLedger {title}",
+        fill(pack["text"], url=url or "", username=user.username),
+        heading=title, rows=rows, notes=[pack["note"]], to=[user.email], locale=locale,
     )
 
 

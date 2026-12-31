@@ -145,9 +145,9 @@ class Tenant(AuditUserFields, models.Model):
 
     @property
     def hall_names(self):
-        """{locale: 殿司展示名},键与 App 的三个语言包同名。空的退回 zh,再退回 `display_name`。"""
+        """{locale: 殿司展示名},键与 App 的三个语言包同名。空的退回 zh,再退回 `display_name`;英文先退回建殿时填的英文名。"""
         zh = self.hall_name or self.display_name
-        return {"zh-Hans": zh, "en": self.hall_name_en or zh, "egy": self.hall_name_egy or zh}
+        return {"zh-Hans": zh, "en": self.hall_name_en or self.display_name_en or zh, "egy": self.hall_name_egy or zh}
 
 
     # `Notification` (in-app notification for dispatch invitations, judgment

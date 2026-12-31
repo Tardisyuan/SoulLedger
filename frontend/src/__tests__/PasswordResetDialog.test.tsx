@@ -54,3 +54,16 @@ it("asks for the caller's own code when the target is another administrator", as
   expect(reset).toHaveBeenNthCalledWith(3, 7, { mfa_method: "totp", mfa_code: "123456" });
   await waitFor(() => expect(screen.queryByTestId("second-factor-code")).not.toBeInTheDocument());
 });
+
+it.each([
+  ["admin_target_global_only", zh("users.second_factor.admin_target_global_only")],
+  ["something_else", zh("users.reset_password.failed")],
+])("a refusal (%s) is one toast", async (code, sentence) => {
+  const { showToast } = jest.requireMock("@/src/components/ui/Toast") as { showToast: jest.Mock };
+  showToast.mockClear();
+  reset.mockRejectedValueOnce(refusal(403, { code }));
+  renderDialog({ role: "ADMIN" });
+  fireEvent.click(screen.getByTestId("password-reset-confirm"));
+  await waitFor(() => expect(showToast).toHaveBeenCalledWith(sentence, "error"));
+  expect(showToast).toHaveBeenCalledTimes(1);
+});

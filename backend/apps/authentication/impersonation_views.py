@@ -74,7 +74,7 @@ class ImpersonateStartView(APIView):
         if target.pk == request.user.pk:
             return _fail("impersonate_self", "不能代看自己。")
         if is_admin(target):
-            return _fail("impersonate_admin", "不能代看另一位系统管理员。")
+            return _fail("impersonate_admin", "不能代看管理员。")
         if target.role == "SOUL" or not target.is_active:
             return _fail("impersonate_unavailable", "这个账号现在不能被代看。")
 

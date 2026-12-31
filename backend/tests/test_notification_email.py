@@ -6,6 +6,7 @@
 from datetime import timedelta
 
 import pytest
+from django.conf import settings
 from django.core import mail
 from django.utils import timezone
 
@@ -98,6 +99,8 @@ def test_only_opted_in_officers_with_an_address_in_this_tenant_are_emailed(cn_te
     assert [m.to for m in mail.outbox] == [["opted@example.com"]]
     assert "请求改派" in mail.outbox[0].subject
     assert "请求改派案件" in mail.outbox[0].body and "待你处理" in mail.outbox[0].body
+    link = f"{settings.DESK_URL}/notifications"
+    assert link in mail.outbox[0].body and f'href="{link}"' in mail.outbox[0].alternatives[0][0]
     rows = NotificationEmail.objects.select_related("notification__user")
     assert [(r.notification.user.username, r.sent) for r in rows] == [("opted", True)]
     # 没邮箱的:跳过,不记录;别的租户的:这一轮不碰。

@@ -539,6 +539,7 @@ def carry_out(soul, tenant, fate, judges, stats):
     if fate in ("reborn", "full"):
         form = "HUMAN" if soul.home_civilization == "CHINESE" else "OTHER"
         ReincarnationService.complete_rebirth(soul=soul, disposition=None, new_identity=f"{soul.name}·来世", rebirth_form=form)
+        PLANNED.pop(soul.pk, None)  # the new life starts from what it inherited, not from the last life's score
         mark(soul.pk, name, "reborn")
     stats[fate] = stats.get(fate, 0) + 1
 
@@ -820,7 +821,8 @@ def seed_rebirth_states(admin):
         return
     for app, status in zip(rows[:2], ("EXCEPTION", "APPEAL"), strict=True):
         app.workflow.status = status
-        app.workflow.save(update_fields=["status"])  # post_save → `rebirth.sync_from_workflow`
+        app.workflow.save(update_fields=["status"])
+        rebirth.sync_from_workflow(app.workflow_id)  # nothing in the app writes these two states; the seed does both halves
     ended = rows[2]
     ended.workflow.terminate(admin, "申请人另有未结之案,先行终止。")
     try:

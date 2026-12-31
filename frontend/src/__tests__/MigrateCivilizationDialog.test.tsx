@@ -142,14 +142,18 @@ describe("表单", () => {
 
 describe("拒绝态", () => {
   it("只列件数不为 0 的项,各带「去看 ›」;文明格降色、主按钮不可点;清空后换回表单", async () => {
-    (usersApi.migrateOpenWork as jest.Mock).mockResolvedValueOnce({ data: { claimed: 3, approvals: 1, dispatch: 0, cross: 1, kinds: {} } });
+    (usersApi.migrateOpenWork as jest.Mock).mockResolvedValueOnce({ data: { claimed: 3, approvals: 1, dispatch: 0, cross: 1, kinds: { judgments: 1, city_gods: 2, letters: 1, approval_nodes: 1, cross_judgments: 1 } } });
     dialog();
     expect(await screen.findByText("users.migrate_civ.blocked_title")).toBeInTheDocument();
-    expect(screen.getByTestId("migrate-civ-blocked-claimed")).toHaveTextContent("users.migrate_civ.blocked.claimed(3)");
+    expect(screen.getByTestId("migrate-civ-blocked-claimed")).toHaveTextContent("users.migrate_civ.blocked.claimed(1)");
     expect(screen.getByTestId("migrate-civ-blocked-approvals")).toBeInTheDocument();
     expect(screen.getByTestId("migrate-civ-blocked-cross")).toBeInTheDocument();
     expect(screen.queryByTestId("migrate-civ-blocked-dispatch")).not.toBeInTheDocument();
     expect(within(screen.getByTestId("migrate-civ-blocked-claimed")).getByRole("link")).toHaveAttribute("href", "/judgment");
+    // A seat and a letter are not on the judgment list: each its own row and page.
+    expect(within(screen.getByTestId("migrate-civ-blocked-city_gods")).getByRole("link")).toHaveAttribute("href", "/city-gods");
+    expect(within(screen.getByTestId("migrate-civ-blocked-letters")).getByRole("link")).toHaveAttribute("href", "/soul-inbox");
+    expect(screen.queryByTestId("migrate-civ-blocked-tudi_gods")).not.toBeInTheDocument();
     expect(cell("EUROPEAN")).toBeDisabled();
     expect(screen.queryByLabelText(/users\.migrate_civ\.reason/)).not.toBeInTheDocument();
     expect(submit()).toBeDisabled();

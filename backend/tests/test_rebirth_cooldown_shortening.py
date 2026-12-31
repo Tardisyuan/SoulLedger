@@ -407,3 +407,22 @@ def test_officer_list_is_ordered_by_the_server_remaining_cooldown_then_ended_the
     # 筛选仍可用,顺序规则不变。
     only = officer.get(OFFICER, {"status": "PENDING"}).data["results"]
     assert [r["id"] for r in only] == [made["b"], made["a"], made["c"]]
+
+
+def test_a_request_whose_cooldown_is_over_does_not_count_as_waiting(
+    cn_tenant, judge_user, django_capture_on_commit_callbacks
+):
+    """走查 2026-12-30:冷却已结束的待决申请批不了,页签的「待决定」数不算它;列表里仍在。提交写进时间线。"""
+    from datetime import timedelta
+
+    from apps.events.models import SoulEvent
+
+    account, client, application = _rejected_soul(cn_tenant, judge_user, django_capture_on_commit_callbacks)
+    row_id = _request(client).data["id"]
+    [event] = SoulEvent.objects.filter(soul=account.soul, event_type="COOLDOWN_SHORTENING_REQUESTED")
+    assert event.payload["request_id"] == row_id
+    officer = officer_client(judge_user)
+    assert officer.get(f"{OFFICER}counts/").data["PENDING"] == 1
+    RebirthApplication.objects.filter(pk=application.pk).update(decided_at=timezone.now() - timedelta(days=40))
+    assert officer.get(f"{OFFICER}counts/").data == {"PENDING": 0, "APPROVED": 0, "REJECTED": 0}
+    assert officer.get(OFFICER, {"status": "PENDING"}).data["count"] == 1

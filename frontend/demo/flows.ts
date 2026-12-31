@@ -157,8 +157,24 @@ function desk(rec: Recording, query: URLSearchParams): Answer {
     total: totals[group],
     rows: open.filter((row) => groupOf(row, me) === group).slice(0, DESK_ROWS),
   }));
-  const hall = read(rec, "/judgment/hall-stats/", qs()).data as Row | null;
+  const hall = hallStats(rec, qs()).data as Row | null;
   return ok({ groups, counts, month_done_pct: (hall && !Array.isArray(hall) ? hall.month_done_pct : null) ?? null });
+}
+
+/** `GET /judgment/hall-stats/`: the recorded month, moved by what the visitor has concluded or reopened since
+ * (`hall_stats.overview`: done / (done + pending), rounded). */
+function hallStats(rec: Recording, query: URLSearchParams): Answer {
+  const recorded = read(rec, "/judgment/hall-stats/", query);
+  const hall = recorded.data as { pending: number; concluded_this_month: number } | null;
+  if (recorded.status !== 200 || !hall) return recorded;
+  const civ = query.get("civilization");
+  const wasOpen = new Set((rec.lists["/judgment/"]?.rows ?? []).filter(inQueue).map((r) => String(r.id)));
+  const rows = judgmentsNow(rec).filter((r) => !civ || r.civilization === civ);
+  const closed = rows.filter((r) => wasOpen.has(String(r.id)) && !isPending(r)).length;
+  const opened = rows.filter((r) => !wasOpen.has(String(r.id)) && inQueue(r)).length;
+  const pending = Math.max(0, hall.pending - closed + opened);
+  const done = hall.concluded_this_month + closed;
+  return ok({ ...hall, pending, concluded_this_month: done, month_done_pct: done + pending ? Math.round((100 * done) / (done + pending)) : null });
 }
 
 const eventKey = (r: Row) => {
@@ -1053,6 +1069,7 @@ export function derived(rec: Recording, path: string, query: URLSearchParams): A
   // The real feed is who you follow; a visitor came to see the circle, so here it is everyone's posts.
   if (path === "/social/posts/feed/") return listOf(rowsNow(rec, "/social/posts/"), query, {});
   if (path === "/judgment/queue-counts/") return queueCounts(rec, query);
+  if (path === "/judgment/hall-stats/") return hallStats(rec, query);
   if (path === "/dispatch/records/proposed/" || path === "/dispatch/records/history/") {
     const pending = path.endsWith("proposed/");
     const rows = rowsNow(rec, "/dispatch/records/").filter((d) => (d.status === "PROPOSED") === pending && d.status !== "DRAFT");

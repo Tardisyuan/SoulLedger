@@ -523,6 +523,16 @@ def _rebirth_sync():
             "REBIRTH_STATUS_CHANGED")
 
 
+def _rebirth_cooldown_request():
+    from apps.soul_accounts import rebirth
+    from apps.soul_accounts.models import CooldownShorteningRequest
+
+    account, _application = _rejected_application()
+    return (lambda: rebirth.request_cooldown_shortening(SoulAccount.objects.get(pk=account.pk), "家中有事"),
+            lambda: CooldownShorteningRequest.objects.filter(account_id=account.pk).exists(),
+            "COOLDOWN_SHORTENING_REQUESTED")
+
+
 def _rebirth_cooldown_decide():
     from apps.soul_accounts import rebirth
     from apps.soul_accounts.models import CooldownShorteningRequest, CooldownShorteningStatus
@@ -931,6 +941,7 @@ PATHS = {
     "rebirth_appeal/REBIRTH_STATUS_CHANGED": _rebirth_appeal("REBIRTH_STATUS_CHANGED"),
     "rebirth_sync/REBIRTH_STATUS_CHANGED": _rebirth_sync,
     "devour/JUDGMENT_APPEAL_DECIDED": _devour_voids_the_appeal,
+    "rebirth_cooldown_request/COOLDOWN_SHORTENING_REQUESTED": _rebirth_cooldown_request,
     "rebirth_cooldown_decide/COOLDOWN_SHORTENING_DECIDED": _rebirth_cooldown_decide,
     "rebirth_cross_civ/REBIRTH_CROSS_CIV_DECIDED": _rebirth_cross_civ,
     # workflow decisions: the timeline event is written in the decision's transaction (`record_events`)

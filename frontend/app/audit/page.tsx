@@ -32,7 +32,7 @@ import { Button } from "@/src/components/ui/Button";
 import { cn } from "@/lib/utils";
 import { resolveEnumDisplay } from "@/src/lib/domainDisplay";
 import { auditActionGlyph } from "@/src/lib/auditActionGlyph";
-import { civSkinOf } from "@/src/lib/civSkin";
+import { tenantLabel } from "@/src/lib/domainNames";
 import { useInitialUrlFilters, useUrlFilters, type UrlFieldRule } from "@/src/lib/useUrlFilters";
 import { AuditTabs } from "@/src/components/audit/AuditTabs";
 import { AuditAskBox } from "@/src/components/audit/AuditAskBox";
@@ -158,7 +158,7 @@ export default function AuditPage() {
 }
 
 function AuditPageContent() {
-  const { t, formatDate, formatDateTime } = useI18n();
+  const { t, locale, formatDate, formatDateTime } = useI18n();
   usePlaque({ hall: useHall(t("plaque.office.records")) });
   // `hasPermission("audit.read")`, not `isAdmin`.
   //
@@ -270,12 +270,9 @@ function AuditPageContent() {
   const actionLabel = (action: string) => resolveEnumDisplay(t, "audit.actions", action).label ?? action;
   const resourceLabel = (resource: string) => auditResourceLabel(t, resource);
 
-  // 殿的清单。一个殿的名字按文明的冥界名写(同身份带),认不出文明才退回租户展示名。
+  // 殿的清单。名字与别处同一个写法:一个文明有两座殿时,按冥界名写分不出来。
   const { data: halls } = useTenantNames({ enabled: isGlobalAdmin });
-  const hallLabel = (hall: Tenant) => {
-    const civ = civSkinOf(hall.code);
-    return civ === "neutral" ? hall.display_name : t(`plaque.realm.${civ}`);
-  };
+  const hallLabel = (hall: Tenant) => tenantLabel(t, hall, locale);
 
   const { data, isLoading, isError, error: listError, refetch } = useQuery({
     queryKey: ["audit", page, actionFilter, resourceFilter, hallFilter, datePreset, ordering, traceFilter, debouncedSearch, debouncedOperator, askExtra],

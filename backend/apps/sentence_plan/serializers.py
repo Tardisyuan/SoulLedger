@@ -9,6 +9,7 @@ from apps.core.tenant import request_tenant
 from apps.core.viewer import sees, viewer_tenant_id
 from apps.sentence_plan.models import (
     SentenceNode,
+    SentenceNodeStatus,
     SentencePlan,
     SentencePlanRequest,
     SentenceRequestKind,
@@ -49,6 +50,11 @@ class SentenceLastRefusalSerializer(serializers.Serializer):
 class SentenceNodeSerializer(serializers.ModelSerializer):
     #: 非空 = 这一站的调拨被拒或取消过、现在退回了 PENDING,官员可以重新发起(不含灵魂端:soul_view 是白名单)。
     last_refusal = serializers.SerializerMethodField()
+    #: 站到了、处置还没执行(`views._ordered_children` 注解)。
+    awaiting_execution = serializers.SerializerMethodField()
+
+    def get_awaiting_execution(self, obj) -> bool:
+        return obj.status == SentenceNodeStatus.ACTIVE and getattr(obj, "awaiting_execution", False)
 
     @extend_schema_field(SentenceLastRefusalSerializer(allow_null=True))
     def get_last_refusal(self, obj):
@@ -61,7 +67,7 @@ class SentenceNodeSerializer(serializers.ModelSerializer):
             "realm_code", "sentence_years", "is_eternal", "memory_reset",
             "disposition_id", "dispatch_record_id", "added_by_judgment_id",
             "added_by_request_id", "removed_by_request_id",
-            "reason", "activated_at", "completed_at", "last_refusal",
+            "reason", "activated_at", "completed_at", "last_refusal", "awaiting_execution",
         ]
         read_only_fields = fields
 

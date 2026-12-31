@@ -12,6 +12,7 @@ import {
   type WebhookDeliveryStatus,
 } from "@soulledger/core/api";
 import { useI18n } from "@/src/contexts/I18nContext";
+import { useTenant } from "@/src/contexts/TenantContext";
 import { useToast } from "@/src/contexts/ToastContext";
 import { DataTable } from "@/components/ui/data-table";
 import { PageSection } from "@/components/ui/page-section";
@@ -64,6 +65,7 @@ function EventName({ value, className }: { value: string; className?: string }) 
 
 export function WebhooksPanel() {
   const { t } = useI18n();
+  const { user } = useTenant();
   const { showToast } = useToast();
   const queryClient = useQueryClient();
   const [page, setPage] = useState(1);
@@ -117,9 +119,12 @@ export function WebhooksPanel() {
       <PageSection
         title={t("death_sync.webhooks.title")}
         actions={
-          <Button type="button" size="sm" onClick={() => setEditing("new")}>
-            {t("death_sync.webhooks.create")}
-          </Button>
+          // A webhook hangs on one of the hall's own keys: an administrator without a hall has none to give it.
+          user?.tenant ? (
+            <Button type="button" size="sm" onClick={() => setEditing("new")}>
+              {t("death_sync.webhooks.create")}
+            </Button>
+          ) : undefined
         }
       >
         <p className="text-sm text-[oklch(var(--color-ink-muted))]">{t("death_sync.webhooks.intro")}</p>

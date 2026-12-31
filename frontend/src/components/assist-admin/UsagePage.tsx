@@ -10,6 +10,7 @@ import { QueryError } from "@/src/components/ui/PageError";
 import { ListSkeleton } from "@/components/ui/skeleton";
 import { AssistAdminTabs, MONO, MUTED, SUBTLE, Section, count, money, pct } from "./parts";
 import { fieldControl } from "@/src/components/ui/Field";
+import { tenantLabel } from "@/src/lib/domainNames";
 import { cn } from "@/lib/utils";
 
 /** `ALERT_SHARE` in backend/apps/soul_assist/usage.py. */
@@ -191,7 +192,7 @@ function UsageBody({ usage }: { usage: AssistAdminUsage }) {
         <Section title={t("assist_admin.usage.by_hall")} id="aa-by-hall">
           <Table
             head={[t("assist_admin.halls.hall"), t("assist_admin.usage.requests"), t("assist_admin.usage.answered"), t("assist_admin.usage.tokens"), t("assist_admin.usage.cost")]}
-            rows={usage.by_hall.map((h) => [h.code ?? t("assist_admin.usage.no_hall"), count(h.requests), count(h.answered), count(h.input_tokens + h.output_tokens), money(h.cost)])}
+            rows={usage.by_hall.map((h) => [h.code ? tenantLabel(t, { code: h.code }) : t("assist_admin.usage.no_hall"), count(h.requests), count(h.answered), count(h.input_tokens + h.output_tokens), money(h.cost)])}
           />
         </Section>
 

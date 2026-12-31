@@ -65,6 +65,12 @@ beforeEach(() => {
   adminSessionsApi.revokeUser.mockResolvedValue({ data: { revoked: 2 } });
 });
 
+it("names the hall, not its code", async () => {
+  renderRoute();
+  expect((await screen.findAllByText("中国地府")).length).toBeGreaterThan(0);
+  expect(screen.queryByText("CN_DIYU")).toBeNull();
+});
+
 describe("access", () => {
   it("without session.manage: denied, no request, no tab", () => {
     mockUser = { id: 2, username: "mod", role: "MODERATOR", permissions: ["audit.read"] };

@@ -414,6 +414,10 @@ def request_cooldown_shortening(account, reason, desired_remaining_days=None):
                 )
         except IntegrityError:
             raise SoulAccountError(REFUSALS["shortening_pending"], "shortening_pending", 409) from None
+        EventService.log(account.soul, "COOLDOWN_SHORTENING_REQUESTED", {
+            "request_id": str(shortening.pk), "application_id": str(application.pk),
+            "desired_remaining_days": desired_remaining_days,
+        })
     from apps.authentication.models import User
     from apps.officer_app.push import notify_users
 

@@ -104,7 +104,7 @@ describe("RoleFormModal", () => {
     expect(screen.getByDisplayValue("管理员")).toBeInTheDocument();
   });
 
-  it("makes a built-in role's name read-only and says why; a custom role's stays editable", () => {
+  it("makes a built-in role's name read-only and says why; a custom role's is read-only too", () => {
     const { unmount } = render(<RoleFormModal {...defaultProps} initialData={adminRole} />);
     const builtinName = screen.getByDisplayValue("ADMIN");
     expect(builtinName).toHaveAttribute("readonly");
@@ -117,10 +117,10 @@ describe("RoleFormModal", () => {
       <RoleFormModal {...defaultProps} initialData={{ ...adminRole, id: 2, name: "SCRIBE", display_name: "书记", is_builtin: false }} />
     );
     const customName = screen.getByDisplayValue("SCRIBE");
-    expect(customName).not.toHaveAttribute("readonly");
+    // The server refuses to rename any existing role; only a new one's code is typed.
+    expect(customName).toHaveAttribute("readonly");
     expect(screen.queryByText("内置角色,名称固定")).not.toBeInTheDocument();
-    fireEvent.change(customName, { target: { value: "ARCHIVIST" } });
-    expect(customName).toHaveValue("ARCHIVIST");
+    expect(customName).toHaveAccessibleDescription("permissions.role_name_hint");
   });
 
   it("updates input values when user types", () => {

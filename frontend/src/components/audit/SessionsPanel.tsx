@@ -12,6 +12,7 @@ import { MissingValue } from "@/src/components/ui/DomainValue";
 import { Segmented } from "@/src/components/ui/Segmented";
 import { Button } from "@/src/components/ui/Button";
 import { ConfirmDialog } from "@/src/components/ui/Modal";
+import { tenantLabel } from "@/src/lib/domainNames";
 import { AuditTabs } from "./AuditTabs";
 
 /** What the confirm dialog is about to do: one session, or every session of one person. */
@@ -139,7 +140,7 @@ export function SessionsPanel() {
                 {row.display_name || row.username}
               </button>
               {row.tenant_code && (
-                <span className="ml-2 font-mono text-xs text-[oklch(var(--color-ink-subtle))]">{row.tenant_code}</span>
+                <span className="ml-2 text-xs text-[oklch(var(--color-ink-subtle))]">{tenantLabel(t, { code: row.tenant_code })}</span>
               )}
             </td>
             <td className="px-3 py-2 text-sm text-[oklch(var(--color-ink-muted))]">

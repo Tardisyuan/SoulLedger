@@ -13,7 +13,7 @@ import { BaseModal } from "@/src/components/ui/Modal";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { roleLabel, tenantLabel } from "@/src/lib/domainNames";
 import { showToast } from "@/src/components/ui/Toast";
-import { useSecondFactor } from "./SecondFactorPrompt";
+import { toastRefusal, useSecondFactor } from "./SecondFactorPrompt";
 import { Button } from "@/src/components/ui/Button";
 import { SelectField, TextField } from "@/src/components/ui/Field";
 import { useSubmitErrorFocus } from "@/src/lib/submitErrorFocus";
@@ -101,8 +101,8 @@ function UserForm({ isOpen, onClose, user }: UserModalProps) {
       showToast(t("users.update_success") || "用户更新成功", "success");
       onClose();
     },
-    onError: () => {
-      showToast(t("users.update_error") || "用户更新失败", "error");
+    onError: (error) => {
+      toastRefusal(t, error, t("users.update_error"));
     },
   });
 

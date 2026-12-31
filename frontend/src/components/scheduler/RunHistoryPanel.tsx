@@ -95,9 +95,9 @@ export function RunHistoryPanel({ jobs, jobName, showTenant, realtimeConnected }
   }, [jobs, jobName]);
   const tenantOptions = useMemo(() => {
     const byId = new Map<number, string>();
-    for (const job of jobs) if (job.tenant !== null) byId.set(job.tenant, job.tenant_code ?? String(job.tenant));
+    for (const job of jobs) if (job.tenant !== null) byId.set(job.tenant, tenantLabel(t, { code: job.tenant_code ?? String(job.tenant) }));
     return [...byId].map(([id, code]) => ({ value: String(id), label: code })).sort((a, b) => a.label.localeCompare(b.label));
-  }, [jobs]);
+  }, [jobs, t]);
   const nameOfTask = useMemo(() => new Map(taskOptions.map((o) => [o.value, o.label])), [taskOptions]);
   const codeOfTenant = useMemo(() => new Map(tenantOptions.map((o) => [Number(o.value), o.label])), [tenantOptions]);
 

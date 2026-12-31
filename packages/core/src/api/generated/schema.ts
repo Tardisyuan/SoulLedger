@@ -6436,7 +6436,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * @description ViewSet for user notifications.
+         * @description ViewSet for user notifications. No create: a notification is written by the system (`notify_user`), never posted.
          *
          *     list: GET /api/v1/notifications/ - List user's notifications
          *     mark_read: POST /api/v1/notifications/{id}/mark_read/ - Mark single notification as read
@@ -6444,14 +6444,7 @@ export interface paths {
          */
         get: operations["v1_notifications_list"];
         put?: never;
-        /**
-         * @description ViewSet for user notifications.
-         *
-         *     list: GET /api/v1/notifications/ - List user's notifications
-         *     mark_read: POST /api/v1/notifications/{id}/mark_read/ - Mark single notification as read
-         *     mark_all_read: POST /api/v1/notifications/mark_all_read/ - Mark all notifications as read
-         */
-        post: operations["v1_notifications_create"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -6466,7 +6459,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * @description ViewSet for user notifications.
+         * @description ViewSet for user notifications. No create: a notification is written by the system (`notify_user`), never posted.
          *
          *     list: GET /api/v1/notifications/ - List user's notifications
          *     mark_read: POST /api/v1/notifications/{id}/mark_read/ - Mark single notification as read
@@ -6474,7 +6467,7 @@ export interface paths {
          */
         get: operations["v1_notifications_retrieve"];
         /**
-         * @description ViewSet for user notifications.
+         * @description ViewSet for user notifications. No create: a notification is written by the system (`notify_user`), never posted.
          *
          *     list: GET /api/v1/notifications/ - List user's notifications
          *     mark_read: POST /api/v1/notifications/{id}/mark_read/ - Mark single notification as read
@@ -6483,7 +6476,7 @@ export interface paths {
         put: operations["v1_notifications_update"];
         post?: never;
         /**
-         * @description ViewSet for user notifications.
+         * @description ViewSet for user notifications. No create: a notification is written by the system (`notify_user`), never posted.
          *
          *     list: GET /api/v1/notifications/ - List user's notifications
          *     mark_read: POST /api/v1/notifications/{id}/mark_read/ - Mark single notification as read
@@ -6493,7 +6486,7 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * @description ViewSet for user notifications.
+         * @description ViewSet for user notifications. No create: a notification is written by the system (`notify_user`), never posted.
          *
          *     list: GET /api/v1/notifications/ - List user's notifications
          *     mark_read: POST /api/v1/notifications/{id}/mark_read/ - Mark single notification as read
@@ -9241,7 +9234,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description 筛选签与页签的计数:本租户范围内各状态的申请数(不受分页与筛选影响)。 */
+        /**
+         * @description 筛选签与页签的计数:本租户范围内各状态的申请数(不受分页与筛选影响)。冷却已结束的待决行批不了,
+         *     不算待决定 —— 与官员端待办、角标同一口径(`officer_app/todo.py`,F-OFF-01);列表里仍在,写着「冷却已结束」。
+         */
         get: operations["v1_soul_accounts_cooldown_shortenings_counts_retrieve"];
         put?: never;
         post?: never;
@@ -13886,6 +13882,7 @@ export interface components {
          *     * `REBIRTH_APPLICATION_SUBMITTED` - Rebirth Application Submitted
          *     * `REBIRTH_STATUS_CHANGED` - Rebirth Status Changed
          *     * `REBIRTH_CROSS_CIV_DECIDED` - Rebirth Cross Civ Decided
+         *     * `COOLDOWN_SHORTENING_REQUESTED` - Cooldown Shortening Requested
          *     * `COOLDOWN_SHORTENING_DECIDED` - Cooldown Shortening Decided
          *     * `SENTENCE_PLAN_CREATED` - Sentence Plan Created
          *     * `SENTENCE_NODE_ACTIVATED` - Sentence Node Activated
@@ -13925,7 +13922,7 @@ export interface components {
          *     * `SCHEDULER_RUN_FAILED` - Scheduler Run Failed
          * @enum {string}
          */
-        EventTypeEnum: "SOUL_CREATED" | "STATE_CHANGED" | "SETTLEMENT_CORRECTED" | "RECORD_ADDED" | "JUDGMENT_INITIATED" | "JUDGMENT_CONCLUDED" | "JUDGMENT_CONCLUSION_WITHDRAWN" | "DISPOSITION_CREATED" | "DISPOSITION_EXPIRED" | "REINCARNATION_TRIGGERED" | "REINCARNATION_COMPLETED" | "KARMA_RECALCULATED" | "WORKFLOW_CREATED" | "WORKFLOW_ASSIGNED" | "WORKFLOW_APPROVED" | "WORKFLOW_REJECTED" | "WORKFLOW_TERMINATED" | "DISPATCH_CREATED" | "DISPATCH_APPROVED" | "DISPATCH_REJECTED" | "DISPATCH_EXECUTED" | "DISPATCH_STATUS_CHANGED" | "DEATH_SYNC_RECEIVED" | "DEATH_SYNC_PROCESSED" | "POST_CREATED" | "POST_UPDATED" | "POST_DELETED" | "COMMENT_CREATED" | "COMMENT_DELETED" | "REACTION_ADDED" | "REACTION_REMOVED" | "USER_FOLLOWED" | "USER_UNFOLLOWED" | "NOTIFICATION_CREATED" | "SOUL_ACCOUNT_CREATED" | "SOUL_ACCOUNT_RETIRED" | "REBIRTH_APPLICATION_SUBMITTED" | "REBIRTH_STATUS_CHANGED" | "REBIRTH_CROSS_CIV_DECIDED" | "COOLDOWN_SHORTENING_DECIDED" | "SENTENCE_PLAN_CREATED" | "SENTENCE_NODE_ACTIVATED" | "SENTENCE_NODE_WAITING" | "SENTENCE_NODE_COMPLETED" | "SENTENCE_NODE_REFUSED" | "SENTENCE_NODE_REDISPATCHED" | "SENTENCE_PLAN_AMENDED" | "SENTENCE_REQUEST_CREATED" | "SENTENCE_REQUEST_DECIDED" | "SENTENCE_PLAN_COMPLETED" | "SENTENCE_PLAN_CANCELLED" | "JUDGMENT_APPEAL_FILED" | "JUDGMENT_APPEAL_WITHDRAWN" | "JUDGMENT_APPEAL_DECIDED" | "CITY_GOD_RECEIVED" | "CITY_GOD_SENT_ON" | "CITY_GOD_RETURNED" | "MENGPO_SOUP_TAKEN" | "PURGATORY_ASCENDED" | "SOUL_CANONIZED" | "HERESY_TRIAL_DECIDED" | "OFFICER_HANDOVER" | "DUAT_PASSAGE_CHANGED" | "FERRY_PASSAGE_CHANGED" | "REBIRTH_ARRIVED" | "DIYU_STATION_CHANGED" | "CAPTURE_WARRANT_ISSUED" | "SOUL_CAPTURED" | "CAPTURE_HANDED_OVER" | "CAPTURE_WARRANT_CANCELLED" | "WANGSI_GRIEVANCE_FILED" | "WANGSI_GRIEVANCE_UPHELD" | "WANGSI_GRIEVANCE_REJECTED" | "WANGSI_GRIEVANCE_DELIVERED" | "NEGATIVE_CONFESSION_HEARD" | "SCHEDULER_RUN_FAILED";
+        EventTypeEnum: "SOUL_CREATED" | "STATE_CHANGED" | "SETTLEMENT_CORRECTED" | "RECORD_ADDED" | "JUDGMENT_INITIATED" | "JUDGMENT_CONCLUDED" | "JUDGMENT_CONCLUSION_WITHDRAWN" | "DISPOSITION_CREATED" | "DISPOSITION_EXPIRED" | "REINCARNATION_TRIGGERED" | "REINCARNATION_COMPLETED" | "KARMA_RECALCULATED" | "WORKFLOW_CREATED" | "WORKFLOW_ASSIGNED" | "WORKFLOW_APPROVED" | "WORKFLOW_REJECTED" | "WORKFLOW_TERMINATED" | "DISPATCH_CREATED" | "DISPATCH_APPROVED" | "DISPATCH_REJECTED" | "DISPATCH_EXECUTED" | "DISPATCH_STATUS_CHANGED" | "DEATH_SYNC_RECEIVED" | "DEATH_SYNC_PROCESSED" | "POST_CREATED" | "POST_UPDATED" | "POST_DELETED" | "COMMENT_CREATED" | "COMMENT_DELETED" | "REACTION_ADDED" | "REACTION_REMOVED" | "USER_FOLLOWED" | "USER_UNFOLLOWED" | "NOTIFICATION_CREATED" | "SOUL_ACCOUNT_CREATED" | "SOUL_ACCOUNT_RETIRED" | "REBIRTH_APPLICATION_SUBMITTED" | "REBIRTH_STATUS_CHANGED" | "REBIRTH_CROSS_CIV_DECIDED" | "COOLDOWN_SHORTENING_REQUESTED" | "COOLDOWN_SHORTENING_DECIDED" | "SENTENCE_PLAN_CREATED" | "SENTENCE_NODE_ACTIVATED" | "SENTENCE_NODE_WAITING" | "SENTENCE_NODE_COMPLETED" | "SENTENCE_NODE_REFUSED" | "SENTENCE_NODE_REDISPATCHED" | "SENTENCE_PLAN_AMENDED" | "SENTENCE_REQUEST_CREATED" | "SENTENCE_REQUEST_DECIDED" | "SENTENCE_PLAN_COMPLETED" | "SENTENCE_PLAN_CANCELLED" | "JUDGMENT_APPEAL_FILED" | "JUDGMENT_APPEAL_WITHDRAWN" | "JUDGMENT_APPEAL_DECIDED" | "CITY_GOD_RECEIVED" | "CITY_GOD_SENT_ON" | "CITY_GOD_RETURNED" | "MENGPO_SOUP_TAKEN" | "PURGATORY_ASCENDED" | "SOUL_CANONIZED" | "HERESY_TRIAL_DECIDED" | "OFFICER_HANDOVER" | "DUAT_PASSAGE_CHANGED" | "FERRY_PASSAGE_CHANGED" | "REBIRTH_ARRIVED" | "DIYU_STATION_CHANGED" | "CAPTURE_WARRANT_ISSUED" | "SOUL_CAPTURED" | "CAPTURE_HANDED_OVER" | "CAPTURE_WARRANT_CANCELLED" | "WANGSI_GRIEVANCE_FILED" | "WANGSI_GRIEVANCE_UPHELD" | "WANGSI_GRIEVANCE_REJECTED" | "WANGSI_GRIEVANCE_DELIVERED" | "NEGATIVE_CONFESSION_HEARD" | "SCHEDULER_RUN_FAILED";
         /**
          * @description Read-only row of `GET /death-sync/webhook-deliveries/`.
          *
@@ -21574,6 +21571,7 @@ export interface components {
             /** Format: date-time */
             readonly completed_at: string | null;
             readonly last_refusal: components["schemas"]["SentenceLastRefusal"] | null;
+            readonly awaiting_execution: boolean;
         };
         /**
          * @description * `PENDING` - 未开始
@@ -28876,7 +28874,7 @@ export interface operations {
                 page?: number;
                 /** @description A search term. */
                 search?: string;
-                /** @description Only this soul's warrants. */
+                /** @description Only this soul's warrants, of its current life. */
                 soul?: string;
                 status?: "CANCELLED" | "CAPTURED" | "HANDED_OVER" | "ISSUED";
             };
@@ -30701,6 +30699,7 @@ export interface operations {
                  *     * `REBIRTH_APPLICATION_SUBMITTED` - Rebirth Application Submitted
                  *     * `REBIRTH_STATUS_CHANGED` - Rebirth Status Changed
                  *     * `REBIRTH_CROSS_CIV_DECIDED` - Rebirth Cross Civ Decided
+                 *     * `COOLDOWN_SHORTENING_REQUESTED` - Cooldown Shortening Requested
                  *     * `COOLDOWN_SHORTENING_DECIDED` - Cooldown Shortening Decided
                  *     * `SENTENCE_PLAN_CREATED` - Sentence Plan Created
                  *     * `SENTENCE_NODE_ACTIVATED` - Sentence Node Activated
@@ -30739,7 +30738,7 @@ export interface operations {
                  *     * `NEGATIVE_CONFESSION_HEARD` - Negative Confession Heard
                  *     * `SCHEDULER_RUN_FAILED` - Scheduler Run Failed
                  */
-                event_type?: "CAPTURE_HANDED_OVER" | "CAPTURE_WARRANT_CANCELLED" | "CAPTURE_WARRANT_ISSUED" | "CITY_GOD_RECEIVED" | "CITY_GOD_RETURNED" | "CITY_GOD_SENT_ON" | "COMMENT_CREATED" | "COMMENT_DELETED" | "COOLDOWN_SHORTENING_DECIDED" | "DEATH_SYNC_PROCESSED" | "DEATH_SYNC_RECEIVED" | "DISPATCH_APPROVED" | "DISPATCH_CREATED" | "DISPATCH_EXECUTED" | "DISPATCH_REJECTED" | "DISPATCH_STATUS_CHANGED" | "DISPOSITION_CREATED" | "DISPOSITION_EXPIRED" | "DIYU_STATION_CHANGED" | "DUAT_PASSAGE_CHANGED" | "FERRY_PASSAGE_CHANGED" | "HERESY_TRIAL_DECIDED" | "JUDGMENT_APPEAL_DECIDED" | "JUDGMENT_APPEAL_FILED" | "JUDGMENT_APPEAL_WITHDRAWN" | "JUDGMENT_CONCLUDED" | "JUDGMENT_CONCLUSION_WITHDRAWN" | "JUDGMENT_INITIATED" | "KARMA_RECALCULATED" | "MENGPO_SOUP_TAKEN" | "NEGATIVE_CONFESSION_HEARD" | "NOTIFICATION_CREATED" | "OFFICER_HANDOVER" | "POST_CREATED" | "POST_DELETED" | "POST_UPDATED" | "PURGATORY_ASCENDED" | "REACTION_ADDED" | "REACTION_REMOVED" | "REBIRTH_APPLICATION_SUBMITTED" | "REBIRTH_ARRIVED" | "REBIRTH_CROSS_CIV_DECIDED" | "REBIRTH_STATUS_CHANGED" | "RECORD_ADDED" | "REINCARNATION_COMPLETED" | "REINCARNATION_TRIGGERED" | "SCHEDULER_RUN_FAILED" | "SENTENCE_NODE_ACTIVATED" | "SENTENCE_NODE_COMPLETED" | "SENTENCE_NODE_REDISPATCHED" | "SENTENCE_NODE_REFUSED" | "SENTENCE_NODE_WAITING" | "SENTENCE_PLAN_AMENDED" | "SENTENCE_PLAN_CANCELLED" | "SENTENCE_PLAN_COMPLETED" | "SENTENCE_PLAN_CREATED" | "SENTENCE_REQUEST_CREATED" | "SENTENCE_REQUEST_DECIDED" | "SETTLEMENT_CORRECTED" | "SOUL_ACCOUNT_CREATED" | "SOUL_ACCOUNT_RETIRED" | "SOUL_CANONIZED" | "SOUL_CAPTURED" | "SOUL_CREATED" | "STATE_CHANGED" | "USER_FOLLOWED" | "USER_UNFOLLOWED" | "WANGSI_GRIEVANCE_DELIVERED" | "WANGSI_GRIEVANCE_FILED" | "WANGSI_GRIEVANCE_REJECTED" | "WANGSI_GRIEVANCE_UPHELD" | "WORKFLOW_APPROVED" | "WORKFLOW_ASSIGNED" | "WORKFLOW_CREATED" | "WORKFLOW_REJECTED" | "WORKFLOW_TERMINATED";
+                event_type?: "CAPTURE_HANDED_OVER" | "CAPTURE_WARRANT_CANCELLED" | "CAPTURE_WARRANT_ISSUED" | "CITY_GOD_RECEIVED" | "CITY_GOD_RETURNED" | "CITY_GOD_SENT_ON" | "COMMENT_CREATED" | "COMMENT_DELETED" | "COOLDOWN_SHORTENING_DECIDED" | "COOLDOWN_SHORTENING_REQUESTED" | "DEATH_SYNC_PROCESSED" | "DEATH_SYNC_RECEIVED" | "DISPATCH_APPROVED" | "DISPATCH_CREATED" | "DISPATCH_EXECUTED" | "DISPATCH_REJECTED" | "DISPATCH_STATUS_CHANGED" | "DISPOSITION_CREATED" | "DISPOSITION_EXPIRED" | "DIYU_STATION_CHANGED" | "DUAT_PASSAGE_CHANGED" | "FERRY_PASSAGE_CHANGED" | "HERESY_TRIAL_DECIDED" | "JUDGMENT_APPEAL_DECIDED" | "JUDGMENT_APPEAL_FILED" | "JUDGMENT_APPEAL_WITHDRAWN" | "JUDGMENT_CONCLUDED" | "JUDGMENT_CONCLUSION_WITHDRAWN" | "JUDGMENT_INITIATED" | "KARMA_RECALCULATED" | "MENGPO_SOUP_TAKEN" | "NEGATIVE_CONFESSION_HEARD" | "NOTIFICATION_CREATED" | "OFFICER_HANDOVER" | "POST_CREATED" | "POST_DELETED" | "POST_UPDATED" | "PURGATORY_ASCENDED" | "REACTION_ADDED" | "REACTION_REMOVED" | "REBIRTH_APPLICATION_SUBMITTED" | "REBIRTH_ARRIVED" | "REBIRTH_CROSS_CIV_DECIDED" | "REBIRTH_STATUS_CHANGED" | "RECORD_ADDED" | "REINCARNATION_COMPLETED" | "REINCARNATION_TRIGGERED" | "SCHEDULER_RUN_FAILED" | "SENTENCE_NODE_ACTIVATED" | "SENTENCE_NODE_COMPLETED" | "SENTENCE_NODE_REDISPATCHED" | "SENTENCE_NODE_REFUSED" | "SENTENCE_NODE_WAITING" | "SENTENCE_PLAN_AMENDED" | "SENTENCE_PLAN_CANCELLED" | "SENTENCE_PLAN_COMPLETED" | "SENTENCE_PLAN_CREATED" | "SENTENCE_REQUEST_CREATED" | "SENTENCE_REQUEST_DECIDED" | "SETTLEMENT_CORRECTED" | "SOUL_ACCOUNT_CREATED" | "SOUL_ACCOUNT_RETIRED" | "SOUL_CANONIZED" | "SOUL_CAPTURED" | "SOUL_CREATED" | "STATE_CHANGED" | "USER_FOLLOWED" | "USER_UNFOLLOWED" | "WANGSI_GRIEVANCE_DELIVERED" | "WANGSI_GRIEVANCE_FILED" | "WANGSI_GRIEVANCE_REJECTED" | "WANGSI_GRIEVANCE_UPHELD" | "WORKFLOW_APPROVED" | "WORKFLOW_ASSIGNED" | "WORKFLOW_CREATED" | "WORKFLOW_REJECTED" | "WORKFLOW_TERMINATED";
                 /** @description 1 hides events whose actor is empty or 'system' */
                 exclude_system?: boolean;
                 /** @description Which field to use when ordering the results. */
@@ -30836,6 +30835,7 @@ export interface operations {
                  *     * `REBIRTH_APPLICATION_SUBMITTED` - Rebirth Application Submitted
                  *     * `REBIRTH_STATUS_CHANGED` - Rebirth Status Changed
                  *     * `REBIRTH_CROSS_CIV_DECIDED` - Rebirth Cross Civ Decided
+                 *     * `COOLDOWN_SHORTENING_REQUESTED` - Cooldown Shortening Requested
                  *     * `COOLDOWN_SHORTENING_DECIDED` - Cooldown Shortening Decided
                  *     * `SENTENCE_PLAN_CREATED` - Sentence Plan Created
                  *     * `SENTENCE_NODE_ACTIVATED` - Sentence Node Activated
@@ -30874,7 +30874,7 @@ export interface operations {
                  *     * `NEGATIVE_CONFESSION_HEARD` - Negative Confession Heard
                  *     * `SCHEDULER_RUN_FAILED` - Scheduler Run Failed
                  */
-                event_type?: "CAPTURE_HANDED_OVER" | "CAPTURE_WARRANT_CANCELLED" | "CAPTURE_WARRANT_ISSUED" | "CITY_GOD_RECEIVED" | "CITY_GOD_RETURNED" | "CITY_GOD_SENT_ON" | "COMMENT_CREATED" | "COMMENT_DELETED" | "COOLDOWN_SHORTENING_DECIDED" | "DEATH_SYNC_PROCESSED" | "DEATH_SYNC_RECEIVED" | "DISPATCH_APPROVED" | "DISPATCH_CREATED" | "DISPATCH_EXECUTED" | "DISPATCH_REJECTED" | "DISPATCH_STATUS_CHANGED" | "DISPOSITION_CREATED" | "DISPOSITION_EXPIRED" | "DIYU_STATION_CHANGED" | "DUAT_PASSAGE_CHANGED" | "FERRY_PASSAGE_CHANGED" | "HERESY_TRIAL_DECIDED" | "JUDGMENT_APPEAL_DECIDED" | "JUDGMENT_APPEAL_FILED" | "JUDGMENT_APPEAL_WITHDRAWN" | "JUDGMENT_CONCLUDED" | "JUDGMENT_CONCLUSION_WITHDRAWN" | "JUDGMENT_INITIATED" | "KARMA_RECALCULATED" | "MENGPO_SOUP_TAKEN" | "NEGATIVE_CONFESSION_HEARD" | "NOTIFICATION_CREATED" | "OFFICER_HANDOVER" | "POST_CREATED" | "POST_DELETED" | "POST_UPDATED" | "PURGATORY_ASCENDED" | "REACTION_ADDED" | "REACTION_REMOVED" | "REBIRTH_APPLICATION_SUBMITTED" | "REBIRTH_ARRIVED" | "REBIRTH_CROSS_CIV_DECIDED" | "REBIRTH_STATUS_CHANGED" | "RECORD_ADDED" | "REINCARNATION_COMPLETED" | "REINCARNATION_TRIGGERED" | "SCHEDULER_RUN_FAILED" | "SENTENCE_NODE_ACTIVATED" | "SENTENCE_NODE_COMPLETED" | "SENTENCE_NODE_REDISPATCHED" | "SENTENCE_NODE_REFUSED" | "SENTENCE_NODE_WAITING" | "SENTENCE_PLAN_AMENDED" | "SENTENCE_PLAN_CANCELLED" | "SENTENCE_PLAN_COMPLETED" | "SENTENCE_PLAN_CREATED" | "SENTENCE_REQUEST_CREATED" | "SENTENCE_REQUEST_DECIDED" | "SETTLEMENT_CORRECTED" | "SOUL_ACCOUNT_CREATED" | "SOUL_ACCOUNT_RETIRED" | "SOUL_CANONIZED" | "SOUL_CAPTURED" | "SOUL_CREATED" | "STATE_CHANGED" | "USER_FOLLOWED" | "USER_UNFOLLOWED" | "WANGSI_GRIEVANCE_DELIVERED" | "WANGSI_GRIEVANCE_FILED" | "WANGSI_GRIEVANCE_REJECTED" | "WANGSI_GRIEVANCE_UPHELD" | "WORKFLOW_APPROVED" | "WORKFLOW_ASSIGNED" | "WORKFLOW_CREATED" | "WORKFLOW_REJECTED" | "WORKFLOW_TERMINATED";
+                event_type?: "CAPTURE_HANDED_OVER" | "CAPTURE_WARRANT_CANCELLED" | "CAPTURE_WARRANT_ISSUED" | "CITY_GOD_RECEIVED" | "CITY_GOD_RETURNED" | "CITY_GOD_SENT_ON" | "COMMENT_CREATED" | "COMMENT_DELETED" | "COOLDOWN_SHORTENING_DECIDED" | "COOLDOWN_SHORTENING_REQUESTED" | "DEATH_SYNC_PROCESSED" | "DEATH_SYNC_RECEIVED" | "DISPATCH_APPROVED" | "DISPATCH_CREATED" | "DISPATCH_EXECUTED" | "DISPATCH_REJECTED" | "DISPATCH_STATUS_CHANGED" | "DISPOSITION_CREATED" | "DISPOSITION_EXPIRED" | "DIYU_STATION_CHANGED" | "DUAT_PASSAGE_CHANGED" | "FERRY_PASSAGE_CHANGED" | "HERESY_TRIAL_DECIDED" | "JUDGMENT_APPEAL_DECIDED" | "JUDGMENT_APPEAL_FILED" | "JUDGMENT_APPEAL_WITHDRAWN" | "JUDGMENT_CONCLUDED" | "JUDGMENT_CONCLUSION_WITHDRAWN" | "JUDGMENT_INITIATED" | "KARMA_RECALCULATED" | "MENGPO_SOUP_TAKEN" | "NEGATIVE_CONFESSION_HEARD" | "NOTIFICATION_CREATED" | "OFFICER_HANDOVER" | "POST_CREATED" | "POST_DELETED" | "POST_UPDATED" | "PURGATORY_ASCENDED" | "REACTION_ADDED" | "REACTION_REMOVED" | "REBIRTH_APPLICATION_SUBMITTED" | "REBIRTH_ARRIVED" | "REBIRTH_CROSS_CIV_DECIDED" | "REBIRTH_STATUS_CHANGED" | "RECORD_ADDED" | "REINCARNATION_COMPLETED" | "REINCARNATION_TRIGGERED" | "SCHEDULER_RUN_FAILED" | "SENTENCE_NODE_ACTIVATED" | "SENTENCE_NODE_COMPLETED" | "SENTENCE_NODE_REDISPATCHED" | "SENTENCE_NODE_REFUSED" | "SENTENCE_NODE_WAITING" | "SENTENCE_PLAN_AMENDED" | "SENTENCE_PLAN_CANCELLED" | "SENTENCE_PLAN_COMPLETED" | "SENTENCE_PLAN_CREATED" | "SENTENCE_REQUEST_CREATED" | "SENTENCE_REQUEST_DECIDED" | "SETTLEMENT_CORRECTED" | "SOUL_ACCOUNT_CREATED" | "SOUL_ACCOUNT_RETIRED" | "SOUL_CANONIZED" | "SOUL_CAPTURED" | "SOUL_CREATED" | "STATE_CHANGED" | "USER_FOLLOWED" | "USER_UNFOLLOWED" | "WANGSI_GRIEVANCE_DELIVERED" | "WANGSI_GRIEVANCE_FILED" | "WANGSI_GRIEVANCE_REJECTED" | "WANGSI_GRIEVANCE_UPHELD" | "WORKFLOW_APPROVED" | "WORKFLOW_ASSIGNED" | "WORKFLOW_CREATED" | "WORKFLOW_REJECTED" | "WORKFLOW_TERMINATED";
                 /** @description 1 hides events whose actor is empty or 'system' */
                 exclude_system?: boolean;
                 /** @description Which field to use when ordering the results. */
@@ -37299,31 +37299,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaginatedUserNotificationListList"];
-                };
-            };
-        };
-    };
-    v1_notifications_create: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["UserNotification"];
-                "application/x-www-form-urlencoded": components["schemas"]["UserNotification"];
-                "multipart/form-data": components["schemas"]["UserNotification"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UserNotification"];
                 };
             };
         };

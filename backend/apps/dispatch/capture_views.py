@@ -6,6 +6,7 @@
 """
 import uuid
 
+from django.db.models import Max
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import mixins, serializers, status, viewsets
 from rest_framework.decorators import action
@@ -18,6 +19,7 @@ from apps.core.viewsets import AuditUserViewSetMixin, CodenameViewSetMixin, Data
 from apps.dispatch import capture as capture_service
 from apps.dispatch.models import CaptureEscort, CaptureStatus, CaptureWarrant
 from apps.perm.filters import DataScopeFilter
+from apps.reincarnation.models import Reincarnation
 from apps.souls.models import Soul
 
 
@@ -101,13 +103,15 @@ class CaptureWarrantViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUs
         except ValueError:
             raise serializers.ValidationError({"soul": ["Not a valid UUID."]}) from None
         if soul is not None:
-            qs = qs.filter(soul_id=soul)
+            # 只看这一世的:上一世交接过的牒在新一世不再是这个灵魂的勾魂状态(走查 2026-12-30)。
+            reborn = Reincarnation.objects.filter(soul_id=soul).aggregate(at=Max("reincarnated_at"))["at"]
+            qs = qs.filter(soul_id=soul, **({"issued_at__gt": reborn} if reborn else {}))
         if params.get("status") in CaptureStatus.values:
             qs = qs.filter(status=params["status"])
         return qs
 
     @extend_schema(parameters=[
-        OpenApiParameter("soul", str, required=False, description="Only this soul's warrants."),
+        OpenApiParameter("soul", str, required=False, description="Only this soul's warrants, of its current life."),
         OpenApiParameter("status", enum=CaptureStatus.values, required=False),
     ])
     def list(self, request, *args, **kwargs):

@@ -125,6 +125,7 @@ beforeEach(() => {
       results: [
         { id: 1, code: "CN_DIYU", display_name: "Chinese Afterlife" },
         { id: 2, code: "EG_DUAT", display_name: "Egyptian Afterlife" },
+        { id: 3, code: "CN_SEVENTH", display_name: "第七殿" },
       ],
     },
   });
@@ -294,7 +295,7 @@ describe("AuditPage request parameters", () => {
     await pickOption("audit.filter_resource", "tenant");
     await waitFor(() => expect(lastParams().resource).toBe("tenant"));
     await screen.findByRole("combobox", { name: "audit.filter_hall" });
-    pickChip("audit.filter_hall", "plaque.realm.eg");
+    pickChip("audit.filter_hall", "organization.civilizations.EGYPTIAN");
     await waitFor(() => expect(lastParams()).toMatchObject({ resource: "tenant", tenant: "EG_DUAT" }));
   });
 
@@ -304,11 +305,14 @@ describe("AuditPage request parameters", () => {
     expect(lastParams().tenant).toBeUndefined();
 
     const select = await screen.findByRole("combobox", { name: "audit.filter_hall" });
-    // Options are the halls the admin can see, named by realm, plus "all". 分殿 1A:无殿 ADMIN 只管本文明,
+    // Options are the halls the admin can see, plus "all". 分殿 1A:无殿 ADMIN 只管本文明,
     // 「不限」读「本文明各殿」,不是「全部殿」。
     expect(within(select).getByText("audit.civilization_halls")).toBeInTheDocument();
     expect(within(select).queryByText("audit.all_halls")).toBeNull();
-    pickChip("audit.filter_hall", "plaque.realm.eg");
+    // Two halls of one civilization read apart.
+    expect(within(select).getByText("第七殿")).toBeInTheDocument();
+    expect(within(select).getAllByText("organization.civilizations.CHINESE")).toHaveLength(1);
+    pickChip("audit.filter_hall", "organization.civilizations.EGYPTIAN");
 
     await waitFor(() => expect(lastParams().tenant).toBe("EG_DUAT"));
   });
@@ -325,7 +329,7 @@ describe("AuditPage request parameters", () => {
     renderPage();
     await waitFor(() => expect(mockedList).toHaveBeenCalled());
     await screen.findByRole("combobox", { name: "audit.filter_hall" });
-    pickChip("audit.filter_hall", "plaque.realm.cn");
+    pickChip("audit.filter_hall", "organization.civilizations.CHINESE");
     await waitFor(() => expect(lastParams().tenant).toBe("CN_DIYU"));
 
     fireEvent.click(screen.getByRole("button", { name: "audit.clear_filters" }));
@@ -663,7 +667,7 @@ describe("AuditPage remembered filters", () => {
     renderPage();
     await screen.findByText("created a soul");
     await screen.findByRole("combobox", { name: "audit.filter_hall" });
-    pickChip("audit.filter_hall", "plaque.realm.cn");
+    pickChip("audit.filter_hall", "organization.civilizations.CHINESE");
     await waitFor(() => expect(mockedList).toHaveBeenCalledTimes(2));
     expect(localStorage.getItem(KEY)).toBeNull();
   });

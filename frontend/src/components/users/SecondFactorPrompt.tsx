@@ -15,14 +15,24 @@ import { responseCode, responseData } from "@soulledger/core/api/client";
  *
  * `run(fn)` calls `fn()` as before. When the server answers 403 `second_factor_required` it opens the prompt and
  * re-sends `fn(proof)` with what the operator typed — so each caller changes only its `mutationFn`. A wrong code
- * stays in the prompt with the attempts left; cancelling rejects with the original refusal. The two refusals no
- * code can fix (`admin_target_global_only`, `second_factor_unavailable`) are said in words and rejected.
+ * stays in the prompt with the attempts left; cancelling rejects with the original refusal. The caller's `onError`
+ * says what is left to say through `toastRefusal`.
  */
+/**
+ * The one toast of a failed `run`: the two refusals no code can fix in their own words, nothing when the operator
+ * cancelled the prompt (or it said "locked" itself), otherwise the caller's sentence.
+ */
+export function toastRefusal(t: (key: string) => string, error: unknown, fallback: string): void {
+  const code = responseCode(error);
+  if (code === "second_factor_required") return;
+  const own = code === "admin_target_global_only" || code === "second_factor_unavailable";
+  showToast(own ? t(`users.second_factor.${code}`) : fallback, "error");
+}
+
 export function useSecondFactor(targetName: string): {
   run: <T>(fn: (proof?: SecondFactorProof) => Promise<T>) => Promise<T>;
   prompt: ReactNode;
 } {
-  const { t } = useI18n();
   const [pending, setPending] = useState<{
     submit: (proof: SecondFactorProof) => Promise<void>;
     cancel: () => void;
@@ -32,10 +42,6 @@ export function useSecondFactor(targetName: string): {
     <T,>(fn: (proof?: SecondFactorProof) => Promise<T>): Promise<T> =>
       fn().catch((err: unknown) => {
         const code = responseCode(err);
-        if (code === "admin_target_global_only" || code === "second_factor_unavailable") {
-          showToast(t(`users.second_factor.${code}`), "error");
-          throw err;
-        }
         if (code !== "second_factor_required") throw err;
         return new Promise<T>((resolve, reject) => {
           setPending({
@@ -51,7 +57,7 @@ export function useSecondFactor(targetName: string): {
           });
         });
       }),
-    [t]
+    []
   );
 
   const prompt = pending ? (

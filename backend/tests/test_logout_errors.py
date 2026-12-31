@@ -44,3 +44,9 @@ def test_our_own_failure_is_not_reported_as_an_invalid_token(signed_in):
         pytest.raises(RuntimeError, match="db down"),
     ):
         client.post(LOGOUT, {"refresh": str(RefreshToken.for_user(user))}, format="json")
+
+
+@pytest.mark.django_db
+def test_no_token_at_all_is_a_400_not_a_sign_out(signed_in):
+    client, _ = signed_in
+    assert client.post(LOGOUT, {}, format="json").status_code == 400

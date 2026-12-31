@@ -6,6 +6,7 @@ import pytest
 
 from apps.notifications.messages import CIVILIZATION_NAMES, KIND_BY_TYPE, MESSAGES, SYSTEM_KINDS, VARIANTS
 from apps.notifications.models import NotificationType
+from apps.scheduler.job_names import JOB_NAMES
 
 #: 主语是官员账号而不是灵魂的通知种类。
 ACCOUNT_KINDS = {"password_help_requested", "password_help_requested_moderator"}
@@ -35,6 +36,8 @@ def test_backend_copy_equals_the_language_pack(locale):
     assert pack["official_notify"] == MESSAGES[locale]
     # 选站通知里的 `{{realm}}` 按语言换成文明名(`render` 读 `realm_civ`),那份名字也是语言包的副本。
     assert pack["souls"]["civilizations"] == CIVILIZATION_NAMES[locale]
+    # 定时任务通知里的 `{{task}}` 也按语言换成任务名(`scheduler.services._notify`)。
+    assert pack["scheduler"]["jobs"] == JOB_NAMES[locale]
 
 
 def test_every_localized_type_is_a_real_type_with_text_in_every_locale():

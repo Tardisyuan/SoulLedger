@@ -6,6 +6,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { HallViewExpired } from "@/src/components/impersonation/HallViewExpired";
 import { useHallViewExpired } from "@/src/components/impersonation/hallViewExpiry";
 import { RequirePermission } from "@/src/components/rbac/RequirePermission";
+import { MfaRequiredBanner } from "@/src/components/layout/MfaRequiredBanner";
 import { ImpersonationBanner } from "@/src/components/impersonation/ImpersonationBanner";
 import { leaveImpersonation } from "@/src/components/impersonation/wireImpersonation";
 import { IMPERSONATION_KEY } from "@soulledger/core/api/impersonation";
@@ -41,6 +42,11 @@ jest.mock("@/src/contexts/I18nContext", () => ({
   }),
 }));
 
+jest.mock("@/src/contexts/TenantContext", () => ({
+  ...jest.requireActual("@/src/contexts/TenantContext"),
+  useTenant: () => ({ user: { role: "ADMIN", mfa_required: true, mfa_enabled: false } }),
+}));
+
 jest.mock("@/src/hooks/usePermissions", () => ({
   usePermissions: () => ({
     hasAnyPermission: () => true,
@@ -71,6 +77,15 @@ beforeEach(() => {
 afterEach(() => {
   jest.useRealTimers();
   sessionStorage.clear();
+});
+
+it("管理员自己的「请开启两步验证」在代看别人时不出现,回到自己的会话才出现", () => {
+  const own = render(<MfaRequiredBanner />);
+  expect(screen.getByTestId("mfa-required-banner")).toBeInTheDocument();
+  own.unmount();
+  view(60_000);
+  render(<MfaRequiredBanner />);
+  expect(screen.queryByTestId("mfa-required-banner")).toBeNull();
 });
 
 describe("代看固定条", () => {

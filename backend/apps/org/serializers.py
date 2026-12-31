@@ -36,6 +36,11 @@ class OrganizationSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(
                 {"parent": serializers.ErrorDetail("A unit needs a parent unit; each hall has one root.", code="required")}
             )
+        # A unit's civilization is its hall's.
+        tenant = parent.tenant if parent is not None else getattr(self.instance, "tenant", None)
+        civilization = tenant and tenant.known_civilization
+        if civilization and attrs.get("category", civilization) != civilization:
+            raise serializers.ValidationError({"category": "A unit belongs to the civilization of its hall."})
         if self.instance is not None and parent is not None:
             if parent.pk in {o.pk for o in self.instance.get_children_recursive()}:
                 raise serializers.ValidationError({"parent": "A unit cannot be moved under itself or its own sub-units."})

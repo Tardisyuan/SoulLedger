@@ -371,3 +371,15 @@ def test_a_tudi_registration_only_reaches_souls_in_the_officers_data_scope(cn_te
     assert Soul.objects.get(pk=theirs.pk).current_state == SoulState.ALIVE
     res = register(mine)
     assert res.data["status"] == "PROCESSED", res.data
+
+
+def test_a_new_life_does_not_show_the_last_lifes_warrant(cn_tenant):
+    from apps.reincarnation.models import Reincarnation
+
+    soul = _due(cn_tenant, "转世甲")
+    warrant = capture.issue(soul)
+    client = officer_client(sp.officer("cap_life", "ADMIN", cn_tenant))
+    assert [w["id"] for w in client.get(WARRANTS, {"soul": str(soul.pk)}).data["results"]] == [str(warrant.pk)]
+    Reincarnation.objects.create(soul=soul, target_realm="X", cycle_count=1, tenant=cn_tenant)
+    assert client.get(WARRANTS, {"soul": str(soul.pk)}).data["results"] == []
+    assert client.get(WARRANTS).data["count"] == 1  # the record itself stays

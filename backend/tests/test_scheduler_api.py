@@ -209,7 +209,7 @@ def test_patch_rejects_a_bad_cron_and_a_bad_timezone(api_client, admin_user, syn
     # One good write first, so the "no further audit row" assertion below is
     # measured against a table this test has provably written to (the
     # on-commit guard in pytest.ini refuses an absence check on an empty one).
-    assert api_client.patch(f"{JOBS}{job.pk}/", {"enabled": True}, format="json", **_bearer(admin_user)).status_code == 200
+    assert api_client.patch(f"{JOBS}{job.pk}/", {"enabled": False}, format="json", **_bearer(admin_user)).status_code == 200
     audit_rows = AuditLog.objects.filter(resource="ScheduledJob", resource_id=str(job.pk)).count()
     assert audit_rows == 1
     before = PeriodicTask.objects.get(pk=job.periodic_task_id).crontab_id
@@ -217,6 +217,9 @@ def test_patch_rejects_a_bad_cron_and_a_bad_timezone(api_client, admin_user, syn
     assert api_client.patch(f"{JOBS}{job.pk}/", {"hour": "25"}, format="json", **_bearer(admin_user)).status_code == 400
     assert api_client.patch(f"{JOBS}{job.pk}/", {"minute": "not-a-minute"}, format="json", **_bearer(admin_user)).status_code == 400
     assert api_client.patch(f"{JOBS}{job.pk}/", {"timezone": "Mars/Olympus"}, format="json", **_bearer(admin_user)).status_code == 400
+    assert api_client.patch(f"{JOBS}{job.pk}/", {}, format="json", **_bearer(admin_user)).status_code == 400
+    # The value it already has: accepted, and no audit row for a change that did not happen.
+    assert api_client.patch(f"{JOBS}{job.pk}/", {"enabled": False}, format="json", **_bearer(admin_user)).status_code == 200
     assert PeriodicTask.objects.get(pk=job.periodic_task_id).crontab_id == before
     assert AuditLog.objects.filter(resource="ScheduledJob", resource_id=str(job.pk)).count() == audit_rows
 
@@ -254,6 +257,11 @@ def test_run_enqueues_a_pending_row_and_409s_while_the_lock_is_held(api_client, 
     assert name == "ledger.recalculate_tenant"
     assert kwargs["kwargs"] == {"tenant_id": str(cn.tenant_id)} and kwargs["task_id"] == body["celery_task_id"]
     assert AuditLog.objects.filter(resource="ScheduledJob", resource_id=str(cn.pk), action="EXECUTE").exists()
+
+    # No worker has picked it up yet: a second click is refused too, instead of queueing the job twice.
+    resp = api_client.post(f"{JOBS}{cn.pk}/run/", **_bearer(judge_with_manage))
+    assert resp.status_code == 409 and len(fake_send) == 1
+    TaskRun.objects.filter(job=cn).update(status=RunStatus.SUCCESS)
 
     key = services.lock_key(cn.job_key, cn.tenant_id)
     cache.add(key, "running-elsewhere", timeout=60)

@@ -564,7 +564,7 @@ describe("run history tab", () => {
     asAdmin();
     const panel = await openHistory();
     const select = within(panel).getByLabelText(tZh("scheduler.history.tenant")) as HTMLSelectElement;
-    expect([...select.options].map((o) => o.textContent)).toEqual([tZh("scheduler.history.all_tenants"), "CN_DIYU", "EG_DUAT"]);
+    expect([...select.options].map((o) => o.textContent)).toEqual([tZh("scheduler.history.all_tenants"), "中国地府", "埃及冥界"]);
   });
 
   it("a tenant-scoped reader gets no tenant filter", async () => {

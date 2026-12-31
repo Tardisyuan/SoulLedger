@@ -282,8 +282,10 @@ def _cancel_while_advancing(cn, eg, run):
     })
     p.refresh_from_db()
     # 撤销 = 赦免剩余刑期、视为完成(2026-09-19):撤销在先,原属那站 ABORTED、灵魂已进轮回,
-    # 随后的执行答 409(灵魂不在能执行处置的状态);执行在先,两者都 200。
-    assert results in ({"serve": 200, "cancel": 200}, {"serve": 409, "cancel": 200}), results
+    # 那份没执行的处置作废,随后的执行答 404
+    # (行锁上等到撤销提交的那一次答 409);执行在先,两者都 200。
+    assert results in ({"serve": 200, "cancel": 200}, {"serve": 409, "cancel": 200},
+                       {"serve": 404, "cancel": 200}), results
     assert p.status == "CANCELLED"
     assert plan.node(p, 1).status == ("COMPLETED" if results["serve"] == 200 else "ABORTED")
     assert not p.nodes.filter(status="DISPATCHING").exists()

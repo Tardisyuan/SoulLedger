@@ -712,3 +712,27 @@ def test_a_request_id_that_is_not_a_uuid_is_no_such_request(cn, eg, eu, judges):
         response = _c(judges["cn"]).post(f"{PLANS}{p.pk}/requests/not-a-uuid/{action}/", body, format="json")
         assert response.status_code == 404 and response.data["code"] == "not_found", (action, response.data)
     assert not SentencePlanRequest.all_objects.filter(plan=p).exists()
+
+
+def test_pardoning_a_stop_not_yet_executed_leaves_nothing_awaiting_execution(cn, eg, judges):
+    """走查 2026-12-30:赦免后那份处置永远留在「待执行」、执行永远 409。站到了而处置没执行时,计划写「待执行」。"""
+    soul, p = plan.planned(cn, [(eg, plan.stop_realm(eg), 5)])
+    admin = _c(plan.officer("cn_mod", "ADMIN", cn))
+    first, second = admin.get(f"{PLANS}{p.pk}/").data["nodes"]
+    assert (first["status"], first["awaiting_execution"], second["awaiting_execution"]) == ("ACTIVE", True, False)
+    pending = "/api/v1/disposition/?section=pending"
+    assert admin.get(pending).data["count"] == 1
+
+    assert admin.post(f"{PLANS}{p.pk}/cancel/", {"reason": "复核撤销"}, format="json").status_code == 200
+
+    assert admin.get(pending).data["count"] == 0
+    assert plan.node(p, 1).status == "ABORTED"
+    soul.refresh_from_db()
+    assert soul.current_state == SoulState.REINCARNATING
+
+
+def test_a_stop_whose_disposition_is_executed_is_not_awaiting_it(cn, eg, judges):
+    soul, p = plan.planned(cn, [(eg, plan.stop_realm(eg), 5)])
+    Disposition.all_objects.filter(soul=soul).update(is_executed=True)
+    first = _c(judges["cn"]).get(f"{PLANS}{p.pk}/").data["nodes"][0]
+    assert first["status"] == "ACTIVE" and first["awaiting_execution"] is False

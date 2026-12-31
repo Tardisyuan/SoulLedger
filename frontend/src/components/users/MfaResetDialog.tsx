@@ -9,7 +9,7 @@ import { BaseModal } from "@/src/components/ui/Modal";
 import { Button } from "@/src/components/ui/Button";
 import { TextAreaField, TextField } from "@/src/components/ui/Field";
 import { showToast } from "@/src/components/ui/Toast";
-import { useSecondFactor } from "./SecondFactorPrompt";
+import { toastRefusal, useSecondFactor } from "./SecondFactorPrompt";
 
 /**
  * 管理员「重置两步验证」(A12):560 的对话框,列三条后果,理由必填(写入审计),再输入账号名;
@@ -29,7 +29,7 @@ export function MfaResetDialog({ user, onClose }: { user: User; onClose: () => v
       showToast(t("mfa.admin.reset_done"), "success");
       onClose();
     },
-    onError: () => showToast(t("mfa.admin.reset_failed"), "error"),
+    onError: (error) => toastRefusal(t, error, t("mfa.admin.reset_failed")),
   });
   const ready = reason.trim().length > 0 && typed.trim() === user.username;
 

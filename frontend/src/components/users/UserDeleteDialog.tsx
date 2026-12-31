@@ -8,7 +8,7 @@ import { RoleName } from "@/src/components/users/RoleName";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { useQueryClient } from "@tanstack/react-query";
 import { showToast } from "@/src/components/ui/Toast";
-import { useSecondFactor } from "./SecondFactorPrompt";
+import { toastRefusal, useSecondFactor } from "./SecondFactorPrompt";
 
 interface UserDeleteDialogProps {
   user: User | null;
@@ -36,9 +36,7 @@ export function UserDeleteDialog({ user, isOpen, onClose, onConfirm }: UserDelet
       onClose();
       onConfirm?.();
     },
-    onError: () => {
-      showToast(t("users.delete_error"), "error");
-    },
+    onError: (error) => toastRefusal(t, error, t("users.delete_error")),
   });
 
   return (

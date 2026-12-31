@@ -17,7 +17,7 @@ Four of the five do now, so that name had stopped being true. The property
 that has not expired, and that the current name records, is which routes
 ``test_matrix_snapshot.py`` leaves uncovered.
 
-23 write endpoints × 5 roles = 115 cases (27 / 135 until 2026-10-27, when the
+22 write endpoints × 5 roles = 110 cases (27 / 135 until 2026-10-27, when the
 reincarnation record became read-only — see READ-ONLY REINCARNATION below and
 ``apps/reincarnation/views.py``; four reincarnation routes and their 6 denials
 left the file with the routes themselves). The reincarnation/dispatch/
@@ -51,14 +51,14 @@ What each app turned out to be
   codename whatsoever and loses all eleven. **Enforced is not the same as
   safe here** — see THE DENIAL THAT CAN BE WALKED AROUND below, and read it
   before quoting the 25.
-* ``notifications`` — 5 writable endpoints. ENFORCED, and 0 codes moved: all
+* ``notifications`` — 4 writable endpoints. ENFORCED, and 0 codes moved: all
   five roles hold ``notification.read`` and it is the only codename any action
   on that viewset resolves to. An app where enforcement is a no-op is worth
   being able to *prove* is a no-op, in both directions, rather than leaving it
   off the list where "no-op" and "nobody got to it" look identical. Every
   action is also scoped to ``user=request.user`` by ``get_queryset``, so this
   is a person's own inbox and the open codes were never a cross-user hole.
-  ``POST /notifications/`` is a different problem: see NOTIFICATION_CREATE.
+  ``POST /notifications/`` was removed on 2026-12-31: nobody posts a notification.
 * ``org`` — 3 writable endpoints. ENFORCED as of this tranche — see THE ORG
   TRANCHE below. 9 codes moved: ``org.manage`` is held by ADMIN and MODERATOR
   only, so JUDGE, GUARDIAN and VIEWER lose all three writes. The tenant FK
@@ -147,10 +147,6 @@ codes mean the two paths agree.
 
 Findings that are not permission bugs but were measured here
 ------------------------------------------------------------
-* ``POST /api/v1/notifications/`` cannot succeed for anyone and never could.
-  See NOTIFICATION_CREATE. Enforcing the app did not change it and could not:
-  all five roles hold the codename, so the request reaches the same broken
-  save.
 * ``ReincarnationSerializer`` used to make ``cycle_count``, ``new_identity``,
   ``rebirth_form`` and the ``soul`` FK writable under ``reincarnation.manage``.
   Record integrity, not authorization; fixed 2026-10-27 by removing the write
@@ -250,7 +246,6 @@ DECLARED = {
     # notification.read is held by all five roles, so enforcing this app moves
     # nothing. Covered anyway: an app where enforcement is a no-op is worth
     # being able to prove is a no-op.
-    "POST /notifications/": ("notification", "create", ["notification.read"]),
     "PATCH /notifications/{id}/": ("notification", "partial_update", ["notification.read"]),
     "DELETE /notifications/{id}/": ("notification", "destroy", ["notification.read"]),
     "POST /notifications/{id}/mark_read/": ("notification", "mark_read", ["notification.read"]),
@@ -355,19 +350,6 @@ NOTIFICATION_DELETE = ALL_204
 NOTIFICATION_MARK_READ = ALL_200
 NOTIFICATION_MARK_ALL_READ = ALL_200
 
-# POST /notifications/ is routed and reachable and cannot succeed for anybody.
-# UserNotificationSerializer marks `user` read-only and NotificationViewSet has
-# no perform_create, so the default save() writes a row with user_id NULL and
-# the DB refuses it. Every role gets an uncaught IntegrityError, which is a 500
-# in production. Recorded as an exception rather than a status code because
-# that is literally what the endpoint does — DRF never converts it.
-#
-# Consequence for enforcement, which is the reason it is in this file: the
-# route is a broken write, not an absent one, so a reviewer skimming for
-# "which writes exist" will find it. Enforcing `notification.read` does not
-# change it (all five roles hold that codename); fixing it is a separate job
-# and not one this file is entitled to do.
-
 # ── org: 9 codes moved ────────────────────────────────────────────────────
 # org.manage — ADMIN, MODERATOR. JUDGE, GUARDIAN and VIEWER hold org.read and
 # stop there, so all three lose all three writes. Three codes: 201->403,
@@ -404,7 +386,6 @@ EXPECTED = {
     "DELETE /dispatch/cross-tenant-judgments/{id}/": CTJ_DELETE,
     "POST /dispatch/cross-tenant-judgments/{id}/participate/": CTJ_PARTICIPATE,
     "POST /dispatch/cross-tenant-judgments/{id}/conclude/": CTJ_CONCLUDE,
-    # POST /notifications/ is deliberately absent: it has no status code.
     "PATCH /notifications/{id}/": NOTIFICATION_PATCH,
     "DELETE /notifications/{id}/": NOTIFICATION_DELETE,
     "POST /notifications/{id}/mark_read/": NOTIFICATION_MARK_READ,
@@ -842,41 +823,14 @@ def test_cross_tenant_judgment_conclude(role_clients, snapshot_tenants, role):
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("role", ROLES)
-def test_notification_create_cannot_succeed_for_anyone(role_clients, snapshot_tenants, role):
-    """FIXED — this test name and its place in the write inventory both predate the fix.
-
-    Formerly: POST /notifications/ was a routed, reachable, permanently broken
-    write. The serializer marked `user` read-only and the viewset had no
-    perform_create, so the row was saved with user_id NULL and the database
-    refused it — an uncaught IntegrityError, a 500 in production, for every
-    role, always. That version of this test asserted the exception under
-    pytest.raises(IntegrityError) inside a savepoint.
-
-    NotificationViewSet.perform_create now sets user=request.user
-    unconditionally (self-notify only — see that method's docstring for why
-    an arbitrary-target create was not implemented instead). notification.read
-    is held by all five roles and is the only codename `create` resolves to
-    (extra_permissions, unchanged by this fix), so every role gets 201, same
-    as PATCH/DELETE/mark_read/mark_all_read below. The name is kept instead of
-    renamed so test_snapshot_covers_every_write_endpoint_it_claims_to's
-    function-name inventory does not need to change size.
-
-    NOTE for whoever reads this file's module docstring next: several
-    passages there (the "POST /notifications/ is deliberately absent" EXPECTED
-    comment, the "cannot succeed for anyone and never could" bullet, the
-    NOTIFICATION_CREATE cross-references) still describe the pre-fix behavior
-    this test used to pin. They were deliberately left alone rather than
-    rewritten wholesale in the same change that fixed the bug — see the PR/
-    commit that touches this test for the reasoning.
-    """
-    clients, users = role_clients
+def test_nobody_posts_a_notification(role_clients, snapshot_tenants):
+    """The route is gone: even an ADMIN got an arbitrary notification into their own inbox with it."""
     from apps.notifications.models import UserNotification
 
-    response = clients[role].post("/api/v1/notifications/", {"title": "t", "message": "m"}, format="json")
-    assert response.status_code == 201, _msg(role, "POST /notifications/", response)
-    notification = UserNotification.objects.get(pk=response.data["id"])
-    assert notification.user == users[role], "create must self-notify, never trust a client target"
+    clients, _users = role_clients
+    response = clients["ADMIN"].post("/api/v1/notifications/", {"title": "t", "message": "m"}, format="json")
+    assert response.status_code == 405, _msg("ADMIN", "POST /notifications/", response)
+    assert not UserNotification.objects.filter(title="t").exists()
 
 
 @pytest.mark.django_db
@@ -1448,11 +1402,10 @@ def _matrix_test_names():
 def test_snapshot_covers_every_write_endpoint_it_claims_to():
     """Guard the shape: deleting rows to make a fix pass should fail, not shrink the run.
 
-    23 write endpoints × 5 roles = 115 cases (27 / 135 until the reincarnation
-    record went read-only on 2026-10-27 — four routes removed from the API, not
-    rows deleted from this file to make something pass). 22 of the 23 are
-    status-code cases (EXPECTED); POST /notifications/ is the exception and is asserted as
-    a raised IntegrityError instead, so it lives in DECLARED but not EXPECTED.
+    22 write endpoints × 5 roles = 110 cases (27 / 135 until the reincarnation
+    record went read-only on 2026-10-27, 23 / 115 until POST /notifications/
+    went on 2026-12-31 — routes removed from the API, not rows deleted from
+    this file to make something pass).
 
     This tranche moved 34 codes and deleted nothing, which is the property this
     assertion exists to keep checkable: the count goes up on purpose or not at
@@ -1460,10 +1413,10 @@ def test_snapshot_covers_every_write_endpoint_it_claims_to():
     delete a case rather than change a 201 to a 403 — the whole point of the
     file is that changing it is cheap and deleting from it is loud.
     """
-    assert len(DECLARED) == 23
+    assert len(DECLARED) == 22
     assert len(EXPECTED) == 22
-    assert set(EXPECTED) | {"POST /notifications/"} == set(DECLARED)
-    assert len(DECLARED) * len(ROLES) == 115
+    assert set(EXPECTED) == set(DECLARED)
+    assert len(DECLARED) * len(ROLES) == 110
     for endpoint, codes in EXPECTED.items():
         assert set(codes) == set(ROLES), endpoint
     # DECLARED and EXPECTED are data, so dropping an endpoint shrinks them and
@@ -1485,7 +1438,6 @@ def test_snapshot_covers_every_write_endpoint_it_claims_to():
         "test_dispatch_record_destroy",
         "test_dispatch_record_partial_update",
         "test_dispatch_reject",
-        "test_notification_create_cannot_succeed_for_anyone",
         "test_notification_destroy",
         "test_notification_mark_all_read",
         "test_notification_mark_read",
@@ -1496,7 +1448,7 @@ def test_snapshot_covers_every_write_endpoint_it_claims_to():
         "test_reincarnation_reborn",
     ], _matrix_test_names()
     assert len(_matrix_test_names()) == len(DECLARED)
-    # Three of the 23 declare no codename at all, all three in `death_sync`.
+    # Three of the 22 declare no codename at all, all three in `death_sync`.
     # `org` used to contribute three more — this tranche answered that
     # question, so the count dropped from 6 to 3. That count is the blocker
     # list's length; if it grows, an app gained a write endpoint no codename
