@@ -11,6 +11,7 @@ from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from rest_framework_simplejwt.serializers import TokenRefreshSerializer as SimpleJWTTokenRefreshSerializer
 from rest_framework_simplejwt.settings import api_settings as simplejwt_settings
 
+from apps.core.locale import in_request_language
 from apps.core.problems import ProblemSerializer
 from apps.core.request_local import set_current_user
 from apps.core.tenant import is_admin, is_civilization_admin, is_hall_less_admin, is_tenant_exempt, reaches_hall
@@ -192,7 +193,7 @@ class LoginTenantRefSerializer(serializers.Serializer):
     display_name_en = serializers.CharField(required=False, allow_blank=True)
     civilization = serializers.CharField()
     seal_glyphs = serializers.ListField(child=serializers.CharField())
-    # `Tenant.hall_names` (blank egy falls back to zh there; the Web's head mark shows English instead).
+    # `Tenant.hall_names` (a blank egy reads the English one).
     hall_names = serializers.DictField(child=serializers.CharField(), read_only=True)
     #: False: the hall is deactivated and takes no new souls; the Web shell says so for as long as it is.
     is_active = serializers.BooleanField(read_only=True)
@@ -799,7 +800,10 @@ def organization_in_tenant(organization, tenant_id):
     """An organization may only hang under an account of its own tenant (shared by user create and update)."""
     if organization.tenant_id != tenant_id:
         raise serializers.ValidationError(
-            f"组织 {organization.code} 属于另一个租户,不能挂到这个账号下。"
+            in_request_language(
+                f"组织 {organization.code} 属于另一座殿,不能挂到这个账号下。",
+                f"Organization {organization.code} belongs to another hall and cannot be given to this account.",
+            )
         )
     return organization
 
@@ -1299,6 +1303,11 @@ class NotificationPrefsSerializer(_StrictSerializer):
     dispatch = ChannelPrefsSerializer(required=False)
     letter_handoff = ChannelPrefsSerializer(required=False)
     city_god = ChannelPrefsSerializer(required=False)
+    sentence_request = ChannelPrefsSerializer(required=False)
+    appeal = ChannelPrefsSerializer(required=False)
+    cross_judgment = ChannelPrefsSerializer(required=False)
+    death_sync = ChannelPrefsSerializer(required=False)
+    system_fault = ChannelPrefsSerializer(required=False)
 
     def validate(self, attrs):
         from apps.notifications.categories import LOCKED, MAILED

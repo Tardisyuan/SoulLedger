@@ -374,8 +374,8 @@ CORS_ALLOW_HEADERS = [
     "idempotency-key",  # apps/core/idempotency.py
     "x-auth-cookie",  # 网页要刷新令牌走 httpOnly cookie(apps/authentication/refresh_cookie.py)
 ]
-# 客户端在报错详情里显示请求 id,跨源时得放行才读得到这个响应头。
-CORS_EXPOSE_HEADERS = ["x-request-id"]
+# 客户端在报错详情里显示请求 id、被限流时说还要等多久;跨源时得放行才读得到这两个响应头。
+CORS_EXPOSE_HEADERS = ["x-request-id", "retry-after"]
 
 # REST Framework
 REST_FRAMEWORK = {
@@ -646,7 +646,8 @@ CELERY_TASK_TIME_LIMIT = int(os.getenv("CELERY_TASK_TIME_LIMIT", "360"))
 # apps.audit retention (apps/audit/retention.py). Days to keep AuditLog / LoginLog rows;
 # Defaults (2026-10-10, owner's decision): 365 days of audit log, 180 days of login log.
 # Set the variable to 0 to keep forever, i.e. the scheduled prune deletes nothing.
-# Purge records (`Soul.purge()`'s manifest row, resource `soul_purge`) are kept forever regardless.
+# Purge records and, since 2027-01-01, verdicts, dispositions, transfers and permission changes are kept forever
+# regardless (`apps/audit/retention.py::PERMANENT_AUDIT_ROWS`).
 # An empty value (`AUDIT_LOG_RETENTION_DAYS=`) is 0 as well -- it does not fall back to the default.
 AUDIT_LOG_RETENTION_DAYS = int(os.getenv("AUDIT_LOG_RETENTION_DAYS", "365") or 0)
 LOGIN_LOG_RETENTION_DAYS = int(os.getenv("LOGIN_LOG_RETENTION_DAYS", "180") or 0)

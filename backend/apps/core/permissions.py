@@ -4,6 +4,7 @@ DRF permission classes for SoulLedger multi-tenant isolation.
 from django.core.exceptions import FieldDoesNotExist
 from rest_framework import permissions
 
+from apps.core.locale import in_request_language
 from apps.core.tenant import (
     is_admin,
     is_civilization_admin,
@@ -13,6 +14,11 @@ from apps.core.tenant import (
     residence_read_allowed,
     residence_readable,
 )
+
+
+def no_permission() -> str:
+    """Said without the codename: it names an internal rule and tells the reader nothing they can act on."""
+    return in_request_language("你没有做这件事的权限。", "You do not have permission to do this.")
 
 
 class CodenamePermission(permissions.BasePermission):
@@ -88,7 +94,7 @@ class CodenamePermission(permissions.BasePermission):
 
         for codename in required:
             if not check_permission(request.user, codename):
-                self.message = f"Permission denied: {codename}"
+                self.message = no_permission()
                 return False
         return True
 

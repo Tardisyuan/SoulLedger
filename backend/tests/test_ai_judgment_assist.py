@@ -328,6 +328,8 @@ def test_without_a_model_the_draft_is_a_template_and_not_provenance(stub):
     assert response.status_code == 200
     assert response.data["fallback"] is True and response.data["draft_id"] is None
     assert "CN-EV-01" in response.data["text"] and ai_verdict.passed(response.data["checks"])
+    # The sentence states the verdict; it does not find the soul guilty on the way to an acquittal.
+    assert "所犯属实" not in ai_verdict.template(j, "PASSED") and "无罪" in ai_verdict.template(j, "PASSED")
 
 
 def test_only_whoever_may_edit_the_case_may_draft(stub):

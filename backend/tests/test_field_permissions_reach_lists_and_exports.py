@@ -59,7 +59,7 @@ def _list_row(client, soul):
 
 
 def _csv_row(client, path, id_column, soul_id):
-    rows = list(csv.DictReader(io.StringIO(_ok(client.get(path)).content.decode())))
+    rows = list(csv.DictReader(io.StringIO(_ok(client.get(path)).content.decode("utf-8-sig"))))
     return next(r for r in rows if r[id_column] == soul_id)
 
 
@@ -86,7 +86,7 @@ def test_soul_exports_keep_the_column_and_blank_the_cell(hall, path):
     row = _csv_row(judge, path, "Soul ID", str(soul.pk))
     assert "Name" in row and "Merit Score" in row  # 表头留着
     assert (row["Name"], row["Merit Score"]) == ("", "")
-    assert row["Demerit Score"] == before["Demerit Score"] != "" and row["State"] == SoulState.REINCARNATING
+    assert row["Demerit Score"] == before["Demerit Score"] != "" and row["State"] == "Reincarnating"
     assert _csv_row(viewer, path, "Soul ID", str(soul.pk))["Name"] == "Ruled Soul"
 
 

@@ -100,8 +100,8 @@ def test_a_bound_user_without_the_param_is_unchanged(moderator, halls):
 
 
 def test_the_export_takes_the_same_hall_filter_and_the_same_refusal(global_admin, moderator, halls):
-    rows = list(csv.reader(io.StringIO(global_admin.get(EXPORT, {"tenant": "EG_DUAT"}).content.decode())))
-    assert [r[1] for r in rows[1:]] == ["EG_DUAT"]
+    rows = list(csv.reader(io.StringIO(global_admin.get(EXPORT, {"tenant": "EG_DUAT"}).content.decode("utf-8-sig"))))
+    assert [r[1] for r in rows[1:]] == [Tenant.objects.get(code="EG_DUAT").hall_name_in("en")]
     assert moderator.get(EXPORT, {"tenant": "EG_DUAT"}).status_code == 403
 
 
@@ -125,6 +125,6 @@ def test_a_hall_bound_admin_may_name_their_own_hall_but_not_another(bound_admin,
 
 
 def test_the_export_of_a_hall_bound_admin_is_their_hall_only(bound_admin, halls):
-    rows = list(csv.reader(io.StringIO(bound_admin.get(EXPORT).content.decode())))
-    assert {r[1] for r in rows[1:]} == {"CN_DIYU"}
+    rows = list(csv.reader(io.StringIO(bound_admin.get(EXPORT).content.decode("utf-8-sig"))))
+    assert {r[1] for r in rows[1:]} == {Tenant.objects.get(code="CN_DIYU").hall_name_in("en")}
     assert bound_admin.get(EXPORT, {"tenant": "EG_DUAT"}).status_code == 403

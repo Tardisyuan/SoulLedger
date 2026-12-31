@@ -5,7 +5,7 @@
  */
 import { answered, errorCode, errorStatus } from "@soulledger/core/api/errors";
 import { localName } from "@soulledger/core/domain/localName";
-import { NOTIFICATION_CATEGORIES, NOTIFICATION_LOCKED, passwordReasonKeys, type NotificationCategory } from "@soulledger/core/api/auth";
+import { NOTIFICATION_ADMIN_ONLY, NOTIFICATION_CATEGORIES, NOTIFICATION_LOCKED, passwordReasonKeys, type NotificationCategory } from "@soulledger/core/api/auth";
 import type { DispatchRecord } from "@soulledger/core/api/dispatch";
 import { problemFieldMessages } from "@soulledger/core/api/problem";
 import {
@@ -71,7 +71,7 @@ export const TODO_GROUPS: readonly { field: keyof Todo; kind: TodoKind; label: s
 /**
  * 「待我选站」一行标题下的两行(O-1):「{发起域} · {殿}发起 · 本域排第 N」,再一行「流程已在门口等 · N 天」或
  * 「前面还有 N 站」。`realm` 是发起殿的租户代码,读成文明名(「中国」);认不得时留空,不印代码(同官员台)。
- * 殿名是冥界名接审判所在的殿(`pickHall`:「酆都第十殿」),不是库里的英文展示名;殿按界面语言(`locale`)。
+ * 殿名是审判所在的殿(`pickHall`:「第十殿」),不是库里的英文展示名;殿按界面语言(`locale`)。
  */
 export function pickRowLines(
   row: { realm?: string; hall?: string; court?: string; segment_order?: number; gate_days?: number | null; stations_ahead?: number | null },
@@ -458,10 +458,9 @@ export function isDenied(error: unknown): boolean {
 }
 
 /**
- * The hall's name for the identity band and Me: the civilization's underworld name
- * (`plaque.realm.<civ>`, e.g. 酆都), as the web console does (`useRealm`). The tenant's
- * `display_name` is the database's English ("Chinese Afterlife") and showed through on a
- * Chinese screen; it stays only as the fallback for a code no civilization claims.
+ * The hall's own name for the identity band and Me (第五殿 …), the same one the web console writes. The tenant's
+ * `display_name` is the database's English ("Chinese Afterlife"); it stays only as the fallback for a hall that is
+ * not one of the four.
  */
 export function hallLabel(
   t: (key: string) => string,
@@ -555,9 +554,9 @@ export function reasonBlank(reason: string): boolean {
 
 // ── 通知类别(Design 第三十四批 O-06) ────────────────────────────────────
 
-/** 这个角色看得到的类别(密码求助只有管理员收),顺序同网页。 */
+/** 这个角色看得到的类别(密码求助、后台故障只有管理员收),顺序同网页。 */
 export function visibleNotificationCategories(role: string | undefined): readonly NotificationCategory[] {
-  return NOTIFICATION_CATEGORIES.filter((c) => c !== "password_help" || isAdminRole(role));
+  return NOTIFICATION_CATEGORIES.filter((c) => !NOTIFICATION_ADMIN_ONLY.includes(c) || isAdminRole(role));
 }
 
 /** 手机上的开关 = 网页的「站内」一列;「静音 N 类」数的是站内关着的类别。必收的永远不算。 */

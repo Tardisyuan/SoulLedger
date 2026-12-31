@@ -218,6 +218,11 @@ export const NOTIFICATION_CATEGORIES = [
   "dispatch",
   "letter_handoff",
   "city_god",
+  "sentence_request",
+  "appeal",
+  "cross_judgment",
+  "death_sync",
+  "system_fault",
 ] as const;
 export type NotificationCategory = (typeof NOTIFICATION_CATEGORIES)[number];
 export type NotificationChannel = "site" | "mail";
@@ -231,7 +236,14 @@ export const NOTIFICATION_LOCKED: Partial<Record<NotificationCategory, readonly 
   account_security: ["site", "mail"],
   password_help: ["site", "mail"],
   approval_timeout: ["site"],
+  sentence_request: ["site"],
+  appeal: ["site"],
+  cross_judgment: ["site"],
+  death_sync: ["site"],
+  system_fault: ["site", "mail"],
 };
+/** 只有管理员收得到的类别:别的角色的表里不列。 */
+export const NOTIFICATION_ADMIN_ONLY: readonly NotificationCategory[] = ["password_help", "system_fault"];
 /** 会发邮件的类别(`MAILED` in categories.py);其余的邮件格恒为关,服务端拒绝打开。 */
 export const NOTIFICATION_MAILED: readonly NotificationCategory[] = [
   "account_security",
@@ -239,6 +251,11 @@ export const NOTIFICATION_MAILED: readonly NotificationCategory[] = [
   "approval_timeout",
   "reassign",
   "password_help",
+  "sentence_request",
+  "appeal",
+  "cross_judgment",
+  "death_sync",
+  "system_fault",
 ];
 
 /** The problem `{code, detail}` of the officer e-mail reset / verification endpoints; branch on `code`. */

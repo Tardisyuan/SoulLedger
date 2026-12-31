@@ -3,6 +3,8 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { useTenant } from "@/src/contexts/TenantContext";
+import { onThrottled } from "@soulledger/core/api/client";
+import { useToast } from "@/src/contexts/ToastContext";
 import { useWebSocket } from "@/src/contexts/WebSocketContext";
 
 /**
@@ -88,6 +90,42 @@ export function useBrowserOffline(): boolean {
   return useSyncExternalStore(subscribeOnline, () => navigator.onLine === false, () => false);
 }
 
+/**
+ * 断网时点站内链接,Next 取不到页面数据就退回整页跳转,落到浏览器的错误页,原页没保存的内容一起丢掉。
+ * 断网期间在捕获阶段拦下站内链接并说一句;新标签页、下载与页内锚点不拦。
+ */
+export function useOfflineNavigationGuard() {
+  const { t } = useI18n();
+  const { showToast } = useToast();
+  const offline = useBrowserOffline();
+  useEffect(() => {
+    if (!offline) return;
+    const onClick = (event: MouseEvent) => {
+      const link = (event.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
+      if (!link || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      if ((link.target && link.target !== "_self") || link.hasAttribute("download") || link.origin !== window.location.origin) return;
+      if (link.hash && link.pathname === window.location.pathname && link.search === window.location.search) return;
+      event.preventDefault();
+      event.stopPropagation();
+      showToast(t("connection.offline_link"), "info");
+    };
+    document.addEventListener("click", onClick, true);
+    return () => document.removeEventListener("click", onClick, true);
+  }, [offline, showToast, t]);
+}
+
+/** 写操作被通用限流挡下(429 `throttled`)时,说太频繁、还要等多久;各按钮自己的「…失败」照旧。 */
+export function useThrottleNotice() {
+  const { t } = useI18n();
+  const { showToast } = useToast();
+  useEffect(() => {
+    onThrottled((seconds) =>
+      showToast(`${t("error.throttled")} · ${seconds ? t("error.throttled_wait", { n: String(seconds) }) : t("error.throttled_body")}`, "info")
+    );
+    return () => onThrottled(null);
+  }, [showToast, t]);
+}
+
 /** Whether the link-down pill is showing (offline, or the socket down and not just connecting). */
 export function useConnectionBannerShown(): boolean {
   const { status } = useWebSocket();
@@ -136,6 +174,8 @@ const TONE_COLOUR: Record<Tone, string> = {
  * over 160ms (`duration-fast`); it fades in over the same 160.
  */
 export function ConnectionBanner() {
+  useOfflineNavigationGuard();
+  useThrottleNotice();
   const { status, reconnect } = useWebSocket();
   const { t } = useI18n();
   const shown = useConnectionBannerShown();

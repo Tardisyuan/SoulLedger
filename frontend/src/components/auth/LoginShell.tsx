@@ -10,7 +10,7 @@ import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { ThemeToggle } from "@/src/components/layout/ThemeToggle";
 import { BrandMark } from "@/src/components/brand/BrandMark";
 import { CIVILIZATION_MARK, NUMBERING_SAMPLE } from "@/src/lib/civilizationIdentity";
-import { LOGIN_STATUTES } from "@/src/lib/loginStatutes";
+import { loginStatutes } from "@/src/lib/loginStatutes";
 import { APP_VERSION } from "@/src/lib/appVersion";
 import { cn } from "@/lib/utils";
 
@@ -50,15 +50,17 @@ export function BrandRow({ compact = false }: { compact?: boolean }) {
 
 /** 今日律条。按字数三档;长条折到 10 行、底部渐隐,393 一律先 4 行。「展开全文」只展开这一条。 */
 export function Statute() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const statutes = loginStatutes(locale);
   // Index 0 on the server and the first client render, then a random pick
   // after mount: a random index during render would hydrate against a
   // different quote than the server sent.
   const [statuteIndex, setStatuteIndex] = useState(0);
   useEffect(() => {
-    setStatuteIndex(Math.floor(Math.random() * LOGIN_STATUTES.length));
-  }, []);
-  const statute = LOGIN_STATUTES[statuteIndex];
+    setStatuteIndex(Math.floor(Math.random() * statutes.length));
+  }, [statutes.length]);
+  // Switching to a language with fewer of them keeps the old index for one render.
+  const statute = statutes[statuteIndex] ?? statutes[0];
   const tier = statuteTier(statute.text);
   const [expanded, setExpanded] = useState(false);
   useEffect(() => setExpanded(false), [statuteIndex]);

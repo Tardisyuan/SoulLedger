@@ -44,6 +44,11 @@ const TABLE = {
   dispatch: cell(true, false),
   letter_handoff: cell(true, false),
   city_god: cell(true, false),
+  sentence_request: cell(true, false),
+  appeal: cell(true, false),
+  cross_judgment: cell(true, false),
+  death_sync: cell(true, false),
+  system_fault: cell(true, true),
 };
 const PREFS = { default_view: null, onboarded: false, notifications: TABLE, email_locale: null };
 const withCell = (category: keyof typeof TABLE, value: { site: boolean; mail: boolean }) => ({

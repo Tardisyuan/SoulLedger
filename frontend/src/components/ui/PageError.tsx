@@ -4,7 +4,7 @@ import { useEffect, type ReactNode } from "react";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { Button } from "@/src/components/ui/Button";
 import { requestIdOf } from "@soulledger/core/api/requestStamp";
-import { responseStatus } from "@soulledger/core/api/client";
+import { responseStatus, retryAfterSeconds } from "@soulledger/core/api/client";
 import { PermissionDenied } from "@/src/components/rbac/PermissionDenied";
 import { useTenant } from "@/src/contexts/TenantContext";
 
@@ -142,7 +142,7 @@ interface QueryErrorProps {
   onRetry?: () => void;
   /** Optional detail, e.g. a status code. The message itself is generic. */
   detail?: string;
-  /** The query's error. A 403 renders the permission card: 无权不是系统出错,重试也不会变。 */
+  /** The query's error. A 403 renders the permission card: 无权不是系统出错,重试也不会变。404 与 429 各有一句。 */
   error?: unknown;
 }
 
@@ -166,22 +166,35 @@ interface QueryErrorProps {
  */
 export function QueryError({ onRetry, detail, error }: QueryErrorProps) {
   const { t } = useI18n();
-  if (responseStatus(error) === 403) return <PermissionDenied />;
+  const status = responseStatus(error);
+  if (status === 403) return <PermissionDenied />;
+  // 找不到和太频繁都不是系统出错:标题是 ink,各说各的;找不到的再试也还是找不到,不给「重新载入」。
+  const wait = retryAfterSeconds(error);
+  const [title, body] =
+    status === 404
+      ? [t("error.not_found"), t("error.not_found_body")]
+      : status === 429
+        ? [t("error.throttled"), wait ? t("error.throttled_wait", { n: String(wait) }) : t("error.throttled_body")]
+        : [null, detail || t("error.description")];
 
   return (
     <div role="alert" data-query-error="" className="border-t border-[oklch(var(--color-line))] py-8">
       <div className="flex flex-wrap items-center gap-3">
-        <p className={ERROR_TITLE}>
-          <span aria-hidden="true">✕ </span>
-          {t("error.title")}
-        </p>
-        {onRetry && (
+        {title ? (
+          <p className="text-sm font-semibold text-[oklch(var(--color-ink))]">{title}</p>
+        ) : (
+          <p className={ERROR_TITLE}>
+            <span aria-hidden="true">✕ </span>
+            {t("error.title")}
+          </p>
+        )}
+        {onRetry && status !== 404 && (
           <Button type="button" variant="secondary" size="sm" onClick={onRetry}>
             {t("error.retry")}
           </Button>
         )}
       </div>
-      <p className="mt-1 text-xs text-[oklch(var(--color-ink-subtle))]">{detail || t("error.description")}</p>
+      <p className="mt-1 text-xs text-[oklch(var(--color-ink-subtle))]">{body}</p>
     </div>
   );
 }

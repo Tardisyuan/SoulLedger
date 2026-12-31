@@ -30,10 +30,11 @@ REFRESH = "/api/v1/auth/refresh/"
 CIVS = "/api/v1/auth/civilizations/"
 HELP = "/api/v1/auth/password-help/"
 PREFS = "/api/v1/auth/profile/preferences/"
-#: A fresh account's notification table: site on, mail off, the two locked categories on both.
+#: A fresh account's notification table: site on, mail off, the locked mail cells on.
 DEFAULT_NOTIFICATIONS = {
-    c: {"site": True, "mail": c in ("account_security", "password_help")}
-    for c in ("account_security", "approval", "approval_timeout", "reassign", "password_help", "dispatch", "letter_handoff", "city_god")
+    c: {"site": True, "mail": c in ("account_security", "password_help", "system_fault")}
+    for c in ("account_security", "approval", "approval_timeout", "reassign", "password_help", "dispatch", "letter_handoff",
+              "city_god", "sentence_request", "appeal", "cross_judgment", "death_sync", "system_fault")
 }
 
 DEFAULT_REFRESH = timedelta(days=7)

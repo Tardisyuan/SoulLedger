@@ -7,6 +7,7 @@ from drf_spectacular.utils import extend_schema
 from rest_framework import serializers
 from rest_framework.response import Response
 
+from apps.core.locale import locale_from_request
 from apps.core.permissions import CodenamePermission, TenantPermission
 from apps.core.problems import problem
 from apps.soul_assist.ask_data import service
@@ -25,6 +26,23 @@ class AskDataResultSerializer(serializers.Serializer):
     rows = serializers.ListField(child=serializers.ListField(child=serializers.JSONField()))
     truncated = serializers.BooleanField()
     elapsed_ms = serializers.IntegerField()
+
+
+#: 人能看懂的拒绝话;其余(闸门与执行器的)照旧是代码,给调试的人看。
+_DETAIL = {
+    "no_tenant": ("先选一座殿再问。", "Choose a hall first."),
+    "ask_data_not_configured": ("本殿的问数还没有开通。", "Asking about data is not set up for this hall."),
+    "assistant_not_configured": ("本殿尚未开通助手。", "The assistant is not turned on for this hall."),
+    "assistant_turned_off": ("助手已被管理员关闭。", "An administrator turned the assistant off."),
+    "assistant_cap_reached": ("本月助手已停用,下月 1 日恢复。", "The assistant is off for this month and returns on the 1st."),
+    "assistant_unavailable": ("助手暂时不可用,请稍后再试。", "The assistant is unavailable. Please try again later."),
+    "assistant_busy": ("助手正忙,请稍后再问。", "The assistant is busy. Please try again later."),
+}
+
+
+def _detail(code, request):
+    zh, en = _DETAIL.get(code, (code, code))
+    return zh if locale_from_request(request).lower().startswith("zh") else en
 
 
 class AskDataErrorSerializer(AssistErrorSerializer):
@@ -50,4 +68,4 @@ class AskDataView(OfficerAssistBaseView):
             return Response(service.ask(request, body.validated_data["question"]))
         except service.AskDataError as exc:
             extra = {} if exc.sql is None else {"sql": exc.sql}
-            return problem(exc.status, exc.code, exc.code, **extra)
+            return problem(exc.status, exc.code, _detail(exc.code, request), **extra)

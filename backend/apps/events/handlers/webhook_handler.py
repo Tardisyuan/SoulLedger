@@ -144,18 +144,19 @@ class WebhookHandler(DomainEventHandler):
         if webhooks is None:
             return []
 
-        payload = envelope.to_dict()
+        # `user_ids` / `permission` route the event inside this system; they mean nothing to a receiver (6-小10).
+        payload = {k: v for k, v in envelope.to_dict().items() if k not in ("user_ids", "permission")}
         if withheld := WITHHELD.get(envelope.event_type):
             payload["payload"] = {k: v for k, v in envelope.payload.items() if k not in withheld}
         ids = []
-        for webhook in webhooks.filter(is_active=True):
+        for webhook in webhooks.filter(is_active=True, is_deleted=False):
             # `WebhookConfig.events` is documented as "event types to subscribe
             # to" and was never read: an integration registered for
             # DEATH_SYNC_RECEIVED was handed every workflow, dispatch,
             # notification and social event of the tenant, soul ids and
             # verdicts included, to an endpoint URL the tenant supplied.
             # Measured 2026-08-29. An empty list keeps its plain meaning of
-            # "everything".
+            # "everything" for rows saved before 2027-01-01; a new webhook must name its events.
             subscribed = getattr(webhook, "events", None)
             if subscribed and envelope.event_type not in subscribed:
                 continue

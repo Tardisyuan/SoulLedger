@@ -74,7 +74,7 @@ def sign_in_history(account, *, now=None) -> list[dict]:
 class MeSessionsView(SoulAPIView):
     @extend_schema(responses={200: shared.SignInSessionSerializer(many=True), 403: SoulErrorSerializer})
     def get(self, request):
-        return Response(signin_sessions.listing(request.user, signin_sessions.session_of(request.auth)))
+        return Response(signin_sessions.listing(request.user, signin_sessions.session_of(request.auth), request))
 
 
 class MeSessionRevokeView(SoulAPIView):
@@ -114,4 +114,5 @@ class MeSessionsRevokeOthersView(SoulAPIView):
 class MeSignInsView(SoulAPIView):
     @extend_schema(responses={200: SignInRecordSerializer(many=True), 403: SoulErrorSerializer})
     def get(self, request):
-        return Response(sign_in_history(self.account))
+        return Response([{**row, "device": signin_sessions.shown_label(row["device"], request)}
+                         for row in sign_in_history(self.account)])

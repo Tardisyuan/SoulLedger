@@ -1,11 +1,9 @@
 """
 Audit views - AuditLog ViewSet with filtering support.
 """
-import csv
 import json
 
 from django.db.models import Q
-from django.http import HttpResponse
 from django_filters import rest_framework as filters
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiResponse, extend_schema
@@ -16,7 +14,7 @@ from rest_framework.response import Response
 
 from apps.core.csv_safe import csv_safe
 from apps.core.dates import caller_hall_tz, date_range_q, parse_date_param  # noqa: F401  re-exported
-from apps.core.exports import EXPORT_MAX_ROWS, record_export, refuse_if_too_many
+from apps.core.exports import EXPORT_MAX_ROWS, csv_file, record_export, refuse_if_too_many
 from apps.core.pagination import CappedCountPagination, total_order
 from apps.core.permissions import CodenamePermission, TenantPermission
 from apps.core.problems import problem
@@ -246,17 +244,14 @@ class AuditLogViewSet(CodenameViewSetMixin, viewsets.ReadOnlyModelViewSet):
         qs = total_order(self.filter_queryset(self.get_queryset()))
         refuse_if_too_many(qs)
 
-        response = HttpResponse(content_type="text/csv")
-        response["Content-Disposition"] = "attachment; filename=audit_logs.csv"
-        writer = csv.writer(response)
-        writer.writerow([
-            "Timestamp", "Tenant", "User", "Action", "Resource", "Resource ID",
-            "Description", "IP", "Trace ID",
-        ])
+        response, write = csv_file(
+            request, filename="audit_logs.csv", resource="audit_log",
+            columns=["Timestamp", "Tenant", "User", "Action", "Resource", "Resource ID", "Description", "IP", "Trace ID"],
+        )
         rows = 0
         for log in qs.iterator(chunk_size=1000):
             rows += 1
-            writer.writerow([
+            write([
                 log.timestamp.isoformat(),
                 csv_safe(log.tenant.code if log.tenant else ""),
                 csv_safe(log.user.username if log.user else "System"),

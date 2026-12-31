@@ -250,7 +250,7 @@ class ApprovalWorkflow(AuditUserFields, models.Model):
     # Workflow definition
     workflow_name = models.CharField(
         max_length=255,
-        help_text="e.g., 十殿审判流程, 欧西里斯称重"
+        help_text="e.g., 十殿审判流程, 奥西里斯称重"
     )
     # Copied from the template with `workflow_name`, for the same reason: a later rename of the template does not
     # rewrite what a running flow was called. Blank = show `workflow_name`.

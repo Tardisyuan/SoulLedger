@@ -13,7 +13,7 @@ from apps.death_sync.models import (
 )
 from apps.death_sync.services import PROGRESS_STAGES
 from apps.events.models import EventType, EventWebhookDelivery
-from apps.events.tasks import MAX_ATTEMPTS
+from apps.events.tasks import MAX_RETRIES
 from apps.souls.dates import parse_historical_date
 
 
@@ -34,6 +34,17 @@ class ExternalApiKeySerializer(serializers.ModelSerializer):
             'last_used_at', 'usage_count', '_raw_key',
         ]
         read_only_fields = ['key_prefix', 'last_used_at', 'usage_count']
+
+    def validate_name(self, value):
+        """同一殿里在用的密钥不重名:撤销时分不清该撤哪一把。撤销过的名字可以再用。"""
+        request = self.context.get("request")
+        tenant = self.instance.tenant if self.instance else getattr(request, "tenant", None)
+        same = ExternalApiKey.objects.filter(tenant=tenant, name=value, is_active=True)
+        if self.instance:
+            same = same.exclude(pk=self.instance.pk)
+        if same.exists():
+            raise serializers.ValidationError(f"An active key named {value!r} already exists in this hall.", code="name_taken")
+        return value
 
     def validate_allowed_sources(self, value):
         for source in value:
@@ -88,7 +99,7 @@ class DeathRegistrationCreateSerializer(serializers.Serializer):
 
 
 def validate_webhook_url_field(value):
-    """http(s) only, and nothing that resolves to a private or loopback
+    """https only (user 2027-01-01; a row saved with http before keeps working, see `_WebhookRules`), and nothing that resolves to a private or loopback
     address — `apps.core.outbound.validate_webhook_url` is the SSRF blocklist the delivery
     task already applies at send time; refusing here means the row is
     never written rather than failing on every attempt. Both doors that write
@@ -96,8 +107,8 @@ def validate_webhook_url_field(value):
     (rbac-be2 L4: the self-service one did not)."""
     from apps.core.outbound import validate_webhook_url
 
-    if urlparse(value).scheme not in ("http", "https"):
-        raise serializers.ValidationError("Webhook URL must use http or https.")
+    if urlparse(value).scheme != "https":
+        raise serializers.ValidationError("Webhook URL must use https.")
     try:
         validate_webhook_url(value)
     except ValueError as exc:
@@ -105,11 +116,28 @@ def validate_webhook_url_field(value):
     return value
 
 
-#: The delivery task stops at MAX_ATTEMPTS whatever the row says; a larger number would be a promise nothing keeps.
-MAX_RETRIES_KWARGS = {"max_retries": {"min_value": 1, "max_value": MAX_ATTEMPTS}}
+#: The delivery task stops at MAX_RETRIES whatever the row says; a larger number would be a promise nothing keeps.
+MAX_RETRIES_KWARGS = {"max_retries": {"min_value": 1, "max_value": MAX_RETRIES}}
 
 
-class WebhookConfigSerializer(serializers.ModelSerializer):
+class _WebhookRules:
+    """What both doors that write a `WebhookConfig` ask of it. A new one names at least one event; an old one saved
+    with none ("everything") or with an http address keeps working until that field is changed."""
+
+    def validate_url(self, value):
+        if self.instance is not None and value == self.instance.url:
+            return value
+        return validate_webhook_url_field(value)
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        chosen = attrs.get("events")
+        if chosen or (self.instance is not None and (chosen is None or not self.instance.events)):
+            return attrs
+        raise serializers.ValidationError({"events": "Choose at least one event."})
+
+
+class WebhookConfigSerializer(_WebhookRules, serializers.ModelSerializer):
     """Serializer for WebhookConfig (the self-service, API-key endpoint).
 
     The stored ``signing_secret`` is never a field. ``_signing_secret`` is the
@@ -137,9 +165,6 @@ class WebhookConfigSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ['create_time']
         extra_kwargs = MAX_RETRIES_KWARGS
-
-    def validate_url(self, value):
-        return validate_webhook_url_field(value)
 
 
 # ── Doc-only response shapes ─────────────────────────────────────────────
@@ -212,7 +237,7 @@ class DeathSyncHealthSerializer(serializers.Serializer):
 # ── Admin webhook management (JWT + ADMIN; see AdminWebhookViewSet) ─────────
 
 
-class AdminWebhookConfigSerializer(serializers.ModelSerializer):
+class AdminWebhookConfigSerializer(_WebhookRules, serializers.ModelSerializer):
     """`WebhookConfig` as the admin tab sees it.
 
     `_signing_secret` is the plaintext and arrives exactly once, in the 201
@@ -225,8 +250,8 @@ class AdminWebhookConfigSerializer(serializers.ModelSerializer):
     `events` is a list of real `EventType` members: the delivery code
     (`apps/events/handlers/webhook_handler.py`) compares
     `envelope.event_type` against this list verbatim, so a misspelt name
-    would silently subscribe to nothing. An empty list keeps the model's
-    meaning of "everything".
+    would silently subscribe to nothing. An empty list still means
+    "everything" for a webhook saved before 2027-01-01; a new one names its events.
 
     `api_key` is the external system the webhook belongs to: the
     self-service endpoint (`WebhookViewSet`) scopes by it, so an admin-created
@@ -237,7 +262,7 @@ class AdminWebhookConfigSerializer(serializers.ModelSerializer):
     _signing_secret = serializers.CharField(read_only=True, required=False)
     api_key_name = serializers.CharField(source="api_key.name", read_only=True)
     events = serializers.ListField(
-        child=serializers.ChoiceField(choices=EventType.choices), required=False, default=list
+        child=serializers.ChoiceField(choices=EventType.choices), required=False
     )
 
     class Meta:
@@ -249,9 +274,6 @@ class AdminWebhookConfigSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ["create_time", "update_time"]
         extra_kwargs = MAX_RETRIES_KWARGS
-
-    def validate_url(self, value):
-        return validate_webhook_url_field(value)
 
     def validate_api_key(self, value):
         tenant = getattr(self.context.get("request"), "tenant", None)
@@ -276,9 +298,18 @@ class EventWebhookDeliverySerializer(serializers.ModelSerializer):
         fields = [
             "id", "webhook", "webhook_url", "domain", "event_type", "status",
             "attempt", "response_status", "error", "delivered_at",
-            "create_time", "update_time",
+            "create_time", "update_time", "redelivered_at",
         ]
         read_only_fields = fields
+
+
+class RedeliverAllSerializer(serializers.Serializer):
+    webhook = serializers.UUIDField(required=False)
+
+
+class RedeliverAllResultSerializer(serializers.Serializer):
+    queued = serializers.IntegerField()
+    remaining = serializers.IntegerField()
 
 
 class DeathRegistrationProgressSerializer(serializers.Serializer):

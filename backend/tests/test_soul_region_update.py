@@ -164,6 +164,11 @@ def test_header_must_name_exactly_one_identifier_column(world, header, code):
     assert (r.data["code"], r.data["columns"]) == (code, ["soul_id", "soul_code"])
 
 
+def test_the_chinese_exports_heading_names_the_soul_too(world):
+    r = _post(world["client"], PREVIEW, f"灵魂 ID,名称,origin_region\n{world['a'].pk},x,Europe\n")
+    assert _statuses(r) == ["ok"]
+
+
 def test_missing_origin_region_column_is_refused(world):
     r = _post(world["client"], PREVIEW, f"soul_id\n{world['a'].pk}\n")
     assert (r.status_code, r.data["code"], r.data["columns"]) == (400, "missing_columns", ["origin_region"])

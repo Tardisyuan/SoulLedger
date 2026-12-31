@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { runTopLine } from "@/lib/topLine";
 import { ChevronDown, RefreshCw } from "lucide-react";
 import type { ScheduledJob } from "@soulledger/core/api";
+import { responseCode } from "@soulledger/core/api/client";
 import { schedulerKeys } from "@soulledger/core/query_keys";
 import {
   classifySchedulerError,
@@ -75,6 +77,13 @@ function SchedulerPageContent() {
 
   const all = useMemo(() => jobs.data ?? [], [jobs.data]);
   const groups = useMemo(() => groupJobs(all.filter((job) => matchesFilter(job, filter))), [all, filter]);
+  // 故障通知点进来(`?job=`):直接打开那条任务的执行记录。只在数据第一次到时看一次,关掉不会再弹。
+  const linkedJob = useSearchParams().get("job");
+  const [opened, setOpened] = useState(false);
+  if (linkedJob && !opened && jobs.data) {
+    setOpened(true);
+    setRunsFor(jobs.data.find((job) => String(job.id) === linkedJob) ?? null);
+  }
 
   // One toast per run that reaches FAILURE or LOST, while this page is open
   // (user decision 2026-09-20). Every other status stays refresh-only — the
@@ -100,7 +109,8 @@ function SchedulerPageContent() {
       { id: job.id, data: { enabled: !job.enabled } },
       {
         onSuccess: (row) => showToast(row.enabled ? t("scheduler.toggle.enabled") : t("scheduler.toggle.disabled"), "success"),
-        onError: () => showToast(t("scheduler.toggle.failed"), "error"),
+        onError: (error) =>
+          showToast(t(responseCode(error) === "critical_job" ? "scheduler.toggle.critical" : "scheduler.toggle.failed"), "error"),
       }
     );
 
@@ -286,6 +296,7 @@ function SchedulerPageContent() {
                           key={job.id}
                           job={job}
                           canManage={canManage}
+                          isSystemAdmin={isSystemAdmin}
                           togglePending={update.isPending && update.variables?.id === job.id}
                           onToggle={toggle}
                           onRun={setConfirmRun}
@@ -336,7 +347,10 @@ function SchedulerPageContent() {
 export default function SchedulerPage() {
   return (
     <RequirePermission permissions="scheduler.read" fallback={<PermissionDenied />}>
-      <SchedulerPageContent />
+      {/* `?job=`: useSearchParams needs a Suspense boundary under the App Router build. */}
+      <Suspense fallback={null}>
+        <SchedulerPageContent />
+      </Suspense>
     </RequirePermission>
   );
 }

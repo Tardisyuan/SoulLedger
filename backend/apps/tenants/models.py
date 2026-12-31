@@ -82,7 +82,7 @@ class Tenant(AuditUserFields, models.Model):
     api_endpoint = models.URLField(blank=True, default="")
     #: 殿司展示名:灵魂写信的收件方在 App 与官员收件箱里叫什么(如「第五殿」)。与 `display_name`
     #: 分开 —— 那一个是租户的管理名(「Chinese Afterlife」),不是灵魂认得的殿名。三语各一份;
-    #: 空着就退回 zh,再退回 `display_name`(`hall_names`)。四文明的默认值与出处见 tenants/0012。
+    #: 空着就退回 zh(egy 先退回英文),再退回 `display_name`(`hall_names`)。四文明的默认值与出处见 tenants/0012。
     hall_name = models.CharField(max_length=60, blank=True, default="", help_text="殿司展示名(简体中文)")
     hall_name_en = models.CharField(max_length=80, blank=True, default="", help_text="殿司展示名(English)")
     hall_name_egy = models.CharField(max_length=80, blank=True, default="", help_text="殿司展示名(egy)")
@@ -167,9 +167,15 @@ class Tenant(AuditUserFields, models.Model):
 
     @property
     def hall_names(self):
-        """{locale: 殿司展示名},键与 App 的三个语言包同名。空的退回 zh,再退回 `display_name`;英文先退回建殿时填的英文名。"""
+        """{locale: 殿司展示名},键与 App 的三个语言包同名。空的退回 zh,再退回 `display_name`;英文先退回建殿时填的英文名,
+        egy 没有自己的名字时读英文(用户 2027-01-01)。"""
         zh = self.hall_name or self.display_name
-        return {"zh-Hans": zh, "en": self.hall_name_en or self.display_name_en or zh, "egy": self.hall_name_egy or zh}
+        en = self.hall_name_en or self.display_name_en or zh
+        return {"zh-Hans": zh, "en": en, "egy": self.hall_name_egy or en}
+
+    def hall_name_in(self, locale: str) -> str:
+        """本殿自己的名字,按 `apps.core.locale` 给的语言。"""
+        return self.hall_names.get(locale) or self.hall_names["en"]
 
 
     # `Notification` (in-app notification for dispatch invitations, judgment

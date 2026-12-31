@@ -18,6 +18,8 @@ from django.db.models import Q
 from django.utils import timezone
 from django_celery_beat.models import CrontabSchedule, PeriodicTask, PeriodicTasks
 
+from apps.notifications import messages
+from apps.notifications.models import NotificationType, notify_user
 from apps.scheduler import registry
 from apps.scheduler.job_names import JOB_NAMES
 from apps.scheduler.models import (
@@ -351,7 +353,23 @@ def overdue_jobs(now=None) -> list[ScheduledJob]:
 # Alerting
 # ---------------------------------------------------------------------------
 
+#: A fault that has not gone away is told again this often (user 2027-01-01).
+REMIND_EVERY = timedelta(days=1)
+#: A job left switched off this long is mentioned, once per stretch of this length.
+DISABLED_REMIND_AFTER = timedelta(days=3)
+
+
 def alert_recipients(job: ScheduledJob):
+    return fault_recipients(job.tenant_id)
+
+
+def hall_names(tenant) -> dict:
+    """`{{hall}}` per language; a job of no hall belongs to the whole system."""
+    names = tenant.hall_names if tenant is not None else {"zh-Hans": "全系统", "en": "The whole system", "egy": "The whole system"}
+    return {"hall": names["zh-Hans"], "hall_en": names["en"], "hall_egy": names["egy"]}
+
+
+def fault_recipients(tenant_id):
     """Every active SYSTEM_ADMIN (and, for a hall's job, that hall's civilization ADMINs), plus the job's tenant's
     ADMINs and users who hold scheduler.manage.
     An ADMIN bound to another hall is not told about this hall's jobs (2026-10-29)."""
@@ -360,25 +378,23 @@ def alert_recipients(job: ScheduledJob):
     from apps.perm.checker import holders
 
     # SYSTEM_ADMIN, and for a hall's job the civilization ADMINs of that hall's civilization (§7.5).
-    users = list(User.objects.filter(hall_less_admins_q(job.tenant_id), is_active=True))
-    if job.tenant_id is not None:
-        users += holders([job.tenant_id], "scheduler.manage")  # ADMIN-only code: the hall's own ADMINs
+    users = list(User.objects.filter(hall_less_admins_q(tenant_id), is_active=True))
+    if tenant_id is not None:
+        users += holders([tenant_id], "scheduler.manage")  # ADMIN-only code: the hall's own ADMINs
     return users
 
 
 def _notify(job: ScheduledJob, kind: str, **params) -> None:
     """存 zh-Hans 与 params(`kind` 是 apps/notifications/messages.py 的 SYSTEM_KINDS 之一),读时按请求语言重渲染。"""
-    from apps.notifications import messages
-    from apps.notifications.models import notify_user
-
     # `task` / `task_en` / `task_egy`: the name the scheduler page shows, per language (`messages.render`).
     slug = job.periodic_task.name
     names = {locale: pack.get(job.job_key.replace(".", "_"), slug) for locale, pack in JOB_NAMES.items()}
-    params = {"task": names["zh-Hans"], "task_en": names["en"], "task_egy": names["egy"], **params, "kind": kind}
+    params = {"task": names["zh-Hans"], "task_en": names["en"], "task_egy": names["egy"], **hall_names(job.tenant),
+              **params, "kind": kind}
     title, message = messages.render(messages.DEFAULT_LOCALE, kind, params)
     for user in alert_recipients(job):
-        notify_user(user, title=title, message=message, related_resource="scheduler", related_id=str(job.pk),
-                    params=params)
+        notify_user(user, title=title, message=message, notification_type=NotificationType.SYSTEM_FAULT,
+                    related_resource="scheduler", related_id=str(job.pk), params=params)
     ops_alert(f"{title}: {message} [{slug}]")
 
 
@@ -402,12 +418,19 @@ def ops_alert(text: str) -> bool:
     return True
 
 
+def _tell_failed(job, run) -> None:
+    """The class of the exception only (6-小1): its text can carry a path or a credential. The run's row has the rest,
+    for whoever may open the scheduler page."""
+    first = (run.error if run is not None else "").split(":", 1)[0].strip()
+    _notify(job, "scheduled_task_failed", error=first if first.isidentifier() else "-", count=job.consecutive_failures)
+
+
 def record_final_status(run: TaskRun) -> None:
     """Failure counter and the success→failure edge alert. Called from postrun.
 
-    Alerts once per episode: on the transition from 0 to 1 consecutive
-    failures. A job failing every 5 minutes therefore produces one
-    notification, not 288 a day; the counter on the row shows how long it has
+    Alerts on the transition from 0 to 1 consecutive failures, then once a
+    day while it keeps failing (`alert_unrecovered`). A job failing every 5
+    minutes therefore produces one notification a day, not 288; the counter on the row shows how long it has
     been going on. Recovery resets the counter silently.
     """
     job = run.job
@@ -422,7 +445,7 @@ def record_final_status(run: TaskRun) -> None:
             fields.append("last_alerted_at")
         job.save(update_fields=fields)
         if was_healthy:
-            _notify(job, "scheduled_task_failed", error=(run.error or "-")[:500])
+            _tell_failed(job, run)
     elif run.status == RunStatus.SUCCESS and job.consecutive_failures:
         job.consecutive_failures = 0
         job.save(update_fields=["consecutive_failures"])
@@ -436,13 +459,13 @@ def _in_schedule_zone(job, at) -> str:
 
 
 def alert_overdue(now=None) -> int:
-    """Notify once per overdue episode; clear the marker when the job runs again."""
+    """Notify when a job goes overdue and once a day while it stays so; clear the marker when the job runs again."""
     now = now or timezone.now()
     alerted = 0
     for job in ScheduledJob.objects.filter(periodic_task__enabled=True).select_related("periodic_task", "tenant"):
         health = job_health(job, now)
         if health["overdue"]:
-            if job.overdue_alerted_at is None:
+            if job.overdue_alerted_at is None or job.overdue_alerted_at <= now - REMIND_EVERY:
                 job.overdue_alerted_at = now
                 job.save(update_fields=["overdue_alerted_at"])
                 _notify(job, "scheduled_task_overdue", expected_at=_in_schedule_zone(job, health["expected_at"]))
@@ -450,6 +473,31 @@ def alert_overdue(now=None) -> int:
         elif job.overdue_alerted_at is not None:
             job.overdue_alerted_at = None
             job.save(update_fields=["overdue_alerted_at"])
+    return alerted
+
+
+def alert_unrecovered(now=None) -> int:
+    """Once a day: the jobs whose last run still failed. Every 3 days: the jobs someone switched off and left off."""
+    now = now or timezone.now()
+    alerted = 0
+    failing = ScheduledJob.objects.filter(
+        periodic_task__enabled=True, consecutive_failures__gt=0, last_alerted_at__lte=now - REMIND_EVERY)
+    for job in failing.select_related("periodic_task", "tenant"):
+        job.last_alerted_at = now
+        job.save(update_fields=["last_alerted_at"])
+        _tell_failed(job, job.runs.filter(status=RunStatus.FAILURE).order_by("-queued_at").first())
+        alerted += 1
+    # `date_changed`: the save that switched it off, or any later edit.
+    since = now - DISABLED_REMIND_AFTER
+    off = ScheduledJob.objects.filter(periodic_task__enabled=False, periodic_task__date_changed__lte=since).filter(
+        Q(disabled_alerted_at__isnull=True) | Q(disabled_alerted_at__lte=since))
+    for job in off.select_related("periodic_task", "tenant"):
+        job.disabled_alerted_at = now
+        job.save(update_fields=["disabled_alerted_at"])
+        _notify(job, "scheduled_task_disabled", days=(now - job.periodic_task.date_changed).days)
+        alerted += 1
+    ScheduledJob.objects.filter(periodic_task__enabled=True, disabled_alerted_at__isnull=False).update(
+        disabled_alerted_at=None)
     return alerted
 
 

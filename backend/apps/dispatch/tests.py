@@ -261,7 +261,8 @@ class TestDispatchProposedHistory:
             assert sorted(rows["false"]) == sorted(["APPROVED", "PROPOSED", *drafts])
             assert sorted(rows["true"]) == ["REJECTED"]
         csv = b"".join(self.client_a.get(f"{BASE}/records/export/", {"settled": "true"})).decode("utf-8-sig")
-        assert "REJECTED" in csv and "APPROVED" not in csv and "PROPOSED" not in csv and "DRAFT" not in csv
+        assert "Rejected" in csv
+        assert not any(word in csv for word in ("Approved", "Pending Approval", "Draft"))
 
     def test_history_excludes_other_tenants(self):
         self._create_dispatch(self.tenant_a, self.tenant_b)

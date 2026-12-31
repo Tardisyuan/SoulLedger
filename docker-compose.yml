@@ -160,7 +160,8 @@ services:
     # backend/tests/test_seed_entrypoint.py holds this line to the command.
     #
     # daphne, not `gunicorn config.wsgi`: WSGI never serves the channels
-    # WebSocket routes, so /ws/ was dead in every deployment (IS-06).
+    # WebSocket routes, so /ws/ was dead in every deployment (IS-06). `-v 0`: no access log of its own, which prints
+    # whole URLs, signed file links included; `apps.access` logs every request by route.
     command: >
       sh -c "python manage.py collectstatic --noinput &&
              python manage.py migrate &&
@@ -168,7 +169,7 @@ services:
              python manage.py bootstrap_system_admin &&
              python manage.py seed_mythology &&
              python manage.py setup_scheduled_tasks &&
-             daphne -b 0.0.0.0 -p 8000 config.asgi:application"
+             daphne -v 0 -b 0.0.0.0 -p 8000 config.asgi:application"
     volumes:
       - static_files:/app/staticfiles
       - media_files:/app/media

@@ -1,11 +1,9 @@
 """
 REST views for Ledger app.
 """
-import csv
 from datetime import timedelta
 
 from django.db.models import Count, F, Q, Sum
-from django.http import HttpResponse
 from django.utils import timezone
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
@@ -16,7 +14,7 @@ from rest_framework.views import APIView
 from apps.audit.models import AuditLog
 from apps.core.csv_safe import csv_safe
 from apps.core.dates import caller_hall_tz
-from apps.core.exports import record_export, refuse_if_too_many
+from apps.core.exports import csv_file, record_export, refuse_if_too_many
 from apps.core.field_permissions import hidden_fields
 from apps.core.locale import locale_from_request
 from apps.core.pagination import total_order
@@ -324,13 +322,11 @@ class LedgerJournalExportView(APIView):
             return _journal_param_error(exc)
 
         refuse_if_too_many(period)
-        response = HttpResponse(content_type="text/csv")
-        response["Content-Disposition"] = f"attachment; filename=ledger_journal_{month}.csv"
-        writer = csv.writer(response)
-        writer.writerow([
-            "Recorded At", "Day", "Soul ID", "Soul Name", "Type", "Category",
-            "Description", "Statute", "Merit", "Demerit",
-        ])
+        response, write = csv_file(
+            request, filename=f"ledger_journal_{month}.csv", resource="ledger_journal",
+            columns=["Recorded At", "Day", "Soul ID", "Soul Name", "Type", "Category",
+                     "Description", "Statute", "Merit", "Demerit"],
+        )
         rows = rows_in_data_scope(request, period).select_related("soul").order_by("-recorded_at", "-id")
         written = 0
         tz = caller_hall_tz(request)
@@ -340,7 +336,7 @@ class LedgerJournalExportView(APIView):
         for r in rows.iterator(chunk_size=1000):
             written += 1
             merit = r.record_type == "MERIT"
-            writer.writerow([
+            write([
                 r.recorded_at.isoformat(),
                 r.recorded_at.astimezone(tz).date().isoformat(),
                 "" if "id" in soul_hidden else str(r.soul_id),
@@ -684,7 +680,7 @@ class LedgerExportStatsView(APIView):
                 description=(
                     "CSV, one row per soul in the caller's tenant: Soul ID, "
                     "Name, Civilization, State, Merit Score, Demerit Score, "
-                    "Karmic Balance, Death Date, Created At."
+                    "Karmic Balance, Death Date, Created At, Birth Date, Origin."
                 ),
             ),
             403: LedgerErrorSerializer,
@@ -697,15 +693,14 @@ class LedgerExportStatsView(APIView):
         qs = total_order(qs)
         refuse_if_too_many(qs)
 
-        response = HttpResponse(content_type="text/csv")
         # Matches the name the dashboard's blob download writes. The anchor's
         # download attribute wins over this header for the in-app path, so the
         # two disagreeing would only show up for someone calling the endpoint
         # directly — which is exactly the case nobody would notice.
-        response["Content-Disposition"] = "attachment; filename=souls_ledger_export.csv"
-
-        writer = csv.writer(response)
-        writer.writerow([header for header, _ in SOUL_EXPORT_COLUMNS])
+        response, write = csv_file(
+            request, columns=[header for header, _ in SOUL_EXPORT_COLUMNS], filename="souls_ledger_export.csv",
+            resource="soul_ledger",
+        )
 
         # `request.tenant` is set by TenantMiddleware from the token's
         # `tenant_code` claim; a caller reaching a view without passing through
@@ -737,7 +732,7 @@ class LedgerExportStatsView(APIView):
         hidden = soul_export_hidden(request.user)
         for soul in qs.iterator(chunk_size=1000):
             rows += 1
-            writer.writerow(soul_export_cells(soul, hidden))
+            write(soul_export_cells(soul, hidden))
 
         record_export(request, resource="soul_ledger", rows=rows)
         return response

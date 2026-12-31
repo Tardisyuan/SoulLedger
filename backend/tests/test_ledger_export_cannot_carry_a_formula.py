@@ -45,7 +45,7 @@ def export(db):
     def run():
         response = client.get("/api/v1/ledger/stats/export/")
         assert response.status_code == 200, response.status_code
-        body = b"".join(response.streaming_content).decode() if response.streaming else response.content.decode()
+        body = b"".join(response.streaming_content).decode("utf-8-sig") if response.streaming else response.content.decode("utf-8-sig")
         return list(csv.reader(io.StringIO(body)))
 
     return tenant, run

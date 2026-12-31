@@ -17,10 +17,12 @@ MESSAGES = {
         "sentence_request_decided": {"title": "去处计划请求已决定", "body": "本殿就灵魂「{{soul}}」去处计划提出的请求，原判官已经决定，打开查看。", "title_by_civ": {"cn": "受刑计划请求已决定"}, "body_by_civ": {"cn": "本殿就灵魂「{{soul}}」受刑计划提出的请求，原判官已经决定，打开查看。"}},
         "sentence_node_active": {"title": "去处节点开始", "body": "灵魂「{{soul}}」已到达，去处计划第 {{order}} 站在 {{tenant}} 开始执行。", "title_by_civ": {"cn": "受刑节点开始"}, "body_by_civ": {"cn": "灵魂「{{soul}}」已到达，受刑计划第 {{order}} 站在 {{tenant}} 开始执行。"}},
         "sentence_node_done": {"title": "去处节点结束", "body": "灵魂「{{soul}}」去处计划第 {{order}} 站（{{tenant}}）已结束。", "title_by_civ": {"cn": "受刑节点结束"}, "body_by_civ": {"cn": "灵魂「{{soul}}」受刑计划第 {{order}} 站（{{tenant}}）已结束。"}},
-        "sentence_node_waiting": {"title": "刑满暂留", "body": "灵魂「{{soul}}」在 {{tenant}} 的第 {{order}} 站刑满，因有未结案审判暂留当地；结案或撤案后回归。"},
+        "sentence_node_settled": {"title": "到了最后的去处", "body": "灵魂「{{soul}}」去处计划第 {{order}} 站（{{tenant}}）是最后的去处，之后不再去别处。"},
+        "sentence_node_waiting": {"title": "期满暂留", "body": "灵魂「{{soul}}」在 {{tenant}} 的第 {{order}} 站已期满，因有未结案审判暂留当地；结案或撤案后回归。"},
         "sentence_node_refused": {"title": "去处节点被拒", "body": "{{tenant}} 拒绝了灵魂「{{soul}}」去处计划第 {{order}} 站的调拨，该节点已退回待执行。", "title_by_civ": {"cn": "受刑节点被拒"}, "body_by_civ": {"cn": "{{tenant}} 拒绝了灵魂「{{soul}}」受刑计划第 {{order}} 站的调拨，该节点已退回待执行。"}},
         "sentence_node_not_dispatched": {"title": "去处节点未能发起调拨", "body": "灵魂「{{soul}}」去处计划第 {{order}} 站（{{tenant}}）没能发起调拨，该节点仍待执行，请处理后重新发起。", "title_by_civ": {"cn": "受刑节点未能发起调拨"}, "body_by_civ": {"cn": "灵魂「{{soul}}」受刑计划第 {{order}} 站（{{tenant}}）没能发起调拨，该节点仍待执行，请处理后重新发起。"}},
         "sentence_plan_completed": {"title": "去处计划完成", "body": "灵魂「{{soul}}」的去处计划已全部完成。", "title_by_civ": {"cn": "受刑计划完成"}, "body_by_civ": {"cn": "灵魂「{{soul}}」的受刑计划已全部完成。"}},
+        "sentence_plan_settled": {"title": "去处已定", "body": "灵魂「{{soul}}」的去处计划已走完，不再转生。"},
         "cross_sentence_submitted": {"title": "跨域审判节点已填写", "body": "{{tenant}} 已填写灵魂「{{soul}}」去处计划第 {{order}} 站的处置。", "body_by_civ": {"cn": "{{tenant}} 已填写灵魂「{{soul}}」受刑计划第 {{order}} 站的处置。"}},
         "password_help_requested": {"title": "重设密码求助", "body": "有人在登录页以账号「{{username}}」请求重设密码。核实身份后，请到用户管理为其重置。"},
         "password_help_requested_moderator": {"title": "重设密码求助", "body": "有人在登录页以账号「{{username}}」请求重设密码。核实身份后，请联系管理员为其重置。"},
@@ -67,8 +69,11 @@ MESSAGES = {
         "cross_judgment_concluded": {"title": "跨域审判已结案", "body": "跨域审判「{{title}}」已结束，会审结论：通过。灵魂的去处以原审判的判决为准。"},
         "cross_judgment_concluded_fail": {"title": "跨域审判已结案", "body": "跨域审判「{{title}}」已结束，会审结论：不过。"},
         "cross_judgment_cancelled": {"title": "跨域审判已取消", "body": "跨域审判「{{title}}」已取消。理由：{{reason}}"},
-        "scheduled_task_failed": {"title": "定时任务失败", "body": "定时任务「{{task}}」执行失败：{{error}}"},
-        "scheduled_task_overdue": {"title": "定时任务没有运行", "body": "定时任务「{{task}}」应在 {{expected_at}} 运行，至今没有运行记录。"},
+        "scheduled_task_failed": {"title": "定时任务失败", "body": "{{hall}}的定时任务「{{task}}」运行失败（{{error}}），已连续失败 {{count}} 次。详情见运行记录。"},
+        "scheduled_task_overdue": {"title": "定时任务没有运行", "body": "{{hall}}的定时任务「{{task}}」应在 {{expected_at}} 运行，至今没有运行记录。"},
+        "scheduled_task_disabled": {"title": "定时任务一直停用着", "body": "{{hall}}的定时任务「{{task}}」已停用 {{days}} 天。不是有意停用的话，请到「定时任务」页重新启用。"},
+        "webhook_gave_up": {"title": "Webhook 送不出去，已放弃", "body": "{{hall}}发往 {{host}} 的 Webhook 重试后仍失败，有 {{count}} 条没有送到。对方恢复后，可以到 Webhook 页全部重投。"},
+        "mail_not_sent": {"title": "邮件发不出去", "body": "系统邮件发送失败：{{error}}。提醒邮件会自动再试，验证码与重设密码邮件不会；请检查邮件服务。"},
         "soul_account_provisioning_failed": {"title": "灵魂账号开通失败", "body": "灵魂「{{soul}}」已登记死亡,但灵魂账号没有开成。请运行 {{command}} 补开。"},
         "rebirth_status_under_review": {"title": "转生申请状态更新", "body": "你的转生申请状态：审批中。"},
         "rebirth_status_rejected": {"title": "转生申请状态更新", "body": "你的转生申请状态：已驳回。"},
@@ -102,9 +107,9 @@ MESSAGES = {
         "rebirth_status_terminated": {"title": "转生申请状态更新", "body": "你的转生申请状态：已终止。"},
         "cooldown_decided_approved": {"title": "缩短冷却申请有了结果", "body": "你的缩短冷却申请：已批准。"},
         "cooldown_decided_rejected": {"title": "缩短冷却申请有了结果", "body": "你的缩短冷却申请：已驳回。"},
-        "assistant_cap_warning": {"title": "助手本月花费已到上限的 80%", "body": "本月估算花费 {{spent}},上限 {{cap}}。到上限时助手会自动关闭;每月 1 日早上 8 点(北京时间)换月。"},
-        "assistant_cap_closed": {"title": "助手已自动关闭:本月花费到达上限", "body": "本月估算花费 {{spent}} 已到上限 {{cap}},助手总开关已自动关闭。次月 1 日早上 8 点(北京时间)会自动重开;也可以到「助手管理」页调高上限后手动打开。"},
-        "assistant_reopened": {"title": "助手已自动重开:新的一个月", "body": "上个月助手因花费到达上限被自动关闭,本月已自动重开(每月 1 日早上 8 点北京时间换月)。"},
+        "assistant_cap_warning": {"title": "助手本月花费已到上限的 80%", "body": "本月估算花费 {{spent}},上限 {{cap}}。到上限时助手会自动关闭;每月 1 日 0 点(UTC)换月。"},
+        "assistant_cap_closed": {"title": "助手已自动关闭:本月花费到达上限", "body": "本月估算花费 {{spent}} 已到上限 {{cap}},助手总开关已自动关闭。次月 1 日 0 点(UTC)会自动重开;也可以到「助手管理」页调高上限后手动打开。"},
+        "assistant_reopened": {"title": "助手已自动重开:新的一个月", "body": "上个月助手因花费到达上限被自动关闭,本月已自动重开(每月 1 日 0 点 UTC 换月)。"},
         "city_god_case_received": {"title": "城隍收案待初审", "body": "灵魂「{{soul}}」的案子已交到{{city_god}}，等待初审。"},
         "judgment_batch_reassigned_away": {"title": "一批案件已改派", "body": "{{by}} 把你手上 {{soul}} 等 {{count}} 件案件改派给了 {{to}}。理由：{{reason}}"},
         "judgment_reassigned_to_you": {"title": "案件交给了你", "body": "{{by}} 把案件 {{soul}} 交给了你办理。理由：{{reason}}"},
@@ -143,10 +148,12 @@ MESSAGES = {
         "sentence_request_decided": {"title": "Placement plan request decided", "body": "The original judge has decided this hall’s request on the placement plan of soul {{soul}}. Open it to see.", "title_by_civ": {"cn": "Sentence plan request decided"}, "body_by_civ": {"cn": "The original judge has decided this hall’s request on the sentence plan of soul {{soul}}. Open it to see."}},
         "sentence_node_active": {"title": "Placement stop begun", "body": "Soul {{soul}} has arrived. Stop {{order}} of its placement plan begins in {{tenant}}.", "title_by_civ": {"cn": "Sentence stop begun"}, "body_by_civ": {"cn": "Soul {{soul}} has arrived. Stop {{order}} of its sentence plan begins in {{tenant}}."}},
         "sentence_node_done": {"title": "Placement stop ended", "body": "Stop {{order}} ({{tenant}}) of the placement plan of soul {{soul}} has ended.", "title_by_civ": {"cn": "Sentence stop ended"}, "body_by_civ": {"cn": "Stop {{order}} ({{tenant}}) of the sentence plan of soul {{soul}} has ended."}},
+        "sentence_node_settled": {"title": "Final place reached", "body": "Stop {{order}} ({{tenant}}) of the placement plan of soul {{soul}} is its final place. It goes nowhere after this."},
         "sentence_node_waiting": {"title": "Held after serving", "body": "Soul {{soul}} has served stop {{order}} in {{tenant}} and stays there while a judgment is open. It returns once the judgment is concluded or withdrawn."},
         "sentence_node_refused": {"title": "Placement stop refused", "body": "{{tenant}} refused the transfer for stop {{order}} of the placement plan of soul {{soul}}. The stop is pending again.", "title_by_civ": {"cn": "Sentence stop refused"}, "body_by_civ": {"cn": "{{tenant}} refused the transfer for stop {{order}} of the sentence plan of soul {{soul}}. The stop is pending again."}},
         "sentence_node_not_dispatched": {"title": "Placement stop not dispatched", "body": "The transfer for stop {{order}} ({{tenant}}) of the placement plan of soul {{soul}} could not be started. The stop is still pending; sort out the cause and start it again.", "title_by_civ": {"cn": "Sentence stop not dispatched"}, "body_by_civ": {"cn": "The transfer for stop {{order}} ({{tenant}}) of the sentence plan of soul {{soul}} could not be started. The stop is still pending; sort out the cause and start it again."}},
         "sentence_plan_completed": {"title": "Placement plan completed", "body": "Soul {{soul}} has completed every stop of its placement plan.", "title_by_civ": {"cn": "Sentence plan completed"}, "body_by_civ": {"cn": "Soul {{soul}} has served every stop of its sentence plan."}},
+        "sentence_plan_settled": {"title": "Final place settled", "body": "The placement plan of soul {{soul}} is finished. The soul is not reborn."},
         "cross_sentence_submitted": {"title": "Cross-realm judgment stop filled in", "body": "{{tenant}} has submitted stop {{order}} of the placement plan of soul {{soul}}.", "body_by_civ": {"cn": "{{tenant}} has submitted stop {{order}} of the sentence plan of soul {{soul}}."}},
         "password_help_requested": {"title": "Password reset help", "body": "Someone on the sign-in page asked for a password reset for account {{username}}. Once you have confirmed who is asking, reset it under User Management."},
         "password_help_requested_moderator": {"title": "Password reset help", "body": "Someone on the sign-in page asked for a password reset for account {{username}}. Once you have confirmed who is asking, ask an administrator to reset it."},
@@ -196,8 +203,11 @@ MESSAGES = {
         "cross_judgment_concluded": {"title": "Cross-realm judgment concluded", "body": "The cross-realm judgment {{title}} has ended; the bench passed it. Where the soul goes is decided by the original judgment."},
         "cross_judgment_concluded_fail": {"title": "Cross-realm judgment concluded", "body": "The cross-realm judgment {{title}} has ended; the bench did not pass it."},
         "cross_judgment_cancelled": {"title": "Cross-realm judgment cancelled", "body": "The cross-realm judgment {{title}} was cancelled. Reason: {{reason}}"},
-        "scheduled_task_failed": {"title": "Scheduled task failed", "body": "Scheduled task {{task}} failed: {{error}}"},
-        "scheduled_task_overdue": {"title": "Scheduled task did not run", "body": "Scheduled task {{task}} was due at {{expected_at}}; no run has been recorded since."},
+        "scheduled_task_failed": {"title": "Scheduled task failed", "body": "{{hall}}: scheduled task {{task}} failed ({{error}}), {{count}} in a row. The run record has the details."},
+        "scheduled_task_overdue": {"title": "Scheduled task did not run", "body": "{{hall}}: scheduled task {{task}} was due at {{expected_at}}; no run has been recorded since."},
+        "scheduled_task_disabled": {"title": "Scheduled task still switched off", "body": "{{hall}}: scheduled task {{task}} has been switched off for {{days}} days. If that is not intended, switch it back on from the Scheduled tasks page."},
+        "webhook_gave_up": {"title": "Webhook deliveries given up", "body": "{{hall}}: deliveries to the webhook at {{host}} still failed after every retry; {{count}} did not arrive. Once the other side is back, redeliver them all from the Webhooks page."},
+        "mail_not_sent": {"title": "Mail cannot be sent", "body": "System mail is failing: {{error}}. Reminder mail is retried; codes and password-reset mail are not. Check the mail service."},
         "soul_account_provisioning_failed": {"title": "Soul account could not be opened", "body": "Soul {{soul}} is registered as dead, but its soul account was not opened. Run {{command}} to open it."},
         "rebirth_status_under_review": {"title": "Rebirth application update", "body": "Your rebirth application is under review."},
         "rebirth_status_rejected": {"title": "Rebirth application update", "body": "Your rebirth application was rejected."},
@@ -231,9 +241,9 @@ MESSAGES = {
         "rebirth_status_terminated": {"title": "Rebirth application update", "body": "Your rebirth application was ended by the hall."},
         "cooldown_decided_approved": {"title": "Cooldown shortening decided", "body": "Your request to shorten the cooldown was approved."},
         "cooldown_decided_rejected": {"title": "Cooldown shortening decided", "body": "Your request to shorten the cooldown was rejected."},
-        "assistant_cap_warning": {"title": "Assistant spend at 80% of this month’s cap", "body": "Estimated spend this month is {{spent}} against a cap of {{cap}}. The assistant switches off at the cap; the month rolls over on the 1st at 8:00 Beijing time."},
-        "assistant_cap_closed": {"title": "Assistant switched off: monthly cap reached", "body": "Estimated spend this month, {{spent}}, has reached the cap of {{cap}}, and the assistant master switch is off. It switches back on by itself on the 1st at 8:00 Beijing time, or raise the cap on the Assistant admin page and switch it on by hand."},
-        "assistant_reopened": {"title": "Assistant switched back on: new month", "body": "The assistant was switched off last month when spend reached the cap. It is back on for the new month (the month rolls over on the 1st at 8:00 Beijing time)."},
+        "assistant_cap_warning": {"title": "Assistant spend at 80% of this month’s cap", "body": "Estimated spend this month is {{spent}} against a cap of {{cap}}. The assistant switches off at the cap; the month rolls over on the 1st at 00:00 UTC."},
+        "assistant_cap_closed": {"title": "Assistant switched off: monthly cap reached", "body": "Estimated spend this month, {{spent}}, has reached the cap of {{cap}}, and the assistant master switch is off. It switches back on by itself on the 1st at 00:00 UTC, or raise the cap on the Assistant admin page and switch it on by hand."},
+        "assistant_reopened": {"title": "Assistant switched back on: new month", "body": "The assistant was switched off last month when spend reached the cap. It is back on for the new month (the month rolls over on the 1st at 00:00 UTC)."},
         "city_god_case_received": {"title": "New case for first review", "body": "The case of {{soul}} has reached {{city_god}} and is waiting for first review."},
         "judgment_batch_reassigned_away": {"title": "Cases reassigned", "body": "{{by}} reassigned {{count}} of your cases to {{to}}, {{soul}} among them. Reason: {{reason}}"},
         "judgment_reassigned_to_you": {"title": "Case assigned to you", "body": "{{by}} assigned the case of {{soul}} to you. Reason: {{reason}}"},
@@ -297,8 +307,8 @@ MESSAGES = {
         "judgment_released_for_you": {"title": "Sep Fekh Shesep-N", "body": "{{by}}: Fekh Shesep Sep-Ek {{soul}} · Nen Shesep Djer. Khet: {{reason}}"},
         "judgment_undeferred_for_you": {"title": "Sedjer Fekh-N", "body": "{{by}}: Sedjer Fekh · Sep-Ek {{soul}}. Khet: {{reason}}"},
         "officer_handover_received": {"title": "Sep Redi Er Djes", "body": "{{by}}: Sep {{from}} Redi Er Djes · Wedja {{judgments}} · Sepret {{appeals}} · Chenghuang {{city_gods}} · Shat {{letters}}"},
-        "scheduled_task_failed": {"title": "Baku Tera: Nen Iri", "body": "Baku Tera «{{task}}»: Nen Iri. {{error}}"},
-        "scheduled_task_overdue": {"title": "Baku Tera: Tera Sesh, Nen Iri", "body": "Baku Tera «{{task}}»: Tera {{expected_at}} Er Iri; Nen Sesh Iri Er Djer"},
+        "scheduled_task_failed": {"title": "Baku Tera: Nen Iri", "body": "{{hall}} · Baku Tera «{{task}}»: Nen Iri ({{error}}) · {{count}}"},
+        "scheduled_task_overdue": {"title": "Baku Tera: Tera Sesh, Nen Iri", "body": "{{hall}} · Baku Tera «{{task}}»: Tera {{expected_at}} Er Iri; Nen Sesh Iri Er Djer"},
         "workflow_assigned": {"title": "Wat Hesy · Iri Min", "body": "{{soul}} · Wat Hesy «{{workflow}}»: Iri Min."},
         "workflow_node_passed": {"title": "Sedjem Wat", "body": "{{soul}} · Wat Hesy «{{workflow}}»: Shem-N «{{node}}»."},
         "workflow_timeout_escalated": {"title": "Wat Hesy: Unut Khetem", "body": "{{soul}} · Wat Hesy «{{workflow}}» · «{{node}}»: Unut {{hours}}, Nen Iri. Hab Er-Ek."},
@@ -308,9 +318,9 @@ MESSAGES = {
         "workflow_pick_overdue": {"title": "{{realm}}: Nen Setep Sekhet · Hru 3", "body": "{{soul}} · Wat Hesy Em Smen · {{realm}} · Hru {{n}}. Wehem Sedjem Sab, Er Shem Mi Wat Hesy Tepy."},
         "workflow_nodes_adjusted": {"title": "Wat Hesy: Sekhet Semawy-N", "body": "{{soul}} · {{by}}: Redi Wehem {{added}} · Iri Tepy {{skipped}}. Khet: {{reason}}"},
         "workflow_pick_withdrawn": {"title": "Setep Sekhet Fekh-N", "body": "Wedja Ta Ky «{{title}}» Fekh-N. {{soul}}: Nen Setep Sekhet."},
-        "assistant_cap_closed": {"title": "Hehy Medu Khetem-N: Hesb Abed Er Pehwy", "body": "Hesb Tepy Abed Pen: {{spent}} · Er Pehwy {{cap}}. Wen-Khetem Neb Khetem-N. Abed Mawy: Hru 1, Unut 8 — Wen Djes-Ef. Er: Semawy Er Pehwy Em Smen Hehy Medu, Wen Em Djeret."},
-        "assistant_cap_warning": {"title": "Hehy Medu: Hesb Abed Pen 80% Er Pehwy", "body": "Hesb Tepy Abed Pen: {{spent}} · Er Pehwy {{cap}}. Er Pehwy: Khetem Djes-Ef. Abed Mawy: Hru 1, Unut 8."},
-        "assistant_reopened": {"title": "Hehy Medu Wen Wehem-N: Abed Mawy", "body": "Abed Tepy: Hesb Er Pehwy, Hehy Medu Khetem Djes-Ef. Abed Pen: Wen Wehem-N (Abed Mawy: Hru 1, Unut 8)."},
+        "assistant_cap_closed": {"title": "Hehy Medu Khetem-N: Hesb Abed Er Pehwy", "body": "Hesb Tepy Abed Pen: {{spent}} · Er Pehwy {{cap}}. Wen-Khetem Neb Khetem-N. Abed Mawy: Hru 1, 00:00 UTC — Wen Djes-Ef. Er: Semawy Er Pehwy Em Smen Hehy Medu, Wen Em Djeret."},
+        "assistant_cap_warning": {"title": "Hehy Medu: Hesb Abed Pen 80% Er Pehwy", "body": "Hesb Tepy Abed Pen: {{spent}} · Er Pehwy {{cap}}. Er Pehwy: Khetem Djes-Ef. Abed Mawy: Hru 1, 00:00 UTC."},
+        "assistant_reopened": {"title": "Hehy Medu Wen Wehem-N: Abed Mawy", "body": "Abed Tepy: Hesb Er Pehwy, Hehy Medu Khetem Djes-Ef. Abed Pen: Wen Wehem-N (Abed Mawy: Hru 1, 00:00 UTC)."},
         "cooldown_decided_approved": {"title": "Dbh Khebi Tera Qebeh · Wedja Mawy", "body": "Dbh Khebi Tera Qebeh-Ek: Hesy-N."},
         "cooldown_decided_rejected": {"title": "Dbh Khebi Tera Qebeh · Wedja Mawy", "body": "Dbh Khebi Tera Qebeh-Ek: Khesef-N."},
         "cross_judgment_cancelled": {"title": "Wedja Ta Ky Fekh-N", "body": "Wedja Ta Ky «{{title}}» Fekh-N. Khet: {{reason}}"},
@@ -369,6 +379,8 @@ KIND_BY_TYPE = {
     "JUDGMENT_COMPLETED": "judgment_approval_passed",
     # 上诉流程走完,等人作结论(`apps/judgment/appeals.py::on_ladder_finished`)。
     "APPEAL_REQUIRED": "appeal_awaiting_decision",
+    # 后台故障(`apps/scheduler/services.py::_notify`、`apps/scheduler/faults.py`)。2027-01-01 前存的是 SYSTEM + kind。
+    "SYSTEM_FAULT": "scheduled_task_failed",
 }
 
 #: `SYSTEM` 类型没有自己的文案键(它是各种运维消息的兜底类型);发送方把下面之一写进 `params["kind"]`
@@ -411,6 +423,9 @@ SYSTEM_KINDS = {
 VARIANTS = {
     # 系统没能发起调拨(`_dispatch_not_started`):没有哪个殿拒绝过,不能说「被拒」。
     "sentence_node_refused": {"sentence_node_not_dispatched"},
+    # 永久的一站不是「结束」,不再转生的灵魂也不是「服完」(apps/sentence_plan/services.py)。
+    "sentence_node_done": {"sentence_node_settled"},
+    "sentence_plan_completed": {"sentence_plan_settled"},
     "password_help_requested": {"password_help_requested_moderator"},
     # 管理员改了账号的哪一样,一样一句(`apps/authentication/account_notices.py`)。
     "account_role_changed": {"account_organization_changed", "account_hall_moved", "account_mfa_reset",
@@ -452,6 +467,7 @@ VARIANTS = {
                                  "late_record_filed", "late_record_returned",
                                  "dedication_pending", "dedication_refused"},
     "appeal_awaiting_decision": {"appeal_awaiting_claim", "appeal_filed", "appeal_withdrawn"},
+    "scheduled_task_failed": {"scheduled_task_overdue", "scheduled_task_disabled", "webhook_gave_up", "mail_not_sent"},
 }
 
 
@@ -491,11 +507,11 @@ def render(locale, kind, params):
     # 地府用 `<字段>_by_civ.cn` 保留「受刑计划」。`plan_civ` 是灵魂原属文明(`SentencePlan` 归它)。
     civ = PLAN_CIV_SHORT.get(params.get("plan_civ") or "")
     title, body = (entry.get(f"{f}_by_civ", {}).get(civ) or entry[f] for f in ("title", "body"))
-    if locale == "en":
+    if locale != DEFAULT_LOCALE:
         # A name with English of its own travels beside the source (`workflow` / `workflow_en`); blank = the source.
         params = {**params, **{k[:-3]: v for k, v in params.items() if k.endswith("_en") and v}}
     if locale == "egy":
-        # Same for egy (`tenant` / `tenant_egy`, the hall names of sentence_plan.services.hall_params).
+        # Kemet's own word wins over the English (`tenant` / `tenant_egy`, the hall names of sentence_plan.services.hall_params).
         params = {**params, **{k[:-4]: v for k, v in params.items() if k.endswith("_egy") and v}}
     if params.get("realm_civ"):
         names = CIVILIZATION_NAMES.get(locale, CIVILIZATION_NAMES[DEFAULT_LOCALE])

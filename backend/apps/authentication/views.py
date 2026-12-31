@@ -733,23 +733,19 @@ class UserViewSet(AuditUserViewSetMixin, CodenameViewSetMixin, viewsets.ModelVie
     @action(detail=False, methods=['get'])
     def export_csv(self, request):
         """导出用户列表为CSV文件"""
-        import csv
-
-        from django.http import HttpResponse
-
-        from apps.core.exports import refuse_if_too_many
+        from apps.core.exports import csv_file, refuse_if_too_many
         from apps.core.pagination import total_order
 
         qs = total_order(self.get_queryset())
         refuse_if_too_many(qs)
-        response = HttpResponse(content_type='text/csv')
-        response['Content-Disposition'] = 'attachment; filename="users.csv"'
-        writer = csv.writer(response)
-        writer.writerow(['username', 'email', 'role', 'is_active', 'tenant', 'create_time'])
+        response, write = csv_file(
+            request, columns=['Username', 'Email', 'Role', 'Active', 'Tenant', 'Created At'], filename='users.csv',
+            resource='user',
+        )
         rows = 0
         for user in qs:
             rows += 1
-            writer.writerow([
+            write([
                 # `csv_safe` on every free-text cell (apps/core/csv_safe.py).
                 # `username` came from whoever created the account (the public
                 # `/auth/register/` is gone since 2026-10-27, but older rows remain) — and `email` by whoever edits their own profile,

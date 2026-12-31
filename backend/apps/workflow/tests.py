@@ -1221,14 +1221,13 @@ NODES_ADDED_AFTER_THE_BACKFILL = {
     # for a backfill migration to match — one written for them would update
     # zero rows by construction, and the comparison would then be the template
     # against a copy of itself.
-    "Michael · 引领呈上": "(EUROPEAN, APPEAL) was unbuildable before d392f3a; "
+    "米迦勒 · 引领呈上": "(EUROPEAN, APPEAL) was unbuildable before d392f3a; "
                       "no stored node has ever carried this name.",
-    "Christ · 终审": "Same template, same reason.",
-    "Isis · 受理": "(EGYPTIAN, APPEAL), same reason.",
-    "Nephthys · 复核": "Same template, same reason.",
-    "Osiris · 终审": "Same template, same reason. Note this is NOT the "
-                  "heart-weighing template's 「欧西里斯 · 终审」, which 0011 did "
-                  "freeze — different string, different node, different court.",
+    "基督 · 终审": "Same template, same reason.",
+    "伊西斯 · 受理": "(EGYPTIAN, APPEAL), same reason.",
+    "奈芙蒂斯 · 复核": "Same template, same reason.",
+    "奥西里斯 · 终审": "Same template, same reason. The heart-weighing template's last station has carried the same "
+                  "name since 0039 and is a frozen row (as 欧西里斯 · 终审), so it stays in the comparison.",
     # The weighing flow's stations added 2026-10-27 (docs/02 §2.1, §5.1–5.2). Flows built before keep their
     # three stored nodes; no stored node carries these names, so a backfill would match nothing.
     "托特 · 记录并宣读": "Added 2026-10-27 (02 §2.1: Thoth records and reads); no stored node.",
@@ -1247,7 +1246,7 @@ NODES_NAMED_AFTER_THE_BACKFILL = {
 #: Frozen 0011 rows whose node the template has since moved, -> (court, order) it stands at now, and why.
 #: 0011 still matches stored rows at the old place, which is what it must do (it records what was true).
 NODES_MOVED_AFTER_THE_BACKFILL = {
-    ("欧西里斯 · 终审", "Duat", 3, "Osiris"): (
+    ("奥西里斯 · 终审", "Duat", 3, "Osiris"): (
         "Hall of Two Truths", 6,
         "2026-10-27: Osiris receives in the Hall of Two Truths (02 L88–91), after Thoth, the tribunal and "
         "Horus (02 §2.1).",
@@ -1367,6 +1366,9 @@ class TestTemplateApproverBasis:
         ).RENAMES
         bench, later = later, {**later, **latest}
         renamed_to = {old: later.get(new, new) for old, new, _court, _order, _old, _new in renames}
+        # 0039 (2027-01-01) settled one Chinese spelling per figure, in this table and in the presets.
+        spelled = import_module("apps.workflow.migrations.0039_one_spelling_for_each_deity").RENAMES
+        renamed_to |= {name: spelled[name] for name, *_ in rows if name in spelled}
 
         from_templates = {
             (node["name"], node["court"], node["order"], node["actor"])
@@ -1385,7 +1387,7 @@ class TestTemplateApproverBasis:
         exempt = {
             entry for entry in from_templates
             if entry[0] in NODES_ADDED_AFTER_THE_BACKFILL or entry[0] in NODES_NAMED_AFTER_THE_BACKFILL
-        }
+        } - from_migration
         from_templates = from_templates - exempt
 
         assert from_migration == from_templates, (
@@ -1428,8 +1430,12 @@ class TestTemplateApproverBasis:
         # 0032 also renames the preset's spelling (「Anubis · …」), which no backend template carries; the English
         # table is what this side knows of the preset's names.
         for old, new in latest.items():
+            new = spelled.get(new, new)
             assert new in current or new in NAME_EN, f"0032 renames {old!r} to {new!r}, which no template carries"
             assert old not in current and old not in NAME_EN, f"0032 renames {old!r}, which a template still carries"
+        for old, new in spelled.items():
+            assert new in current or new in NAME_EN, f"0039 renames {old!r} to {new!r}, which no template carries"
+            assert old not in current and old not in NAME_EN, f"0039 renames {old!r}, which a template still carries"
         # 0033 (2026-11-13) moves the canonization second station's court and brings one older name up to date.
         # Held to the live template from both ends: the station it looks for sits in the court it writes, nothing
         # sits in the court it leaves, and the name it retires is carried nowhere.

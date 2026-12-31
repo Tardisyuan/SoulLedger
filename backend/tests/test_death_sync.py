@@ -354,6 +354,16 @@ class TestExternalApiKeyPermissions:
         assert "_raw_key" not in self.admin_client.get(f"/api/v1/death-sync/api-keys/{made.pk}/").json()
         assert ExternalApiKey.objects.filter(name="New Key", tenant=self.tenant).exists()
 
+    def test_two_active_keys_of_one_hall_do_not_share_a_name(self):
+        url, body = "/api/v1/death-sync/api-keys/", {"name": "Twin Key", "system_type": "HOSPITAL"}
+        assert self.admin_client.post(url, body, format="json").status_code == status.HTTP_201_CREATED
+        again = self.admin_client.post(url, body, format="json")
+        assert again.status_code == status.HTTP_400_BAD_REQUEST
+        assert [e["code"] for e in again.data["errors"] if e["field"] == "name"] == ["name_taken"]
+        # A revoked key gives its name back.
+        ExternalApiKey.objects.filter(name="Twin Key").update(is_active=False)
+        assert self.admin_client.post(url, body, format="json").status_code == status.HTTP_201_CREATED
+
     def test_a_hall_less_admin_is_asked_for_a_hall_not_a_500(self):
         """RBAC 严查 2026-10-29 L3:无殿 ADMIN 没进殿时建 key 是 IntegrityError 500;现在 400 `no_tenant`。"""
         from rest_framework_simplejwt.tokens import RefreshToken

@@ -10,7 +10,7 @@ import { tenantLabel } from "@/src/lib/domainNames";
 import { usePermissions } from "@/src/hooks/usePermissions";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { usePlaque } from "@/src/components/plaque/Plaque";
-import { useCourtOffice, useHall } from "@/src/components/plaque/useHall";
+import { useHall } from "@/src/components/plaque/useHall";
 import { useMenuButtonConfig } from "@/src/hooks/useMenuButtonConfig";
 import { useToast } from "@/src/contexts/ToastContext";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -90,7 +90,7 @@ export default function DispatchDetailPage({ params }: { params: Promise<{ id: s
   const { id } = use(params);
   const { t, locale, formatDateTime } = useI18n();
   // 题字自己报:壳的默认是面包屑末段,在这一页是「详情」。
-  usePlaque({ title: t("dispatch.detail_title"), hall: useHall(useCourtOffice()) });
+  usePlaque({ title: t("dispatch.detail_title"), hall: useHall() });
   const buttonOn = useMenuButtonConfig();
   const { user } = useTenant();
   // 四个种子殿读语言包;后来建的殿要名册里有,没有时退回代码。

@@ -16,7 +16,8 @@ import { mockShowToast } from "./support/mocks";
 import { createTestQueryClient, testProviders } from "./support/render";
 
 jest.mock("@soulledger/core/api", () => ({
-  notificationsApi: { list: jest.fn(), markRead: jest.fn(), markAllRead: jest.fn() },
+  PAGE_SIZE: 20,
+  notificationsApi: { list: jest.fn(), get: jest.fn(), markRead: jest.fn(), markAllRead: jest.fn() },
 }));
 
 let mockUser: { role: string; permissions: string[] } | null = null;
@@ -25,6 +26,13 @@ jest.mock("@/src/contexts/TenantContext", () => ({ useTenant: () => ({ user: moc
 jest.mock("@/src/contexts/ToastContext", () => require("./support/mocks").toastMock());
 
 jest.mock("@/src/contexts/I18nContext", () => require("./support/mocks").i18nMock({ params: "colon", formatDateTime: (v: string) => `dt(${v})`, formatDate: (v: string) => `d(${v})`, locale: "en", hydrated: true }));
+
+let mockSearch = "";
+const mockReplace = jest.fn();
+jest.mock("next/navigation", () => ({
+  useRouter: () => ({ push: jest.fn(), replace: mockReplace }),
+  useSearchParams: () => new URLSearchParams(mockSearch),
+}));
 
 let mockWsConnected = false;
 jest.mock("@/src/contexts/WebSocketContext", () => ({
@@ -57,7 +65,8 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockUser = null;
   mockWsConnected = false;
-  mockedList.mockResolvedValue({ data: { results: [notification()] } });
+  mockSearch = "";
+  mockedList.mockResolvedValue({ data: { count: 1, results: [notification()] } });
   mockedMarkRead.mockResolvedValue({});
   mockedMarkAllRead.mockResolvedValue({});
 });
@@ -195,28 +204,23 @@ describe("NotificationsPage listing", () => {
 // ── Unread accounting ────────────────────────────────────────────────
 
 describe("NotificationsPage unread count", () => {
-  it("counts only the unread notifications", async () => {
-    mockedList.mockResolvedValue({
-      data: {
-        results: [
-          notification({ id: 1, is_read: false }),
-          notification({ id: 2, is_read: true, title: "Read one" }),
-          notification({ id: 3, is_read: false, title: "Third" }),
-        ],
-      },
-    });
+  it("the unread tab says the server's count, not how many of this page's rows are unread", async () => {
+    mockedList.mockImplementation(async (params?: Record<string, string>) => ({
+      data: params?.is_read
+        ? { count: 505, results: [] }
+        : { count: 506, results: [notification({ id: 1 }), notification({ id: 2, is_read: true, title: "Read one" })] },
+    }));
 
     renderPage();
 
     await screen.findByText("Read one");
     // Once, on the unread tab. (The bell in the <h1> that repeated it is gone — v3 titles are text.)
-    expect(screen.getAllByText("2")).toHaveLength(1);
-    expect(within(screen.getByRole("button", { name: /notifications\.unread/ })).getByText("2")).toBeInTheDocument();
+    expect(await within(screen.getByRole("button", { name: /notifications\.unread/ })).findByText("505")).toBeInTheDocument();
   });
 
   it("the page title is the words alone — no bell, no count badge in the <h1> (v3)", async () => {
     mockedList.mockResolvedValue({
-      data: { results: Array.from({ length: 150 }, (_, i) => notification({ id: i, title: `n${i}` })) },
+      data: { count: 150, results: Array.from({ length: 150 }, (_, i) => notification({ id: i, title: `n${i}` })) },
     });
 
     renderPage();
@@ -229,7 +233,7 @@ describe("NotificationsPage unread count", () => {
   });
 
   it("hides the badge and the mark-all button when everything is read", async () => {
-    mockedList.mockResolvedValue({ data: { results: [notification({ is_read: true })] } });
+    mockedList.mockResolvedValue({ data: { count: 0, results: [notification({ is_read: true })] } });
 
     renderPage();
 
@@ -280,10 +284,10 @@ describe("NotificationsPage mark-as-read", () => {
     fireEvent.click(await screen.findByText("notifications.mark_read"));
     await waitFor(() => expect(screen.queryByText("notifications.mark_read")).toBeNull());
     expect(document.querySelector("[data-unread-mark]")).toBeNull();
-    expect(mockedList).toHaveBeenCalledTimes(1);
+    expect(mockedList).toHaveBeenCalledTimes(2); // the list and the unread count
     mockedList.mockResolvedValue({ data: { results: [notification({ is_read: true })] } });
     answer({});
-    await waitFor(() => expect(mockedList).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(mockedList).toHaveBeenCalledTimes(4));
     expect(screen.queryByText("notifications.mark_read")).toBeNull();
   });
 
@@ -459,7 +463,7 @@ describe("NotificationsPage remembered filter", () => {
   it("with nothing stored the list opens on 全部 and writes nothing", async () => {
     renderPage();
     await screen.findByText("Verdict ready");
-    expect(mockedList).toHaveBeenLastCalledWith(undefined);
+    expect(mockedList).toHaveBeenCalledWith(undefined);
     expect(localStorage.getItem(KEY)).toBeNull();
   });
 
@@ -475,7 +479,54 @@ describe("NotificationsPage remembered filter", () => {
     localStorage.setItem(KEY, JSON.stringify({ filter: "everything" }));
     renderPage();
     await screen.findByText("Verdict ready");
-    expect(mockedList).toHaveBeenLastCalledWith(undefined);
+    expect(mockedList).toHaveBeenCalledWith(undefined);
+  });
+});
+
+describe("NotificationsPage pages (2027-01-01)", () => {
+  it("506 notifications are 26 pages, and page 2 is asked for; changing the filter goes back to page 1", async () => {
+    mockedList.mockResolvedValue({ data: { count: 506, results: [notification()] } });
+    renderPage();
+    await screen.findByText("Verdict ready");
+    const box = screen.getByRole("textbox", { name: "pagination.jump" });
+    fireEvent.change(box, { target: { value: "2" } });
+    fireEvent.keyDown(box, { key: "Enter" });
+    await waitFor(() => expect(mockedList).toHaveBeenCalledWith({ page: "2" }));
+    fireEvent.click(screen.getByRole("button", { name: /notifications\.unread/ }));
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "pagination.jump" })).toHaveValue("1"));
+    expect(mockedList).not.toHaveBeenCalledWith({ is_read: "false", page: "2" });
+  });
+
+  it("one page has no pager", async () => {
+    renderPage();
+    await screen.findByText("Verdict ready");
+    expect(screen.queryByRole("textbox", { name: "pagination.jump" })).toBeNull();
+  });
+});
+
+describe("the link in a mail, /notifications?n=<id>", () => {
+  const mockedGet = notificationsApi.get as jest.Mock;
+
+  it("goes to what that notification is about", async () => {
+    mockSearch = "n=42";
+    mockedGet.mockResolvedValue({ data: notification({ id: 42, related_resource: "workflow", related_id: "w-9" }) });
+    renderPage();
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith("/workflow/w-9"));
+    expect(mockedGet).toHaveBeenCalledWith("42");
+  });
+
+  it("one that is gone leaves the reader on the list, and says so", async () => {
+    mockSearch = "n=42";
+    mockedGet.mockRejectedValue({ response: { status: 404 } });
+    renderPage();
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith("/notifications"));
+    expect(mockShowToast).toHaveBeenCalledWith("notifications.open_failed", "error");
+  });
+
+  it("no ?n= asks for nothing", async () => {
+    renderPage();
+    await screen.findByText("Verdict ready");
+    expect(mockedGet).not.toHaveBeenCalled();
   });
 });
 

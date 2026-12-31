@@ -20,7 +20,7 @@ from apps.core.client_ip import get_client_ip
 from apps.core.exports import export_csv
 from apps.core.idempotency import idempotent
 from apps.core.mixins import TenantCreateMixin, TenantQuerySetMixin
-from apps.core.permissions import CodenamePermission, TenantPermission
+from apps.core.permissions import CodenamePermission, TenantPermission, no_permission
 from apps.core.problem_codes import ProblemCode
 from apps.core.problems import problem
 from apps.core.reason import ReasonSerializer, read_reason
@@ -1046,7 +1046,7 @@ class JudgmentViewSet(JudgmentAIActionsMixin, NegativeConfessionActionsMixin, Ca
         operation, ids = data["operation"], data["ids"]
         override = self._may_override()
         if operation == "reassign" and not override:
-            return problem(status.HTTP_403_FORBIDDEN, "permission_denied", "Permission denied: judgment.assign")
+            return problem(status.HTTP_403_FORBIDDEN, "permission_denied", no_permission())
 
         visible = set(self.get_queryset().filter(pk__in=ids).values_list("pk", flat=True))
         missing = [str(pk) for pk in ids if pk not in visible]

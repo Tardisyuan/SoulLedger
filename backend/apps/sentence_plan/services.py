@@ -565,7 +565,9 @@ class SentencePlanService:
             "sentence_plan_id": str(plan.pk), "node_id": str(node.pk), "order": node.order,
             "tenant_code": node.tenant_code, "status": node.status,
         })
-        notify_judges({plan.tenant_id}, "sentence_node_done", node_params(soul, node), plan.pk)
+        # An eternal stop does not end: heaven and the Field of Reeds are kept, the devoured are no more.
+        settled = {"kind": "sentence_node_settled"} if node.status == SentenceNodeStatus.ETERNAL else {}
+        notify_judges({plan.tenant_id}, "sentence_node_done", {**node_params(soul, node), **settled}, plan.pk)
 
     # ── 搬运层 ─────────────────────────────────────────────────────────
 
@@ -814,8 +816,9 @@ class SentencePlanService:
             "sentence_plan_id": str(plan.pk), "rebirth_open": rebirth,
         })
         if nodes:  # an acquitted or delivered soul had no stop to serve: nothing was completed (walk 2026-12-30, 2-3)
+            settled = {} if pardoned or rebirth else {"kind": "sentence_plan_settled"}
             notify_judges({plan.tenant_id}, "sentence_plan_cancelled" if pardoned else "sentence_plan_completed",
-                          soul_params(soul), plan.pk)
+                          {**soul_params(soul), **settled}, plan.pk)
         return True
 
     @staticmethod

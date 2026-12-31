@@ -1,18 +1,20 @@
 /**
- * Which column a reference name is read from: the English one for an English or Kemet reader when it has a value,
- * otherwise the source. Reference tables keep the source in `name` / `display_name` / `node_name` … and English beside it in
+ * Which column a reference name is read from: the Chinese source for a Chinese reader, otherwise the English when it has
+ * a value (Kemet: its own column first, then the English — user 2027-01-01), otherwise the source. Reference tables keep the source in `name` / `display_name` / `node_name` … and English beside it in
  * `<field>_en` (`Menu.name_en`, `WorkflowTemplate.description_en`, `ApprovalNode.node_name_en`).
  *
  * For display only. Anything that matches on a name (`courtLabel`, `menuI18n`, `hideTheWheel`, `nodeTypeFor`,
  * `presetRouting`) keeps reading the source field, and a form edits the two fields separately, so English cannot reach
- * a lookup or be written over the source. Kemet has no column of its own, and copy with no Kemet word reads English,
- * not Chinese (user, 2027-01-01).
+ * a lookup or be written over the source.
  */
 export function localName(row: object | null | undefined, locale: string | undefined, field = "name"): string {
   if (!row) return "";
   const columns = row as Record<string, unknown>;
-  const english = locale === "en" || locale === "egy" ? columns[`${field}_en`] : undefined;
-  if (typeof english === "string" && english) return english;
+  const own = locale === "egy" ? [`${field}_egy`, `${field}_en`] : locale === "en" ? [`${field}_en`] : [];
+  for (const column of own) {
+    const value = columns[column];
+    if (typeof value === "string" && value) return value;
+  }
   const source = columns[field];
   return typeof source === "string" ? source : "";
 }
@@ -46,8 +48,7 @@ export function tenCourtName(name: string | undefined, t?: (key: string) => stri
 
 /**
  * A workflow node's name. A built node has `node_name_en`; a node inside a template's JSON has `name_en`.
- * With `t`, the ten courts read as their court names (above). The source's 「欧西里斯」 (the weighing template's
- * spelling) is shown as 「奥西里斯」, the one spelling the UI uses (用户 2026-11-07); the stored name is unchanged.
+ * With `t`, the ten courts read as their court names (above).
  */
 export function localNodeName(
   node: { node_name?: string; node_name_en?: string; name_en?: string } | null | undefined,
@@ -57,6 +58,6 @@ export function localNodeName(
   if (!node) return "";
   const court = tenCourtName(node.node_name, t);
   if (court) return court;
-  const english = locale === "en" && (node.node_name_en || node.name_en);
-  return english || (node.node_name ?? "").replace(/欧西里斯/g, "奥西里斯");
+  const english = (locale === "en" || locale === "egy") && (node.node_name_en || node.name_en);
+  return english || (node.node_name ?? "");
 }

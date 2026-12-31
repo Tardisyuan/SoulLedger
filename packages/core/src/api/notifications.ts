@@ -21,6 +21,7 @@ export type NotificationEmailStatus = Schemas["NotificationEmailStatus"];
 export const notificationsApi = {
   emailStatus: () => api.get<NotificationEmailStatus>("/notifications/email-status/"),
   list: (params?: Record<string, string>) => api.get<PaginatedResponse<Notification>>("/notifications/", { params }),
+  get: (id: string | number) => api.get<NotificationDetail>(`/notifications/${id}/`),
   markRead: (id: string | number) => api.post<NotificationDetail>(`/notifications/${id}/mark_read/`),
   markAllRead: () => api.post<Schemas["MarkAllReadResult"]>("/notifications/mark_all_read/"),
   /** 批量条:至多 100 个;别人的 / 不存在的 id 不报错也不被动到,`marked_read` 只数真正由未读变已读的。 */

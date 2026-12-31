@@ -11,6 +11,7 @@ import { DedicationTag } from "@/src/components/souls/SoulLedgerBook";
 import { ANNIHILATION_REALM_CODE } from "@/src/lib/realmCodes";
 import { soulStateGlyph } from "@/src/lib/soulStateBadge";
 import type { Soul } from "@soulledger/core/api/souls";
+import { courtLabel } from "@soulledger/core/domain/courts";
 import { thisLifeLabel } from "@soulledger/core/domain/lifeLabel";
 import { signedNumber } from "@soulledger/core/domain/signedNumber";
 import { civKey } from "@soulledger/core/domain/sentenceNodeStates";
@@ -165,7 +166,7 @@ export function SoulLifecycleTimeline({
 
     out.push(
       ...buildJudgmentMarkers(judgments, {
-        entered: (court) => tf("souls.detail.timeline.entered_judgment", "进入审判{{court}}", { court: court ? ` · ${court}` : "" }),
+        entered: (court) => tf("souls.detail.timeline.entered_judgment", "进入审判{{court}}", { court: court ? ` · ${courtLabel(t, court, locale)}` : "" }),
         verdict: (verdict) =>
           tf("souls.detail.timeline.verdict", "裁决 · {{verdict}}", {
             // PURGATORY 按文明叫(欧洲炼狱、埃及天平摇摆;第十一批 1a),其余照旧读 souls.detail.verdict_*。

@@ -47,6 +47,8 @@ export const JOB_ROW_GRID = "lg:col-span-full lg:grid lg:grid-cols-subgrid lg:it
 interface Props {
   job: ScheduledJob;
   canManage: boolean;
+  /** Only SYSTEM_ADMIN may switch a critical task off; switching it back on is any manager's. */
+  isSystemAdmin: boolean;
   onToggle: (job: ScheduledJob) => void;
   onRun: (job: ScheduledJob) => void;
   onEdit: (job: ScheduledJob) => void;
@@ -60,7 +62,7 @@ interface Props {
  * cannot become a card at 393px without either horizontal scroll or a second
  * copy of the markup.
  */
-export function SchedulerJobRow({ job, canManage, onToggle, onRun, onEdit, onShowRuns, togglePending }: Props) {
+export function SchedulerJobRow({ job, canManage, isSystemAdmin, onToggle, onRun, onEdit, onShowRuns, togglePending }: Props) {
   const { t, formatDateTime, locale } = useI18n();
   const cron = jobCron(job);
   const preset = cron ? presetFromCron(cron) : null;
@@ -79,6 +81,7 @@ export function SchedulerJobRow({ job, canManage, onToggle, onRun, onEdit, onSho
                   time: `${pad2(preset.hour)}:${pad2(preset.minute)}`,
                 })
               : t("scheduler.editor.presets.custom");
+  const keepOn = job.critical && job.enabled && !isSystemAdmin;
   const last = job.last_run;
   const lastDuration = last?.duration_ms == null ? null : durationParts(last.duration_ms);
   const label = "lg:hidden text-2xs uppercase text-[oklch(var(--color-ink-subtle))]";
@@ -99,6 +102,7 @@ export function SchedulerJobRow({ job, canManage, onToggle, onRun, onEdit, onSho
         </p>
         <div className="flex flex-wrap gap-1">
           {!job.enabled && <Badge tone="neutral" glyph="○">{t("scheduler.flags.disabled")}</Badge>}
+          {canManage && keepOn && <Badge tone="neutral" glyph="·">{t("scheduler.flags.critical")}</Badge>}
           {job.overdue && (
             <Badge
               tone="warning"
@@ -153,7 +157,7 @@ export function SchedulerJobRow({ job, canManage, onToggle, onRun, onEdit, onSho
           <Switch
             checked={job.enabled}
             label={t("scheduler.actions.toggle", { job: job.task_name })}
-            disabled={togglePending}
+            disabled={togglePending || keepOn}
             onChange={() => onToggle(job)}
           />
         )}

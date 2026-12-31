@@ -92,7 +92,7 @@ describe("courtLabel", () => {
 
   it("the 待我选站 hall puts the court in the UI language", () => {
     const row = { realm: "CN_DIYU", hall: "Chinese Afterlife", court: "第十殿" };
-    expect(pickHall(tZh, row, "zh-Hans")).toBe("酆都第十殿");
+    expect(pickHall(tZh, row, "zh-Hans")).toBe("第十殿");
     expect(pickHall(tEn, row, "en")).toContain("Tenth Court");
     expect(pickHall(tEn, row, "en")).not.toContain("第十殿");
   });

@@ -17,8 +17,8 @@ What is pinned, and why each line is here rather than assumed:
   moved to `ip.is_global`, which is False for documentation ranges.
 * `events` is checked against `EventType` — the enum the handler compares
   against verbatim — so a misspelt name is a 400, not a silent nothing.
-* Disabling is a PATCH that keeps the row and its deliveries; there is no
-  DELETE route.
+* Disabling is a PATCH and deleting a soft delete; both keep the row's
+  deliveries.
 * Tenant: creation pins `tenant` to the request's and refuses another
   tenant's `api_key`; the queryset goes through `scope_to_tenant` with the
   same ADMIN bypass as `ExternalApiKeyViewSet` (asserted side by side, so a
@@ -149,7 +149,7 @@ class TestCreate:
 
     def test_another_tenants_key_is_refused(self, users, eu_tenant):
         eu_key, _ = _key(eu_tenant, "EU Key")
-        resp = users["admin"].post(ADMIN_URL, {"api_key": str(eu_key.id), "url": PUBLIC_URL}, format="json")
+        resp = users["admin"].post(ADMIN_URL, {"api_key": str(eu_key.id), "url": PUBLIC_URL, "events": ["STATE_CHANGED"]}, format="json")
         assert resp.status_code == status.HTTP_400_BAD_REQUEST
         assert "api_key" in field_errors(resp)
         assert WebhookConfig.objects.count() == 0
@@ -158,6 +158,7 @@ class TestCreate:
         "url",
         [
             "ftp://8.8.8.8/hook",
+            "http://8.8.8.8/hook",  # https only (2027-01-01)
             "https://127.0.0.1/hook",
             "https://10.0.0.5/hook",
             "https://[::1]/hook",
@@ -172,10 +173,18 @@ class TestCreate:
 
     @pytest.mark.parametrize("retries", [0, 6, 999])
     def test_more_retries_than_the_delivery_makes_are_refused(self, users, cn_key, retries):
-        body = {"api_key": str(cn_key[0].id), "url": PUBLIC_URL, "max_retries": retries}
+        body = {"api_key": str(cn_key[0].id), "url": PUBLIC_URL, "events": ["STATE_CHANGED"], "max_retries": retries}
         resp = users["admin"].post(ADMIN_URL, body, format="json")
         assert resp.status_code == status.HTTP_400_BAD_REQUEST
         assert "max_retries" in field_errors(resp)
+        assert WebhookConfig.objects.count() == 0
+
+    @pytest.mark.parametrize("extra", [{}, {"events": []}])
+    def test_at_least_one_event_is_required(self, users, cn_key, extra):
+        """6-D9:一项不勾从前等于订阅全部,含朋友圈。"""
+        resp = users["admin"].post(ADMIN_URL, {"api_key": str(cn_key[0].id), "url": PUBLIC_URL, **extra}, format="json")
+        assert resp.status_code == status.HTTP_400_BAD_REQUEST
+        assert "events" in field_errors(resp)
         assert WebhookConfig.objects.count() == 0
 
     def test_an_unknown_event_is_refused(self, users, cn_key):
@@ -236,10 +245,29 @@ class TestUpdateAndDisable:
         hook.refresh_from_db()
         assert hook.api_key == cn_key[0]
 
-    def test_there_is_no_delete_route(self, users, cn_tenant, cn_key):
+    def test_an_old_http_or_subscribe_to_all_webhook_keeps_working_until_that_field_changes(
+        self, users, cn_tenant, cn_key,
+    ):
+        """6-D9:已有的照旧能用、能改别的字段;改到那一栏时按新规则。"""
+        old = _webhook(cn_tenant, cn_key[0], url="http://8.8.8.8/old", events=[])
+        url = f"{ADMIN_URL}{old.id}/"
+        for body in ({"max_retries": 2}, {"url": "http://8.8.8.8/old", "events": [], "is_active": False}):
+            assert users["admin"].patch(url, body, format="json").status_code == status.HTTP_200_OK, body
+        assert users["admin"].patch(url, {"url": "http://8.8.8.8/new"}, format="json").status_code == 400
+        assert users["admin"].patch(url, {"events": ["STATE_CHANGED"]}, format="json").status_code == 200
+        assert users["admin"].patch(url, {"events": []}, format="json").status_code == 400
+
+    def test_delete_is_soft_and_keeps_the_deliveries(self, users, cn_tenant, cn_key):
+        """6-小8:从前只能停用。"""
         hook = _webhook(cn_tenant, cn_key[0])
-        assert users["admin"].delete(f"{ADMIN_URL}{hook.id}/").status_code == status.HTTP_405_METHOD_NOT_ALLOWED
-        assert WebhookConfig.objects.filter(id=hook.id).exists()
+        EventWebhookDelivery.objects.create(webhook=hook, tenant=cn_tenant, domain="d", event_type="STATE_CHANGED",
+                                            payload_json={})
+        assert users["viewer"].delete(f"{ADMIN_URL}{hook.id}/").status_code == status.HTTP_403_FORBIDDEN
+        assert users["eu_admin"].delete(f"{ADMIN_URL}{hook.id}/").status_code == status.HTTP_404_NOT_FOUND
+        assert users["admin"].delete(f"{ADMIN_URL}{hook.id}/").status_code == status.HTTP_204_NO_CONTENT
+        assert users["admin"].get(ADMIN_URL).data["count"] == 0
+        assert WebhookConfig.all_objects.get(id=hook.id).is_deleted is True
+        assert EventWebhookDelivery.objects.filter(webhook_id=hook.id).count() == 1
 
 
 # ── Tenant scoping ───────────────────────────────────────────────────

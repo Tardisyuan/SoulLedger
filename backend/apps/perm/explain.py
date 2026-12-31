@@ -63,7 +63,7 @@ def permission_name(codename, lang):
     from apps.perm.english import PERMISSION_NAME_EN
     from apps.perm.models import DEFAULT_PERMISSIONS, Permission
 
-    if lang == "en" and codename in PERMISSION_NAME_EN:
+    if lang != "zh-Hans" and codename in PERMISSION_NAME_EN:
         return PERMISSION_NAME_EN[codename]
     names = {c: n for c, n, *_ in DEFAULT_PERMISSIONS}
     return names.get(codename) or Permission.objects.filter(codename=codename).values_list("name", flat=True).first() or ""

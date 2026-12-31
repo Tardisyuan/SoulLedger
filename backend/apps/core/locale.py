@@ -26,6 +26,8 @@ A browser-supplied header still resolves sensibly: its first tag wins, which is
 the browser's own top preference.
 """
 
+from apps.core.request_local import get_current_request
+
 DEFAULT_LOCALE = "en"
 
 
@@ -40,6 +42,11 @@ def locale_from_request(request) -> str:
         return DEFAULT_LOCALE
     header = request.META.get("HTTP_ACCEPT_LANGUAGE", DEFAULT_LOCALE)
     return header.split(",")[0].strip() or DEFAULT_LOCALE
+
+
+def in_request_language(zh: str, en: str) -> str:
+    """The sentence a refusal says, in the language of the request being served; English outside a request."""
+    return zh if locale_from_request(get_current_request()).lower().startswith("zh") else en
 
 
 def locale_from_context(context) -> str:

@@ -297,7 +297,7 @@ describe("the app lock", () => {
     const glyphs = [...new Set(seal.findAll((n) => typeof n.props.children === "string").map((n) => n.props.children as string))];
     expect(glyphs).toEqual(["地", "府", "之", "印"]);
     expect(glyphs).not.toContain("殿");
-    expect(screen.getByTestId("app-lock-who")).toHaveTextContent("阎罗 · 酆都");
+    expect(screen.getByTestId("app-lock-who")).toHaveTextContent("阎罗 · 第五殿");
     expect(screen.getByTestId("app-lock-bio")).toHaveTextContent("用指纹解锁");
     expect(screen.getByTestId("app-lock-use-password")).toHaveTextContent("用密码登录");
     bio.success = true;

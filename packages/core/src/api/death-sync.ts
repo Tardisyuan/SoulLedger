@@ -33,7 +33,10 @@ export type AdminWebhookCreate = Pick<AdminWebhook, "api_key" | "url"> &
   Partial<Pick<AdminWebhook, "events" | "is_active" | "max_retries" | "timeout_seconds">>;
 export type AdminWebhookUpdate = Partial<Pick<AdminWebhook, "url" | "events" | "is_active">>;
 /** One row of `GET /death-sync/webhook-deliveries/` — newest first, no payload. */
-export type WebhookDelivery = components["schemas"]["EventWebhookDelivery"];
+export type WebhookDelivery = components["schemas"]["EventWebhookDelivery"] & {
+  /** 这条失败已经重投过(另写了一行);同一条只重投一次。 */
+  readonly redelivered_at: string | null;
+};
 export type WebhookDeliveryStatus = WebhookDelivery["status"];
 
 /** `DeathRegistrationFilter`: status; `search` = soul name / source reference (contains) or the idempotency key;
@@ -73,10 +76,15 @@ export const deathSyncApi = {
   /** Queue one `WEBHOOK_TEST` delivery to this endpoint (same signing and retries as a real event).
    *  201 = the new delivery row; 409 `webhook_inactive`. */
   testWebhook: (id: string) => api.post<WebhookDelivery>(`/death-sync/admin-webhooks/${id}/test/`),
+  /** 软删除:投递记录留着。204。 */
+  deleteWebhook: (id: string) => api.delete(`/death-sync/admin-webhooks/${id}/`),
+  /** 已放弃、没重投过的投递各再发一次;`webhook` 只投那一个。一次最多 500 条,`remaining` 是还剩几条。 */
+  redeliverAll: (body: { webhook?: string }) =>
+    api.post<{ queued: number; remaining: number }>("/death-sync/webhook-deliveries/redeliver-all/", body),
   webhookDeliveries: (params: { page?: string; webhook?: string; status?: string } = {}) =>
     api.get<PaginatedResponse<WebhookDelivery>>("/death-sync/webhook-deliveries/", { params }),
   /** Send a finished failure (ABANDONED, or FAILED at its retry ceiling) again as a new row; the old row stays.
-   *  409 `not_finished` (still retrying, or not a failure) / `webhook_inactive`. */
+   *  409 `not_finished` (still retrying, or not a failure) / `already_redelivered` / `webhook_inactive`. */
   redeliverWebhook: (deliveryId: string) =>
     api.post<WebhookDelivery>(`/death-sync/webhook-deliveries/${deliveryId}/redeliver/`),
 };

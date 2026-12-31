@@ -227,7 +227,7 @@ def test_the_appeal_door_reads_the_tenant_s_own_stored_template(seeded):
         is_active=True,
         tenant=tenant,
         nodes_json=[{
-            "id": "n1", "node_name": "Christ · 终审", "node_type": "FINAL",
+            "id": "n1", "node_name": "基督 · 终审", "node_type": "FINAL",
             "court_code": "Heaven", "approver_role": "",
             "approver_type": "ROLE", "node_order": 1,
         }],
@@ -236,7 +236,7 @@ def test_the_appeal_door_reads_the_tenant_s_own_stored_template(seeded):
     appeal = _appeal_door(Civilization.EUROPEAN, tenant, "自定模板申诉魂")
 
     assert appeal.workflow_name == "本租户自定申诉流程"
-    assert [node.node_name for node in appeal.nodes.all()] == ["Christ · 终审"], (
+    assert [node.node_name for node in appeal.nodes.all()] == ["基督 · 终审"], (
         "the stored template was ignored; the hardcoded table answered instead"
     )
 
@@ -300,8 +300,8 @@ def test_a_template_with_no_nodes_is_refused_rather_than_stored(seeded):
         (
             Civilization.EUROPEAN,
             [("申诉受理", "ROLE", None),
-             ("Michael · 引领呈上", "ACTOR", "Michael"),
-             ("Christ · 终审", "ACTOR", "Christ")],
+             ("米迦勒 · 引领呈上", "ACTOR", "Michael"),
+             ("基督 · 终审", "ACTOR", "Christ")],
         ),
     ],
 )

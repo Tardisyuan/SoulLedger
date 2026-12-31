@@ -3,6 +3,7 @@ UserNotification model for in-app notifications.
 """
 from django.conf import settings
 from django.db import models
+from django.utils import timezone
 
 from apps.core.models import AuditUserFields
 
@@ -61,6 +62,9 @@ class NotificationType(models.TextChoices):
     CITY_GOD_CASE_RETURNED = "CITY_GOD_CASE_RETURNED", "City God Case Returned"
     # 枉死城有人提了冤情申诉 → 城隍名下官员(没有就是本殿管理员),apps/judgment/wangsi.py::_notify_filed。
     WANGSI_GRIEVANCE_FILED = "WANGSI_GRIEVANCE_FILED", "Wangsi Grievance Filed"
+    # 后台故障(用户 2027-01-01):定时任务失败 / 没跑 / 停用太久、webhook 放弃、邮件发不出去(apps/scheduler/services.py、
+    # faults.py)→ 系统管理员(与该殿的管理员),站内加邮件,没恢复每天再提醒一次。
+    SYSTEM_FAULT = "SYSTEM_FAULT", "System Fault"
 
 
 class UserNotification(AuditUserFields, models.Model):
@@ -114,14 +118,15 @@ class UserNotification(AuditUserFields, models.Model):
 
 
 class NotificationEmail(models.Model):
-    """一条站内通知**尝试**发邮件的结果(apps/notifications/tasks.py)。一条通知最多一行:
-    发过(成功或失败)就不再发,失败不重试 —— 站内那条还在,邮件只是提醒。
-    /profile 开关旁显示的「上次发送失败」读的是本人最近一行失败。"""
+    """一条站内通知**尝试**发邮件的结果(apps/notifications/tasks.py)。一条通知最多一行,一封最多发成一次;
+    失败的隔一阵再试(`MAX_TRIES` 次为止),结果改写在同一行上。/profile 开关旁显示的「上次发送失败」读的是本人最近一行。"""
 
     notification = models.OneToOneField(UserNotification, on_delete=models.CASCADE, related_name="email")
     sent = models.BooleanField()
     error = models.CharField(max_length=300, blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True)
+    attempts = models.PositiveSmallIntegerField(default=1)
+    tried_at = models.DateTimeField(default=timezone.now)
 
     class Meta:
         ordering = ["-created_at"]

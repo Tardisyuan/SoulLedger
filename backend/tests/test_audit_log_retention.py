@@ -147,6 +147,30 @@ def test_a_purge_record_outlives_any_retention_window(cn_tenant, settings):
     assert _alive(AuditLog, [purge, plain]) == {purge}
 
 
+@pytest.mark.parametrize("resource, action, kept", [
+    ("judgment", "UPDATE", True),
+    ("judgmentappeal", "UPDATE", True),
+    ("judgment.claim_override", "UPDATE", True),
+    ("soul,judgment", "BATCH_UPDATE", True),
+    ("disposition", "UPDATE", True),
+    ("sentenceplanrequest", "UPDATE", True),
+    ("dispatchrecord", "UPDATE", True),
+    ("rolepermission", "CREATE", True),
+    ("user", "PERMISSION_CHANGE", True),
+    ("user", "UPDATE", False),
+    ("soul", "UPDATE", False),
+    ("menu", "UPDATE", False),
+    ("cooldownshorteningrequest", "UPDATE", False),
+])
+def test_verdicts_dispositions_transfers_and_permission_changes_are_kept_forever(cn_tenant, settings, resource, action, kept):
+    """User, 2027-01-01: sentences outlive a year, so who changed them has to stay answerable. The rest still goes."""
+    settings.AUDIT_LOG_RETENTION_DAYS = 365
+    pk = _audit(cn_tenant, OLD, tag=resource)
+    AuditLog.objects.filter(pk=pk).update(action=action)
+    prune_logs(cn_tenant)
+    assert _alive(AuditLog, [pk]) == ({pk} if kept else set())
+
+
 def test_the_jobs_are_in_the_schedule_registry():
     from apps.scheduler import registry
 

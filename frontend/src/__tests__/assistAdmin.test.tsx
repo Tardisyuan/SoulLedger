@@ -56,7 +56,7 @@ function makeConfig(over: Partial<AssistAdminConfig> = {}): AssistAdminConfig {
     api_key_slot: "custom:llm.example",
     api_keys: { "custom:llm.example": { set: true, last4: "8f3c", set_at: "2026-09-02T00:00:00Z", source: "page" } },
     eval_soul_account: "11111111-1111-1111-1111-111111111111", eval_officer: 9,
-    month_rolls_over_at: "每月 1 日 08:00(北京时间)", overridden: [],
+    month_rolls_over_at: "每月 1 日 0 点(UTC)", overridden: [],
     read_only: { max_concurrent: 8, timeout_seconds: 22, stream_total_seconds: 60, primary_first_token_seconds: 12,
       history_turns: 20, retention_days: 30 },
     ...over,
@@ -268,9 +268,9 @@ describe("the config draft", () => {
     expect(screen.getByText(/部署方已关闭助手/)).toBeInTheDocument();
   });
 
-  it("says when the month rolls over, in Beijing time", async () => {
+  it("says when the month rolls over, in UTC", async () => {
     await renderConfig();
-    expect(screen.getByText(/每月 1 日早上 8 点（北京时间）/)).toBeInTheDocument();
+    expect(screen.getByText(/每月 1 日 0 点（UTC）/)).toBeInTheDocument();
   });
 
   it("lists the read-only settings with their reasons, as a <dl>, not inputs", async () => {
@@ -349,7 +349,7 @@ describe("the API key is write-only", () => {
 describe("per-hall switches", () => {
   it("write at once, outside the draft, and a failure offers a retry of the same value", async () => {
     await renderConfig();
-    const sw = await screen.findByRole("switch", { name: "中国地府 · 问一问" });
+    const sw = await screen.findByRole("switch", { name: "第五殿 · 问一问" });
     patch.mockRejectedValueOnce(refusal(500, {}));
     fireEvent.click(sw);
     expect(await screen.findByText("失败")).toBeInTheDocument();
@@ -360,15 +360,15 @@ describe("per-hall switches", () => {
     expect(await screen.findByText("已保存")).toBeInTheDocument();
     expect(patch).toHaveBeenCalledTimes(2);
     expect(patch).toHaveBeenLastCalledWith("/assist-admin/halls/3/", { assistant_enabled: false });
-    expect(screen.getByRole("switch", { name: "中国地府 · 问一问" })).toHaveAttribute("aria-checked", "false");
+    expect(screen.getByRole("switch", { name: "第五殿 · 问一问" })).toHaveAttribute("aria-checked", "false");
     expect(draftCount()).toBe("没有未保存的改动");
   });
 
   it("are greyed while the master switch (in the draft) is off", async () => {
     await renderConfig();
-    await screen.findByRole("switch", { name: "中国地府 · 问一问" });
+    await screen.findByRole("switch", { name: "第五殿 · 问一问" });
     fireEvent.click(screen.getByRole("switch", { name: "总开关" }));
-    const sw = screen.getByRole("switch", { name: "中国地府 · 问一问" });
+    const sw = screen.getByRole("switch", { name: "第五殿 · 问一问" });
     expect(sw).toHaveAttribute("aria-disabled", "true");
     fireEvent.click(sw);
     expect(calls(patch, "/assist-admin/halls/3/")).toHaveLength(0);

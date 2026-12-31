@@ -470,7 +470,7 @@ export function DataTable<T>({
                     <div className="flex flex-wrap items-center gap-3">
                       <p className="text-sm font-semibold text-[oklch(var(--color-danger))]">
                         <span aria-hidden="true">✕ </span>
-                        {errorMessage ?? t('common.error')}
+                        {responseStatus(error) === 429 ? t('error.throttled') : errorMessage ?? t('common.error')}
                       </p>
                       {onRetry && (
                         <Button type="button" variant="secondary" size="sm" onClick={onRetry}>

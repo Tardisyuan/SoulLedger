@@ -1453,16 +1453,18 @@
   .page-head-meta a {
     color: inherit;
   }
-  /* 窄屏:返回链接 · 殿 · 案号 · 小字 一行放不下时折成三行(393 英文的审判详情)。改成一行,只截殿名那一段。 */
+  /* 窄屏:返回链接 · 殿 · 案号 · 小字 一行放不下时折成三行(393 英文的审判详情)。尽量一行、只截殿名那一段;
+     还放不下(案号后面还有「已审 #1513」,走查 2-小14)就折行,不裁字。 */
   @media (max-width: 768px) {
     .page-head-meta {
       display: flex;
       align-items: baseline;
+      flex-wrap: wrap;
       white-space: nowrap;
-      overflow: hidden;
     }
     .page-head-meta > * {
       flex-shrink: 0;
+      max-width: 100%;
     }
     /* 「 · 」是 flex 项,项首尾的空格会被吃掉。 */
     .page-head-meta > [aria-hidden] {
@@ -1473,6 +1475,9 @@
       min-width: 2em;
       overflow: hidden;
       text-overflow: ellipsis;
+    }
+    .page-head-meta > [data-meta-hall]:not(:last-child) {
+      max-width: 8em;
     }
   }
   .page-head h1 {

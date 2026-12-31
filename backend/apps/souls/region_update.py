@@ -31,12 +31,14 @@ from dataclasses import dataclass
 
 from django.db import transaction
 
+from apps.core.export_labels import HEADINGS
 from apps.souls.importer import MAX_ROWS, REGION_SPELLINGS, ImportFileError, _read
 from apps.souls.models import Soul
 
 ID_COLUMNS = ("soul_id", "soul_code")
-#: Header spellings read as one of ID_COLUMNS: the soul export's own heading (lower-cased by the reader).
-ALIASES = {"soul id": "soul_id"}
+#: Header spellings read as one of ID_COLUMNS: the soul export's own heading in either language (lower-cased by the
+#: reader).
+ALIASES = {"soul id": "soul_id", HEADINGS["Soul ID"].lower(): "soul_id"}
 
 OK = "ok"
 UNCHANGED = "unchanged"

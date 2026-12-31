@@ -2,8 +2,8 @@
 
 What this is about
 ------------------
-`apps/workflow/services.py`'s heart-weighing template calls its final node
-「欧西里斯 · 终审」 and calls itself 「欧西里斯称重流程」. `seed_mythology`
+Until workflow/0039 (2027-01-01) the heart-weighing template called its final node
+「欧西里斯 · 终审」 and itself 「欧西里斯称重流程」, while `seed_mythology`
 spells the same god 「奥西里斯」. One Wsir, two current Chinese renderings, one
 in each of two files.
 

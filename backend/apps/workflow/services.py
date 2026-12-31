@@ -125,8 +125,8 @@ class WorkflowService:
         Christ and Michael, both of whom the cast supplies. Measured in
         ``a01dde3``::
 
-            1.'Christ · 私审判' SYSTEM None   2.'Michael · 引领入光' SYSTEM None
-            3.'Christ · 公审判' SYSTEM None
+            1.'基督 · 私审判' SYSTEM None   2.'米迦勒 · 引领入光' SYSTEM None
+            3.'基督 · 公审判' SYSTEM None
 
         The label is probed the way ``tests/test_workflow_template_cast.py``
         probes it — the part before 「 · 」, or the whole string when there is no
@@ -163,8 +163,8 @@ class WorkflowService:
 
         The alias pass is the part that is *recorded* rather than lucky. Until
         ``EGYPTIAN_ACTOR_ALIASES`` existed, a template naming 「欧西里斯」 —
-        which is what the heart-weighing template calls itself, while the seeder
-        spells the same god 「奥西里斯」 — resolved to nobody, and the reason the
+        what the heart-weighing template called itself until workflow/0038, while the
+        seeder spells the same god 「奥西里斯」 — resolved to nobody, and the reason the
         node worked at all was that the ``actor`` key beside it happened to say
         ``"Osiris"``. That correspondence was an inference living in a comment.
         It is now a row in the database, and this is what reads it.

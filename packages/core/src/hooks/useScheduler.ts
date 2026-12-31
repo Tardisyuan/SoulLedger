@@ -101,7 +101,7 @@ export function useRebuildSchedules() {
  *   409 → a run of this job holds the lock
  *   503 → the broker refused the message
  *   400 → a validation problem; its `errors` name `cron` or `timezone`
- *   403 → not allowed
+ *   403 → not allowed; `critical_job` when the task may only be switched off by SYSTEM_ADMIN
  */
 export type SchedulerWriteError =
   | { kind: "locked" }

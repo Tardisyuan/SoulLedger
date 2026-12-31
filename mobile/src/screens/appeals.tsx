@@ -344,7 +344,7 @@ export function AppealLine({
                   verdict: row.verdict,
                   deadline: row.deadline,
                   escalate: true,
-                  stations: (locale === "en" && row.escalation_stations_en) || row.escalation_stations,
+                  stations: ((locale === "en" || locale === "egy") && row.escalation_stations_en) || row.escalation_stations,
                   civilization: row.civilization,
                 })
               }

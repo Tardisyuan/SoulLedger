@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { authApi, notificationsApi } from "@soulledger/core/api";
 import {
+  NOTIFICATION_ADMIN_ONLY,
   NOTIFICATION_CATEGORIES,
   NOTIFICATION_LOCKED,
   NOTIFICATION_MAILED,
@@ -28,6 +29,7 @@ const WITH_NOTE: readonly NotificationCategory[] = [
   "password_help",
   "dispatch",
   "city_god",
+  "system_fault",
 ];
 
 const PREFS_KEY = ["profile", "preferences"];
@@ -81,7 +83,7 @@ export function NotificationPreferences({ hasAddress }: { hasAddress: boolean })
     );
   }
   const failure = status.data?.last_failure ?? null;
-  const categories = NOTIFICATION_CATEGORIES.filter((c) => c !== "password_help" || isAdminRole(user?.role));
+  const categories = NOTIFICATION_CATEGORIES.filter((c) => !NOTIFICATION_ADMIN_ONLY.includes(c) || isAdminRole(user?.role));
 
   return (
     <div

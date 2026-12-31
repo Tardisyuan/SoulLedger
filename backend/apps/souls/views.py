@@ -1,12 +1,11 @@
 """
 REST views for Soul app.
 """
-import csv
 import uuid
 
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
-from django.http import Http404, HttpResponse
+from django.http import Http404
 from django.utils import timezone
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
@@ -16,7 +15,7 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
 from apps.core.archive import DeletionNotAllowedError
-from apps.core.exports import record_export, refuse_if_too_many
+from apps.core.exports import csv_file, record_export, refuse_if_too_many
 from apps.core.idempotency import idempotent
 from apps.core.pagination import total_order
 from apps.core.permissions import CodenamePermission, TenantPermission
@@ -384,17 +383,16 @@ class SoulViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUserViewSetM
             if not ids or len(ids) > SOUL_BATCH_RECYCLE_MAX:
                 raise ValidationError({"ids": [f"1-{SOUL_BATCH_RECYCLE_MAX} comma-separated soul UUIDs."]})
             souls = self.get_queryset().filter(pk__in=ids, is_deleted=False).order_by("name", "pk")
-        response = HttpResponse(content_type="text/csv")
-        response["Content-Disposition"] = "attachment; filename=souls_export.csv"
-        writer = csv.writer(response)
-        writer.writerow([header for header, _ in SOUL_EXPORT_COLUMNS])
+        response, write = csv_file(
+            request, columns=[header for header, _ in SOUL_EXPORT_COLUMNS], filename="souls_export.csv", resource="soul",
+        )
         rows = 0
         # 列留着、格子空着:VIEWER 的分数(P-02)与字段权限藏掉的字段(P-11),同详情。
         hidden = soul_export_hidden(request.user)
         # 文件里没有功过明细:不要列表为日期检查预取的 records / reincarnations(至多五万行)。
         for soul in souls.prefetch_related(None).iterator(chunk_size=2000):
             rows += 1
-            writer.writerow(soul_export_cells(soul, hidden))
+            write(soul_export_cells(soul, hidden))
         record_export(request, resource="soul", rows=rows)
         return response
 

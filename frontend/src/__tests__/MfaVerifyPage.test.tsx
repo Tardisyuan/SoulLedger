@@ -160,6 +160,16 @@ describe("LoginVerifyPage", () => {
     }
   });
 
+  it("throttled: not a wrong code, and what was typed stays", async () => {
+    verify.mockImplementationOnce(() => refusal(429, { code: "throttled" }));
+    render(<LoginVerifyPage />);
+    fireEvent.change(codeInput(), { target: { value: "123456" } });
+    const alert = await screen.findByRole("alert");
+    expect(alert.getAttribute("data-kind")).toBe("throttled");
+    expect(alert.textContent).toBe("auth.rate_limited");
+    expect(codeInput().value).toBe("123456");
+  });
+
   it("network: ! danger with a 重试 that resends the same code", async () => {
     verify.mockImplementationOnce(() => Promise.reject({}));
     verify.mockResolvedValueOnce({ data: TOKENS });

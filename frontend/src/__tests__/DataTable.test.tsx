@@ -147,6 +147,13 @@ describe("DataTable", () => {
     expect(screen.queryByText("Retry")).not.toBeInTheDocument();
   });
 
+  it("a 429 says it is a rate limit, and can be tried again", () => {
+    renderTable({ isError: true, error: { response: { status: 429 } }, onRetry: jest.fn() });
+    expect(screen.getByText(/error\.throttled/)).toBeInTheDocument();
+    expect(screen.queryByText("Something went wrong")).not.toBeInTheDocument();
+    expect(screen.getByText("Retry")).toBeInTheDocument();
+  });
+
   it("a 500 still shows 「出错」", () => {
     renderTable({ isError: true, error: { response: { status: 500 } } });
     expect(screen.getByText("Something went wrong")).toBeInTheDocument();

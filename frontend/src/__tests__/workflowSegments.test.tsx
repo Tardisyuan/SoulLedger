@@ -8,7 +8,7 @@
  *   别人刚改过(409 `segment_changed`)时拦下、写谁几点改的,不报错误 toast、不覆盖。
  * - 审批页「待我选站」:在门口的一行写「已在门口等 · N 天」并加粗,没到门口的写前面还有几站;空组不画。
  * - 历史句子:加回 / 跳过为空时去掉那一半句,不写「无」。
- * - 域按 `tenant_code` 读:分段与门口写文明名(埃及),「待我选站」的发起殿写冥界名 + 殿(酆都第十殿);不印服务端的
+ * - 域按 `tenant_code` 读:分段与门口写文明名(埃及),「待我选站」的发起殿写审判所在的殿(第十殿);不印服务端的
  *   `realm_name` / `hall` —— 那是租户展示名,库里的英文(2026-10-19 模拟器上「埃及 · Egyptian Afterlife发起」)。
  */
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -363,7 +363,7 @@ describe("审批页「待我选站」(W-2)", () => {
     expect(rows[0]).toHaveAttribute("data-at-gate");
     expect(rows[0]).toHaveTextContent(tZh("workflow.pick_group.at_gate", { n: "2" }));
     expect(rows[0]).toHaveTextContent(tZh("workflow.pick_group.row_title", { soul: "王守仁", n: "4" }));
-    expect(rows[0]).toHaveTextContent(tZh("workflow.pick_group.row_meta", { realm: tZh("souls.civilizations.CHINESE"), hall: "酆都第十殿", order: "2" }));
+    expect(rows[0]).toHaveTextContent(tZh("workflow.pick_group.row_meta", { realm: tZh("souls.civilizations.CHINESE"), hall: "第十殿", order: "2" }));
     expect(rows[0]).not.toHaveTextContent("CN_DIYU");
     expect(rows[0]).not.toHaveTextContent("Chinese Afterlife");
     expect(rows[1]).not.toHaveAttribute("data-at-gate");

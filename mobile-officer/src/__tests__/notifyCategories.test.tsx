@@ -13,7 +13,7 @@ jest.mock("@soulledger/core/api/auth", () => ({
 }));
 
 const ALL_ON = Object.fromEntries(
-  ["account_security", "approval", "approval_timeout", "reassign", "password_help", "dispatch", "letter_handoff", "city_god"].map((c) => [c, { site: true, mail: false }])
+  ["account_security", "approval", "approval_timeout", "reassign", "password_help", "dispatch", "letter_handoff", "city_god", "sentence_request", "appeal", "cross_judgment", "death_sync", "system_fault"].map((c) => [c, { site: true, mail: false }])
 );
 
 describe("rules", () => {
@@ -24,8 +24,10 @@ describe("rules", () => {
     expect(mutedCount({ approval: { site: true, mail: false } as never }, "JUDGE")).toBe(0);
   });
 
-  it("shows 密码求助 to admins only", () => {
+  it("shows 密码求助 and 后台故障 to admins only", () => {
     expect(visibleNotificationCategories("JUDGE")).not.toContain("password_help");
+    expect(visibleNotificationCategories("JUDGE")).not.toContain("system_fault");
+    expect(visibleNotificationCategories("ADMIN")).toContain("system_fault");
     expect(visibleNotificationCategories("ADMIN")).toContain("password_help");
     expect(visibleNotificationCategories("SYSTEM_ADMIN")).toContain("password_help");
   });

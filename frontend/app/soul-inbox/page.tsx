@@ -39,7 +39,7 @@ import {
 } from "@soulledger/core/hooks/useSoulInbox";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { usePlaque } from "@/src/components/plaque/Plaque";
-import { useCourtOffice, useHall } from "@/src/components/plaque/useHall";
+import { useHall } from "@/src/components/plaque/useHall";
 import { useToast } from "@/src/contexts/ToastContext";
 import { usePermissions } from "@/src/hooks/usePermissions";
 import { useTenant } from "@/src/contexts/TenantContext";
@@ -750,8 +750,8 @@ function Thread({ conversation }: { conversation: InboxConversation }) {
 
 function SoulInboxContent() {
   const { t, locale } = useI18n();
-  // 身份带殿名:这一页此前没报,带上落回租户展示名(「中国地府」),与其余各页的「酆都 · 第十殿」不是一个写法。
-  usePlaque({ hall: useHall(useCourtOffice()) });
+  // 页头的殿名,与其余各页同一个写法。
+  usePlaque({ hall: useHall() });
   const queryClient = useQueryClient();
   const urlParams = useSearchParams();
   // `?folder=`:首页待办条「待我回的书信 / 未分配的书信」带来的。只认这两个文件夹。

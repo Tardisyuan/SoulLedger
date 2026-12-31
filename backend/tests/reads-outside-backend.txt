@@ -46,6 +46,7 @@ tests/test_egyptian_routine_is_the_weighing.py                   config packages
 tests/test_ending_sessions_ends_the_matrix_sessions.py           config
 tests/test_every_realm_has_its_three_names.py                    frontend packages
 tests/test_expired_jwt_rows_are_flushed_on_a_schedule.py .env.example docker-compose.override.yml docker-compose.production.yml docker-compose.staging.yml docker-compose.yml frontend nginx-admin-allow.conf nginx.conf scripts
+tests/test_export_language.py                                    packages
 tests/test_frontend_civilization_codes.py                        config packages
 tests/test_frontend_civilization_members.py                      config packages
 tests/test_frontend_event_types_track_the_backend.py             frontend packages
@@ -56,6 +57,7 @@ tests/test_frontend_role_labels.py                               frontend packag
 tests/test_frontend_statute_enums.py                             packages
 tests/test_gates_classify.py .gitignore README.md docker-compose.yml docs frontend mobile package-lock.json packages pytest.ini scripts
 tests/test_long_jobs_wait_in_their_own_queue.py                  docker-compose.yml
+tests/test_lost_soul_is_read_only.py                             config
 tests/test_menu_seed_first_sixteen.py                            *
 tests/test_no_second_copy_of_the_civilization_map.py             *
 tests/test_obs_request_metrics.py                                docs
@@ -75,6 +77,7 @@ tests/test_shard_settings.py                                     pytest.ini
 tests/test_soul_csv_import.py                                 packages
 tests/test_soul_data_export.py                                   config
 tests/test_soul_feedback.py                                      config
+tests/test_soul_hall_office_2027_01_01.py                        config
 tests/test_soul_push_messages_match_the_language_packs.py        frontend packages
 tests/test_sqlite_template.py                                    README.md config conftest.py pytest.ini
 tests/test_statute_search_both_scripts.py                        packages
@@ -86,6 +89,7 @@ tests/test_the_image_installs_locked_versions.py                 .dockerignore .
 tests/test_the_locale_header_reaches_the_name.py                 packages
 tests/test_verdict_document_pdf.py                               frontend
 tests/test_verdict_names_exist_in_every_bundle.py                frontend packages
+tests/test_walk2_officer_accounts.py                             packages
 tests/test_workflow_preset_approvers.py                          config packages
 tests/test_workflow_preset_case_types.py                         config frontend packages
 tests/test_workflow_preset_node_types.py                         config packages

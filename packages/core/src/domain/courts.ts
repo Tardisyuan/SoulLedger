@@ -28,7 +28,7 @@ const COURTS: Record<string, { en: string; spellings: readonly string[] }> = {
   two_truths: { en: "Hall of Two Truths", spellings: ["两真之殿", "Hall of Two Truths"] },
   duat: { en: "Duat", spellings: ["杜阿特", "Duat"] },
   egypt: { en: "Egypt", spellings: ["埃及", "Egypt"] },
-  crossroads: { en: "Meadow at the Crossroads", spellings: ["岔路口草地", "Meadow at the Crossroads"] },
+  crossroads: { en: "The Meadow at the Crossroads", spellings: ["岔路口草地", "岔路口的草地", "Meadow at the Crossroads", "The Meadow at the Crossroads"] },
   second_circle_gate: { en: "Entrance to the Second Circle", spellings: ["第二层入口", "第二圈入口", "Entrance to the Second Circle"] },
   ninth_circle: { en: "Ninth Circle", spellings: ["第九层", "第九圈", "Ninth Circle"] },
   court_1: { en: "First Court", spellings: ["第一殿", "First Court"] },

@@ -1,6 +1,6 @@
 import { localNodeName } from "./localName";
 import type { ApprovalNode, ApprovalWorkflow, JumpSource, WorkflowSegment } from "../api/workflow";
-import { civilizationLabel, realmLabel } from "../config/civilizations";
+import { civShortCode, civilizationLabel, realmLabel } from "../config/civilizations";
 import { courtLabel } from "./courts";
 
 /**
@@ -176,8 +176,8 @@ export function gateView(segment: Pick<WorkflowSegment, "tenant_code" | "no_pick
 }
 
 /**
- * 「待我选站」一行的发起殿(Design O-1「中国 · 酆都第十殿发起」):冥界名接审判所在的殿(`court`);没有殿时只写冥界名。
- * `realm` 是租户代码;认不出文明时退回服务端的 `hall`(租户展示名)。殿名按界面语言(`courtLabel`:en 写 Tenth Court)。
+ * 「待我选站」一行的发起殿:地府分十殿,写审判所在的那一殿(`court`);其余文明一处一殿,写殿自己的名字。
+ * `realm` 是租户代码;认不出时退回服务端的 `hall`(租户展示名)。殿名按界面语言(`courtLabel`:en 写 Tenth Court)。
  * 官员台与官员 App 同用。
  */
 export function pickHall(
@@ -185,8 +185,6 @@ export function pickHall(
   row: { realm?: string; hall?: string; court?: string },
   locale?: string,
 ): string {
-  const realm = realmLabel(t, row.realm, row.hall ?? "");
-  if (!row.court) return realm;
-  const court = courtLabel(t, row.court, locale);
-  return realm ? t("workflow.pick_group.hall", { realm, court }) : court;
+  const hall = realmLabel(t, row.realm, row.hall ?? "");
+  return row.court && (!hall || civShortCode(row.realm) === "cn") ? courtLabel(t, row.court, locale) : hall;
 }

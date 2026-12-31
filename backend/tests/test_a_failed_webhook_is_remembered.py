@@ -101,7 +101,7 @@ def test_a_failure_is_recorded_not_swallowed(hook):
 @pytest.mark.django_db
 def test_it_gives_up_after_the_ceiling_and_says_so(hook):
     row = _record(_envelope())[0]
-    row.attempt = 3  # == hook.max_retries
+    row.attempt = 4  # 首次 + hook.max_retries 次重试
     row.save(update_fields=["attempt"])
 
     deliver_event_webhook.apply(args=[str(row.id)])
@@ -110,7 +110,7 @@ def test_it_gives_up_after_the_ceiling_and_says_so(hook):
     assert row.status == EventWebhookStatus.ABANDONED, (
         "超过上限还在试 —— 一个挂掉的端点会一直占着 worker"
     )
-    assert "上限" in row.error
+    assert row.error.startswith("gave_up:")
 
 
 @pytest.mark.django_db
@@ -122,7 +122,7 @@ def test_the_last_failed_try_is_abandoned_on_the_spot_and_keeps_its_error(hook):
     from django.utils import timezone
 
     row = _record(_envelope())[0]
-    row.attempt = 2  # 上限 3:这是最后一次
+    row.attempt = 3  # 首次 + 3 次重试:这是最后一次
     row.save(update_fields=["attempt"])
 
     with patch("requests.Session.post", side_effect=OSError("connection refused")), patch(
@@ -133,8 +133,9 @@ def test_the_last_failed_try_is_abandoned_on_the_spot_and_keeps_its_error(hook):
     row.refresh_from_db()
     assert row.status == EventWebhookStatus.ABANDONED, row.status
     assert row.status != EventWebhookStatus.FAILED
-    assert row.attempt == 3
-    assert "connection refused" in row.error and "上限" in row.error, row.error
+    assert row.attempt == 4
+    # 开头是页面认的原因码,原文跟在后面(6-小7)。
+    assert row.error.startswith("unreachable:") and "connection refused" in row.error, row.error
 
     EventWebhookDelivery.objects.filter(pk=row.pk).update(update_time=timezone.now() - timedelta(days=1))
     hook.max_retries = 5
@@ -215,7 +216,64 @@ def test_a_webhook_that_lost_its_secret_is_abandoned_not_retried_forever(hook):
 
     row.refresh_from_db()
     assert row.status == EventWebhookStatus.ABANDONED
-    assert "signing_secret" in row.error
+    assert row.error.startswith("no_secret:")
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("off", ["is_active", "is_deleted"])
+def test_a_webhook_switched_off_or_deleted_gets_nothing_more(hook, off):
+    """6-小11:停用之后,已经在重试的投递从前照样发。变异:去掉 `_deliver_locked` 里那段 → 红。"""
+    row = _record(_envelope())[0]
+    row.status, row.attempt = EventWebhookStatus.FAILED, 1
+    row.save(update_fields=["status", "attempt"])
+    setattr(hook, off, off == "is_deleted")
+    hook.save(update_fields=[off])
+    sent = []
+    with patch("requests.Session.post", side_effect=lambda *a, **k: sent.append(1)):
+        deliver_event_webhook.apply(args=[str(row.id)])
+    row.refresh_from_db()
+    assert sent == [] and row.status == EventWebhookStatus.ABANDONED and row.error.startswith("disabled:")
+
+
+def test_the_retries_wait_minutes_then_hours():
+    """6-D4:从前 2、4、8、16 秒,对方停一分钟就全部放弃。"""
+    from apps.events.tasks import retry_delay
+
+    assert [retry_delay(n) for n in range(1, 6)] == [60, 300, 1800, 7200, 21600]
+
+
+@pytest.mark.django_db
+def test_an_hours_long_wait_is_left_to_the_sweep(hook):
+    """Redis 上 countdown 超过一小时的消息会被再发一遍;两小时、六小时那两档由 `retry_pending_webhooks` 捡。"""
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    hook.max_retries = 5
+    hook.save(update_fields=["max_retries"])
+    row = _record(_envelope())[0]
+    row.attempt = 3
+    row.save(update_fields=["attempt"])
+    with patch("requests.Session.post", side_effect=OSError("down")), patch(
+        "apps.events.handlers.webhook_handler._reject_if_not_publicly_routable", lambda url: None,
+    ), patch.object(deliver_event_webhook, "retry", side_effect=AssertionError("queued a two-hour countdown")):
+        deliver_event_webhook.apply(args=[str(row.id)], throw=True)
+    row.refresh_from_db()
+    assert (row.status, row.attempt) == (EventWebhookStatus.FAILED, 4)
+    enqueued = []
+    with patch.object(deliver_event_webhook, "delay", side_effect=enqueued.append):
+        assert retry_pending_webhooks(older_than_seconds=300) == 0
+        EventWebhookDelivery.objects.filter(pk=row.pk).update(update_time=timezone.now() - timedelta(hours=2, minutes=6))
+        assert retry_pending_webhooks(older_than_seconds=300) == 1
+    assert enqueued == [str(row.id)]
+
+
+@pytest.mark.django_db
+def test_the_body_carries_no_internal_routing(hook):
+    """6-小10:`user_ids` 与 `permission` 是站内推送的字段,从前随请求体发出去。"""
+    body = _record(_envelope())[0].payload_json
+    assert body["event_type"] == "SOUL_CREATED" and body["payload"] == {"soul_id": "abc"}
+    assert not {"user_ids", "permission"} & set(body)
 
 
 @pytest.mark.django_db

@@ -614,9 +614,9 @@
         "elapsed_missing_term_start": "When the term began",
         "elapsed_missing_time_served": "How much of it has been served",
         "unrenderable_kind": "The ledger returned a reading this build cannot render ({{kind}}).",
-        "unavailable_tenant_not_mapped_explanation": "This soul’s tenant is not mapped to a cosmology, so there is no verdict to render — only the raw ledger below.",
+        "unavailable_tenant_not_mapped_explanation": "This soul’s hall is not mapped to a cosmology, so there is no verdict to render — only the raw ledger below.",
         "unavailable_raw_data": "Raw ledger (not a reading)",
-        "unavailable_tenant_not_mapped_cta": "Configure this tenant’s civilization mapping to enable a reading."
+        "unavailable_tenant_not_mapped_cta": "Configure this hall’s civilization mapping to enable a reading."
       },
       "date_problems": {
         "title": "Date Problems",
@@ -1996,7 +1996,6 @@
       "hint": "Approval flows from other realms — pick before this realm’s turn",
       "row_title": "{{soul}} · {{n}} stations here",
       "row_meta": "{{realm}} · from {{hall}} · this realm no. {{order}}",
-      "hall": "{{realm}} {{court}}",
       "at_gate": "The flow is waiting · {{n}} days",
       "ahead": "{{n}} stations ahead",
       "action": "Pick"
@@ -2012,7 +2011,7 @@
       "two_truths": "Hall of Two Truths",
       "duat": "Duat",
       "egypt": "Egypt",
-      "crossroads": "Meadow at the Crossroads",
+      "crossroads": "The Meadow at the Crossroads",
       "second_circle_gate": "Entrance to the Second Circle",
       "ninth_circle": "Ninth Circle",
       "court_1": "First Court",
@@ -2584,7 +2583,7 @@
         "not_pending": "Already concluded; it can no longer change",
         "already_deferred": "Already deferred",
         "not_deferred": "Not deferred",
-        "invalid_assignee": "That officer is not in this tenant or cannot work judgments",
+        "invalid_assignee": "That officer is not in this hall or cannot work judgments",
         "not_found": "Some judgments no longer exist",
         "permission_denied": "Permission denied",
         "generic": "The action did not go through",
@@ -2693,7 +2692,7 @@
       "full": "full",
       "term": "Term (years)",
       "term_default": "Default {{n}} years · can be changed",
-      "eternal": "Eternal sentence",
+      "eternal": "For ever",
       "pick_verdict": "Choose a verdict first, then the placement.",
       "none": "No destination can be chosen for this verdict; concluding routes it automatically.",
       "load_error": "The destinations could not be loaded; concluding routes it automatically.",
@@ -2701,7 +2700,7 @@
         "realm_not_allowed": "Not executed: this verdict, or the soul’s record, cannot send it there",
         "realm_not_found": "Not executed: no such destination",
         "term_conflict": "Not executed: choose a term or eternal, not both",
-        "eternal_not_allowed": "Not executed: this destination cannot hold an eternal sentence",
+        "eternal_not_allowed": "Not executed: this destination cannot be made permanent",
         "destination_not_applicable": "Not executed: this case has no placement",
         "term_not_applicable": "This destination takes no term: eternal realms and the Egyptian outcomes have none.",
         "retry_has_no_destination": "A RETRY sends the soul nowhere: the case is heard again. Clear the placement and conclude.",
@@ -3191,7 +3190,7 @@
     "username": "Username",
     "email": "Email",
     "role": "Role",
-    "tenant": "Tenant",
+    "tenant": "Hall",
     "display_name": "Display name",
     "first_name": "First Name",
     "last_name": "Last Name",
@@ -3220,7 +3219,7 @@
       "mail": "Email",
       "locked": "Always on",
       "settings": "Notification settings",
-      "footnote": "“Always on” can’t be turned off: Account security and Password help are always delivered, and so is the in-app side of Approval timeouts.",
+      "footnote": "“Always on” can’t be turned off: Account security, Password help and System faults are always delivered on both sides; Approval timeouts, sentence requests, appeals, joint judgment invitations and death sync failures always in-app.",
       "categories": {
         "account_security": "Account security",
         "approval": "Pending approvals",
@@ -3229,7 +3228,12 @@
         "password_help": "Password help",
         "dispatch": "Dispatches",
         "letter_handoff": "Letter handoffs",
-        "city_god": "City God review"
+        "city_god": "City God review",
+        "sentence_request": "Sentence requests to decide",
+        "appeal": "Appeals to review",
+        "cross_judgment": "Joint judgment invitations",
+        "death_sync": "Death sync failures",
+        "system_fault": "System faults"
       },
       "notes": {
         "account_security": "Sign-ins elsewhere, password changes, two-step changes, an administrator changing your role or account, someone viewing as you",
@@ -3237,7 +3241,8 @@
         "approval_timeout": "In-app can’t be turned off: a timeout affects the deadline",
         "password_help": "Only administrators receive these",
         "dispatch": "Proposed, approved, rejected, cancelled",
-        "city_god": "A case for first review, or one returned for correction"
+        "city_god": "A case for first review, or one returned for correction",
+        "system_fault": "Scheduled tasks, webhooks or mail failing; administrators only"
       },
       "no_mail": "No email is sent for this category"
     },
@@ -3317,6 +3322,7 @@
     "open_letter": "Open the letter",
     "open_death_sync": "Open death sync",
     "open_scheduler": "Open scheduled tasks",
+    "open_webhooks": "Open webhooks",
     "open_assistant": "Open assistant admin",
     "open_failed": "Could not open: the record is gone",
     "open_sentence_plan_by_civ": {
@@ -3490,7 +3496,7 @@
       "col_name": "Name",
       "col_code": "Code",
       "col_kind": "Type",
-      "col_held": "Held / capacity",
+      "col_held": "Souls / capacity",
       "col_eternal": "Eternal",
       "eternal_yes": "eternal",
       "eternal_no": "No",
@@ -3500,15 +3506,15 @@
       "empty_civ": "No realms are configured for this civilization",
       "occupancy_failed": "Occupancy failed to load",
       "not_a_place": "— · not a place",
-      "edit_scope": "Only capacity can be changed; every other column comes from the mythology corpus. Lowering it below the souls held moves nobody; new placements may still go here.",
+      "edit_scope": "Only capacity can be changed; every other column comes from the mythology corpus. Lowering it below the souls already there moves nobody; new placements may still go here.",
       "edit_capacity_of": "Edit capacity of {{name}}",
       "capacity_label": "Capacity",
-      "full_warning": "Full: {{held}} held. Nobody is moved; new placements may still go here, marked full.",
+      "full_warning": "Full: {{held}} here. Nobody is moved; new placements may still go here, marked full.",
       "saved": "{{code}}: capacity saved",
       "saved_full": "{{code}}: capacity saved · full ({{held}} / {{cap}}): nobody is moved; new placements may still go here.",
       "save_failed": "Could not save the capacity",
       "near": "nearly full",
-      "near_warning": "Nearly full: {{held}} held; at {{cap}} it is {{pct}}% occupied.",
+      "near_warning": "Nearly full: {{held}} here; at {{cap}} it is {{pct}}% occupied.",
       "keys": "Enter saves · Esc cancels",
       "no_capacity": "No limit"
     },
@@ -3548,8 +3554,8 @@
       "terminal": "≡ Devoured: the end",
       "legend_held": "■ souls held",
       "legend_empty": "□ empty",
-      "legend_count": "number = held",
-      "legend_bar": "bar = held / capacity; ≥ 78% enlarged mark with a halo; ≥ 90% a tick at the end; no capacity recorded, count only",
+      "legend_count": "number = souls here now",
+      "legend_bar": "bar = souls / capacity; ≥ 78% enlarged mark with a halo; ≥ 90% a tick at the end; no capacity recorded, count only",
       "read_only": "Read-only sketch"
     },
     "facts": {
@@ -3563,9 +3569,9 @@
       "title": "Realm tree",
       "count": "{{n}} realms",
       "count_editable": "{{n}} realms · click a capacity to change it",
-      "legend_full": "■ full = held ≥ capacity",
+      "legend_full": "■ full = souls ≥ capacity",
       "legend_near": "◐ nearly full = ≥ 90%",
-      "legend_eternal": "≡ eternal = no release, no rebirth",
+      "legend_eternal": "≡ eternal = no leaving, no rebirth",
       "sheet_hint": "Tap a row to change its capacity"
     },
     "journey": {
@@ -3603,7 +3609,13 @@
     },
     "root": "Root",
     "organizations_count": "{{count}} organizations",
-    "no_organizations": "No organizations are recorded yet."
+    "no_organizations": "No organizations are recorded yet.",
+    "halls": {
+      "CHINESE": "The Fifth Court",
+      "EUROPEAN": "Purgatory",
+      "EGYPTIAN": "Hall of Two Truths",
+      "GREEK": "The Meadow at the Crossroads"
+    }
   },
   "actors": {
     "title": "Deity Roster",
@@ -3635,7 +3647,7 @@
   },
   "dispatch": {
     "title": "Dispatch Management",
-    "subtitle": "Cross-tenant soul dispatch",
+    "subtitle": "Send a soul to another hall to be judged and sentenced there",
     "propose": "Propose Dispatch",
     "pending": "Pending Proposals",
     "history": "History",
@@ -3645,10 +3657,10 @@
     "soul_search_placeholder": "Search souls by name…",
     "soul_search_empty": "No souls match",
     "soul_search_error": "Could not search souls. Try again — this is a failed request, not an empty result.",
-    "tenants_error": "Could not load the tenant list. Try again.",
+    "tenants_error": "Could not load the hall list. Try again.",
     "soul_search_more": "Showing {{shown}} of {{count}} — keep typing to narrow",
-    "target_tenant": "Target Tenant",
-    "select_tenant": "Select tenant…",
+    "target_tenant": "Target hall",
+    "select_tenant": "Select a hall…",
     "reason": "Reason",
     "reason_placeholder": "Reason for dispatch…",
     "reason_too_short": "At least {{min}} characters, {{count}} so far",
@@ -3660,17 +3672,17 @@
     "soul": "Soul",
     "status": "Status",
     "actions": "Actions",
-    "source_tenant": "Source tenant",
+    "source_tenant": "Source hall",
     "proposed_by": "Proposed by",
     "proposed_at": "Proposed at",
     "decided_at": "Decided at",
     "executed_at": "Executed at",
     "returned_at": "Returned at",
     "return_home": "End residence",
-    "confirm_return_home": "End this residence and send the soul back to its home tenant?",
-    "return_home_warning": "The soul returns to its home tenant at once and the residence tenant no longer holds it. The reason is written to the audit log.",
+    "confirm_return_home": "End this residence and send the soul back to its home hall?",
+    "return_home_warning": "The soul returns to its home hall at once and the hall it resides in no longer holds it. The reason is written to the audit log.",
     "return_home_reason": "Reason for ending the residence",
-    "return_home_success": "The soul has returned to its home tenant",
+    "return_home_success": "The soul has returned to its home hall",
     "return_home_error": "Failed to end the residence",
     "return_home_blocked_open_judgment": "The soul still has an open judgment; it can return once that case is concluded or withdrawn",
     "cancel_dispatch": "Cancel dispatch",
@@ -3692,7 +3704,7 @@
     "reject_placeholder": "Explain why this is being rejected",
     "confirm_execute": "Execute this dispatch?",
     "confirm_reject": "Reject this dispatch?",
-    "execute_warning": "Executing places the soul in the target tenant’s custody to be judged and sentenced there; once that disposition is executed, the soul returns to its home tenant.",
+    "execute_warning": "Executing places the soul in the target hall’s custody to be judged and sentenced there; once that disposition is executed, the soul returns to its home hall.",
     "approved_success": "Approved",
     "rejected_success": "Rejected",
     "executed_success": "Executed",
@@ -3709,8 +3721,8 @@
       "RETURNED": "Returned home",
       "CANCELLED": "Cancelled"
     },
-    "confirm_approve": "Approve this cross-tenant dispatch?",
-    "approve_warning": "The target tenant gains disposition rights over this soul. The action is written to the audit log.",
+    "confirm_approve": "Approve this dispatch?",
+    "approve_warning": "The target hall gains disposition rights over this soul. The action is written to the audit log.",
     "proposer_account_removed": "the proposing account has been deleted, so no name is available",
     "propose_subtitle": "Send a soul to reside in another civilization for judgment: the target approves, then the target executes.",
     "soul_from_detail": "Carried from the detail page; cannot be changed",
@@ -3746,7 +3758,7 @@
     "filter": {
       "search": "Search soul name or reason…",
       "all_status": "All statuses",
-      "all_tenants": "All tenants",
+      "all_tenants": "All halls",
       "from": "Proposed from",
       "to": "Proposed to",
       "clear": "Clear filters"
@@ -3763,7 +3775,7 @@
     "title": "Cross-Realm Judgment",
     "subtitle": "Several civilizations judging one soul",
     "list_title": "Cross-Judgment Cases",
-    "no_judgments": "No cross-tenant judgments yet",
+    "no_judgments": "No cross-realm judgments yet",
     "initiated_by": "Initiated by",
     "participants": "Participants",
     "no_participants": "No participants yet",
@@ -3854,7 +3866,7 @@
     "username": "Username",
     "email": "Email",
     "role": "Role",
-    "tenant": "Tenant",
+    "tenant": "Hall",
     "status": "Status",
     "actions": "Actions",
     "create_success": "User created",
@@ -3973,7 +3985,7 @@
     },
     "organization": "Organization",
     "organization_none": "No organization",
-    "tenant_pick": "Choose a tenant",
+    "tenant_pick": "Choose a hall",
     "organization_column": "Organization · Position",
     "position": "Position",
     "organization_required": "A hall member who is not an administrator must belong to a unit",
@@ -4279,6 +4291,11 @@
   "error": {
     "title": "A system error occurred",
     "description": "Sorry, the server encountered a problem",
+    "not_found": "Not found",
+    "not_found_body": "It may have been deleted, or it is not yours to see.",
+    "throttled": "Too many requests",
+    "throttled_body": "Please try again later.",
+    "throttled_wait": "Please try again in {{n}} seconds.",
     "retry": "Reload",
     "next_body": "No server response. The case is unchanged."
   },
@@ -4429,6 +4446,7 @@
       "revoked_ok": "Key revoked",
       "revoke_failed": "Could not revoke the key",
       "create_failed": "Could not create the key",
+      "create_name_taken": "This hall already has an active key with that name. Choose another.",
       "create_no_tenant": "Enter a hall first: an API key belongs to one hall",
       "no_keys": "No API keys yet",
       "shown_title": "New key (shown once)",
@@ -4446,11 +4464,13 @@
       "create": "New webhook",
       "edit_title": "Edit webhook",
       "url": "URL",
-      "url_invalid": "Must start with http:// or https://",
+      "url_invalid": "Must start with https://",
       "url_refused": "The server refused this address: it must be reachable from the public internet",
+      "plain_http": "Not encrypted (http)",
       "api_key": "API key",
       "events": "Events",
-      "events_hint": "Nothing checked means every event. The name is the value of the X-SoulLedger-Event header.",
+      "events_hint": "Choose at least one. The name is the value of the X-SoulLedger-Event header.",
+      "events_required": "Choose at least one event",
       "all_events": "All events",
       "status_label": "Status",
       "status": {
@@ -4463,6 +4483,10 @@
       "disable_message": "No more events are delivered to this address. The row and its delivery history stay; it can be enabled again at any time.",
       "disabled_ok": "Webhook disabled",
       "disable_failed": "Could not disable the webhook",
+      "delete_title": "Delete webhook “{{url}}”?",
+      "delete_message": "Nothing more is delivered to this address, including what is still being retried. The delivery log stays.",
+      "deleted_ok": "Webhook deleted",
+      "delete_failed": "Could not delete the webhook",
       "saved_ok": "Webhook saved",
       "save_failed": "Could not save the webhook",
       "no_webhooks": "No webhooks yet",
@@ -4486,6 +4510,15 @@
           "SUCCESS": "Delivered",
           "FAILED": "Failed",
           "ABANDONED": "Abandoned"
+        },
+        "reason": {
+          "timeout": "The other side did not answer in time",
+          "unreachable": "The other side could not be reached",
+          "address_refused": "The address does not resolve, or is not public",
+          "http_status": "The other side answered with an error status",
+          "no_secret": "No signing secret",
+          "disabled": "The webhook was disabled or deleted",
+          "gave_up": "Every retry was used"
         }
       },
       "send_test": "Send test event",
@@ -4497,6 +4530,11 @@
       "redelivered": "Queued for delivery again",
       "redeliver_not_finished": "This delivery is still being retried; redeliver once it has given up",
       "redeliver_failed": "Could not redeliver",
+      "already_redelivered": "This delivery has already been redelivered",
+      "redeliver_all": "Redeliver all",
+      "redeliver_all_ok": "{{count}} queued for delivery again",
+      "redeliver_all_more": "{{count}} queued for delivery again; {{remaining}} left, click again for more",
+      "redeliver_all_none": "Nothing has been given up",
       "dispatch_event": "Dispatch steps (proposed, approved, rejected, carried out, returned)",
       "never_sent": "Never delivered"
     },
@@ -4921,7 +4959,7 @@
     "error": {
       "soup_not_taken": "{{name}} hasn’t taken Meng Po’s soup: souls of Diyu take it before rebirth. The soul stays awaiting rebirth.",
       "plan_in_progress": "{{name}}’s placement plan is not finished; no rebirth yet.",
-      "eternal_sentence": "{{name}} serves an eternal sentence; there is no next life.",
+      "eternal_sentence": "{{name}} stays where they are for good; there is no next life.",
       "rebirth_not_approved": "{{name}}’s rebirth application was rejected or is still under review; no rebirth.",
       "term_not_served": "{{name}}’s term is not served out (until {{date}}); release it at term end before the rebirth.",
       "disposition_not_executed": "{{name}} still has a disposition that has not been executed; execute it and let the term run out before the rebirth.",
@@ -5027,7 +5065,7 @@
     "profile_update_error": "Failed to update profile",
     "visibility": {
       "PUBLIC": "Public",
-      "TENANT": "Within Tenant",
+      "TENANT": "Within your hall",
       "FOLLOWERS": "Followers Only",
       "PRIVATE": "Private"
     },
@@ -5194,15 +5232,16 @@
     "disconnected": "Disconnected",
     "failed": "Connection failed",
     "retry": "Reconnect",
-    "offline": "Offline · What you see may not be current"
+    "offline": "Offline · What you see may not be current",
+    "offline_link": "You are offline, so other pages cannot open. Click again once you are back online."
   },
   "scheduler": {
     "title": "Scheduled Tasks",
-    "subtitle": "Registered periodic jobs per tenant: schedule, enable, run now, and history",
+    "subtitle": "Registered periodic jobs per hall: schedule, enable, run now, and history",
     "refresh": "Refresh",
     "rebuild": "Rebuild schedules",
     "rebuild_confirm_title": "Rebuild all schedules?",
-    "rebuild_confirm_message": "Fills in missing schedule rows for every active tenant from the registry and removes rows no longer in it. Operator changes to enabled, cron and time zone are kept.",
+    "rebuild_confirm_message": "Fills in missing schedule rows for every active hall from the registry and removes rows no longer in it. Operator changes to enabled, cron and time zone are kept.",
     "rebuild_done": "Rebuilt: {{created}} created, {{updated}} updated, {{removed}} removed, {{legacy_removed}} legacy rows cleared",
     "rebuild_failed": "Rebuild failed",
     "manage_hint": "Enabling, editing or running a job needs “Manage scheduled tasks”",
@@ -5244,7 +5283,7 @@
       "chat_sync_all_rooms": "Reconcile who may speak in letter rooms",
       "soul_assist_purge_history": "Purge assistant history",
       "audit_prune_logs_for_tenant": "Prune old audit and login logs",
-      "audit_prune_untenanted_logs": "Prune untenanted audit and login logs",
+      "audit_prune_untenanted_logs": "Prune audit and login logs that belong to no hall",
       "ledger_snapshot_balance_for_tenant": "Snapshot monthly balances",
       "ledger_snapshot_census_for_tenant": "Snapshot the daily soul census",
       "notifications_email_action_needed_for_tenant": "Email action-needed notifications",
@@ -5255,8 +5294,8 @@
       "audit_prune_retained_data": "Prune expired operational data (delivery logs, read notices, inactive devices)",
       "workflow_pick_reminders_for_tenant": "Remind realms to pick stations",
       "reincarnation_rebirth_seats_for_tenant": "Give rebirth places by waiting order",
-      "authentication_notify_expired_invites": "Tell inviters about expired invitations",
-      "notifications_daily_digest_for_tenant": "Daily summary of what is due"
+      "notifications_daily_digest_for_tenant": "Daily summary of what is due",
+      "authentication_notify_expired_invites": "Tell inviters about expired invitations"
     },
     "status": {
       "PENDING": "Queued",
@@ -5273,6 +5312,7 @@
     },
     "flags": {
       "disabled": "Disabled",
+      "critical": "Only the system administrator can switch it off",
       "overdue": "Overdue",
       "overdue_detail": "Due at {{time}}; no run has been recorded since",
       "failures": "{{count}} failures in a row",
@@ -5300,7 +5340,8 @@
     "toggle": {
       "enabled": "Enabled",
       "disabled": "Disabled",
-      "failed": "Could not change enabled state"
+      "failed": "Could not change enabled state",
+      "critical": "Only the system administrator can switch this task off"
     },
     "editor": {
       "title": "Edit schedule · {{job}}",
@@ -5343,7 +5384,8 @@
       "preview_invalid": "Cron cannot be parsed; no preview",
       "preview_none": "Will not run within a year",
       "saved": "Schedule saved",
-      "save_failed": "Save failed"
+      "save_failed": "Save failed",
+      "too_frequent": "Runs must be at least 5 minutes apart"
     },
     "runs": {
       "title": "Run history · {{job}}",
@@ -5386,8 +5428,8 @@
     "history": {
       "job": "Job",
       "all_jobs": "All jobs",
-      "tenant": "Tenant",
-      "all_tenants": "All tenants",
+      "tenant": "Hall",
+      "all_tenants": "All halls",
       "trigger": "Trigger",
       "all_triggers": "All triggers",
       "queued_from": "Queued from",
@@ -7299,6 +7341,10 @@
         "cn": "Stop {{order}} ({{tenant}}) of the sentence plan of soul {{soul}} has ended."
       }
     },
+    "sentence_node_settled": {
+      "title": "Final place reached",
+      "body": "Stop {{order}} ({{tenant}}) of the placement plan of soul {{soul}} is its final place. It goes nowhere after this."
+    },
     "sentence_node_waiting": {
       "title": "Held after serving",
       "body": "Soul {{soul}} has served stop {{order}} in {{tenant}} and stays there while a judgment is open. It returns once the judgment is concluded or withdrawn."
@@ -7332,6 +7378,10 @@
       "body_by_civ": {
         "cn": "Soul {{soul}} has served every stop of its sentence plan."
       }
+    },
+    "sentence_plan_settled": {
+      "title": "Final place settled",
+      "body": "The placement plan of soul {{soul}} is finished. The soul is not reborn."
     },
     "cross_sentence_submitted": {
       "title": "Cross-realm judgment stop filled in",
@@ -7448,11 +7498,23 @@
     },
     "scheduled_task_failed": {
       "title": "Scheduled task failed",
-      "body": "Scheduled task {{task}} failed: {{error}}"
+      "body": "{{hall}}: scheduled task {{task}} failed ({{error}}), {{count}} in a row. The run record has the details."
     },
     "scheduled_task_overdue": {
       "title": "Scheduled task did not run",
-      "body": "Scheduled task {{task}} was due at {{expected_at}}; no run has been recorded since."
+      "body": "{{hall}}: scheduled task {{task}} was due at {{expected_at}}; no run has been recorded since."
+    },
+    "scheduled_task_disabled": {
+      "title": "Scheduled task still switched off",
+      "body": "{{hall}}: scheduled task {{task}} has been switched off for {{days}} days. If that is not intended, switch it back on from the Scheduled tasks page."
+    },
+    "webhook_gave_up": {
+      "title": "Webhook deliveries given up",
+      "body": "{{hall}}: deliveries to the webhook at {{host}} still failed after every retry; {{count}} did not arrive. Once the other side is back, redeliver them all from the Webhooks page."
+    },
+    "mail_not_sent": {
+      "title": "Mail cannot be sent",
+      "body": "System mail is failing: {{error}}. Reminder mail is retried; codes and password-reset mail are not. Check the mail service."
     },
     "soul_account_provisioning_failed": {
       "title": "Soul account could not be opened",
@@ -7486,18 +7548,6 @@
       "title": "A soul was reborn into this hall",
       "body": "{{soul}} was reborn into this hall from {{tenant}}."
     },
-    "rebirth_path_proposed": {
-      "title": "Your hall asks you to take another path",
-      "body": "The path you asked for has no place now, and your hall asks you to take another. Answer under Applications."
-    },
-    "rebirth_path_accepted": {
-      "title": "The soul agreed to change path",
-      "body": "{{soul}} agreed to the other path and is in its line by the original approval time."
-    },
-    "rebirth_path_declined": {
-      "title": "The soul declined to change path",
-      "body": "{{soul}} declined the other path and keeps waiting for a place on the first one."
-    },
     "rebirth_seat_given": {
       "title": "Your turn for rebirth",
       "body": "A rebirth place this month is held for you by waiting order. The hall will do the rebirth; the place will not be taken back."
@@ -7516,15 +7566,15 @@
     },
     "assistant_cap_warning": {
       "title": "Assistant spend at 80% of this month’s cap",
-      "body": "Estimated spend this month is {{spent}} against a cap of {{cap}}. The assistant switches off at the cap; the month rolls over on the 1st at 8:00 Beijing time."
+      "body": "Estimated spend this month is {{spent}} against a cap of {{cap}}. The assistant switches off at the cap; the month rolls over on the 1st at 00:00 UTC."
     },
     "assistant_cap_closed": {
       "title": "Assistant switched off: monthly cap reached",
-      "body": "Estimated spend this month, {{spent}}, has reached the cap of {{cap}}, and the assistant master switch is off. It switches back on by itself on the 1st at 8:00 Beijing time, or raise the cap on the Assistant admin page and switch it on by hand."
+      "body": "Estimated spend this month, {{spent}}, has reached the cap of {{cap}}, and the assistant master switch is off. It switches back on by itself on the 1st at 00:00 UTC, or raise the cap on the Assistant admin page and switch it on by hand."
     },
     "assistant_reopened": {
       "title": "Assistant switched back on: new month",
-      "body": "The assistant was switched off last month when spend reached the cap. It is back on for the new month (the month rolls over on the 1st at 8:00 Beijing time)."
+      "body": "The assistant was switched off last month when spend reached the cap. It is back on for the new month (the month rolls over on the 1st at 00:00 UTC)."
     },
     "city_god_case_received": {
       "title": "New case for first review",
@@ -7553,6 +7603,22 @@
     "judgment_approval_rejected_reopened": {
       "title": "Approval refused, new case opened",
       "body": "The case you sealed, {{case}} ({{soul}}), was refused in approval. A new case, {{retrial}}, is open."
+    },
+    "late_record_filed": {
+      "title": "Record filed after your seal",
+      "body": "{{by}} filed a merit or demerit record for {{soul}} after case {{case}} was sealed. The verdict stands. Reason: {{reason}}"
+    },
+    "late_record_returned": {
+      "title": "The reading changed; the case is back",
+      "body": "{{by}} filed a merit or demerit record for {{soul}} after case {{case}} was sealed. The reading changed, so its approval was stopped and a new case, {{retrial}}, awaits you. Reason: {{reason}}"
+    },
+    "dedication_pending": {
+      "title": "Dedication awaiting confirmation",
+      "body": "{{by}} entered a dedication of merit for {{soul}}. It counts only once another officer confirms it."
+    },
+    "dedication_refused": {
+      "title": "Dedication not confirmed",
+      "body": "{{by}} did not confirm the dedication you entered for {{soul}}; it does not count. Reason: {{reason}}"
     },
     "appeal_awaiting_decision": {
       "title": "Appeal awaiting your decision",
@@ -7642,6 +7708,52 @@
       "title": "The flow you started was refused",
       "body": "The approval flow {{workflow}} you started for soul {{soul}} was refused."
     },
+    "dispatch_approval_withdrawn": {
+      "title": "Dispatch approval withdrawn",
+      "body": "{{target}} withdrew its approval to receive soul {{soul}}. The dispatch is void and the soul stays in your hall. Reason: {{reason}}"
+    },
+    "dispatch_arrived_for_judgment": {
+      "title": "A soul has arrived for judgment",
+      "body": "Soul {{soul}} has been handed over to your hall and has not been judged. Open a case from the soul’s page."
+    },
+    "judgment_voided_by_recall": {
+      "title": "Case voided: the soul was recalled",
+      "body": "The judgment of soul {{soul}} was past its deadline, so {{tenant}} has recalled the soul and your case is void. Reason: {{reason}}"
+    },
+    "soul_missing": {
+      "title": "Soul marked lost",
+      "body": "{{soul}} was marked lost. Once found, recall the soul from its page."
+    },
+    "judgment_overdue": {
+      "title": "Judgment past its deadline",
+      "body": "The judgment of {{soul}} that you claimed is past its deadline. Please handle it soon."
+    },
+    "hall_daily_digest": {
+      "title": "Today’s summary of what is due",
+      "body": "{{tenant}}: {{lines}}.",
+      "lines": {
+        "warrants_due": "Lifespan over, no capture warrant yet: {{n}}",
+        "captured": "Captured, not handed over yet: {{n}}",
+        "overdue": "Judgments past their deadline: {{n}}",
+        "stale": "Judgments with no progress for a long time: {{n}}",
+        "wangsi_ripe": "Untimely-death cases whose wait is over, ready to claim: {{n}}",
+        "missing": "Souls missing for over 30 days: {{n}}",
+        "api_keys": "Access keys expiring within 7 days: {{n}}",
+        "initial_passwords": "Souls’ initial passwords expiring within a day: {{n}}"
+      }
+    },
+    "rebirth_path_proposed": {
+      "title": "Your hall asks you to take another path",
+      "body": "The path you asked for has no place now, and your hall asks you to take another. Answer under Applications."
+    },
+    "rebirth_path_accepted": {
+      "title": "The soul agreed to change path",
+      "body": "{{soul}} agreed to the other path and is in its line by the original approval time."
+    },
+    "rebirth_path_declined": {
+      "title": "The soul declined to change path",
+      "body": "{{soul}} declined the other path and keeps waiting for a place on the first one."
+    },
     "account_role_changed": {
       "title": "Your role changed",
       "body": "{{by}} changed your role. It is now: {{role}}. What you can do changes with it. If this looks wrong, contact your hall administrator."
@@ -7670,34 +7782,6 @@
       "title": "Invitation expired",
       "body": "{{email}} did not set a password in time and the invitation link no longer works. Resend it from User Management if it is still needed."
     },
-    "late_record_filed": {
-      "title": "Record filed after your seal",
-      "body": "{{by}} filed a merit or demerit record for {{soul}} after case {{case}} was sealed. The verdict stands. Reason: {{reason}}"
-    },
-    "late_record_returned": {
-      "title": "The reading changed; the case is back",
-      "body": "{{by}} filed a merit or demerit record for {{soul}} after case {{case}} was sealed. The reading changed, so its approval was stopped and a new case, {{retrial}}, awaits you. Reason: {{reason}}"
-    },
-    "dedication_pending": {
-      "title": "Dedication awaiting confirmation",
-      "body": "{{by}} entered a dedication of merit for {{soul}}. It counts only once another officer confirms it."
-    },
-    "dedication_refused": {
-      "title": "Dedication not confirmed",
-      "body": "{{by}} did not confirm the dedication you entered for {{soul}}; it does not count. Reason: {{reason}}"
-    },
-    "dispatch_approval_withdrawn": {
-      "title": "Dispatch approval withdrawn",
-      "body": "{{target}} withdrew its approval to receive soul {{soul}}. The dispatch is void and the soul stays in your hall. Reason: {{reason}}"
-    },
-    "dispatch_arrived_for_judgment": {
-      "title": "A soul has arrived for judgment",
-      "body": "Soul {{soul}} has been handed over to your hall and has not been judged. Open a case from the soul’s page."
-    },
-    "judgment_voided_by_recall": {
-      "title": "Case voided: the soul was recalled",
-      "body": "The judgment of soul {{soul}} was past its deadline, so {{tenant}} has recalled the soul and your case is void. Reason: {{reason}}"
-    },
     "judgment_flow_ended_for_you": {
       "title": "Approval flow ended",
       "body": "{{by}} ended the approval flow of {{soul}}, a case you sealed; its disposition is on hold. Reason: {{reason}}"
@@ -7705,28 +7789,6 @@
     "judgment_case_reopened_for_you": {
       "title": "Case reopened",
       "body": "{{by}} reopened the case of {{soul}} that you sealed; the earlier verdict is void and a new case is open."
-    },
-    "soul_missing": {
-      "title": "Soul marked lost",
-      "body": "{{soul}} was marked lost. Once found, recall the soul from its page."
-    },
-    "judgment_overdue": {
-      "title": "Judgment past its deadline",
-      "body": "The judgment of {{soul}} that you claimed is past its deadline. Please handle it soon."
-    },
-    "hall_daily_digest": {
-      "title": "Today’s summary of what is due",
-      "body": "{{tenant}}: {{lines}}.",
-      "lines": {
-        "warrants_due": "Lifespan over, no capture warrant yet: {{n}}",
-        "captured": "Captured, not handed over yet: {{n}}",
-        "overdue": "Judgments past their deadline: {{n}}",
-        "stale": "Judgments with no progress for a long time: {{n}}",
-        "wangsi_ripe": "Untimely-death cases whose wait is over, ready to claim: {{n}}",
-        "missing": "Souls missing for over 30 days: {{n}}",
-        "api_keys": "Access keys expiring within 7 days: {{n}}",
-        "initial_passwords": "Souls’ initial passwords expiring within a day: {{n}}"
-      }
     }
   },
   "social_moderation": {
@@ -8036,7 +8098,7 @@
     "home": "Home",
     "current": "Current",
     "between_stops": "The soul is at home; the next stop has not begun",
-    "eternal": "Eternal term",
+    "eternal": "For ever",
     "years": "{{years}} years",
     "years_unrecorded": "Term not recorded",
     "plan_states": {
@@ -8150,7 +8212,7 @@
       "fill_title": "Fill in your stop",
       "realm": "Realm",
       "realm_placeholder": "Choose one of your realms",
-      "eternal_hint": "This realm is an eternal term; this stop must be last",
+      "eternal_hint": "This realm is for ever; this stop must be last",
       "years": "Term (years)",
       "years_hint": "Leave empty if not recorded",
       "years_invalid": "Enter a whole number from 1 to 100000",
@@ -8413,6 +8475,10 @@
     "limited_later": "Too many questions this hour. You can ask again later.",
     "not_configured_title": "Ask is not open at this hall yet",
     "not_configured_body": "An administrator turns it on in the system settings. If you have a question, ask the administrator.",
+    "turned_off_title": "An administrator turned the assistant off",
+    "turned_off_body": "To turn it back on, ask an administrator.",
+    "cap_reached_title": "The assistant is off for the rest of this month and returns on the 1st",
+    "cap_reached_body": "This month’s usage limit has been reached. To open it sooner, ask a system administrator.",
     "cannot_answer": "For questions like this, ask the administrator.",
     "footnote": "AI-generated · what the page officially shows prevails",
     "retention": "Conversations are deleted automatically after 30 days.",
@@ -8581,7 +8647,7 @@
       "monthly_cap": "Monthly spend cap",
       "monthly_cap_hint": "Empty = no cap. Reaching it turns the master switch off; you’re notified at 80%.",
       "eval_spend_cap": "Spend cap per eval run",
-      "rollover": "The month rolls over at 08:00 Beijing time on the 1st; the cap and the 80% alert start again."
+      "rollover": "The month rolls over at 00:00 UTC on the 1st; the cap and the 80% alert start again."
     },
     "read_only": {
       "max_concurrent": "Global concurrency",
@@ -8749,7 +8815,7 @@
       "spent": "Spent this month / cap",
       "no_cap": "no cap",
       "alert_mark": "80% alert",
-      "cap_note": "You’re notified at 80%; at the cap the master switch turns off and you’re notified. The month rolls over at 08:00 Beijing time on the 1st: the cap and the 80% alert start again, and the switch reopens — only if the cap closed it, never if you did.",
+      "cap_note": "You’re notified at 80%; at the cap the master switch turns off and you’re notified. The month rolls over at 00:00 UTC on the 1st: the cap and the 80% alert start again, and the switch reopens — only if the cap closed it, never if you did.",
       "unpriced": "These models have no price and are missing from spend: {{models}}",
       "quality": "Quality · this month",
       "rate_unavailable": "Unavailable (503)",
@@ -8841,7 +8907,7 @@
   },
   "plaque": {
     "realms": "Realm · {{root}}",
-    "held": "Held {{n}}",
+    "held": "{{n}} souls here",
     "corpus_meta": "{{works}} rulebooks · {{n}} articles",
     "workflow_editor": "Workflow editor",
     "workflow_instance": "Workflow instance",
@@ -8857,13 +8923,7 @@
     "office": {
       "rules": "Office of Rules",
       "records": "Office of Records",
-      "trials": "Office of Trials",
-      "court": {
-        "cn": "Tenth Court",
-        "eu": "Court of Minos",
-        "eg": "Hall of Two Truths",
-        "gr": "Court of the Three Judges"
-      }
+      "trials": "Office of Trials"
     },
     "realm": {
       "cn": "Fengdu",
@@ -10496,7 +10556,7 @@
     "txn": {
       "open": "Concurrency",
       "title": "Concurrency and transactions: a case is concluded once",
-      "lede": "Two judges may press 结案 on the same case at the same moment. The backend has to conclude it once, and never leave half of it written.",
+      "lede": "Two judges may press Conclude on the same case at the same moment. The backend has to conclude it once, and never leave half of it written.",
       "step1": "Judges A and B each read the case as still open, and both submit a conclusion.",
       "step2": "A takes the row lock first (select_for_update), inside a transaction, and writes the verdict, the disposition and the event.",
       "step3": "B’s conclusion waits on the same lock. Once A commits, B gets the lock, reads the row again under it, and finds a verdict already there.",
@@ -11116,7 +11176,10 @@
         "merits": "Merits",
         "events": "Events",
         "lives": "Lives",
-        "sentence": "Sentence"
+        "sentence": "Placement",
+        "sentence_by_civ": {
+          "cn": "Sentence"
+        }
       },
       "merits_all": "All {{n}}",
       "judge": {
@@ -11234,6 +11297,8 @@
     "not_understood": "That sentence was not understood. Use the filters below instead.",
     "unavailable": "AI is unavailable just now. Use the filters below instead.",
     "not_configured": "AI is not switched on for this hall. Use the filters below instead.",
+    "turned_off": "An administrator turned AI off. Please use the filters below.",
+    "cap_reached": "AI is off for the rest of this month and returns on the 1st. Please use the filters below.",
     "busy": "AI is busy. Try again shortly, or use the filters below.",
     "model": "Model · {model}",
     "fields": {

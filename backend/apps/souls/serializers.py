@@ -28,6 +28,7 @@ from apps.souls.dates import (
     check_record_date,
     check_soul_dates,
     compare_historical_dates,
+    format_birth_date,
     format_death_date,
     lifespan_years,
 )
@@ -178,6 +179,7 @@ SOUL_EXPORT_COLUMNS = (
     ("Soul ID", "id"), ("Name", "name"), ("Civilization", "civilization"), ("State", "current_state"),
     ("Merit Score", "merit_score"), ("Demerit Score", "demerit_score"), ("Karmic Balance", "karmic_balance"),
     ("Death Date", "death_date"), ("Created At", "create_time"),
+    ("Birth Date", "birth_date"), ("Origin", "origin_location"),
 )
 
 
@@ -200,6 +202,8 @@ def soul_export_cells(soul, hidden) -> list:
         # soul.death_date (the legacy property) reads back blank for BCE deaths; built from year/month/day.
         "death_date": csv_safe(format_death_date(soul)),
         "create_time": soul.create_time.isoformat(),
+        "birth_date": csv_safe(format_birth_date(soul)),
+        "origin_location": csv_safe(soul.origin_location),
     }, hidden, "")
     return [row[field] for _, field in SOUL_EXPORT_COLUMNS]
 

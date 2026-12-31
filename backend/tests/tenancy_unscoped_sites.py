@@ -55,6 +55,7 @@ TAGS = {"LOCK", "PK", "FILTERED", "CODE", "GLOBAL", "FANOUT", "CROSS", "CLI"}
 ROUTES = {"CONTROL", "WRITE", "CONTEXT", "FANOUT", "USING"}
 
 SITES = [
+    ('apps/core/exports.py', 'Tenant.objects', 1, 'FANOUT', 'CONTROL', 'csv_file: every hall\'s own name, to print it where an exported row carries the hall code; the rows themselves stay in the caller\'s queryset'),
     ('apps/core/dates.py', 'Tenant.objects', 1, 'FANOUT', 'CONTROL', 'per_hall_q: reads the global Tenant table for each hall\'s time zone; the rows themselves stay in the caller\'s queryset'),
     ('apps/core/shard_reads.py', 'f.related_model._base_manager', 1, 'PK', 'FANOUT', "related_of: the one row a hall-less (D2) row's forward key names, by that id, from every leg"),
     ('apps/chat/inbox.py', 'Soul._base_manager', 1, 'PK', 'FANOUT', "awaiting_reply_q (stage 5 prep M3): the souls of the caller's scoped conversations, by those ids, from every leg (their current hall)"),
@@ -299,6 +300,7 @@ SITES = [
     ('apps/realms/models.py', 'Realm.all_objects', 1, 'FILTERED', 'CONTEXT', 'explicit tenant (by id or code) filter; falls back only to hall-less rows (tenant IS NULL)'),
     ('apps/reincarnation/seats.py', 'Tenant.objects', 1, 'LOCK', 'CONTROL', "locks the soul's own hall row by pk for the rebirth quota count (Tenant has no tenant column; the lookup names exactly one row)"),
     ('apps/reincarnation/tasks.py', 'Tenant.objects', 1, 'PK', 'CONTROL', "the one hall the job row names, by its pk (Tenant has no tenant column)"),
+    ('apps/scheduler/faults.py', 'UserNotification.all_objects', 1, 'FILTERED', 'CONTROL', '_tell: filtered to one recipient (user=...) and one fault; only asks whether that person was already told, deleted notices included'),
     ('apps/scheduler/realtime.py', 'Tenant.objects', 2, 'FANOUT', 'CONTROL', '_tenant_code: resolves a Tenant by its globally unique code or id (Tenant has no tenant column; the lookup names exactly one row) ‖ emit_jobs_rebuilt: reads the global Tenant table to fan out per-tenant work'),
     ('apps/scheduler/services.py', 'Tenant.objects', 1, 'FANOUT', 'CONTROL', 'reads the global Tenant table to fan out per-tenant work'),
     ('apps/sentence_plan/requests.py', 'SentencePlanRequest.all_objects', 4, 'PK', 'CONTEXT', '_assert_open_for: pending-request probe by plan ‖ cancel: cancel works through one plan: its reopen judgments, requests and dispatch record ‖ retry_dispatch, amend_for_appeal: pending-request probe by the locked plan'),

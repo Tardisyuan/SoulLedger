@@ -229,6 +229,18 @@ def test_arrival_is_told_to_the_stops_judges_and_completion_to_the_homes(cn, eg,
     assert _told("SENTENCE_PLAN_COMPLETED") == HOME_JUDGES
 
 
+def test_an_eternal_stop_is_told_as_the_final_place_not_as_finished(cn, people, django_capture_on_commit_callbacks):
+    """天国、芦苇原、被吞噬:永久的一站不「结束」,不再转生的灵魂也不说「计划已全部完成」(走查 2-M12)。"""
+    _eternal_heaven()
+    with django_capture_on_commit_callbacks(execute=True):
+        soul, p = plan.planned(cn)
+        plan.serve(soul, p, 1)
+    done = UserNotification.objects.filter(notification_type="SENTENCE_NODE_DONE").first()
+    finished = UserNotification.objects.filter(notification_type="SENTENCE_PLAN_COMPLETED").first()
+    assert "最后的去处" in done.message and "结束" not in done.title + done.message
+    assert "不再转生" in finished.message and "完成" not in finished.title + finished.message
+
+
 def test_the_notice_names_soul_stop_and_civilization_but_no_case_detail(cn, eg, people, django_capture_on_commit_callbacks):
     with django_capture_on_commit_callbacks(execute=True):
         soul, p, _ = plan.at_stop(cn, eg)

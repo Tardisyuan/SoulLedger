@@ -105,13 +105,14 @@ class NotificationViewSet(
     @action(detail=False, methods=["get"], url_path="email-status", pagination_class=None)
     def email_status(self, request):
         """`GET /notifications/email-status/`:本人邮件通道最近一次失败(apps/notifications/tasks.py),
-        没有失败过就是 null。/profile 的开关旁显示它。只看本人:按 `notification__user` 取。"""
+        没有失败过、或那之后又发成了,就是 null。/profile 的开关旁显示它。只看本人:按 `notification__user` 取。"""
         last = (
-            NotificationEmail.objects.filter(notification__user=request.user, sent=False)
-            .order_by("-created_at")
+            NotificationEmail.objects.filter(notification__user=request.user)
+            .exclude(sent=False, error="")  # never tried: the account was switched off then
+            .order_by("-tried_at")
             .first()
         )
-        failure = {"error": last.error, "at": last.created_at} if last else None
+        failure = {"error": last.error, "at": last.tried_at} if last and not last.sent else None
         return Response(NotificationEmailStatusSerializer({"last_failure": failure}).data)
 
     @extend_schema(request=None, responses={200: UserNotificationSerializer, 404: ProblemSerializer})
@@ -121,7 +122,7 @@ class NotificationViewSet(
         notification = self.get_object()
         notification.is_read = True
         notification.save(update_fields=["is_read"])
-        return Response(UserNotificationSerializer(notification).data)
+        return Response(UserNotificationSerializer(notification, context=self.get_serializer_context()).data)
 
     @extend_schema(request=None, responses=MarkAllReadResultSerializer)
     @action(detail=False, methods=["post"])

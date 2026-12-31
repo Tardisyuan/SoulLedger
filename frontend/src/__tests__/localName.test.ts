@@ -22,10 +22,13 @@ describe("localName", () => {
     expect(localName({ name: "新机构", name_en: "" }, "egy")).toBe("新机构");
   });
 
-  it("gives every other language the source, not the English", () => {
+  it("gives a Chinese reader the source, and Kemet its own column, then the English (user 2027-01-01)", () => {
     for (const locale of ["zh-Hans", undefined]) {
       expect(localName({ name: "第一殿", name_en: "First Court" }, locale)).toBe("第一殿");
     }
+    expect(localName({ name: "第一殿", name_en: "First Court" }, "egy")).toBe("First Court");
+    expect(localName({ name: "奥西里斯", name_en: "Osiris", name_egy: "Wsir" }, "egy")).toBe("Wsir");
+    expect(localName({ name: "新机构", name_en: "" }, "egy")).toBe("新机构");
   });
 
   it("keeps a renamed record's English until someone edits it", () => {
@@ -45,6 +48,7 @@ describe("localNodeName", () => {
   it("reads a built node's column and a template node's JSON key", () => {
     expect(localNodeName({ node_name: "终审", node_name_en: "Final review" }, "en")).toBe("Final review");
     expect(localNodeName({ node_name: "终审", name_en: "Final review" }, "en")).toBe("Final review");
+    expect(localNodeName({ node_name: "终审", name_en: "Final review" }, "egy")).toBe("Final review");
   });
 
   it("falls back to the source", () => {

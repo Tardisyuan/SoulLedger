@@ -159,8 +159,8 @@ WORKFLOW_TEMPLATES = {
         "name": "天堂申诉流程",
         "nodes": [
             {"name": "申诉受理", "court": "Heaven", "type": NodeType.APPEAL, "order": 1},
-            {"name": "Michael · 引领呈上", "court": "Heaven", "type": NodeType.EXECUTION, "order": 2, "actor": "Michael"},
-            {"name": "Christ · 终审", "court": "Heaven", "type": NodeType.FINAL, "order": 3, "actor": "Christ"},
+            {"name": "米迦勒 · 引领呈上", "court": "Heaven", "type": NodeType.EXECUTION, "order": 2, "actor": "Michael"},
+            {"name": "基督 · 终审", "court": "Heaven", "type": NodeType.FINAL, "order": 3, "actor": "Christ"},
         ],
     },
     # Egyptian appeal
@@ -172,40 +172,26 @@ WORKFLOW_TEMPLATES = {
     # the Hall of Two Truths*, not in the Field of Reeds and not in a generic
     # 「埃及」.
     #
-    # The labels are the preset's English spellings (`Isis`, `Nephthys`,
-    # `Osiris`) rather than the Chinese ones the heart-weighing template above
-    # uses (阿努比斯, 欧西里斯). That is a deliberate difference between two
-    # blocks of the same file, so: the Chinese spellings up there are frozen by
-    # `0011`/`0012`, which wrote them into live rows and must keep naming them
-    # that way. These nodes are new, nothing has ever been stored under them,
-    # and copying the preset's spelling is what lets the two tables be compared
-    # node-for-node instead of only civilization-for-civilization. Either
-    # spelling resolves — `Actor.name` for the Egyptian cast *is* the English
-    # form, and 欧西里斯 resolves through EGYPTIAN_ACTOR_ALIASES.
+    # The labels are the cast's `name_zh`, one spelling per figure in every flow and in the presets (user
+    # 2027-01-01; stored rows: workflow/0039). `actor` carries `Actor.name`, the English form.
     (Civilization.EGYPTIAN, CaseType.APPEAL): {
         "name": "埃及申诉流程",
         "nodes": [
-            {"name": "Isis · 受理", "court": "Hall of Two Truths", "type": NodeType.APPEAL, "order": 1, "actor": "Isis"},
-            {"name": "Nephthys · 复核", "court": "Hall of Two Truths", "type": NodeType.TRIAL, "order": 2, "actor": "Nephthys"},
-            {"name": "Osiris · 终审", "court": "Hall of Two Truths", "type": NodeType.FINAL, "order": 3, "actor": "Osiris"},
+            {"name": "伊西斯 · 受理", "court": "Hall of Two Truths", "type": NodeType.APPEAL, "order": 1, "actor": "Isis"},
+            {"name": "奈芙蒂斯 · 复核", "court": "Hall of Two Truths", "type": NodeType.TRIAL, "order": 2, "actor": "Nephthys"},
+            {"name": "奥西里斯 · 终审", "court": "Hall of Two Truths", "type": NodeType.FINAL, "order": 3, "actor": "Osiris"},
         ],
     },
     # Egyptian heart weighing
     (Civilization.EGYPTIAN, CaseType.HEART_WEIGHING): {
-        "name": "欧西里斯称重流程",
+        "name": "奥西里斯称重流程",
         "nodes": [
             # `actor` carries the seeded `Actor.name`, which for the Egyptian
             # cast is the English form — the Chinese in the node label is the
-            # `name_zh` column. Node 1's label 阿努比斯 is character-for-character
-            # Anubis' `name_zh`; node 3's 欧西里斯 is NOT — the seeder spells
-            # Osiris 奥西里斯. Two renderings of Wsir, and both are kept: the
-            # owner's decision was to keep both translations and record the
-            # correspondence rather than pick one.
-            #
-            # It is recorded now. 「欧西里斯」 is an alias on the Osiris row
-            # (EGYPTIAN_ACTOR_ALIASES -> powers_json["aliases"]), so the
-            # node-label-to-deity mapping is data in the database and not the
-            # inference it was when workflow/0011 wrote it down.
+            # `name_zh` column, character for character. Until 2027-01-01 the last station and the flow itself
+            # were spelled 欧西里斯 beside the cast's 奥西里斯; the user settled on 奥西里斯 (stored rows:
+            # workflow/0039). 「欧西里斯」 stays an alias on the Osiris row (EGYPTIAN_ACTOR_ALIASES ->
+            # powers_json["aliases"]) for templates a hall wrote itself.
             # `_resolve_approver` reads that data, and
             # tests/test_actor_name_aliases.py asserts that every personal name
             # in a node label resolves to the actor the node designates — so
@@ -244,9 +230,7 @@ WORKFLOW_TEMPLATES = {
             # comment on 灵魂引导 said outright that the backend node was still
             # carrying 「阿努比斯审判」的旧读法. It no longer is, and that comment
             # was updated with this change. The step words here are the frontend's;
-            # the deity spellings stay this file's own (Chinese labels, English
-            # `actor` keys), so the two tables agree about the reading without
-            # pretending to be one table — see the header above.
+            # the deity spellings are the same on both sides since workflow/0039.
             #
             # Already-stored rows carrying the old spellings are corrected by
             # `0012_correct_the_egyptian_weighing_nodes`, which also records why
@@ -266,7 +250,7 @@ WORKFLOW_TEMPLATES = {
              "branches": [{"id": "heavier", "when": [{"fact": "verdict", "op": "in", "value": ["FAILED"]}], "target": "n7"}]},
             {"id": "n4", "name": "神庭 · 确认", "court": "Hall of Two Truths", "type": NodeType.EVALUATION, "order": 4, "on_pass": "n5"},
             {"id": "n5", "name": "荷鲁斯 · 引导", "court": "Hall of Two Truths", "type": NodeType.EXECUTION, "order": 5, "actor": "Horus", "on_pass": "n6"},
-            {"id": "n6", "name": "欧西里斯 · 终审", "court": "Hall of Two Truths", "type": NodeType.FINAL, "order": 6,
+            {"id": "n6", "name": "奥西里斯 · 终审", "court": "Hall of Two Truths", "type": NodeType.FINAL, "order": 6,
              "actor": "Osiris", "on_pass": "n8"},
             {"id": "n7", "name": "阿米特 · 吞噬", "court": "Hall of Two Truths", "type": NodeType.EXECUTION, "order": 7,
              "actor": "Ammit", "on_pass": "n8"},
@@ -288,7 +272,7 @@ WORKFLOW_TEMPLATES = {
 #
 # 实测(2026-09-01,`_resolve_template`):
 #
-#     (EGYPTIAN, HEART_WEIGHING) → '欧西里斯称重流程'   3 节点
+#     (EGYPTIAN, HEART_WEIGHING) → '奥西里斯称重流程'   3 节点
 #     (EGYPTIAN, ROUTINE)        → 'EGYPTIAN 审批流程'  1 节点  ← 泛用兜底
 #
 # 而 `packages/core/src/config/workflow-templates.ts` 的 `EGYPTIAN_ROUTINE` 预设**叫**
@@ -470,7 +454,7 @@ def _designates_nobody(node_name: str) -> bool:
 # `case_type=CaseType.APPEAL` for a soul of any civilization and validated
 # nothing at all, so an appeal raised through *that* entry point has always been
 # legal there. A preset said the same: `EUROPEAN_APPEAL` in
-# `packages/core/src/config/workflow-templates.ts` is a complete flow (Christ · 私审判 …) that a
+# `packages/core/src/config/workflow-templates.ts` is a complete flow (基督 · 私审判 …) that a
 # user could save and that no judgment could ever be routed to. So the set was widened.
 #
 # Both entry points now run this check — see `create_appeal_workflow`, which
@@ -539,9 +523,9 @@ PRESET_FLOWS = {
     (EU, CaseType.ROUTINE): {
         "name": "末日审判流程",
         "nodes": [
-            {"name": "Christ · 私审判", "court": "天堂", "type": NodeType.TRIAL, "order": 1, "actor": "Christ"},
-            {"name": "Michael · 引领入光", "court": "天堂", "type": NodeType.EXECUTION, "order": 2, "actor": "Michael"},
-            {"name": "Christ · 公审判", "court": "天堂", "type": NodeType.FINAL, "order": 3, "actor": "Christ"},
+            {"name": "基督 · 私审判", "court": "天堂", "type": NodeType.TRIAL, "order": 1, "actor": "Christ"},
+            {"name": "米迦勒 · 引领入光", "court": "天堂", "type": NodeType.EXECUTION, "order": 2, "actor": "Michael"},
+            {"name": "基督 · 公审判", "court": "天堂", "type": NodeType.FINAL, "order": 3, "actor": "Christ"},
         ],
     },
     # 异端审判 (2026-10-27, docs-others E-4): it used to fall through to the generic one-node flow. The docs name
@@ -552,9 +536,9 @@ PRESET_FLOWS = {
         "name": "异端审判流程",
         "nodes": [
             {"name": "异端裁定", "court": "天堂", "type": NodeType.EVALUATION, "order": 1},
-            {"name": "Christ · 私审判", "court": "天堂", "type": NodeType.TRIAL, "order": 2, "actor": "Christ"},
-            {"name": "Michael · 引领入光", "court": "天堂", "type": NodeType.EXECUTION, "order": 3, "actor": "Michael"},
-            {"name": "Christ · 公审判", "court": "天堂", "type": NodeType.FINAL, "order": 4, "actor": "Christ"},
+            {"name": "基督 · 私审判", "court": "天堂", "type": NodeType.TRIAL, "order": 2, "actor": "Christ"},
+            {"name": "米迦勒 · 引领入光", "court": "天堂", "type": NodeType.EXECUTION, "order": 3, "actor": "Michael"},
+            {"name": "基督 · 公审判", "court": "天堂", "type": NodeType.FINAL, "order": 4, "actor": "Christ"},
         ],
     },
     # Gorgias 524a (2026-10-19): one judge or the other, by where the dead came from; Minos only in doubt.
@@ -570,11 +554,11 @@ PRESET_FLOWS = {
                  {"id": "asia", "when": [{"fact": "origin_region", "op": "in", "value": ["ASIA"]}],
                   "target": "n3"},
              ]},
-            {"name": "Aeacus · 分区审判（欧洲亡魂）", "court": "岔路口草地", "type": NodeType.TRIAL, "order": 2,
+            {"name": "艾亚哥斯 · 分区审判（欧洲亡魂）", "court": "岔路口草地", "type": NodeType.TRIAL, "order": 2,
              "actor": "Aeacus", "on_pass": "n5"},
-            {"name": "Rhadamanthus · 分区审判（亚洲亡魂）", "court": "岔路口草地", "type": NodeType.TRIAL, "order": 3,
+            {"name": "拉达曼迪斯 · 分区审判（亚洲亡魂）", "court": "岔路口草地", "type": NodeType.TRIAL, "order": 3,
              "actor": "Rhadamanthus", "on_pass": "n5"},
-            {"name": "Minos · 终裁（另二人存疑时）", "court": "岔路口草地", "type": NodeType.FINAL, "order": 4,
+            {"name": "米诺斯 · 终裁（另二人存疑时）", "court": "岔路口草地", "type": NodeType.FINAL, "order": 4,
              "actor": "Minos", "on_pass": "n5"},
             {"name": "结束 · 各走其路", "court": "岔路口草地", "type": NodeType.FINAL, "order": 5, "kind": "END"},
         ],

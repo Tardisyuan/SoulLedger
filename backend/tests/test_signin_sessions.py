@@ -522,5 +522,16 @@ def test_label_from_user_agent(ua, officer_app, expected):
     assert signin_sessions.label_for(ua, officer_app=officer_app) == expected
 
 
+@pytest.mark.parametrize(("stored", "locale", "shown"), [
+    ("未知设备", "en", "Unknown device"),
+    ("官员 App · iPhone", "egy", "Officer app · iPhone"),
+    ("macOS · Safari", "en", "macOS · Safari"),
+    ("官员 App", "zh-Hans", "官员 App"),
+    ("", "zh-Hans", "未知设备"),
+])
+def test_a_stored_label_reads_in_the_readers_language(rf, stored, locale, shown):
+    assert signin_sessions.shown_label(stored, rf.get("/", HTTP_ACCEPT_LANGUAGE=locale)) == shown
+
+
 def test_an_explicit_device_label_header_wins_and_is_cleaned():
     assert signin_sessions.label_for(SAFARI, explicit="  我的\x00 iPhone ") == "我的 iPhone"

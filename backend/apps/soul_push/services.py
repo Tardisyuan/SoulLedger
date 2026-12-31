@@ -48,7 +48,7 @@ from apps.soul_push.models import (
 
 logger = logging.getLogger(__name__)
 
-#: 一条投递最多被认领发送几次(含首次)。与 `apps/events/tasks.py::MAX_ATTEMPTS` 同值。
+#: 一条投递最多被认领发送几次(含首次)。webhook 的节奏是另一套(`apps/events/tasks.py::RETRY_DELAYS`)。
 MAX_ATTEMPTS = 5
 #: 退避:第 n 次失败后等 min(30·2ⁿ, 1 小时) 秒。
 BACKOFF_BASE_SECONDS = 30

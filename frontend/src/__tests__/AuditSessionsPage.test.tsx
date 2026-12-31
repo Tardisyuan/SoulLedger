@@ -67,7 +67,7 @@ beforeEach(() => {
 
 it("names the hall, not its code", async () => {
   renderRoute();
-  expect((await screen.findAllByText("中国地府")).length).toBeGreaterThan(0);
+  expect((await screen.findAllByText("第五殿")).length).toBeGreaterThan(0);
   expect(screen.queryByText("CN_DIYU")).toBeNull();
 });
 

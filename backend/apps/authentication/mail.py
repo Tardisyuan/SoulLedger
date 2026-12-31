@@ -13,10 +13,16 @@
 后端镜像里没有 `packages/`),由 `tests/test_system_mail_speaks_the_recipients_language.py`
 逐字钉住。
 """
+import logging
+import smtplib
+
+from django.core.cache import cache
 from django.core.mail import EmailMultiAlternatives
 from django.template.loader import render_to_string
 
 from apps.souls.models import UNKNOWN_CIVILIZATION, Civilization
+
+logger = logging.getLogger(__name__)
 
 DEFAULT_LOCALE = "zh-Hans"
 
@@ -181,4 +187,28 @@ def send_neutral_mail(subject, text, *, heading, rows, notes, to, locale=DEFAULT
     )
     message = EmailMultiAlternatives(subject, text, None, to)
     message.attach_alternative(html, "text/html")
-    message.send()
+    try:
+        message.send()
+    except smtplib.SMTPRecipientsRefused:
+        raise  # this address, not the mail server
+    except Exception as exc:
+        _note_fault(type(exc).__name__)
+        raise
+    _note_fault(None)
+
+
+FAULT_KEY = "mail:failing"
+
+
+def _note_fault(error) -> None:
+    """Whether the last attempt to send got through; `apps/scheduler/faults.py` tells the system administrators.
+    Never raises: a dead cache must not turn a mail that left into a retry."""
+    try:
+        cache.set(FAULT_KEY, error, None) if error else cache.delete(FAULT_KEY)
+    except Exception:  # noqa: BLE001
+        logger.warning("could not note the state of outgoing mail", exc_info=True)
+
+
+def mail_fault() -> str | None:
+    """The class of the last send error, or None when the last mail left."""
+    return cache.get(FAULT_KEY)

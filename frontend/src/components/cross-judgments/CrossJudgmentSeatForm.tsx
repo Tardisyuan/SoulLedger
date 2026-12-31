@@ -18,7 +18,7 @@ import { problemDetail, responseCode } from "@soulledger/core/api/client";
 
 /** The name in the reader's language, falling back to the primary name. */
 function actorName(a: SeatableActor, locale: string): string {
-  const byLocale = locale === "en" ? a.name_en : locale === "egy" ? a.name_egy : a.name_zh;
+  const byLocale = locale === "en" ? a.name_en : locale === "egy" ? a.name_egy || a.name_en : a.name_zh;
   return byLocale || a.name;
 }
 

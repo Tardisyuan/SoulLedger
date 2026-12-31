@@ -13,7 +13,7 @@ import { useRememberedFilters } from "@/src/lib/rememberedFilters";
 import { formatListDate } from "@soulledger/core/domain/dates";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { usePlaque } from "@/src/components/plaque/Plaque";
-import { useCourtOffice, useHall } from "@/src/components/plaque/useHall";
+import { useHall } from "@/src/components/plaque/useHall";
 import { usePermissions } from "@/src/hooks/usePermissions";
 import { RequirePermission } from "@/src/components/rbac/RequirePermission";
 import { PermissionDenied } from "@/src/components/rbac/PermissionDenied";
@@ -41,7 +41,7 @@ const REBIRTH_FILTERS_KEY = "soulledger.rebirth-applications.filters";
 
 function RebirthApplicationsContent({ tabs }: { tabs: ReactNode }) {
   const { t, locale } = useI18n();
-  usePlaque({ hall: useHall(useCourtOffice()) });
+  usePlaque({ hall: useHall() });
   const queryClient = useQueryClient();
   const [status, setStatus] = useState("");
   useRememberedFilters(REBIRTH_FILTERS_KEY, ["status"] as const, { status }, (saved) => {

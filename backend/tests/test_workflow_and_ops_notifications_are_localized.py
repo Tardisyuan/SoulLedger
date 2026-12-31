@@ -65,8 +65,13 @@ def test_a_joined_seat_is_told_in_the_request_language(judge_user):
 
 
 def test_system_rows_render_only_the_kinds_listed_for_system(judge_user):
-    failed = _row(judge_user, "SYSTEM", {"kind": "scheduled_task_failed", "task": "nightly", "error": "boom"})
-    assert _read(failed, "en") == ("Scheduled task failed", "Scheduled task nightly failed: boom")
+    failed = _row(judge_user, "SYSTEM", {"kind": "scheduled_task_failed", "task": "nightly", "error": "KeyError", "hall": "全系统",
+                                         "hall_en": "The whole system", "count": 2})
+    text = "The whole system: scheduled task nightly failed (KeyError), 2 in a row. The run record has the details."
+    assert _read(failed, "en") == ("Scheduled task failed", text)
+    # 2027-01-01 起存成 SYSTEM_FAULT;更早的行没有 hall / count,照存下来的原文。
+    assert _read(_row(judge_user, "SYSTEM_FAULT", failed.params), "en") == ("Scheduled task failed", text)
+    assert _read(_row(judge_user, "SYSTEM", {"kind": "scheduled_task_failed", "task": "n", "error": "x"}), "en") == ("原标题", "原正文")
     # 别的类型的文案键不能借 SYSTEM 行冒用;没写 kind 的 SYSTEM 行照原文。
     borrowed = _row(judge_user, "SYSTEM", {"kind": "dispatch_proposed", "soul": "s", "source": "x"})
     assert _read(borrowed, "en") == ("原标题", "原正文")
@@ -76,10 +81,12 @@ def test_system_rows_render_only_the_kinds_listed_for_system(judge_user):
 # ── 实时提示框 + 转生 / 冷却 / 开号失败 / 助手提醒 ────────────────────────────────────────────
 
 def test_the_websocket_push_carries_every_locale_for_a_localized_row(judge_user):
-    params = {"kind": "scheduled_task_failed", "task": "nightly", "error": "boom"}
+    params = {"kind": "scheduled_task_failed", "task": "nightly", "error": "KeyError", "hall": "全系统",
+                                         "hall_en": "The whole system", "count": 2}
     all_locales = messages.render_all("SYSTEM", params)
     assert set(all_locales) == set(messages.MESSAGES)
-    assert all_locales["en"] == {"title": "Scheduled task failed", "message": "Scheduled task nightly failed: boom"}
+    assert all_locales["en"] == {"title": "Scheduled task failed", "message": (
+        "The whole system: scheduled task nightly failed (KeyError), 2 in a row. The run record has the details.")}
     # 旧行(没有 params / 缺参数 / 不分语言的类型)不带 i18n,前端用存下来的原文。
     assert messages.render_all("SYSTEM", {}) is None
     assert messages.render_all("WORKFLOW_ASSIGNED", {"category": "approval_timeout"}) is None
@@ -112,9 +119,9 @@ def test_rebirth_cooldown_provisioning_and_assistant_notices_are_localized(judge
          "灵魂「孟婆之魂」已登记死亡,但灵魂账号没有开成。请运行 backfill_soul_accounts 补开。",
          "Soul 孟婆之魂 is registered as dead, but its soul account was not opened. Run backfill_soul_accounts to open it."),
         ("assistant_cap_closed", {"spent": "10.00", "cap": "10.00"}, "助手已自动关闭:本月花费到达上限",
-         "本月估算花费 10.00 已到上限 10.00,助手总开关已自动关闭。次月 1 日早上 8 点(北京时间)会自动重开;也可以到「助手管理」页调高上限后手动打开。",
+         "本月估算花费 10.00 已到上限 10.00,助手总开关已自动关闭。次月 1 日 0 点(UTC)会自动重开;也可以到「助手管理」页调高上限后手动打开。",
          "Estimated spend this month, 10.00, has reached the cap of 10.00, and the assistant master switch is off. "
-         "It switches back on by itself on the 1st at 8:00 Beijing time, or raise the cap on the Assistant admin page "
+         "It switches back on by itself on the 1st at 00:00 UTC, or raise the cap on the Assistant admin page "
          "and switch it on by hand."),
     ]
     for kind, extra, zh_title, zh_body, en_body in cases:

@@ -127,6 +127,12 @@ describe("页头(canvas 上的文明光)上的字", () => {
     expect(ruleBody(".page-head-glow")).not.toMatch(/--color-main/);
   });
 
+  it("窄屏上小字行折行而不裁字(走查 2-小14:393 宽审判台的「已审 #1513」被裁)", () => {
+    const narrow = /\n {4}\.page-head-meta \{([^}]*)\}/.exec(CSS)?.[1] ?? "";
+    expect(narrow).toMatch(/flex-wrap: wrap;/);
+    expect(narrow).not.toMatch(/overflow: hidden/);
+  });
+
   it.each(THEMES.flatMap((theme) => CIVS.map((civ) => [theme, civ] as const)))(
     "%s · %s:ink 与 ink-muted 在光最亮处都 ≥ 4.5:1",
     (theme, civ) => {

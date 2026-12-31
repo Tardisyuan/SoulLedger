@@ -13,6 +13,8 @@ import { auditResourceLabel } from "./auditLabels";
 type Values = Record<string, string>;
 const ERRORS: Record<string, string> = {
   assistant_not_configured: "audit_ask.not_configured",
+  assistant_turned_off: "audit_ask.turned_off",
+  assistant_cap_reached: "audit_ask.cap_reached",
   assistant_unavailable: "audit_ask.unavailable",
   assistant_busy: "audit_ask.busy",
 };

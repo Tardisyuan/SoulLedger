@@ -36,8 +36,18 @@ const DELIVERY_TONE: Record<WebhookDeliveryStatus, BadgeTone> = {
   ABANDONED: "error",
 };
 
+/** What `EventWebhookDelivery.error` starts with (`apps/events/tasks.py::_error_code`), worded per language on the page. */
+const DELIVERY_REASONS = ["timeout", "unreachable", "address_refused", "http_status", "no_secret", "disabled", "gave_up"];
+
+/** Why a delivery failed. The server's own text stays in `title`; a row from before the codes shows it as it is. */
+function DeliveryError({ error }: { error: string }) {
+  const { t } = useI18n();
+  const code = error.split(":", 1)[0];
+  return <span title={error}>{DELIVERY_REASONS.includes(code) ? t(`death_sync.webhooks.delivery.reason.${code}`) : error}</span>;
+}
+
 /**
- * Death-Sync webhooks: list, create, edit, disable, and the delivery log.
+ * Death-Sync webhooks: list, create, edit, disable, delete, and the delivery log.
  * ADMIN-only on the wire (`AdminWebhookViewSet`), so the route mounts this
  * inside `RequireAdmin` and nothing here re-checks the role.
  *
@@ -72,6 +82,7 @@ export function WebhooksPanel() {
   const [editing, setEditing] = useState<AdminWebhook | "new" | null>(null);
   const [created, setCreated] = useState<AdminWebhook | null>(null);
   const [disabling, setDisabling] = useState<AdminWebhook | null>(null);
+  const [deleting, setDeleting] = useState<AdminWebhook | null>(null);
   const [deliveriesFor, setDeliveriesFor] = useState<AdminWebhook | null>(null);
 
   const { data, isLoading, isError, error: listError, refetch } = useQuery({
@@ -90,6 +101,16 @@ export function WebhooksPanel() {
       void invalidate();
     },
     onError: () => showToast(t("death_sync.webhooks.disable_failed"), "error"),
+  });
+  const remove = useMutation({
+    mutationFn: (hook: AdminWebhook) => deathSyncApi.deleteWebhook(hook.id),
+    onSuccess: (_res, hook) => {
+      showToast(t("death_sync.webhooks.deleted_ok"), "success");
+      setDeleting(null);
+      if (deliveriesFor?.id === hook.id) setDeliveriesFor(null);
+      void invalidate();
+    },
+    onError: () => showToast(t("death_sync.webhooks.delete_failed"), "error"),
   });
   // 「发测试事件」(审计 2026-10-17 第 14 条):排一条 WEBHOOK_TEST 投递,然后把下方的投递记录切到这个端点。
   const sendTest = useMutation({
@@ -147,7 +168,12 @@ export function WebhooksPanel() {
           keyExtractor={(hook) => hook.id}
           renderRow={(hook) => (
             <>
-              <td className="px-3 py-2 min-w-60 font-mono text-xs break-all text-[oklch(var(--color-ink))]">{hook.url}</td>
+              <td className="px-3 py-2 min-w-60 font-mono text-xs break-all text-[oklch(var(--color-ink))]">
+                {hook.url}
+                {hook.url.startsWith("https://") ? null : (
+                  <span className="block font-sans text-[oklch(var(--color-status-warning))]">{t("death_sync.webhooks.plain_http")}</span>
+                )}
+              </td>
               <td className="px-3 py-2 text-sm text-[oklch(var(--color-ink-muted))]">{hook.api_key_name}</td>
               <td data-testid="webhook-events" className="px-3 py-2 text-xs text-[oklch(var(--color-ink-muted))]">
                 {(hook.events ?? []).length === 0
@@ -193,6 +219,9 @@ export function WebhooksPanel() {
                     {t("death_sync.webhooks.enable")}
                   </Button>
                 )}
+                <Button type="button" variant="ghost" size="sm" onClick={() => setDeleting(hook)}>
+                  {t("common.delete")}
+                </Button>
               </td>
             </>
           )}
@@ -223,6 +252,16 @@ export function WebhooksPanel() {
           confirmLoading={disable.isPending}
           onConfirm={() => disabling && disable.mutate(disabling.id)}
           onCancel={() => setDisabling(null)}
+        />
+        <ConfirmDialog
+          isOpen={deleting !== null}
+          title={t("death_sync.webhooks.delete_title", { url: deleting?.url ?? "" })}
+          message={t("death_sync.webhooks.delete_message")}
+          confirmText={t("common.delete")}
+          variant="danger"
+          confirmLoading={remove.isPending}
+          onConfirm={() => deleting && remove.mutate(deleting)}
+          onCancel={() => setDeleting(null)}
         />
       </PageSection>
 
@@ -270,10 +309,12 @@ function WebhookDialog({
     onError: (error) =>
       showToast(t(problemFieldErrors(error).url ? "death_sync.webhooks.url_refused" : "death_sync.webhooks.save_failed"), "error"),
   });
-  const urlOk = /^https?:\/\/\S+$/.test(url.trim());
+  // 服务端同一条规则:只许 https、至少一项事件;以前存下的 http 与「全部事件」不动那一栏就照旧。
+  const urlOk = /^https:\/\/\S+$/.test(url.trim()) || (webhook !== null && url.trim() === webhook.url);
+  const eventsOk = events.length > 0 || (webhook !== null && (webhook.events ?? []).length === 0);
   const urlError = !tried || urlOk ? undefined : url.trim() ? t("death_sync.webhooks.url_invalid") : t("common.field_required");
   // 没有可用密钥时表单里已有一句 `no_keys_hint`,这里不再重复。
-  const valid = urlOk && (webhook !== null || selectedKey !== "");
+  const valid = urlOk && eventsOk && (webhook !== null || selectedKey !== "");
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (!valid) {
@@ -327,6 +368,11 @@ function WebhookDialog({
         <fieldset className="space-y-2">
           <legend className="text-sm text-[oklch(var(--color-ink-muted))]">{t("death_sync.webhooks.events")}</legend>
           <p className="text-xs text-[oklch(var(--color-ink-subtle))]">{t("death_sync.webhooks.events_hint")}</p>
+          {tried && !eventsOk ? (
+            <p role="alert" className="text-xs text-[oklch(var(--color-danger))]">
+              {t("death_sync.webhooks.events_required")}
+            </p>
+          ) : null}
           <div className="grid max-h-64 grid-cols-1 gap-1 overflow-y-auto sm:grid-cols-2">
             {[...delivered, ...neverSent].map((ev) => (
               <label key={ev} className="flex items-start gap-2 text-xs">
@@ -411,12 +457,31 @@ function DeliveriesSection({ webhook, onClear }: { webhook: AdminWebhook | null;
       showToast(
         code === "not_finished"
           ? t("death_sync.webhooks.redeliver_not_finished")
-          : code === "webhook_inactive"
-            ? t("death_sync.webhooks.inactive")
-            : t("death_sync.webhooks.redeliver_failed"),
+          : code === "already_redelivered"
+            ? t("death_sync.webhooks.already_redelivered")
+            : code === "webhook_inactive"
+              ? t("death_sync.webhooks.inactive")
+              : t("death_sync.webhooks.redeliver_failed"),
         "error"
       );
     },
+  });
+  // 「全部重投」(6-D4):对方恢复后,把已放弃的一次补上;列表只看一个端点时只投那一个。
+  const redeliverAll = useMutation({
+    mutationFn: () => deathSyncApi.redeliverAll(webhook ? { webhook: webhook.id } : {}),
+    onSuccess: ({ data: { queued, remaining } }) => {
+      showToast(
+        queued === 0
+          ? t("death_sync.webhooks.redeliver_all_none")
+          : t(remaining > 0 ? "death_sync.webhooks.redeliver_all_more" : "death_sync.webhooks.redeliver_all_ok", {
+              count: String(queued),
+              remaining: String(remaining),
+            }),
+        "success"
+      );
+      void queryClient.invalidateQueries({ queryKey: DELIVERIES_QUERY });
+    },
+    onError: () => showToast(t("death_sync.webhooks.redeliver_failed"), "error"),
   });
   const params = { page: String(page), ...(webhook ? { webhook: webhook.id } : {}) };
   const { data, isLoading, isError, error: listError, refetch } = useQuery({
@@ -429,11 +494,16 @@ function DeliveriesSection({ webhook, onClear }: { webhook: AdminWebhook | null;
     <PageSection
       title={webhook ? t("death_sync.webhooks.deliveries_for", { url: webhook.url }) : t("death_sync.webhooks.deliveries")}
       actions={
-        webhook && (
-          <Button type="button" variant="ghost" size="sm" onClick={onClear}>
-            {t("death_sync.webhooks.all_deliveries")}
+        <>
+          {webhook && (
+            <Button type="button" variant="ghost" size="sm" onClick={onClear}>
+              {t("death_sync.webhooks.all_deliveries")}
+            </Button>
+          )}
+          <Button type="button" variant="secondary" size="sm" loading={redeliverAll.isPending} onClick={() => redeliverAll.mutate()}>
+            {t("death_sync.webhooks.redeliver_all")}
           </Button>
-        )
+        </>
       }
     >
       <DataTable<WebhookDelivery>
@@ -479,10 +549,10 @@ function DeliveriesSection({ webhook, onClear }: { webhook: AdminWebhook | null;
               {row.response_status ?? <MissingValue kind="inapplicable" />}
             </td>
             <td className="px-3 py-2 text-xs break-all text-[oklch(var(--color-ink-muted))]">
-              {row.error || <MissingValue kind="inapplicable" />}
+              {row.error ? <DeliveryError error={row.error} /> : <MissingValue kind="inapplicable" />}
             </td>
             <td className="px-3 py-2 text-right whitespace-nowrap">
-              {(row.status === "FAILED" || row.status === "ABANDONED") && (
+              {(row.status === "FAILED" || row.status === "ABANDONED") && !row.redelivered_at && (
                 <Button
                   type="button"
                   variant="ghost"

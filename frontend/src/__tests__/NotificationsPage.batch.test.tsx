@@ -12,6 +12,7 @@ import { mockShowToast } from "./support/mocks";
 import { createTestQueryClient, testProviders } from "./support/render";
 
 jest.mock("@soulledger/core/api", () => ({
+  PAGE_SIZE: 20,
   notificationsApi: {
     list: jest.fn(), markRead: jest.fn(), markAllRead: jest.fn(), batchRead: jest.fn(), batchDelete: jest.fn(),
   },
@@ -36,7 +37,7 @@ const bar = () => screen.queryByRole("region", { name: "notifications.batch_regi
 
 beforeEach(() => {
   jest.clearAllMocks();
-  (notificationsApi.list as jest.Mock).mockResolvedValue({ data: { results: [n(1), n(2), n(3, { is_read: true })] } });
+  (notificationsApi.list as jest.Mock).mockResolvedValue({ data: { count: 2, results: [n(1), n(2), n(3, { is_read: true })] } });
   (notificationsApi.batchRead as jest.Mock).mockResolvedValue({ data: { marked_read: 2 } });
   (notificationsApi.batchDelete as jest.Mock).mockResolvedValue({ data: { deleted: 2 } });
 });
@@ -45,7 +46,7 @@ it("shows no batch bar until something is ticked, and 全部已读 needs no sele
   renderPage();
   await screen.findByText("Note 1");
   expect(bar()).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "notifications.mark_all_read" }));
+  fireEvent.click(await screen.findByRole("button", { name: "notifications.mark_all_read" }));
   await waitFor(() => expect(notificationsApi.markAllRead).toHaveBeenCalled());
   expect(notificationsApi.batchRead).not.toHaveBeenCalled();
 });

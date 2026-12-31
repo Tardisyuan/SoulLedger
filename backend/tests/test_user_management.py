@@ -342,7 +342,7 @@ class TestUserManagementAPI:
         assert 'attachment' in response['Content-Disposition']
         # Check CSV content
         content = response.content.decode('utf-8')
-        assert 'username' in content
+        assert 'Username' in content
         assert 'csvuser1' in content
 
     def test_import_csv_success(self):

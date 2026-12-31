@@ -25,6 +25,8 @@ import {
   useConnectionBannerShown,
 } from "@/src/components/connection-status";
 
+import { mockShowToast } from "./support/mocks";
+
 const mockReconnect = jest.fn();
 let mockStatus = "connected";
 
@@ -37,6 +39,36 @@ jest.mock("@/src/contexts/TenantContext", () => ({
 }));
 
 jest.mock("@/src/contexts/I18nContext", () => require("./support/mocks").i18nMock({ locale: "en", hydrated: true }));
+
+jest.mock("@/src/contexts/ToastContext", () => require("./support/mocks").toastMock());
+
+describe("clicking a link with no network (2027-01-01)", () => {
+  const setOnline = (on: boolean) => Object.defineProperty(window.navigator, "onLine", { configurable: true, get: () => on });
+  afterEach(() => setOnline(true));
+  const click = (el: HTMLElement) => fireEvent.click(el); // false = preventDefault was called
+
+  it("offline: an in-app link is held and says why; a new-tab link and an online click go through", () => {
+    setOnline(false);
+    const onLink = jest.fn();
+    const page = (
+      <>
+        <ConnectionBanner />
+        <a href="/scheduler" onClick={onLink}>in</a>
+        <a href="/scheduler" target="_blank" rel="noreferrer">tab</a>
+      </>
+    );
+    const { unmount } = render(page);
+    expect(click(screen.getByText("in"))).toBe(false);
+    expect(onLink).not.toHaveBeenCalled();
+    expect(mockShowToast).toHaveBeenCalledWith("connection.offline_link", "info");
+    expect(click(screen.getByText("tab"))).toBe(true);
+    unmount();
+    setOnline(true);
+    render(page);
+    click(screen.getByText("in"));
+    expect(onLink).toHaveBeenCalledTimes(1);
+  });
+});
 
 beforeEach(() => {
   jest.clearAllMocks();

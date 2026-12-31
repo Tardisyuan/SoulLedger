@@ -122,7 +122,7 @@ describe("O-1 · 待我选站 in the to-do list", () => {
 
     const gated = screen.getByTestId("todo-row-pick-wf-1");
     expect(within(gated).getByText("王守仁 · 本域 4 站")).toBeTruthy();
-    expect(within(gated).getByText("中国 · 酆都第十殿发起 · 本域排第 2")).toBeTruthy();
+    expect(within(gated).getByText("中国 · 第十殿发起 · 本域排第 2")).toBeTruthy();
     expect(within(gated).getByText("流程已在门口等 · 2 天")).toBeTruthy();
     expect(within(gated).queryByText(/前面还有/)).toBeNull();
     // A pick row has no time line and never prints the tenant code.
@@ -131,7 +131,7 @@ describe("O-1 · 待我选站 in the to-do list", () => {
 
     const ahead = screen.getByTestId("todo-row-pick-wf-2");
     expect(within(ahead).getByText("前面还有 6 站")).toBeTruthy();
-    expect(within(ahead).getByText("中国 · 酆都第三殿发起 · 本域排第 3")).toBeTruthy();
+    expect(within(ahead).getByText("中国 · 第三殿发起 · 本域排第 3")).toBeTruthy();
     expect(within(ahead).queryByText(/门口/)).toBeNull();
 
     fireEvent.press(gated);
@@ -422,7 +422,7 @@ describe("courtLabel in the officer app", () => {
     const row = { realm: "CN_DIYU", hall: "Chinese Afterlife", court: "第十殿", segment_order: 2, gate_days: 2 };
     expect(pickRowLines(row, en, () => "China", "en").meta).toContain("Tenth Court");
     expect(pickRowLines(row, en, () => "China", "en").meta).not.toContain("第十殿");
-    expect(pickRowLines(row, zh, () => "中国", "zh-Hans").meta).toContain("酆都第十殿");
+    expect(pickRowLines(row, zh, () => "中国", "zh-Hans").meta).toContain("中国 · 第十殿");
   });
 });
 

@@ -98,7 +98,8 @@ describe("notificationTarget", () => {
     expect(href("soul", "s1")).toBe("/souls/s1");
     expect(href("soul_inbox", "c1", "SOUL_INBOX_ASSIGNED")).toBe("/soul-inbox?c=c1");
     expect(href("death_sync", "r1")).toBe("/death-sync");
-    expect(href("scheduler", "7")).toBe("/scheduler");
+    expect(href("scheduler", "7")).toBe("/scheduler?job=7");
+    expect(href("webhook", "3", "SYSTEM_FAULT")).toBe("/death-sync/webhooks");
     expect(href("assistant_config", null)).toBe("/admin/assistant");
     expect(href("SentencePlan", "p1", "SENTENCE_REQUEST_PENDING")).toBe("/sentence-requests");
     expect(notificationTarget({ related_resource: "SentencePlan", related_id: "p1", notification_type: "SENTENCE_NODE_ACTIVE" }))
@@ -110,6 +111,7 @@ describe("notificationTarget", () => {
     expect(href("CrossTenantJudgment", "")).toBeNull();
     expect(href("DispatchRecord", "d1", "SYSTEM")).toBeNull();
     expect(href("cooldown_shortening", "c1")).toBeNull();
+    expect(href("mail", "mail", "SYSTEM_FAULT")).toBeNull();
     expect(href("user", "u1", "PASSWORD_HELP_REQUESTED")).toBeNull();
     expect(notificationTarget({ related_resource: null, related_id: null, notification_type: "SYSTEM" })).toBeNull();
   });

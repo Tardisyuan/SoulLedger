@@ -5,7 +5,7 @@
  */
 import { type InternalAxiosRequestConfig } from "axios";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { api, onMfaSetupRequired, onPasswordChangeRequired } from "../client";
+import { api, onMfaSetupRequired, onPasswordChangeRequired, onThrottled, retryAfterSeconds } from "../client";
 import { passwordReasonKeys } from "../auth";
 import { configurePlatform, type KeyValueStore } from "../../platform/index";
 
@@ -67,6 +67,35 @@ describe("onMfaSetupRequired", () => {
     body = { detail: "请先修改密码。", code: "password_change_required" };
     await expect(api.get("/souls/")).rejects.toBeTruthy();
     expect(mfa).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("onThrottled", () => {
+  const refuse = (code: string, headers: Record<string, string> = {}) => {
+    api.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+      throw Object.assign(new Error("HTTP 429"), { config, response: { status: 429, data: { code }, headers, config } });
+    };
+  };
+  afterEach(() => onThrottled(null));
+
+  it("a write refused by the general limit reaches the host with the seconds to wait; a read and other codes do not", async () => {
+    const listener = vi.fn();
+    onThrottled(listener);
+    refuse("throttled", { "retry-after": "42" });
+    await expect(api.get("/souls/")).rejects.toBeTruthy();
+    expect(listener).not.toHaveBeenCalled();
+    await expect(api.post("/souls/")).rejects.toBeTruthy();
+    expect(listener).toHaveBeenCalledExactlyOnceWith(42);
+    refuse("login_locked");
+    await expect(api.post("/auth/login/")).rejects.toBeTruthy();
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it("retryAfterSeconds: body first, then header, null when neither says", () => {
+    expect(retryAfterSeconds({ response: { data: { retry_after: 7 }, headers: { "retry-after": "9" } } })).toBe(7);
+    expect(retryAfterSeconds({ response: { headers: { "retry-after": "9" } } })).toBe(9);
+    expect(retryAfterSeconds({ response: { status: 429 } })).toBeNull();
+    expect(retryAfterSeconds(null)).toBeNull();
   });
 });
 

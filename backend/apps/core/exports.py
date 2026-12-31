@@ -8,7 +8,8 @@ through `csv_safe`; the export itself is written to the audit log.
 
 Cells come from the list **serializer**, not from model fields: whatever the list
 hides from this caller (a field permission, a field the list never sends) is
-blank in the file too. Enum cells are the raw member, as in the soul export.
+blank in the file too. Headings, enum cells and hall names are in the reader's language, after a BOM so Excel
+reads the file as UTF-8 (`csv_file`, which the exports that write their own rows use too).
 
 A column that shows a field of the **soul** (its name on a case, a dispatch, a
 workflow) names that Soul field as a third element, and the Soul field rules
@@ -17,11 +18,14 @@ stays, the cell is empty.
 """
 import csv
 
+from django.apps import apps
 from django.http import HttpResponse
 from rest_framework.exceptions import ValidationError
 
+from apps.core import export_labels
 from apps.core.csv_safe import csv_safe
 from apps.core.field_permissions import hidden_fields, withhold
+from apps.core.locale import locale_from_request
 from apps.core.pagination import total_order
 from apps.core.tenant import request_tenant
 
@@ -30,6 +34,8 @@ from apps.core.tenant import request_tenant
 #: the same line, so pages without a row count cannot export more than the UI promises.
 EXPORT_MAX_ROWS = 10_000
 _CHUNK = 500
+#: Columns that carry a hall by its code: the file prints the hall's own name.
+HALL_COLUMNS = {"From", "To", "Initiating Hall", "Tenant"}
 
 
 def _cell(value):
@@ -43,6 +49,30 @@ def refuse_if_too_many(qs):
         raise ValidationError({"detail": f"More than {EXPORT_MAX_ROWS} rows match; narrow the filters."})
 
 
+def csv_file(request, *, columns, filename, resource):
+    """`(response, write)`: the CSV response with its heading row, and the function that adds one row of cells.
+
+    `columns` are the English headings (`export_labels.HEADINGS`)."""
+    locale = locale_from_request(request)
+    response = HttpResponse("\ufeff", content_type="text/csv")
+    response["Content-Disposition"] = f"attachment; filename={filename}"
+    writer = csv.writer(response)
+    writer.writerow([export_labels.heading(name, locale) for name in columns])
+    halls = {}
+    if HALL_COLUMNS & set(columns):
+        Tenant = apps.get_model("tenants", "Tenant")  # noqa: N806  core does not import the business apps
+        halls = {hall.code: csv_safe(hall.hall_name_in(locale)) for hall in Tenant.objects.all()}
+
+    def write(cells, civilization=None):
+        writer.writerow([
+            halls.get(value, value) if name in HALL_COLUMNS
+            else export_labels.cell(value, column=name, resource=resource, locale=locale, civilization=civilization)
+            for name, value in zip(columns, cells, strict=True)
+        ])
+
+    return response, write
+
+
 def export_csv(request, *, qs, serializer_class, columns, filename, resource):
     """`columns` is [(header, serializer_key) or (header, serializer_key, soul_field), ...]. Returns the CSV response."""
     qs = total_order(qs)  # tied rows in one order, whichever database answers (apps/core/pagination.py)
@@ -50,11 +80,7 @@ def export_csv(request, *, qs, serializer_class, columns, filename, resource):
     soul_hidden = hidden_fields(request.user, "Soul", {c[2] for c in columns if len(c) > 2})
     blank = {c[1] for c in columns if len(c) > 2 and c[2] in soul_hidden}
 
-    response = HttpResponse(content_type="text/csv")
-    response["Content-Disposition"] = f"attachment; filename={filename}"
-    writer = csv.writer(response)
-    writer.writerow([header for header, *_ in columns])
-
+    response, write = csv_file(request, columns=[c[0] for c in columns], filename=filename, resource=resource)
     written, chunk = 0, []
 
     def flush():
@@ -62,7 +88,8 @@ def export_csv(request, *, qs, serializer_class, columns, filename, resource):
         data = serializer_class(chunk, many=True, context={"request": request}).data
         for row in data:
             row = withhold(row, blank)
-            writer.writerow([_cell(row.get(key)) for _, key, *_ in columns])
+            write([_cell(row.get(key)) for _, key, *_ in columns],
+                  row.get("civilization") or row.get("judgment_civilization"))
         written += len(chunk)
         chunk.clear()
 

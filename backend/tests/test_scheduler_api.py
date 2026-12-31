@@ -225,6 +225,55 @@ def test_patch_rejects_a_bad_cron_and_a_bad_timezone(api_client, admin_user, syn
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize("minute, hour, ok", [
+    ("*", "*", False), ("*/2", "3", False), ("0,58", "*", False), ("*/5", "*", True), ("0,58", "3", True), ("7", "*", True),
+])
+def test_runs_must_be_five_minutes_apart(api_client, judge_with_manage, synced, minute, hour, ok):
+    """6-小14:殿管理员曾能把任务改成每分钟一次。变异:去掉 `_runs_closer_than` → 红。"""
+    resp = api_client.patch(f"{JOBS}{synced['cn'].pk}/", {"minute": minute, "hour": hour}, format="json",
+                            **_bearer(judge_with_manage))
+    assert resp.status_code == (200 if ok else 400), resp.content
+    if not ok:
+        assert [(e["field"], e["code"]) for e in resp.data["errors"]] == [("cron", "cron_too_frequent")]
+
+
+@pytest.mark.django_db
+def test_only_system_admin_switches_a_critical_job_off(api_client, judge_with_manage, admin_user, synced, cn_tenant):
+    """6-D3。变异:去掉 `critical_job` 那一段 → 红。"""
+    job = ScheduledJob.objects.get(job_key="disposition.expire_due_for_tenant", tenant=cn_tenant)
+    url = f"{JOBS}{job.pk}/"
+    refused = api_client.patch(url, {"enabled": False}, format="json", **_bearer(judge_with_manage))
+    assert (refused.status_code, refused.data["code"]) == (403, "critical_job")
+    assert PeriodicTask.objects.get(pk=job.periodic_task_id).enabled is True
+    assert api_client.get(url, **_bearer(judge_with_manage)).data["critical"] is True
+    # 改时刻、重新启用照旧;不关键的任务照旧能停。
+    assert api_client.patch(url, {"hour": "4"}, format="json", **_bearer(judge_with_manage)).status_code == 200
+    assert api_client.patch(url, {"enabled": False}, format="json", **_bearer(admin_user)).status_code == 200
+    assert api_client.patch(url, {"enabled": True}, format="json", **_bearer(judge_with_manage)).status_code == 200
+    plain = f"{JOBS}{synced['cn'].pk}/"
+    assert api_client.get(plain, **_bearer(judge_with_manage)).data["critical"] is False
+    assert api_client.patch(plain, {"enabled": False}, format="json", **_bearer(judge_with_manage)).status_code == 200
+
+
+def test_the_jobs_souls_wait_on_are_the_critical_ones():
+    from apps.scheduler.registry import REGISTRY
+
+    assert {s.key for s in REGISTRY if s.critical} == {
+        "disposition.expire_due_for_tenant", "workflow.process_timeouts_for_tenant",
+        "reincarnation.rebirth_seats_for_tenant", "judgment.auto_conclude_stale_for_tenant"}
+
+
+@pytest.mark.django_db
+def test_a_run_names_its_hall_in_the_readers_language(api_client, admin_user, synced, cn_tenant):
+    cn_tenant.hall_name, cn_tenant.hall_name_en = "第五殿", "The Fifth Court"
+    cn_tenant.save()
+    TaskRun.objects.create(job=synced["cn"], task_name="x", celery_task_id="cn1", tenant=cn_tenant, status=RunStatus.SUCCESS)
+    names = [api_client.get(RUNS, HTTP_ACCEPT_LANGUAGE=lang, **_bearer(admin_user)).data["results"][0]["tenant_display_name"]
+             for lang in ("zh-Hans", "en", "egy")]
+    assert names == ["第五殿", "The Fifth Court", "The Fifth Court"]
+
+
+@pytest.mark.django_db
 def test_put_is_not_routed(api_client, admin_user, synced):
     resp = api_client.put(f"{JOBS}{synced['global'].pk}/", {"enabled": False}, format="json", **_bearer(admin_user))
     assert resp.status_code == 405
@@ -296,7 +345,9 @@ def test_run_on_a_foreign_or_global_row_is_404_for_a_judge(api_client, judge_wit
 
 @pytest.mark.django_db
 def test_rebuild_is_admin_only_and_restores_missing_rows(api_client, admin_user, judge_with_manage, synced):
-    assert api_client.post(f"{JOBS}rebuild/", **_bearer(judge_with_manage)).status_code == 403
+    refused = api_client.post(f"{JOBS}rebuild/", **_bearer(judge_with_manage))
+    # 「ADMIN-only」对一位 ADMIN 说不通(6-小13):拒绝码说清是系统管理员。
+    assert (refused.status_code, refused.data["code"]) == (403, "system_admin_only")
 
     synced["cn"].periodic_task.delete()
     resp = api_client.post(f"{JOBS}rebuild/", **_bearer(admin_user))

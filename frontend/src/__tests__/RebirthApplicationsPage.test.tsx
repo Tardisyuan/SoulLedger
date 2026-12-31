@@ -179,7 +179,7 @@ describe("an application an earlier review marked as crossing", () => {
     renderPage();
     const dialog = await openDetail();
     expect(
-      within(dialog).getByText(tZh("soul_accounts.rebirth.cross_to", { hall: tZh("organization.civilizations.GREEK") }))
+      within(dialog).getByText(tZh("soul_accounts.rebirth.cross_to", { hall: tZh("organization.halls.GREEK") }))
     ).toBeInTheDocument();
     expect(within(dialog).queryByText(tZh("soul_accounts.rebirth.cross_cancelled"))).toBeNull();
   });

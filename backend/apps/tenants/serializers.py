@@ -4,6 +4,7 @@ from django.db import transaction
 from rest_framework import serializers
 
 from apps.core.civilization import Civilization
+from apps.core.locale import in_request_language
 from apps.realms.cosmology import rebirth_forms_of
 from apps.tenants.models import (
     CLAIM_LIMIT_SETTING,
@@ -42,7 +43,8 @@ def validate_seal_glyphs(civilization, glyphs):
         return []
     rule = SEAL_GLYPH_RULES.get(civilization)
     if rule is None:
-        raise serializers.ValidationError("这个租户没有对应的文明,只能留空。")
+        raise serializers.ValidationError(in_request_language(
+            "这座殿没有对应的文明,只能留空。", "This hall has no civilization, so leave this empty."))
     limit, ok = rule
     if len(glyphs) > limit:
         raise serializers.ValidationError(f"{civilization} 最多 {limit} 个字。")

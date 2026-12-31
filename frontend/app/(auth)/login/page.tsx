@@ -75,6 +75,7 @@ type LoginFailure =
   | { kind: "credentials"; remaining: number | null }
   | { kind: "disabled" }
   | { kind: "locked"; until: Date }
+  | { kind: "throttled" }
   | { kind: "network" };
 
 function readLastTenant(): string | null {
@@ -310,6 +311,11 @@ function PasswordLogin() {
         setFailure({ kind: "locked", until: new Date(Date.now() + (data?.retry_after ?? LOGIN_LIMIT.windowMinutes * 60) * 1000) });
         return;
       }
+      // 其余的 429 是同一个地址请求太多,和输错没有关系:输入都留着。
+      if (status === 429) {
+        setFailure({ kind: "throttled" });
+        return;
+      }
       // No response, or the server fell over: what was typed stays, and 重试 sends it again.
       if (fetchFailureOf(err) === "network" || (status !== null && status >= 500)) {
         setFailure({ kind: "network" });
@@ -378,6 +384,8 @@ function PasswordLogin() {
               })}
             </p>
           </>
+        ) : failure.kind === "throttled" ? (
+          <p className="font-medium text-[oklch(var(--color-ink))]">{t("auth.rate_limited")}</p>
         ) : (
           <>
             <p className="font-medium text-[oklch(var(--color-danger))]">

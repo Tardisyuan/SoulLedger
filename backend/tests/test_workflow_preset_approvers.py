@@ -17,9 +17,9 @@ from the moment it was created — while its labels named Christ and Michael, bo
 of whom the cast can supply. Measured before the fix (the same run this file's
 first test asserts against):
 
-    1.'Christ · 私审判'   SYSTEM None
-    2.'Michael · 引领入光' SYSTEM None
-    3.'Christ · 公审判'   SYSTEM None
+    1.'基督 · 私审判'   SYSTEM None
+    2.'米迦勒 · 引领入光' SYSTEM None
+    3.'基督 · 公审判'   SYSTEM None
     Christ 本人 can_approve(节点1) = False
 
 The fix resolves the node *label* when there is no `actor` key, taking the part
@@ -67,9 +67,9 @@ from apps.workflow.services import (
 #: `test_the_european_preset_copied_here_is_the_one_that_ships` compares this
 #: against the module rather than trusting the copy.
 EUROPEAN_ROUTINE_PRESET = [
-    {"id": "n1", "name": "Christ · 私审判", "court": "天堂", "type": "私审判", "order": 1},
-    {"id": "n2", "name": "Michael · 引领入光", "court": "天堂", "type": "引领", "order": 2},
-    {"id": "n3", "name": "Christ · 公审判", "court": "天堂", "type": "终审", "order": 3},
+    {"id": "n1", "name": "基督 · 私审判", "court": "天堂", "type": "私审判", "order": 1},
+    {"id": "n2", "name": "米迦勒 · 引领入光", "court": "天堂", "type": "引领", "order": 2},
+    {"id": "n3", "name": "基督 · 公审判", "court": "天堂", "type": "终审", "order": 3},
 ]
 
 
@@ -142,9 +142,9 @@ def test_a_preset_saved_as_a_template_designates_the_people_it_names(seeded):
         for node in _by_order(workflow)
     ]
     assert designated == [
-        ("Christ · 私审判", "ACTOR", christ.pk),
-        ("Michael · 引领入光", "ACTOR", michael.pk),
-        ("Christ · 公审判", "ACTOR", christ.pk),
+        ("基督 · 私审判", "ACTOR", christ.pk),
+        ("米迦勒 · 引领入光", "ACTOR", michael.pk),
+        ("基督 · 公审判", "ACTOR", christ.pk),
     ], designated
 
     # Assert the absence too: not one node is left SYSTEM, and none of them
@@ -354,7 +354,7 @@ def test_the_fallback_does_not_reach_into_another_tenant(seeded):
     scope being checked is the one `workflow/0011`'s backfill used: this
     workflow's own tenant, and only it.
     """
-    node = {"name": "Christ · 私审判"}
+    node = {"name": "基督 · 私审判"}
     seeded_tenant = _tenant(Civilization.EUROPEAN)
     seeded_christ = Actor._base_manager.get(
         name="Christ", civilization=Civilization.EUROPEAN, tenant=seeded_tenant
@@ -376,7 +376,7 @@ def test_the_fallback_does_not_reach_into_another_tenant(seeded):
 
     # And once that tenant has a Christ of its own, it resolves to *that* row.
     own_christ = Actor.all_objects.create(
-        name="Christ", civilization=Civilization.EUROPEAN, role="JUDGE", tenant=other,
+        name="Christ", name_zh="基督", civilization=Civilization.EUROPEAN, role="JUDGE", tenant=other,
     )
     now = WorkflowService._resolve_approver(node, Civilization.EUROPEAN, other.pk)
     assert now["approver_actor"].pk == own_christ.pk
@@ -393,16 +393,16 @@ def test_the_fallback_does_not_cross_civilizations(seeded):
     """
     tenant = _tenant(Civilization.EUROPEAN)
     chinese_row = Actor.all_objects.create(
-        name="Christ", civilization=Civilization.CHINESE, role="JUDGE", tenant=tenant,
+        name="Christ", name_zh="基督", civilization=Civilization.CHINESE, role="JUDGE", tenant=tenant,
     )
     european = WorkflowService._resolve_approver(
-        {"name": "Christ · 私审判"}, Civilization.EUROPEAN, tenant.pk
+        {"name": "基督 · 私审判"}, Civilization.EUROPEAN, tenant.pk
     )
     assert european["approver_actor"].pk != chinese_row.pk
     assert european["approver_actor"].civilization == Civilization.EUROPEAN
 
     chinese = WorkflowService._resolve_approver(
-        {"name": "Christ · 私审判"}, Civilization.CHINESE, tenant.pk
+        {"name": "基督 · 私审判"}, Civilization.CHINESE, tenant.pk
     )
     assert chinese["approver_actor"].pk == chinese_row.pk
 

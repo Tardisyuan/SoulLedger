@@ -143,7 +143,7 @@ describe("C2 · 查询", () => {
     // The server answered every match: no 「只显示前」 line.
     expect(screen.queryByTestId("search-first-only")).toBeNull();
     expect(screen.getAllByTestId(/^soul-row-s-\d+$/)).toHaveLength(PEOPLE_SHOWN);
-    expect(screen.getByTestId("soul-row-s-1")).toHaveTextContent(/灵魂 · 酆都$/);
+    expect(screen.getByTestId("soul-row-s-1")).toHaveTextContent(/灵魂 · 第五殿$/);
     // The typed 「王」 is the marked part of the name: bold and underlined, no colour of its own.
     const hit = screen.getAllByTestId("soul-row-s-1-hit")[0];
     expect(hit).toHaveTextContent("王");

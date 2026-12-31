@@ -32,6 +32,7 @@ type Failure =
   | { kind: "wrong"; remaining: number | null; lockMinutes: number | null }
   | { kind: "expired" }
   | { kind: "locked"; until: Date }
+  | { kind: "throttled" }
   | { kind: "network" }
   | { kind: "pending" };
 
@@ -106,6 +107,10 @@ export default function LoginVerifyPage() {
         setFailure({ kind: "locked", until: new Date(Date.now() + (data?.retry_after ?? 900) * 1000) });
         return;
       }
+      if (status === 429) {
+        setFailure({ kind: "throttled" });
+        return;
+      }
       if (status === 401) {
         clearMfaPending();
         setFailure({ kind: "pending" });
@@ -174,6 +179,8 @@ export default function LoginVerifyPage() {
               {t("mfa.verify.error_locked_body", { time: formatDate(failure.until, { hour: "2-digit", minute: "2-digit" }) })}
             </p>
           </>
+        ) : failure.kind === "throttled" ? (
+          <p className="font-medium text-[oklch(var(--color-ink))]">{t("auth.rate_limited")}</p>
         ) : failure.kind === "pending" ? (
           <p className="font-medium text-[oklch(var(--color-danger))]">
             <span aria-hidden="true">! </span>

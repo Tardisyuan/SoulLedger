@@ -41,9 +41,9 @@ for (const [path, name] of [
  * 一页只有一个页头、一个 `<h1>`(身份带与它的第二个标题撤掉了)。
  */
 for (const [path, hall] of [
-  ["/dispatch/propose", "酆都 · 第十殿"],
-  [`/dispatch/${PROPOSED_DISPATCH.id}`, "酆都 · 第十殿"],
-  ["/soul-inbox", "酆都 · 第十殿"],
+  ["/dispatch/propose", "第五殿"],
+  [`/dispatch/${PROPOSED_DISPATCH.id}`, "第五殿"],
+  ["/soul-inbox", "第五殿"],
 ] as const) {
   test(`${path} 的页头写「${hall}」`, async ({ page }) => {
     await setupAuthenticatedPage(page);
