@@ -7551,8 +7551,8 @@
   "sentence_plan": {
     "panel_title": "Placement plan",
     "none": "No placement plan yet",
-    "plan_label": "Placement plan, cycle {{cycle}}",
-    "cycle": "Cycle {{cycle}}",
+    "plan_label": "Placement plan, life {{cycle}}",
+    "cycle": "Life {{cycle}}",
     "nodes_label": "Stops",
     "stop": "Stop {{order}}",
     "home": "Home",
@@ -7840,7 +7840,7 @@
       "cn": "No sentence plan yet"
     },
     "plan_label_by_civ": {
-      "cn": "Sentence plan, cycle {{cycle}}"
+      "cn": "Sentence plan, life {{cycle}}"
     },
     "accept_title_by_civ": {
       "cn": "Accept the request on the sentence plan of {{soul}}"

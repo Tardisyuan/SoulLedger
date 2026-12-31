@@ -160,12 +160,16 @@ function SentencePlansContent() {
                       <span className="flex items-center gap-2 text-sm">
                         {t("sentence_plan.stop", { order: String(current.order) })}
                         <TenantName code={current.tenant_code} />
-                        <StatusBadge namespace={nodeStateNamespace(t, current.tenant_code, current.realm_code, current.status, plan.greek_account)} value={current.status} tone={NODE_TONES[current.status] ?? "neutral"} />
+                        {current.awaiting_execution ? (
+                          <StatusBadge namespace="disposition" value="section_pending" />
+                        ) : (
+                          <StatusBadge namespace={nodeStateNamespace(t, current.tenant_code, current.realm_code, current.status, plan.greek_account)} value={current.status} tone={NODE_TONES[current.status] ?? "neutral"} />
+                        )}
                       </span>
                     )}
                   </p>
                   <p className={MUTED}>
-                    {t("sentence_plan.cycle", { cycle: String(plan.cycle) })}
+                    {t("sentence_plan.cycle", { cycle: String(plan.cycle + 1) })}
                     {" · "}
                     {t("sentence_plan.home")} <TenantName code={plan.tenant_code} />
                     {" · "}

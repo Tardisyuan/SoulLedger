@@ -65,8 +65,12 @@ function NodeRow({ plan, node, current }: { plan: SentencePlan; node: SentenceNo
             ? t("sentence_plan.years_unrecorded")
             : t("sentence_plan.years", { years: String(node.sentence_years) })}
       </span>
-      <Badge tone={NODE_TONES[node.status] ?? "neutral"}>
-        <DomainEnum namespace={nodeStateNamespace(t, node.tenant_code, node.realm_code, node.status, plan.greek_account)} value={node.status} />
+      <Badge tone={node.awaiting_execution ? "neutral" : (NODE_TONES[node.status] ?? "neutral")}>
+        {node.awaiting_execution ? (
+          t("disposition.section_pending")
+        ) : (
+          <DomainEnum namespace={nodeStateNamespace(t, node.tenant_code, node.realm_code, node.status, plan.greek_account)} value={node.status} />
+        )}
       </Badge>
       {current && <Badge tone="accent">{t("sentence_plan.current")}</Badge>}
       {node.reason && <p className={`w-full ${MUTED}`}>{node.reason}</p>}
@@ -107,14 +111,14 @@ function PlanBody({ plan }: { plan: SentencePlan }) {
     );
 
   return (
-    <section data-plan-id={plan.id} aria-label={t(civKey(t, "sentence_plan.plan_label", plan.tenant_code), { cycle: String(plan.cycle) })} className="space-y-3">
+    <section data-plan-id={plan.id} aria-label={t(civKey(t, "sentence_plan.plan_label", plan.tenant_code), { cycle: String(plan.cycle + 1) })} className="space-y-3">
       <header className="flex flex-wrap items-center gap-2">
         {!forever && (
           <Badge tone={PLAN_TONES[plan.status] ?? "neutral"}>
             <DomainEnum namespace="sentence_plan.plan_states" value={plan.status} />
           </Badge>
         )}
-        <span className={MUTED}>{t("sentence_plan.cycle", { cycle: String(plan.cycle) })}</span>
+        <span className={MUTED}>{t("sentence_plan.cycle", { cycle: String(plan.cycle + 1) })}</span>
         {plan.completed_at && !forever && <span className={MUTED}>{formatDateTime(plan.completed_at)}</span>}
       </header>
       {plan.status === "CANCELLED" && plan.cancel_reason && (

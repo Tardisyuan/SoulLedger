@@ -7551,8 +7551,8 @@
   "sentence_plan": {
     "panel_title": "去处计划",
     "none": "尚无去处计划",
-    "plan_label": "第 {{cycle}} 轮去处计划",
-    "cycle": "第 {{cycle}} 轮",
+    "plan_label": "第 {{cycle}} 世去处计划",
+    "cycle": "第 {{cycle}} 世",
     "nodes_label": "各站",
     "stop": "第 {{order}} 站",
     "home": "原属",
@@ -7840,7 +7840,7 @@
       "cn": "尚无受刑计划"
     },
     "plan_label_by_civ": {
-      "cn": "第 {{cycle}} 轮受刑计划"
+      "cn": "第 {{cycle}} 世受刑计划"
     },
     "accept_title_by_civ": {
       "cn": "批准「{{soul}}」的受刑计划请求"

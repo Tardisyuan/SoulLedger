@@ -19,7 +19,9 @@ import logging
 from django.db import transaction
 from django.utils import timezone
 
+from apps.core.bare_ids import primary_alias
 from apps.core.problems import Refusal
+from apps.core.recycle_bin import system_void
 from apps.dispatch import transfer
 from apps.dispatch.models import (
     CrossTenantJudgment,
@@ -319,8 +321,8 @@ def stop_dispositions(nodes):
 
 def pardon_term(soul, node, now):
     """赦免这一站(撤销计划、手动结束暂居):节点刚记 ABORTED 之后调。受着的刑记期满(`expired_at`,
-    `reincarnation._unserved_term` 才不再报 `term_not_served`),灵魂离开那一站的界域。永久刑期与没执行的处置
-    不记期满(前者不靠期满,后者 `assert_may_be_reborn` 按 ABORTED 节点当作已赦免)。调用方持有灵魂、节点的锁。"""
+    `reincarnation._unserved_term` 才不再报 `term_not_served`),灵魂离开那一站的界域。永久刑期不记期满(不靠它),
+    没执行的处置作废。调用方持有灵魂、节点的锁。"""
     if node.disposition_id is None or rows_elsewhere(node):
         return
     served = (Disposition.all_objects.select_for_update(of=("self",))
@@ -331,7 +333,11 @@ def pardon_term(soul, node, now):
 
 def pardon_served(soul, served, node, now):
     """`pardon_term` 的那一笔,也给没挂节点的处置用(手动结束无计划的暂居)。调用方持有灵魂与这份处置的锁。"""
-    if served.is_executed and not served.is_eternal and served.expired_at is None:
+    if not served.is_executed:
+        # 赦免时还没执行的处置没有刑可记期满:随之作废,与撤下的站、手动结束的暂居同一笔。留着它,处置页就一直
+        # 有一行「待执行」而执行永远 409(走查 2026-12-30)。
+        system_void(Disposition.all_objects.using(primary_alias(served)).filter(pk=served.pk), "stop_pardoned")
+    elif not served.is_eternal and served.expired_at is None:
         served.expired_at = now
         served.save(update_fields=["expired_at"])
     DispositionService._leave_served_realm(served, soul, node)
