@@ -135,7 +135,7 @@ def test_login_and_profile_carry_civilization_and_glyphs(api_client, django_user
     resp = api_client.post("/api/v1/auth/login/", {"username": "gr_judge", "password": "pw-123456"}, format="json")
     assert resp.status_code == 200, resp.content
     expected = {"code": "GR_HADES", "display_name": "Hades", "display_name_en": "", "civilization": "GREEK",
-                "seal_glyphs": ["Ω"],
+                "seal_glyphs": ["Ω"], "is_active": True,
                 "hall_names": {"zh-Hans": "三判官之庭", "en": "Court of the Three Judges", "egy": "三判官之庭"}}
     assert resp.json()["user"]["tenant"] == expected
 
