@@ -8,6 +8,7 @@ import { useI18n } from "@/src/contexts/I18nContext";
 import { Button } from "@/src/components/ui/Button";
 import { SelectField, TextField } from "@/src/components/ui/Field";
 import { DomainEnum } from "@/src/components/ui/DomainValue";
+import { termYearsInvalid } from "@/src/lib/dispositionTerm";
 import { TenantName } from "./sentencePlanDisplay";
 
 /*
@@ -27,11 +28,9 @@ export interface ChangesDraft {
 
 export const EMPTY_DRAFT: ChangesDraft = { add: [], remove: [] };
 
-const yearsInvalid = (years: string) => years.trim() !== "" && !/^\d+$/.test(years.trim());
-
-/** 草稿 → 请求体。`null` = 有一行没选界域或刑期不是非负整数,不能提交。 */
+/** 草稿 → 请求体。`null` = 有一行没选界域或刑期不是 1 至上限的整数,不能提交。 */
 export function draftToChanges(draft: ChangesDraft): SentenceRequestChanges | null {
-  if (draft.add.some((a) => !a.realm_code || yearsInvalid(a.years))) return null;
+  if (draft.add.some((a) => !a.realm_code || termYearsInvalid(a.years))) return null;
   const changes: SentenceRequestChanges = {};
   if (draft.add.length)
     changes.add = draft.add.map((a) => ({
@@ -101,7 +100,7 @@ export function PlanChangesEditor({
                 inputMode="numeric"
                 value={a.years}
                 onChange={(e) => setAdd(index, { years: e.target.value })}
-                error={yearsInvalid(a.years) ? t("sentence_plan.cross.years_invalid") : undefined}
+                error={termYearsInvalid(a.years) ? t("sentence_plan.cross.years_invalid") : undefined}
               />
               <TextField
                 label={t("sentence_plan.file.reason")}

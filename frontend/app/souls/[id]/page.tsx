@@ -29,6 +29,8 @@ import { ledgerApi, type LedgerInheritance } from "@soulledger/core/api/ledger";
 import {
   rebirthBlockedOf,
   rebirthQuotaFullOf,
+  proposePathRefusalOf,
+  rebirthConsentRequiredOf,
   rebirthReasonRequiredOf,
   rebirthTermEndOf,
   soupNotTakenOf,
@@ -151,6 +153,8 @@ export default function SoulDetailPage() {
   const [quotaRefusal, setQuotaRefusal] = useState<RebirthQuotaFull | null>(null);
   // 办转世被 409 `soup_not_taken` 拒了(地府的灵魂还没饮汤):灵魂留在轮回中,操作卡里的孟婆汤那一块写说明。
   const [soupRefused, setSoupRefused] = useState(false);
+  // 改道被 409 `rebirth_path_consent_required` 拒过:说的是灵魂所愿的那一道没有它的名额,与此刻选着哪一道无关。
+  const [consentRefused, setConsentRefused] = useState(false);
   const confirm = useConfirm();
 
   const deleteSoulMutation = useDeleteSoul();
@@ -265,10 +269,9 @@ export default function SoulDetailPage() {
   );
   const judgments = useMemo(() => [...(judgmentsQuery.data?.results ?? NO_JUDGMENTS), ...moreJudgments.rows], [judgmentsQuery.data, moreJudgments.rows]);
   const dispositions = useMemo(() => [...(dispositionsQuery.data?.results ?? NO_DISPOSITIONS), ...moreDispositions.rows], [dispositionsQuery.data, moreDispositions.rows]);
-  // 第十殿按结案时的功过给的六道建议(docs/07 §四,2026-10-27):不改就按它办,官员可改。
-  // 地府里没有建议(功过为负而不到地狱道:畜生 / 饿鬼由官员定,用户 2026-10-27)时不预选,官员选了才能办。
-  // 办转世时(候转世)本世处置都已执行(F-REB-01),所以取列表里最新的一份(列表按新到旧),不再只看未执行的。
-  const suggestedRebirthForm = (dispositions[0]?.suggested_rebirth_form ?? null) as RebirthFormValue | null;
+  // 按功过给的六道建议(docs/07 §四,2026-10-27):没有申请的灵魂不改就按它办,改了要写原因(2027-01-01)。
+  // 没有建议(功过为负而不到地狱道:畜生 / 饿鬼由官员定,用户 2026-10-27)时不预选,官员选了才能办。
+  const suggestedRebirthForm = (soul?.suggested_rebirth_form ?? null) as RebirthFormValue | null;
   // 六道只属于地府(按原属文明,同后端 `rebirth_form_for`;2026-10-27 G-2):希腊的再生是饮忘川后回来,
   // 没有道可选,不显示选择器、不发 `rebirth_form`(后端记成 OTHER「六道之外」,发了一道反而 400)。
   const sixPaths = (soul?.home_civilization ?? soul?.civilization) === "CHINESE";
@@ -277,7 +280,8 @@ export default function SoulDetailPage() {
   const rebirthForm: RebirthFormValue | null = sixPaths
     ? (pickedRebirthForm ?? desiredRebirthForm ?? suggestedRebirthForm ?? null)
     : null;
-  const formOverridden = !!desiredRebirthForm && !!rebirthForm && rebirthForm !== desiredRebirthForm;
+  const defaultRebirthForm = desiredRebirthForm ?? suggestedRebirthForm;
+  const formOverridden = !!defaultRebirthForm && !!rebirthForm && rebirthForm !== defaultRebirthForm;
   const reincarnations = useMemo(() => [...(reincarnationsQuery.data?.results ?? NO_REINCARNATIONS), ...moreReincarnations.rows], [reincarnationsQuery.data, moreReincarnations.rows]);
   const events = useMemo(() => [...(eventsQuery.data?.results ?? NO_EVENTS), ...moreEvents.rows], [eventsQuery.data, moreEvents.rows]);
   const loadedAll =
@@ -441,15 +445,6 @@ export default function SoulDetailPage() {
           : {}),
       }),
     onSuccess: () => {
-      // 投生到别的文明:灵魂已不在本殿,这一页再取就是 404。回列表,说明它去了哪;缓存只标脏,到列表再取。
-      if (soul?.rebirth_target_hall) {
-        showToast(t("souls.detail.reincarnate_success_across", { name: soul.name, hall: tenantLabel(t, soul.rebirth_target_hall, locale) }), "success");
-        router.push("/souls");
-        for (const queryKey of [soulKeys.all, judgmentKeys.all, dispositionKeys.all, REBIRTH_QUOTA_KEY]) {
-          void queryClient.invalidateQueries({ queryKey, refetchType: "none" });
-        }
-        return;
-      }
       // 转生会写出一条新的处置执行记录,所以这里用三族全标脏的那一个。
       refreshSoulViews();
       // Same as `dieMutation` above: silent success, loud failure. Reincarnation
@@ -480,19 +475,48 @@ export default function SoulDetailPage() {
         );
         return;
       }
-      const wished = rebirthReasonRequiredOf(e);
-      if (wished !== null) {
+      // 所愿的道没有它的名额:操作卡里说明,按钮换成「提请改道」。
+      if (rebirthConsentRequiredOf(e)) {
+        setConsentRefused(true);
+        refreshSoulViews();
+        return;
+      }
+      const wanted = rebirthReasonRequiredOf(e);
+      if (wanted) {
+        const form = wanted.desired ?? wanted.suggested;
         showToast(
-          t("reincarnation.error.rebirth_form_reason_required", {
+          t(wanted.desired ? "reincarnation.error.rebirth_form_reason_required" : "reincarnation.error.rebirth_form_reason_required_suggested", {
             name: soul?.name ?? "",
-            form: wished ? t(`reincarnation.forms.${wished}`) : "",
+            form: form ? t(`reincarnation.forms.${form}`) : "",
           }),
           "error"
         );
         return;
       }
-      // 四大部洲只在地府的人道(400);其余认不出的码写通用句,不回显后端英文。
-      showToast(responseCode(e) === "rebirth_continent_not_applicable" ? t("reincarnation.error.rebirth_continent_not_applicable") : t("common.error"), "error");
+      // 四大部洲只在地府的人道、没有建议时要官员选(400);其余认不出的码写通用句,不回显后端英文。
+      const code = responseCode(e);
+      showToast(
+        code === "rebirth_continent_not_applicable"
+          ? t("reincarnation.error.rebirth_continent_not_applicable")
+          : code === "rebirth_form_required"
+            ? t("reincarnation.error.rebirth_form_required", { name: soul?.name ?? "" })
+            : t("common.error"),
+        "error"
+      );
+    },
+  });
+
+  const proposeMutation = useMutation({
+    mutationFn: ({ soulId, form, reason }: { soulId: string; form: string; reason: string }) =>
+      reincarnationApi.proposePath(soulId, form, reason),
+    onSuccess: () => {
+      refreshSoulViews();
+      showToast(t("reincarnation.propose.sent"), "success");
+    },
+    onError: (e) => {
+      const code = proposePathRefusalOf(e);
+      showToast(code ? t(`reincarnation.propose.error.${code}`) : t("common.error"), "error");
+      if (code) refreshSoulViews();
     },
   });
 
@@ -522,7 +546,7 @@ export default function SoulDetailPage() {
       ? "recalculate"
       : startJudgmentMutation.isPending
         ? "judge"
-        : reincarnateMutation.isPending
+        : reincarnateMutation.isPending || proposeMutation.isPending
           ? "reincarnate"
           : releaseMutation.isPending
             ? "release"
@@ -548,9 +572,21 @@ export default function SoulDetailPage() {
     if (formOverridden && !formReason.trim()) return;
     setQuotaRefusal(null);
     // 执行、饮汤、释放都先问一句,唯独这一步不能撤回却点了就办(走查 2026-12-30)。
-    const hall = soul?.rebirth_target_hall ? tenantLabel(t, soul.rebirth_target_hall, locale) : null;
-    const question = t("souls.detail.reincarnate_confirm", { name: soul?.name ?? "" });
-    confirm.ask(hall ? `${t("souls.detail.rebirth_target_hall", { hall })} ${question}` : question, () => reincarnateMutation.mutate());
+    // 写明转进哪一道、哪一洲(走查 2027-01-01 小 6);希腊没有道可选。
+    const continent = rebirthForm === "HUMAN" ? nextContinent || soul?.birth_continent : "";
+    const to = rebirthForm
+      ? [t(`reincarnation.forms.${rebirthForm}`), continent ? t(`souls.birth_continent.${continent}`) : ""].filter(Boolean).join(" · ")
+      : "";
+    const name = soul?.name ?? "";
+    confirm.ask(
+      to ? t("souls.detail.reincarnate_confirm_to", { name, to }) : t("souls.detail.reincarnate_confirm", { name }),
+      () => reincarnateMutation.mutate()
+    );
+  }
+
+  function handleProposePath() {
+    if (!soul || !rebirthForm || !formReason.trim()) return;
+    proposeMutation.mutate({ soulId: soul.id, form: rebirthForm, reason: formReason.trim() });
   }
 
   function handleRelease(dispositionId: string) {
@@ -983,6 +1019,8 @@ export default function SoulDetailPage() {
               }}
               quotaRefusal={quotaRefusal}
               soupRefused={soupRefused}
+              consentRefused={consentRefused}
+              onProposePath={handleProposePath}
               onDrinkSoup={handleDrinkSoup}
               quota={rebirthQuota}
               untimely={shownJudgment?.untimely && isOpenJudgment(shownJudgment) ? untimelyLine(shownJudgment, t, formatDate, locale) : ""}

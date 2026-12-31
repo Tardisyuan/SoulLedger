@@ -2,6 +2,17 @@ import type { Disposition } from "@soulledger/core/api";
 import type { HistoricalDate } from "@soulledger/core/domain/dates";
 import { daysLeft, historicalDateMs, termFraction } from "@soulledger/core/domain/term";
 
+/** 刑期上限,同后端 `disposition.default_terms.MAX_TERM_YEARS`。 */
+export const MAX_TERM_YEARS = 100000;
+
+/** 填了、但不是 `min` 至上限的整数。空白不算错(后端按界域填默认刑期)。 */
+export const termYearsInvalid = (years: string, min = 1): boolean =>
+  years.trim() !== "" && !(/^\d+$/.test(years.trim()) && Number(years) >= min && Number(years) <= MAX_TERM_YEARS);
+
+/** 超过这个界域默认刑期的十倍,要写理由(同后端 `default_terms.is_long_term`,用户 2027-01-01)。 */
+export const isLongTerm = (years: number, defaultYears: number | null | undefined): boolean =>
+  !!defaultYears && years > defaultYears * 10;
+
 /**
  * 处置页「执行中」一段的期限条 TermBar 读数。
  *

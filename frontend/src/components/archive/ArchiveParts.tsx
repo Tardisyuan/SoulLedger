@@ -58,19 +58,21 @@ export function ArchiveBanner({
   );
 }
 
-/** 归档对话框:理由选填,会记进审计日志。 */
+/** 归档对话框:理由选填(处置必填),会记进审计日志。 */
 export function ArchiveDialog({
   isOpen,
   name,
   onClose,
   onConfirm,
   isPending,
+  reasonRequired = false,
 }: {
   isOpen: boolean;
   name: string;
   onClose: () => void;
   onConfirm: (reason: string) => void;
   isPending: boolean;
+  reasonRequired?: boolean;
 }) {
   const { t } = useI18n();
   const [reason, setReason] = useState("");
@@ -84,14 +86,15 @@ export function ArchiveDialog({
           <Button type="button" variant="ghost" onClick={onClose} disabled={isPending}>
             {t("common.cancel")}
           </Button>
-          <Button type="button" variant="primary" onClick={() => onConfirm(reason.trim())} loading={isPending}>
+          <Button type="button" variant="primary" onClick={() => onConfirm(reason.trim())} loading={isPending} disabled={reasonRequired && !reason.trim()}>
             {t("records.archive.confirm")}
           </Button>
         </div>
       }
     >
       <TextAreaField
-        label={t("records.archive.reason")}
+        label={t(reasonRequired ? "records.archive.reason_required" : "records.archive.reason")}
+        required={reasonRequired}
         value={reason}
         maxLength={500}
         rows={3}

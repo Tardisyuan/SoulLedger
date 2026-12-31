@@ -352,6 +352,11 @@ export default function JudgmentDetailPage({ params }: PageProps) {
       const refusal = concludeRefusalOf(err);
       switch (refusal?.kind) {
         case "placement":
+          if (isAmendment) {
+            // 加减项审判没有 戊 那一节:说的是计划改动里的一站。
+            showToast(t(`judgment.placement.errors.${refusal.code}`), "error");
+            return;
+          }
           // 发落被拒:画在 戊 那一节(placementRefusal),并重取占用 —— 手上的名单可能旧了。
           setConfirming(false); // 拒绝写在 戊 那一节里,确认层盖着它就看不见
           queryClient.invalidateQueries({ queryKey: [...judgmentKeys.all, "destinations", id] });

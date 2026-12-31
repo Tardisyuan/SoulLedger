@@ -13,7 +13,6 @@ import { renderWithProviders } from "./support/render";
 jest.mock("@soulledger/core/api", () => ({
   ...jest.requireActual("@soulledger/core/api"),
   officerAppApi: { item: jest.fn() },
-  soulAccountsApi: { decideCrossCivilization: jest.fn() },
 }));
 const { officerAppApi } = jest.requireMock("@soulledger/core/api") as { officerAppApi: Record<"item", jest.Mock> };
 
@@ -23,9 +22,9 @@ jest.mock("@/src/contexts/ToastContext", () => require("./support/mocks").toastM
 const APP = {
   id: "r1", soul: "s1", soul_code: "ABCDEFGH23", soul_name: "张三", account: "a1", cycle: 0, desired_form: "HUMAN",
   statement: "愿再为人", appeal_statement: "", status: "UNDER_REVIEW", workflow: "w1", appeal_workflow: null,
-  cross_civilization: null, target_hall: null, cross_civilization_targets: [], rejection_reason: "", decided_at: null,
+  cross_civilization: null, target_hall: null, rejection_reason: "", decided_at: null,
   current_step: { node_type: "EVALUATION", approver_role: "JUDGE", is_appeal: false }, can_appeal: false, cooldown_until: null,
-  can_decide_cross_civilization: false, first_rejection_reason: "", first_decided_at: null,
+  first_rejection_reason: "", first_decided_at: null,
   created_at: "2026-09-17T00:00:00Z", updated_at: "2026-09-17T00:00:00Z",
 } as unknown as OfficerRebirthApplication;
 

@@ -2,7 +2,7 @@
 
 import type { Disposition, Reincarnation, Soul } from "@soulledger/core/api";
 import { quotaIsFull, type RebirthQuotaFull, type RebirthQuotaUsage } from "@soulledger/core/api/reincarnation";
-import { tenantLabel } from "@/src/lib/domainNames";
+import { rebirthFormNamespace } from "@/src/lib/domainNames";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { Skeleton } from "@/components/ui/skeleton";
 import { RequirePermission } from "@/src/components/rbac/RequirePermission";
@@ -41,6 +41,8 @@ export function SoulActionsCard({
   quotaRefusal,
   soupRefused,
   onDrinkSoup,
+  consentRefused = false,
+  onProposePath,
   untimely = "",
 }: {
   soul: Soul | null;
@@ -55,7 +57,7 @@ export function SoulActionsCard({
   /** 下一世部洲(第五十七批 S-3),只在人道时出现;"" = 同本世(本世未登记时是「不指定」)。 */
   nextContinent?: string;
   onNextContinentChange?: (value: string) => void;
-  /** 第十殿按功过给的六道建议(处置的 `suggested_rebirth_form`);地府以外为 null。 */
+  /** 系统按功过给的六道建议(灵魂的 `suggested_rebirth_form`):没有申请时的默认;没有建议、地府以外为 null。 */
   suggestedRebirthForm?: RebirthFormValue | null;
   /** 本世已批准的转生申请里灵魂选的道(2026-10-29);默认选它,改了要写原因。没有为 null。 */
   desiredRebirthForm?: RebirthFormValue | null;
@@ -75,6 +77,10 @@ export function SoulActionsCard({
   /** 办转世被 409 `soup_not_taken` 拒了:孟婆汤那一块多一句说明,登记之后可以直接再点「转世」。 */
   soupRefused?: boolean;
   onDrinkSoup?: () => Promise<void>;
+  /** 办转世被 409 `rebirth_path_consent_required` 拒了:所愿的道没有它的名额,改道要先由灵魂同意。 */
+  consentRefused?: boolean;
+  /** 提请改道:带选的道与原因去问灵魂(2027-01-01)。 */
+  onProposePath?: () => void;
   /** 未结的案子是枉死的:「枉死 · 候至 …」那一句(`untimelyLine`);不是就空着。 */
   untimely?: string;
 }) {
@@ -82,18 +88,29 @@ export function SoulActionsCard({
   // 本月配额(第五十一批 Q-3):满了的道照样能选,选了它按钮置灰,下面写拒绝那句话 ——
   // 不放一个点了必然被拒的按钮。灵魂留在原处(待转世)。
   // 灵魂已占着这一道的名额(2027-01-01):名额是它的,满了也照办。
+  // 希腊没有道可选,名额记在 OTHER 上(走查 2027-01-01 中 19:此前满了没有一句话)。
+  const quotaForm = sixPaths ? rebirthForm : "OTHER";
   const seatUntil = soul?.rebirth_seat_held_until && (!sixPaths || rebirthForm === desiredRebirthForm) ? soul.rebirth_seat_held_until : null;
-  const chosen = seatUntil ? undefined : quota?.find((r) => r.rebirth_form === rebirthForm);
+  const chosen = seatUntil ? undefined : quota?.find((r) => r.rebirth_form === quotaForm);
   const full =
-    quotaRefusal && quotaRefusal.rebirth_form === rebirthForm
+    quotaRefusal && quotaRefusal.rebirth_form === quotaForm
       ? quotaRefusal
       : chosen && quotaIsFull(chosen)
         ? { rebirth_form: chosen.rebirth_form, used: chosen.used, limit: chosen.limit as number }
         : null;
 
-  // 选的道与灵魂所愿不同:要写原因才能办(服务端 400 `rebirth_form_reason_required` 同一条)。
-  const needsReason = !!desiredRebirthForm && !!rebirthForm && rebirthForm !== desiredRebirthForm;
+  // 选的道与默认的(灵魂所愿,没有申请就是按功过的建议)不同:要写原因才能办
+  // (服务端 400 `rebirth_form_reason_required` 同一条)。
+  const defaultForm = desiredRebirthForm ?? suggestedRebirthForm;
+  const needsReason = !!defaultForm && !!rebirthForm && rebirthForm !== defaultForm;
   const reasonMissing = needsReason && !formReason.trim();
+  // 所愿的道没有它的名额:改道先提请,灵魂在 App 里同意了才办。满了看得出来;排在别人后面只有服务端知道(409)。
+  const needsConsent =
+    needsReason &&
+    !!desiredRebirthForm &&
+    !soul?.rebirth_seat_held_until &&
+    (consentRefused || quotaIsFull(quota?.find((r) => r.rebirth_form === desiredRebirthForm)));
+  const proposedForm = soul?.proposed_rebirth_form ?? null;
 
   return (
     <section aria-labelledby="soul-actions-title" data-print-hide="" className="has-[>[data-soul-actions]:empty]:hidden min-w-0 space-y-4 bg-[oklch(var(--color-surface-1))] p-6">
@@ -208,7 +225,7 @@ export function SoulActionsCard({
                       id="rebirth-form-reason"
                       className="mt-3"
                       label={t("reincarnation.form_reason")}
-                      description={t("reincarnation.form_reason_hint")}
+                      description={t(needsConsent ? "reincarnation.propose.reason_hint" : "reincarnation.form_reason_hint")}
                       required
                       maxLength={500}
                       value={formReason}
@@ -226,25 +243,33 @@ export function SoulActionsCard({
                       {t("souls.detail.rebirth_pick_form")}
                     </p>
                   )}
-                  {full && (
-                    <p role="status" data-testid="rebirth-quota-full" className="mt-3 text-xs text-[oklch(var(--color-ink-muted))]">
-                      {t("rebirths.quota.full", {
-                        form: t(`reincarnation.forms.${full.rebirth_form}`),
-                        used: String(full.used),
-                        limit: String(full.limit),
-                      })}
-                    </p>
-                  )}
                 </div>
+              )}
+              {full && (
+                <p role="status" data-testid="rebirth-quota-full" className="mb-2 text-xs text-[oklch(var(--color-ink-muted))]">
+                  {t("rebirths.quota.full", {
+                    form: t(`${rebirthFormNamespace(t, soul.home_civilization ?? soul.civilization, full.rebirth_form)}.${full.rebirth_form}`),
+                    used: String(full.used),
+                    limit: String(full.limit),
+                  })}
+                </p>
+              )}
+              {proposedForm && (
+                <p role="status" data-testid="rebirth-path-proposed" className="mb-2 text-xs text-[oklch(var(--color-ink))]">
+                  {t("reincarnation.propose.waiting", { form: t(`reincarnation.forms.${proposedForm}`) })}
+                </p>
+              )}
+              {needsConsent && rebirthForm && proposedForm !== rebirthForm && (
+                <p role="status" data-testid="rebirth-consent-needed" className="mb-2 text-xs text-[oklch(var(--color-ink-muted))]">
+                  {t("reincarnation.propose.needed", {
+                    desired: t(`reincarnation.forms.${desiredRebirthForm}`),
+                    form: t(`reincarnation.forms.${rebirthForm}`),
+                  })}
+                </p>
               )}
               {seatUntil && (
                 <p data-testid="rebirth-seat-held" className="mb-2 text-xs text-[oklch(var(--color-ink))]">
                   {t("souls.detail.rebirth_seat_held", { date: formatListDate(seatUntil, locale) ?? "" })}
-                </p>
-              )}
-              {soul.rebirth_target_hall && (
-                <p data-testid="rebirth-target-hall" className="mb-2 text-xs text-[oklch(var(--color-ink))]">
-                  {t("souls.detail.rebirth_target_hall", { hall: tenantLabel(t, soul.rebirth_target_hall, locale) })}
                 </p>
               )}
               <Button
@@ -252,10 +277,15 @@ export function SoulActionsCard({
                 variant="primary"
                 size="lg"
                 className="h-auto min-h-(--control-h-md) w-full whitespace-normal py-2"
-                onClick={() => onReincarnate()}
-                disabled={!!actionLoading || !!full || (sixPaths && !rebirthForm) || reasonMissing}
+                onClick={() => (needsConsent ? onProposePath?.() : onReincarnate())}
+                disabled={
+                  !!actionLoading || (sixPaths && !rebirthForm) || reasonMissing ||
+                  (needsConsent ? proposedForm === rebirthForm : !!full)
+                }
               >
-                {actionLoading === "reincarnate" ? t("souls.detail.processing") : t("souls.detail.reincarnate")}
+                {actionLoading === "reincarnate"
+                  ? t("souls.detail.processing")
+                  : t(needsConsent ? "reincarnation.propose.action" : "souls.detail.reincarnate")}
               </Button>
             </RequirePermission>
           )}
