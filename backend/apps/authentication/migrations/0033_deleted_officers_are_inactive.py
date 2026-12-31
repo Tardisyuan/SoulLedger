@@ -4,8 +4,12 @@
 反向不做事:哪些行原本在职没有记,而删除的行上这一格本来就没有人读。"""
 from django.db import migrations
 
+from apps.core.migration_ops import placed_here
+
 
 def deactivate(apps, schema_editor):
+    if not placed_here(schema_editor, apps, "authentication.User"):
+        return
     User = apps.get_model("authentication", "User")
     User._base_manager.using(schema_editor.connection.alias).filter(is_deleted=True, is_active=True).exclude(
         role="SOUL").update(is_active=False)

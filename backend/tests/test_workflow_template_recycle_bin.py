@@ -22,6 +22,7 @@ from tests.conftest import sign_in
 BIN = "/api/v1/recycle-bin/"
 TEMPLATES = "/api/v1/workflow/templates/"
 PACKS = Path(__file__).resolve().parents[2] / "packages" / "core" / "messages"
+EGY_PENDING = PACKS.parents[2] / "frontend" / "src" / "__tests__" / "support" / "egyPendingKeys.json"
 
 
 @pytest.fixture
@@ -101,4 +102,7 @@ def test_every_registered_bin_type_has_a_label(pack):
     labels = json.loads((PACKS / f"{pack}.json").read_text(encoding="utf-8"))["recycle_bin"]["entity_types"]
     registered = {t.entity_type for t in registered_types()}
     assert registered, "the registry is empty: the check would pass vacuously"
-    assert sorted(registered - {k for k, v in labels.items() if v.strip()}) == []
+    waiting = json.loads(EGY_PENDING.read_text(encoding="utf-8")) if pack == "egy" else []  # these read English
+    prefix = "recycle_bin.entity_types."
+    named = {k for k, v in labels.items() if v.strip()} | {k[len(prefix):] for k in waiting if k.startswith(prefix)}
+    assert sorted(registered - named) == []

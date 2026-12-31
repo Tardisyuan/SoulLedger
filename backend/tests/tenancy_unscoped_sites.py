@@ -419,6 +419,7 @@ SITES = [
 # (a pointer, not checked; the function left the key on 2026-11-13, see the top of this file).
 # Since 2026-11-13 the scan also reads `pk__in=` / `id__in=` and six view modules not named `*views.py`.
 BY_ID_SITES = [
+    ('apps/death_sync/views.py', 'EventWebhookDelivery', 1, 'locks, by its pk, the delivery get_object() just reached through the tenant-scoped viewset'),
     ('apps/judgment/wangsi_views.py', 'Judgment', 1, 're-reads, by its pk, the judgment get_object() just reached through the tenant-scoped viewset, after the grievance service wrote it'),
     ('apps/authentication/impersonation_views.py', 'User', 1, 'ADMIN-only endpoint; ADMIN may view any non-admin officer across halls by design'),
     ('apps/chat/image_views.py', 'User', 1, 'viewer id comes from a signed URL token, and images.may_view re-checks viewer, image and tenant'),

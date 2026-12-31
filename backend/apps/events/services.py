@@ -8,6 +8,8 @@ Which entry point (the same rule as CLAUDE.md, "事件日志是业务记录的�
 Both end in ``AuditHandler`` writing the ``SoulEvent`` row, so both must be called INSIDE the transaction of the
 write they describe. Never ``SoulEvent.objects.create`` directly: that row reaches no other handler.
 """
+from django.db import transaction
+
 from apps.events.event_bus import event_bus
 from apps.souls.models import Soul
 
@@ -44,6 +46,18 @@ class EventService:
             "reason": reason,
             **({"term_held_days": term_held_days} if term_held_days else {}),
         }, actor)
+        if new_state == "LOST":
+            from apps.notifications.reminders import tell_missing  # cycle: reminders imports the soul models
+
+            tell_missing(soul)
+
+    @staticmethod
+    def mark_notices_read(notification_type: str, related_id: str) -> None:
+        """What a notice asked for is done: whoever has not read it yet need not (after the caller's commit)."""
+        from apps.notifications.models import UserNotification  # cycle: notifications imports the soul models
+
+        transaction.on_commit(lambda: UserNotification.objects.filter(
+            notification_type=notification_type, related_id=related_id, is_read=False).update(is_read=True))
 
     @staticmethod
     def log_settlement_corrected(

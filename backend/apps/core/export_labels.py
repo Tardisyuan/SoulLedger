@@ -159,7 +159,7 @@ ENUMS = {
         "EXECUTE": ("执行", "Executed"),
         "READ": ("读取", "Read"),
         "LOGIN": ("登录", "Logged in"),
-        "LOGOUT": ("登出", "Logged out"),
+        "LOGOUT": ("退出登录", "Signed out"),
         "VIEW": ("查看", "Viewed"),
         "EXPORT": ("导出", "Exported"),
         "IMPORT": ("导入", "Imported"),

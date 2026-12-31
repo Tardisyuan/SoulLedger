@@ -27,7 +27,6 @@ from rest_framework.exceptions import APIException
 from apps.core.shard_reads import control_m2m
 from apps.judgment.claims import ClaimRefusedError
 from apps.judgment.models import AT_CITY_GOD, CityGod, CityGodStatus, Judgment
-from apps.notifications.models import UserNotification
 
 
 class CityGodRefusedError(ClaimRefusedError):
@@ -269,9 +268,9 @@ def _hall_admins(tenant_id, exclude=None, codename="city_god.manage") -> list:
 
 def _correction_settled(judgment) -> None:
     """不用再补正了(送回、改交或超度):管理员那条「需要补正」还没读的标为已读。"""
-    judgment_id = str(judgment.pk)
-    transaction.on_commit(lambda: UserNotification.objects.filter(
-        notification_type="CITY_GOD_CASE_RETURNED", related_id=judgment_id, is_read=False).update(is_read=True))
+    from apps.events.services import EventService  # cycle: events.services imports the soul models
+
+    EventService.mark_notices_read("CITY_GOD_CASE_RETURNED", str(judgment.pk))
 
 
 def _notify_after_commit(user_ids, notification_type, judgment, **params) -> None:

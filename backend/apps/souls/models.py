@@ -838,10 +838,6 @@ class Soul(ArchivableMixin, AuditUserFields, models.Model):
 
             log_soul_state_change(locked_soul, old_state, new_state, reason, actor, term_held_days=held_days)
             resume_plan_after_recall(locked_soul, old_state)
-            if new_state == SoulState.LOST:
-                from apps.notifications.reminders import tell_missing  # cycle: reminders imports this module
-
-                tell_missing(locked_soul)
 
         # Sync back to self instance. Copy the raw year/month/day (not via
         # the birth_date/death_date properties) so a BCE death date isn't
