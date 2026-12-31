@@ -247,6 +247,30 @@ class TestDockerConfiguration:
         compose = _read(os.path.join(REPO_ROOT, "docker-compose.production.yml"))
         assert "./nginx-admin-allow.conf:/etc/nginx/admin-allow.conf:ro" in compose
 
+    def test_nginx_compresses_json_but_not_streams_or_credentials(self):
+        """API JSON is compressed. An SSE answer is not (gzip would buffer it), nor are the routes that answer
+        tokens, two-step secrets or recovery codes."""
+        import re
+
+        content = _read(NGINX_CONF)
+        types = re.search(r"^\s*gzip_types ([^;]+);", content, re.M).group(1).split()
+        assert re.search(r"^    gzip on;", content, re.M) and "gzip_proxied any;" in content
+        assert "application/json" in types and "text/event-stream" not in types and "*" not in types
+        for opening in ("location /api/v1/auth/ {", "location ~ ^/api/v1/(soul-auth|me/mfa|me/device-login)/ {"):
+            block = content[content.index(opening):]
+            assert "gzip off;" in block[:block.index("}")], opening
+
+    def test_nginx_quotes_a_location_regex_that_has_braces(self):
+        """nginx ends an unquoted directive at `{`: `[0-9a-f-]{36}` unquoted is `unknown directive "36}..."` and nginx
+        never starts (2026-10-15 to 2026-12-31, found by starting a real nginx with this file)."""
+        import re
+
+        for line in _read(NGINX_CONF).splitlines():
+            m = re.match(r"\s*location\s+~\*?\s+(.*)$", line)
+            if m and not m.group(1).startswith('"'):
+                pattern = m.group(1).split(" ")[0]
+                assert "{" not in pattern and "}" not in pattern, line.strip()
+
     def test_nginx_proxies_the_websocket_route(self):
         """channels serves /ws/ only through an Upgrade handshake; a proxy
         that forwards a plain GET there makes every deployment's WebSocket
