@@ -97,10 +97,14 @@ def _tenant_realms(judgment):
 def unmet_fact(soul, realm_code) -> str:
     """The recorded fact a European gate needs and this soul does not have ("" = open), by the same facts
     `D._route_european` sends a soul there on (docs/01 「系统自设」): Limbo takes only the
-    unbaptised, the sixth circle only those who denied immortality, the vestibule only the neutral."""
+    unbaptised, heaven none of them (user 2027-01-01: a PASSED unbaptised soul enters Limbo and nowhere else), the
+    sixth circle only those who denied immortality, the vestibule only the neutral."""
 
+    unbaptised = soul.baptism in (Soul.Baptism.UNBAPTISED, Soul.Baptism.BEFORE_CHRIST)
     if realm_code == D.EU_HELL_CIRCLES[D.EU_LIMBO_CIRCLE]:
-        return "" if soul.baptism in (Soul.Baptism.UNBAPTISED, Soul.Baptism.BEFORE_CHRIST) else "needs_unbaptised"
+        return "" if unbaptised else "needs_unbaptised"
+    if realm_code == D.EU_HEAVEN:
+        return "needs_baptised" if unbaptised else ""
     if realm_code == D.EU_HELL_CIRCLES[D.EU_HERESY_CIRCLE]:
         return "" if soul.denied_immortality else "needs_denied_immortality"
     if realm_code == D.EU_ANTINFERNO:

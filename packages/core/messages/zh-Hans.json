@@ -700,11 +700,11 @@
       "correct_settlement": {
         "action": "更正结案",
         "title": "更正结案状态",
-        "message": "灵魂退回「已处置」;审判与处置记录不动,原因单独记入审计。",
+        "message": "灵魂退回「已处置」，原来的审判与处置记录不动。计划重新打开，同时开一件重开的审判，归你办理；下一步去那件审判里重新判，结案后按新裁决发落。原因单独记入审计。",
         "reason": "原因",
         "reason_required": "必须写明原因",
         "confirm": "更正",
-        "success": "已更正结案状态,灵魂回到「已处置」",
+        "success": "已更正结案。重开的审判已归你办理，请到审判里重新判。",
         "failed": "没能更正结案状态"
       },
       "case_open": "未结",
@@ -877,7 +877,8 @@
       "EARLY_DEATH": "婴儿或早夭",
       "NAMELESS": "无名者",
       "IMPROPER_BURIAL": "葬仪不当",
-      "help": "葬仪如常：木乃伊 70 天后灵魂启程前往两真之殿，此前审判不能认领。婴儿或早夭者不受审，直入芦苇原。无名者不入冥界；葬仪不当（身体不全、没有咒语）走不完旅程：这两种审判一直候着。"
+      "help": "葬仪如常：木乃伊 70 天后灵魂启程前往两真之殿，此前审判不能认领。婴儿或早夭：未满 14 岁，由殿管理员在死亡登记之前标记；不受审，直入芦苇原。无名者不入冥界；葬仪不当（身体不全、没有咒语）走不完旅程：这两种审判一直候着。",
+      "not_an_early_death": "按登记的出生日期，这个灵魂已满 14 岁或没有出生日期，不能标为早夭。"
     },
     "baptism": {
       "label": "受洗",
@@ -2416,7 +2417,9 @@
       "method": "审判方式",
       "workflow_forced_original": "原审必走审批流程：流程走完才能执行处置；流程被驳回就重开一案。",
       "passed_barred_five_heinous": "罪目是五逆：直入阿鼻，不能判通过。",
-      "passed_barred_untruthful": "有否定告白记为「不实」：不能判通过。可判天平摇摆，另开一次称量。"
+      "passed_barred_untruthful": "有否定告白记为「不实」：不能判通过。可判天平摇摆，另开一次称量。",
+      "passed_barred_untruthful_final": "有否定告白记为「不实」，天平也已摇摆过一次：只能判不通过。",
+      "hears_again_hint": "存疑：证据不足，不判有无罪，补证后再审。重审：这次审理本身有误，不算数，从头再审。两者都会另开一案，不发落。"
     },
     "no_evidence": "暂无证据材料",
     "grounds": {
@@ -2584,7 +2587,8 @@
         "permission_denied": "没有权限",
         "generic": "操作未能完成",
         "assignee_out_of_scope": "对方的数据范围看不到这条数据",
-        "defer_reason_required": "写一句理由，才能放进待定"
+        "defer_reason_required": "写一句理由，才能放进待定",
+        "claim_limit": "你手上已有 {{limit}} 件未结案的案子，先结掉或放回一件"
       },
       "held_short": "到期后可认领",
       "held": "这桩审判候至 {{date}}：灵魂在枉死城，到那天才能认领。",
@@ -2640,7 +2644,8 @@
       "held_from": "暂不能认领 · {{date}} 起可认领",
       "held_reason": {
         "wangsi": "在枉死城候着"
-      }
+      },
+      "first_to_cite": "先认领这件案子，才能引用律条。"
     },
     "admission": {
       "title": "证据 · 采信",
@@ -2698,7 +2703,8 @@
         "destination_not_applicable": "执行失败：此案不设发落",
         "term_not_applicable": "该去处不计年限：永恒之所与埃及的去处都没有年限。",
         "retry_has_no_destination": "「重审」不发落：这件案子会另开一案再审，清空发落再结案。",
-        "passed_has_no_destination": "地府判无罪不发落：结案（审批流程走完）后直接进入轮回中，清空发落再结案。"
+        "passed_has_no_destination": "地府判无罪不发落：结案（审批流程走完）后直接进入轮回中，清空发落再结案。",
+        "heresy_goes_to_sixth_circle": "以「否认灵魂不灭」判不通过，只能去第六圈。清空去处再结案，会自动送往那里。"
       },
       "draft": "草稿 · 未提交",
       "filtered_by": "按裁决「{{verdict}}」过滤；不适用的列出但不可选，已满的仍可选。",
@@ -2706,7 +2712,8 @@
       "blocked": {
         "needs_unbaptised": "只收登记为未受洗的灵魂",
         "needs_denied_immortality": "只收登记为否认灵魂不灭的灵魂",
-        "needs_neutral_life": "只收登记为中立者的灵魂"
+        "needs_neutral_life": "只收登记为中立者的灵魂",
+        "needs_baptised": "未受洗或生于基督之前的灵魂不入天国，判通过入林勃"
       }
     },
     "row_mark": {
@@ -2730,7 +2737,7 @@
       "title": "称心",
       "scale": "心重 {{weight}} · 羽重 {{counterweight}}",
       "gives": "天平所给：{{verdict}}",
-      "wavering_hint": "判天平摇摆或退回重审：托特记下，心再称一次；没有去处。",
+      "wavering_hint": "判天平摇摆或退回重审：托特记下，心再称一次；没有去处。每件案子只能有一次。",
       "contradicts": "与天平不符",
       "result": {
         "LIGHTER": "未重于羽",
@@ -2744,7 +2751,7 @@
         "wavering_has_no_destination": "天平摇摆时不发落：清空发落再结案，会另开一次称量。",
         "wavering_with_open_cross": "这件案子挂着未结的跨域审判，先结跨域审判再重称。",
         "weighing_in_progress": "称心流程还没走完：托特、神庭、荷鲁斯、奥西里斯（或阿米特）走完之后才执行。",
-        "weighing_rejected": "称心流程被驳回：这件案子要重开或申诉，不能直接执行。",
+        "weighing_rejected": "称心流程被驳回：这件案子会另开一案重审，不能直接执行。",
         "weighing_wavers": "天平摇摆的旧处置不执行：另开一次称量。",
         "approval_flow_required": "原审须经审批流程结案，不能直接结案。",
         "weighing_flow_required": "埃及的案子须经称心流程结案，不能直接结案。"
@@ -2915,8 +2922,12 @@
     },
     "withdraw_conclusion": {
       "button": "撤回落印",
+      "button_early_death": "撤回早夭标记",
       "hint": "审批人还没有动手：撤回这一印，审批流程取消，案子另开一件，由本人重判。",
-      "confirm": "撤回这一印？审批流程会取消，发落作废，案子另开一件，由本人重判。",
+      "confirm": "审批流程会取消，发落作废，案子另开一件归本人重判。判词、引律条和采信会带到新案。",
+      "reason": "理由",
+      "reason_required": "请写明撤回的理由",
+      "confirm_early_death": "这个灵魂会按正常死亡重新上路：先防腐，再到两真之殿受审。新案回到队列，由官员认领。",
       "done": "已撤回落印，新案：{{case_number}}",
       "refusal": {
         "not_withdrawable": "只有已落印的原审可以撤回。",
@@ -5063,6 +5074,9 @@
       "cooldown_days": "转生申请冷却天数",
       "cooldown_hint": "最近一次终局驳回之后这么多天内不能再申请;0 到 365,留空用默认 30 天",
       "cooldown_invalid": "请填 0 到 365 之间的整数",
+      "claim_limit": "每位官员在手件数上限",
+      "claim_limit_hint": "一位官员最多同时认领几件未结案的案子；1 到 100，留空用默认 5。管理员改派不受此限。",
+      "claim_limit_invalid": "请填 1 到 100 之间的整数",
       "rebirth_quota_title": "转生配额",
       "rebirth_quota_body": "每道每月最多办几次转生。留空 = 不限。某道满了，灵魂留在原处等候转生，下月或调高后再办。有上限时，一半按等候先后发，一半每月 1 日 20:00（本殿时间）开放给灵魂在 App 里抢。",
       "rebirth_quota_body_single": "每月最多办几次转生。留空 = 不限。满了，灵魂留在原处等候转生，下月或调高后再办。有上限时，一半按等候先后发，一半每月 1 日 20:00（本殿时间）开放给灵魂在 App 里抢。",
@@ -6746,7 +6760,7 @@
       "unresolved": "还是没解决",
       "group_terms": "名词解释",
       "q_appeals": "三种申诉有什么不同",
-      "a_appeals": "审判申诉：对已结案审判的结果不服，在截止日前提出，每件审判最多两次，撤回也算一次。转生申诉：转生申请被驳回后，每份申请可以申诉一次。冤情申诉：押在枉死城、认为自己冤死时向城隍提出；查明不属实，隔几天可以再提。",
+      "a_appeals": "审判申诉：对已结案审判的结果不服，在截止日前提出，每件审判最多两次；没人认领时撤回不计次数，认领之后撤回算一次。判了通过的审判不能申诉；埃及两真之殿与希腊米诺斯的判决也不能申诉。转生申诉：转生申请被驳回后，每份申请可以申诉一次。冤情申诉：押在枉死城、认为自己冤死时向城隍提出；查明不属实，隔几天可以再提。",
       "q_merit": "功与过",
       "a_merit": "功过记录是这一世的账：做的好事记功，过错记过。两者相减，就是「本世账目」上面那个数。",
       "q_disposition": "处置",
@@ -7142,6 +7156,14 @@
     "social_muted_reason": {
       "title": "你已被禁言",
       "body": "你被禁言 {{days}} 天：{{reason}}"
+    },
+    "judgment_rehearing": {
+      "title": "案子要再审一次",
+      "body": "你的案子还没有定论，要再审一次。打开灵魂簿查看。"
+    },
+    "judgment_withdrawn": {
+      "title": "上一次的结论已撤回",
+      "body": "你的审判结论已撤回，案子会重新审理。打开灵魂簿查看。"
     }
   },
   "official_notify": {
@@ -7612,6 +7634,14 @@
       "title": "案件因灵魂被召回而作废",
       "body": "灵魂「{{soul}}」的审判超过期限仍未结案，{{tenant}}已强制召回灵魂，你手上的案件作废。理由：{{reason}}"
     },
+    "judgment_flow_ended_for_you": {
+      "title": "审批流程被结束",
+      "body": "{{by}} 结束了你落印的案件 {{soul}} 的审批流程，处置暂停执行。理由：{{reason}}"
+    },
+    "judgment_case_reopened_for_you": {
+      "title": "案件已重开",
+      "body": "{{by}} 重开了你落印的案件 {{soul}}，原结论作废，新案等待审理。"
+    },
     "soul_missing": {
       "title": "灵魂失踪",
       "body": "灵魂「{{soul}}」被标记为失踪。找到后请在灵魂详情页召回。"
@@ -8042,7 +8072,11 @@
       "no_mortal_sin": "已采信的罪都是小罪或已告解的大罪：不能判下地狱，应判炼狱。",
       "unbaptised_no_purgatory": "这个灵魂未受洗或生于基督之前：不能判炼狱（炼狱只收死于恩宠的人）。无更重的罪判通过（入林勃），有则判不通过。",
       "untruthful_confession": "有否定告白记为「不实」：不能判通过。可判天平摇摆，另开一次称量。",
-      "five_heinous_must_fail": "罪目是五逆：直入阿鼻，不能判通过。"
+      "five_heinous_must_fail": "罪目是五逆：直入阿鼻，不能判通过。",
+      "wavering_used": "天平已经摇摆过一次，这次必须判：不能再重称，也不能退回重审。",
+      "retry_needs_lead": "这件案子已经重审过两次，再重审要由殿管理员落印。",
+      "denials_unheard": "42 条否定告白还没听完，全部记录后才能落印。",
+      "heresy_cannot_pass": "这个灵魂登记为否认灵魂不灭，异端成立，不能判通过。"
     },
     "cross": {
       "title": "去处计划各站",
@@ -9344,7 +9378,8 @@
       "pending_a11y": "印 · 待落印",
       "a11y": "已落印",
       "done": "已落印",
-      "done_retry": "已落印，另开一案再审"
+      "done_retry": "已落印，另开一案再审",
+      "hold_note_no_appeal": "按住「落印」1 秒落下。落印后不能撤回；要改判由殿管理员更正结案。"
     }
   },
   "print": {
@@ -9551,11 +9586,13 @@
       "appeal_closed": "这份申诉已有结论或已撤回，不能再撤回。",
       "ladder_running": "这份申诉已进入申诉流程，流程走完前不能撤回。",
       "origin_flow_open": "这件审判的审批流程还没走完，走完之后才能申诉或上诉",
+      "no_appeal_in_two_truths": "两真之殿的判决不能申诉",
+      "passed_not_appealable": "这件审判判了通过，不能申诉",
       "soul_lost": "你的记录处于「失踪」状态，召回后才能申诉"
     },
     "file": "审判申诉",
     "file_title": "对这件审判申诉",
-    "file_body": "由另一位判官复核。每件审判最多申诉两次，撤回也算一次。",
+    "file_body": "由另一位判官复核。每件审判最多申诉两次。还没有人认领时撤回，不计次数；认领之后撤回，算一次。",
     "reason_label": "理由",
     "reason_required": "请写理由",
     "evidence_label": "新证据 · 选填",
@@ -9563,8 +9600,9 @@
     "submitted_toast": "审判申诉已提交",
     "withdraw": "撤回",
     "withdraw_title": "撤回这次申诉？",
-    "withdraw_body": "撤回也算一次。撤回后，这件审判还能申诉 {{left}} 次。",
-    "withdraw_body_last": "撤回也算一次。这是第二次，撤回后这件审判不能再申诉。",
+    "withdraw_body": "已有人认领，撤回算一次。撤回后，这件审判还能申诉 {{left}} 次。",
+    "withdraw_body_last": "已有人认领，撤回算一次。这是第二次，撤回后这件审判不能再申诉。",
+    "withdraw_body_free": "还没有人认领，撤回不计次数。撤回后，这件审判还能申诉 {{left}} 次。",
     "withdrawn_toast": "申诉已撤回",
     "original_verdict": "原判",
     "new_verdict": "新判",
@@ -10846,13 +10884,16 @@
     },
     "eg": {
       "body": "{{soul}}的心已在天平上称过。阿努比斯操秤，托特记录并宣读。",
+      "body_early_death": "{{soul}}早夭，不受审，没有称心。",
       "date": "{{year}}年{{month}}月{{day}}日 · {{hour}}",
       "seal": "两真之殿",
       "sign": "托特 记录并宣读",
       "title": "两真之殿 · 判词",
       "verdict": {
-        "fail": "心重于羽。交与阿米特。第二次死亡，不再存在。",
-        "pass": "其中未见恶。不得交与阿米特。荷鲁斯引其至奥西里斯座前，往芦苇原。"
+        "fail": "心重于羽。交与阿米特。第二次死亡，不再存在。此判不能申诉。",
+        "pass": "其中未见恶。不得交与阿米特。荷鲁斯引其至奥西里斯座前，往芦苇原。",
+        "early_death": "直入芦苇原。",
+        "untruthful": "心不重于羽，但否定告白中有不实，天平已摇摆过一次。交与阿米特。第二次死亡，不再存在。此判不能申诉。"
       }
     },
     "eu": {
@@ -10898,7 +10939,8 @@
         "just": "判决佩在身前，向右，向上穿过天。千年之后归于草地。",
         "unjust": "判决佩在身后，向左，向下。每一件不义受十倍之罚，百年为一期，千年之后归于草地。"
       }
-    }
+    },
+    "on_behalf": "{{name}} 代办"
   },
   "loading": {
     "cn": "判官正在调卷…",
@@ -10945,6 +10987,7 @@
       "handler": "经手",
       "claimed": "{{name}} · 认领于 {{date}}",
       "unclaimed": "还没有人认领",
+      "sealed_by_officer": "{{name}} 落印",
       "recent": "最近三条记录",
       "recent_none": "还没有记录。",
       "unreadable": "没有读名册的权限"
@@ -11032,6 +11075,10 @@
         "hint_flow": "选定去处、写好判词后落印。落印后进入审批。",
         "sealed_note": "落印后不能撤回；要改判只能走申诉。",
         "sealed_note_flow": "落印后进入了审批：驳回会重开一案；审批走完后，要改判只能走申诉。",
+        "sealed_note_early_death": "早夭者不受审，没有称心，直入芦苇原。误标的由殿管理员撤回。",
+        "sealed_note_flow_passed": "落印后进入了审批：驳回会重开一案；审批走完后，判了通过的案子不能申诉。",
+        "sealed_note_passed": "落印后不能撤回；判了通过的案子不能申诉。",
+        "sealed_note_retry": "不是终局：已另开一案再审。",
         "hint_retry": "选定去处、写好判词后落印。落印后不进审批，另开一案再审。",
         "voided_withdrawn": "已撤回",
         "voided_reading_changed": "读数已变",
@@ -11040,14 +11087,17 @@
         "voided_note": "这份落印没有走完审批，不再作数，也没有判决文书。",
         "voided_retrial": "新案 {{case}}",
         "sealed_note_flow_by_civ": {
-          "gr": "落印后进入了审批：驳回会重开一案；审批走完后就是终裁，无可申诉。"
+          "gr": "落印后进入了审批：驳回会重开一案；审批走完后就是终裁，无可申诉。",
+          "eg": "落印后进入了审批：驳回会重开一案；审批走完后就是定案，两真之殿的判决不能申诉。"
         },
         "sealed_note_by_civ": {
-          "gr": "落印后不能撤回；米诺斯的判决是终裁，无可申诉。"
+          "gr": "落印后不能撤回；米诺斯的判决是终裁，无可申诉。",
+          "eg": "落印后不能撤回；两真之殿的判决不能申诉。"
         },
         "seal_appears": "落印后会在这里出现印",
         "full_text": "看判词全文",
-        "sealed_by": "{{date}} · {{judge}}"
+        "sealed_by": "{{date}} · {{judge}}",
+        "sealed_on_behalf": "{{name}} 代办"
       },
       "where": {
         "station": "第 {{n}} 站",

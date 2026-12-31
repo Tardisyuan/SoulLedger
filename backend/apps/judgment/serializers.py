@@ -33,7 +33,7 @@ from apps.judgment.models import (
     Verdict,
     open_judgments,
 )
-from apps.judgment.services import EvidenceAdmissionService, verdicts_barred_by_gravity
+from apps.judgment.services import EvidenceAdmissionService, barred_verdicts
 from apps.ledger.serializers import LedgerSummarySerializer
 from apps.org.ownership import check_owner_org, owner_org_field
 from apps.realms.models import Realm
@@ -181,6 +181,8 @@ class JudgmentSerializer(ArchiveSerializerMixin, FieldPermissionMixin, SoulField
     # 认领 / 暂缓(apps/judgment/claims.py)。全部只读:只有那几个动作能写,它们在行锁下写。
     claimed_by_name = serializers.SerializerMethodField()
     deferred_by_name = serializers.SerializerMethodField()
+    # 落印的官员:判官没有关联神祇(`judge` 为空)时,文书与案卷落他的名字。
+    concluded_by_name = serializers.SerializerMethodField()
     # 官员端「{name}请求改派」那一行要名字(Design 第四十批 O-a)。
     reassign_requested_by_name = serializers.SerializerMethodField()
     # 队列一行要显示的两个数,免得每行再请求一次灵魂与证据。
@@ -245,7 +247,7 @@ class JudgmentSerializer(ArchiveSerializerMixin, FieldPermissionMixin, SoulField
             "id", "case_number", "soul", "soul_name", "civilization", "judge", "judge_name", "judge_name_en",
             "court", "realm_id", "evidence_json", "confession", "summary", "verdict", "notes",
             "citations",
-            "is_final", "created_at", "concluded_at", "untimely", "held_until", "duat_stage", "ferry_barred",
+            "is_final", "created_at", "concluded_at", "concluded_by_name", "sealed_on_behalf", "untimely", "held_until", "duat_stage", "ferry_barred",
             "wangsi_held", "conclude_refusal", "can_edit", "flow_cancelled", "can_withdraw",
             "kind", "amends_plan_id",
             "draft_verdict", "draft_saved_at", "draft_version",
@@ -279,7 +281,7 @@ class JudgmentSerializer(ArchiveSerializerMixin, FieldPermissionMixin, SoulField
         # `kind` / `amends_plan_id` 只读:由服务端定(docs/ARCHITECTURE-sentence-plan.md §4),
         # 不由 POST 的 body 定 —— 灵魂有进行中的计划即 AMENDMENT;REOPEN 只由批准请求时开。
         read_only_fields = [
-            *ARCHIVE_FIELDS, "civilization", "verdict", "is_final", "concluded_at", "kind", "amends_plan_id", "untimely", "held_until", "duat_stage",
+            *ARCHIVE_FIELDS, "civilization", "verdict", "is_final", "concluded_at", "sealed_on_behalf", "kind", "amends_plan_id", "untimely", "held_until", "duat_stage",
             "draft_verdict", "draft_saved_at", "draft_version",
             "draft_destination_realm_id", "draft_term_years", "draft_eternal",
             "claimed_by", "claimed_at", "deferred_at", "deferred_by", "defer_reason",
@@ -325,6 +327,9 @@ class JudgmentSerializer(ArchiveSerializerMixin, FieldPermissionMixin, SoulField
 
     def get_claimed_by_name(self, obj) -> str | None:
         return self._user_name(obj.claimed_by)
+
+    def get_concluded_by_name(self, obj) -> str | None:
+        return self._user_name(obj.concluded_by)
 
     def get_deferred_by_name(self, obj) -> str | None:
         return self._user_name(obj.deferred_by)
@@ -407,8 +412,9 @@ class JudgmentSerializer(ArchiveSerializerMixin, FieldPermissionMixin, SoulField
         user = getattr(request, "user", None)
         # Cheap columns first: only the caller's own sealed original cases go on to read the flow and its nodes.
         # ponytail: a list of a judge's own pending seals reads each flow's nodes (one query per row); annotate if it shows.
-        if (user is None or not user.is_authenticated or obj.concluded_by_id != user.pk or not obj.is_final
-                or obj.kind != "ORIGINAL"):
+        # An early death was sealed by its mark, not by an officer: the lead's to take back (`withdrawal_refusal`).
+        if (user is None or not user.is_authenticated or not obj.is_final or obj.kind != "ORIGINAL"
+                or (obj.concluded_by_id != user.pk and obj.duat_stage != "EARLY_DEATH")):
             return False
         from apps.judgment.weighing import withdrawal_refusal
 
@@ -437,7 +443,7 @@ class JudgmentSerializer(ArchiveSerializerMixin, FieldPermissionMixin, SoulField
         # 暂居只读(原属殿读暂居地的案子,决定 24):暂居地经手官员的名字不给,只看案子在哪一殿。
         viewer = viewer_tenant_id(self.context.get("request"))
         if not sees(viewer, instance.tenant_id):
-            for field in ("claimed_by", "claimed_by_name", "deferred_by", "deferred_by_name",
+            for field in ("claimed_by", "claimed_by_name", "concluded_by_name", "deferred_by", "deferred_by_name",
                           "reassign_requested_by", "reassign_requested_by_name"):
                 if field in data:
                     data[field] = None
@@ -652,7 +658,7 @@ class JudgmentDetailSerializer(JudgmentSerializer):
     final_review_by = serializers.SerializerMethodField()
     # 审批被驳回 / 撤回的原审:结论不作数,没有判决文书,页头标出并链到新案;否则 null。
     voided = serializers.SerializerMethodField()
-    # 欧洲:按已采信的罪此刻落不了的裁决 → 拒绝码(`services.verdicts_barred_by_gravity`);没有是空的。
+    # 调用者此刻落不了的裁决 → 拒绝码(`services.barred_verdicts`:欧洲按已采信的罪,各殿再审几次);没有是空的。
     barred_verdicts = serializers.SerializerMethodField()
     # 判决文书读的处置(炼狱第几层、第十殿的六道建议);没有处置为 null。
     disposition = serializers.SerializerMethodField()
@@ -673,7 +679,9 @@ class JudgmentDetailSerializer(JudgmentSerializer):
             cycle=obj.cycle, record_type__in=EvidenceAdmissionService.SCORED_TYPES).count()
 
     def get_barred_verdicts(self, obj) -> dict[str, str]:
-        return verdicts_barred_by_gravity(obj)
+        request = self.context.get("request")
+        user = getattr(request, "user", None)
+        return barred_verdicts(obj, user if user is not None and user.is_authenticated else None)
 
     @extend_schema_field(JudgmentVoidedSerializer(allow_null=True))
     def get_voided(self, obj):
@@ -758,11 +766,15 @@ class JudgmentDetailSerializer(JudgmentSerializer):
         return result
 
 
+#: 判词(草稿与落印)最多多少字。
+MAX_VERDICT_CHARS = 10000
+
+
 class JudgmentDraftWriteSerializer(serializers.Serializer):
     """Input for `PATCH /judgment/{id}/draft/`. `version` is the
     `draft_version` the caller last saw; either content field may be omitted."""
     version = serializers.IntegerField(min_value=0)
-    notes = serializers.CharField(required=False, allow_blank=True)
+    notes = serializers.CharField(required=False, allow_blank=True, max_length=MAX_VERDICT_CHARS)
     draft_verdict = serializers.ChoiceField(choices=Verdict.choices, required=False, allow_null=True)
     # 「戊 · 发落」的草稿。界域须是本案租户、本文明、未软删的(视图查);容量与裁决可去留给结案。
     draft_destination_realm_id = serializers.UUIDField(required=False, allow_null=True)
@@ -807,7 +819,7 @@ class JudgmentConcludeSerializer(serializers.Serializer):
     verdict = serializers.ChoiceField(choices=["PASSED", "FAILED", "PURGATORY", "RETRY"])
     # 判词必填(用户 2026-12-31),但空的在结案事务里答 400 `note_required`(`services.py`),不在这里:
     # 这里拒的是没有 `code` 的字段错误,而且会抢在「已结案」「别人认领了」这些更要紧的拒绝前面。
-    notes = serializers.CharField(required=False, allow_blank=True, default="")
+    notes = serializers.CharField(required=False, allow_blank=True, default="", max_length=MAX_VERDICT_CHARS)
     # Absent = no workflow, except while a cross-realm judgment is open on the case (第四十三批): then the
     # conclusion generates one and the bench is merged into it; an explicit false is refused (400
     # `workflow_required`). Null rather than a False default so "not said" and "said no" stay apart.
@@ -855,7 +867,8 @@ class JudgmentDestinationOptionSerializer(serializers.ModelSerializer):
     default_term_years = serializers.SerializerMethodField()
     # 裁决去得了、但灵魂的登记够不上的门缺哪一项(`disposition.destination.unmet_fact`);其余为空。
     blocked_reason = serializers.ChoiceField(
-        choices=["needs_unbaptised", "needs_denied_immortality", "needs_neutral_life"], allow_blank=True, read_only=True)
+        choices=["needs_unbaptised", "needs_baptised", "needs_denied_immortality", "needs_neutral_life"],
+        allow_blank=True, read_only=True)
 
     class Meta:
         model = Realm

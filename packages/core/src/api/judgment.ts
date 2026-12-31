@@ -83,6 +83,10 @@ export interface Judgment extends ArchiveFields {
    */
   claimed_by?: number | null;
   claimed_by_name?: string | null;
+  /** 落印的官员(User 的显示名);判官没有关联神祇时 `judge_name` 为空,案卷与文书落这个名字。 */
+  concluded_by_name?: string | null;
+  /** 没有殿的管理员落的印:案卷与文书注明「代办」。 */
+  sealed_on_behalf?: boolean;
   claimed_at?: string | null;
   /** 暂缓. Non-null puts the case in the `deferred` group and out of `next/`. */
   deferred_at?: string | null;
@@ -822,8 +826,9 @@ export const judgmentApi = {
    * 201 是新案;409 `not_cancelled`(流程不是 CANCELLED)/ `cannot_reopen`(灵魂已安置,改走重开或申诉)。
    */
   reopenCancelled: (id: string) => api.post<Judgment>(`/judgment/${id}/reopen-cancelled/`),
-  /** 落印的判官在第一位审批人动手前撤回这一印;回的是另开、由他认领的新案。 */
-  withdrawConclusion: (id: string) => api.post<Judgment>(`/judgment/${id}/withdraw-conclusion/`),
+  /** 落印的判官在第一位审批人动手前撤回这一印,理由必填(400 `reason_required`);回的是另开、由他认领的新案。
+   *  误标的早夭由持 judgment.assign 的人撤,新案回到队列。 */
+  withdrawConclusion: (id: string, reason: string) => api.post<Judgment>(`/judgment/${id}/withdraw-conclusion/`, { reason }),
   cite: (id: string, statute: string, note = "") =>
     api.post<JudgmentCitation>(`/judgment/${id}/citations/`, { statute, note }),
   uncite: (id: string, statute: string) =>
@@ -1048,6 +1053,8 @@ export const SENTENCE_PLAN_REFUSAL_CODES = [
   // 请求只由原审判官本人(不在职、或请求就是他提的时,原属殿持 judgment.assign 的人)决定(2026-10-29 第 20 条;
   // 加减项自 2026-12-30);提请求的人不能批自己的。
   "not_original_judge", "own_request",
+  // 用户 2027-01-01:埃及的天平只能摇摆一次;别处第三次重审起要殿管理员;42 条告白没听完不落印;异端成立不能判通过。
+  "wavering_used", "retry_needs_lead", "denials_unheard", "heresy_cannot_pass",
 ] as const;
 
 /** 结案接口的拒绝码里属于发落的那几个 —— 页面据此把拒绝画在 戊 · 发落 那一节,而不是弹通用 toast。 */
@@ -1062,6 +1069,8 @@ export const PLACEMENT_REFUSALS = [
   "retry_has_no_destination",
   // 地府判无罪不发落,结案后直接候转世(同上)。
   "passed_has_no_destination",
+  // 欧洲以「否认灵魂不灭」判不通过,只去第六圈(用户 2027-01-01)。
+  "heresy_goes_to_sixth_circle",
 ] as const;
 
 /** 埃及称心的结案拒绝(apps/judgment/weighing.py),各有一句译文 `judgment.weighing.errors.*`。

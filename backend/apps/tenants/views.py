@@ -16,6 +16,7 @@ from apps.core.permissions import (
 from apps.core.tenant import scope_to_tenant
 from apps.core.viewsets import AuditUserViewSetMixin, CodenameViewSetMixin
 from apps.tenants.models import (
+    CLAIM_LIMIT_SETTING,
     DEADLINE_SETTING,
     REBIRTH_COOLDOWN_SETTING,
     SELF_SERVICE_SETTING,
@@ -47,6 +48,7 @@ def _snapshot(tenant):
         snap[key] = (tenant.settings or {}).get(key)
     snap[SELF_SERVICE_SETTING] = (tenant.settings or {}).get(SELF_SERVICE_SETTING) is not False  # 缺省 = 开
     snap[DEADLINE_SETTING] = (tenant.settings or {}).get(DEADLINE_SETTING)
+    snap[CLAIM_LIMIT_SETTING] = (tenant.settings or {}).get(CLAIM_LIMIT_SETTING)
     snap[TIMEZONE_SETTING] = (tenant.settings or {}).get(TIMEZONE_SETTING)
     snap["mfa_required_roles"] = sorted(required_roles(tenant))
     snap[WANGSI_REFILE_SETTING] = (tenant.settings or {}).get(WANGSI_REFILE_SETTING)

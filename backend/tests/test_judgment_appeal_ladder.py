@@ -7,7 +7,7 @@ from apps.judgment.models import Judgment, JudgmentAppeal
 from apps.notifications.models import UserNotification
 from apps.souls.models import Soul
 from apps.workflow.models import ApprovalWorkflow, ApprovalWorkflowStatus, CaseType
-from apps.workflow.services import NoAppealAboveMinosError, WorkflowService
+from apps.workflow.services import NoAppealError, WorkflowService
 from tests import sentence_plan_support as sp
 from tests import test_judgment_appeals as base
 from tests.soul_account_support import officer_client
@@ -220,7 +220,7 @@ def test_a_running_ladder_waits_in_the_unclaimed_queue_not_under_review(case):
 def test_a_greek_appeal_flow_is_refused_not_built(gr_tenant):
     soul = Soul.objects.create(name="希腊申诉魂", tenant=gr_tenant)
     assert soul.civilization == "GREEK"
-    with pytest.raises(NoAppealAboveMinosError):
+    with pytest.raises(NoAppealError):
         WorkflowService.start_workflow(soul, case_type=CaseType.APPEAL, tenant=gr_tenant, is_appeal=True)
     assert not ApprovalWorkflow.all_objects.filter(soul=soul).exists()
 

@@ -219,6 +219,21 @@ the soul takes one with `POST /me/rebirth-applications/seat/`, and reads its sta
 A record carries `rebirth_continent` (四大部洲); `reborn` accepts it only for a 地府 rebirth into the human
 path, else 400 `rebirth_continent_not_applicable`.
 
+### Judgment rules added 2027-01-01
+
+- Rehearing: the Egyptian scale wavers at most once per case (409 `wavering_used`); elsewhere the third rehearing and
+  later need `judgment.assign` (403 `retry_needs_lead`). The new case goes back to the same judge.
+- Egypt: every denial is heard before the seal (409 `denials_unheard`), and there is no appeal (`no_appeal_in_two_truths`).
+  A PASSED judgment is not appealable anywhere (`passed_not_appealable`).
+- `POST judgment/{id}/withdraw-conclusion/` takes a required `reason`; it also undoes an early death marked in error
+  (`judgment.assign`).
+- Claiming is limited per officer (409 `claim_limit` with `limit`; `Tenant.judgment_claim_limit`, default 5). Citing needs
+  the case claimed (409 `not_claimed`).
+- Europe: a recorded denial of immortality cannot pass (400 `heresy_cannot_pass`) and, failed for it, goes only to the
+  sixth circle (`heresy_goes_to_sixth_circle`).
+- An appeal withdrawn before anybody claims it does not use up a round; in an appeal's flow the officers of the original
+  judgment decide no station; refusing any approval station needs `notes` (400 `reason_required`).
+
 ### Workflow rules added 2026-10-29
 
 Not endpoints but refusals the approval routes now give (`backend/apps/workflow/`, `apps/judgment/`):

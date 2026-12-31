@@ -35,7 +35,6 @@ BASELINE = {
     "apps/disposition/destination.py": 2,
     "apps/disposition/expiry.py": 1,
     "apps/disposition/serializers.py": 1,
-    "apps/judgment/appeals.py": 1,
     "apps/judgment/city_god_views.py": 1,
     "apps/judgment/city_gods.py": 1,
     "apps/judgment/claims.py": 1,
@@ -54,7 +53,7 @@ BASELINE = {
     "apps/souls/models.py": 8,
     "apps/souls/serializers.py": 5,
     "apps/souls/stations.py": 2,
-    "apps/workflow/services.py": 4,
+    "apps/workflow/services.py": 2,
 }
 
 

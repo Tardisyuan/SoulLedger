@@ -144,8 +144,10 @@ export function useUpdateSoul() {
       qc.invalidateQueries({ queryKey: soulKeys.all });
       notify("souls.form.update_success", "success");
     },
-    onError: () => {
-      notify("souls.detail.error_update", "error");
+    onError: (error) => {
+      // 早夭:按出生日期已满 14 岁或没有出生日期(服务端按殿的今天算),说清楚为什么没存下。
+      const tooOld = problemErrors(error).some((e) => e.code === "not_an_early_death");
+      notify(tooOld ? "souls.duat_passage.not_an_early_death" : "souls.detail.error_update", "error");
     },
   });
 }

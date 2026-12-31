@@ -700,11 +700,11 @@
       "correct_settlement": {
         "action": "Correct settlement",
         "title": "Correct the settlement",
-        "message": "The soul goes back to Disposed; its judgments and dispositions stay, and the reason is written to the audit log on its own.",
+        "message": "The soul goes back to Disposed; its earlier judgments and dispositions stay on record. The plan is opened again and a reopened judgment is created in your hands. Next, judge that case; once concluded, the new verdict decides where the soul goes. The reason is written to the audit log on its own.",
         "reason": "Reason",
         "reason_required": "A reason is required",
         "confirm": "Correct",
-        "success": "Settlement corrected; the soul is back to Disposed",
+        "success": "Settlement corrected. The reopened judgment is in your hands; go and judge it.",
         "failed": "Could not correct the settlement"
       },
       "case_open": "Open",
@@ -877,7 +877,8 @@
       "EARLY_DEATH": "Infant or early death",
       "NAMELESS": "Nameless",
       "IMPROPER_BURIAL": "Improper burial",
-      "help": "Proper burial: after 70 days of embalming the soul sets out for the Hall of Two Truths; the judgment can’t be claimed before then. An infant or early death is not judged and goes straight to the Field of Reeds. The nameless do not enter the underworld, and an improper burial (body not intact, no spells) cannot complete the journey: both judgments stay held."
+      "help": "Proper burial: after 70 days of embalming the soul sets out for the Hall of Two Truths; the judgment can’t be claimed before then. Infant or early death: under 14, marked by the hall administrator before the death is registered; not judged, and goes straight to the Field of Reeds. The nameless do not enter the underworld, and an improper burial (body not intact, no spells) cannot complete the journey: both judgments stay held.",
+      "not_an_early_death": "By its recorded birth date this soul has turned 14, or it has no birth date; it cannot be marked an early death."
     },
     "baptism": {
       "label": "Baptism",
@@ -2416,7 +2417,9 @@
       "method": "Method",
       "workflow_forced_original": "An original judgment always runs its approval workflow: the disposition is executed once it finishes; a refused workflow reopens the case.",
       "passed_barred_five_heinous": "The offence is one of the five heinous crimes: it cannot be passed.",
-      "passed_barred_untruthful": "A denial was recorded as untrue: the verdict cannot be passed. The scale can be left wavering for a new weighing."
+      "passed_barred_untruthful": "A denial was recorded as untrue: the verdict cannot be passed. The scale can be left wavering for a new weighing.",
+      "passed_barred_untruthful_final": "A denial was recorded as untrue and the scale has wavered once already: the verdict can only be Failed.",
+      "hears_again_hint": "Unresolved: the evidence settles nothing; the case is heard again once more is gathered. Retry: this hearing itself went wrong and is heard again from the start. Either opens a new case and places the soul nowhere."
     },
     "no_evidence": "No evidence on file",
     "grounds": {
@@ -2584,7 +2587,8 @@
         "permission_denied": "Permission denied",
         "generic": "The action did not go through",
         "assignee_out_of_scope": "That officer’s data scope cannot see this record",
-        "defer_reason_required": "Write a reason to move it to Deferred"
+        "defer_reason_required": "Write a reason to move it to Deferred",
+        "claim_limit": "You already hold {{limit}} open cases; conclude one or put one back first"
       },
       "held_short": "Can be claimed after that date",
       "held": "This judgment is held until {{date}}: the soul is in the City of Wrongful Death and can’t be claimed before then.",
@@ -2640,7 +2644,8 @@
       "held_from": "Not claimable yet · from {{date}}",
       "held_reason": {
         "wangsi": "Waiting in the City of the Wrongfully Dead"
-      }
+      },
+      "first_to_cite": "Claim this case before citing a statute."
     },
     "admission": {
       "title": "Evidence · admission",
@@ -2698,7 +2703,8 @@
         "destination_not_applicable": "Not executed: this case has no placement",
         "term_not_applicable": "This destination takes no term: eternal realms and the Egyptian outcomes have none.",
         "retry_has_no_destination": "A RETRY sends the soul nowhere: the case is heard again. Clear the placement and conclude.",
-        "passed_has_no_destination": "Acquitted in Diyu, the soul is not placed: once the case is concluded (and its approval flow completes) it awaits rebirth. Clear the placement and conclude."
+        "passed_has_no_destination": "Acquitted in Diyu, the soul is not placed: once the case is concluded (and its approval flow completes) it awaits rebirth. Clear the placement and conclude.",
+        "heresy_goes_to_sixth_circle": "A soul failed for denying immortality goes only to the sixth circle. Clear the placement and conclude; it is routed there."
       },
       "draft": "Draft · not submitted",
       "filtered_by": "Filtered by the verdict “{{verdict}}”; realms it cannot reach are listed but cannot be chosen, full ones still can.",
@@ -2706,7 +2712,8 @@
       "blocked": {
         "needs_unbaptised": "only for a soul recorded as unbaptised",
         "needs_denied_immortality": "only for a soul recorded as denying immortality",
-        "needs_neutral_life": "only for a soul recorded as neutral in life"
+        "needs_neutral_life": "only for a soul recorded as neutral in life",
+        "needs_baptised": "not for a soul unbaptised or born before Christ; Passed sends it to Limbo"
       }
     },
     "row_mark": {
@@ -2730,7 +2737,7 @@
       "title": "Weighing of the heart",
       "scale": "Heart {{weight}} · feather {{counterweight}}",
       "gives": "The scale gives: {{verdict}}",
-      "wavering_hint": "The scale wavers, or Retry: Thoth records it and the heart is weighed again; no destination.",
+      "wavering_hint": "The scale wavers, or Retry: Thoth records it and the heart is weighed again; no destination. Once per case.",
       "contradicts": "Contradicts the scale",
       "result": {
         "LIGHTER": "Not heavier than the feather",
@@ -2744,7 +2751,7 @@
         "wavering_has_no_destination": "A wavering scale sends the soul nowhere: clear the placement; a new weighing is opened.",
         "wavering_with_open_cross": "A cross-realm judgment is open on this case; conclude it before weighing again.",
         "weighing_in_progress": "The weighing flow is still running: execution waits for Thoth, the tribunal, Horus and Osiris (or Ammit).",
-        "weighing_rejected": "A station refused the weighing flow: reopen or appeal the case; it cannot be executed.",
+        "weighing_rejected": "A station refused the weighing flow: the case is heard again as a new one; it cannot be executed.",
         "weighing_wavers": "A disposition parked by a wavering scale is not executed: open a new weighing.",
         "approval_flow_required": "An original judgment is concluded through its approval workflow, not directly.",
         "weighing_flow_required": "An Egyptian case is concluded through the weighing flow, not directly."
@@ -2915,8 +2922,12 @@
     },
     "withdraw_conclusion": {
       "button": "Withdraw the seal",
+      "button_early_death": "Withdraw the early-death mark",
       "hint": "No approver has acted yet: withdraw this seal, cancel the approval flow, and judge the case again as a new case.",
-      "confirm": "Withdraw this seal? The approval flow is cancelled, the disposition is voided, and the case comes back to you as a new case.",
+      "confirm": "The approval flow is cancelled, the disposition is voided, and the case comes back to you as a new case. Your verdict text, citations and evidence rulings carry over.",
+      "reason": "Reason",
+      "reason_required": "Write why you are withdrawing it",
+      "confirm_early_death": "The soul sets out again as an ordinary death: embalming, then judgment in the Hall of Two Truths. The new case waits in the queue to be claimed.",
       "done": "Seal withdrawn. New case: {{case_number}}",
       "refusal": {
         "not_withdrawable": "Only a sealed original case can have its seal withdrawn.",
@@ -5063,6 +5074,9 @@
       "cooldown_days": "Rebirth application cooldown (days)",
       "cooldown_hint": "Days after the last final rejection before a soul may apply again; 0 to 365, empty uses the default of 30",
       "cooldown_invalid": "Enter a whole number from 0 to 365",
+      "claim_limit": "Open cases per officer",
+      "claim_limit_hint": "How many open cases one officer may claim at once; 1 to 100, empty uses the default of 5. Reassigning is not limited.",
+      "claim_limit_invalid": "Enter a whole number from 1 to 100",
       "rebirth_quota_title": "Rebirth quota",
       "rebirth_quota_body": "The most rebirths each path may take in a month. Leave blank for no limit. When a path is full, souls wait among those awaiting rebirth until next month or until the limit is raised. With a limit, half the places go by waiting order and half open on the 1st at 20:00 (this hall's time) for souls to take in the App.",
       "rebirth_quota_body_single": "The most rebirths this hall may take in a month. Leave blank for no limit. When it is full, souls wait among those awaiting rebirth until next month or until the limit is raised. With a limit, half the places go by waiting order and half open on the 1st at 20:00 (this hall's time) for souls to take in the App.",
@@ -6746,7 +6760,7 @@
       "unresolved": "Still need help",
       "group_terms": "Terms",
       "q_appeals": "The three kinds of appeal",
-      "a_appeals": "Judgment appeal: you dispute a concluded judgment; file it before its deadline, at most twice per judgment, and a withdrawal counts. Rebirth appeal: a rejected rebirth application can be appealed once. Grievance: held in the City of Wrongful Death and believing your death unjust, you petition the City God; if it is found untrue you may file again after a few days.",
+      "a_appeals": "Judgment appeal: you dispute a concluded judgment; file it before its deadline, at most twice per judgment. Withdrawing before anyone claims it does not count; after that it does. A judgment that passed you cannot be appealed, nor can those of the Egyptian Hall of Two Truths or of Minos in Greece. Rebirth appeal: a rejected rebirth application can be appealed once. Grievance: held in the City of Wrongful Death and believing your death unjust, you petition the City God; if it is found untrue you may file again after a few days.",
       "q_merit": "Merit and demerit",
       "a_merit": "Your records are this life’s account: good deeds are merit, wrongs are demerit. Merit minus demerit is the number above “This life’s ledger”.",
       "q_disposition": "Disposition",
@@ -7142,6 +7156,14 @@
     "social_muted_reason": {
       "title": "You are muted",
       "body": "You are muted for {{days}} days: {{reason}}"
+    },
+    "judgment_rehearing": {
+      "title": "Your case will be heard again",
+      "body": "There is no verdict yet: your case will be heard once more. Open Soul Ledger to see it."
+    },
+    "judgment_withdrawn": {
+      "title": "The earlier verdict was withdrawn",
+      "body": "Your verdict has been withdrawn and the case will be heard again. Open Soul Ledger to see it."
     }
   },
   "official_notify": {
@@ -7612,6 +7634,14 @@
       "title": "Case voided: the soul was recalled",
       "body": "The judgment of soul {{soul}} was past its deadline, so {{tenant}} has recalled the soul and your case is void. Reason: {{reason}}"
     },
+    "judgment_flow_ended_for_you": {
+      "title": "Approval flow ended",
+      "body": "{{by}} ended the approval flow of {{soul}}, a case you sealed; its disposition is on hold. Reason: {{reason}}"
+    },
+    "judgment_case_reopened_for_you": {
+      "title": "Case reopened",
+      "body": "{{by}} reopened the case of {{soul}} that you sealed; the earlier verdict is void and a new case is open."
+    },
     "soul_missing": {
       "title": "Soul marked lost",
       "body": "{{soul}} was marked lost. Once found, recall the soul from its page."
@@ -8042,7 +8072,11 @@
       "no_mortal_sin": "Every admitted sin is venial or absolved: not hell. Give Purgatory.",
       "unbaptised_no_purgatory": "This soul is unbaptised or was born before Christ: not Purgatory, which holds those who died in grace. With no heavier sin give Passed (Limbo); otherwise Failed.",
       "untruthful_confession": "A denial in the negative confession was recorded as untrue: the verdict can’t be Passed. Let the scale waver to weigh again.",
-      "five_heinous_must_fail": "The offence is one of the five heinous crimes: the verdict cannot be passed."
+      "five_heinous_must_fail": "The offence is one of the five heinous crimes: the verdict cannot be passed.",
+      "wavering_used": "The scale has wavered once already: judge now. It cannot be weighed or heard again.",
+      "retry_needs_lead": "This case has been heard again twice; another rehearing must be sealed by the hall administrator.",
+      "denials_unheard": "Not all 42 denials have been heard; record every one before sealing.",
+      "heresy_cannot_pass": "This soul is recorded as denying immortality: the heresy stands and the verdict cannot be Passed."
     },
     "cross": {
       "title": "Placement plan stops",
@@ -9344,7 +9378,8 @@
       "pending_a11y": "Seal · not yet set",
       "a11y": "Sealed",
       "done": "Sealed",
-      "done_retry": "Sealed; a new case is open to hear it again"
+      "done_retry": "Sealed; a new case is open to hear it again",
+      "hold_note_no_appeal": "Hold Seal for one second. A seal cannot be withdrawn; the hall administrator corrects the settlement to change it."
     }
   },
   "print": {
@@ -9551,11 +9586,13 @@
       "appeal_closed": "This appeal has already been decided or withdrawn.",
       "ladder_running": "This appeal is in the appeal flow; it cannot be withdrawn until the flow is done.",
       "origin_flow_open": "This judgment’s approval workflow has not finished; you can appeal once it has",
+      "no_appeal_in_two_truths": "Judgments of the Hall of Two Truths cannot be appealed",
+      "passed_not_appealable": "This judgment was a pass; it cannot be appealed",
       "soul_lost": "Your record is marked lost; you can appeal once the hall recalls you"
     },
     "file": "Judgment appeal",
     "file_title": "Appeal this judgment",
-    "file_body": "Another judge reviews it. Each judgment can be appealed at most twice; a withdrawn appeal counts as one.",
+    "file_body": "Another judge reviews it. Each judgment can be appealed at most twice. Withdrawing before anyone claims it does not count; withdrawing after that counts as one.",
     "reason_label": "Why you’re appealing",
     "reason_required": "Please give a reason",
     "evidence_label": "New evidence · optional",
@@ -9563,8 +9600,9 @@
     "submitted_toast": "Judgment appeal submitted",
     "withdraw": "Withdraw",
     "withdraw_title": "Withdraw this appeal?",
-    "withdraw_body": "A withdrawn appeal still counts. After this you can appeal this judgment {{left}} more time.",
-    "withdraw_body_last": "A withdrawn appeal still counts. This is the second one; after this the judgment can’t be appealed again.",
+    "withdraw_body": "It has been claimed, so withdrawing counts as one. After this you can appeal this judgment {{left}} more time.",
+    "withdraw_body_last": "It has been claimed, so withdrawing counts as one. This is the second one; after this the judgment can’t be appealed again.",
+    "withdraw_body_free": "Nobody has claimed it yet, so withdrawing does not count. After this you can still appeal this judgment {{left}} more time(s).",
     "withdrawn_toast": "Appeal withdrawn",
     "original_verdict": "Original verdict",
     "new_verdict": "New verdict",
@@ -10846,13 +10884,16 @@
     },
     "eg": {
       "body": "The heart of {{soul}} has been weighed on the scale. Anubis tended the scale; Thoth recorded and proclaimed.",
+      "body_early_death": "{{soul}} died a child: no trial, and the heart was not weighed.",
       "date": "{{day}} {{month_name}} {{year}} · {{hour}}",
       "seal": "Hall of Two Truths",
       "sign": "Recorded and proclaimed by Thoth",
       "title": "Hall of Two Truths · judgment",
       "verdict": {
-        "fail": "The heart is heavier than the feather. Given to Ammit. The second death: it exists no more.",
-        "pass": "No wickedness has been found in it. Let it not be given to Ammit. Horus leads the soul before Osiris, and on to the Field of Reeds."
+        "fail": "The heart is heavier than the feather. Given to Ammit. The second death: it exists no more. This judgment cannot be appealed.",
+        "pass": "No wickedness has been found in it. Let it not be given to Ammit. Horus leads the soul before Osiris, and on to the Field of Reeds.",
+        "early_death": "Straight to the Field of Reeds.",
+        "untruthful": "The heart is not heavier than the feather, but a denial was untrue and the scale has wavered once already. Given to Ammit. The second death: it exists no more. This judgment cannot be appealed."
       }
     },
     "eu": {
@@ -10898,7 +10939,8 @@
         "just": "The judgment worn in front; to the right, upward through the heavens. After a thousand years, back to the meadow.",
         "unjust": "The judgment worn behind; to the left, downward. Each injustice paid ten times over, a hundred years each time; after a thousand years, back to the meadow."
       }
-    }
+    },
+    "on_behalf": "{{name}}, on behalf of the hall"
   },
   "loading": {
     "cn": "The judge is fetching the file…",
@@ -10945,6 +10987,7 @@
       "handler": "Handled by",
       "claimed": "{{name}} · claimed {{date}}",
       "unclaimed": "Nobody has claimed it",
+      "sealed_by_officer": "Sealed by {{name}}",
       "recent": "Latest three records",
       "recent_none": "No records yet.",
       "unreadable": "No permission to read the register"
@@ -11032,6 +11075,10 @@
         "hint_flow": "Choose a destination and write the verdict, then seal it. A seal goes to approval.",
         "sealed_note": "A seal cannot be withdrawn; only an appeal can change the verdict.",
         "sealed_note_flow": "The seal went to approval: a rejection reopens the case; once approved, only an appeal can change the verdict.",
+        "sealed_note_early_death": "A child is not tried and the heart is not weighed: straight to the Field of Reeds. A mark made in error is withdrawn by the hall administrator.",
+        "sealed_note_flow_passed": "The seal went to approval: a rejection reopens the case; once approved, a judgment that passed cannot be appealed.",
+        "sealed_note_passed": "A seal cannot be withdrawn, and a judgment that passed cannot be appealed.",
+        "sealed_note_retry": "Not a final outcome: a new case is open to hear it again.",
         "hint_retry": "Choose a destination and write the verdict, then seal it. It does not go to approval; a new case opens to hear it again.",
         "voided_withdrawn": "Withdrawn",
         "voided_reading_changed": "Reading changed",
@@ -11040,14 +11087,17 @@
         "voided_note": "This seal did not get through approval. It no longer stands and has no verdict document.",
         "voided_retrial": "New case {{case}}",
         "sealed_note_flow_by_civ": {
-          "gr": "The seal went to approval: a rejection reopens the case; once approved, the verdict is final and cannot be appealed."
+          "gr": "The seal went to approval: a rejection reopens the case; once approved, the verdict is final and cannot be appealed.",
+          "eg": "The seal went to approval: a rejection reopens the case; once approved it is final. Judgments of the Hall of Two Truths cannot be appealed."
         },
         "sealed_note_by_civ": {
-          "gr": "The seal cannot be undone; the judgment of Minos is final and cannot be appealed."
+          "gr": "The seal cannot be undone; the judgment of Minos is final and cannot be appealed.",
+          "eg": "A seal cannot be withdrawn, and judgments of the Hall of Two Truths cannot be appealed."
         },
         "seal_appears": "The seal will appear here once it is set.",
         "full_text": "Read the full verdict",
-        "sealed_by": "{{date}} · {{judge}}"
+        "sealed_by": "{{date}} · {{judge}}",
+        "sealed_on_behalf": "{{name}}, on behalf of the hall"
       },
       "where": {
         "station": "Stop {{n}}",

@@ -11,9 +11,10 @@ A FALSE DENIAL BARS PASSED (user 2026-10-28; `refuse_passed_if_untruthful`). The
 through is Thoth's "There hath not been found any wickedness in him" (docs/02 §5.1), and the 42 denials are where
 the deceased says there is none (§2.2, §四: one wrong denied before each assessor); a denial recorded as untrue is
 wickedness found. So any one row with `truthful=False` refuses PASSED at conclusion, at a reopened conclusion and at
-an appeal amended to PASSED (400 `untruthful_confession`, with the assessor ordinals). Nothing else changes: the scale
-still gives the verdict, so a light heart with a false denial is not FAILED either — the way on is WAVERING, which
-weighs again (系统自设,非出典 — docs/02 文末「系统自设」). No rows, or only true / unrecorded ones: not checked.
+an appeal amended to PASSED (400 `untruthful_confession`, with the assessor ordinals). The scale still gives the
+verdict, so the way on for a light heart with a false denial is WAVERING, which weighs again (系统自设,非出典 — docs/02
+文末「系统自设」). The scale wavers once (user 2027-01-01); after that a false denial decides the case FAILED
+(`weighing.weighed_verdict`). No rows, or only true / unrecorded ones: not checked.
 """
 from django.db import transaction
 
@@ -110,6 +111,17 @@ def _complete(judgment) -> bool:
     """Every denial of the hall has been recorded true or untrue (none left unheard)."""
     counts = tally(judgment)
     return counts is not None and counts["total"] > 0 and counts["unheard"] == 0
+
+
+def refuse_unheard(judgment) -> None:
+    """409 `denials_unheard` (with `unheard`) while a weighed case has denials nobody has recorded (user 2027-01-01):
+    a heart that fails is devoured, with no appeal, so it is not sealed on a hearing left half done. A hall without
+    the 42 articles has nothing to hear."""
+    counts = tally(judgment)
+    if counts is not None and counts["unheard"] > 0:
+        raise ConfessionRefusedError(
+            f"{counts['unheard']} of the {counts['total']} denials have not been heard; hear them all before sealing.",
+            "denials_unheard", status=409, unheard=counts["unheard"])
 
 
 def untruthful_ordinals(judgment) -> list[int]:

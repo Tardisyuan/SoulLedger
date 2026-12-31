@@ -45,6 +45,15 @@ def open_case(home, *, name="客魂", state=SoulState.JUDGING):
     return soul, case
 
 
+def hear_denials(case, *untrue):
+    """Hear all 42 denials of a weighed case (`denials_unheard` holds the seal until then), those in `untrue` as untrue.
+    The hall's articles must be seeded."""
+    from apps.judgment import confessions
+
+    for ordinal in range(1, 43):
+        confessions.record(case, ordinal, ordinal not in untrue)
+
+
 def bench(case, stops, *, conclusion="PASS"):
     """给原审判挂一场联审;`stops` = [(tenant, realm_code, years)],依次排 2、3……"""
     cj = CrossTenantJudgmentService.create("联审", "d", case.tenant)
@@ -156,6 +165,6 @@ def records(soul, **filters):
 
 
 __all__ = [
-    "DispatchStatus", "arrive", "at_stop", "bench", "node", "officer", "open_case", "planned", "realm",
+    "DispatchStatus", "arrive", "at_stop", "bench", "hear_denials", "node", "officer", "open_case", "planned", "realm",
     "records", "returned_events", "serve", "execute_only", "stop_realm", "tenant",
 ]

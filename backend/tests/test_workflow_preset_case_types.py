@@ -119,8 +119,7 @@ _CASE_TYPE_OPTION = re.compile(
 #: civilization's set in `VALID_CASE_TYPES_BY_CIVILIZATION`, and the reason each
 #: one is recorded rather than fixed.
 #:
-#: **It is empty, and that is the current finding rather than an oversight.**
-#: Every preset that was ever listed here has since been re-filed into a member
+#: **One entry, and it is a decision.** Every other preset that was ever listed here has since been re-filed into a member
 #: its civilization's set accepts — the history is kept in the comments inside
 #: the dict, because each deletion records a decision. Adding an entry back (or
 #: re-filing a preset into one) has to be a deliberate edit to this table.
@@ -134,6 +133,8 @@ CASE_TYPES_NOT_VALID_FOR_THEIR_CIVILIZATION: dict[str, str] = {
     # THREE ENTRIES WERE DELETED FROM THIS TABLE RATHER THAN EDITED, AND THE
     # DELETIONS ARE THE POINT.
     #
+    "EGYPTIAN_APPEAL": "A judgment of the Two Truths cannot be appealed (user 2027-01-01). The preset is retired "
+    "(`RETIRED_PRESETS`, frontend/app/workflow/page.tsx) and kept for the names of the templates already saved from it.",
     # `EUROPEAN_APPEAL` and `EGYPTIAN_APPEAL` were here because APPEAL was
     # missing from two of the three sets in `VALID_CASE_TYPES_BY_CIVILIZATION`,
     # which made *every* European and Egyptian appeal a ValueError out of
@@ -154,8 +155,7 @@ CASE_TYPES_NOT_VALID_FOR_THEIR_CIVILIZATION: dict[str, str] = {
     # names), and two presets sharing a case type is the pre-existing shape of
     # the three SPECIAL pairs below.
     #
-    # THE LAST THREE ENTRIES ARE NOW GONE TOO, AND THE TABLE IS DELIBERATELY
-    # EMPTY RATHER THAN DELETED.
+    # THE LAST THREE ENTRIES ARE NOW GONE TOO.
     #
     # `EUROPEAN_GREEK`, `EUROPEAN_HELL_CIRCLE` and `EGYPTIAN_AFTERLIFE` were the
     # remaining three, all carrying SPECIAL, which is in neither the European
@@ -202,11 +202,8 @@ CASE_TYPES_NOT_VALID_FOR_THEIR_CIVILIZATION: dict[str, str] = {
     #   `CHINESE_REINCARNATION` (功德核定 → 轮回分流, the identical shape) is
     #   already filed.
     #
-    # The table stays as an empty dict, not as a deleted symbol: the assertion
-    # below reads it from both ends, so an empty table is the strongest possible
-    # statement — *no* preset is filed under a case type its civilization
-    # refuses — and the next preset that needs an excuse has to add it here on
-    # purpose.
+    # The assertion below reads the table from both ends, so the next preset
+    # that needs an excuse has to add it here on purpose.
 }
 
 
@@ -294,7 +291,7 @@ def test_emergency_is_not_a_case_type():
 
 @pytest.mark.django_db
 def test_every_preset_saves_through_the_api(seeded):  # noqa: F811  (imported fixture)
-    """All seventeen, POSTed as the editor sends them, asserting **201**.
+    """All seventeen, POSTed as the editor sends them, asserting **201** (the recorded exceptions: 400).
 
     `test_workflow_preset_node_types.py` POSTs the same seventeen but narrows
     its assertion to the `nodes` key, on purpose, so that its number could not
@@ -342,8 +339,10 @@ def test_every_preset_saves_through_the_api(seeded):  # noqa: F811  (imported fi
         else:
             saved[key] = response.data["id"]
 
-    assert rejected == {}, f"presets the API refused: {rejected}"
-    assert len(saved) == 17
+    refused = set(CASE_TYPES_NOT_VALID_FOR_THEIR_CIVILIZATION)
+    assert set(rejected) == refused, f"presets the API refused: {rejected}"
+    assert {status for status, _ in rejected.values()} == {400}
+    assert len(saved) == 17 - len(refused)
 
     # Absence as well as presence: what came back is the case type that was
     # sent, on a row that carries a tenant. A 201 that stored something else,

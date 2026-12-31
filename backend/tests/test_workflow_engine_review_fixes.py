@@ -364,7 +364,7 @@ def test_a_hook_refusal_answers_409_and_a_defect_is_not_swallowed(cn, monkeypatc
         raise weighing.WeighingRefusedError("no", "soul_cannot_reopen", status=409)
 
     monkeypatch.setattr(weighing, "reweigh_after_rejection", refuse)
-    res = judge.post(f"/api/v1/workflows/{flow.pk}/approve_node/", {"verdict": "FAILED"}, format="json")
+    res = judge.post(f"/api/v1/workflows/{flow.pk}/approve_node/", {"verdict": "FAILED", "notes": "驳"}, format="json")
     assert (res.status_code, res.data["code"]) == (409, "soul_cannot_reopen"), res.data
     flow.refresh_from_db()
     assert flow.status == ApprovalWorkflowStatus.IN_PROGRESS  # rolled back whole
@@ -374,7 +374,7 @@ def test_a_hook_refusal_answers_409_and_a_defect_is_not_swallowed(cn, monkeypatc
 
     monkeypatch.setattr(weighing, "reweigh_after_rejection", crash)
     with pytest.raises(RuntimeError):
-        judge.post(f"/api/v1/workflows/{flow.pk}/approve_node/", {"verdict": "FAILED"}, format="json")
+        judge.post(f"/api/v1/workflows/{flow.pk}/approve_node/", {"verdict": "FAILED", "notes": "驳"}, format="json")
 
 
 # ── 17. The hooks read the flow's new status ───────────────────────────────────────────────────

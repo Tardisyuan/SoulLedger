@@ -41,6 +41,8 @@ MESSAGES = {
             "title": "暂居回归被拦下",
             "body": "灵魂「{{soul}}」的暂居回归被未结案审判拦下，共 {{count}} 件；结案或撤案后才能回归。",
         },
+        "judgment_flow_ended_for_you": {"title": "审批流程被结束", "body": "{{by}} 结束了你落印的案件 {{soul}} 的审批流程，处置暂停执行。理由：{{reason}}"},
+        "judgment_case_reopened_for_you": {"title": "案件已重开", "body": "{{by}} 重开了你落印的案件 {{soul}}，原结论作废，新案等待审理。"},
         "judgment_reassigned_away": {"title": "案件已改派", "body": "{{by}} 把你手上的案件 {{soul}} 改派给了 {{to}}。理由：{{reason}}"},
         "judgment_released_for_you": {"title": "案件已被放回", "body": "{{by}} 替你放回了案件 {{soul}}，它回到了待认领。理由：{{reason}}"},
         "judgment_deferred_for_you": {"title": "案件已放进待定", "body": "{{by}} 把你手上的案件 {{soul}} 放进了待定。理由：{{reason}}"},
@@ -165,6 +167,8 @@ MESSAGES = {
                 "It returns once they are concluded or withdrawn."
             ),
         },
+        "judgment_flow_ended_for_you": {"title": "Approval flow ended", "body": "{{by}} ended the approval flow of {{soul}}, a case you sealed; its disposition is on hold. Reason: {{reason}}"},
+        "judgment_case_reopened_for_you": {"title": "Case reopened", "body": "{{by}} reopened the case of {{soul}} that you sealed; the earlier verdict is void and a new case is open."},
         "judgment_reassigned_away": {"title": "Case reassigned", "body": "{{by}} reassigned your case of {{soul}} to {{to}}. Reason: {{reason}}"},
         "judgment_released_for_you": {"title": "Case released", "body": "{{by}} released your case of {{soul}}; it is unclaimed again. Reason: {{reason}}"},
         "judgment_deferred_for_you": {"title": "Case deferred", "body": "{{by}} deferred your case of {{soul}}. Reason: {{reason}}"},
@@ -422,7 +426,7 @@ VARIANTS = {
     # 受邀入席、开庭:告诉席上的殿。
     "cross_judgment_joined": {"cross_judgment_seated", "cross_judgment_convened"},
     "cross_judgment_concluded": {"cross_judgment_concluded_fail", "cross_judgment_cancelled"},
-    # 替别人做的四件事共用一个类型(JUDGMENT_CLAIM_CHANGED),各自一句(apps/judgment/claims.py::_tell_holder)。
+    # 替别人做的四件事共用一个类型(JUDGMENT_CLAIM_CHANGED),各自一句(apps/judgment/claims.py::tell_holder)。
     "judgment_reassigned_away": {"judgment_released_for_you", "judgment_deferred_for_you", "judgment_undeferred_for_you",
                                  # 改派 / 派案的接手人:一件一句,一次多件一条汇总。
                                  "judgment_reassigned_to_you", "judgment_batch_assigned_to_you",
@@ -431,6 +435,8 @@ VARIANTS = {
                                  "officer_handover_received",
                                  # 提前结束暂居后自动重开的案子(apps/dispatch/services.py::_tell_reopened)。
                                  "judgment_reopened_on_return",
+                                 # 落印判官:管理员结束了流程、重开了被结束的案(2027-01-01)。
+                                 "judgment_flow_ended_for_you", "judgment_case_reopened_for_you",
                                  # 原属殿强制召回,超期的案子作废(同上文件::_tell_recalled)。
                                  "judgment_voided_by_recall"},
     "city_god_case_received": {"city_god_case_corrected"},

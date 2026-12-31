@@ -16,6 +16,7 @@ from apps.core.reason import ReasonSerializer, StrictTextField
 from apps.core.tenant import is_civilization_admin, is_hall_less_admin, request_civilization, request_tenant
 from apps.ledger.serializers import StatuteSnapshotField
 from apps.org.ownership import check_owner_org, owner_org_field
+from apps.perm.checker import check_permission
 from apps.perm.filters import DataScopeFilter
 from apps.reincarnation import seats
 from apps.soul_accounts.rebirth import approved_cross_application, target_hall_of
@@ -29,6 +30,7 @@ from apps.souls.dates import (
     check_soul_dates,
     compare_historical_dates,
     format_death_date,
+    lifespan_years,
 )
 from apps.souls.fields import HistoricalDateField
 from apps.souls.models import CIVILIZATION_TENANT, Civilization, Soul, SoulState
@@ -958,6 +960,9 @@ class SoulSerializer(ArchiveSerializerMixin, FieldPermissionMixin, serializers.M
             raise serializers.ValidationError({"duat_passage": [
                 "An early death is recorded before death; this soul's case has already opened."]})
         today = hall_today(self.instance.tenant if self.instance is not None else self._hall_of(attrs))
+        if (attrs.get("duat_passage") == Soul.DuatPassage.EARLY_DEATH
+                and getattr(self.instance, "duat_passage", "") != Soul.DuatPassage.EARLY_DEATH):
+            self._refuse_marking_early_death(attrs, today)
         for kind in ("birth", "death"):
             # About one date, so unlike the pair rules below it can name its field.
             if _touches_dates(attrs, self.instance, kind):
@@ -977,6 +982,21 @@ class SoulSerializer(ArchiveSerializerMixin, FieldPermissionMixin, serializers.M
             _date_after_write(attrs, self.instance, "death"),
         ))
         return attrs
+
+    def _refuse_marking_early_death(self, attrs, today) -> None:
+        """An early death skips the weighing for the Field of Reeds, so marking one takes `judgment.assign` and a
+        birth date that shows the soul under 14 (user 2027-01-01). At death the age is asked again (`_duat_fields`)."""
+        request = self.context.get("request")
+        if not check_permission(getattr(request, "user", None), "judgment.assign"):
+            raise Problem(403, "permission_denied", "Marking an early death needs judgment.assign.")
+        death = _date_after_write(attrs, self.instance, "death")
+        if death[0] is None:
+            death = (today.year, today.month, today.day)
+        age = lifespan_years(_date_after_write(attrs, self.instance, "birth"), death)
+        if age is None or age >= Soul.EARLY_DEATH_UNDER:
+            raise serializers.ValidationError({"duat_passage": [
+                f"Only a soul that has not turned {Soul.EARLY_DEATH_UNDER}, by its recorded birth date, can be marked "
+                "an early death."]}, code="not_an_early_death")
 
     def _refuse_moving_a_warranted_lifespan(self, attrs, fated, today) -> None:
         """An open 勾魂牒 stands on the lifespan having ended. Moving 阳寿 to a later day (or clearing it) while one is
@@ -1098,7 +1118,6 @@ class SoulSerializer(ArchiveSerializerMixin, FieldPermissionMixin, serializers.M
         from rest_framework.exceptions import PermissionDenied
 
         from apps.judgment.models import DUAT_BARRED, OPEN_Q, Judgment, JudgmentKind
-        from apps.perm.checker import check_permission
 
         duat_moves = old != new and (old in DUAT_BARRED or new in DUAT_BARRED)
         if not duat_moves and old_ferry == new_ferry:

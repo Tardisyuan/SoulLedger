@@ -84,6 +84,13 @@ def test_an_unclassified_deed_or_a_person_fact_leaves_failed_alone():
     D.refuse_against_gravity(_soul(), Verdict.FAILED)  # no record at all: as before
 
 
+def test_an_established_heresy_does_not_pass():
+    """User 2027-01-01. Absence: a denial recorded as not so, or not recorded, bars nothing."""
+    assert _refused(_soul(denied_immortality=True), Verdict.PASSED) == "heresy_cannot_pass"
+    for denied in (False, None):
+        D.refuse_against_gravity(_soul(denied_immortality=denied), Verdict.PASSED)
+
+
 def test_a_mortal_sin_the_case_did_not_admit_does_not_bar_purgatory():
     soul = _soul()
     record = _demerit(soul, SinGravity.MORTAL)

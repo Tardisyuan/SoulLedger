@@ -11,6 +11,10 @@ Such a stop — and only such a stop — is decided by an administrator who reac
 (`services.decide`). The moment the hall has somebody for it, the stop is that officer's alone again.
 
 Never by whoever concluded the judgment the flow reviews: a second pair of eyes is what the flow is for.
+
+An appeal's flow goes further (user 2027-01-01): the officers of the original judgment (`recused_ids`) decide none of its
+stops, not even one naming the deity they act as. A stop only they could decide falls to an administrator the same way.
+An ordinary approval flow, and Minos's own final review, are as before.
 """
 from __future__ import annotations
 
@@ -22,6 +26,8 @@ from apps.perm.checker import check_permission
 
 #: `CaseType` values (this module is imported by the models): each stop of these flows by a different person.
 DISTINCT_CASE_TYPES = ("PURGATORY_REVIEW", "CANONIZATION")
+#: Flows in which the hall's own officers of a role may be barred from its stop (`barred_from`).
+BARRING_CASE_TYPES = (*DISTINCT_CASE_TYPES, "APPEAL")
 
 
 def holders(actor_id) -> list:
@@ -36,13 +42,27 @@ def hall_of(node):
     return node.segment.tenant_id if node.segment_id is not None else node.workflow.tenant_id
 
 
+def _reviewed(workflow):
+    """The judgment this flow reviews: its own, or the one an appeal's ladder hears again."""
+    if workflow.judgment is not None:
+        return workflow.judgment
+    appeal = getattr(workflow, "judgment_appeal", None)
+    return appeal.judgment if appeal is not None else None
+
+
 def concluder_id(workflow):
-    """Who concluded the judgment this flow reviews: its own, or the one an appeal's ladder hears again."""
-    judgment = workflow.judgment
-    if judgment is None:
-        appeal = getattr(workflow, "judgment_appeal", None)
-        judgment = appeal.judgment if appeal is not None else None
+    """Who concluded the judgment this flow reviews."""
+    judgment = _reviewed(workflow)
     return judgment.concluded_by_id if judgment is not None else None
+
+
+def recused_ids(workflow) -> set:
+    """Who may decide no stop of an appeal's flow: whoever concluded, or had claimed, the judgment appealed
+    (`appeals.original_officers`). Empty for every other flow."""
+    if workflow.case_type != "APPEAL":
+        return set()
+    judgment = _reviewed(workflow)
+    return {judgment.concluded_by_id, judgment.claimed_by_id} - {None} if judgment is not None else set()
 
 
 def signed_elsewhere(node) -> set:
@@ -55,18 +75,24 @@ def signed_elsewhere(node) -> set:
             for pk in (approver, *(s.get("user_id") for s in signatures or [])) if pk is not None}
 
 
+def barred_from(node) -> set:
+    """Who may not decide this stop: who decided another stop of the flow (`signed_elsewhere`), and in an appeal's flow
+    the officers of the original judgment (`recused_ids`)."""
+    return signed_elsewhere(node) | recused_ids(node.workflow)
+
+
 def role_holders(node, role):
     """The hall's active officers of `role` who may still decide this stop."""
     return User.objects.filter(role=role, tenant_id=hall_of(node), is_active=True).exclude(
-        pk__in=signed_elsewhere(node)).order_by("pk")
+        pk__in=barred_from(node)).order_by("pk")
 
 
 def _vacant(node, actor_id, role) -> bool:
     """This stop (or 会签 slot) names a deity or a role, and nobody is left to fill it."""
     if actor_id is not None:
-        used = signed_elsewhere(node)
+        used = barred_from(node)
         return not any(u.pk not in used for u in holders(actor_id))
-    return bool(role) and (role == ADMIN_ROLE or node.workflow.case_type in DISTINCT_CASE_TYPES) and not role_holders(
+    return bool(role) and (role == ADMIN_ROLE or node.workflow.case_type in BARRING_CASE_TYPES) and not role_holders(
         node, role).exists()
 
 
@@ -85,7 +111,9 @@ def may_stand_in(node, user, *, actor_id=None, role=None) -> bool:
     hall_id = hall_of(node)
     if getattr(user, "tenant_id", None) != hall_id and not reaches_hall(user, hall_id):
         return False
-    return user.pk != concluder_id(node.workflow) and _vacant(node, actor_id, role)
+    if user.pk == concluder_id(node.workflow) or user.pk in barred_from(node):
+        return False
+    return _vacant(node, actor_id, role)
 
 
 def deciders(node, *, actor_id=None, role=None) -> list:
@@ -93,7 +121,7 @@ def deciders(node, *, actor_id=None, role=None) -> list:
     hall's administrators, and with none of those the ones above the hall."""
     if actor_id is None and not role:
         return []
-    used = signed_elsewhere(node)
+    used = barred_from(node)
     found = [u for u in holders(actor_id) if u.pk not in used] if actor_id is not None else list(role_holders(node, role))
     if found or not _vacant(node, actor_id, role):
         return found
@@ -111,6 +139,6 @@ def candidates_q(workflows) -> Q:
     staffed = list(User.objects.filter(role=ADMIN_ROLE, is_active=True, tenant__isnull=False)
                    .order_by().values_list("tenant_id", flat=True).distinct())
     return (Q(current_node__approver_actor_id__in=[pk for pk in named if not holders(pk)])
-            | Q(case_type__in=DISTINCT_CASE_TYPES)
+            | Q(case_type__in=BARRING_CASE_TYPES)
             | (Q(current_node__approver_type="ROLE", current_node__approver_role=ADMIN_ROLE)
                & (Q(current_node__segment__isnull=False) | ~Q(tenant_id__in=staffed))))

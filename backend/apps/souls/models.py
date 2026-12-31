@@ -18,7 +18,15 @@ from apps.core.civilization import (  # noqa: F401  re-exported
 from apps.core.dates import hall_today
 from apps.core.models import AuditUserFields
 from apps.souls import acheron
-from apps.souls.dates import ERROR, check_not_future, check_soul_dates, parse_historical_date, to_legacy_date
+from apps.souls.dates import (
+    ERROR,
+    check_not_future,
+    check_soul_dates,
+    last_day_of,
+    lifespan_years,
+    parse_historical_date,
+    to_legacy_date,
+)
 from apps.souls.querysets import SoulManager, SoulQuerySet
 
 if TYPE_CHECKING:  # the annotation on Soul.die only; judgment imports souls, so not at runtime
@@ -154,6 +162,9 @@ class Soul(ArchivableMixin, AuditUserFields, models.Model):
         EARLY_DEATH = "EARLY_DEATH", "婴儿或早夭"
         NAMELESS = "NAMELESS", "无名者"
         IMPROPER_BURIAL = "IMPROPER_BURIAL", "葬仪不当"
+
+    #: 早夭:死时未满这个岁数(用户 2027-01-01)。标的时候(`SoulSerializer`)与死的那一刻(`_duat_fields`)各问一次。
+    EARLY_DEATH_UNDER = 14
 
     duat_passage = models.CharField(max_length=20, choices=DuatPassage.choices, blank=True, default="")
     #: 希腊(2026-10-28):卡戎只渡已葬者(Aen. 6.298-330;Il. 23.71-74 帕特洛克罗斯的魂未葬不得过河),也收一枚
@@ -850,10 +861,14 @@ class Soul(ArchivableMixin, AuditUserFields, models.Model):
         codename, not here), requires a reason, and is logged as its own
         SETTLEMENT_CORRECTED event so the lifecycle timeline never renders
         it as if the soul walked DISPOSED->SETTLED backwards. Reverts to
-        DISPOSED rather than clearing to ALIVE/JUDGING, since only the
-        settlement itself was in error — the judgment and disposition that
-        led to it are untouched, and normal machinery can re-run from
-        DISPOSED once the record is fixed.
+        DISPOSED rather than clearing to ALIVE/JUDGING: the judgment and
+        disposition that led to it stay on record.
+
+        The way forward is opened in the same transaction (user 2027-01-01):
+        the sentence plan goes back into retrial and a reopened judgment is
+        opened in the operator's hands (`requests.reopen_settled`). Before
+        that the finished plan stayed finished, no case could be opened
+        (`cannot_enter_judgment`), and the corrected soul was stuck for good.
         """
         from django.db import transaction
 
@@ -876,6 +891,9 @@ class Soul(ArchivableMixin, AuditUserFields, models.Model):
                 locked_soul, old_state, SoulState.DISPOSED, reason,
                 actor=getattr(user, "username", "system") if user else "system",
             )
+            from apps.sentence_plan.requests import reopen_settled  # cycle: sentence_plan.requests imports this module
+
+            reopen_settled(locked_soul, by=user)
         self.current_state = locked_soul.current_state
         return True
 
@@ -979,18 +997,30 @@ class Soul(ArchivableMixin, AuditUserFields, models.Model):
     def _after_egyptian_death(self, judgment):
         """docs/01 §4.2(系统自设,非出典): 早夭者不受审,直入芦苇原 —— 不称心(`weighing.applies`)、不走称心流程,当场结案 PASSED,
         处置照常由官员执行;无名者与葬仪不当者到不了殿,案子留在杜阿特入口候着(`claims._assert_not_held`)。
-        其余的(含木乃伊 70 天)照旧挂到两真之殿。"""
+        其余的(含木乃伊 70 天)照旧挂到两真之殿。没有人写判词,`notes` 留空:免审的文书由文书页自己说明。"""
         from apps.judgment.models import DUAT_BARRED, DuatStage, Verdict
 
         if judgment.duat_stage == DuatStage.EARLY_DEATH:
             from apps.judgment.services import JudgmentConclusionService
 
-            JudgmentConclusionService.conclude_judgment(
-                judgment, Verdict.PASSED, notes="Early death: straight to the Field of Reeds (docs/01 §4.2).",
-                create_workflow=False)
-        elif judgment.duat_stage not in DUAT_BARRED:
+            JudgmentConclusionService.conclude_judgment(judgment, Verdict.PASSED, create_workflow=False)
+            return
+        if self.duat_passage == self.DuatPassage.EARLY_DEATH:
+            # Marked, but no child at death (`_duat_fields`): the mark does not hold, and the soul is judged.
+            self.duat_passage = ""
+            self.save(update_fields=["duat_passage"])
+        if judgment.duat_stage not in DUAT_BARRED:
             # ponytail: 木乃伊 70 天期间行程已写到殿上(案子归殿);要「70 天后才入殿」得有个到期任务来挪行程。
             self._arrive_in_the_hall(judgment)
+
+    def unmark_early_death(self, judgment):
+        """误标的早夭撤回(`weighing.withdraw_conclusion`):清掉标记,重开的 `judgment` 照没标过那样上路 —— 防腐,再到殿上。"""
+        self.duat_passage = ""
+        self.save(update_fields=["duat_passage"])
+        for name, value in self._duat_fields().items():
+            setattr(judgment, name, value)
+        judgment.save(update_fields=["duat_stage", "held_until"])
+        self._arrive_in_the_hall(judgment)
 
     def follow_duat_passage(self, old):
         """An officer changed `duat_passage` after death (2026-10-27); the open first-instance case follows it.
@@ -1031,8 +1061,7 @@ class Soul(ArchivableMixin, AuditUserFields, models.Model):
                 if old not in DUAT_BARRED:
                     fields.update(held_until=None, realm=None)
             else:
-                died = to_legacy_date(self.death_year, self.death_month, self.death_day)
-                fields = {"duat_stage": "", "held_until": None, **self._duat_fields(died)}
+                fields = {"duat_stage": "", "held_until": None, **self._duat_fields()}
             for name, value in fields.items():
                 setattr(case, name, value)
             case.save(update_fields=list(fields))
@@ -1054,16 +1083,14 @@ class Soul(ArchivableMixin, AuditUserFields, models.Model):
 
         * 地府: 枉死 and its hold until the fated date (`opening_fields`). A case whose grievance was upheld stays
           released — that decision (`wangsi.decide_grievance`) is not the officer's date edit to undo.
-        * 埃及: the 70 days of embalming count from the new death date (`_duat_fields`); other stages untouched.
+        * 埃及: the 70 days of embalming count from the new death date (`embalmed_until`); other stages untouched.
 
         A change that would newly hold a case an officer has claimed is refused (`DjangoValidationError`, the
         serializer's 400), as `follow_duat_passage` refuses moving a claimed case. Releasing one is not.
         """
-        from datetime import timedelta
-
         from django.core.exceptions import ValidationError as DjangoValidationError
 
-        from apps.judgment.models import EMBALMING_DAYS, OPEN_Q, DuatStage, GrievanceStatus, Judgment, JudgmentKind
+        from apps.judgment.models import OPEN_Q, DuatStage, GrievanceStatus, Judgment, JudgmentKind
 
         if old == self.death_dates() or self.civilization not in (Civilization.CHINESE, Civilization.EGYPTIAN):
             return
@@ -1080,7 +1107,7 @@ class Soul(ArchivableMixin, AuditUserFields, models.Model):
                 untimely = bool(fated and died and died < fated)
                 fields = {"untimely": untimely, "held_until": fated if untimely else None}
             elif case.duat_stage == DuatStage.EMBALMING:
-                fields = {"held_until": died + timedelta(days=EMBALMING_DAYS) if died else None}
+                fields = {"held_until": self.embalmed_until()}
             else:
                 continue
             was_held = bool(case.held_until and case.held_until > today)
@@ -1161,17 +1188,33 @@ class Soul(ArchivableMixin, AuditUserFields, models.Model):
         return {"untimely": untimely, "held_until": fated if untimely else None, **review,
                 **self._duat_fields(died)}
 
-    def _duat_fields(self, died) -> dict:
-        """埃及入殿前(docs/02 §1.1、01 §4.2):登记了未得审判的情形就照它;否则木乃伊 70 天,候到那一天。
-        死亡日期不是完整的公元日期(公元前、只有年份)时不候 —— 与阳寿同一条规矩。"""
+    def _duat_fields(self, died=None) -> dict:
+        """埃及入殿前(docs/02 §1.1、01 §4.2):登记了未得审判的情形就照它;否则木乃伊 70 天,候到那一天
+        (`embalmed_until`;公元前死的不候)。标了早夭而死时已满 `EARLY_DEATH_UNDER` 岁的,标记不算,照常受审;
+        没有出生日期的旧标记照旧。`died`:灵魂还没写上死亡日时(手开审判那条路)用它。"""
         if self.civilization != Civilization.EGYPTIAN:
             return {}
+        from apps.judgment.models import DuatStage
+
+        death = self._death_or(died)
+        age = lifespan_years((self.birth_year, self.birth_month, self.birth_day), death)
+        if self.duat_passage and not (self.duat_passage == self.DuatPassage.EARLY_DEATH
+                                      and age is not None and age >= self.EARLY_DEATH_UNDER):
+            return {"duat_stage": self.duat_passage}
+        until = self.embalmed_until(died)
+        return {"duat_stage": DuatStage.EMBALMING, "held_until": until} if until else {}
+
+    def _death_or(self, died) -> tuple:
+        if self.death_year is None and died is not None:
+            return died.year, died.month, died.day
+        return self.death_year, self.death_month, self.death_day
+
+    def embalmed_until(self, died=None):
+        """木乃伊 70 天候到哪一天(用户 2027-01-01):只有年份(或年月)的公元日期按那一年(月)的最后一天起算;
+        公元前死的、没有死亡日的不候,是 None。"""
         from datetime import timedelta
 
-        from apps.judgment.models import EMBALMING_DAYS, DuatStage
+        from apps.judgment.models import EMBALMING_DAYS  # cycle: judgment.models imports this module
 
-        if self.duat_passage:
-            return {"duat_stage": self.duat_passage}
-        if not died:
-            return {}
-        return {"duat_stage": DuatStage.EMBALMING, "held_until": died + timedelta(days=EMBALMING_DAYS)}
+        day = last_day_of(*self._death_or(died))
+        return day + timedelta(days=EMBALMING_DAYS) if day else None

@@ -19,7 +19,7 @@ import { submitVerdict } from "../decisions";
 import { DECISION_TOAST, confirmedDecision, decisionFailureKind } from "../deviceCheck";
 import { DossierSeal, sealEasing } from "../dossierSeal";
 import { Input, Sheet, Txt, family, radius, space, useI18n, useOnline, useReducedMotion, useTheme, useToast, Press, GONE_OPACITY, PENDING_OPACITY } from "../shared";
-import { GR_ACCOUNTS, NOTES_MAX, NO_SEAL, SEAL_VERDICTS, blockedSide, passBarredBy, sealPayload, sealReady, type SealChoice, type SealVerdict } from "../verdict";
+import { GR_ACCOUNTS, NOTES_MAX, NO_SEAL, SEAL_VERDICTS, appealable, barredBy, blockedSide, passBarredBy, sealPayload, sealReady, type SealChoice, type SealVerdict } from "../verdict";
 import { Choice, RejectFields } from "./rejectSheet";
 import { buzz, verdictFailure } from "./swipe";
 
@@ -63,7 +63,7 @@ export function SealSheet({ open, judgment, onClose, onSealed }: { open: boolean
   // Barred as the web desk bars them (`barredBy`): 通过 by 五逆, and on a weighed 埃及 case the side the scale ruled out.
   const passBarred = passBarredBy(judgment);
   const why = (v: SealVerdict): string | null =>
-    v === "PASSED" && passBarred ? t(passBarred) : (v === "PASSED" && blocked === "right") || (v === "FAILED" && blocked === "left") ? t("reject_reason.eg.scale_decided") : null;
+    barredBy(judgment, v) ? t(barredBy(judgment, v)!) : v === "PASSED" && passBarred ? t(passBarred) : (v === "PASSED" && blocked === "right") || (v === "FAILED" && blocked === "left") ? t("reject_reason.eg.scale_decided") : null;
   const options = SEAL_VERDICTS.map((verdict) => ({ verdict, label: verdictText(t, civ, verdict), why: why(verdict) }));
 
   return (
@@ -132,7 +132,7 @@ export function SealSheet({ open, judgment, onClose, onSealed }: { open: boolean
           judgment={judgment}
           disabled={!ready}
           busy={busy}
-          hint={offline ? t("officer_app.offline.no_decide") : t(toApproval ? "officer_app.seal.hold_note_flow" : heardAgain ? "officer_app.seal.hold_note_retry" : "officer_app.seal.hold_note")}
+          hint={offline ? t("officer_app.offline.no_decide") : t(toApproval ? "officer_app.seal.hold_note_flow" : heardAgain ? "officer_app.seal.hold_note_retry" : appealable(civ, c.verdict) ? "officer_app.seal.hold_note" : "officer_app.seal.hold_note_no_appeal")}
           onSeal={seal}
         />
       </View>

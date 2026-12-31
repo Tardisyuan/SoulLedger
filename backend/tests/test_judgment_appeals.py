@@ -92,6 +92,24 @@ def test_the_window_closes_thirty_days_after_the_conclusion(case):
     assert _file(case).status_code == 201
 
 
+def test_the_window_opens_when_the_password_is_handed_over(case):
+    """4-D1: a soul with no password cannot read the verdict, so its thirty days start when it gets one."""
+    from apps.judgment.appeals import deadline
+    from apps.soul_accounts.models import InitialCredential, SoulAccount
+
+    judgment = case["judgment"]
+    Judgment.all_objects.filter(pk=judgment.pk).update(concluded_at=timezone.now() - timedelta(days=60))
+    judgment.refresh_from_db()
+    assert deadline(judgment) == judgment.concluded_at + timedelta(days=30)  # it set its own password: it had one
+    SoulAccount.objects.filter(pk=case["account"].pk).update(must_change_password=True)
+    assert deadline(judgment) > timezone.now() + timedelta(days=29)  # still waiting: the days do not run
+    handed = timezone.now() - timedelta(days=31)
+    assert InitialCredential.objects.filter(account=case["account"]).update(delivered_at=handed)
+    assert deadline(judgment) == handed + timedelta(days=30)
+    InitialCredential.objects.filter(account=case["account"]).update(delivered_at=judgment.concluded_at - timedelta(1))
+    assert deadline(judgment) == judgment.concluded_at + timedelta(days=30)  # had it before the verdict: unmoved
+
+
 def test_withdrawing_does_not_move_the_window(case):
     """Walk 2026-12-30: a withdrawn appeal pushed the deadline out by the days it had been open."""
     from apps.judgment.appeals import deadline
@@ -111,16 +129,24 @@ def test_the_second_window_runs_from_the_first_appeals_decision(case):
     assert _file(case).status_code == 201
 
 
-def test_at_most_two_rounds_and_a_withdrawn_one_counts(case):
+def test_at_most_two_rounds_and_one_withdrawn_after_it_was_claimed_counts(case):
+    """User 2027-01-01: withdrawn before any officer claimed it, an appeal does not use a round up."""
+    for _ in range(3):
+        filed = _file(case)
+        assert filed.status_code == 201 and filed.data["round"] == 1, filed.data
+        assert case["client"].post(f"{MINE}{filed.data['id']}/withdraw/").status_code == 200
+    assert case["client"].get(MINE).data["judgments"][0]["rounds_used"] == 0
+    reviewer = officer_client(case["reviewer"])
     for expected_round in (1, 2):
         filed = _file(case)
         assert filed.status_code == 201 and filed.data["round"] == expected_round
         assert _file(case).data["code"] == "appeal_open"
+        assert reviewer.post(f"{HALL}{filed.data['id']}/claim/").status_code == 200
         withdrawn = case["client"].post(f"{MINE}{filed.data['id']}/withdraw/")
         assert withdrawn.status_code == 200 and withdrawn.data["status"] == "WITHDRAWN"
     third = _file(case)
     assert third.status_code == 409 and third.data["code"] == "appeal_rounds_used"
-    assert JudgmentAppeal.objects.filter(judgment=case["judgment"]).count() == 2
+    assert JudgmentAppeal.objects.filter(judgment=case["judgment"], claimed_at__isnull=False).count() == 2
 
 
 def test_a_previous_lifes_appeal_cannot_be_withdrawn(case):
@@ -151,13 +177,19 @@ def test_an_open_judgment_or_another_souls_judgment_is_refused(case, cn_tenant):
     assert not JudgmentAppeal.objects.exists()
 
 
-def test_a_greek_judgment_cannot_be_appealed(case):
-    # Minos's judgment is final (docs/02 希腊 §5.2; user 2026-10-27): no appeal entry, and filing is refused.
-    Judgment.objects.filter(pk=case["judgment"].pk).update(civilization="GREEK")
+@pytest.mark.parametrize(("fields", "code"), [
+    ({"civilization": "GREEK"}, "no_appeal_above_minos"),
+    ({"civilization": "EGYPTIAN"}, "no_appeal_in_two_truths"),
+    ({"verdict": "PASSED"}, "passed_not_appealable"),
+])
+def test_a_judgment_that_cannot_be_appealed(case, fields, code):
+    # Minos's judgment is final (docs/02 希腊 §5.2; user 2026-10-27), so is the scale's, and a PASSED case has
+    # nothing lighter to ask for (both user 2027-01-01): no appeal entry, and filing is refused.
+    Judgment.objects.filter(pk=case["judgment"].pk).update(**fields)
     row = case["client"].get(MINE).data["judgments"][0]
-    assert (row["can_appeal"], row["refusal_code"]) == (False, "no_appeal_above_minos")
+    assert (row["can_appeal"], row["refusal_code"]) == (False, code)
     response = _file(case)
-    assert response.status_code == 409 and response.data["code"] == "no_appeal_above_minos"
+    assert response.status_code == 409 and response.data["code"] == code
     assert not JudgmentAppeal.objects.exists()
 
 

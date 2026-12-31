@@ -410,13 +410,13 @@ export const soulApi = {
   sentencePlan: () => soulHttp.get<MeSentencePlan>("/me/sentence-plan/").then((r) => r.data),
   /** 审判申诉(第五十二批):本世已结案的审判(`can_appeal` / `refusal_code` / `deadline`)与各轮申诉。 */
   judgmentAppeals: () => soulHttp.get<MeJudgmentAppealList>("/me/judgment-appeals/").then((r) => r.data),
-  /** 403 `past_life_read_only`;409 `appeal_open` / `appeal_rounds_used` / `appeal_window_closed` / `not_concluded` / `not_appealable` / `no_appeal_above_minos`(希腊)/ `soul_devoured`(被阿米特吞噬)。 */
+  /** 403 `past_life_read_only`;409 `appeal_open` / `appeal_rounds_used` / `appeal_window_closed` / `not_concluded` / `not_appealable` / `no_appeal_above_minos`(希腊)/ `no_appeal_in_two_truths`(埃及)/ `passed_not_appealable`(判通过)/ `soul_devoured`(被阿米特吞噬)。 */
   //  `escalate`:上诉到本文明的多站申诉流程(上一轮一次复核维持原判之后;409 `not_escalatable`)。
   fileJudgmentAppeal: (judgment: string, reason: string, evidence = "", escalate = false) =>
     soulHttp
       .post<MeJudgmentAppeal>("/me/judgment-appeals/", { judgment, reason, evidence, escalate })
       .then((r) => r.data),
-  /** 待复核、复核中都可以撤回;撤回也算一次。409 `appeal_closed`。 */
+  /** 待复核、复核中都可以撤回;没人认领时撤回不计次,认领后撤回算一次。409 `appeal_closed`。 */
   withdrawJudgmentAppeal: (id: string) =>
     soulHttp.post<MeJudgmentAppeal>(`/me/judgment-appeals/${id}/withdraw/`).then((r) => r.data),
   /** 本人本世枉死的案子(新的在前);不是地府、没有枉死的案子是空表。 */
@@ -496,6 +496,10 @@ export const APPEAL_REFUSAL_CODES = [
   "past_life_read_only",
   // 希腊:米诺斯之上无可上诉(docs/02 希腊 §5.2,用户 2026-10-27)。
   "no_appeal_above_minos",
+  // 埃及:两真之殿的判决不能申诉(用户 2027-01-01)。
+  "no_appeal_in_two_truths",
+  // 判「通过」的审判不开申诉(用户 2027-01-01)。
+  "passed_not_appealable",
   // 埃及:被阿米特吞噬即不复存在，无从申诉(P2-10,用户 2026-10-27)。
   "soul_devoured",
   // 失踪期间只读,召回后再申诉(用户 2027-01-01)。

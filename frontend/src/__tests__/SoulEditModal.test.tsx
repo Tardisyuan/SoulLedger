@@ -9,6 +9,8 @@ import type { Soul } from "@soulledger/core/api";
 jest.mock("@/src/contexts/I18nContext", () => require("./support/mocks").i18nMock());
 
 jest.mock("@/src/contexts/ToastContext", () => require("./support/mocks").toastMock());
+let mockUser: unknown = null;
+jest.mock("@/src/contexts/TenantContext", () => require("./support/mocks").tenantMock({ user: () => mockUser }));
 
 const mockMutate = jest.fn();
 jest.mock("@soulledger/core/hooks/useSouls", () => ({
@@ -138,6 +140,21 @@ describe("SoulEditModal · 入殿前情形 (review P2-9)", () => {
     fireEvent.click(screen.getByText("common.save"));
     await waitFor(() => expect(mockMutate).toHaveBeenCalledTimes(1));
     expect(mockMutate.mock.calls[0][0].data.duat_passage).toBe("NAMELESS");
+  });
+
+  it("early death is offered only to a holder of judgment.assign, and stays listed where it is already set", () => {
+    const option = () => screen.queryByRole("option", { name: "souls.duat_passage.EARLY_DEATH" });
+    mockUser = { role: "CLERK", permissions: ["soul.update"], tenant: { code: "EG_DUAT" } };
+    const a = render(<SoulEditModal isOpen={true} onClose={jest.fn()} soul={aliveSoul} onUpdated={jest.fn()} />);
+    expect(option()).toBeNull();
+    a.unmount();
+    const b = render(<SoulEditModal isOpen={true} onClose={jest.fn()} soul={{ ...aliveSoul, duat_passage: "EARLY_DEATH" }} onUpdated={jest.fn()} />);
+    expect(option()).toBeInTheDocument();
+    b.unmount();
+    mockUser = { role: "LEAD", permissions: ["judgment.assign"], tenant: { code: "EG_DUAT" } };
+    render(<SoulEditModal isOpen={true} onClose={jest.fn()} soul={aliveSoul} onUpdated={jest.fn()} />);
+    expect(option()).toBeInTheDocument();
+    mockUser = null;
   });
 
   it("other civilizations: no field, nothing sent", async () => {
