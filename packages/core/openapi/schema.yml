@@ -25654,6 +25654,10 @@ components:
           type: string
           readOnly: true
           nullable: true
+        judgment_civilization:
+          type: string
+          readOnly: true
+          nullable: true
         judgment_case_number:
           type: string
           readOnly: true
@@ -25787,6 +25791,7 @@ components:
       - id
       - judgment_appeal
       - judgment_case_number
+      - judgment_civilization
       - judgment_verdict
       - nodes
       - number
@@ -29733,6 +29738,10 @@ components:
           oneOf:
           - $ref: '#/components/schemas/VerdictEnum'
           - $ref: '#/components/schemas/NullEnum'
+        judgment_civilization:
+          type: string
+          readOnly: true
+          nullable: true
         soul_state:
           allOf:
           - $ref: '#/components/schemas/CurrentStateEnum'
@@ -29791,6 +29800,7 @@ components:
       - id
       - is_archived
       - is_executed
+      - judgment_civilization
       - realm_code
       - realm_id
       - realm_name
@@ -34192,12 +34202,18 @@ components:
           - $ref: '#/components/schemas/JudgmentDispositionSummary'
           nullable: true
           readOnly: true
+        barred_verdicts:
+          type: object
+          additionalProperties:
+            type: string
+          readOnly: true
       required:
       - admitted_balance
       - amends_plan_id
       - archive_reason
       - archived_at
       - archived_by_name
+      - barred_verdicts
       - can_edit
       - can_withdraw
       - case_number
@@ -41177,6 +41193,10 @@ components:
           type: string
           readOnly: true
           nullable: true
+        judgment_civilization:
+          type: string
+          readOnly: true
+          nullable: true
         judgment_case_number:
           type: string
           readOnly: true
@@ -41839,6 +41859,10 @@ components:
           oneOf:
           - $ref: '#/components/schemas/VerdictEnum'
           - $ref: '#/components/schemas/NullEnum'
+        judgment_civilization:
+          type: string
+          readOnly: true
+          nullable: true
         soul_state:
           allOf:
           - $ref: '#/components/schemas/CurrentStateEnum'

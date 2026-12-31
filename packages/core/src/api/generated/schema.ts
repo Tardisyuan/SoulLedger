@@ -11465,6 +11465,7 @@ export interface components {
             /** Format: uuid */
             judgment?: string | null;
             readonly judgment_verdict: string | null;
+            readonly judgment_civilization: string | null;
             readonly judgment_case_number: string | null;
             /** Format: uuid */
             soul: string;
@@ -13290,6 +13291,7 @@ export interface components {
             } | null;
             readonly section: components["schemas"]["DispositionSectionEnum"];
             readonly verdict: (components["schemas"]["VerdictEnum"] | components["schemas"]["NullEnum"]) | null;
+            readonly judgment_civilization: string | null;
             readonly soul_state: components["schemas"]["CurrentStateEnum"];
             /** @description The soul has been reborn since the life this disposition belongs to. */
             readonly soul_reborn: boolean;
@@ -15183,6 +15185,9 @@ export interface components {
             readonly final_review_by: string | null;
             readonly voided: components["schemas"]["JudgmentVoided"] | null;
             readonly disposition: components["schemas"]["JudgmentDispositionSummary"] | null;
+            readonly barred_verdicts: {
+                [key: string]: string;
+            };
         };
         /** @description What the verdict document reads of the case's disposition. */
         JudgmentDispositionSummary: {
@@ -18450,6 +18455,7 @@ export interface components {
             /** Format: uuid */
             judgment?: string | null;
             readonly judgment_verdict?: string | null;
+            readonly judgment_civilization?: string | null;
             readonly judgment_case_number?: string | null;
             /** Format: uuid */
             soul?: string;
@@ -18741,6 +18747,7 @@ export interface components {
             } | null;
             readonly section?: components["schemas"]["DispositionSectionEnum"];
             readonly verdict?: (components["schemas"]["VerdictEnum"] | components["schemas"]["NullEnum"]) | null;
+            readonly judgment_civilization?: string | null;
             readonly soul_state?: components["schemas"]["CurrentStateEnum"];
             /** @description The soul has been reborn since the life this disposition belongs to. */
             readonly soul_reborn?: boolean;
