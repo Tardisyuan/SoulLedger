@@ -32,6 +32,10 @@ services:
     environment:
       DEBUG: "true"
 
+  celery-batch:
+    environment:
+      DEBUG: "true"
+
   celery-beat:
     environment:
       DEBUG: "true"

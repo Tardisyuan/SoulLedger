@@ -27,7 +27,7 @@ from apps.audit.models import AuditAction
 from apps.audit.signals import write_audit_row
 from apps.core.client_ip import get_client_ip
 
-from .mail import fill, send_neutral_mail
+from .mail import MailNotSentError, fill, send_neutral_mail
 from .models import MfaRememberedDevice, User, UserRole
 from .passwords import end_push_registrations, end_sessions, set_officer_password, weak_password_reasons
 
@@ -195,20 +195,21 @@ def _take(key: str, limit: int) -> bool:
         return True
 
 
-def send_reset_mail_if_eligible(identifier: str, ip=None, ua="") -> bool:
-    """查人、按账号限频、发信。任何一步不满足都**静默**返回 False —— 调用方的应答不变。"""
+def send_reset_mail_if_eligible(identifier: str, ip=None, ua="", retrying=False) -> bool:
+    """查人、按账号限频、发信。任何一步不满足都**静默**返回 False —— 调用方的应答不变。
+    发信失败抛 `MailNotSentError`,任务重试;`retrying` 时不再扣一次限频:还是同一次申请。"""
     user = find_officer(identifier)
     if not can_receive_reset(user):
         return False
-    if not _take(f"officer_reset_mails:{user.pk}:{ip or '-'}", MAX_MAILS_PER_ACCOUNT_PER_HOUR):
+    if not retrying and not _take(f"officer_reset_mails:{user.pk}:{ip or '-'}", MAX_MAILS_PER_ACCOUNT_PER_HOUR):
         return False
-    if not _take(f"officer_reset_mails_total:{user.pk}", MAX_MAILS_PER_ACCOUNT_TOTAL_PER_HOUR):
+    if not retrying and not _take(f"officer_reset_mails_total:{user.pk}", MAX_MAILS_PER_ACCOUNT_TOTAL_PER_HOUR):
         return False
     try:
         _send(user, "reset", _link("/reset-password", user, reset_tokens))
     except Exception:
         logger.error("officer password reset mail could not be sent", exc_info=False)
-        return False
+        raise MailNotSentError("officer password reset") from None
     _audit(user, "官员申请邮箱重置密码,重置信已发出", ip=ip, ua=ua)
     return True
 

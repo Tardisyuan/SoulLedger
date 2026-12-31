@@ -90,8 +90,7 @@ def _celery(out):
 
     try:
         client = redis.Redis.from_url(settings.CELERY_BROKER_URL, socket_timeout=2, socket_connect_timeout=2)
-        queue = app.conf.task_default_queue or "celery"
-        depth = client.llen(queue)
+        depths = [({"queue": q.name}, client.llen(q.name)) for q in app.conf.task_queues]
         # kombu's redis transport keeps delivered-but-unacked messages in this hash until the worker acks.
         unacked = client.hlen("unacked")
     except Exception:
@@ -99,8 +98,7 @@ def _celery(out):
         out.gauge("soulledger_redis_up", "1 if the celery broker answered.", [({}, 0)])
         return
     out.gauge("soulledger_redis_up", "1 if the celery broker answered.", [({}, 1)])
-    out.gauge("soulledger_celery_queue_length", "Messages waiting in the celery broker queue.",
-              [({"queue": queue}, depth)])
+    out.gauge("soulledger_celery_queue_length", "Messages waiting in the celery broker queue.", depths)
     out.gauge("soulledger_celery_unacked", "Messages a worker has taken but not acknowledged.", [({}, unacked)])
 
 

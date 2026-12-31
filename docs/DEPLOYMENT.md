@@ -80,6 +80,7 @@ DC="docker compose -f docker-compose.yml -f docker-compose.production.yml"
 - 环境同上(同一个 `*django-env` 锚点,`production.yml:73-101` 只覆盖数据库/Redis 三个地址)。worker 需要 `SOUL_PUSH_ENABLED`、`EXPO_ACCESS_TOKEN`、`EMAIL_*`、`MATRIX_*`、`ASSISTANT_*`——任务里发推送/邮件/调 Matrix。
 - **worker 不在,找回密码验证码、灵魂联系邮箱验证码与初始密码邮件都不发**(2026-10-30 起由 worker 发,请求只入队;见 下文「邮件」)。
 - **worker 进程数写死为 2**(`--concurrency=2 --max-memory-per-child=200000`,`docker-compose.yml`):默认是「每个 CPU 一个子进程」,每个子进程是一整个 Django,8 核主机就是 9 个进程挤在 512m 里。算术(2026-10-31 在 unRAID 的门禁容器里实测空闲 worker,同一份依赖):主进程 RSS 167 MB、每个子进程 RSS 136 MB;按 PSS(共享页只算一份)三个进程合计约 267 MB,容器 cgroup 289 MiB。子进程涨过 200000 KiB(约 195 MB)RSS 时做完当前任务就被换掉,所以最坏约 100 + 2 × 160 ≈ 420 MB PSS < 512m,而不是整个容器被 OOM 杀掉。**空闲值是实测,忙时没量过**,上线后 `docker stats` 看一次;要加并发先加内存上限,每个子进程按 150 MB 算。
+- **两个 worker,各读一条队列(2026-12-31)。** `celery` 读 `celery` 队列(发信、推送、webhook、每几分钟一次的扫描),`celery-batch` 读 `batch` 队列(每晚重算、清理、评测、资料导出;一次一个)。分法在 `apps/scheduler/registry.py::route_task`。**两个都要起**:少一个,它那条队列就没人读。只想起一个 worker 时命令里去掉 `-Q`,它两条都读。两个都挂 `media_files`:导出文件由 worker 写、由 backend 发。
 - 二者都 `depends_on: backend: service_healthy`(`docker-compose.yml:126-128,134-136`):backend 里 `migrate` 没跑完它们不起。
 - **beat 只起一个**,见第 7 节。
 
@@ -94,7 +95,7 @@ DC="docker compose -f docker-compose.yml -f docker-compose.production.yml"
 #### 1.4 Synapse / Matrix
 
 见 下文「灵魂聊天」。清单:根 `.env` 填 `MATRIX_PUBLIC_BASEURL`(含末尾 `/`,如 `https://example.com/`)、`MATRIX_SERVER_NAME`、`MATRIX_JWT_SECRET`(≥32)、`MATRIX_GRANT_SECRET`(≥32)、`MATRIX_HOOK_SECRET`(≥32,三把互不相同)、`MATRIX_REGISTRATION_SHARED_SECRET`、`MATRIX_USER_SALT`、`SYNAPSE_DB_PASSWORD`;
-`MATRIX_ENABLED` 先留 `False`,跑完 `scripts/synapse-init.sh`、`up -d --wait synapse`、`up -d nginx` 后改 `True`,再 `up -d backend celery celery-beat` 并 `exec backend python manage.py setup_matrix`。
+`MATRIX_ENABLED` 先留 `False`,跑完 `scripts/synapse-init.sh`、`up -d --wait synapse`、`up -d nginx` 后改 `True`,再 `up -d backend celery celery-batch celery-beat` 并 `exec backend python manage.py setup_matrix`。
 `config/synapse/soulledger_policy.py` 必须挂进去(`docker-compose.yml:152`),少了它灵魂能绕过全部聊天规则。
 
 #### 1.5 手机端构建(Expo,构建时内联)
@@ -230,7 +231,7 @@ DC="docker compose -f docker-compose.yml -f docker-compose.production.yml"
 **按 下文「部署回滚」做**(2026-10-30:部署前给镜像打 `prev-<sha>` 标签并备份;先在新镜像里倒回迁移再换旧镜像;不可逆迁移登记在 `backend/tests/irreversible_migrations.txt`,当天为空)。仍没有回滚脚本,整套也未演练。下面是 10-09 的原记录:
 
 - **只回滚代码、迁移没变**:`git checkout <上一个 tag>` → `$DC build backend frontend` → `$DC up -d`。镜像是本地构建、标签固定为 `soulledger-backend`(`docker-compose.yml:72`),不是从镜像仓库拉的,所以「回滚」= 重新构建旧提交。如果想要可秒回的回滚,发布时给镜像打带版本的标签并保留旧镜像(目前没有这样做)。
-- **迁移已经跑过**:backend 启动命令只会 `migrate` 向前。要退回:先停 `backend celery celery-beat pgbouncer`,用第 8 节的备份按 下文 恢复进空库(会丢失备份之后的数据),再启动旧版本。逐条 `migrate <app> <旧编号>` 的反向迁移:**未核实**哪些迁移可逆(CLAUDE.md 提到 `afc159a1` 迁移往返测试存在,说明有一部分被往返验证过,但不是全部)。
+- **迁移已经跑过**:backend 启动命令只会 `migrate` 向前。要退回:先停 `backend celery celery-batch celery-beat pgbouncer`,用第 8 节的备份按 下文 恢复进空库(会丢失备份之后的数据),再启动旧版本。逐条 `migrate <app> <旧编号>` 的反向迁移:**未核实**哪些迁移可逆(CLAUDE.md 提到 `afc159a1` 迁移往返测试存在,说明有一部分被往返验证过,但不是全部)。
 - **前端**:`NEXT_PUBLIC_API_URL` 烘焙在镜像里,回滚前端 = 重建旧提交的镜像。
 - **证书/nginx 配置出错**:`nginx.conf` 是只读挂载的单文件;改坏了还原文件后 `$DC restart nginx`(或 `exec nginx nginx -s reload`)。`/.well-known/acme-challenge/` 与 80 端口别动。
 - **App**:商店版本无法立即撤回。发布前先走 TestFlight / 内部测试轨道。
@@ -447,7 +448,7 @@ DC="docker compose -f docker-compose.yml -f docker-compose.production.yml"
   `python -m apps.scheduler.beat_guard`,本容器持有单 beat 锁(Redis 键,20 秒续一次、60 秒过期)才健康 ——
   被第二个 beat 抢了锁、或 Redis 不通,都转 unhealthy。compose 不会因 unhealthy 自动重启,外部监控盯
   `docker inspect --format '{{.State.Health.Status}}'`,与 certbot / backup 同一种接法。
-- **上线联调清单**:`$DC up -d backend celery celery-beat` 之后 ——
+- **上线联调清单**:`$DC up -d backend celery celery-batch celery-beat` 之后 ——
   1. `$DC ps` 三个都是 healthy(beat 的 start_period 60 秒);
   2. `$DC logs celery-beat` 里有 `DatabaseScheduler` 且没有 `refusing to start a second one`;
   3. `$DC exec backend python manage.py post_deploy` 打印 `beat: DatabaseScheduler configured; running as …`;
@@ -615,7 +616,7 @@ DC="$DC" scripts/synapse-init.sh
 $DC up -d --wait synapse
 $DC up -d nginx
 # 3. 打开聊天:.env 里 MATRIX_ENABLED=True,然后
-$DC up -d backend celery celery-beat
+$DC up -d backend celery celery-batch celery-beat
 # 4. 服务账号注册成 admin(已有则 JWT 登录)并免限速。幂等,重跑无害
 $DC exec backend python manage.py setup_matrix
 # 5. 验证:经 nginx 客户端 API 200,admin 与联邦接口 403
@@ -633,7 +634,7 @@ curl -s -o /dev/null -w '%{http_code}\n' https://example.com/_matrix/key/v2/serv
   `MATRIX_GRANT_SECRET` 与 `MATRIX_HOOK_SECRET`(各自 `python -c "import secrets; print(secrets.token_urlsafe(48))"`),
   卷里 `/data/homeserver.yaml` 的 `modules` → `SoulLedgerPolicy` → `config` 下把 `grant_secret` 换成新的
   `MATRIX_GRANT_SECRET`、加一行 `hook_secret: "<MATRIX_HOOK_SECRET>"`;然后 `$DC restart synapse`、
-  `$DC up -d backend celery celery-beat`。先重启哪边都会有几秒对不上(私聊请求或推送 403),对齐后自愈,消息不丢。
+  `$DC up -d backend celery celery-batch celery-beat`。先重启哪边都会有几秒对不上(私聊请求或推送 403),对齐后自愈,消息不丢。
 - 2026-09-19 本机实跑过上面这套(synapse + 临时 postgres + nginx,端口只绑 127.0.0.1):脚本两次运行
   第二次全部跳过;`/_matrix/client/versions` 经 nginx 200,`/_synapse/admin/*` 经 nginx 403;
   `setup_matrix` 两次均成功(第二次走「已注册 → JWT 登录」);`test_chat_synapse_integration.py`
@@ -651,12 +652,12 @@ curl -s -o /dev/null -w '%{http_code}\n' https://example.com/_matrix/key/v2/serv
   失败 —— `scripts/restore-db.sh` 用单事务 + `ON_ERROR_STOP`,失败即整体回滚、非零退出。
 
   ```bash
-  $DC stop backend celery celery-beat pgbouncer   # 断开所有到库的连接
+  $DC stop backend celery celery-batch celery-beat pgbouncer   # 断开所有到库的连接
   $DC exec db dropdb -U soulledger soulledger
   $DC exec db createdb -U soulledger -O soulledger soulledger
   $DC run --rm --no-deps --entrypoint bash backup \
     /scripts/restore-db.sh /backups/soulledger_YYYYMMDD_HHMMSS.sql.gz
-  $DC start pgbouncer backend celery celery-beat
+  $DC start pgbouncer backend celery celery-batch celery-beat
   ```
 
   2026-09-14 在生产合并上实跑过 dropdb / createdb / restore 这三步(只起 db 与 backup):
@@ -677,7 +678,7 @@ curl -s -o /dev/null -w '%{http_code}\n' https://example.com/_matrix/key/v2/serv
     -v "$(docker volume ls -q --filter name=media_files)":/media \
     -v "$(pwd)/backups:/backups:ro" \
     alpine sh -c "rm -rf /media/* && tar xzf /backups/soulledger_media_YYYYMMDD_HHMMSS.tar.gz -C /media"
-  $DC start pgbouncer backend celery celery-beat
+  $DC start pgbouncer backend celery celery-batch celery-beat
   ```
 
 ### 聊天(Synapse)备份与恢复
@@ -833,7 +834,7 @@ backend / celery / celery-beat 共用本机构建的 `soulledger-backend` 镜像
 2. **新版本不带迁移,或带的迁移都可逆**:回退镜像即可。
    - 有迁移时先在新镜像里把它们倒回到旧版本的最后一条:
      `$DC exec backend python manage.py migrate <app> <旧版本该 app 的最后一个迁移名>`(每个有新迁移的 app 各一次);
-   - 然后 `docker tag soulledger-backend:prev-<sha> soulledger-backend && $DC up -d backend celery celery-beat`。
+   - 然后 `docker tag soulledger-backend:prev-<sha> soulledger-backend && $DC up -d backend celery celery-batch celery-beat`。
    - 顺序不能反:旧镜像里没有新迁移文件,它倒不回去。
 3. **带不可逆迁移**(`RunPython` 没有 reverse、`RunSQL` 没有 reverse_sql):`migrate` 倒不回去,只能**恢复部署前那份备份**
    (上面「数据库备份与恢复」的 dropdb / createdb / restore 三步),再起旧镜像。部署后写入的数据会丢,所以:

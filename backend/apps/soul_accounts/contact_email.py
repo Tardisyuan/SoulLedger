@@ -23,6 +23,7 @@ from drf_spectacular.utils import extend_schema
 from rest_framework import serializers, status
 from rest_framework.response import Response
 
+from apps.authentication.mail import MailNotSentError
 from apps.authentication.user_admin import (
     MAX_RESET_CODE_ATTEMPTS,
     MAX_RESET_REQUESTS_PER_ADDRESS,
@@ -140,7 +141,10 @@ def _enqueue(task, account_id):
         task.delay(account_id)
     except Exception:
         logger.warning("contact email: enqueue failed, sending inline", exc_info=False)
-        task.run(account_id)
+        try:
+            task.run(account_id)
+        except MailNotSentError:
+            pass  # logged where it failed; the App goes on, and「重新发送」sends again
 
 
 def _account(account_id):
@@ -157,16 +161,15 @@ def send_pending_code(account_id):
         return False
     try:
         _send("email_code", pending["email"], account, code=pending["code"])
-    except Exception:  # 发信失败不带码记日志;App 照常进下一步,收不到就「重新发送」
+    except Exception:  # 发信失败不带码记日志,任务重试;App 照常进下一步,收不到就「重新发送」
         logger.error("contact email change code could not be sent", exc_info=False)
-        return False
+        raise MailNotSentError("contact email code") from None
     return True
 
 
 def send_changed_notice(account_id):
     """`soul_accounts.send_contact_email_changed` 的正文:通知旧邮箱,地址在缓存里(确认那一步写的)。"""
     notice = cache.get(_changed_key(account_id))
-    cache.delete(_changed_key(account_id))
     account = notice and _account(account_id)
     if not account:
         return False
@@ -174,7 +177,8 @@ def send_changed_notice(account_id):
         _send("email_changed", notice["to"], account, email=notice["email"])
     except Exception:
         logger.error("contact email change notice could not be sent", exc_info=False)
-        return False
+        raise MailNotSentError("contact email notice") from None
+    cache.delete(_changed_key(account_id))
     return True
 
 

@@ -101,3 +101,43 @@ def test_an_initial_password_is_enqueued_by_credential_id_after_commit(cn_tenant
     credential = InitialCredential.objects.get(soul=soul)
     delay.assert_called_once_with(credential.pk)
     assert mail.outbox == []
+
+
+def test_a_reset_code_lost_to_one_smtp_failure_is_sent_by_the_retry(api_client, django_user_model, cn_tenant):
+    django_user_model.objects.create_user(username="w_retry", email="r@example.com", password="x", role="SOUL",
+                                          tenant=cn_tenant)
+    delay, _, _ = _reset(api_client, "r@example.com")
+    token, real = delay.call_args.args[0], mail.EmailMultiAlternatives.send
+    tries = []
+
+    def flaky(self, *args, **kwargs):
+        tries.append(1)
+        if len(tries) == 1:
+            raise OSError("smtp: r@example.com refused")
+        return real(self, *args, **kwargs)
+
+    with mock.patch.object(mail.EmailMultiAlternatives, "send", flaky):
+        assert auth_tasks.send_reset_code_mail.apply(args=(token,)).get() is True
+    assert len(tries) == 2 and [m.to for m in mail.outbox] == [["r@example.com"]]
+
+
+def test_a_mail_that_never_leaves_fails_without_the_address_or_the_code(api_client, django_user_model, cn_tenant):
+    django_user_model.objects.create_user(username="w_dead", email="d@example.com", password="x", role="SOUL",
+                                          tenant=cn_tenant)
+    delay, _, _ = _reset(api_client, "d@example.com")
+    code = cache.get("pwd_reset:d@example.com")
+    with mock.patch.object(mail.EmailMultiAlternatives, "send", side_effect=OSError("d@example.com")) as send:
+        result = auth_tasks.send_reset_code_mail.apply(args=(delay.call_args.args[0],))
+    assert result.failed() and send.call_count == 4
+    assert "d@example.com" not in result.traceback and code not in result.traceback
+
+
+def test_a_retried_officer_reset_does_not_spend_the_hourly_budget_again(django_user_model, cn_tenant):
+    from apps.authentication import officer_reset
+
+    with mock.patch.object(officer_reset, "find_officer"), mock.patch.object(officer_reset, "can_receive_reset", return_value=True), \
+            mock.patch.object(officer_reset, "_audit"), mock.patch.object(officer_reset, "_link", return_value="l"), \
+            mock.patch.object(officer_reset, "_send", side_effect=[OSError, None]), \
+            mock.patch.object(officer_reset, "_take", return_value=True) as take:
+        assert auth_tasks.send_officer_reset_mail.apply(args=("someone",)).get() is True
+    assert take.call_count == 2, "one request, one use of each of the two budgets"

@@ -1,6 +1,7 @@
 """灵魂账号的后台任务:个人资料导出的生成,以及它的每日清理。规则在 `data_export.py`。"""
 from celery import shared_task
 
+from apps.authentication.mail import MAIL_RETRY
 from apps.scheduler.registry import time_limits
 
 
@@ -26,7 +27,7 @@ def prune_data_exports():
 # ── 发信(perf-audit A4,2026-10-30):请求只入队,SMTP 在 worker 里;消息里只有账号 / 凭据的 id ──────────
 
 
-@shared_task(name="soul_accounts.send_contact_email_code")
+@shared_task(name="soul_accounts.send_contact_email_code", **MAIL_RETRY)
 def send_contact_email_code(account_id):
     """改联系邮箱的验证码:码与新地址从缓存读(`contact_email._keys`),不进 broker。"""
     from apps.soul_accounts import contact_email
@@ -34,7 +35,7 @@ def send_contact_email_code(account_id):
     return contact_email.send_pending_code(account_id)
 
 
-@shared_task(name="soul_accounts.send_contact_email_changed")
+@shared_task(name="soul_accounts.send_contact_email_changed", **MAIL_RETRY)
 def send_contact_email_changed(account_id):
     """改好之后通知旧邮箱;旧地址与打码的新地址在缓存里(确认那一步写的)。"""
     from apps.soul_accounts import contact_email

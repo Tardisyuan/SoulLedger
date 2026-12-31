@@ -203,7 +203,13 @@ services:
     # ~267 MB PSS for all three — 2 children fit production's 512m limit;
     # --max-memory-per-child (KiB) replaces a child that grew past ~200 MB
     # after its current task instead of letting the cgroup OOM-kill the lot.
-    command: celery -A config.celery worker --loglevel=info --concurrency=2 --max-memory-per-child=200000
+    # `-Q celery`: mail, push, webhooks and the frequent sweeps. The long jobs are celery-batch's
+    # (apps/scheduler/registry.py `route_task`): both workers must run, or one queue is never read.
+    command: celery -A config.celery worker -Q celery --loglevel=info --concurrency=2 --max-memory-per-child=200000
+    # The workers write and delete media: data exports, avatars, orphan images. Without the volume a finished
+    # export lay in this container's own disk and the backend had no file to serve.
+    volumes:
+      - media_files:/app/media
     environment: *django-env
     # Unhealthy when this worker no longer answers a broker ping (wedged, or
     # lost the broker). `docker compose ps` / an external monitor reads it;
@@ -217,6 +223,24 @@ services:
     # Healthy backend = migrations applied. Started against db/redis alone,
     # beat raced the first migrate and died on a missing
     # django_celery_beat table (seen 2026-09-12); the worker has the same race.
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  celery-batch:
+    logging: *logging
+    image: soulledger-backend
+    # The nightly recalculations, clean-ups, evaluations and data exports, one at a time, away from the mail queue.
+    command: celery -A config.celery worker -Q batch --loglevel=info --concurrency=1 --max-memory-per-child=200000
+    volumes:
+      - media_files:/app/media
+    environment: *django-env
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A config.celery inspect ping -d celery@$$HOSTNAME --timeout 10"]
+      interval: 60s
+      timeout: 30s
+      retries: 3
+      start_period: 60s
     depends_on:
       backend:
         condition: service_healthy

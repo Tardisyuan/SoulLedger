@@ -20,6 +20,15 @@ from apps.souls.models import UNKNOWN_CIVILIZATION, Civilization
 
 DEFAULT_LOCALE = "zh-Hans"
 
+
+class MailNotSentError(Exception):
+    """The mail server refused or did not answer. Carries no address and no code: it ends up in worker logs."""
+
+
+#: `@shared_task(..., **MAIL_RETRY)`: a mail lost to one SMTP hiccup used to stay lost. Waits of up to 10, 20 and 40 s,
+#: inside the 300 s a code lives. A direct `.run()` (broker down) does not retry: it raises MailNotSentError.
+MAIL_RETRY = {"autoretry_for": (MailNotSentError,), "max_retries": 3, "retry_backoff": 10}
+
 # 文明 → 默认语言。不是第二份租户映射:租户 → 文明仍只读 `TENANT_CIVILIZATION`。
 CIVILIZATION_LOCALE = {
     Civilization.CHINESE: "zh-Hans",

@@ -1307,6 +1307,8 @@ def _run_reset_code_mail(token):
 
     try:
         send_reset_code_mail.run(token)
+    except Exception:
+        logger.error("password reset mail could not be sent", exc_info=False)
     finally:
         close_old_connections()
 

@@ -217,6 +217,24 @@ def time_limits(key: str) -> dict:
     runtime = _BY_KEY[key].max_runtime
     return {"soft_time_limit": runtime - SOFT_LIMIT_MARGIN, "time_limit": runtime}
 
+#: Two queues (2026-12-31): a nightly recalculation used to hold both worker slots while a password-reset mail, whose
+#: code lives 300 s, waited behind it. `batch` has a worker of its own (docker-compose.yml `celery-batch`); a worker
+#: started without `-Q` consumes both (settings.CELERY_TASK_QUEUES).
+DEFAULT_QUEUE, BATCH_QUEUE = "celery", "batch"
+#: A registered job allowed this long is a batch job; the every-few-minutes sweeps (240 s) are not.
+BATCH_MIN_RUNTIME = 600
+#: Long tasks a person starts, not in REGISTRY.
+BATCH_TASKS = frozenset({"soul_assist.run_eval", "soul_accounts.build_data_export"})
+
+
+def route_task(name, *_args, **_kwargs):
+    """settings.CELERY_TASK_ROUTES: long jobs to the batch queue, everything else to the default one."""
+    spec = _BY_KEY.get(name)
+    if name in BATCH_TASKS or (spec is not None and spec.max_runtime >= BATCH_MIN_RUNTIME):
+        return {"queue": BATCH_QUEUE}
+    return None
+
+
 #: Celery task names whose PeriodicTask rows the sync removes: the fan-out
 #: parents that the per-tenant rows replace. Matched on the row's `task`, not
 #: its `name`, so a hand-made row pointing at a parent goes too.

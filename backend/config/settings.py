@@ -609,6 +609,12 @@ CELERY_TASK_SERIALIZER = "json"
 CELERY_RESULT_SERIALIZER = "json"
 CELERY_TIMEZONE = "UTC"
 CELERY_BEAT_SCHEDULER = "django_celery_beat.schedulers:DatabaseScheduler"
+# Short work and long work wait in separate queues: apps/scheduler/registry.py `route_task`. Both are declared, so a
+# worker started without `-Q` (development, a one-worker host) consumes both.
+from kombu import Queue as _Queue  # noqa: E402
+
+CELERY_TASK_QUEUES = (_Queue("celery"), _Queue("batch"))
+CELERY_TASK_ROUTES = ("apps.scheduler.registry.route_task",)
 # Global task time limits (be-obs 8, 2026-11-14). Without them a wedged task holds one of the worker's two
 # slots (docker-compose.yml `--concurrency=2`) forever. Soft raises SoftTimeLimitExceeded inside the task
 # so it can clean up; hard kills the child 60 s later. Every scheduled job overrides both from its registry

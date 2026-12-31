@@ -5,6 +5,7 @@ from celery import shared_task
 from django.core.management import call_command
 from django.utils import timezone
 
+from apps.authentication.mail import MAIL_RETRY, MailNotSentError
 from apps.core.tenant import ADMIN_ROLES
 from apps.scheduler.registry import time_limits
 
@@ -181,13 +182,13 @@ def notify_password_help(username, ip_address=None, user_agent=""):
     return len(recipients)
 
 
-@shared_task(name="authentication.send_officer_reset_mail")
-def send_officer_reset_mail(identifier, ip_address=None, user_agent=""):
+@shared_task(name="authentication.send_officer_reset_mail", bind=True, **MAIL_RETRY)
+def send_officer_reset_mail(self, identifier, ip_address=None, user_agent=""):
     """官员「忘记密码」的查人与发信,放在 worker 里 —— 与 `notify_password_help` 同一理由:
     申请端不读用户表,应答与耗时都不因账号存在与否而不同。见 `officer_reset.py`。"""
     from .officer_reset import send_reset_mail_if_eligible
 
-    return send_reset_mail_if_eligible(identifier, ip=ip_address, ua=user_agent)
+    return send_reset_mail_if_eligible(identifier, ip=ip_address, ua=user_agent, retrying=self.request.retries > 0)
 
 
 #: A soul's forgot-password mail waits here under a random token until its task runs (perf-audit A4, 2026-10-30).
@@ -198,7 +199,7 @@ def reset_outbox_key(token):
     return f"pwd_reset_outbox:{token}"
 
 
-@shared_task(name="authentication.send_reset_code_mail")
+@shared_task(name="authentication.send_reset_code_mail", **MAIL_RETRY)
 def send_reset_code_mail(token):
     """Send one forgot-password code. The message carries only `token`; the code is read from the cache here
     (`pwd_reset:<address>`), never put on the broker. An entry without a user (unregistered / ambiguous address)
@@ -213,7 +214,6 @@ def send_reset_code_mail(token):
     from .models import User
 
     entry = cache.get(reset_outbox_key(token))
-    cache.delete(reset_outbox_key(token))
     if not entry or entry["user_id"] is None:
         return False
     user = User.objects.filter(pk=entry["user_id"], is_active=True).first()
@@ -233,7 +233,8 @@ def send_reset_code_mail(token):
         send_neutral_mail(f"SoulLedger {pack['title']}", text, heading=pack["title"],
                           rows=rows, notes=[pack["note"]], to=[entry["email"]],
                           locale=locale)
-    except Exception:  # logged without the code; the soul asks again
+    except Exception:  # logged without the code; retried (MAIL_RETRY) while the outbox entry and the code live
         logging.getLogger(__name__).error("password reset mail could not be sent", exc_info=False)
-        return False
+        raise MailNotSentError("password reset code") from None
+    cache.delete(reset_outbox_key(token))
     return True
