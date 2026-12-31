@@ -347,6 +347,20 @@ class TestDockerConfiguration:
         for var in ("$request ", '$request"', "$request_uri", "$args", "$query_string", "$arg_"):
             assert var not in fmt, f"/ws/ log format {match.group(1)} contains {var.strip()}"
 
+    def test_no_access_log_keeps_a_signed_file_link(self):
+        """`/case-attachments/<id>/?t=…` opens the file without a login for ten minutes; the log had it whole."""
+        content = _read(NGINX_CONF)
+        main = dict(re.findall(r"log_format\s+(\w+)\s+(.*?);", content, flags=re.S))["main"]
+        assert "$logged_uri" in main and '"$request"' not in main and "$request_uri" not in main
+        pattern = re.search(r'map \$request_uri \$logged_uri \{\s*"~([^"]+)"', content).group(1)
+        signed = re.compile(pattern.replace("(?<", "(?P<"))
+        for uri in ("/api/v1/case-attachments/1/?t=abc", "/api/v1/me/export/file/?dl=1&t=abc", "/ws/x/?token=abc"):
+            assert signed.match(uri), uri
+        for uri in ("/api/v1/souls/?limit=20", "/api/v1/souls/", "/api/v1/souls/?tenant=CN_DIYU"):
+            assert not signed.match(uri), uri
+        for name in ("docker-compose.yml", "docker-compose.production.yml"):
+            assert "daphne -v 0 " in _read(os.path.join(REPO_ROOT, name)), name
+
     def test_nginx_does_not_listen_on_tls_without_a_certificate(self):
         """`listen 443 ssl` with no ssl_certificate is a fatal config error,
         which is how nginx never started (IS-09). Since 2026-10-31 neither is in

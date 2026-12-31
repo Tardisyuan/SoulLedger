@@ -70,7 +70,9 @@ def per_hall_q(build, now=None, hall="tenant_id") -> Q:
 
     For querysets that may span halls. The halls share at most three dates, so this ORs that few branches, and none
     when every hall has the same date."""
-    from apps.tenants.models import Tenant  # registry: models modules import this one
+    from django.apps import apps
+
+    Tenant = apps.get_model("tenants", "Tenant")  # noqa: N806  core does not import the business apps
 
     days = {}
     for tenant in Tenant.objects.all():

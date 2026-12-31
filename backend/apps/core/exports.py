@@ -18,6 +18,7 @@ stays, the cell is empty.
 """
 import csv
 
+from django.apps import apps
 from django.http import HttpResponse
 from rest_framework.exceptions import ValidationError
 
@@ -27,7 +28,6 @@ from apps.core.field_permissions import hidden_fields, withhold
 from apps.core.locale import locale_from_request
 from apps.core.pagination import total_order
 from apps.core.tenant import request_tenant
-from apps.tenants.models import Tenant
 
 #: Every export's ceiling, the audit export included. Design batch 28 W5 greys the
 #: button above 1 万 rows and says so (`common.export_too_many`); the server holds
@@ -60,6 +60,7 @@ def csv_file(request, *, columns, filename, resource):
     writer.writerow([export_labels.heading(name, locale) for name in columns])
     halls = {}
     if HALL_COLUMNS & set(columns):
+        Tenant = apps.get_model("tenants", "Tenant")  # noqa: N806  core does not import the business apps
         halls = {hall.code: csv_safe(hall.hall_name_in(locale)) for hall in Tenant.objects.all()}
 
     def write(cells, civilization=None):

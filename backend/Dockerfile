@@ -37,4 +37,4 @@ USER appuser
 EXPOSE 8000
 # ASGI, not `gunicorn config.wsgi`: WSGI never serves the channels WebSocket
 # routes (IS-06). daphne is the ASGI server requirements.lock already pins.
-CMD ["daphne", "-b", "0.0.0.0", "-p", "8000", "config.asgi:application"]
+CMD ["daphne", "-v", "0", "-b", "0.0.0.0", "-p", "8000", "config.asgi:application"]
