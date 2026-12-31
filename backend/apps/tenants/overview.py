@@ -10,7 +10,8 @@
 停用的殿也列(数据都还在),带 `is_active`。
 """
 from django.db.models import Count, Q
-from django.utils import timezone
+
+from apps.core.dates import hall_today
 
 
 def hall_row(tenant) -> dict:
@@ -45,7 +46,7 @@ def hall_row(tenant) -> dict:
     }
     todo["total"] = sum(todo.values())
 
-    today = timezone.localdate()
+    today = hall_today(tenant)
     at_god = Q(city_god_status__in=AT_CITY_GOD)
     # 候着的:枉死城、埃及木乃伊 70 天(都看 `held_until`),以及到不了殿的埃及案(无名、葬仪不当,永远候着),
     # 以及滞留阿刻戎岸边的希腊原审(未葬 / 无渡资,`claims._assert_not_held`)—— 未葬满百年的已得渡,不算。

@@ -4,16 +4,20 @@ Judgment model — records of soul judgment proceedings.
 import uuid
 from datetime import timedelta
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models, transaction
 from django.db.models import F
 from django.utils import timezone
 
 from apps.core.archive import ArchivableMixin
+from apps.core.dates import hall_today
 from apps.core.models import AuditUserFields
+from apps.core.recycle_bin import RestoreRefusedError
 from apps.judgment import snapshot
 from apps.realms.cosmology import ACQUIT_TO_REBIRTH, REHEAR, outcome_of
 from apps.souls.models import Civilization, Soul
+from apps.tenants import global_codes
 from apps.tenants.managers import TenantManager
 
 
@@ -338,7 +342,7 @@ class JudgmentCaseCounter(models.Model):
     def next_number(cls, tenant) -> str:
         """发下一个号。必须在写入案子的同一个事务里调(`Judgment.save` 这样做)。"""
         prefix = case_number_prefix(tenant)
-        year = timezone.localdate().year
+        year = hall_today(tenant).year
         return format_case_number(prefix, year, cls.bump(f"{prefix}-{year}"))
 
 
@@ -697,6 +701,17 @@ class Judgment(ArchivableMixin, AuditUserFields, models.Model):
         if self.can_delete:
             raise ValueError("This judgment has no verdict; delete it instead of archiving.")
         return super().archive(user=user, reason=reason)
+
+    def restore(self):
+        """Back from the recycle bin as the soul's open case: while civilizations write to their shards the claim
+        its withdrawal gave back is taken again (`global_codes.claim_open_case`)."""
+        if settings.SHARDED and not self.is_concluded:
+            try:
+                global_codes.claim_open_case(self.soul_id, self.pk, self.tenant_id)
+            except global_codes.OpenCaseTaken:
+                raise RestoreRefusedError(
+                    {"code": "open_case", "detail": "This soul already has another open case."}) from None
+        super().restore()
 
     def delete_or_raise(self, user=None, reason=""):
         """Soft-delete this judgment, or raise DeletionNotAllowedError
@@ -1553,6 +1568,13 @@ class CityGod(AuditUserFields, models.Model):
 
     def __str__(self):
         return self.name
+
+    def restore(self):
+        """From the recycle bin: the hall keeps the default it has now."""
+        if self.is_default and CityGod.objects.filter(tenant_id=self.tenant_id, is_default=True).exists():
+            self.is_default = False
+            self.save(update_fields=["is_default"])
+        super().restore()
 
 
 class CityGodOfficer(models.Model):

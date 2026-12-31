@@ -173,7 +173,7 @@ class TestArchiveRoundTrip:
 
         soul = Soul.objects.create(name="B34 Soul", tenant=cn_admin_user.tenant)
         Judgment.objects.create(soul=soul, tenant=cn_admin_user.tenant, verdict=Verdict.PASSED)
-        refused = admin_client.delete(f"/api/v1/souls/{soul.pk}/")
+        refused = admin_client.delete(f"/api/v1/souls/{soul.pk}/", {"reason": "why"}, format="json")
         assert (refused.status_code, refused.data["archivable"]) == (409, True)
 
         done = admin_client.post(f"/api/v1/souls/{soul.pk}/archive/", {"reason": "why"}, format="json")

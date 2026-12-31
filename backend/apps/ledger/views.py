@@ -15,6 +15,7 @@ from rest_framework.views import APIView
 
 from apps.audit.models import AuditLog
 from apps.core.csv_safe import csv_safe
+from apps.core.dates import caller_hall_tz
 from apps.core.exports import record_export, refuse_if_too_many
 from apps.core.field_permissions import hidden_fields
 from apps.core.locale import locale_from_request
@@ -235,7 +236,7 @@ class LedgerJournalView(APIView):
     )
     def get(self, request):
         params = request.query_params
-        month = params.get("month") or timezone.localtime().strftime("%Y-%m")
+        month = params.get("month") or timezone.now().astimezone(caller_hall_tz(request)).strftime("%Y-%m")
         try:
             page = int(params.get("page") or 1)
         except ValueError:
@@ -310,7 +311,7 @@ class LedgerJournalExportView(APIView):
     )
     def get(self, request):
         params = request.query_params
-        month = params.get("month") or timezone.localtime().strftime("%Y-%m")
+        month = params.get("month") or timezone.now().astimezone(caller_hall_tz(request)).strftime("%Y-%m")
         try:
             _before, period = journal_records(
                 request,
@@ -332,6 +333,7 @@ class LedgerJournalExportView(APIView):
         ])
         rows = rows_in_data_scope(request, period).select_related("soul").order_by("-recorded_at", "-id")
         written = 0
+        tz = caller_hall_tz(request)
         hide = record_weights_hidden_from(request.user)  # 列留着、格子空着(P-02;Soul 的 records 规则同)
         # The soul's id and name follow the Soul field rules, as in the soul's own export (P-11).
         soul_hidden = hidden_fields(request.user, "Soul", ("id", "name"))
@@ -340,7 +342,7 @@ class LedgerJournalExportView(APIView):
             merit = r.record_type == "MERIT"
             writer.writerow([
                 r.recorded_at.isoformat(),
-                timezone.localtime(r.recorded_at).date().isoformat(),
+                r.recorded_at.astimezone(tz).date().isoformat(),
                 "" if "id" in soul_hidden else str(r.soul_id),
                 "" if "name" in soul_hidden else csv_safe(r.soul.name),
                 csv_safe(r.record_type),
@@ -449,7 +451,7 @@ class LedgerOverviewStatsView(APIView):
         # 不带租户的 ADMIN 看全部,带租户的只看这个租户。没有上月快照就是 null,前端隐藏。
         # 快照是全殿的和,数据范围收窄时没有可比的上月值 → null(前端隐藏「较上月」)。
         snapshots = within_reach(BalanceSnapshot.objects.none() if narrowed else BalanceSnapshot.objects.all(), request)
-        prev_raw = previous_month_average(snapshots)
+        prev_raw = previous_month_average(snapshots, getattr(request, "tenant", None))
         average_balance_delta = (
             None if prev_raw is None or average_raw is None
             else _one_decimal(float(average_raw) - prev_raw)
@@ -767,7 +769,7 @@ class LedgerTrendsView(APIView):
         if key not in TREND_RANGES:
             return problem(status.HTTP_400_BAD_REQUEST, "invalid_range",
                            f"range must be one of {', '.join(TREND_RANGES)}")
-        until = timezone.now().date()
+        until = timezone.now().astimezone(caller_hall_tz(request)).date()
         since = until - timedelta(days=TREND_RANGES[key] - 1)
 
         qs = SoulCensusSnapshot.objects.filter(day__gte=since, day__lte=until)

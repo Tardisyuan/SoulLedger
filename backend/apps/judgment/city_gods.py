@@ -8,7 +8,7 @@
 * 初审:分在这位城隍名下的官员(或持 `judgment.assign` 的殿管理员)
   - 解送(SENT_ON,批语可空):案子进十殿的队列,此后照常认领、结案。横死的仍按 `held_until` 押在枉死城。
   - 退回补正(RETURNED,批语必填):缺资料,案子留在城隍处;通知本殿管理员。补好之后管理员点「已补正」
-    (`resubmit`)送回 PENDING、通知名下官员,或由城隍直接解送。
+    (`resubmit`)送回 PENDING、通知名下官员;没送回之前不能解送(409 `correction_pending`)。
   - 改交(管理员):出身地写错、分错了城隍时,改交另一位,状态回到 PENDING。
 * PENDING / RETURNED 时十殿不能认领、改派、暂缓、结案(`claims._assert_pending` / `lock_for_conclude` 409
   `at_city_god`),十殿的队列(`views.PENDING`)也不列它。
@@ -27,6 +27,7 @@ from rest_framework.exceptions import APIException
 from apps.core.shard_reads import control_m2m
 from apps.judgment.claims import ClaimRefusedError
 from apps.judgment.models import AT_CITY_GOD, CityGod, CityGodStatus, Judgment
+from apps.notifications.models import UserNotification
 
 
 class CityGodRefusedError(ClaimRefusedError):
@@ -45,6 +46,9 @@ class NoCityGodError(CityGodRefusedError, APIException):
         message = ("No city god of this hall can take the case: set a default city god under City gods first")
         CityGodRefusedError.__init__(self, message, "no_city_god")
         self.detail = {"code": "no_city_god", "detail": message}
+
+    def __str__(self):
+        return self.detail["detail"]  # not the repr of the dict (a failed registration keeps this text)
 
 
 # ── 收案 ────────────────────────────────────────────────────────────────
@@ -79,6 +83,11 @@ def matched_region(judgment):
     if judgment.city_god_id is None:
         return None
     return _best([judgment.city_god], judgment.soul.origin_location)[1]
+
+
+def covers(god, *places) -> bool:
+    """这位城隍 / 土地公管的地名写在 `places` 的哪一处里没有(与分案同一种比法);没写管辖地的一处都不管。"""
+    return any(_best([god], place)[0] is not None for place in places)
 
 
 def applies(civilization) -> bool:
@@ -167,12 +176,18 @@ def _save(judgment, *fields) -> None:
     judgment.save(update_fields=fields)  # version / update_user / update_time: AuditUserFields.save
 
 
-def send_on(pk, user, note: str = "") -> Judgment:
-    """解送:案子进十殿的队列。PENDING 与 RETURNED 都可以解送(补好资料之后)。"""
+def send_on(pk, user, note: str = "", *, delivering=False) -> Judgment:
+    """解送:案子进十殿的队列。退回补正的要先补好送回(`resubmit`)才能解送。`delivering`:枉死申诉属实、超度免审
+    (`wangsi.decide_grievance`),案子不再往下审,不等补正。"""
     with transaction.atomic():
         judgment = _lock(pk)
         _assert_at_city_god(judgment, *AT_CITY_GOD)
         _assert_may_act(user, judgment)
+        if judgment.city_god_status == CityGodStatus.RETURNED:
+            if not delivering:
+                raise CityGodRefusedError("This case was returned for correction and has not been resubmitted yet.",
+                                          "correction_pending")
+            _correction_settled(judgment)
         judgment.city_god_status = CityGodStatus.SENT_ON
         judgment.city_god_note = note
         judgment.sent_on_at = timezone.now()
@@ -205,6 +220,7 @@ def resubmit(pk, user) -> Judgment:
         _assert_at_city_god(judgment, CityGodStatus.RETURNED)
         judgment.city_god_status = CityGodStatus.PENDING
         _save(judgment, "city_god_status")
+        _correction_settled(judgment)
         received(judgment, corrected_by=user)
     return judgment
 
@@ -222,6 +238,7 @@ def transfer(pk, user, target: CityGod) -> Judgment:
         judgment.city_god = target
         judgment.city_god_status = CityGodStatus.PENDING
         _save(judgment, "city_god", "city_god_status")
+        _correction_settled(judgment)
         received(judgment, transferred_from=previous, transferred_from_name=previous_name)
     return judgment
 
@@ -248,6 +265,13 @@ def _hall_admins(tenant_id, exclude=None, codename="city_god.manage") -> list:
     from apps.perm.checker import holders_or_hall_less_admins
 
     return [u.pk for u in holders_or_hall_less_admins(tenant_id, codename, exclude=exclude)]
+
+
+def _correction_settled(judgment) -> None:
+    """不用再补正了(送回、改交或超度):管理员那条「需要补正」还没读的标为已读。"""
+    judgment_id = str(judgment.pk)
+    transaction.on_commit(lambda: UserNotification.objects.filter(
+        notification_type="CITY_GOD_CASE_RETURNED", related_id=judgment_id, is_read=False).update(is_read=True))
 
 
 def _notify_after_commit(user_ids, notification_type, judgment, **params) -> None:

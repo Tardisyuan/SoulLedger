@@ -52,6 +52,7 @@ def test_death_puts_a_diyu_soul_at_the_earth_god_temple_and_no_one_else(cn_tenan
 def test_automatic_moves_only_go_forward_and_officer_moves_go_anywhere(cn_tenant):
     soul = Soul.objects.create(name="丙", tenant=cn_tenant)
     soul.die()
+    Soul.all_objects.filter(pk=soul.pk).update(current_state=SoulState.DISPOSED)  # past the courts: judged
     lead = sp.officer("st_lead", "ADMIN", cn_tenant)
     stations.move(soul, "EIGHTEEN_HELLS", lead)
     # 进殿(酆都城,第十站)在十八层地狱(第十一站)之后到来:不往回拉。
@@ -72,6 +73,7 @@ def test_a_backward_move_needs_a_reason_and_a_settled_soul_does_not_move(cn_tena
     client = officer_client(lead)
     soul = Soul.objects.create(name="庚", tenant=cn_tenant)
     soul.die()
+    Soul.all_objects.filter(pk=soul.pk).update(current_state=SoulState.DISPOSED)
     url = f"/api/v1/souls/{soul.pk}/station/"
     assert client.post(url, {"station": "EIGHTEEN_HELLS"}, format="json").status_code == 200  # forward: no reason
     before = len(_events(soul, "DIYU_STATION_CHANGED"))
@@ -95,6 +97,19 @@ def test_a_backward_move_needs_a_reason_and_a_settled_soul_does_not_move(cn_tena
         assert (res.status_code, res.data["code"]) == (409, "soul_settled"), res.data
     assert Soul.objects.get(pk=soul.pk).diyu_station == "WANGXIANG_TERRACE"
     assert len(_events(soul, "DIYU_STATION_CHANGED")) == count
+
+
+@pytest.mark.parametrize("station", ["EIGHTEEN_HELLS", "LOTUS_TERRACE", "HUANHUN_CLIFF"])
+def test_a_soul_still_on_trial_is_not_moved_past_the_ten_courts(cn_tenant, station):
+    """Walk 2026-12-31, 1-小12."""
+    client = officer_client(sp.officer("st_trial", "ADMIN", cn_tenant))
+    soul = Soul.objects.create(name="辛", tenant=cn_tenant)
+    soul.die()
+    url = f"/api/v1/souls/{soul.pk}/station/"
+    res = client.post(url, {"station": station}, format="json")
+    assert (res.status_code, res.data["code"]) == (409, "still_on_trial"), res.data
+    assert Soul.objects.get(pk=soul.pk).diyu_station == "TUDI_TEMPLE"
+    assert client.post(url, {"station": "FENGDU_CITY"}, format="json").status_code == 200
 
 
 def test_the_station_endpoint_refuses_the_living_and_other_civilizations(cn_tenant, eu_tenant):
@@ -313,6 +328,7 @@ def test_a_tudi_registration_reports_to_his_own_city_god(cn_tenant):
     soul = Soul.objects.create(name="报庙", tenant=cn_tenant, origin_location="杭州")
     res = officer_client(clerk).post(f"{TUDI}{tudi.pk}/register-death/", {
         "soul_lookup": {"soul_id": str(soul.pk)}, "death_date": "2026-10-01", "cause_of_death": "病故",
+        "death_location": "临安县青山镇",
     }, format="json")
     assert res.status_code == 201, res.data
     record = DeathRegistrationRequest.objects.get(pk=res.data["id"])
@@ -356,9 +372,9 @@ def test_a_tudi_registration_only_reaches_souls_in_the_officers_data_scope(cn_te
     mine_unit, their_unit = org(cn_tenant, "本司"), org(cn_tenant, "他司")
     clerk = sp.officer("tudi_scoped", "JUDGE", cn_tenant, organization=mine_unit)
     scope("JUDGE", "ORG")
-    tudi = TudiGod.objects.create(tenant=cn_tenant, name="范围土地")
+    tudi = TudiGod.objects.create(tenant=cn_tenant, name="范围土地", regions=["钱塘"])
     tudi.officers.add(clerk)
-    mine = Soul.objects.create(name="本司魂", tenant=cn_tenant, owner_org=mine_unit)
+    mine = Soul.objects.create(name="本司魂", tenant=cn_tenant, owner_org=mine_unit, origin_location="杭州钱塘")
     theirs = Soul.objects.create(name="他司魂", tenant=cn_tenant, owner_org=their_unit)
     client = officer_client(clerk)
 
@@ -367,10 +383,32 @@ def test_a_tudi_registration_only_reaches_souls_in_the_officers_data_scope(cn_te
             "soul_lookup": {"soul_id": str(soul.pk)}, "death_date": "2026-10-01"}, format="json")
 
     res = register(theirs)
-    assert (res.data["status"], res.data["error_code"]) == ("FAILED", "SOUL_NOT_FOUND"), res.data
+    # Not registered is not a 201 (走查 2 第 1 组小 5): 400 with the reason, and the row it left.
+    assert (res.status_code, res.data["code"], res.data["registration"]["status"]) == (400, "SOUL_NOT_FOUND", "FAILED")
     assert Soul.objects.get(pk=theirs.pk).current_state == SoulState.ALIVE
     res = register(mine)
     assert res.data["status"] == "PROCESSED", res.data
+
+
+def test_a_tudi_registers_only_deaths_of_his_own_ground(cn_tenant):
+    """2026-12-31 用户决定:籍贯或死亡地点有一处在他管辖地内即可,两处都不在(或他没写管辖地)就拒绝,不留登记。"""
+    lead = officer_client(sp.officer("tudi_ground", "ADMIN", cn_tenant))
+    tudi = TudiGod.objects.create(tenant=cn_tenant, name="虞山土地", regions=["虞山"])
+    blank = TudiGod.objects.create(tenant=cn_tenant, name="没写管哪")
+
+    def register(god, name, origin="", place=""):
+        soul = Soul.objects.create(name=name, tenant=cn_tenant, origin_location=origin)
+        return lead.post(f"{TUDI}{god.pk}/register-death/", {
+            "soul_lookup": {"soul_id": str(soul.pk)}, "death_date": "2026-10-01", "death_location": place,
+        }, format="json")
+
+    assert register(tudi, "籍贯在", origin="常熟虞山", place="长安").status_code == 201
+    assert register(tudi, "死在", origin="长安", place="常熟虞山").status_code == 201
+    for god, name, place in ((tudi, "都不在", "洛阳"), (tudi, "都没写", ""), (blank, "没有管辖地", "常熟虞山")):
+        res = register(god, name, origin="长安", place=place)
+        assert (res.status_code, res.data["code"]) == (409, "tudi_outside_jurisdiction"), res.data
+        assert Soul.objects.get(name=name).current_state == SoulState.ALIVE
+    assert DeathRegistrationRequest.objects.count() == 2
 
 
 def test_a_new_life_does_not_show_the_last_lifes_warrant(cn_tenant):

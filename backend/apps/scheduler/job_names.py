@@ -35,6 +35,7 @@ JOB_NAMES = {
         "workflow_pick_reminders_for_tenant": "提醒外域选站",
         "reincarnation_rebirth_seats_for_tenant": "按等候先后发转生名额",
         "authentication_notify_expired_invites": "提醒邀请已过期",
+        "notifications_daily_digest_for_tenant": "每日到期汇总",
     },
     "en": {
         "ledger_recalculate_tenant": "Recalculate merit ledgers",
@@ -69,6 +70,7 @@ JOB_NAMES = {
         "workflow_pick_reminders_for_tenant": "Remind realms to pick stations",
         "reincarnation_rebirth_seats_for_tenant": "Give rebirth places by waiting order",
         "authentication_notify_expired_invites": "Tell inviters about expired invitations",
+        "notifications_daily_digest_for_tenant": "Daily summary of what is due",
     },
     "egy": {
         "ledger_recalculate_tenant": "Wehem Hesb Sesh Nefer Isfet",

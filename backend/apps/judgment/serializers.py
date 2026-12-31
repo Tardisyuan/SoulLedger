@@ -1,8 +1,10 @@
 """
 REST serializers for Judgment app.
 """
+import datetime
 from types import SimpleNamespace
 
+from django.db.models import Q
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
@@ -38,6 +40,7 @@ from apps.realms.models import Realm
 from apps.realms.serializers import RealmLocalizedSerializer
 from apps.reincarnation.serializers import ReincarnationSerializer
 from apps.souls.models import Civilization, SoulState
+from apps.souls.record_models import COUNTED_Q
 from apps.souls.serializers import SoulSerializer, is_viewer
 
 
@@ -194,6 +197,8 @@ class JudgmentSerializer(ArchiveSerializerMixin, FieldPermissionMixin, SoulField
     ferry_barred = serializers.SerializerMethodField()
     # 此刻还押在枉死城(`wangsi.is_held`,按服务端的日期判):官员端「还押 / 已到期」读它,不拿手机日期比 `held_until`。
     wangsi_held = serializers.SerializerMethodField()
+    # 判不属实之后哪一天起可以再提申诉(`wangsi.refile_on`);没判过不属实是 null。
+    grievance_refile_on = serializers.SerializerMethodField()
     # 此刻为什么不能结案(`claims.assert_concludable` 的拒绝码:at_city_god / held_until_fated_date / embalming /
     # duat_unfinished / unferried / heresy_trial_open),能结案是空串。审判台据此置灰「落判」,不在前端重抄一遍规则。
     conclude_refusal = serializers.SerializerMethodField()
@@ -261,6 +266,7 @@ class JudgmentSerializer(ArchiveSerializerMixin, FieldPermissionMixin, SoulField
             # 申诉那几列只读,只经 `/judgment/wangsi/{id}/grievance|decide/` 写(apps/judgment/wangsi.py)。
             "offence", "wrongful_death_cause", "grievance_level",
             "grievance_status", "grievance_plea", "grievance_note", "grievance_decided_at", "grievance_filed_by",
+            "grievance_refile_on",
             "owner_org", "owner_org_name", "owner_org_name_en",
             # v4:「不过」的理由与希腊落印的两样(只由 `conclude/` 写)、文书时辰的时区(D12)、审判期限(D10)。
             "fail_reasons", "fail_reason_note", "greek_account", "greek_curability",
@@ -370,6 +376,9 @@ class JudgmentSerializer(ArchiveSerializerMixin, FieldPermissionMixin, SoulField
 
     def get_wangsi_held(self, obj) -> bool:
         return wangsi.is_held(obj)
+
+    def get_grievance_refile_on(self, obj) -> datetime.date | None:
+        return wangsi.refile_on(obj)
 
     def get_conclude_refusal(self, obj) -> str:
         try:
@@ -484,6 +493,10 @@ class JudgmentSerializer(ArchiveSerializerMixin, FieldPermissionMixin, SoulField
         if "soul" in attrs:
             attrs["civilization"] = attrs["soul"].civilization
         self._validate_chinese_case_fields(attrs)
+        request = self.context.get("request")
+        if (self.instance is not None and request is not None
+                and attrs.get("grievance_level", self.instance.grievance_level) != self.instance.grievance_level):
+            wangsi.assert_may_set_level(request.user, self.instance)
         return attrs
 
     #: 已结案的案子还能改的列:没有判决内容。判官、法庭、界域、证据、供词、摘要……都是判决的依据(用户 2026-10-29
@@ -606,7 +619,7 @@ class JudgmentListSerializer(JudgmentSerializer):
 
 class JudgmentVoidedSerializer(serializers.Serializer):
     """The approval of this sealed case ended without passing (`weighing.voided`)."""
-    ending = serializers.ChoiceField(choices=["WITHDRAWN", "REJECTED", "CANCELLED"])
+    ending = serializers.ChoiceField(choices=["WITHDRAWN", "READING_CHANGED", "REJECTED", "CANCELLED"])
     #: The case that hears it again, null when none was opened.
     retrial = serializers.UUIDField(allow_null=True)
     retrial_case_number = serializers.CharField(allow_null=True)
@@ -643,10 +656,21 @@ class JudgmentDetailSerializer(JudgmentSerializer):
     barred_verdicts = serializers.SerializerMethodField()
     # 判决文书读的处置(炼狱第几层、第十殿的六道建议);没有处置为 null。
     disposition = serializers.SerializerMethodField()
+    # 开案后新增了几条计分的功过(重审案从上一次落印算起);已结案的恒为 0。主审案卷据此提示(1-U1)。
+    records_since_opening = serializers.SerializerMethodField()
 
     class Meta(JudgmentSerializer.Meta):
         fields = [*JudgmentSerializer.Meta.fields, "evidence_admissions", "admitted_balance", "cross_judgment_id",
-                  "flow_progress", "cited_deadly_sins", "final_review_by", "voided", "disposition", "barred_verdicts"]
+                  "flow_progress", "cited_deadly_sins", "final_review_by", "voided", "disposition", "barred_verdicts",
+                  "records_since_opening"]
+
+    def get_records_since_opening(self, obj) -> int:
+        if not obj.is_open:
+            return 0
+        since = (obj.retrial_of.concluded_at if obj.retrial_of_id else None) or obj.created_at
+        return obj.soul.records.filter(
+            COUNTED_Q, Q(recorded_at__gt=since) | Q(confirmation_decided_at__gt=since),
+            cycle=obj.cycle, record_type__in=EvidenceAdmissionService.SCORED_TYPES).count()
 
     def get_barred_verdicts(self, obj) -> dict[str, str]:
         return verdicts_barred_by_gravity(obj)

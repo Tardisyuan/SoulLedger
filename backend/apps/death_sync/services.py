@@ -7,11 +7,13 @@ import uuid
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
+from apps.core.problems import Refusal
 from apps.death_sync.models import (
     TUDI_SOURCE,
     DeathRegistrationRequest,
     DeathRegistrationStatus,
 )
+from apps.judgment import city_gods
 from apps.souls.dates import parse_historical_date
 from apps.souls.models import DeathDateError, Soul, SoulState
 
@@ -35,6 +37,12 @@ class AmbiguousSoulError(Exception):
     """A name lookup matched more than one living soul (`lookup_soul`); recorded as SOUL_AMBIGUOUS."""
 
 
+class OutsideJurisdiction(Refusal):  # noqa: N818 -- an answer, not a failure
+    """A 土地公 registers only deaths of his own ground: the soul's place of origin or the place of death (user
+    2026-12-31). Refused before anything is recorded."""
+
+    code = "tudi_outside_jurisdiction"
+    status = 409
 
 
 def _readable(errors) -> str:
@@ -195,8 +203,6 @@ class DeathSyncService:
         Shared by `register_death` (a new, unsaved row) and `retry_failed`
         (an existing FAILED row, already locked by the caller).
         """
-        from apps.judgment.city_gods import NoCityGodError
-
         lookup_data = payload.get("soul_lookup", {})
 
         # The `except` used to sit INSIDE the atomic block. After the first
@@ -292,7 +298,7 @@ class DeathSyncService:
 
         except IntegrityError:
             raise
-        except NoCityGodError as e:
+        except city_gods.NoCityGodError as e:
             # 本殿没有能收案的城隍(用户 2026-10-29):不开案,死亡与开号随事务一起撤。设好兜底城隍后可以重试。
             request_record.status = DeathRegistrationStatus.FAILED
             request_record.error_code = "NO_CITY_GOD"
@@ -305,7 +311,7 @@ class DeathSyncService:
             # 是数据的答案,不是故障:不记 INTERNAL_ERROR,也就不给「重试」。
             request_record.status = DeathRegistrationStatus.FAILED
             request_record.error_code = "VALIDATION_ERROR"
-            request_record.error_message = str(e)
+            request_record.error_message = f"death_date: {e}"
             request_record.judgment = None
             request_record.save()
             return request_record
@@ -323,7 +329,13 @@ class DeathSyncService:
     @staticmethod
     def register_by_tudi(tudi, payload, idempotency_key=None, souls=None):
         """土地公登记一条死亡(`POST /death-sync/tudi-gods/{id}/register-death/`):同一张表、同一条处理,
-        `api_key` 为空,`source_system` 是 "TUDI"。`souls`:登记人数据范围内的灵魂(视图给),范围外的答 SOUL_NOT_FOUND。重复的 `idempotency_key` 与外部登记一样:登记失败过的重跑那一条,其余抛 IntegrityError。"""
+        `api_key` 为空,`source_system` 是 "TUDI"。`souls`:登记人数据范围内的灵魂(视图给),范围外的答 SOUL_NOT_FOUND。重复的 `idempotency_key` 与外部登记一样:登记失败过的重跑那一条,其余抛 IntegrityError。
+        籍贯与死亡地点都不在他管辖地内的(没写管辖地的也是)直接拒绝,不留登记。"""
+        soul_id = payload["soul_lookup"].get("soul_id")
+        soul = (Soul.objects.all() if souls is None else souls).filter(pk=soul_id, tenant=tudi.tenant).first()
+        if (soul is not None and soul.current_state == SoulState.ALIVE
+                and not city_gods.covers(tudi, soul.origin_location, payload.get("death_location"))):
+            raise OutsideJurisdiction("Neither this soul's place of origin nor the place of death is under this 土地公.")
         request_record = DeathRegistrationRequest(
             tenant=tudi.tenant,
             tudi_god=tudi,

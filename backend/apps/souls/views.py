@@ -6,7 +6,7 @@ import uuid
 
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
-from django.http import HttpResponse
+from django.http import Http404, HttpResponse
 from django.utils import timezone
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
@@ -17,12 +17,14 @@ from rest_framework.response import Response
 
 from apps.core.archive import DeletionNotAllowedError
 from apps.core.exports import record_export, refuse_if_too_many
+from apps.core.idempotency import idempotent
 from apps.core.pagination import total_order
 from apps.core.permissions import CodenamePermission, TenantPermission
-from apps.core.problems import problem
-from apps.core.reason import ReasonSerializer, read_reason
+from apps.core.problems import Problem, problem
+from apps.core.reason import ReasonSerializer, read_reason, require_reason
 from apps.core.tenant import is_tenant_exempt, residence_read_allowed, scope_to_tenant
 from apps.core.viewsets import AuditUserViewSetMixin, CodenameViewSetMixin, DataScopeViewSetMixin
+from apps.judgment import late_records
 from apps.ledger.serializers import LedgerSummarySerializer
 from apps.ledger.services import LedgerService
 from apps.realms.serializers import SoulPathEntrySerializer
@@ -35,6 +37,7 @@ from apps.souls.record_models import SoulRecord
 from apps.souls.serializers import (
     SOUL_BATCH_RECYCLE_MAX,
     SOUL_EXPORT_COLUMNS,
+    DedicationDecisionSerializer,
     SettlementCorrectionSerializer,
     SoulBatchRecycleErrorSerializer,
     SoulBatchRecycleResultSerializer,
@@ -97,6 +100,8 @@ class SoulViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUserViewSetM
         # `soul.update`,守护者不持任何 judgment.* 却能改已被采信的证据)。souls/0053 把它授给原来靠 soul.update 写功过的角色。
         'add_record': ['ledger.manage'],
         'update_record': ['ledger.manage'],
+        # 回向由录的人之外的一名判官或管理员确认(1-U1):问的是能不能办案,不是能不能改账。
+        'confirm_record': ['judgment.execute'],
         'records': ['soul.read'],
         'path': ['soul.read'],
         # 挪十三站(apps/souls/stations.py):与状态转换同一个码名 —— 都是把灵魂挪到别处。
@@ -182,7 +187,7 @@ class SoulViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUserViewSetM
         # `?show_archived=1` 让列表(与导出)把已归档的也列出来 —— 同处置列表的开关(审计 1017 #9):
         # 否则取消归档的按钮在详情页上,而那个详情页除了直接链接找不到。
         show_archived = self.request.query_params.get('show_archived', '').lower() in ('1', 'true', 'yes')
-        if not show_archived and getattr(self, 'action', None) not in (
+        if not (show_archived or self._archived_too) and getattr(self, 'action', None) not in (
                 'retrieve', 'unarchive', 'karma', 'records', 'path'):
             qs = qs.filter(is_archived=False)
         # Apply tenant isolation + DataScope filtering (equivalent to
@@ -218,6 +223,19 @@ class SoulViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUserViewSetM
 
         return qs
 
+    #: `get_object` looks once more with the archived souls included, only to name the refusal.
+    _archived_too = False
+
+    def get_object(self):
+        """An archived soul is readable but takes no write: 409 `soul_archived`, not the 404 of a soul that is gone."""
+        try:
+            return super().get_object()
+        except Http404:
+            self._archived_too = True
+            soul = super().get_object()  # still 404 for one the caller cannot reach
+            raise Problem(409, "soul_archived", "This soul is archived; unarchive it before changing it.",
+                          soul=str(soul.pk)) from None
+
     def get_serializer_class(self):
         if self.action == "list":
             return SoulListSerializer
@@ -227,10 +245,10 @@ class SoulViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUserViewSetM
         """Move a soul to the recycle bin — cascading to its karma/demerit
         records and pending judgments (Soul.delete_with_cascade) — or refuse
         with a clear reason if it has a concluded judgment (Stage 4 §4.7:
-        archivable instead of deletable once a verdict exists).
+        archivable instead of deletable once a verdict exists). A reason is required: it is what the bin shows.
         """
         soul = self.get_object()
-        reason = read_reason(request)
+        reason = require_reason(request)
         try:
             soul.delete_with_cascade(user=request.user, reason=reason)
         except DeletionNotAllowedError as exc:
@@ -280,7 +298,7 @@ class SoulViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUserViewSetM
 
         Before either: 403 without `soul.delete` (destroy's codename), and 400
         with DRF field errors for an empty list, more than 100 ids, a
-        non-UUID, a duplicate id, or a reason over 500 characters.
+        non-UUID, a duplicate id, or a reason that is missing, blank or over 500 characters.
         """
         serializer = SoulBatchRecycleSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -559,7 +577,7 @@ class SoulViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUserViewSetM
         deleted — removes it from normal lists without pretending the
         judicial history can be unwound. See Soul.has_concluded_judgment."""
         soul = self.get_object()
-        reason = read_reason(request)
+        reason = require_reason(request)
         if not soul.has_concluded_judgment:
             return problem(status.HTTP_400_BAD_REQUEST, None,
                            "This soul has no concluded judgment; delete it instead of archiving.")
@@ -703,15 +721,18 @@ class SoulViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUserViewSetM
         summary = LedgerService.get_ledger_summary(soul)
         return Response(ledger_body_for(request.user, summary))
 
-    @extend_schema(request=SoulRecordSerializer, responses={201: SoulRecordSerializer, 400: OpenApiTypes.OBJECT})
+    @extend_schema(request=SoulRecordSerializer, responses={201: SoulRecordSerializer, 400: OpenApiTypes.OBJECT,
+                                                            409: OpenApiTypes.OBJECT})
     @action(detail=True, methods=["post"])
+    @idempotent
     def add_record(self, request, pk=None):
-        """Add a merit or demerit record to a soul."""
+        """Add a merit or demerit record to a soul. After the soul's case was sealed: `late_reason` is required
+        (400 `late_reason_required`), or 409 `heart_already_weighed` (`apps/judgment/late_records.py`)."""
         soul = self.get_object()
         serializer = SoulRecordSerializer(data=request.data, context={"tenant_id": soul.tenant_id})
         if not serializer.is_valid():
             return _record_errors(serializer)
-        record = serializer.save(soul=soul)
+        record = late_records.file_record(soul, serializer, request.user)
         return Response(SoulRecordSerializer(record).data, status=status.HTTP_201_CREATED)
 
     @extend_schema(
@@ -738,17 +759,34 @@ class SoulViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUserViewSetM
             record = soul.records.get(pk=record_id)
         except (SoulRecord.DoesNotExist, DjangoValidationError):
             return problem(status.HTTP_404_NOT_FOUND, None, "Record not found on this soul.")
-        from apps.judgment.services import EvidenceAdmissionService
-
-        if EvidenceAdmissionService.admitted_in_concluded_case(record):
-            return problem(status.HTTP_409_CONFLICT, "admitted_in_concluded_case",
-                           "This record was admitted as evidence in a concluded case and cannot be edited.")
         serializer = SoulRecordSerializer(record, data=request.data, partial=True, context={"soul": soul})
         if not serializer.is_valid():
             return _record_errors(serializer)
-        record = serializer.save()
-        # save() 只在新建时重算;改权重 / 类型要同一条共用的重算路径,否则 merit_score 停在旧值。
-        record._update_soul_karma()
+        record = late_records.edit_record(soul, record, serializer, request.user)
+        return Response(SoulRecordSerializer(record).data)
+
+    @extend_schema(
+        request=DedicationDecisionSerializer,
+        responses={200: SoulRecordSerializer, 400: OpenApiTypes.OBJECT, 403: OpenApiTypes.OBJECT,
+                   404: OpenApiTypes.OBJECT, 409: OpenApiTypes.OBJECT},
+        parameters=[OpenApiParameter("record_id", OpenApiTypes.UUID, OpenApiParameter.PATH,
+                                     description="The dedication's SoulRecord id.")],
+    )
+    @action(detail=True, methods=["post"], url_path=r"records/(?P<record_id>[^/.]+)/confirm")
+    @idempotent
+    def confirm_record(self, request, pk=None, record_id=None):
+        """Confirm a dedication of merit, which scores from then on, or refuse it with a reason. Not by the officer
+        who entered it (403 `own_request`); 409 `already_decided` when it is not waiting."""
+        soul = self.get_object()
+        body = DedicationDecisionSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        try:
+            record = soul.records.get(pk=record_id)
+        except (SoulRecord.DoesNotExist, DjangoValidationError):
+            return problem(status.HTTP_404_NOT_FOUND, None, "Record not found on this soul.")
+        record = late_records.decide_dedication(soul, record, request.user,
+                                                confirm=body.validated_data["decision"] == "CONFIRM",
+                                                reason=body.validated_data["reason"])
         return Response(SoulRecordSerializer(record).data)
 
     @extend_schema(responses=SoulRecordSerializer(many=True))
@@ -786,7 +824,7 @@ class SoulViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUserViewSetM
     @action(detail=True, methods=["post"])
     def station(self, request, pk=None):
         """挪到地府十三站的某一站(docs/06 §一;规则在 `apps/souls/stations.py`)。地府的、不在世、未终局的灵魂;
-        可以往回挪,要带 `reason`。拒绝:`not_diyu` / `alive` / `soul_settled`(409)、`reason_required`(400)。"""
+        可以往回挪,要带 `reason`。拒绝:`not_diyu` / `alive` / `soul_settled` / `still_on_trial`(409)、`reason_required`(400)。"""
         from apps.souls import stations
 
         body = SoulStationMoveSerializer(data=request.data)

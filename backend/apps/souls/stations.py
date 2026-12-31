@@ -55,6 +55,7 @@ def arrive(soul, station: str, *, via: str, forward_only: bool = True, actor: st
 
 def move(soul, station: str, user, reason: str = "") -> Soul:
     """官员挪站(`POST /souls/{id}/station/`)。拒绝:不是地府(`not_diyu`)、还在世(`alive`)、终态(`soul_settled`)、
+    审判中挪到酆都城之后(`still_on_trial`)、
     不是十三站之一、往回挪没写理由(`reason_required`)。"""
     from django.db import transaction
 
@@ -68,6 +69,9 @@ def move(soul, station: str, user, reason: str = "") -> Soul:
             raise StationRefusedError("alive", "A living soul is not on the road.")
         if not any(locked.can_transition_to(state) for state in SoulState):  # terminal: no exit (SETTLED)
             raise StationRefusedError("soul_settled", "A soul whose account is closed is no longer on the road.")
+        # 十殿在第十站;判决没下来,十八层地狱、莲花台、还魂崖都还轮不到(docs/06 §一,走查 1-小12)。
+        if locked.current_state == SoulState.JUDGING and ordinal(station) > ordinal(Soul.DiyuStation.FENGDU_CITY):
+            raise StationRefusedError("still_on_trial", "A soul still on trial has not passed the ten courts.")
         reason = (reason or "").strip()
         if ordinal(station) < ordinal(locked.diyu_station) and not reason:
             raise StationRefusedError("reason_required", "Moving a soul back to an earlier station needs a reason.")

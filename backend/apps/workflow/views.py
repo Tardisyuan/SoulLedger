@@ -46,6 +46,7 @@ from apps.workflow.serializers import (
     WorkflowRemindSerializer,
     WorkflowStartSerializer,
     WorkflowStatsSerializer,
+    WorkflowTemplateConfirmSerializer,
     WorkflowTemplateListSerializer,
     WorkflowTemplateSerializer,
     WorkflowTemplateVersionSerializer,
@@ -139,7 +140,9 @@ class WorkflowTemplateViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, Tenan
     # who may change a template may put the change into service — and a 400
     # with the validation issues when the draft is not publishable, so the
     # editor can show them against the nodes they name.
-    @extend_schema(request=None, responses=WorkflowTemplateSerializer)
+    # 409 `replaces_active` (with `replaces`) until the body says `confirm: true`: one template per case type is in
+    # service, and publishing this one switches the other -- or the built-in flow -- off.
+    @extend_schema(request=WorkflowTemplateConfirmSerializer, responses=WorkflowTemplateSerializer)
     @action(detail=True, methods=["post"])
     def publish(self, request, pk=None):
         from apps.workflow import versioning
@@ -150,8 +153,10 @@ class WorkflowTemplateViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, Tenan
         refusal = template_pair_refusal(template.civilization, template.case_type)
         if refusal is not None:
             return problem(status.HTTP_400_BAD_REQUEST, **refusal)
+        body = WorkflowTemplateConfirmSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
         try:
-            versioning.publish(template, user=request.user)
+            versioning.publish(template, user=request.user, confirmed=body.validated_data["confirm"])
         except versioning.NothingToPublishError:
             return problem(status.HTTP_400_BAD_REQUEST, "no_draft", "该模板没有待发布的草稿。")
         except versioning.PublishRejectedError as rejected:

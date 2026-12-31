@@ -485,6 +485,35 @@ it("saving a template saves the template and sends nothing from the reply box", 
 });
 
 // 变异:`submit` 每次都生成新事务号 → 重发的号不同,红。
+it("a title the hall already has is refused on the title field, and the list says who wrote each template", async () => {
+  asRole("soul_inbox.read", "soul_inbox.reply");
+  templatesMock.list.mockResolvedValue({
+    data: [{ id: "t1", title: "收悉", body: "已收悉。", created_by_name: "崔珏", created_at: "", updated_at: "" }],
+  });
+  templatesMock.create.mockRejectedValue(
+    http(400, { code: "invalid", detail: "x", errors: [{ field: "title", code: "unique", detail: "本殿已有同名的模板。" }] })
+  );
+  renderPage();
+  const thread = await openThread();
+  fireEvent.click(await within(thread).findByRole("button", { name: tZh("soul_inbox.template.manage") }));
+  expect(await screen.findByText(tZh("soul_inbox.template.created_by", { name: "崔珏" }))).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: tZh("soul_inbox.template.new") }));
+  const title = screen.getByLabelText(new RegExp(tZh("soul_inbox.template.title")));
+  fireEvent.change(title, { target: { value: "收悉" } });
+  fireEvent.change(screen.getByLabelText(new RegExp(tZh("soul_inbox.template.body"))), { target: { value: "另一份" } });
+  fireEvent.click(screen.getByRole("button", { name: tZh("common.save") }));
+  await waitFor(() => expect(title).toHaveAttribute("aria-invalid", "true"));
+  expect(screen.getByLabelText(new RegExp(tZh("soul_inbox.template.body")))).not.toHaveAttribute("aria-invalid", "true");
+});
+
+it("a thread that cannot load because the chat service is down says it is the chat service", async () => {
+  asRole("soul_inbox.read", "soul_inbox.reply");
+  apiMock.messages.mockRejectedValue(http(503, { detail: "x", code: "chat_unavailable" }));
+  renderPage();
+  const thread = await openThread();
+  expect(await within(thread).findByText(tZh("soul_inbox.errors.chat_unavailable"))).toBeInTheDocument();
+});
+
 it("sending the same words again after a failure reuses the txn id; different words get a new one", async () => {
   asRole("soul_inbox.read", "soul_inbox.reply");
   apiMock.reply.mockRejectedValue(http(503, { detail: "x", code: "chat_unavailable" }));

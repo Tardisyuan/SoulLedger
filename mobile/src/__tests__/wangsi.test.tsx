@@ -64,6 +64,10 @@ it("a filed grievance shows its step and no second button; a decided one shows t
   expect(screen.getByTestId(`wangsi-status-${J}`).props.children).toBe("已申诉 · 待城隍核实");
   expect(screen.queryByTestId(`wangsi-file-${J}`)).toBeNull();
   first.unmount();
+  const filed = new Date(Date.now() - 3 * 86_400_000 - 60_000).toISOString();
+  const dated = wrap(<WangsiLine row={row({ grievance_status: "FILED", grievance_filed_at: filed, can_file: false, refusal_code: "grievance_open" })} />);
+  expect(screen.getByTestId(`wangsi-status-${J}`).props.children).toBe("已申诉 · 待城隍核实 · 已等 3 天");
+  dated.unmount();
   wrap(
     <WangsiLine
       row={row({ held: false, held_until: null, grievance_status: "UPHELD", grievance_note: "确属冤死", can_file: false, refusal_code: "not_in_wangsi" })}
@@ -100,6 +104,12 @@ it("no grievance: the line follows the server's refusal_code — a case no longe
   first.unmount();
   wrap(<WangsiLine row={row({ held: false, can_file: false, refusal_code: "not_in_wangsi" })} />);
   expect(screen.getByTestId(`wangsi-status-${J}`).props.children).toBe("已出枉死城");
+});
+
+it("a rejected grievance says from which day it may be filed again, and offers no button before it", () => {
+  wrap(<WangsiLine row={row({ grievance_status: "REJECTED", can_file: false, refusal_code: "grievance_too_soon", refile_on: "2027-02-08" })} />);
+  expect(screen.getByTestId(`wangsi-refile-${J}`).props.children).toBe("2027年2月8日 起可以再提");
+  expect(screen.queryByTestId(`wangsi-file-${J}`)).toBeNull();
 });
 
 it("no row, no line", () => {

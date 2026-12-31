@@ -24,7 +24,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Animated, KeyboardAvoidingView, Modal, PanResponder, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { AskGlyph, useAssist, type Assist } from "./assist";
+import { AskGlyph, useAssist, type Assist, type AssistOff } from "./assist";
 import { SHEET_CLOSE_DRAG_PT } from "@soulledger/mobile-ui/src/feedback";
 import { motion, radius, touch, withAlpha, typeScale, GUTTER_PT } from "@soulledger/mobile-ui/src/theme";
 import { Icon } from "@soulledger/mobile-ui/src/emblems";
@@ -275,7 +275,7 @@ function Conversation({ assist }: { assist: Assist }) {
   const scroller = useRef<ScrollView>(null);
   const [follow, setFollow] = useState(true);
 
-  if (failure?.kind === "not_configured") return <NotConfigured assist={assist} />;
+  if (failure?.kind === "not_configured") return <NotConfigured assist={assist} why={failure.why} />;
   if (!messages) return <Skeleton lines={4} testID="assist-loading" />;
   const fresh = messages.length === 0 && !pending && failure?.kind !== "unanswered";
   if (fresh && !assist.acked) return <Intro onAck={assist.ack} />;
@@ -541,15 +541,22 @@ function Limited({ retryAt }: { retryAt: string | null }) {
   );
 }
 
+/** The heading by the server's code; the way on (写信给殿司) is the same for all three. */
+const OFF_TITLES: Record<AssistOff, string> = {
+  assistant_not_configured: "soul_app.assist.not_configured_title",
+  assistant_turned_off: "soul_app.assist.turned_off_title",
+  assistant_cap_reached: "soul_app.assist.cap_reached_title",
+};
+
 /** 1g ①: the entry was shown from a stale profile. Closing hides it (assist.tsx). */
-function NotConfigured({ assist }: { assist: Assist }) {
+function NotConfigured({ assist, why }: { assist: Assist; why: AssistOff }) {
   const { gutter } = useLayout();
   const t = useTheme();
   const { t: tr } = useI18n();
   return (
     <View style={[styles.body, { paddingHorizontal: gutter }]}>
       <View testID="assist-not-configured" style={[styles.card, { borderColor: t.hair2, backgroundColor: t.s1 }]}>
-        <Txt variant="nav">{tr("soul_app.assist.not_configured_title")}</Txt>
+        <Txt variant="nav">{tr(OFF_TITLES[why])}</Txt>
         <Txt variant="body" tone="muted">
           {tr("soul_app.assist.not_configured_body")}
         </Txt>

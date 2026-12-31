@@ -2,7 +2,7 @@
 
 * GET 列表(`?soul=<id>` 只看一个灵魂,`?status=` 按状态)、GET 详情、GET `due/`(阳寿已到、还没有牒的灵魂):`capture.read`。
 * POST 发牒与 `{id}/cancel/` 撤销:`capture.issue`;`{id}/capture/` 拘到与 `{id}/hand-over/` 交接(登记死亡):
-  `capture.execute`(2026-10-29 从 soul.read / soul.die 拆出)。
+  `capture.execute`(2026-10-29 从 soul.read / soul.die 拆出;2027-01-01 起守卫也持有,发牒与撤销不给)。
 """
 import uuid
 
@@ -14,6 +14,7 @@ from rest_framework.response import Response
 
 from apps.core.permissions import CodenamePermission, TenantPermission
 from apps.core.problems import ProblemSerializer, problem
+from apps.core.shard_reads import soul_ids
 from apps.core.tenant import scope_to_tenant
 from apps.core.viewsets import AuditUserViewSetMixin, CodenameViewSetMixin, DataScopeViewSetMixin
 from apps.dispatch import capture as capture_service
@@ -97,6 +98,8 @@ class CaptureWarrantViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUs
         qs = super().get_queryset()
         if self.action != "list":
             return qs
+        # 灵魂在回收站里的牒不列(它的每一步都会被 409 `soul_deleted` 挡下);还原之后又在。
+        qs = qs.exclude(soul_id__in=soul_ids(is_deleted=True))
         params = self.request.query_params
         try:
             soul = uuid.UUID(params["soul"]) if params.get("soul") else None

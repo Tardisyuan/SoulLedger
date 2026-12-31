@@ -77,6 +77,23 @@ describe("from the sign-in page, signed out", () => {
     expect(screen.queryByText("没找到答案？")).toBeNull();
   });
 
+  it("lists every hall's counter: someone who cannot sign in can still see where to go", async () => {
+    const visit = { address: "幽都正门", hours: "", phone: "" };
+    stubApi({
+      "GET /soul-auth/halls/": { status: 200, data: [
+        { ...PROFILE.tenant, civilization: "CHINESE", visit },
+        { ...PROFILE.tenant, code: "EG_DUAT", hall_names: { "zh-Hans": "两真之殿" }, civilization: "EGYPTIAN", visit: { address: "", hours: "", phone: "" } },
+      ] },
+    });
+    renderApp();
+    await act(async () => {});
+    fireEvent.press(await screen.findByTestId("login-trouble"));
+    const cn = await screen.findByTestId("help-hall-CN_DIYU");
+    expect(within(cn).getByText("第五殿")).toBeTruthy();
+    expect(within(cn).getByText("地址 · 幽都正门")).toBeTruthy();
+    expect(within(screen.getByTestId("help-hall-EG_DUAT")).getByTestId("help-hall-EG_DUAT-unset")).toBeTruthy();
+  });
+
   it("each question opens its answer, Design's words, and closes again", async () => {
     await openFromLogin();
     for (const id of ["login", "forgot", "phone"] as const) {
@@ -209,6 +226,8 @@ describe("第四十一批 H-a: the hall's visit lines", () => {
     expect(within(block).queryByTestId("help-visit-address")).toBeNull();
     expect(within(block).queryByTestId("help-visit-hours")).toBeNull();
     expect(within(block).queryByTestId("help-visit-phone")).toBeNull();
+    // 说一句没登记,不留一块空白。
+    expect(within(block).getByTestId("help-visit-unset")).toHaveTextContent("这个殿还没有登记地址和办理时间。");
   });
 });
 

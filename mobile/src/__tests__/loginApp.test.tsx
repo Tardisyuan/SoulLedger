@@ -1128,6 +1128,28 @@ describe("E · when the credential stops working", () => {
     expectFinal();
   });
 
+  it("reborn (password): the last life's right password shows the reborn notice", async () => {
+    stubApi({ "/soul-auth/login/": refusal("account_reincarnated") });
+    await renderApp();
+    typeCode("QU33Q9FW5F");
+    typePassword("right-pass");
+    fireEvent.press(screen.getByTestId("login-submit"));
+    await screen.findByTestId("login-lapsed");
+    expectOnly("reborn");
+  });
+
+  it("an initial password that ran out says which hall resets it and where its counter is", async () => {
+    const home_tenant = { ...PROFILE.home_tenant, visit: { address: "幽都正门", hours: "", phone: "" } };
+    stubApi({ "/soul-auth/login/": { status: 401, data: { detail: "x", code: "initial_password_expired", home_tenant } } });
+    await renderApp();
+    typeCode("QU33Q9FW5F");
+    typePassword("right-pass");
+    fireEvent.press(screen.getByTestId("login-submit"));
+    const hall = await screen.findByTestId("login-reset-hall");
+    expect(within(hall).getByText("第五殿")).toBeTruthy();
+    expect(within(hall).getByText("地址 · 幽都正门")).toBeTruthy();
+  });
+
   it("a credential the server does not know is the biometric notice", async () => {
     remembered({ bio: true });
     stubApi({ "/soul-auth/device-login/": refusal("device_login_invalid") });

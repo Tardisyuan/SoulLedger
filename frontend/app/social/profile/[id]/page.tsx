@@ -3,6 +3,7 @@
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { PAGE_SIZE } from "@soulledger/core/api";
+import { responseStatus } from "@soulledger/core/api/client";
 import { useProfile, usePosts } from "@soulledger/core/hooks/useSocial";
 import { ProfileCard } from "@/src/components/social/ProfileCard";
 import { PostCard } from "@/src/components/social/PostCard";
@@ -21,7 +22,7 @@ export default function UserProfilePage() {
   const userId = params.id as string;
   const [page, setPage] = useState(1);
 
-  const { data: profile, isLoading: profileLoading, error: profileError } = useProfile(userId);
+  const { data: profile, isLoading: profileLoading, error: profileError, refetch: refetchProfile } = useProfile(userId);
   // `error` as well, and it is a SECOND failure site on this page rather than
   // a duplicate of the profile one below. The guard that exists for exactly
   // this — `src/__tests__/errorIsNotAnEmptyState.test.ts` — passed this file
@@ -95,13 +96,12 @@ export default function UserProfilePage() {
         {profileLoading ? (
           <Skeleton className="h-32" />
         ) : profileError ? (
-          /* An error is not an empty state — see app/social/[id]/page.tsx.
-             `--color-status-error` replaces `red-400 text`, which was a raw
-             palette value and went pale in light mode. */
-          <p role="alert" className="text-sm text-[oklch(var(--color-danger))]">
-            <span aria-hidden="true">✕ </span>
-            {String(profileError)}
-          </p>
+          /* No such person is a fact, not a fault; anything else is one, and never the raw error text. */
+          responseStatus(profileError) === 404 ? (
+            <EmptyState title={t("social.profile_not_found")} />
+          ) : (
+            <QueryError onRetry={() => void refetchProfile()} error={profileError} />
+          )
         ) : profile ? (
           <ProfileCard profile={profile} />
         ) : null}

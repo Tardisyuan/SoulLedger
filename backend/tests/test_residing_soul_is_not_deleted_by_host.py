@@ -69,7 +69,7 @@ def test_the_model_refuses_a_residing_soul(world):
 
 @pytest.mark.django_db
 def test_the_host_hall_cannot_delete_a_visiting_soul(world):
-    response = world["clerk"].delete(f"/api/v1/souls/{world['soul'].pk}/")
+    response = world["clerk"].delete(f"/api/v1/souls/{world['soul'].pk}/", {"reason": "重复"}, format="json")
     assert response.status_code == 409, response.content
     assert response.json()["archivable"] is False
     assert response.json()["code"] == "soul_residing"
@@ -79,7 +79,7 @@ def test_the_host_hall_cannot_delete_a_visiting_soul(world):
 @pytest.mark.django_db
 def test_the_host_hall_cannot_batch_recycle_a_visiting_soul(world):
     response = world["clerk"].post(
-        "/api/v1/souls/batch-recycle/", {"ids": [str(world["soul"].pk)]}, format="json"
+        "/api/v1/souls/batch-recycle/", {"ids": [str(world["soul"].pk)], "reason": "重复"}, format="json"
     )
     assert response.status_code == 409, response.content
     body = response.json()

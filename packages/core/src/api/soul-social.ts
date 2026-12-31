@@ -17,7 +17,11 @@ export type SoulSearchResult = Schemas["SoulSearchResult"];
 export type SoulRelationCard = Schemas["SoulRelationCard"];
 export type SoulProfile = Schemas["SoulProfile"];
 export type SoulPost = Schemas["SoulPost"];
-export type SoulComment = Schemas["SoulComment"];
+/**
+ * `can_delete`: mine, or any comment under my own post. `deleted_by_post_author`: only its writer still gets it, with
+ * no content — the row says why it is gone. Hand-written and optional until the schema is regenerated.
+ */
+export type SoulComment = Schemas["SoulComment"] & { can_delete?: boolean; deleted_by_post_author?: boolean };
 export type SoulSocialStatus = Schemas["SoulSocialStatus"];
 export type SoulReactionState = Schemas["SoulReactionState"];
 export type SoulReportResult = Schemas["SoulReportResult"];
@@ -26,7 +30,7 @@ export type SoulReactionType = Schemas["SoulReactionRequest"]["reaction_type"];
 export type SoulReportTarget = Schemas["SoulReportRequest"]["target_type"];
 export type SoulReportReason = Schemas["SoulReportRequest"]["reason"];
 export type PaginatedSoulPosts = Schemas["PaginatedSoulPosts"];
-export type PaginatedSoulComments = Schemas["PaginatedSoulComments"];
+export type PaginatedSoulComments = Omit<Schemas["PaginatedSoulComments"], "results"> & { results: SoulComment[] };
 export type PaginatedSoulCards = Schemas["PaginatedSoulCards"];
 /** 「互动消息」的一行(第四十批 S-a):`actor` 是这一行的第一个人,`count` 是这一行的人数。 */
 export type SoulInteraction = Schemas["SoulInteraction"];
@@ -98,7 +102,8 @@ export const soulSocialApi = {
   /**
    * Change this soul's circle display name. Refusals, all leaving the old name in place:
    * 400 `display_name_length` (2–20 after trim), 400 `display_name_sensitive` (never saved
-   * as pending), 409 `display_name_taken` (another current soul here has it, any case).
+   * as pending), 400 `display_name_reserved` (reads as a hall or an officer), 409 `display_name_taken` (another
+   * current soul here has it, any case), 429 `rename_limit` (three a day).
    */
   rename: (display_name: string) =>
     soulHttp.patch<SoulCard>("/me/social/profile/", { display_name }).then((r) => r.data),

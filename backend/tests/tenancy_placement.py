@@ -294,6 +294,8 @@ SHARD_TO_CONTROL_EDGES = [
     'souls.Soul.create_user->authentication.User',
     'souls.Soul.deleted_by->authentication.User',
     'souls.Soul.update_user->authentication.User',
+    'souls.SoulRecord.confirmation_asked_by->authentication.User',
+    'souls.SoulRecord.confirmation_decided_by->authentication.User',
     'souls.SoulRecord.create_user->authentication.User',
     'souls.SoulRecord.date_warning_acknowledged_by->authentication.User',
     'souls.SoulRecord.deleted_by->authentication.User',

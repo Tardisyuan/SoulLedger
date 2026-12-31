@@ -101,4 +101,13 @@ describe("the entry on the case (RBAC A4): the server's add_attachment wants jud
     expect(await screen.findByTestId("attach-camera")).toBeTruthy();
     expect(screen.queryByTestId("attach-need-claim")).toBeNull();
   });
+
+  it("says how many records came in since the case opened, and nothing when none did", async () => {
+    const { unmount } = renderOfficer(<JudgmentCase data={{ ...(judgment as object), records_since_opening: 2 } as never} onOpenRecord={() => {}} />);
+    expect(await screen.findByTestId("records-since-opening")).toBeTruthy();
+    unmount();
+    renderOfficer(<JudgmentCase data={{ ...(judgment as object), records_since_opening: 0 } as never} onOpenRecord={() => {}} />);
+    expect(await screen.findByTestId("judgment-case")).toBeTruthy();
+    expect(screen.queryByTestId("records-since-opening")).toBeNull();
+  });
 });

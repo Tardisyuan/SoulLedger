@@ -257,7 +257,7 @@ function Chat({ assist, tab, onClose }: { assist: OfficerAssist; tab: TabKey; on
         setFailure(
           code === "rate_limited"
             ? t("officer_assist.limited_later")
-            : code === "assistant_not_configured"
+            : code === "assistant_not_configured" || code === "assistant_turned_off" || code === "assistant_cap_reached"
               ? t("officer_assist.not_configured_title")
               : t("officer_assist.unanswered")
         );

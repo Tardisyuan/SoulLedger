@@ -52,10 +52,12 @@ import { ROW_HOVER, ROW_SELECTED } from "@/components/ui/data-table";
  * ONE QUEUE, TWO SOURCES. The canvas's list holds both what souls reported and
  * what the word list held back (「规则命中」), because to the officer they are
  * the same job — look, then let it through or hide it. So the list is the open
- * reports plus the PENDING posts and comments. A pending item that is ALSO
+ * reports plus the posts and comments awaiting an officer: PENDING ones, and
+ * ones the word list hid by itself. A pending item that is ALSO
  * reported is one row, not two: the report carries it, and 放行 both dismisses
  * the report and approves the content, or it would come straight back as a
- * rule hit.
+ * rule hit. An auto-hidden item is let through with `restore`, and hiding it
+ * confirms the word list's decision.
  *
  * A / H / W are the canvas's keys. W (警告作者) is the report resolution WARN:
  * the content stays as it is, the report is dismissed and the reason goes to
@@ -196,6 +198,7 @@ export function ReportsReview() {
   /** 「因敏感词「…」待审」, with 「等 N 个」 when the text holds more than one; the generic label when no word is named. */
   const ruleHit = (row: PendingRow) => {
     const hits = hitsOf(row);
+    if (row.moderation_status === "HIDDEN") return t("social_moderation.review.auto_hidden", { word: hits?.[0] ?? "" });
     if (!hits) return t("social_moderation.review.rule_hit");
     return hits.length > 1
       ? t("social_moderation.review.held_for_words", { word: hits[0], n: String(hits.length) })
@@ -286,7 +289,7 @@ export function ReportsReview() {
     if (selected.report) steps.push(() => resolve.mutateAsync({ id: selected.report!.id, resolution: "DISMISS", note }));
     if (selected.pending) {
       const { kind, row } = selected.pending;
-      steps.push(() => moderate.mutateAsync({ kind, id: row.id, action: "approve", reason: note }));
+      steps.push(() => moderate.mutateAsync({ kind, id: row.id, action: row.moderation_status === "HIDDEN" ? "restore" : "approve", reason: note }));
     }
     void run(steps);
   };

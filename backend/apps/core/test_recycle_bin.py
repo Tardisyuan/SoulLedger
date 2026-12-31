@@ -181,13 +181,13 @@ class TestArchiveGuard:
 
     def test_soul_destroy_api_returns_409_with_archivable_flag(self):
         client = _jwt_client(self.admin, self.tenant)
-        resp = client.delete(f"/api/v1/souls/{self.soul.pk}/")
+        resp = client.delete(f"/api/v1/souls/{self.soul.pk}/", {"reason": "dup"}, format="json")
         assert resp.status_code == status.HTTP_409_CONFLICT
         assert resp.data["archivable"] is True
 
     def test_soul_archive_api_succeeds(self):
         client = _jwt_client(self.admin, self.tenant)
-        resp = client.post(f"/api/v1/souls/{self.soul.pk}/archive/", {}, format="json")
+        resp = client.post(f"/api/v1/souls/{self.soul.pk}/archive/", {"reason": "done"}, format="json")
         assert resp.status_code == status.HTTP_200_OK
         self.soul.refresh_from_db()
         assert self.soul.is_archived is True

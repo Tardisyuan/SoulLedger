@@ -6,6 +6,7 @@ from datetime import timedelta
 from celery import shared_task
 from django.utils import timezone
 
+from apps.core.dates import hall_today
 from apps.scheduler.registry import time_limits
 
 # 旧的标记方式:往 `notes` 末尾追加这一行。现在只有 judgment/0037 读它(把存量行迁到
@@ -62,7 +63,7 @@ def auto_conclude_stale_judgments_for_tenant(tenant_id: str, days_threshold: int
         # 被握住的案子不算滞留(review 2026-11-01 P3):枉死城候到阳寿那天、木乃伊 70 天(`held_until` 在今天之后),
         # 或到不了两真之殿(`DUAT_BARRED`)—— 没人能认领、也没人能结(`claims._assert_not_held`),
         # 「无进展」是规则使然,不是没人办。
-        ).exclude(held_until__gt=timezone.localdate()).exclude(duat_stage__in=DUAT_BARRED
+        ).exclude(held_until__gt=hall_today(tenant)).exclude(duat_stage__in=DUAT_BARRED
         # 待定的案子不计期限(判官写了理由放在一边),也不盖(用户 2026-12-31)。
         ).filter(deferred_at__isnull=True
         # `tenant_id` 必须一起取:批审计行按被改那一行的殿记(`audit.signals._row_tenant_id`),

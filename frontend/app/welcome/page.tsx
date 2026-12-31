@@ -134,7 +134,7 @@ function StatsPanel({ load, asOf, onRetry }: { load: Load<LedgerStatsOverview>; 
 }
 
 /** 每一项去能办它的那一页。 */
-const GAP_HREF = { city_god: "/city-gods", judge: "/users", soul: "/souls" } as const;
+const GAP_HREF = { city_god: "/city-gods", judge: "/users", admin: "/users", soul: "/souls" } as const;
 
 /** 「这座殿还差」:本殿管理员,办第一件案子之前缺的几样;都齐了(或没读到)就没有这一栏。 */
 function SetupGapsPanel() {

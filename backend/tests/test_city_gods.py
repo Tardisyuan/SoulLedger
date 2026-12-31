@@ -5,10 +5,12 @@ from datetime import date, timedelta
 import pytest
 
 from apps.core.problems import field_errors
+from apps.death_sync.models import TudiGod
 from apps.events.models import SoulEvent
 from apps.judgment import city_gods, claims
 from apps.judgment.claims import ClaimRefusedError
 from apps.judgment.models import CityGod, Judgment
+from apps.judgment.services import JudgmentService
 from apps.notifications.models import UserNotification
 from apps.souls.models import Soul, SoulState
 from tests import sentence_plan_support as sp
@@ -112,7 +114,9 @@ def test_every_way_of_opening_a_diyu_case_is_refused_without_a_city_god(hall, cn
     tudi_soul = alive("土地")
     tudi = TudiGod.objects.create(tenant=cn_tenant, name="石桥村土地", regions=["石桥"])
     record = DeathSyncService.register_by_tudi(tudi, {"soul_lookup": {"soul_id": str(tudi_soul.pk)},
-                                                      "death_date": "2026-10-01"})
+                                                      "death_date": "2026-10-01", "death_location": "石桥村",
+                                                      "cause_of_death": "", "contact_email": ""})
+    assert "{" not in record.error_message  # a sentence, not the repr of the problem body
     assert (record.status, record.error_code, record.judgment_id) == ("FAILED", "NO_CITY_GOD", None)
     assert untouched(tudi_soul)
 
@@ -208,8 +212,8 @@ def test_a_named_officer_without_judgment_execute_cannot_act(assigned, cn_tenant
     assert city_gods.may_act(assigned["lead"], judgment) is True
 
 
-def test_return_needs_a_note_tells_the_admins_and_can_still_be_sent_on(assigned, cn_tenant,
-                                                                      django_capture_on_commit_callbacks):
+def test_return_needs_a_note_tells_the_admins_and_waits_for_the_correction(assigned, cn_tenant,
+                                                                          django_capture_on_commit_callbacks):
     judgment = _dead(cn_tenant, "杭州")
     clerk = officer_client(assigned["clerk"])
     assert clerk.post(f"{CASES}{judgment.pk}/return/", {}, format="json").status_code == 400
@@ -221,6 +225,12 @@ def test_return_needs_a_note_tells_the_admins_and_can_still_be_sent_on(assigned,
     assert clerk.post(f"{CASES}{judgment.pk}/return/", {"note": "再退"}, format="json").status_code == 409
     with pytest.raises(ClaimRefusedError):
         claims.claim(judgment.pk, assigned["judge"])
+    # 没补好送回之前不能解送(走查 2 第 1 组小 17);送回之后可以,管理员那条「需要补正」也不再是未读。
+    early = clerk.post(f"{CASES}{judgment.pk}/send_on/", {}, format="json")
+    assert early.status_code == 409 and early.data["code"] == "correction_pending"
+    with django_capture_on_commit_callbacks(execute=True):
+        assert officer_client(assigned["lead"]).post(f"{CASES}{judgment.pk}/resubmit/").status_code == 200
+    assert UserNotification.objects.get(user=assigned["lead"], notification_type="CITY_GOD_CASE_RETURNED").is_read
     assert clerk.post(f"{CASES}{judgment.pk}/send_on/", {}, format="json").status_code == 200
 
 
@@ -372,3 +382,78 @@ def test_a_returned_case_corrected_goes_back_to_first_review_and_tells_its_offic
     with pytest.raises(ClaimRefusedError) as refused:
         claims.claim(case.pk, assigned["judge"])
     assert refused.value.code == "at_city_god"
+
+
+# ── 兜底只能换人;删掉的进回收站(走查 2 第 1 组 M3 / M6)────────────────────
+
+BIN = "/api/v1/recycle-bin/"
+
+
+def _restore(client, row):
+    row.refresh_from_db()
+    return client.post(f"{BIN}restore/", {"cascade_id": str(row.delete_cascade_id)}, format="json")
+
+
+def _binned(client):
+    return {(e["entity_type"], str(e["id"])) for e in client.get(BIN).data["results"]}
+
+
+def test_the_default_city_god_is_replaced_never_just_switched_off_or_deleted(hall, cn_tenant):
+    lead = officer_client(hall["lead"])
+    default = CityGod.objects.create(tenant=cn_tenant, name="兜底城隍", is_default=True)
+    off = lead.patch(f"{GODS}{default.pk}/", {"is_default": False}, format="json")
+    assert off.status_code == 400
+    assert next(e for e in off.data["errors"] if e["field"] == "is_default")["code"] == "default_required"
+    gone = lead.delete(f"{GODS}{default.pk}/")
+    assert gone.status_code == 409 and gone.data["code"] == "city_god_is_default"
+    # Another one takes it over in one save.
+    taken = lead.patch(f"{GODS}{hall['zhejiang'].pk}/", {"is_default": True}, format="json")
+    assert taken.status_code == 200, taken.data
+    assert list(CityGod.objects.filter(tenant=cn_tenant, is_default=True)) == [hall["zhejiang"]]
+    assert lead.delete(f"{GODS}{default.pk}/").status_code == 204
+
+
+def test_a_city_god_with_earth_gods_is_not_deleted_and_both_come_back_from_the_bin(hall, cn_tenant):
+    lead, god = officer_client(hall["lead"]), hall["zhejiang"]
+    tudi = TudiGod.objects.create(tenant=cn_tenant, name="青山土地", city_god=god)
+    refused = lead.delete(f"{GODS}{god.pk}/")
+    assert refused.status_code == 409 and refused.data["code"] == "city_god_has_tudi_gods"
+    assert lead.delete(f"/api/v1/death-sync/tudi-gods/{tudi.pk}/").status_code == 204
+    assert lead.delete(f"{GODS}{god.pk}/").status_code == 204
+    assert {("tudi_god", str(tudi.pk)), ("city_god", str(god.pk))} <= _binned(lead)
+    early = _restore(lead, tudi)
+    assert early.status_code == 400 and early.data["code"] == "restore_city_god_deleted"
+    # Its place was given to another meanwhile: refused, then restored once that place is free again.
+    CityGod.objects.filter(pk=hall["hangzhou"].pk).update(regions=["杭州", "浙江"])
+    assert _restore(lead, god).data["code"] == "region_taken"
+    CityGod.objects.filter(pk=hall["hangzhou"].pk).update(regions=["杭州"])
+    assert _restore(lead, god).status_code == 200
+    assert _restore(lead, tudi).status_code == 200
+    assert TudiGod.objects.get(pk=tudi.pk).city_god == god
+
+
+def test_a_withdrawn_case_comes_back_from_the_bin_while_it_could_still_be_heard(hall, cn_tenant):
+    lead = officer_client(hall["lead"])
+    case = _dead(cn_tenant, "杭州")
+    case.delete_or_raise(user=hall["lead"], reason="误开")
+    assert ("judgment", str(case.pk)) in _binned(lead)
+    assert _restore(lead, case).status_code == 200
+    case.refresh_from_db()
+    assert case.is_open
+    # Another case of the soul is open now: one open case per soul.
+    case.delete_or_raise(user=hall["lead"])
+    second = JudgmentService.open_case(case.soul)
+    assert _restore(lead, case).data["code"] == "open_case"
+    second.delete_or_raise(user=hall["lead"])
+    Soul.objects.filter(pk=case.soul_id).update(current_state=SoulState.LOST)
+    assert _restore(lead, case).data["code"] == "restore_case_over"
+
+
+def test_a_case_deleted_with_its_soul_is_not_a_bin_entry_of_its_own(hall, cn_tenant):
+    lead = officer_client(hall["lead"])
+    case = _dead(cn_tenant, "杭州")
+    case.soul.delete_with_cascade(user=hall["lead"])
+    assert ("soul", str(case.soul_id)) in _binned(lead) and ("judgment", str(case.pk)) not in _binned(lead)
+    assert _restore(lead, case).status_code == 200
+    case.refresh_from_db()
+    assert case.is_open and Soul.objects.filter(pk=case.soul_id).exists()

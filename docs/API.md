@@ -92,7 +92,7 @@ deliberately not kept here.
 | `auth/` | officer | login / officer-login / refresh / logout / profile, password reset, email verification, two-step `auth/mfa/*` (verify, status, setup, confirm, complete, recovery-codes, disable), own `sessions/`, `admin/sessions/` (`session.manage`), `impersonate/`, `login-logs/` |
 | `users/` | officer (`user.manage`) | user management, `reset_password`, `reset-mfa`, deactivate (+ batch), roles, invite, CSV import/export |
 | `tenants/` | officer | halls (tenants): `{code}/`, `{code}/settings/`, `{code}/mfa-roles/`, `{code}/seal-glyphs/` |
-| `souls/` | officer | souls, records, `die`, `transition`, `station`, import/export, `batch-recycle` |
+| `souls/` | officer | souls, records, `die`, `transition`, `station`, import/export, `batch-recycle`; delete, archive and `batch-recycle` need a `reason` |
 | `judgment/` | officer | judgments, `statutes/`, queue, draft, precedents, citations, `negative-confessions/`, `city-gods/`, `city-god-cases/`, `wangsi/`, `appeals/`, `handover/` |
 | `disposition/` | officer | dispositions (`execute`, `archive`, export) |
 | `ledger/` | officer | ledger balance / journal / stats (formerly `karma`) |
@@ -123,8 +123,10 @@ deliberately not kept here.
 | POST | /souls/ | Create soul |
 | GET | /souls/{id}/ | Get soul detail |
 | PUT | /souls/{id}/ | Update soul |
-| DELETE | /souls/{id}/ | Delete soul |
-| POST | /souls/{id}/station/ | 地府十三站: move the soul to `{"station": "<DiyuStation>"}` (`soul.transition`; may move backwards). 409 `not_diyu` / `alive`. Answers the soul |
+| DELETE | /souls/{id}/ | Delete soul (to the recycle bin; `reason` required, 400 `reason_required`) |
+| POST | /souls/{id}/station/ | 地府十三站: move the soul to `{"station": "<DiyuStation>"}` (`soul.transition`; may move backwards). 409 `not_diyu` / `alive` / `still_on_trial` (past 酆都城 while on trial). Answers the soul |
+| POST | /souls/{id}/add_record/ | File a merit / demerit record (`ledger.manage`). After the case is sealed it needs `late_reason` (400 `late_reason_required`); an Egyptian heart already weighed takes none (409 `heart_already_weighed`) |
+| POST | /souls/{id}/records/{record_id}/confirm/ | An officer other than the one who entered a dedication confirms it (`{"decision": "CONFIRM" \| "REFUSE", "reason"}`, `judgment.execute`); it scores only once confirmed. 409 `already_decided`, 403 `own_request` |
 
 Soul fields added 2026-10-28 (`backend/apps/souls/models.py`, `serializers.py`):
 `diyu_station` (read-only; written only by `apps/souls/stations.py` and the station action),
@@ -156,7 +158,7 @@ and the soul's `baptism` is `UNBAPTISED` / `BEFORE_CHRIST`, 2026-11-13).
 | POST | /judgment/{id}/reopen-cancelled/ | Reopen a case held by a cancelled approval flow (`judgment.assign`) |
 | POST | /judgment/wangsi/{id}/grievance/ | 枉死城: file a grievance (`{"plea": ""}`, `wangsi.execute`). 409 `not_pending` / `not_in_wangsi` / `grievance_open` |
 | POST | /judgment/wangsi/{id}/decide/ | Review it (`{"upheld": bool, "note": ""}`, `wangsi.execute`, and a 城隍 officer of the case or `wangsi.manage`, else 403 `not_city_god_officer`). 409 `no_grievance_filed` / `grievance_not_major`; upheld on a major/severe grievance clears `held_until` |
-| GET/POST/PATCH/DELETE | /judgment/city-gods/ | The hall's 城隍 (`city_god.read`; writes and `officer-choices/` `city_god.manage`). Fields include `rank` (`PROVINCE` / `PREFECTURE` / `DEPARTMENT` / `COUNTY`) and `bureaus` (subset of the 二十四司 `CityGodBureau`); a 城隍 with 土地公 under it cannot leave `COUNTY` (400 `city_god_has_tudi_gods`) |
+| GET/POST/PATCH/DELETE | /judgment/city-gods/ | The hall's 城隍 (`city_god.read`; writes and `officer-choices/` `city_god.manage`). Fields include `rank` (`PROVINCE` / `PREFECTURE` / `DEPARTMENT` / `COUNTY`) and `bureaus` (subset of the 二十四司 `CityGodBureau`); a 城隍 with 土地公 under it cannot leave `COUNTY` (400 `city_god_has_tudi_gods`). Setting `is_default` takes it over from the current default; it cannot be switched off (400 `default_required`). Delete is soft (recycle bin): 409 `city_god_has_open_cases` / `city_god_has_tudi_gods` / `city_god_is_default` |
 
 `/judgment/wangsi/` (read: `wangsi.read`) only sees this hall's untimely (`untimely=True`) cases; others are 404
 (`backend/apps/judgment/wangsi_views.py`, rules in `wangsi.py`). Both answer the whole judgment.
@@ -209,7 +211,7 @@ civilization. Anything displayed to a user should come from `reading`. See
 | POST | /reincarnation/reborn/ | Rebirth a soul and complete it at once (`reincarnation.reborn`) |
 | POST | /reincarnation/drink-soup/ | 孟婆汤 (`{"soul_id": "..."}`, `reincarnation.manage`) |
 
-A path with a monthly limit gives half its places by waiting order (a daily job) and opens half on the 1st at 12:00 UTC:
+A path with a monthly limit gives half its places by waiting order (a daily job) and opens half on the 1st at 20:00 by the hall's clock (`Tenant.hall_timezone`):
 the soul takes one with `POST /me/rebirth-applications/seat/`, and reads its state in `seat` of
 `GET /me/rebirth-applications/`. A held place is not taken back; after 7 days the hall is reminded. `reborn` answers
 409 `rebirth_quota_full` when nothing is left and `rebirth_seat_required` when souls ahead in line come first.
@@ -237,13 +239,17 @@ amend and approval alike); advisor seats of a cross-realm judgment get no approv
 | GET | /dispatch/capture-warrants/{id}/ | One warrant (`capture.read`) |
 | GET | /dispatch/capture-warrants/due/ | Living 地府 souls whose fated date has come and who have no open warrant (`{count, results}`, results capped; `capture.read`) |
 | POST | /dispatch/capture-warrants/ | Issue (`{"soul": "<uuid>", "escort"?}`, `capture.issue`). 404 `not_found`; 400 `invalid_escort`; 409 `not_diyu` / `not_alive` / `lifespan_not_ended` / `warrant_open` |
-| POST | /dispatch/capture-warrants/{id}/capture/ | Captured (`capture.execute`); 409 `wrong_status` |
-| POST | /dispatch/capture-warrants/{id}/hand-over/ | Hand over = register the death (`{"location"?}`, `capture.execute`); 409 `wrong_status` / `not_alive` |
+| POST | /dispatch/capture-warrants/{id}/capture/ | Captured (`capture.execute`, guardians too); 409 `wrong_status` / `lifespan_not_ended` (the lifespan was moved after the warrant went out) |
+| POST | /dispatch/capture-warrants/{id}/hand-over/ | Hand over = register the death (`{"location"?}`, `capture.execute`); 409 `wrong_status` / `lifespan_not_ended` / `not_alive` |
 | POST | /dispatch/capture-warrants/{id}/cancel/ | Revoke (`{"reason": ""}`, `capture.issue`); 400 `reason_required`, 409 `wrong_status` |
 
 A 地府 death registered any other way (death sync, 土地公, officer state change) hands every open warrant
 over in the same transaction, or issues one already handed over when the soul had none (city god matched by
 origin, may be null); `capture.py::close_on_death`, user decision 2026-10-30. Other civilizations get no warrant.
+A soul marked lost (`current_state: LOST`) can only read (2027-01-01): applying, appealing, posting and writing letters
+under `/me/` answer 403 `soul_lost` until it is recalled; its password, sessions, notifications, reports and blocks stay
+open. Marking it lost tells the hall's administrators and the original judge.
+
 The soul's own `GET /me/` carries `capture_warrant` `{status, issued_at}` (地府, else null): while alive only an
 `ISSUED` / `CAPTURED` one; after death the latest warrant that was not cancelled, so `HANDED_OVER` too.
 
@@ -254,7 +260,7 @@ The soul's own `GET /me/` carries `capture_warrant` `{status, issued_at}` (地�
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | GET/POST/PATCH/DELETE | /death-sync/tudi-gods/ | The hall's 土地公 (`tudi.read`; writes `tudi.manage`; delete is soft). 400 `tudi_gods_diyu_only`; `city_god` must be this hall's and, if ranked, `COUNTY` (`tudi_city_god_not_county`) |
-| POST | /death-sync/tudi-gods/{id}/register-death/ | Register a death in this 土地公's name (`tudi.register`, and his officer or `tudi.manage`, else 403 `not_tudi_officer`). Same body as an external registration, `soul_lookup.soul_id` required, optional `idempotency_key` (a repeat is 409 with the existing row). Answers a registration |
+| POST | /death-sync/tudi-gods/{id}/register-death/ | Register a death in this 土地公's name (`tudi.register`, and his officer or `tudi.manage`, else 403 `not_tudi_officer`). Same body as an external registration, `soul_lookup.soul_id` required, optional `idempotency_key` (a repeat is 409 with the existing row). The soul's place of origin or the place of death must name one of his `regions`, else 409 `tudi_outside_jurisdiction` and nothing is recorded. 201 with the registration; one that could not be processed is 400 with its error code and the FAILED row in `registration` |
 
 ### Me: 枉死城 (soul token)
 

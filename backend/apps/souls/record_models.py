@@ -113,6 +113,18 @@ class EvidenceSource(models.TextChoices):
     OTHER = "OTHER", "Other"
 
 
+class Confirmation(models.TextChoices):
+    """超度回向的确认(用户 2026-12-31,1-U1):录的人之外的另一名判官或管理员确认了才计分。空 = 不用确认的记录,
+    和这一列之前写下的回向(照旧计分)。"""
+    PENDING = "PENDING", "Pending"
+    CONFIRMED = "CONFIRMED", "Confirmed"
+    REFUSED = "REFUSED", "Refused"
+
+
+#: The rows the ledger adds up: everything but a dedication nobody confirmed. Every sum over records filters by it.
+COUNTED_Q = models.Q(confirmation__in=("", Confirmation.CONFIRMED))
+
+
 class SoulRecord(AuditUserFields, models.Model):
     """
     Individual event/record attached to a soul.
@@ -361,6 +373,26 @@ class SoulRecord(AuditUserFields, models.Model):
     # three cosmologies is the flattening this ledger exists to refuse. And the
     # field is already load-bearing as a marker: SoulLifecycleTimeline stars it.
     # LedgerServiceMilestoneTests pins the decision so it cannot drift back.
+    confirmation = models.CharField(
+        max_length=10, choices=Confirmation.choices, blank=True, default="",
+        help_text="A dedication scores only once a second officer confirmed it; blank = needs no confirmation.",
+    )
+    confirmation_asked_by = models.ForeignKey(
+        "authentication.User", on_delete=models.DO_NOTHING, db_constraint=False,
+        null=True, blank=True, related_name="asked_dedications",
+        help_text="Who entered (or last changed) the dedication; that officer may not confirm it.",
+    )
+    confirmation_decided_by = models.ForeignKey(
+        "authentication.User", on_delete=models.DO_NOTHING, db_constraint=False,
+        null=True, blank=True, related_name="decided_dedications",
+    )
+    confirmation_decided_at = models.DateTimeField(null=True, blank=True)
+    confirmation_note = models.CharField(max_length=500, blank=True, default="", help_text="Why it was refused.")
+    late_reason = models.CharField(
+        max_length=500, blank=True, default="",
+        help_text="Why this record was filed or changed after the case was sealed; blank = it was not.",
+    )
+
     evidence_json = models.JSONField(default=dict, blank=True)
     recorded_at = models.DateTimeField(auto_now_add=True)
 
@@ -442,6 +474,11 @@ class SoulRecord(AuditUserFields, models.Model):
 
     def __str__(self):
         return f"{self.record_type}: {self.description[:50]}"
+
+    @property
+    def counts(self) -> bool:
+        """Whether the ledger adds this row up (`COUNTED_Q`, for a row in hand)."""
+        return self.confirmation in ("", Confirmation.CONFIRMED)
 
     @property
     def event_date(self):

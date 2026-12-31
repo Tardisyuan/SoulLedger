@@ -34,7 +34,10 @@ export const ASSIST_TIMEOUT_MS = 25_000;
 
 /** The `code`s `/me/assist/` answers with (`AssistError` in apps/soul_assist/service.py and the throttle). */
 export const SOUL_ASSIST_ERROR_CODES = [
+  // The three ways an assistant is off: never opened, turned off by the hall, this month's cap used up.
   "assistant_not_configured",
+  "assistant_turned_off",
+  "assistant_cap_reached",
   "assistant_unavailable",
   "rate_limited",
   "assistant_busy",

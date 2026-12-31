@@ -6,6 +6,8 @@
 灵魂端:`/api/v1/me/wangsi/` —— 本人本世枉死的案子(还押与否、申诉到哪一步),与提出申诉。只从 `self.account` 出发,
 规则与官员端是同一个函数(`wangsi.file_grievance`)。
 """
+import datetime
+
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers, status, viewsets
 from rest_framework.decorators import action
@@ -35,6 +37,7 @@ class WangsiDecisionSerializer(serializers.Serializer):
 class WangsiRefusalSerializer(JudgmentClaimRefusalSerializer):
     grievance_status = serializers.CharField(required=False)
     grievance_level = serializers.CharField(required=False)
+    refile_on = serializers.DateField(required=False)
 
 
 _RESPONSES = {200: JudgmentSerializer, 400: WangsiRefusalSerializer, 403: WangsiRefusalSerializer, 404: WangsiRefusalSerializer,
@@ -60,7 +63,8 @@ class WangsiViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUserViewSe
     @extend_schema(request=WangsiGrievanceSerializer, responses=_RESPONSES)
     @action(detail=True, methods=["post"])
     def grievance(self, request, pk=None):
-        """提出冤情申诉。不在枉死城 → 409 `not_in_wangsi`;已有未决或已属实的 → 409 `grievance_open`。"""
+        """提出冤情申诉。不在枉死城 → 409 `not_in_wangsi`;已有未决或已属实的 → 409 `grievance_open`;
+        判不属实之后没隔够天数 → 409 `grievance_too_soon`(带 `refile_on`)。"""
         body = WangsiGrievanceSerializer(data=request.data)
         body.is_valid(raise_exception=True)
         return self._answer(lambda pk: wangsi.file_grievance(pk, request.user, body.validated_data["plea"]))
@@ -89,15 +93,17 @@ class MeWangsiCaseSerializer(serializers.ModelSerializer):
     judgment_id = serializers.UUIDField(source="pk", read_only=True)
     #: 此刻还押在枉死城(`wangsi.is_held`):阳寿未到、未提前释放、未结案。
     held = serializers.SerializerMethodField()
-    #: 现在能不能提申诉;不能时 `refusal_code` 是原因(`not_pending` / `not_in_wangsi` / `grievance_open`)。
+    #: 现在能不能提申诉;不能时 `refusal_code` 是原因(`not_pending` / `not_in_wangsi` / `grievance_open` /
+    #: `grievance_too_soon`:到 `refile_on` 那天再提)。
     can_file = serializers.SerializerMethodField()
     refusal_code = serializers.SerializerMethodField()
+    refile_on = serializers.SerializerMethodField()
 
     class Meta:
         model = Judgment
         fields = ("judgment_id", "case_number", "held_until", "held", "wrongful_death_cause", "grievance_level",
-                  "grievance_status", "grievance_plea", "grievance_note", "grievance_decided_at", "can_file",
-                  "refusal_code")
+                  "grievance_status", "grievance_filed_at", "grievance_plea", "grievance_note", "grievance_decided_at", "can_file",
+                  "refusal_code", "refile_on")
         read_only_fields = fields
 
     def get_held(self, obj) -> bool:
@@ -105,6 +111,9 @@ class MeWangsiCaseSerializer(serializers.ModelSerializer):
 
     def get_can_file(self, obj) -> bool:
         return wangsi.filing_refusal(obj) is None
+
+    def get_refile_on(self, obj) -> datetime.date | None:
+        return wangsi.refile_on(obj)
 
     def get_refusal_code(self, obj) -> str | None:
         refusal = wangsi.filing_refusal(obj)
@@ -117,6 +126,7 @@ class MeWangsiFileSerializer(serializers.Serializer):
 
 
 class MeWangsiView(SoulAPIView):
+    closed_while_lost = True
     #: Stage 4 (apps/core/shard_reads.py::soul_read_context): every leg for a soul with rows abroad --
     reads_soul_rows_abroad = (
         "the untimely judgments, a residence court's among them")

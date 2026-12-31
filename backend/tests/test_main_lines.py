@@ -9,8 +9,10 @@ import re
 
 import pytest
 from django.core import mail
+from django.db.models import F
 from rest_framework.test import APIClient
 
+from apps.disposition.models import Disposition
 from apps.souls.models import Soul
 from apps.tenants.models import Tenant
 from tests import sentence_plan_support as plan
@@ -140,11 +142,17 @@ def _timeline(officer, soul_id, event_type):
 def test_a_purgatory_review_sends_a_serving_soul_up_to_heaven(seeded):
     eu = _hall("EU_HEAVEN_HELL")
     judge, admin = Officer("JUDGE", eu), Officer("ADMIN", eu)
+    second = Officer("JUDGE", eu, "ml_second_judge")  # three stops, three people (2-R10): the last is the administrator's
     soul_id = _sentenced(admin, judge, "炼狱魂", "PURGATORY")
-    assert "PURGATORY_REVIEW" in _offered(admin, soul_id) and "CANONIZATION" not in _offered(admin, soul_id)
+    ask = {"soul": soul_id, "case_type": "PURGATORY_REVIEW", "reason": "涤罪已毕"}
+    assert not {"PURGATORY_REVIEW", "CANONIZATION"} & _offered(admin, soul_id)
+    assert admin("post", "workflows/start/", ask, expect=(409,))["code"] == "purgatory_review_too_early"
+    # Eleven of its hundred years later.
+    Disposition.all_objects.filter(soul_id=soul_id).update(term_start_year=F("term_start_year") - 11)
+    assert "PURGATORY_REVIEW" in _offered(admin, soul_id)
 
-    flow = admin("post", "workflows/start/", {"soul": soul_id, "case_type": "PURGATORY_REVIEW", "reason": "涤罪已毕"})
-    _decide_every_stop(flow["id"], admin, judge)
+    flow = admin("post", "workflows/start/", ask)
+    _decide_every_stop(flow["id"], admin, judge, second)
     [ascent] = _timeline(admin, soul_id, "PURGATORY_ASCENDED")
     assert (ascent["via"], ascent["realm"]) == ("PURGATORY_REVIEW", "EU_HEAVEN")
     # Up there it is no longer a subject for a review, and it is one for canonization.
@@ -154,12 +162,13 @@ def test_a_purgatory_review_sends_a_serving_soul_up_to_heaven(seeded):
 def test_a_soul_in_heaven_is_canonized_once(seeded):
     eu = _hall("EU_HEAVEN_HELL")
     judge, admin = Officer("JUDGE", eu), Officer("ADMIN", eu)
+    second = Officer("JUDGE", eu, "ml_second_judge")
     soul_id = _sentenced(admin, judge, "天国魂", "PASSED")
     assert judge("get", f"souls/{soul_id}/")["canonized_at"] is None
 
     ask = {"soul": soul_id, "case_type": "CANONIZATION", "reason": "德行昭著"}
     flow = admin("post", "workflows/start/", ask)
-    _decide_every_stop(flow["id"], admin, judge)
+    _decide_every_stop(flow["id"], admin, judge, second)
     assert judge("get", f"souls/{soul_id}/")["canonized_at"]
     assert len(_timeline(judge, soul_id, "SOUL_CANONIZED")) == 1
     assert admin("post", "workflows/start/", ask, expect=(409,))["code"] == "already_canonized"

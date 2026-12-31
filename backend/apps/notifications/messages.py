@@ -32,8 +32,10 @@ MESSAGES = {
         "dispatch_approved": {"title": "调拨提案已批准", "body": "{{target}} 批准了本殿调拨灵魂「{{soul}}」的提案。"},
         "dispatch_rejected": {"title": "调拨提案被驳回", "body": "{{target}} 驳回了本殿调拨灵魂「{{soul}}」的提案。理由：{{reason}}"},
         "dispatch_rejected_bare": {"title": "调拨提案被驳回", "body": "{{target}} 驳回了本殿调拨灵魂「{{soul}}」的提案。"},
+        "dispatch_approval_withdrawn": {"title": "调拨的批准已撤回", "body": "{{target}} 撤回了对调拨灵魂「{{soul}}」的批准，这次调拨作废，灵魂仍在本殿。理由：{{reason}}"},
         "dispatch_cancelled": {"title": "调拨提案已被发起方取消", "body": "{{source}} 取消了调拨灵魂「{{soul}}」的提案。理由：{{reason}}"},
         "dispatch_executed": {"title": "灵魂已移交", "body": "灵魂「{{soul}}」的调拨已执行，现在暂居{{tenant}}。"},
+        "dispatch_arrived_for_judgment": {"title": "有灵魂移交到本殿待审", "body": "灵魂「{{soul}}」已移交到本殿，尚未受审。请在灵魂详情页开案。"},
         "dispatch_returned": {"title": "灵魂已回到原属殿", "body": "灵魂「{{soul}}」结束了在{{tenant}}的暂居，已回到原属殿。"},
         "dispatch_return_blocked": {
             "title": "暂居回归被拦下",
@@ -44,6 +46,7 @@ MESSAGES = {
         "judgment_deferred_for_you": {"title": "案件已放进待定", "body": "{{by}} 把你手上的案件 {{soul}} 放进了待定。理由：{{reason}}"},
         "judgment_undeferred_for_you": {"title": "案件已移出待定", "body": "{{by}} 把你手上的案件 {{soul}} 移出了待定。理由：{{reason}}"},
         "judgment_reopened_on_return": {"title": "案件已自动重开", "body": "灵魂「{{soul}}」提前结束暂居回到本殿，尚未受审，案件已自动重开，等待认领。"},
+        "judgment_voided_by_recall": {"title": "案件因灵魂被召回而作废", "body": "灵魂「{{soul}}」的审判超过期限仍未结案，{{tenant}}已强制召回灵魂，你手上的案件作废。理由：{{reason}}"},
         "officer_handover_received": {"title": "官员交接", "body": "{{by}} 把 {{from}} 手上的事交给了你：审判 {{judgments}} 件、申诉 {{appeals}} 件、城隍 {{city_gods}} 位、书信 {{letters}} 封。"},
         "death_sync_retry_failed": {"title": "死亡登记重试仍失败", "body": "死亡登记 {{reference}} 第 {{count}} 次重试仍失败（{{reason}}），请到死亡同步页查看。"},
         "workflow_assigned": {"title": "审批待你处理", "body": "灵魂「{{soul}}」的审批流「{{workflow}}」轮到你处理。"},
@@ -59,8 +62,8 @@ MESSAGES = {
         "cross_judgment_joined": {"title": "跨域审判有新席位", "body": "{{tenant}}已加入跨域审判「{{title}}」。"},
         "cross_judgment_seated": {"title": "受邀加入跨域审判", "body": "{{tenant}}邀请本殿加入跨域审判「{{title}}」。"},
         "cross_judgment_convened": {"title": "跨域审判已开庭", "body": "本殿参与的跨域审判「{{title}}」已开庭。"},
-        "cross_judgment_concluded": {"title": "跨域审判已结案", "body": "跨域审判「{{title}}」已结案，结论：通过。"},
-        "cross_judgment_concluded_fail": {"title": "跨域审判已结案", "body": "跨域审判「{{title}}」已结案，结论：不过。"},
+        "cross_judgment_concluded": {"title": "跨域审判已结案", "body": "跨域审判「{{title}}」已结束，会审结论：通过。灵魂的去处以原审判的判决为准。"},
+        "cross_judgment_concluded_fail": {"title": "跨域审判已结案", "body": "跨域审判「{{title}}」已结束，会审结论：不过。"},
         "cross_judgment_cancelled": {"title": "跨域审判已取消", "body": "跨域审判「{{title}}」已取消。理由：{{reason}}"},
         "scheduled_task_failed": {"title": "定时任务失败", "body": "定时任务「{{task}}」执行失败：{{error}}"},
         "scheduled_task_overdue": {"title": "定时任务没有运行", "body": "定时任务「{{task}}」应在 {{expected_at}} 运行，至今没有运行记录。"},
@@ -72,6 +75,21 @@ MESSAGES = {
         "rebirth_status_approved": {"title": "转生申请状态更新", "body": "你的转生申请状态：已批准。"},
         "rebirth_ready": {"title": "转生申请已批准，待办转世", "body": "灵魂「{{soul}}」的转生申请已批准，等待办理转世。"},
         "soul_reborn_here": {"title": "有灵魂投生到本殿", "body": "灵魂「{{soul}}」由 {{tenant}} 办理转世，已投生到本殿。"},
+        "soul_missing": {"title": "灵魂失踪", "body": "灵魂「{{soul}}」被标记为失踪。找到后请在灵魂详情页召回。"},
+        "judgment_overdue": {"title": "审判超过期限", "body": "你认领的灵魂「{{soul}}」的审判已超过期限，请尽快办理。"},
+        "hall_daily_digest": {
+            "title": "今日待办汇总", "body": "{{tenant}}：{{lines}}。",
+            "lines": {
+                "warrants_due": "阳寿已到、还没发勾魂牒 {{n}} 位",
+                "captured": "已拘到、还没交接 {{n}} 位",
+                "overdue": "审判超过期限 {{n}} 件",
+                "stale": "审判长期没有进展 {{n}} 件",
+                "wangsi_ripe": "枉死城期满、可以认领 {{n}} 件",
+                "missing": "失踪超过 30 天 {{n}} 位",
+                "api_keys": "7 天内到期的接入密钥 {{n}} 个",
+                "initial_passwords": "一天内过期的灵魂初始密码 {{n}} 份",
+            },
+        },
         "rebirth_seat_given": {"title": "轮到你转生了", "body": "本月的转生名额已按等候先后留给你，等殿里办理。名额不会收回。"},
         "rebirth_seat_overdue": {"title": "转生名额待办已超过 7 天", "body": "灵魂「{{soul}}」已有转生名额，满 7 天还没办理转生，请尽快办理。"},
         "rebirth_status_exception": {"title": "转生申请状态更新", "body": "你的转生申请状态：暂停审理。"},
@@ -90,6 +108,10 @@ MESSAGES = {
         "judgment_approval_passed": {"title": "审批已通过", "body": "你落印的案件 {{case}}（{{soul}}）审批已全部通过。"},
         "judgment_approval_rejected": {"title": "审批被驳回", "body": "你落印的案件 {{case}}（{{soul}}）审批最终被驳回。"},
         "judgment_approval_rejected_reopened": {"title": "审批被驳回，已重开新案", "body": "你落印的案件 {{case}}（{{soul}}）审批最终被驳回，已重开新案 {{retrial}}，打开查看。"},
+        "late_record_filed": {"title": "落印后补记了功过", "body": "{{by}} 在案件 {{case}} 落印后补记了灵魂「{{soul}}」的功过，判决不变。理由：{{reason}}"},
+        "late_record_returned": {"title": "读数已变，案子退回重审", "body": "{{by}} 在案件 {{case}} 落印后补记了灵魂「{{soul}}」的功过，读数已变，审批已停，新案 {{retrial}} 等你重审。理由：{{reason}}"},
+        "dedication_pending": {"title": "超度回向待确认", "body": "{{by}} 为灵魂「{{soul}}」录了一条超度回向，要另一名官员确认才计分。"},
+        "dedication_refused": {"title": "超度回向未获确认", "body": "{{by}} 没有确认你为灵魂「{{soul}}」录的超度回向，不计分。理由：{{reason}}"},
         "appeal_awaiting_decision": {"title": "申诉待你作结论", "body": "灵魂「{{soul}}」对案件 {{case}} 的申诉已走完审批，判定成立，等你作出结论。"},
         "appeal_awaiting_claim": {"title": "申诉待认领作结论", "body": "灵魂「{{soul}}」对案件 {{case}} 的申诉已走完审批，判定成立，但终审官员不能作结论。请认领后作出结论。"},
         "appeal_filed": {"title": "有新申诉待认领", "body": "灵魂「{{soul}}」对案件 {{case}} 提出了申诉，等待认领复核。"},
@@ -131,8 +153,10 @@ MESSAGES = {
         "dispatch_approved": {"title": "Dispatch proposal approved", "body": "{{target}} approved your hall’s proposal to send soul {{soul}}."},
         "dispatch_rejected": {"title": "Dispatch proposal rejected", "body": "{{target}} rejected your hall’s proposal to send soul {{soul}}. Reason: {{reason}}"},
         "dispatch_rejected_bare": {"title": "Dispatch proposal rejected", "body": "{{target}} rejected your hall’s proposal to send soul {{soul}}."},
+        "dispatch_approval_withdrawn": {"title": "Dispatch approval withdrawn", "body": "{{target}} withdrew its approval to receive soul {{soul}}. The dispatch is void and the soul stays in your hall. Reason: {{reason}}"},
         "dispatch_cancelled": {"title": "Dispatch proposal cancelled by its sender", "body": "{{source}} cancelled its proposal to send soul {{soul}}. Reason: {{reason}}"},
         "dispatch_executed": {"title": "Soul handed over", "body": "The dispatch of soul {{soul}} has been carried out; it now resides in {{tenant}}."},
+        "dispatch_arrived_for_judgment": {"title": "A soul has arrived for judgment", "body": "Soul {{soul}} has been handed over to your hall and has not been judged. Open a case from the soul’s page."},
         "dispatch_returned": {"title": "Soul returned home", "body": "Soul {{soul}} has ended its residence in {{tenant}} and is back in its home hall."},
         "dispatch_return_blocked": {
             "title": "Residence return blocked",
@@ -146,6 +170,7 @@ MESSAGES = {
         "judgment_deferred_for_you": {"title": "Case deferred", "body": "{{by}} deferred your case of {{soul}}. Reason: {{reason}}"},
         "judgment_undeferred_for_you": {"title": "Case no longer deferred", "body": "{{by}} lifted the deferral on your case of {{soul}}. Reason: {{reason}}"},
         "judgment_reopened_on_return": {"title": "Case reopened", "body": "Soul {{soul}} came home before being judged, so its case has been reopened and is waiting to be claimed."},
+        "judgment_voided_by_recall": {"title": "Case voided: the soul was recalled", "body": "The judgment of soul {{soul}} was past its deadline, so {{tenant}} has recalled the soul and your case is void. Reason: {{reason}}"},
         "officer_handover_received": {"title": "Work handed over to you", "body": "{{by}} handed {{from}}’s work to you: {{judgments}} judgments, {{appeals}} appeals, {{city_gods}} City Gods, {{letters}} letters."},
         "death_sync_retry_failed": {"title": "Death registration retry failed", "body": "Retry {{count}} of death registration {{reference}} failed again ({{reason}}). See the Death Sync page."},
         "workflow_assigned": {"title": "Approval waiting on you", "body": "The approval flow {{workflow}} of soul {{soul}} is waiting on you."},
@@ -161,8 +186,8 @@ MESSAGES = {
         "cross_judgment_joined": {"title": "A hall joined a cross-realm judgment", "body": "{{tenant}} has joined the cross-realm judgment {{title}}."},
         "cross_judgment_seated": {"title": "Invited to a cross-realm judgment", "body": "{{tenant}} has invited your hall to the cross-realm judgment {{title}}."},
         "cross_judgment_convened": {"title": "Cross-realm judgment convened", "body": "The cross-realm judgment {{title}}, which your hall sits on, has been convened."},
-        "cross_judgment_concluded": {"title": "Cross-realm judgment concluded", "body": "The cross-realm judgment {{title}} has concluded: passed."},
-        "cross_judgment_concluded_fail": {"title": "Cross-realm judgment concluded", "body": "The cross-realm judgment {{title}} failed."},
+        "cross_judgment_concluded": {"title": "Cross-realm judgment concluded", "body": "The cross-realm judgment {{title}} has ended; the bench passed it. Where the soul goes is decided by the original judgment."},
+        "cross_judgment_concluded_fail": {"title": "Cross-realm judgment concluded", "body": "The cross-realm judgment {{title}} has ended; the bench did not pass it."},
         "cross_judgment_cancelled": {"title": "Cross-realm judgment cancelled", "body": "The cross-realm judgment {{title}} was cancelled. Reason: {{reason}}"},
         "scheduled_task_failed": {"title": "Scheduled task failed", "body": "Scheduled task {{task}} failed: {{error}}"},
         "scheduled_task_overdue": {"title": "Scheduled task did not run", "body": "Scheduled task {{task}} was due at {{expected_at}}; no run has been recorded since."},
@@ -174,6 +199,21 @@ MESSAGES = {
         "rebirth_status_approved": {"title": "Rebirth application update", "body": "Your rebirth application was approved."},
         "rebirth_ready": {"title": "Rebirth approved, waiting to be done", "body": "The rebirth application of {{soul}} was approved. The rebirth is waiting to be done."},
         "soul_reborn_here": {"title": "A soul was reborn into this hall", "body": "{{soul}} was reborn into this hall from {{tenant}}."},
+        "soul_missing": {"title": "Soul marked lost", "body": "{{soul}} was marked lost. Once found, recall the soul from its page."},
+        "judgment_overdue": {"title": "Judgment past its deadline", "body": "The judgment of {{soul}} that you claimed is past its deadline. Please handle it soon."},
+        "hall_daily_digest": {
+            "title": "Today’s summary of what is due", "body": "{{tenant}}: {{lines}}.",
+            "lines": {
+                "warrants_due": "Lifespan over, no capture warrant yet: {{n}}",
+                "captured": "Captured, not handed over yet: {{n}}",
+                "overdue": "Judgments past their deadline: {{n}}",
+                "stale": "Judgments with no progress for a long time: {{n}}",
+                "wangsi_ripe": "Untimely-death cases whose wait is over, ready to claim: {{n}}",
+                "missing": "Souls missing for over 30 days: {{n}}",
+                "api_keys": "Access keys expiring within 7 days: {{n}}",
+                "initial_passwords": "Souls’ initial passwords expiring within a day: {{n}}",
+            },
+        },
         "rebirth_seat_given": {"title": "Your turn for rebirth", "body": "A rebirth place this month is held for you by waiting order. The hall will do the rebirth; the place will not be taken back."},
         "rebirth_seat_overdue": {"title": "Rebirth place waiting over 7 days", "body": "{{soul}} has held a rebirth place for 7 days and has not been reborn. Please do the rebirth soon."},
         "rebirth_status_exception": {"title": "Rebirth application update", "body": "The review of your rebirth application is paused."},
@@ -192,6 +232,10 @@ MESSAGES = {
         "judgment_approval_passed": {"title": "Approval passed", "body": "The case you sealed, {{case}} ({{soul}}), has passed its approval."},
         "judgment_approval_rejected": {"title": "Approval refused", "body": "The case you sealed, {{case}} ({{soul}}), was refused in approval."},
         "judgment_approval_rejected_reopened": {"title": "Approval refused, new case opened", "body": "The case you sealed, {{case}} ({{soul}}), was refused in approval. A new case, {{retrial}}, is open."},
+        "late_record_filed": {"title": "Record filed after your seal", "body": "{{by}} filed a merit or demerit record for {{soul}} after case {{case}} was sealed. The verdict stands. Reason: {{reason}}"},
+        "late_record_returned": {"title": "The reading changed; the case is back", "body": "{{by}} filed a merit or demerit record for {{soul}} after case {{case}} was sealed. The reading changed, so its approval was stopped and a new case, {{retrial}}, awaits you. Reason: {{reason}}"},
+        "dedication_pending": {"title": "Dedication awaiting confirmation", "body": "{{by}} entered a dedication of merit for {{soul}}. It counts only once another officer confirms it."},
+        "dedication_refused": {"title": "Dedication not confirmed", "body": "{{by}} did not confirm the dedication you entered for {{soul}}; it does not count. Reason: {{reason}}"},
         "appeal_awaiting_decision": {"title": "Appeal awaiting your decision", "body": "The appeal of {{soul}} on case {{case}} has passed every station and stands. It awaits your decision."},
         "appeal_awaiting_claim": {"title": "Appeal needs someone to conclude it", "body": "The appeal of {{soul}} on case {{case}} has passed every station and stands, but its final judge cannot conclude it. Claim it and decide."},
         "appeal_filed": {"title": "New appeal to claim", "body": "{{soul}} has appealed case {{case}}. It is waiting for an officer to claim it."},
@@ -337,6 +381,8 @@ SYSTEM_KINDS = {
     "rebirth_seat_given", "rebirth_seat_overdue",
     # 给邀请人:邀请信过期了还没人接受(`apps/authentication/tasks.py::notify_expired_invites`)。
     "officer_invite_expired",
+    # 每日汇总、审判超期、灵魂失踪(`apps/notifications/reminders.py`)。
+    "hall_daily_digest", "judgment_overdue", "soul_missing",
 }
 
 
@@ -357,8 +403,8 @@ VARIANTS = {
     # 管理员改了账号的哪一样,一样一句(`apps/authentication/account_notices.py`)。
     "account_role_changed": {"account_organization_changed", "account_hall_moved", "account_mfa_reset",
                              "account_mfa_required", "account_reactivated"},
-    # 驳回没写理由时用无理由的句子(没有「理由：」后面空着的一行)。
-    "dispatch_rejected": {"dispatch_rejected_bare"},
+    # 驳回没写理由时用无理由的句子(没有「理由：」后面空着的一行);批准后又撤回的不说「驳回」。
+    "dispatch_rejected": {"dispatch_rejected_bare", "dispatch_approval_withdrawn"},
     # 暂居地结修正审判时要的计划变更,计划那时不收(已有待决请求等):原属殿判官收这一句(apps/dispatch/transfer.py)。
     "sentence_request_pending": {"sentence_request_not_filed"},
     # 请求改派带了理由(手机端必填)就用带「理由」的句子;网页不带理由,旧通知也没有,仍是原句。
@@ -372,7 +418,7 @@ VARIANTS = {
                           "workflow_pick_nodes", "workflow_pick_waiting", "workflow_pick_overdue",
                           "workflow_nodes_adjusted", "workflow_pick_withdrawn"},
     # 执行 / 暂居结束告诉另一殿(apps/dispatch/services.py::tell_other_halls):同一次移交的后续,同一个类型。
-    "dispatch_approved": {"dispatch_executed", "dispatch_returned"},
+    "dispatch_approved": {"dispatch_executed", "dispatch_returned", "dispatch_arrived_for_judgment"},
     # 受邀入席、开庭:告诉席上的殿。
     "cross_judgment_joined": {"cross_judgment_seated", "cross_judgment_convened"},
     "cross_judgment_concluded": {"cross_judgment_concluded_fail", "cross_judgment_cancelled"},
@@ -384,9 +430,13 @@ VARIANTS = {
                                  # 官员交接(apps/judgment/handover.py):给接手人的一条汇总。
                                  "officer_handover_received",
                                  # 提前结束暂居后自动重开的案子(apps/dispatch/services.py::_tell_reopened)。
-                                 "judgment_reopened_on_return"},
+                                 "judgment_reopened_on_return",
+                                 # 原属殿强制召回,超期的案子作废(同上文件::_tell_recalled)。
+                                 "judgment_voided_by_recall"},
     "city_god_case_received": {"city_god_case_corrected"},
-    "judgment_approval_passed": {"judgment_approval_rejected", "judgment_approval_rejected_reopened"},
+    "judgment_approval_passed": {"judgment_approval_rejected", "judgment_approval_rejected_reopened",
+                                 "late_record_filed", "late_record_returned",
+                                 "dedication_pending", "dedication_refused"},
     "appeal_awaiting_decision": {"appeal_awaiting_claim", "appeal_filed", "appeal_withdrawn"},
 }
 
@@ -416,6 +466,10 @@ CIVILIZATION_NAMES = {
 PLAN_CIV_SHORT = {"CHINESE": "cn", "EUROPEAN": "eu", "EGYPTIAN": "eg", "GREEK": "gr"}
 
 
+#: 汇总里各行之间的分隔。
+LINE_SEPARATOR = {"zh-Hans": "；", "en": "; "}
+
+
 def render(locale, kind, params):
     # egy 可以缺 `egyPendingKeys.json` 里的 `official_notify.<kind>`:读作英文,与前端同一条规则(用户 2027-01-01:不再造新词)。
     entry = MESSAGES[locale].get(kind) or MESSAGES["en" if locale == "egy" else DEFAULT_LOCALE][kind]
@@ -432,6 +486,10 @@ def render(locale, kind, params):
     if params.get("realm_civ"):
         names = CIVILIZATION_NAMES.get(locale, CIVILIZATION_NAMES[DEFAULT_LOCALE])
         params = {**params, "realm": names.get(params["realm_civ"], params.get("realm", ""))}
+    if "lines" in entry:  # 每日汇总:`counts` 里有几项就写几项
+        lines = [entry["lines"][key].replace("{{n}}", str(n))
+                 for key, n in (params.get("counts") or {}).items() if key in entry["lines"]]
+        params = {**params, "lines": LINE_SEPARATOR.get(locale, LINE_SEPARATOR["en"]).join(lines)}
     # Titles are filled too: `workflow_pick_overdue` (第四十三批) is the first title that names something.
     for name, value in params.items():
         title = title.replace("{{" + name + "}}", str(value))

@@ -343,6 +343,7 @@
       "SOUL_DIED": "Death recorded",
       "STATE_CHANGED": "State changed",
       "RECORD_ADDED": "Deed recorded",
+      "DEDICATION_DECIDED": "Dedication decided",
       "JUDGMENT_INITIATED": "Judgment opened",
       "JUDGMENT_CONCLUDED": "Judgment concluded",
       "JUDGMENT_CONCLUSION_WITHDRAWN": "Seal withdrawn by the judge",
@@ -477,6 +478,19 @@
       },
       "not_eligible_by_civ": {
         "cn": "Only for souls being judged or serving a sentence. {{name}} is {{state}} now."
+      },
+      "needs_confirmation": "Another judge or an administrator must confirm it after entry; it does not count until then.",
+      "state_pending": "Awaiting confirmation · not counted",
+      "state_refused": "Not confirmed · not counted",
+      "confirm": "Confirm",
+      "refuse": "Do not confirm",
+      "confirm_late_hint": "The case is sealed, so confirming needs a reason too; the judge who sealed it is notified",
+      "refuse_hint": "Required; the officer who entered it will see it",
+      "confirmed_done": "Confirmed; it counts now",
+      "refused_done": "Noted; this entry does not count",
+      "err": {
+        "already_decided": "This dedication has already been decided",
+        "own_request": "You entered this dedication; someone else must confirm it"
       }
     },
     "life_stages": {
@@ -511,7 +525,8 @@
       "updating": "Saving…",
       "location_edit_label": "Origin Location",
       "edit_title": "Edit Soul",
-      "origin_region_hint_greek": "The Greek Underworld uses this to choose the presiding judge; “Unknown” goes straight to the final review."
+      "origin_region_hint_greek": "The Greek Underworld uses this to choose the presiding judge; “Unknown” goes straight to the final review.",
+      "fated_warrant_open": "A capture warrant is still open. Revoke it on the capture card before changing the fated date."
     },
     "detail": {
       "back_to_list": "Back to souls",
@@ -613,7 +628,8 @@
           "death_before_birth": "Death before birth",
           "implausible_lifespan": "Implausible lifespan",
           "event_before_birth": "Event before birth",
-          "event_after_death": "Event after death"
+          "event_after_death": "Event after death",
+          "death_in_future": "The death date cannot be after today"
         }
       },
       "delete_to_recycle_bin": "Moved to the recycle bin",
@@ -779,7 +795,8 @@
         "implausible_lifespan": "Implausible lifespan",
         "duplicate_in_file": "Duplicate of an earlier row",
         "duplicate_existing": "Already exists",
-        "invalid_characters": "Contains characters that cannot be saved"
+        "invalid_characters": "Contains characters that cannot be saved",
+        "death_in_future": "Death date is in the future"
       },
       "file_codes": {
         "file_too_large": "File is too large",
@@ -925,7 +942,8 @@
         "not_diyu": "Only a soul of Diyu walks the thirteen stations.",
         "alive": "A living soul is not on the road.",
         "reason_required": "A reason is needed to move back.",
-        "soul_settled": "This soul is settled; its station can no longer be moved."
+        "soul_settled": "This soul is settled; its station can no longer be moved.",
+        "still_on_trial": "The case is still open; the soul cannot move past Fengdu City yet."
       },
       "move_title": "Move station · {{name}}",
       "move_current": "Now: station {{n}} · {{station}}",
@@ -938,6 +956,7 @@
       "now_card": "Now · station {{n}}",
       "state_passed": "passed",
       "state_ahead": "ahead",
+      "state_skipped": "Not visited",
       "reason_required_mark": "Required",
       "reason_hint_back": "Moving back needs a reason.",
       "reason_hint_forward": "Optional when moving forward.",
@@ -1181,7 +1200,10 @@
       "social_post": "Post",
       "social_comment": "Comment",
       "workflow_template": "Workflow template",
-      "user": "Officer"
+      "user": "Officer",
+      "judgment": "Judgment",
+      "city_god": "City God",
+      "tudi_god": "Earth God"
     },
     "col_location": "Original location",
     "col_deleted_by": "Deleted by",
@@ -1192,8 +1214,17 @@
     "restore_success_user": "Restored. The account is still deactivated; activate it in User Management when needed.",
     "restore_refused": {
       "email_taken": "Can’t restore: another account now uses this e-mail. Change that account’s e-mail first.",
-      "role_invalid": "Can’t restore: this person’s role no longer exists. Restore or recreate the role first."
-    }
+      "role_invalid": "Can’t restore: this person’s role no longer exists. Restore or recreate the role first.",
+      "open_case": "Cannot restore: this soul already has another open case",
+      "restore_soul_deleted": "Cannot restore: the soul of this case is in the recycle bin; restore the soul first",
+      "restore_case_over": "Cannot restore: this soul is past judgment, so the case could no longer be concluded",
+      "name_taken": "Cannot restore: this hall already has one by that name; rename that one first",
+      "region_taken": "Cannot restore: another City God now has one of its places; remove the place there first",
+      "restore_city_god_deleted": "Cannot restore: the City God above it is in the recycle bin; restore that one first"
+    },
+    "duplicate_title": "A soul with this name and birth date exists",
+    "duplicate_message": "Since the deletion, another soul with the same name and birth date was registered here. Restoring “{{name}}” leaves two. Restore it anyway?",
+    "duplicate_confirm": "Restore anyway"
   },
   "permissions": {
     "title": "Permission Management",
@@ -1695,7 +1726,12 @@
         "unconnected_exit": "□ Open end = exit not connected · drag from it to a node to connect · or pick a target on the right"
       },
       "hall_select_label": "Hall",
-      "hall_required": "Choose which hall this template is for, then save."
+      "hall_required": "Choose which hall this template is for, then save.",
+      "publish_unstaffed": "Cannot publish: nobody can decide {{nodes}}. Choose another approver, or add an officer with that role to this hall first",
+      "replace_title": "Publishing replaces the current workflow",
+      "replace_built_in": "New approvals of this type will use this template instead of the built-in “{{name}}”. Approvals already running are not affected.",
+      "replace_template": "“{{name}}”, in use now, will be turned off and new approvals of this type will use this template. Approvals already running are not affected.",
+      "replace_confirm": "Replace and publish"
     },
     "templates": "Workflow Templates",
     "select_template": "Select a template to edit",
@@ -1771,7 +1807,9 @@
         "five_heinous_must_fail": "This judgment is passed on one of the five heinous crimes: it cannot be approved.",
         "no_successor": "There is no stop after this one, so the workflow cannot advance.",
         "final_review_required": "Advancing cannot pass the final review: it has to be decided by its approver.",
-        "own_sealed_case": "You sealed the verdict in this case, so someone else has to advance or escalate it."
+        "own_sealed_case": "You sealed the verdict in this case, so someone else has to advance or escalate it.",
+        "signed_elsewhere": "You already decided another stop of this workflow: each stop needs a different person.",
+        "no_approver": "This stop names no approver, so nobody can decide it. Escalate to move the workflow on, and set an approver for this stop in the template."
       },
       "not_your_stop": "This stop is not yours to decide; you can only view it.",
       "end_stop": "The workflow has reached its end node; there is nothing to decide here.",
@@ -1907,7 +1945,8 @@
         "purgatory_review_not_serving": "This soul is not serving a term in purgatory now, so it cannot have a purgatory review",
         "canonization_not_in_heaven": "Only a soul of this hall that is already in heaven can have a canonization review",
         "already_canonized": "This soul has already been canonized",
-        "heresy_trial_no_open_case": "This soul has no open original case, so it cannot have a heresy trial"
+        "heresy_trial_no_open_case": "This soul has no open original case, so it cannot have a heresy trial",
+        "purgatory_review_too_early": "This soul has not yet served a tenth of its term in purgatory, so a review cannot start yet"
       }
     },
     "filter": {
@@ -2211,9 +2250,17 @@
           "pair": "Give a count and a clause together, or neither",
           "count_min": "Count must be a whole number, 1 or more",
           "unknown_enum": "Not one of the allowed values",
-          "category_side": "This category does not fit the chosen side; pick another"
-        }
-      }
+          "category_side": "This category does not fit the chosen side; pick another",
+          "late_reason_required": "The case is sealed; a record filed now needs a reason",
+          "heart_already_weighed": "The heart has been weighed; this life’s records can no longer be added to or changed.",
+          "admitted_in_concluded_case": "A concluded verdict rests on this entry, so it cannot be changed. To correct it, add another entry with a reason.",
+          "soul_archived": "This soul is archived and read-only. Unarchive it to make changes.",
+          "date_future": "The date cannot be after today"
+        },
+        "late_reason": "Reason for the late entry",
+        "late_reason_hint": "The case is sealed and its verdict stands. The reason is kept in the book and sent to the judge who sealed it."
+      },
+      "late_shown": "Filed after the seal · {{reason}}"
     },
     "series_effective": "Effective",
     "series_decayed": "Decayed away",
@@ -2608,7 +2655,8 @@
       "rule_error": "The ruling was not saved",
       "not_current_life": "This judgment is from an earlier life; its evidence is not listed here",
       "empty": "No merit or demerit records in this life",
-      "reason_shown": "Reason: {{reason}}"
+      "reason_shown": "Reason: {{reason}}",
+      "records_since_opening": "Records added since the case opened: {{n}}. Read them before you rule."
     },
     "draft": {
       "saved_at": "Autosaved {{time}}",
@@ -2798,11 +2846,12 @@
         "not_in_wangsi": "This soul is no longer held in the City of Wrongful Death.",
         "grievance_open": "This case already has a grievance.",
         "no_grievance_filed": "No grievance is awaiting review.",
-        "own_grievance": "You filed this grievance for the soul, so only another officer can uphold it.",
+        "own_grievance": "You filed this grievance for the soul, so another officer sets its level and decides whether to uphold it.",
         "grievance_not_major": "Only a major or severe grievance releases the soul early.",
         "not_city_god_officer": "Only this City God’s officers or a hall administrator can review it.",
         "not_pending": "This case is concluded.",
-        "deliver_needs_upheld": "Only an upheld grievance can deliver the soul."
+        "deliver_needs_upheld": "Only an upheld grievance can deliver the soul.",
+        "grievance_too_soon": "The last grievance was not upheld, and the waiting days are not over yet."
       },
       "release_title": "Release {{name}} early?",
       "release_body": "Upheld: {{name}} leaves the City of Wrongful Death, and the judgment can be claimed now instead of on {{date}}.",
@@ -2829,7 +2878,8 @@
       "decided_at": "Decided",
       "not_filed": "Not filed",
       "filed_at": "Filed",
-      "release_body_at_city_god": "Upheld: {{name}} leaves the City of Wrongful Death and is no longer held until {{date}}. The case is still with the City God and can be claimed once sent on."
+      "release_body_at_city_god": "Upheld: {{name}} leaves the City of Wrongful Death and is no longer held until {{date}}. The case is still with the City God and can be claimed once sent on.",
+      "refile_on": "Not upheld: another grievance can be filed from {{date}}."
     },
     "confessions": {
       "title": "The forty-two denials",
@@ -3687,7 +3737,10 @@
     "soul_on_sentence_plan_by_civ": {
       "cn": "This soul has a sentence plan in progress; its dispatches follow the plan"
     },
-    "propose_needs_hall": "A dispatch is proposed by the hall the soul is in. Your account belongs to no hall; ask an officer of that hall."
+    "propose_needs_hall": "A dispatch is proposed by the hall the soul is in. Your account belongs to no hall; ask an officer of that hall.",
+    "return_home_can_force": "The judgment there is past its deadline and still open. You can recall the soul by force: the case there is voided and the soul comes home at once.",
+    "return_home_force": "Recall by force",
+    "soul_has_pending_judgment": "The sending hall is already handling this soul’s case; it has to be concluded or withdrawn before the dispatch"
   },
   "crossJudgments": {
     "title": "Cross-Realm Judgment",
@@ -4438,7 +4491,8 @@
       "INTERNAL_ERROR": "Internal error",
       "VALIDATION_ERROR": "Invalid registration data",
       "NO_CITY_GOD": "No City God of this hall can take the case",
-      "HALL_INACTIVE": "This hall is deactivated and accepts no new registrations"
+      "HALL_INACTIVE": "This hall is deactivated and accepts no new registrations",
+      "MAX_RETRIES": "No retries left"
     },
     "retry": {
       "action": "Retry",
@@ -4468,6 +4522,19 @@
       "link_roster": "Open the soul roster",
       "link_soul": "View this soul",
       "link_city_gods": "Open City Gods"
+    },
+    "detail": {
+      "fields": "Problem fields: {{fields}}",
+      "original": "Original message: {{text}}",
+      "field": {
+        "soul_lookup": "Soul",
+        "death_date": "Date of death",
+        "death_location": "Place of death",
+        "cause_of_death": "Cause of death",
+        "source_reference": "Source reference",
+        "contact_email": "Contact email",
+        "contact_phone": "Contact phone"
+      }
     }
   },
   "soul_accounts": {
@@ -4514,7 +4581,8 @@
         "REVEALED": "Viewed, awaiting delivery",
         "DELIVERED": "Delivered in person",
         "VOID": "Void",
-        "all": "All"
+        "all": "All",
+        "RESET_DUE": "Expired, not delivered"
       },
       "reason": {
         "no_contact": "No usable contact",
@@ -4588,7 +4656,17 @@
       },
       "deliver_confirm_title": "Has the password reached {{name}}?",
       "deliver_confirm_body": "Once marked, it leaves the pending list and nobody follows it up. If it has not been handed over yet, do not mark it.",
-      "deliver_confirm": "Yes, handed over in person"
+      "deliver_confirm": "Yes, handed over in person",
+      "already_delivered": "This one is already marked delivered",
+      "batch_reset": {
+        "action": "Reset the {{n}} on this page",
+        "title": "Reset these {{n}} initial passwords?",
+        "body": "Each account gets a new initial password and a new 72 hours. Souls with an email address are written to; the rest go back to “Awaiting delivery”.",
+        "confirm": "Reset",
+        "done": "{{n}} reset.",
+        "left": "{{n}} left as they were: the password still works, the account is retired, or it belongs to another hall.",
+        "failed": "Could not reset, try again"
+      }
     },
     "reveal": {
       "confirm_title": "View the initial password?",
@@ -4657,8 +4735,7 @@
         "reason": "Reason (required, goes into the audit log)",
         "reason_required": "A reason is needed",
         "done": "Two-step verification turned off",
-        "not_enabled": "This soul has not turned two-step verification on",
-        "not_home_hall": "Only an officer of the soul’s own hall can turn off its two-step verification"
+        "not_enabled": "This soul has not turned two-step verification on"
       },
       "provisioned_sent": "This life’s account is open. The initial password is being sent to {{to}}; if sending fails it moves to the pending list.",
       "provisioned_pending": "This life’s account is open. There is no contact on file, so the initial password is waiting in the pending list — view it or print the slip and hand it to the soul in person."
@@ -4759,7 +4836,8 @@
       "PENDING": "Pending",
       "APPROVED": "Approved",
       "REJECTED": "Rejected"
-    }
+    },
+    "not_home_hall": "Only the soul’s own hall can do this. When that hall has no serving administrator, a system administrator can act for it."
   },
   "disposition": {
     "title": "Dispositions",
@@ -4951,7 +5029,8 @@
     "legend": {
       "light": "{{list}} are light reactions; only the total is counted",
       "lamp": "The eternal lamp weighs most: it stands apart and is not counted beside the other four"
-    }
+    },
+    "profile_not_found": "No such person"
   },
   "tenants": {
     "inactive_banner": "This hall is closed: it takes no new souls and no new officers. Work already in hand carries on as usual. Ask a system administrator to reopen it.",
@@ -4985,8 +5064,8 @@
       "cooldown_hint": "Days after the last final rejection before a soul may apply again; 0 to 365, empty uses the default of 30",
       "cooldown_invalid": "Enter a whole number from 0 to 365",
       "rebirth_quota_title": "Rebirth quota",
-      "rebirth_quota_body": "The most rebirths each path may take in a month. Leave blank for no limit. When a path is full, souls wait among those awaiting rebirth until next month or until the limit is raised. With a limit, half the places go by waiting order and half open on the 1st for souls to take in the App.",
-      "rebirth_quota_body_single": "The most rebirths this hall may take in a month. Leave blank for no limit. When it is full, souls wait among those awaiting rebirth until next month or until the limit is raised. With a limit, half the places go by waiting order and half open on the 1st for souls to take in the App.",
+      "rebirth_quota_body": "The most rebirths each path may take in a month. Leave blank for no limit. When a path is full, souls wait among those awaiting rebirth until next month or until the limit is raised. With a limit, half the places go by waiting order and half open on the 1st at 20:00 (this hall's time) for souls to take in the App.",
+      "rebirth_quota_body_single": "The most rebirths this hall may take in a month. Leave blank for no limit. When it is full, souls wait among those awaiting rebirth until next month or until the limit is raised. With a limit, half the places go by waiting order and half open on the 1st at 20:00 (this hall's time) for souls to take in the App.",
       "rebirth_quota_single_row": "Rebirths a month",
       "rebirth_quota_unlimited": "No limit",
       "rebirth_quota_limit_col": "Monthly limit",
@@ -4997,7 +5076,9 @@
       "dispatch_enabled": "Can receive transfers (residence)",
       "saved": "Settings saved",
       "save_failed": "Could not save the settings",
-      "security": "Security"
+      "security": "Security",
+      "wangsi_refile_days": "Days before a grievance may be filed again",
+      "wangsi_refile_hint": "After a grievance is not upheld, the soul waits this many days; 0 to 365, empty uses the default of 7"
     }
   },
   "table": {
@@ -5146,7 +5227,8 @@
       "audit_prune_retained_data": "Prune expired operational data (delivery logs, read notices, inactive devices)",
       "workflow_pick_reminders_for_tenant": "Remind realms to pick stations",
       "reincarnation_rebirth_seats_for_tenant": "Give rebirth places by waiting order",
-      "authentication_notify_expired_invites": "Tell inviters about expired invitations"
+      "authentication_notify_expired_invites": "Tell inviters about expired invitations",
+      "notifications_daily_digest_for_tenant": "Daily summary of what is due"
     },
     "status": {
       "PENDING": "Queued",
@@ -5569,7 +5651,7 @@
         "ALIVE": "You are still alive. You can apply for rebirth once this life has ended and its judgment and disposition are complete.",
         "JUDGING": "Your judgment is not over yet. You can apply for rebirth once it is concluded and its disposition carried out.",
         "DISPOSED": "Your disposition has been carried out, but you have not entered the cycle of rebirth yet. You can apply once the hall moves you into it.",
-        "LOST": "Your record is marked lost, so you cannot apply for now. Please write to the hall.",
+        "LOST": "Your record is marked lost, so you cannot apply for now; this ends when the hall recalls you.",
         "SETTLED": "This life is settled; no new rebirth application can be made."
       },
       "state_note": {
@@ -5617,7 +5699,7 @@
     },
     "errors": {
       "invalid_credentials": "Wrong soul code or password",
-      "initial_password_expired": "The initial password has expired. If you have a contact email, reset it yourself with “Forgot password” on the sign-in page; otherwise ask an officer to reset it",
+      "initial_password_expired": "The initial password has expired. If you have a contact email, reset it yourself with “Forgot password” on the sign-in page; otherwise ask your hall’s counter to reset it",
       "rate_limited": "Too many attempts. Try again later",
       "invalid_old_password": "The initial password is wrong",
       "password_unchanged": "The new password must differ from the old one",
@@ -5659,7 +5741,10 @@
       "rebirth_grab_full": "This month’s open places are all taken",
       "rebirth_seat_held": "You already hold a place",
       "rebirth_path_unlimited": "This path has no limit this month; no place is needed",
-      "rebirth_not_approved": "Your rebirth application is not approved yet"
+      "rebirth_not_approved": "Your rebirth application is not approved yet",
+      "account_reincarnated": "You have been reborn and the last life’s account is closed. Sign in with this life’s initial password.",
+      "account_devoured": "This life’s account is closed: the heart has gone to Ammit.",
+      "soul_lost": "Your record is marked lost, so you can only read for now; this ends when the hall recalls you"
     },
     "lexicon": {
       "eg": {
@@ -5707,7 +5792,6 @@
       "appeal_once": "One appeal allowed",
       "under_review": "Under review",
       "appeal_review": "Appeal under review",
-      "no_time": "no timestamp",
       "decision": "Decision",
       "pending": "Not judged yet",
       "reconsidered": "Looked at again"
@@ -5933,7 +6017,8 @@
         "declined": "They did not accept this request.",
         "peer_blocked": "You blocked this soul.",
         "undeliverable": "Cannot be delivered.",
-        "not_a_request": "This is no longer an unanswered request."
+        "not_a_request": "This is no longer an unanswered request.",
+        "soul_lost": "Your record is marked lost, so you cannot write letters for now."
       },
       "image": {
         "failed": "Could not send",
@@ -5949,7 +6034,8 @@
       "state": {
         "awaiting_hall": "Sent · waiting for the hall",
         "awaiting_me": "The hall has replied"
-      }
+      },
+      "lost": "Your record is marked lost, so you cannot write letters; this ends when the hall recalls you."
     },
     "circle": {
       "tab": "Circle",
@@ -5985,14 +6071,14 @@
         "pending": "Pending · only you",
         "pending_note": "It contains a word that needs a person to check it. Others see it once it passes. Nothing is needed from you.",
         "hidden": "Hidden · others cannot see it",
-        "hidden_note": "The hall hid this; only you can still see it.",
+        "hidden_note": "This is hidden; only you can still see it. If a word hid it automatically, the hall will look at it again. If in doubt, write to the hall.",
         "comments": "{{n}} comments",
         "more": "More"
       },
       "screening": {
         "masked": "Published. Some of the text was replaced.",
         "pending_review": "Sent, under review. Only you can see it until it is approved.",
-        "hidden": "This did not pass screening and has been hidden."
+        "hidden": "This did not pass screening and is hidden for now. The hall will look at it and tell you the result."
       },
       "comment": {
         "pending": "Pending",
@@ -6000,10 +6086,11 @@
         "send": "Send",
         "reply": "Reply",
         "reply_to": "Reply to {{name}}",
-        "more": "More comments"
+        "more": "More comments",
+        "deleted_by_post_author": "Deleted by the post’s author"
       },
       "muted": {
-        "body": "You are muted: no posts or comments until then. Letters to the hall are not affected.",
+        "body": "You are muted: no posting, commenting, reacting, following or renaming until it ends. You can still delete your own content, report others and write to the hall.",
         "until": "Until {{time}}",
         "reason": "The hall’s reason: {{reason}}"
       },
@@ -6048,7 +6135,9 @@
         "name_length": "A name is 2 to 20 characters.",
         "name_sensitive": "That name contains a word that is not allowed. Try another.",
         "name_taken": "Another soul in this civilization already has that name.",
-        "short": "Me"
+        "short": "Me",
+        "name_reserved": "That name reads as a hall or an officer. Choose another.",
+        "name_limit": "You have used up today’s name changes. Try again tomorrow."
       },
       "list": {
         "following_title": "{{n}} following",
@@ -6082,7 +6171,8 @@
         "confirm": "Delete",
         "post_title": "Delete this post?",
         "comment_title": "Delete this comment?",
-        "body": "Once deleted, others can no longer see it, and it cannot be brought back."
+        "body": "Once deleted, others can no longer see it, and it cannot be brought back.",
+        "body_others": "Others will no longer see it, and it cannot be restored. Its writer will see “Deleted by the post’s author”."
       },
       "media": {
         "add": "Add images",
@@ -6109,7 +6199,8 @@
           "too_many_pixels": "The image dimensions are too large",
           "too_many_pending": "Too many unposted images: post or remove some first"
         }
-      }
+      },
+      "lost": "Your record is marked lost, so you cannot post or comment; this ends when the hall recalls you."
     },
     "sentence": {
       "section_title": "My sentence",
@@ -6414,7 +6505,9 @@
       "interrupted": "Answer interrupted",
       "answering_aria": "Answering",
       "jump_latest": "↓ Latest",
-      "history_more": "Older conversations"
+      "history_more": "Older conversations",
+      "turned_off_title": "Your hall has turned Ask off",
+      "cap_reached_title": "This month’s answers at your hall are used up; Ask opens again next month"
     },
     "history": {
       "title": "Notification history",
@@ -6624,7 +6717,8 @@
       "sheet_body": "This exports your whole record. Enter your current password to confirm it is you.",
       "sheet_next": "Request",
       "share_failed": "The share sheet did not open. Try again.",
-      "download_failed": "The file could not be fetched. Check your connection and try again."
+      "download_failed": "The file could not be fetched. Check your connection and try again.",
+      "limit": "You have used up today’s export requests; try again tomorrow. A file already made can still be fetched."
     },
     "help": {
       "title": "Help",
@@ -6652,7 +6746,7 @@
       "unresolved": "Still need help",
       "group_terms": "Terms",
       "q_appeals": "The three kinds of appeal",
-      "a_appeals": "Judgment appeal: you dispute a concluded judgment; file it before its deadline, at most twice per judgment, and a withdrawal counts. Rebirth appeal: a rejected rebirth application can be appealed once. Grievance: held in the City of Wrongful Death and believing your death unjust, you petition the City God; if it is found untrue you may file again later.",
+      "a_appeals": "Judgment appeal: you dispute a concluded judgment; file it before its deadline, at most twice per judgment, and a withdrawal counts. Rebirth appeal: a rejected rebirth application can be appealed once. Grievance: held in the City of Wrongful Death and believing your death unjust, you petition the City God; if it is found untrue you may file again after a few days.",
       "q_merit": "Merit and demerit",
       "a_merit": "Your records are this life’s account: good deeds are merit, wrongs are demerit. Merit minus demerit is the number above “This life’s ledger”.",
       "q_disposition": "Disposition",
@@ -6670,7 +6764,9 @@
       },
       "a_disposition_by_civ": {
         "cn": "What is decided for you once a judgment is concluded: where you serve a sentence, or which path you are reborn into."
-      }
+      },
+      "group_halls": "Hall counters",
+      "visit_unset": "This hall has not listed its address or hours yet."
     },
     "feedback": {
       "kind_label": "What is it about",
@@ -6726,15 +6822,17 @@
       "note_label": "The City God’s note",
       "plea_label": "Your grievance",
       "plea_required": "Write down your grievance",
-      "file_body": "The City God will look into it. A grave grievance that proves true releases you early to be judged; if it is not upheld you stay until your fated day, and may file again.",
+      "file_body": "The City God will look into it. A grave grievance that proves true releases you early to be judged; if it is not upheld you stay until your fated day, and may file again after a few days.",
       "submit": "Submit grievance",
       "submitted_toast": "Grievance filed",
       "errors": {
         "not_found": "This case could not be found",
         "not_pending": "This case is no longer pending",
         "not_in_wangsi": "You are no longer held in the City of Wrongful Death",
-        "grievance_open": "A grievance on this case is already awaiting the City God"
-      }
+        "grievance_open": "A grievance on this case is already awaiting the City God",
+        "grievance_too_soon": "Your last grievance was not upheld. Wait a few days before filing again."
+      },
+      "refile_on": "You may file again from {{date}}"
     },
     "accounts": {
       "title": "Choose a number",
@@ -6765,6 +6863,29 @@
       "grabbing": "Taking a place…",
       "grabbed": "Done: the place is held for you",
       "next_open": "Next opening: {{date}}"
+    },
+    "update_available": {
+      "title": "A new version is available",
+      "body": "Version {{version}} is ready to install. You can keep using this one.",
+      "later": "Later"
+    },
+    "waiting": {
+      "waited": "waiting {{wait}}",
+      "hall": "Waiting for the hall’s reply · {{wait}}",
+      "label": "Waiting for",
+      "until": "until {{date}}",
+      "deadline": "due {{date}}",
+      "step": {
+        "CITY_GOD": "The City God’s check",
+        "WANGSI": "Held in the City of Wrongful Death; the case opens on the day your lifespan ends",
+        "EMBALMING": "Embalming; the Hall of Two Truths comes after it",
+        "NAMELESS": "Your name is not recorded; the case opens once the hall has it",
+        "IMPROPER_BURIAL": "Your burial rites are incomplete; the case opens once the hall records them as done",
+        "FERRY": "Waiting at the Acheron to cross",
+        "DEFERRED": "The judge has set the case aside to decide later",
+        "CONFESSIONS": "The forty-two negative confessions are still being recorded",
+        "HEARING": "The judge’s verdict"
+      }
     }
   },
   "soul_push": {
@@ -7016,7 +7137,7 @@
     },
     "social_muted": {
       "title": "You are muted",
-      "body": "You are muted for {{days}} days: the circle is read-only and you cannot write to other souls."
+      "body": "You are muted for {{days}} days: you cannot post or comment in the circle, or write to other souls."
     },
     "social_muted_reason": {
       "title": "You are muted",
@@ -7241,11 +7362,11 @@
     },
     "cross_judgment_concluded": {
       "title": "Cross-realm judgment concluded",
-      "body": "The cross-realm judgment {{title}} has concluded: passed."
+      "body": "The cross-realm judgment {{title}} has ended; the bench passed it. Where the soul goes is decided by the original judgment."
     },
     "cross_judgment_concluded_fail": {
       "title": "Cross-realm judgment concluded",
-      "body": "The cross-realm judgment {{title}} failed."
+      "body": "The cross-realm judgment {{title}} has ended; the bench did not pass it."
     },
     "cross_judgment_cancelled": {
       "title": "Cross-realm judgment cancelled",
@@ -7462,6 +7583,56 @@
     "officer_invite_expired": {
       "title": "Invitation expired",
       "body": "{{email}} did not set a password in time and the invitation link no longer works. Resend it from User Management if it is still needed."
+    },
+    "late_record_filed": {
+      "title": "Record filed after your seal",
+      "body": "{{by}} filed a merit or demerit record for {{soul}} after case {{case}} was sealed. The verdict stands. Reason: {{reason}}"
+    },
+    "late_record_returned": {
+      "title": "The reading changed; the case is back",
+      "body": "{{by}} filed a merit or demerit record for {{soul}} after case {{case}} was sealed. The reading changed, so its approval was stopped and a new case, {{retrial}}, awaits you. Reason: {{reason}}"
+    },
+    "dedication_pending": {
+      "title": "Dedication awaiting confirmation",
+      "body": "{{by}} entered a dedication of merit for {{soul}}. It counts only once another officer confirms it."
+    },
+    "dedication_refused": {
+      "title": "Dedication not confirmed",
+      "body": "{{by}} did not confirm the dedication you entered for {{soul}}; it does not count. Reason: {{reason}}"
+    },
+    "dispatch_approval_withdrawn": {
+      "title": "Dispatch approval withdrawn",
+      "body": "{{target}} withdrew its approval to receive soul {{soul}}. The dispatch is void and the soul stays in your hall. Reason: {{reason}}"
+    },
+    "dispatch_arrived_for_judgment": {
+      "title": "A soul has arrived for judgment",
+      "body": "Soul {{soul}} has been handed over to your hall and has not been judged. Open a case from the soul’s page."
+    },
+    "judgment_voided_by_recall": {
+      "title": "Case voided: the soul was recalled",
+      "body": "The judgment of soul {{soul}} was past its deadline, so {{tenant}} has recalled the soul and your case is void. Reason: {{reason}}"
+    },
+    "soul_missing": {
+      "title": "Soul marked lost",
+      "body": "{{soul}} was marked lost. Once found, recall the soul from its page."
+    },
+    "judgment_overdue": {
+      "title": "Judgment past its deadline",
+      "body": "The judgment of {{soul}} that you claimed is past its deadline. Please handle it soon."
+    },
+    "hall_daily_digest": {
+      "title": "Today’s summary of what is due",
+      "body": "{{tenant}}: {{lines}}.",
+      "lines": {
+        "warrants_due": "Lifespan over, no capture warrant yet: {{n}}",
+        "captured": "Captured, not handed over yet: {{n}}",
+        "overdue": "Judgments past their deadline: {{n}}",
+        "stale": "Judgments with no progress for a long time: {{n}}",
+        "wangsi_ripe": "Untimely-death cases whose wait is over, ready to claim: {{n}}",
+        "missing": "Souls missing for over 30 days: {{n}}",
+        "api_keys": "Access keys expiring within 7 days: {{n}}",
+        "initial_passwords": "Souls’ initial passwords expiring within a day: {{n}}"
+      }
     }
   },
   "social_moderation": {
@@ -7515,7 +7686,7 @@
     "word_placeholder": "Word to hold back",
     "word_hint": "Lower-case substring match; new posts and comments that hit it wait for review and are hidden until then",
     "confirm_delete_title": "Delete this content?",
-    "confirm_delete_body": "It disappears from the soul app; the audit log keeps a record.",
+    "confirm_delete_body": "It disappears from the soul app; the audit log keeps a record. Posts and comments go to the recycle bin, where a hall administrator can restore them.",
     "confirm_remove_word_body": "New content will no longer be held for this word.",
     "mute_lifted": "Lifted",
     "mute_expired": "Expired",
@@ -7588,7 +7759,8 @@
       "mod_reason_placeholder": "Choose a reason",
       "mod_reason_required": "Choose a reason to hide or delete",
       "other_note_label": "Other reason",
-      "other_note_required": "Write the reason for “Other”"
+      "other_note_required": "Write the reason for “Other”",
+      "auto_hidden": "Hidden automatically for the word “{{word}}”, awaiting your decision"
     },
     "words": {
       "add_row": "Add a word",
@@ -7659,7 +7831,7 @@
     "confirm_approve_title": "Let this through?",
     "confirm_approve_body": "The report is dismissed and the content stays up; anything the word list held back is approved too.",
     "confirm_mute_title": "Mute {{name}} for {{n}} days?",
-    "confirm_mute_body": "While muted they cannot post or comment. It lifts by itself when it ends, or you can lift it early under “Mutes”.",
+    "confirm_mute_body": "While muted they cannot post, comment, react, follow or rename; they can still delete their own content and report. It lifts by itself when it ends, or you can lift it early under “Mutes”. An earlier mute is replaced by this one.",
     "tab_count_sr": ", {{n}} items"
   },
   "soul_inbox": {
@@ -7683,10 +7855,12 @@
       "closed": "The soul has been reborn; this conversation is closed",
       "not_inbox": "This is not a hall inbox",
       "chat_not_configured": "Chat is not enabled",
-      "chat_unavailable": "Chat is temporarily unavailable",
+      "chat_unavailable": "The chat service cannot be reached right now",
       "invalid_assignee": "That officer cannot take this hall’s letters",
       "not_current_hall": "This soul has been transferred elsewhere; you cannot reply for now",
-      "assigned_to_other": "Another officer is handling this letter. Take it over before replying. What you wrote is kept."
+      "assigned_to_other": "Another officer is handling this letter. Take it over before replying. What you wrote is kept.",
+      "soul_recycled": "This soul’s record is in the recycle bin; you cannot reply",
+      "not_home_hall": "This hall has a serving administrator, so the hall answers its own letters"
     },
     "folders": "Folders",
     "folder": {
@@ -7730,7 +7904,8 @@
       "saved": "Template saved",
       "deleted": "Template deleted",
       "delete_confirm": "Deleting the template “{{title}}” cannot be undone.",
-      "empty_manage": "This hall has no templates yet. Save a reply you write often, then insert it with one click."
+      "empty_manage": "This hall has no templates yet. Save a reply you write often, then insert it with one click.",
+      "created_by": "Written by {{name}}"
     },
     "assign": {
       "action": "Hand to a colleague…",
@@ -8788,7 +8963,8 @@
         "deadline_passed": "The deadline has passed",
         "permission_changed": "Your permissions changed",
         "network": "Network error",
-        "other": "The server didn’t accept it"
+        "other": "The server didn’t accept it",
+        "signed_elsewhere": "You already decided another stop of this workflow, so someone else must decide this one"
       },
       "requester": "the requester",
       "approve_body": {
@@ -9199,6 +9375,7 @@
       "title": "Archive “{{name}}”",
       "read_only": "Archived records are read-only. Unarchive to edit.",
       "reason": "Reason · optional, kept in the audit log",
+      "reason_required": "Reason · required, kept in the audit log",
       "confirm": "Archive",
       "done": "Archived",
       "failed": "Couldn’t archive, please try again",
@@ -9261,7 +9438,6 @@
     "groups": {
       "lifecycle": "Soul lifecycle",
       "workflow": "Approvals",
-      "dispatch": "Dispatch",
       "death_sync": "Death sync",
       "account": "Soul accounts & rebirth",
       "punishment": "Placement plans",
@@ -9374,7 +9550,8 @@
       "not_escalatable": "You can escalate only after a review has upheld the verdict",
       "appeal_closed": "This appeal has already been decided or withdrawn.",
       "ladder_running": "This appeal is in the appeal flow; it cannot be withdrawn until the flow is done.",
-      "origin_flow_open": "This judgment’s approval workflow has not finished; you can appeal once it has"
+      "origin_flow_open": "This judgment’s approval workflow has not finished; you can appeal once it has",
+      "soul_lost": "Your record is marked lost; you can appeal once the hall recalls you"
     },
     "file": "Judgment appeal",
     "file_title": "Appeal this judgment",
@@ -9492,17 +9669,19 @@
     "deleted_toast": "City God deleted",
     "error": {
       "region_taken": "{{region}} already belongs to {{city_god}}; a place can belong to one City God only",
-      "default_taken": "{{city_god}} is already this hall’s default; turn that off first",
       "name_taken": "This hall already has a City God named {{name}}",
       "invalid_officer": "This officer can’t take cases in this hall",
       "city_god_has_open_cases": "{{name}} still has {{count}} cases not sent on; send them on or move them first",
       "city_gods_diyu_only": "Only halls of the Chinese Diyu can have City Gods",
       "city_god_has_tudi_gods": "{{city_god}} has Earth Gods under it, and an Earth God reports only to a county City God; move them to another City God first",
-      "tudi_city_god_not_county": "An Earth God reports only to a county City God"
+      "tudi_city_god_not_county": "An Earth God reports only to a county City God",
+      "default_required": "{{city_god}} is this hall’s default and cannot simply be turned off; make another one the default and it steps down",
+      "city_god_is_default": "{{name}} is this hall’s default; make another one the default first",
+      "delete_has_tudi_gods": "{{name}} still has Earth Gods under it; move them to another City God first"
     },
     "no_officers": "No officers: only hall administrators can act on this City God’s cases",
     "default_regions": "Cases whose place matches no one",
-    "default_current": "Current default: {{name}}",
+    "default_current": "Current default: {{name}}. It steps down when this one is set.",
     "default_none": "This hall has no default City God now",
     "go_to_queue": "Open the review queue",
     "rank": "Rank",
@@ -9590,7 +9769,7 @@
     "return": "Return for correction",
     "return_note": "What needs correcting",
     "return_note_required": "Say what needs correcting",
-    "return_hint": "The hall’s administrators are told. Once corrected, “Corrected” puts it back in first review, or the same city god sends it on.",
+    "return_hint": "The hall’s administrators are told. Once corrected they send it back with “Corrected”, and then it can be sent on.",
     "returned_toast": "Returned; the hall administrators have been notified",
     "resubmit": "Corrected",
     "resubmitted_toast": "Back in first review; the city god’s officers are notified",
@@ -9605,7 +9784,8 @@
       "not_at_city_god": "This case is no longer with a City God",
       "not_city_god_officer": "You aren’t one of this City God’s officers",
       "invalid_city_god": "Pick another City God of this hall",
-      "not_pending": "Someone just acted on this case; it has been refreshed"
+      "not_pending": "Someone just acted on this case; it has been refreshed",
+      "correction_pending": "This case was returned for correction; it can be sent on once an administrator sends it back"
     },
     "tab_open": "In first review",
     "registered_at": "Registered",
@@ -9792,8 +9972,10 @@
       "hint": {
         "city_god": "Without a default one, a soul from a place no City God covers cannot have a case",
         "judge": "Invite a judge to hear cases",
-        "soul": "Register the first soul"
-      }
+        "soul": "Register the first soul",
+        "admin": "With no hall administrator, a system administrator decides the final review of rebirths and appeals"
+      },
+      "admin": "Hall administrator"
     },
     "deactivate_no_officers": "no new officers can be invited or created.",
     "in_hand_intro": "Still in hand; it all carries on after closing:",
@@ -9832,9 +10014,12 @@
       "invalid_city_god": "The City God above must be one of this hall’s",
       "invalid_officer": "Some officers can’t take these cases",
       "not_tudi_officer": "Only this Earth God’s officers, or a hall administrator, can record it",
-      "tudi_gods_diyu_only": "Only halls of the Chinese Diyu can have Earth Gods"
+      "tudi_gods_diyu_only": "Only halls of the Chinese Diyu can have Earth Gods",
+      "tudi_outside_jurisdiction": "Neither this soul’s place of origin nor the place of death is under this Earth God, so he cannot record it"
     },
-    "register_submit": "Record the death"
+    "register_submit": "Record the death",
+    "register_scope": "Only souls whose place of origin or place of death is under him: {{regions}}",
+    "register_no_scope": "This Earth God has no jurisdiction set and cannot record a death; add it under Edit first"
   },
   "captureDue": {
     "title": "Awaiting a capture warrant",
@@ -10849,6 +11034,7 @@
         "sealed_note_flow": "The seal went to approval: a rejection reopens the case; once approved, only an appeal can change the verdict.",
         "hint_retry": "Choose a destination and write the verdict, then seal it. It does not go to approval; a new case opens to hear it again.",
         "voided_withdrawn": "Withdrawn",
+        "voided_reading_changed": "Reading changed",
         "voided_rejected": "Refused in approval",
         "voided_cancelled": "Approval cancelled",
         "voided_note": "This seal did not get through approval. It no longer stands and has no verdict document.",

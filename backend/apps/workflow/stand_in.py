@@ -1,17 +1,27 @@
-"""Who decides a stop that names a deity nobody acts as (user 2026-12-30, flow walk S1).
+"""Who decides a stop that has nobody of its own to decide it (user 2026-12-30, flow walk S1; widened 2026-12-31).
 
-A template names deities (转轮王, Christ, Osiris …) and `ApprovalNode.can_approve` compares `User.actor`. When no
-account that may approve acts as the named deity, nobody at all could decide the stop, and a FINAL stop can neither be
-advanced nor escalated: every original case ended there. So such a stop — and only such a stop — is decided by an
-administrator who reaches its hall. The moment an officer is given the deity the stop is that officer's alone again.
+* A stop naming a deity no account acts as. A template names deities (转轮王, Christ, Osiris …) and
+  `ApprovalNode.can_approve` compares `User.actor`: nobody at all could decide the stop, and a FINAL stop can neither
+  be advanced nor escalated, so every original case ended there.
+* A stop of the role ADMIN (转生终审 / 申诉终审) in a hall with no active administrator (4-D4).
+* 炼狱复核 and 封圣审查, whose stops are each decided by a different person (2-R10): one whose own officers have all
+  decided another stop of the flow.
+
+Such a stop — and only such a stop — is decided by an administrator who reaches its hall, and that is audited
+(`services.decide`). The moment the hall has somebody for it, the stop is that officer's alone again.
 
 Never by whoever concluded the judgment the flow reviews: a second pair of eyes is what the flow is for.
 """
 from __future__ import annotations
 
+from django.db.models import Q
+
 from apps.authentication.models import User
-from apps.core.tenant import ADMIN_ROLES, hall_less_admins_q, is_admin, reaches_hall
+from apps.core.tenant import ADMIN_ROLE, ADMIN_ROLES, hall_less_admins_q, is_admin, reaches_hall
 from apps.perm.checker import check_permission
+
+#: `CaseType` values (this module is imported by the models): each stop of these flows by a different person.
+DISTINCT_CASE_TYPES = ("PURGATORY_REVIEW", "CANONIZATION")
 
 
 def holders(actor_id) -> list:
@@ -35,30 +45,72 @@ def concluder_id(workflow):
     return judgment.concluded_by_id if judgment is not None else None
 
 
-def may_stand_in(node, actor_id, user) -> bool:
-    if actor_id is None or not is_admin(user):
+def signed_elsewhere(node) -> set:
+    """Who decided another stop of this flow and so may not decide this one (`DISTINCT_CASE_TYPES`; else nobody).
+    A stop sent back is open again and its decision cleared, so whoever made it may make it once more."""
+    if node.workflow.case_type not in DISTINCT_CASE_TYPES:
+        return set()
+    others = node.workflow.nodes.exclude(pk=node.pk).values_list("approver_id", "signatures_json")
+    return {pk for approver, signatures in others
+            for pk in (approver, *(s.get("user_id") for s in signatures or [])) if pk is not None}
+
+
+def role_holders(node, role):
+    """The hall's active officers of `role` who may still decide this stop."""
+    return User.objects.filter(role=role, tenant_id=hall_of(node), is_active=True).exclude(
+        pk__in=signed_elsewhere(node)).order_by("pk")
+
+
+def _vacant(node, actor_id, role) -> bool:
+    """This stop (or 会签 slot) names a deity or a role, and nobody is left to fill it."""
+    if actor_id is not None:
+        used = signed_elsewhere(node)
+        return not any(u.pk not in used for u in holders(actor_id))
+    return bool(role) and (role == ADMIN_ROLE or node.workflow.case_type in DISTINCT_CASE_TYPES) and not role_holders(
+        node, role).exists()
+
+
+def can_be_filled(hall, case_type, *, actor_id=None, role=None) -> bool:
+    """Whether a template's stop (or 会签 slot) naming this deity or role has anybody to decide it in `hall`, asked
+    before it is published. A deity's always has, and an administrator's: somebody above the hall stands in."""
+    if actor_id is not None or role == ADMIN_ROLE or (role and case_type in DISTINCT_CASE_TYPES):
+        return True
+    return bool(role) and any(check_permission(u, "workflow.approve")
+                              for u in User.objects.filter(role=role, tenant=hall, is_active=True))
+
+
+def may_stand_in(node, user, *, actor_id=None, role=None) -> bool:
+    if (actor_id is None and not role) or not is_admin(user):
         return False
     hall_id = hall_of(node)
     if getattr(user, "tenant_id", None) != hall_id and not reaches_hall(user, hall_id):
         return False
-    return user.pk != concluder_id(node.workflow) and not holders(actor_id)
+    return user.pk != concluder_id(node.workflow) and _vacant(node, actor_id, role)
 
 
-def deciders(node, actor_id) -> list:
-    """Whom to tell that a stop naming `actor_id` is waiting: its holders; with none, the hall's administrators, and
-    with none of those the ones above the hall."""
-    found = holders(actor_id)
-    if found or actor_id is None:
+def deciders(node, *, actor_id=None, role=None) -> list:
+    """Whom to tell that a stop naming this deity or role is waiting: whoever fills it; with none of those, the
+    hall's administrators, and with none of those the ones above the hall."""
+    if actor_id is None and not role:
+        return []
+    used = signed_elsewhere(node)
+    found = [u for u in holders(actor_id) if u.pk not in used] if actor_id is not None else list(role_holders(node, role))
+    if found or not _vacant(node, actor_id, role):
         return found
-    hall_id, concluder = hall_of(node), concluder_id(node.workflow)
-    active = User.objects.filter(is_active=True).exclude(pk=concluder).order_by("pk")
+    hall_id = hall_of(node)
+    active = User.objects.filter(is_active=True).exclude(pk__in={*used, concluder_id(node.workflow)} - {None}).order_by("pk")
     return (list(active.filter(role__in=ADMIN_ROLES, tenant_id=hall_id).exclude(tenant_id=None))
             or list(active.filter(hall_less_admins_q(hall_id))))
 
 
-def unheld_actor_ids(workflows) -> list:
-    """The deities named at the current stop of `workflows` (a queryset) that nobody acts as: the SQL half of
-    `may_stand_in`, for the lists that narrow before asking `can_approve`."""
+def candidates_q(workflows) -> Q:
+    """The flows among `workflows` (a queryset) whose current stop an administrator may have to stand in for: the SQL
+    half of `may_stand_in`, for the lists that narrow before asking `can_approve`."""
     named = set(workflows.filter(current_node__approver_type="ACTOR", current_node__approver_actor_id__isnull=False)
                 .order_by().values_list("current_node__approver_actor_id", flat=True).distinct())
-    return [pk for pk in named if not holders(pk)]
+    staffed = list(User.objects.filter(role=ADMIN_ROLE, is_active=True, tenant__isnull=False)
+                   .order_by().values_list("tenant_id", flat=True).distinct())
+    return (Q(current_node__approver_actor_id__in=[pk for pk in named if not holders(pk)])
+            | Q(case_type__in=DISTINCT_CASE_TYPES)
+            | (Q(current_node__approver_type="ROLE", current_node__approver_role=ADMIN_ROLE)
+               & (Q(current_node__segment__isnull=False) | ~Q(tenant_id__in=staffed))))

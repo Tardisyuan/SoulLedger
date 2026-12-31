@@ -67,6 +67,12 @@ export function deedScore(r: Pick<SoulRecordEntry, "record_type" | "weight">): s
   return signed(r.record_type === "DEMERIT" ? -Math.abs(r.weight) : Math.abs(r.weight));
 }
 
+/** 超度回向还没确认、或没被确认时那一句(「… · 不计分」);计分的写不出来,是 null。 */
+export function dedicationState(r: Pick<SoulRecordEntry, "confirmation">): string | null {
+  if (r.confirmation === "PENDING") return "souls.dedication.state_pending";
+  return r.confirmation === "REFUSED" ? "souls.dedication.state_refused" : null;
+}
+
 type Translate = (key: string, values?: Record<string, string>) => string;
 type Label = (namespace: string, raw: string | null | undefined) => { state: string; label?: string | null };
 

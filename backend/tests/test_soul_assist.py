@@ -131,8 +131,8 @@ def test_the_tenant_switch_is_read_from_the_home_tenant(cn_tenant, eu_tenant):
     assert _ask(client).status_code == 503
 
 
-@pytest.mark.parametrize("off", ["hall", "global"])
-def test_switched_off_only_new_questions_stop_the_soul_still_lists_and_deletes_its_own(cn_tenant, settings, off):
+@pytest.mark.parametrize("off, code", [("hall", "assistant_turned_off"), ("global", "assistant_not_configured")])
+def test_switched_off_only_new_questions_stop_the_soul_still_lists_and_deletes_its_own(cn_tenant, settings, off, code):
     """F-AST-10(用户 2026-11-12 定):殿里关掉问一问只停止新的提问;本人 30 天内的会话照样能列、能删。
     变异:列表或删除接口里加 `enabled_for` 的闸 → 红。"""
     _enable(cn_tenant)
@@ -143,7 +143,7 @@ def test_switched_off_only_new_questions_stop_the_soul_still_lists_and_deletes_i
     else:
         settings.ASSISTANT_ENABLED = False
 
-    assert _ask(client).data["code"] == "assistant_not_configured"
+    assert _ask(client).data["code"] == code
     listed = client.get(LIST)
     assert listed.status_code == 200 and [c["id"] for c in listed.data] == [str(cid)]
     assert client.delete(f"{LIST}{cid}/").status_code == 204

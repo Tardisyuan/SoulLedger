@@ -396,3 +396,25 @@ describe("欧洲大罪 / 小罪 (第五十七批 E-1)", () => {
     expect(colouredElements(container)).toEqual([]);
   });
 });
+
+describe("待确认 / 未获确认的回向不计分(1-U1)", () => {
+  it.each(["PENDING", "REFUSED"])("%s: the row shows its weight, the running balance and the totals skip it; CONFIRMED counts", (confirmation) => {
+    const dedication = (state: string) =>
+      record({ id: "d", type: "MERIT", category: "DEDICATION", original_weight: 40, recorded_at: "2020-02-15T00:00:00Z", confirmation: state });
+    const uncounted = renderBook([...RECORDS, dedication(confirmation)]);
+    const totals = () => Array.from(document.querySelectorAll("tfoot [data-quantity-field]")).map((e) => e.textContent);
+    expect(totals()).toEqual(["+35", "−12", "+23"]);
+    // 5 − 12 = −7; the dedication carries −7 on; then +30.
+    expect(bodyRows(uncounted.container).map((r) => r[6])).toEqual(["+5", "−7", "−7", "+23"]);
+    expect(bodyRows(uncounted.container)[2][4]).toBe("+40");
+    uncounted.unmount();
+    renderBook([...RECORDS, dedication("CONFIRMED")]);
+    expect(totals()).toEqual(["+75", "−12", "+63"]);
+  });
+
+  it("a late entry shows its reason; the others say nothing", () => {
+    const { container } = renderBook([{ ...RECORDS[0], late_reason: "亲属事后来报" }, RECORDS[1]]);
+    expect(container.querySelectorAll("[data-late-reason]")).toHaveLength(1);
+    expect(container.querySelector("[data-late-reason]")).toHaveTextContent("落印后补记 · 亲属事后来报");
+  });
+});

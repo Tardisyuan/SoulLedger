@@ -5,6 +5,8 @@ Handles denormalized counters, follow/unfollow, and profile sync.
 from django.db import transaction
 from django.db.models import F
 
+from apps.core.problems import Refusal
+from apps.core.shard_reads import MASTER, read_context
 from apps.social.models import Comment, Follow, Post, Reaction, UserProfile
 
 
@@ -90,13 +92,13 @@ class CommentService:
 
     @staticmethod
     @transaction.atomic
-    def delete_comment(comment):
+    def delete_comment(comment, by=None, reason=""):
         """
         Delete a comment and decrement the post's comment count.
         """
         post_id = comment.post_id
         post_tenant = comment.tenant
-        comment.delete()
+        comment.soft_delete(user=by, reason=reason)
         PostService.decrement_comment_count(post_id, tenant=post_tenant)
 
 
@@ -157,6 +159,22 @@ class FollowService:
     """Service for follow/unfollow business logic."""
 
     @staticmethod
+    def _recount(*users):
+        """The two counters, written from the live edges and not by ±1 (4-M8): a count that once disagreed with the
+        rows (a seed that wrote edges alone) made every unfollow fail its `>= 0` constraint for good. Both profiles
+        are locked in pk order, so two people following each other at once do not wait on one another."""
+        for user in users:
+            UserProfile.objects.get_or_create(user=user)
+        profiles = UserProfile.objects.select_for_update(of=("self",)).filter(
+            user_id__in=[u.pk for u in users]).order_by("pk")
+        for profile in profiles:
+            # The edges where they are written: each civilization's own database, control on a single one.
+            with read_context(MASTER):
+                following = Follow.objects.filter(follower_id=profile.user_id).count()
+                followers = Follow.objects.filter(following_id=profile.user_id).count()
+            UserProfile.objects.filter(pk=profile.pk).update(following_count=following, followers_count=followers)
+
+    @staticmethod
     @transaction.atomic
     def follow(follower, following, tenant):
         """
@@ -164,7 +182,7 @@ class FollowService:
         Updates denormalized counters on both users' profiles.
         """
         if follower.pk == following.pk:
-            raise ValueError("Users cannot follow themselves.")
+            raise Refusal("不能关注自己。", "self_follow", 400)
 
         follow, created = Follow.objects.get_or_create(
             follower=follower,
@@ -172,16 +190,7 @@ class FollowService:
             tenant=tenant,
         )
         if created:
-            # Increment follower's following_count
-            follower_profile, _ = UserProfile.objects.get_or_create(user=follower)
-            UserProfile.objects.filter(pk=follower_profile.pk).update(
-                following_count=F("following_count") + 1
-            )
-            # Increment target's followers_count
-            following_profile, _ = UserProfile.objects.get_or_create(user=following)
-            UserProfile.objects.filter(pk=following_profile.pk).update(
-                followers_count=F("followers_count") + 1
-            )
+            FollowService._recount(follower, following)
         return follow, created
 
     @staticmethod
@@ -196,14 +205,7 @@ class FollowService:
             tenant=tenant,
         ).delete()
         if deleted:
-            # Decrement follower's following_count
-            UserProfile.objects.filter(user=follower).update(
-                following_count=F("following_count") - 1
-            )
-            # Decrement target's followers_count
-            UserProfile.objects.filter(user=following).update(
-                followers_count=F("followers_count") - 1
-            )
+            FollowService._recount(follower, following)
         return deleted > 0
 
     @staticmethod

@@ -319,6 +319,8 @@ EDGES = {
     'soul_assist.AIDraft.decided_by->authentication.User': ('user-other', 'BARE', 'global identity: the officer who adopted or discarded the draft (same person as created_by today)'),
     'soul_assist.AssistEvalRun.created_by->authentication.User': ('user-other', 'DB', 'global identity: creator'),
     'souls.Soul.archived_by->authentication.User': ('user-other', 'BARE', 'global identity: officer who archived it'),
+    'souls.SoulRecord.confirmation_asked_by->authentication.User': ('user-other', 'BARE', 'global identity: officer who entered the dedication'),
+    'souls.SoulRecord.confirmation_decided_by->authentication.User': ('user-other', 'BARE', 'global identity: officer who confirmed or refused the dedication'),
     'souls.SoulRecord.date_warning_acknowledged_by->authentication.User': ('user-other', 'BARE', 'global identity: officer who acknowledged the date warning'),
     'workflow.ApprovalNode.approver->authentication.User': ('user-other', 'BARE', 'global identity: officer assigned to the approval node'),
     'workflow.ApprovalNode.skipped_by->authentication.User': ('user-other', 'BARE', 'global identity: officer who skipped the station at pick or adjust'),

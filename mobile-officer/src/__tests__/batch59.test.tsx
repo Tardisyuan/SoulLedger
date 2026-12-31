@@ -138,7 +138,7 @@ describe("枉死申诉 review", () => {
     judge({ grievance_filed_by: OFFICER.id });
     const own = review();
     fireEvent.changeText(await screen.findByTestId("wangsi-note"), "查实");
-    expect(screen.getByTestId("wangsi-own")).toHaveTextContent("这次申诉是你替亡魂提的，判「属实」要由另一名官员来。");
+    expect(screen.getByTestId("wangsi-own")).toHaveTextContent("这次申诉是你替亡魂提的，定冤情等级、判「属实」要由另一名官员来。");
     expect(disabled("wangsi-uphold")).toBe(true);
     expect(disabled("wangsi-deliver")).toBe(true);
     expect(disabled("wangsi-reject")).toBe(false);

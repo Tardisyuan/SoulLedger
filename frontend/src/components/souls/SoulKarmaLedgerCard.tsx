@@ -14,6 +14,7 @@ import {
   INHERITANCE_QUANTITIES,
   RECORD_QUANTITIES,
   SUMMARY_QUANTITIES,
+  recordCounts,
 } from "@soulledger/core/api/ledgerQuantities";
 import type { HistoricalDate } from "@/lib/utils";
 
@@ -119,13 +120,15 @@ export function SoulKarmaLedgerCard({
   // `makeTranslateWithFallback` in I18nContext for the whole argument.
   const { t, tf } = useI18n();
   const { CHART_SERIES } = useChartColors();
+  // 待确认 / 未获确认的回向不计分:原始合计与一生图都不算它,才对得上后端给的衰减后合计。
+  const counted = records.filter(recordCounts);
 
   // VIEWER: the backend nulls every score (audit P-02). The raw / decayed breakdown, the bar chart and the
   // next-life preview are nothing but scores, so they are left out rather than drawn as zeros.
   const withheld = meritScore == null;
   // Read only under `!withheld`; a withheld weight is null and never summed into a figure on screen.
-  const rawMerit = records.filter((r) => r.type === "MERIT").reduce((s, r) => s + (r.original_weight ?? 0), 0);
-  const rawDemerit = records.filter((r) => r.type === "DEMERIT").reduce((s, r) => s + (r.original_weight ?? 0), 0);
+  const rawMerit = counted.filter((r) => r.type === "MERIT").reduce((s, r) => s + (r.original_weight ?? 0), 0);
+  const rawDemerit = counted.filter((r) => r.type === "DEMERIT").reduce((s, r) => s + (r.original_weight ?? 0), 0);
   const rawBalance = rawMerit - rawDemerit;
   // 埃及没有功德:同两个数读作羽侧 / 心侧(`_by_civ.eg`,用户 2026-11-08)。
   const civ = life?.civilization ?? reading.civilization;
@@ -309,7 +312,7 @@ export function SoulKarmaLedgerCard({
           <div className="mt-4">
             <p className="text-xs text-[oklch(var(--color-ink-muted))] mb-2">{t("ledger.timeline")}</p>
             <LifespanBarChart
-              data={getLifespanChartData(records, CHART_SERIES)}
+              data={getLifespanChartData(counted, CHART_SERIES)}
               seriesNames={{
                 effective: t("ledger.series_effective"),
                 decayedAway: t("ledger.series_decayed"),

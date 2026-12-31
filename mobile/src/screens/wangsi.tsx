@@ -18,11 +18,11 @@ import { useI18n } from "@soulledger/mobile-ui/src/i18n";
 import { Button, FieldError, Input, Quote, Screen, SmallButton, Txt, useLayout, useTheme } from "@soulledger/mobile-ui/src/ui";
 import type { AppStackParams } from "../navTypes";
 import { useDiscardGuard } from "./discardGuard";
-import { useDay } from "./lifeProgress";
+import { useDay, useWaited } from "./lifeProgress";
 
 /** The server's bound (`MeWangsiFileSerializer`). */
 export const WANGSI_PLEA_MAX = 2000;
-const REFUSALS = ["not_found", "not_pending", "not_in_wangsi", "grievance_open"];
+const REFUSALS = ["not_found", "not_pending", "not_in_wangsi", "grievance_open", "grievance_too_soon"];
 
 export type WangsiGrievanceParams = { judgment: string; caseNumber: string; heldUntil: string | null };
 
@@ -41,14 +41,16 @@ export function WangsiLine({ row, landingRef }: { row: MeWangsiCase | undefined;
   const { t } = useI18n();
   const theme = useTheme();
   const day = useDay();
+  const waited = useWaited();
   const navigation = useNavigation<NavigationProp<AppStackParams>>();
   if (!row) return null;
+  const waiting = row.grievance_status === "FILED" && row.grievance_filed_at ? ` · ${waited(row.grievance_filed_at)}` : "";
   const delivered = row.grievance_status === "DELIVERED" && row.grievance_decided_at ? ` · ${day(row.grievance_decided_at)}` : "";
   return (
     <View ref={landingRef} testID={`wangsi-line-${row.judgment_id}`} style={[styles.line, { borderTopColor: theme.hair }]}>
       <View style={styles.entry}>
         <Txt testID={`wangsi-status-${row.judgment_id}`} variant="caption" tone="muted" style={styles.fill}>
-          {`${t(wangsiStatusKey(row), { date: day(row.held_until) })}${delivered}`}
+          {`${t(wangsiStatusKey(row), { date: day(row.held_until) })}${delivered}${waiting}`}
         </Txt>
         {row.can_file ? (
           <SmallButton
@@ -64,6 +66,11 @@ export function WangsiLine({ row, landingRef }: { row: MeWangsiCase | undefined;
           />
         ) : null}
       </View>
+      {row.refusal_code === "grievance_too_soon" && row.refile_on ? (
+        <Txt testID={`wangsi-refile-${row.judgment_id}`} variant="caption" tone="muted">
+          {t("soul_app.wangsi.refile_on", { date: day(row.refile_on) })}
+        </Txt>
+      ) : null}
       {row.grievance_note ? (
         <>
           <Txt variant="caption" tone="subtle" testID={`wangsi-note-label-${row.judgment_id}`}>

@@ -148,11 +148,12 @@ function MarkHits({ text, query, base = 0, current = -1 }: { text: string; query
 }
 
 export default function CorpusPage() {
-  // The articles are `GET /judgment/statutes/`, which asks `judgment.read` (StatuteViewSet): without it the page was
+  // The articles are `GET /judgment/statutes/`, which asks `judgment.read`, or `ledger.manage`: whoever files deeds cites
+  // articles (StatuteViewSet): without it the page was
   // the list's error, a 403 read as a failure (the demo's moderator, 2026-11-08). The gate says what it is.
   // useSearchParams needs a Suspense boundary under the App Router build (as app/users/page.tsx).
   return (
-    <RequirePermission permissions="judgment.read" fallback={<PermissionDenied />}>
+    <RequirePermission permissions={["judgment.read", "ledger.manage"]} fallback={<PermissionDenied />}>
       <Suspense fallback={null}>
         <CorpusLinked />
       </Suspense>

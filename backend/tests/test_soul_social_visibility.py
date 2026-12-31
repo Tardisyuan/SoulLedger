@@ -180,7 +180,7 @@ def test_a_past_lifes_posts_stay_visible_and_read_only(cn_tenant):
     assert reader.get(f"{SOCIAL}/posts/{old.pk}/").json()["is_mine"] is False
 
 
-def test_a_muted_soul_is_read_only(cn_tenant):
+def test_a_muted_soul_writes_nothing_but_deletes_its_own_and_reports(cn_tenant):
     from datetime import timedelta
 
     from django.utils import timezone
@@ -190,25 +190,33 @@ def test_a_muted_soul_is_read_only(cn_tenant):
     muted, client = soul(cn_tenant, "被禁言的")
     other, _ = soul(cn_tenant, "别人")
     existing = post(muted, "禁言前发的", Visibility.PUBLIC)
+    theirs = post(other, "别人发的", Visibility.PUBLIC)
     SocialMute.objects.create(tenant=cn_tenant, user=muted.user, until=timezone.now() + timedelta(days=3))
 
     # 读:照常。
     assert str(existing.pk) in feed_ids(client)
-    # 写:每一条都 403 muted,而不是某几条。
+    # 写:每一条都 403 muted。
     for method, path, body in [
         ("post", f"{SOCIAL}/feed/", {"content": "新帖"}),
         ("post", f"{SOCIAL}/posts/{existing.pk}/comments/", {"content": "评论"}),
         ("post", f"{SOCIAL}/posts/{existing.pk}/reaction/", {"reaction_type": "LIKE"}),
         ("post", f"{SOCIAL}/users/{other.user_id}/follow/", {}),
-        ("delete", f"{SOCIAL}/posts/{existing.pk}/", None),
+        ("delete", f"{SOCIAL}/users/{other.user_id}/follow/", {}),
+        ("patch", f"{SOCIAL}/profile/", {"display_name": "换个名字"}),
     ]:
-        res = getattr(client, method)(path, body, format="json") if body is not None else client.delete(path)
+        res = getattr(client, method)(path, body, format="json")
         assert res.status_code == 403, f"{method} {path} 在禁言期间没有被拒:{res.status_code}"
         assert res.json()["code"] == "muted"
         assert "muted_until" in res.json()
 
     status = client.get(f"{SOCIAL}/status/").json()
     assert status["can_write"] is False and status["muted_until"] is not None
+
+    # 照旧可以(用户 2027-01-01,4-D10):举报、删自己的内容。
+    report = client.post(f"{SOCIAL}/reports/", {"target_type": "POST", "target_id": str(theirs.pk), "reason": "ABUSE"},
+                         format="json")
+    assert report.status_code in (200, 201), report.content
+    assert client.delete(f"{SOCIAL}/posts/{existing.pk}/").status_code == 204
 
 
 # ── 按殿筛账号的冗余列 `SoulAccount.soul_tenant` ─────────────────────────────
@@ -241,3 +249,20 @@ def test_the_end_of_a_move_between_databases_carries_every_life_s_account(cn_ten
     mover.refresh_from_db()
     other.refresh_from_db()
     assert (mover.soul_tenant_id, other.soul_tenant_id) == (eu_tenant.pk, cn_tenant.pk)
+
+
+def test_a_soul_in_the_recycle_bin_is_out_of_the_circle_until_restored(cn_tenant):
+    """帖子、搜索、关注列表都不出现;恢复后原样回来(4-S3)。"""
+    from apps.core.recycle_bin import restore_cascade
+
+    gone, _ = soul(cn_tenant, "回收站里的")
+    _, viewer = soul(cn_tenant, "看的人")
+    row = post(gone, "还在吗", Visibility.PUBLIC)
+    found = lambda: viewer.get(f"{SOCIAL}/users/{gone.user_id}/").status_code  # noqa: E731
+    assert str(row.pk) in feed_ids(viewer) and found() == 200
+
+    cascade_id = gone.soul.delete_with_cascade()
+    assert str(row.pk) not in feed_ids(viewer) and found() == 404
+
+    restore_cascade(cascade_id)
+    assert str(row.pk) in feed_ids(viewer) and found() == 200

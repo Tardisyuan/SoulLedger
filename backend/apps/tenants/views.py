@@ -21,6 +21,7 @@ from apps.tenants.models import (
     SELF_SERVICE_SETTING,
     TIMEZONE_SETTING,
     VISIT_SETTINGS,
+    WANGSI_REFILE_SETTING,
     Tenant,
 )
 from apps.tenants.serializers import (
@@ -48,6 +49,7 @@ def _snapshot(tenant):
     snap[DEADLINE_SETTING] = (tenant.settings or {}).get(DEADLINE_SETTING)
     snap[TIMEZONE_SETTING] = (tenant.settings or {}).get(TIMEZONE_SETTING)
     snap["mfa_required_roles"] = sorted(required_roles(tenant))
+    snap[WANGSI_REFILE_SETTING] = (tenant.settings or {}).get(WANGSI_REFILE_SETTING)
     snap["seal_glyphs"] = list(tenant.seal_glyphs or [])
     return snap
 

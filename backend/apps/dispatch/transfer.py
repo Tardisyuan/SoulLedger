@@ -22,7 +22,8 @@ From step 1's commit to step 3's the soul is read-only (`shard_saga.SoulInTransi
 the row step 1 copied into the message, and step 3 retires the source row, so a write to it in between would be
 lost. The steps' own writes are exempt (the message being delivered).
 
-Compensation only when the target refused: the source's own step-1 rows back (the path station reopened); the
+Compensation only when the target refused: the source's own step-1 rows back (the path station reopened, the
+untouched case withdrawn with the transfer opened again); the
 record was never moved, so it is APPROVED again the moment the message closes.
 
 Gap 4d, replica identity: a demoted row keeps its pk and gets the NEW hall as `tenant` (its keys to other shard rows
@@ -152,6 +153,7 @@ def execute(record, executor):
     Soul = _soul_model()  # noqa: N806
     source = record.source_tenant
     with saga.on_master(source):
+        DispatchService.lock_source_cases(record)
         soul = Soul.lock(record.soul_id)
         # The caller checked its own copy, read before any lock; a cancel may have committed since. Asked again under
         # the record's lock (soul first, then record: the order of the single-database execute).
@@ -162,9 +164,11 @@ def execute(record, executor):
         DispatchService.check_executable(record, soul)
         if executing(record):
             raise ValueError(f"Cannot execute dispatch in status: {record.status} (already executing)")
+        withdrawn = DispatchService.withdraw_source_cases(record, soul, executor)
         closed = SoulPathService.leave(soul)
         saga.send(EXECUTE, source, record.target_tenant, {
             "dispatch_id": str(record.pk), "soul": soul_values(soul), "closed_entry": closed.pk if closed else None,
+            "cases_withdrawn": withdrawn,
             "actor": str(executor) if executor is not None else None, "actor_id": getattr(executor, "pk", None),
         }, subject=_subject(record))
     return record
@@ -177,6 +181,7 @@ def _arrive(payload):
         TargetHallClosedError,
         _log,
         tell_other_halls,
+        tell_receiving_judges,
     )
 
     record = DispatchRecord._base_manager.get(pk=payload["dispatch_id"])
@@ -199,6 +204,7 @@ def _arrive(payload):
     _arrive_at_plan_stop(soul, record)
     tell_other_halls([source, target], _actor_user(payload), "dispatch_executed", soul=soul, hall=target,
                      record_id=str(record.id))
+    tell_receiving_judges(soul, target)
 
 
 def _executed(payload):
@@ -240,11 +246,16 @@ def _home_copy_follows(payload):
 
 
 def _not_executed(payload):
-    """Compensation (the target refused): the source's station reopened. The record never left APPROVED."""
+    """Compensation (the target refused): the source's station reopened, and the case step 1 withdrew opened again.
+    The record never left APPROVED."""
+    from apps.dispatch.services import DispatchService  # cycle: apps.dispatch.services leads back here
+
     record = DispatchRecord._base_manager.get(pk=payload["dispatch_id"])
     if payload["closed_entry"]:
         SoulPathEntry._base_manager.using(saga.master_of(record.source_tenant)).filter(
             pk=payload["closed_entry"]).update(left_at=None)
+    if payload.get("cases_withdrawn"):  # `get`: a message sent before the withdrawal moved here
+        DispatchService.reopen_withdrawn_case(_soul_model().lock(payload["soul"]["id"]))
 
 
 handler(EXECUTE, done=_executed, refused=_not_executed, moves=True)(_arrive)
@@ -296,7 +307,7 @@ def _activate_node(payload):
 
 # ---- the end of a residence --------------------------------------------------------------------------------------
 
-def end_residence(soul, *, actor, trigger, reason="", then_advance=False):
+def end_residence(soul, *, actor, trigger, reason="", then_advance=False, force=False):
     """Step 1 of `DispatchService.end_residence` across masters: on the residence's master -- now, in the caller's
     transaction when that is open there (or none is), else after it commits.
 
@@ -308,10 +319,12 @@ def end_residence(soul, *, actor, trigger, reason="", then_advance=False):
     transaction writes a RETURN_REQUESTED message on the home's master instead, with its own rows; the relay runs
     step 1 on the residence's master after the commit (`_return_requested`), the same step as below. `then_advance`: once the soul is home (RETURN_SETTLED) the
     plan moves on there -- what the single-database caller does after `end_residence` returns."""
+    from apps.dispatch.services import DispatchService  # cycle: apps.dispatch.services leads back here
+
     residence = _hall(soul.tenant_id)
     payload = {"trigger": trigger, "reason": reason, "actor": str(actor) if actor is not None else None,
                "actor_id": actor.pk if getattr(actor, "is_authenticated", False) else None,
-               "then_advance": then_advance}
+               "then_advance": then_advance, "force": force}
     if saga.inside_another_hall(residence):
         home = _hall(soul.home_tenant_id)
         subject = f"soul:{soul.pk}"
@@ -321,6 +334,8 @@ def end_residence(soul, *, actor, trigger, reason="", then_advance=False):
                   subject=subject)
         return None  # the caller's soul stays where it is: abroad until the relay brings it home
     with saga.on_master(residence):
+        if force:
+            DispatchService.lock_residence_cases(soul, residence)
         locked = _soul_model().lock(soul.pk, using=saga.master_of(residence))
         record = _leave(locked, residence, payload)
     soul.tenant_id = locked.home_tenant_id  # what the caller holds, as the single-database path leaves it
@@ -331,7 +346,8 @@ def _leave(locked, residence, payload):
     """Step 1 proper, on the residence's master: the checks, the residence's rows, the RETURN message."""
     from apps.dispatch.services import DispatchService  # cycle: apps.dispatch.services leads back here
 
-    DispatchService.check_returnable(locked)
+    DispatchService.check_returnable(locked, force=payload.get("force", False), actor=_actor_user(payload),
+                                     reason=payload["reason"])
     subject = f"soul:{locked.pk}"
     if saga.in_flight(subject, residence):
         raise ValueError("Soul is already on its way home")
@@ -397,7 +413,8 @@ def _return_requested(payload):
         _advance_once_home(payload, residence, locked)  # home already, moved on, or on its way home
         return
     try:
-        _leave(locked, residence, {k: payload[k] for k in ("trigger", "reason", "actor", "actor_id", "then_advance")})
+        _leave(locked, residence, {k: payload.get(k) for k in (  # `get`: a message sent before `force`
+            "trigger", "reason", "actor", "actor_id", "then_advance", "force")})
     except ResidenceReturnBlockedError as blocked:
         DispatchService.record_blocked_return(locked, blocked, None)
 
