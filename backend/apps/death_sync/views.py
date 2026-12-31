@@ -6,7 +6,8 @@ import json
 import logging
 
 import django_filters
-from django.db import IntegrityError
+from django.db import IntegrityError, transaction
+from django.utils import timezone
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
 from rest_framework import mixins, serializers, status, viewsets
@@ -37,11 +38,14 @@ from apps.death_sync.serializers import (
     DeathSyncHealthSerializer,
     EventWebhookDeliverySerializer,
     ExternalApiKeySerializer,
+    RedeliverAllResultSerializer,
+    RedeliverAllSerializer,
     WebhookConfigSerializer,
 )
 from apps.death_sync.throttling import ApiKeyRateThrottle
-from apps.events.handlers.webhook_handler import WEBHOOK_EVENTS
-from apps.events.models import EventWebhookDelivery
+from apps.events.handlers.webhook_handler import WEBHOOK_EVENTS, WebhookHandler
+from apps.events.models import EventWebhookDelivery, EventWebhookStatus
+from apps.events.tasks import attempt_ceiling
 
 logger = logging.getLogger(__name__)
 
@@ -493,6 +497,7 @@ class AdminWebhookViewSet(
     mixins.RetrieveModelMixin,
     mixins.UpdateModelMixin,
     mixins.ListModelMixin,
+    mixins.DestroyModelMixin,
     viewsets.GenericViewSet,
 ):
     """Browser-facing management of `WebhookConfig` (JWT, ADMIN only).
@@ -508,8 +513,9 @@ class AdminWebhookViewSet(
     `DeathRegistrationViewSet`: the key path scopes by key (fail-closed), the
     browser path scopes by tenant, and merging them would weaken one.
 
-    No `destroy`: disabling is `PATCH {"is_active": false}`, which keeps the
-    row and its `EventWebhookDelivery` history (the FK is CASCADE). The
+    `destroy` is a soft delete, so the `EventWebhookDelivery` history stays; a
+    delivery still waiting is given up on its next try (`apps/events/tasks.py`).
+    Pausing is `PATCH {"is_active": false}`. The
     signing secret is generated here and returned once in the 201 as
     `_signing_secret`, exactly like `ExternalApiKeyViewSet._raw_key`.
 
@@ -576,15 +582,23 @@ WEBHOOK_TEST_EVENT = "WEBHOOK_TEST"
 
 def _record_and_enqueue(webhook, *, domain, event_type, payload_json):
     """手动发起的一条投递:与 `WebhookHandler` 同样先写行、提交后入队(入队失败留在 PENDING,兜底任务会捡)。"""
-    from django.db import transaction
-
-    from apps.events.handlers.webhook_handler import WebhookHandler
-
     delivery = EventWebhookDelivery.objects.create(
         webhook=webhook, tenant_id=webhook.tenant_id, domain=domain, event_type=event_type, payload_json=payload_json,
     )
     transaction.on_commit(lambda: WebhookHandler._enqueue([str(delivery.id)]))
     return delivery
+
+
+REDELIVER_ALL_MAX = 500
+
+
+def _redeliver(original):
+    """A new row with the same payload snapshot; the old one keeps its outcome and is marked. The caller holds its row lock."""
+    original.redelivered_at = timezone.now()
+    original.save(update_fields=["redelivered_at"])
+    return _record_and_enqueue(
+        original.webhook, domain=original.domain, event_type=original.event_type, payload_json=original.payload_json,
+    )
 
 
 class AdminWebhookDeliveryViewSet(viewsets.ReadOnlyModelViewSet):
@@ -616,25 +630,45 @@ class AdminWebhookDeliveryViewSet(viewsets.ReadOnlyModelViewSet):
         新写一行(同一份 payload 快照,与原来的事件名),原行原样留着当记录 —— 不改写它的次数与错误。
         只收**不会再自动重试**的行:ABANDONED,或 FAILED 且次数已到上限(`attempt_ceiling`);
         还在重试的 409 `not_finished`(再发一份就是重复投递),成功或待发的同样 409。
-        webhook 已停用 409 `webhook_inactive`。
+        webhook 已停用或已删除 409 `webhook_inactive`;同一行只重投一次,第二次 409 `already_redelivered`。
         """
-        from apps.events.models import EventWebhookStatus
-        from apps.events.tasks import attempt_ceiling
-
-        original = self.get_object()
-        webhook = original.webhook
-        if not webhook.is_active:
-            return problem(status.HTTP_409_CONFLICT, "webhook_inactive", "Webhook is disabled")
-        # The FAILED half: a row whose last try predates `tasks._abandon` (2026-11-21), or whose ceiling was lowered.
-        finished = original.status == EventWebhookStatus.ABANDONED or (
-            original.status == EventWebhookStatus.FAILED and original.attempt >= attempt_ceiling(webhook))
-        if not finished:
-            return problem(status.HTTP_409_CONFLICT, "not_finished", "Delivery is not a finished failure")
-        delivery = _record_and_enqueue(
-            webhook, domain=original.domain, event_type=original.event_type, payload_json=original.payload_json,
-        )
+        visible = self.get_object()
+        with transaction.atomic():
+            original = EventWebhookDelivery.objects.select_for_update(of=("self",)).select_related("webhook").get(
+                pk=visible.pk)
+            webhook = original.webhook
+            if not webhook.is_active or webhook.is_deleted:
+                return problem(status.HTTP_409_CONFLICT, "webhook_inactive", "Webhook is disabled")
+            # The FAILED half: a row whose last try predates `tasks._abandon` (2026-11-21), or whose ceiling was lowered.
+            finished = original.status == EventWebhookStatus.ABANDONED or (
+                original.status == EventWebhookStatus.FAILED and original.attempt >= attempt_ceiling(webhook))
+            if not finished:
+                return problem(status.HTTP_409_CONFLICT, "not_finished", "Delivery is not a finished failure")
+            if original.redelivered_at is not None:
+                return problem(status.HTTP_409_CONFLICT, "already_redelivered", "Delivery was redelivered already")
+            delivery = _redeliver(original)
         return Response(EventWebhookDeliverySerializer(delivery, context=self.get_serializer_context()).data,
                         status=status.HTTP_201_CREATED)
+
+    @extend_schema(request=RedeliverAllSerializer, responses={200: RedeliverAllResultSerializer})
+    @action(detail=False, methods=["post"], url_path="redeliver-all")
+    def redeliver_all(self, request):
+        """「全部重投」:已放弃、还没重投过的投递,各再发一次(用户 2027-01-01)。`webhook` 只投那一个端点的;
+        停用或删除的端点与测试事件不算。一次最多 500 条,`remaining` 是还剩几条。"""
+        body = RedeliverAllSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        rows = self.get_queryset().filter(
+            status=EventWebhookStatus.ABANDONED, redelivered_at__isnull=True,
+            webhook__is_active=True, webhook__is_deleted=False,
+        ).exclude(event_type=WEBHOOK_TEST_EVENT)
+        if webhook := body.validated_data.get("webhook"):
+            rows = rows.filter(webhook_id=webhook)
+        with transaction.atomic():
+            batch = list(rows.select_for_update(of=("self",)).order_by("create_time")[:REDELIVER_ALL_MAX])
+            for original in batch:
+                _redeliver(original)
+            remaining = rows.count()
+        return Response({"queued": len(batch), "remaining": remaining})
 
 
 class DeathSyncHealthView(APIView):
@@ -660,8 +694,6 @@ class DeathSyncHealthView(APIView):
 
     def get(self, request):
         from datetime import timedelta
-
-        from django.utils import timezone
 
         api_key = getattr(request, 'api_key', None)
         # APIKeyAuthentication sets request.tenant from the key's tenant (it
@@ -689,7 +721,6 @@ class DeathSyncHealthView(APIView):
         # writes, so it said 0 whatever happened. Deliveries are
         # `EventWebhookDelivery` rows (apps/events/tasks.py); FAILED is a try
         # that will be retried, ABANDONED one that will not.
-        from apps.events.models import EventWebhookDelivery, EventWebhookStatus
         failed_webhooks = EventWebhookDelivery.objects.filter(
             webhook__tenant=tenant,
             status__in=[EventWebhookStatus.FAILED, EventWebhookStatus.ABANDONED],

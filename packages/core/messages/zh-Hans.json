@@ -3112,7 +3112,7 @@
       "mail": "邮件",
       "locked": "必收",
       "settings": "通知设置",
-      "footnote": "「必收」的不能关：账号安全、密码求助两类全收；审批超时的站内一列也必收。",
+      "footnote": "「必收」的不能关：账号安全、密码求助、后台故障的站内与邮件都必收；审批超时、计划请求、申诉复核、联审邀请、死亡同步失败的站内一列必收。",
       "categories": {
         "account_security": "账号安全",
         "approval": "待审批",
@@ -3121,7 +3121,12 @@
         "password_help": "密码求助",
         "dispatch": "调拨",
         "letter_handoff": "书信交接",
-        "city_god": "城隍初审"
+        "city_god": "城隍初审",
+        "sentence_request": "计划请求待决",
+        "appeal": "申诉复核",
+        "cross_judgment": "联审邀请",
+        "death_sync": "死亡同步失败",
+        "system_fault": "后台故障"
       },
       "notes": {
         "account_security": "别处登录、密码已改、两步验证变更、有人以你的身份查看",
@@ -3129,7 +3134,8 @@
         "approval_timeout": "站内不能关，超时影响时限",
         "password_help": "只有管理员收",
         "dispatch": "提出、批准、驳回、取消",
-        "city_god": "收案待初审、退回补正"
+        "city_god": "收案待初审、退回补正",
+        "system_fault": "定时任务、Webhook、邮件出故障，只有管理员收"
       },
       "no_mail": "这一类不发邮件"
     },
@@ -3201,6 +3207,7 @@
     "open_letter": "打开来信",
     "open_death_sync": "去死亡同步",
     "open_scheduler": "去定时任务",
+    "open_webhooks": "去 Webhook 页",
     "open_assistant": "去助手管理",
     "open_failed": "打不开：找不到这条记录了",
     "open_sentence_plan_by_civ": {
@@ -4125,6 +4132,11 @@
   "error": {
     "title": "系统发生错误",
     "description": "抱歉，服务器遇到了问题",
+    "not_found": "找不到",
+    "not_found_body": "它可能已被删除，或不在你能看的范围内。",
+    "throttled": "操作太频繁",
+    "throttled_body": "请稍后再试。",
+    "throttled_wait": "请 {{n}} 秒后再试。",
     "retry": "重新载入",
     "next_body": "服务器没有回应。手上这一件没有改动。"
   },
@@ -4290,11 +4302,13 @@
       "create": "新建 Webhook",
       "edit_title": "编辑 Webhook",
       "url": "地址",
-      "url_invalid": "要以 http:// 或 https:// 开头",
+      "url_invalid": "要以 https:// 开头",
       "url_refused": "服务器不接受这个地址：要能从公网访问",
+      "plain_http": "未加密（http）",
       "api_key": "所属密钥",
       "events": "订阅事件",
-      "events_hint": "不勾选即订阅全部事件。事件名即请求头 X-SoulLedger-Event 的值。",
+      "events_hint": "至少勾一项。事件名即请求头 X-SoulLedger-Event 的值。",
+      "events_required": "请至少勾一项事件",
       "all_events": "全部事件",
       "status_label": "状态",
       "status": {
@@ -4307,6 +4321,10 @@
       "disable_message": "停用后不再向此地址投递事件。记录与投递历史保留，可随时重新启用。",
       "disabled_ok": "Webhook 已停用",
       "disable_failed": "停用失败",
+      "delete_title": "删除 Webhook「{{url}}」？",
+      "delete_message": "删除后不再向此地址投递，还在重试的也停。投递记录保留。",
+      "deleted_ok": "Webhook 已删除",
+      "delete_failed": "删除失败",
       "saved_ok": "Webhook 已保存",
       "save_failed": "保存失败",
       "no_webhooks": "暂无 Webhook",
@@ -4330,6 +4348,15 @@
           "SUCCESS": "已投递",
           "FAILED": "失败",
           "ABANDONED": "已放弃"
+        },
+        "reason": {
+          "timeout": "对方超时没有回应",
+          "unreachable": "连不上对方",
+          "address_refused": "地址解析不了，或不能从公网访问",
+          "http_status": "对方返回了错误状态码",
+          "no_secret": "没有签名密钥",
+          "disabled": "这个 Webhook 已停用或删除",
+          "gave_up": "重试次数已用完"
         }
       },
       "send_test": "发测试事件",
@@ -4341,6 +4368,11 @@
       "redelivered": "已重新排入投递",
       "redeliver_not_finished": "这条投递还在自动重试，等它放弃后再重投",
       "redeliver_failed": "重投没能发起",
+      "already_redelivered": "这条已经重投过了",
+      "redeliver_all": "全部重投",
+      "redeliver_all_ok": "已重新排入 {{count}} 条",
+      "redeliver_all_more": "已重新排入 {{count}} 条，还剩 {{remaining}} 条，可以再点一次",
+      "redeliver_all_none": "没有已放弃的投递",
       "dispatch_event": "调拨动态（提议、批准、驳回、执行、归还）",
       "never_sent": "不会投递"
     },
@@ -4999,7 +5031,8 @@
     "disconnected": "已断开",
     "failed": "连接失败",
     "retry": "重连",
-    "offline": "离线 · 当前内容可能不是最新版本"
+    "offline": "离线 · 当前内容可能不是最新版本",
+    "offline_link": "现在没有网络，打不开别的页面。联网后再点一次。"
   },
   "scheduler": {
     "title": "定时任务",
@@ -5076,6 +5109,7 @@
     },
     "flags": {
       "disabled": "已停用",
+      "critical": "只有系统管理员能停用",
       "overdue": "超时未跑",
       "overdue_detail": "应于 {{time}} 运行，至今没有执行记录",
       "failures": "连续失败 {{count}} 次",
@@ -5103,7 +5137,8 @@
     "toggle": {
       "enabled": "已启用",
       "disabled": "已停用",
-      "failed": "启停失败"
+      "failed": "启停失败",
+      "critical": "这项任务只有系统管理员能停用"
     },
     "editor": {
       "title": "编辑调度 · {{job}}",
@@ -5146,7 +5181,8 @@
       "preview_invalid": "cron 无法解析，无法预览",
       "preview_none": "一年内不会运行",
       "saved": "调度已保存",
-      "save_failed": "保存失败"
+      "save_failed": "保存失败",
+      "too_frequent": "两次运行至少要隔 5 分钟"
     },
     "runs": {
       "title": "执行记录 · {{job}}",
@@ -7166,11 +7202,23 @@
     },
     "scheduled_task_failed": {
       "title": "定时任务失败",
-      "body": "定时任务「{{task}}」执行失败：{{error}}"
+      "body": "{{hall}}的定时任务「{{task}}」运行失败（{{error}}），已连续失败 {{count}} 次。详情见运行记录。"
     },
     "scheduled_task_overdue": {
       "title": "定时任务没有运行",
-      "body": "定时任务「{{task}}」应在 {{expected_at}} 运行，至今没有运行记录。"
+      "body": "{{hall}}的定时任务「{{task}}」应在 {{expected_at}} 运行，至今没有运行记录。"
+    },
+    "scheduled_task_disabled": {
+      "title": "定时任务一直停用着",
+      "body": "{{hall}}的定时任务「{{task}}」已停用 {{days}} 天。不是有意停用的话，请到「定时任务」页重新启用。"
+    },
+    "webhook_gave_up": {
+      "title": "Webhook 送不出去，已放弃",
+      "body": "{{hall}}发往 {{host}} 的 Webhook 重试后仍失败，有 {{count}} 条没有送到。对方恢复后，可以到 Webhook 页全部重投。"
+    },
+    "mail_not_sent": {
+      "title": "邮件发不出去",
+      "body": "系统邮件发送失败：{{error}}。提醒邮件会自动再试，验证码与重设密码邮件不会；请检查邮件服务。"
     },
     "soul_account_provisioning_failed": {
       "title": "灵魂账号开通失败",
@@ -7222,15 +7270,15 @@
     },
     "assistant_cap_warning": {
       "title": "助手本月花费已到上限的 80%",
-      "body": "本月估算花费 {{spent}},上限 {{cap}}。到上限时助手会自动关闭;每月 1 日早上 8 点(北京时间)换月。"
+      "body": "本月估算花费 {{spent}},上限 {{cap}}。到上限时助手会自动关闭;每月 1 日 0 点(UTC)换月。"
     },
     "assistant_cap_closed": {
       "title": "助手已自动关闭:本月花费到达上限",
-      "body": "本月估算花费 {{spent}} 已到上限 {{cap}},助手总开关已自动关闭。次月 1 日早上 8 点(北京时间)会自动重开;也可以到「助手管理」页调高上限后手动打开。"
+      "body": "本月估算花费 {{spent}} 已到上限 {{cap}},助手总开关已自动关闭。次月 1 日 0 点(UTC)会自动重开;也可以到「助手管理」页调高上限后手动打开。"
     },
     "assistant_reopened": {
       "title": "助手已自动重开:新的一个月",
-      "body": "上个月助手因花费到达上限被自动关闭,本月已自动重开(每月 1 日早上 8 点北京时间换月)。"
+      "body": "上个月助手因花费到达上限被自动关闭,本月已自动重开(每月 1 日 0 点 UTC 换月)。"
     },
     "city_god_case_received": {
       "title": "城隍收案待初审",

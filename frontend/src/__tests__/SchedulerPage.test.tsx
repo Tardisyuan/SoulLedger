@@ -52,6 +52,9 @@ jest.mock("@/src/contexts/WebSocketContext", () => ({
 }));
 jest.mock("@/src/components/layout/MenuGloss", () => ({ MenuGloss: () => null }));
 
+let mockQuery = "";
+jest.mock("next/navigation", () => ({ ...jest.requireActual("next/navigation"), useSearchParams: () => new URLSearchParams(mockQuery) }));
+
 type Job = Record<string, unknown>;
 function job(over: Job = {}): Job {
   return {
@@ -71,6 +74,7 @@ function job(over: Job = {}): Job {
     day_of_week: "*",
     timezone: "UTC",
     max_runtime_seconds: 3600,
+    critical: false,
     next_run_at: "2026-09-18T00:00:00Z",
     last_run: { id: 5, status: "SUCCESS", trigger: "SCHEDULE", queued_at: "2026-09-17T00:00:00Z", started_at: "2026-09-17T00:00:01Z", finished_at: "2026-09-17T00:00:03Z", duration_ms: 2100 },
     overdue: false,
@@ -104,6 +108,7 @@ const asRole = (...permissions: string[]) => (mockUser = { id: 2, username: "op"
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockQuery = "";
   schedulerApi.jobs.mockResolvedValue({ data: [job(), GLOBAL_JOB, job({ id: 2, tenant: 2, tenant_code: "EG_DUAT", periodic_task_name: "ledger.recalculate_tenant@EG_DUAT" })] });
   schedulerApi.runs.mockResolvedValue({ data: { count: 0, next: null, previous: null, results: [] } });
 });
@@ -360,6 +365,37 @@ describe("enable switch", () => {
     await waitFor(() => expect(schedulerApi.updateJob).toHaveBeenCalledWith(1, { enabled: false }));
     await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith(tZh("scheduler.toggle.disabled"), "success"));
   });
+});
+
+describe("a critical task (6-D3)", () => {
+  const critical = { critical: true, enabled: true };
+
+  it("cannot be switched off by a hall's ADMIN, who is told who can", async () => {
+    asRole("scheduler.read", "scheduler.manage");
+    schedulerApi.jobs.mockResolvedValue({ data: [job(critical)] });
+    renderPage();
+    expect(await screen.findByRole("switch")).toBeDisabled();
+    expect(screen.getByText(tZh("scheduler.flags.critical"), { exact: false })).toBeInTheDocument();
+  });
+
+  it("can be switched back on by them, and off by SYSTEM_ADMIN", async () => {
+    asRole("scheduler.read", "scheduler.manage");
+    schedulerApi.jobs.mockResolvedValue({ data: [job({ critical: true, enabled: false })] });
+    const { unmount } = renderPage();
+    expect(await screen.findByRole("switch")).toBeEnabled();
+    unmount();
+    asAdmin();
+    schedulerApi.jobs.mockResolvedValue({ data: [job(critical)] });
+    renderPage();
+    expect(await screen.findByRole("switch")).toBeEnabled();
+  });
+});
+
+it("a fault notice opens the task it is about: `?job=` shows that task's runs", async () => {
+  asAdmin();
+  mockQuery = "job=9";
+  renderPage();
+  await waitFor(() => expect(schedulerApi.runs).toHaveBeenCalledWith(expect.objectContaining({ job: 9 })));
 });
 
 describe("schedule editor", () => {

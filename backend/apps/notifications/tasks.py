@@ -2,14 +2,15 @@
 
 只发「要人去做点什么」的那几种(`categories.EMAILED_TYPES`):待审批与审批超时(`WORKFLOW_ASSIGNED`,
 `ApprovalWorkflow` 的指派与 `timeouts.py` 的转交 / 提醒都写它)、改派请求、密码求助。
-结论类(审判结束、受刑节点)不发:站内看得到,邮箱里只会是噪音。
+受刑请求、申诉复核、联审邀请、死亡同步失败默认关,本人打开才发;后台故障必发。结论类(审判结束、受刑节点)不发:站内看得到,邮箱里只会是噪音。
 
 谁收:本租户、在职、有邮箱、且这条通知的类别在「通知」表里邮件列为开的官员(`categories.wants`;锁定的格恒为开,
 没存过的格跟旧总开关)。没邮箱的跳过,不记录 —— 没有尝试就没有结果。
 发什么:标题与正文按收件人语言重渲染(`messages.render`,与站内读时一致),加一行「去站内处理」。
 **不带密钥**:这几种通知的 params 里只有用户名、灵魂名、殿名与计数;密码求助说的是「有人求助」,
 不含任何密码。标题 / 正文之外不附任何别的字段。
-每条通知最多一行 `NotificationEmail`(成功或失败),失败不重试。只看未读、且**晚于本人打开开关**
+每条通知最多一行 `NotificationEmail`,一封最多发成一次;失败的按 webhook 的节奏再试(`retry_delay`,共 `MAX_TRIES` 次,
+都在第一次失败后的 24 小时内),期间读了就不再发。只看未读、且**晚于本人打开开关**
 (该类别的 `mail_since`,否则旧总开关的 `email_opted_at`)的:不设 24 小时上限,worker 停了几天之后积压的照发;而事后才打开开关,
 不会把旧通知翻出来发一遍。没有该字段时(迁移 0018 之外的极少数)退回 24 小时窗口。
 语言:界面语言只存在浏览器 cookie 里,服务端没有;前端在界面语言变动时同步 `email_locale`(见
@@ -21,12 +22,17 @@ from datetime import timedelta
 
 from celery import shared_task
 from django.conf import settings
+from django.db.models import Q
 from django.utils import timezone
 
-from apps.notifications.categories import EMAILED_TYPES
+from apps.events.tasks import RETRY_DELAYS, retry_delay
+from apps.notifications.categories import EMAILED_TYPES, NOT_MAILED_KINDS
+from apps.notifications.messages import kind_for
+from apps.notifications.models import NotificationEmail, UserNotification
 from apps.scheduler.registry import time_limits
 
 WINDOW = timedelta(hours=24)
+MAX_TRIES = 1 + len(RETRY_DELAYS)
 
 MESSAGES = {
     "zh-Hans": {"subject": "SoulLedger {{title}}", "act": "这件事待你处理。打开 SoulLedger，在「通知」里查看。", "link": "通知"},
@@ -52,11 +58,12 @@ def render_email(notification, locale):
         title, body = notification.title, notification.message
     pack = MESSAGES[locale]
     subject = pack["subject"].replace("{{title}}", title)
-    return subject, f"{body}\n{pack['act']}\n{notifications_url()}", title, body
+    return subject, f"{body}\n{pack['act']}\n{notification_url(notification)}", title, body
 
 
-def notifications_url():
-    return f"{settings.DESK_URL}/notifications"
+def notification_url(notification):
+    """The notifications page opens what this one is about (`NotificationTarget.tsx` alone knows where that is)."""
+    return f"{settings.DESK_URL}/notifications?n={notification.pk}"
 
 
 def _opted_since(user, category):
@@ -75,15 +82,18 @@ def _email_pending(users):
     不再按「24 小时内」截断:worker 停了几天之后恢复,积压的照发(每条仍最多一封)。"""
     from apps.authentication.mail import send_neutral_mail
     from apps.notifications.categories import category_of, wants
-    from apps.notifications.models import NotificationEmail, UserNotification
 
     sent = failed = 0
+    now = timezone.now()
+    due = Q(email__isnull=True)
+    for attempt in range(1, MAX_TRIES):
+        due |= Q(email__sent=False, email__attempts=attempt, email__created_at__gt=now - WINDOW,
+                 email__tried_at__lte=now - timedelta(seconds=retry_delay(attempt)))
     # ponytail: 关着邮件的人的未读旧通知每轮都被扫到再丢弃;量大了给这里加 created_at 下界。
     pending = (
-        UserNotification.objects.filter(
-            user__in=users, notification_type__in=EMAILED_TYPES, is_read=False, email__isnull=True,
-        )
-        .select_related("user")
+        UserNotification.objects.filter(user__in=users, notification_type__in=EMAILED_TYPES, is_read=False)
+        .filter(due)
+        .select_related("user", "email")
         .order_by("created_at")
     )
     for notification in pending:
@@ -91,25 +101,48 @@ def _email_pending(users):
         category = category_of(notification.notification_type, notification.params)
         if not wants(user, category, "mail") or notification.created_at < _opted_since(user, category):
             continue
+        if kind_for(notification.notification_type, notification.params) in NOT_MAILED_KINDS:
+            continue
         locale = email_locale(user)
         subject, text, title, body = render_email(notification, locale)
         try:
             send_neutral_mail(
-                subject, text, heading=title, rows=[(MESSAGES[locale]["link"], notifications_url())], notes=[body, MESSAGES[locale]["act"]],
+                subject, text, heading=title, rows=[(MESSAGES[locale]["link"], notification_url(notification))], notes=[body, MESSAGES[locale]["act"]],
                 to=[user.email], locale=locale,
             )
         except Exception as exc:  # noqa: BLE001 — 一封失败不拦下一封;原因记在行上
-            NotificationEmail.objects.create(notification=notification, sent=False, error=str(exc)[:300])
+            _record(notification, sent=False, error=str(exc)[:300])
             failed += 1
         else:
-            NotificationEmail.objects.create(notification=notification, sent=True)
+            _record(notification, sent=True, error="")
             sent += 1
     return sent, failed
+
+
+def _record(notification, *, sent, error):
+    row = getattr(notification, "email", None) or NotificationEmail(notification=notification, attempts=0)
+    row.sent, row.error, row.tried_at = sent, error, timezone.now()
+    row.attempts += 1
+    row.save()
+
+
+def _close_for_inactive(**scope):
+    """What reached an account while it was switched off is not mailed when it comes back (6-小24): its row is written
+    now, untried, with no error text."""
+    from apps.authentication.models import User
+
+    waiting = UserNotification.objects.filter(
+        user__in=User.objects.filter(is_active=False, **scope), notification_type__in=EMAILED_TYPES, is_read=False,
+        email__isnull=True,
+    )
+    NotificationEmail.objects.bulk_create(
+        [NotificationEmail(notification=n, sent=False, attempts=MAX_TRIES) for n in waiting], ignore_conflicts=True)
 
 
 def _recipients(**scope):
     from apps.authentication.models import User
 
+    _close_for_inactive(**scope)
     return User.objects.filter(is_active=True, **scope).exclude(email="")
 
 

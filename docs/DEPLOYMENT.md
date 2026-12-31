@@ -444,7 +444,8 @@ DC="docker compose -f docker-compose.yml -f docker-compose.production.yml"
   或 PENDING 超过 `SCHEDULER_PENDING_GRACE_SECONDS`(默认 900)没被取走,都由每 5 分钟的
   `scheduler.reap_stale_runs` 标成 LOST;worker 重启时它名下遗留的 RUNNING 也标 LOST。
 - 审计日志(`AuditLog`)默认保留 `AUDIT_LOG_RETENTION_DAYS`(默认 365)天,登录日志(`LoginLog`)保留
-  `LOGIN_LOG_RETENTION_DAYS`(默认 180)天,由定时清理任务按租户删除过期行。设为 `0`(或留空)表示
+  `LOGIN_LOG_RETENTION_DAYS`(默认 180)天,由定时清理任务按租户删除过期行。**判决、处置(含受刑计划)、调拨(含联审)、
+  权限变更与永久删除灵魂的清单永久保留**,不受这个天数管(用户 2027-01-01;`apps/audit/retention.py`)。设为 `0`(或留空)表示
   不清理;**升级到这个默认值后第一轮清理会删掉早于窗口的旧行**,要保留更久先在环境里设大或设 0。
 - **beat 只能起一个实例。** 两个 beat 读同一张调度表，会把每个任务派发两次。compose 里 `celery-beat`
   只有一份，**不要** `docker compose up --scale celery-beat=2`,也不要在另一台机器上对同一个库再起 beat。
@@ -737,13 +738,13 @@ curl -s -o /dev/null -w '%{http_code}\n' https://example.com/_matrix/key/v2/serv
 | `BACKUP_RETENTION_DAYS` | 本机 `./backups/` 保留天数 | 30 |
 | `BACKUP_OFFSITE_REMOTE` | rclone 目标(`s3:bucket/soulledger`、`sftp-box:/srv/sl-backups`…)。设了就在每次备份后 `rclone copy`;启动时自动 `apk add rclone` | 不设 = 无异地副本 |
 | `BACKUP_OFFSITE_RETENTION_DAYS` | 异地超过这么多天的 `soulledger_*` 被 `rclone delete --min-age` 删掉;`0` = 永不删(交给对象存储的生命周期规则) | 90 |
-| `OPS_ALERT_WEBHOOK_URL` | 告警出口。备份 / 恢复演练失败、定时任务首次失败与逾期都 POST `{"text": …, "content": …}`(Slack / Mattermost 读 `text`,Discord 读 `content`) | 不设 = 只打印 / 只站内通知 |
+| `OPS_ALERT_WEBHOOK_URL` | 告警出口。备份 / 恢复演练失败、定时任务失败、逾期、停用超过 3 天,webhook 放弃投递与邮件发不出去都 POST `{"text": …, "content": …}`(Slack / Mattermost 读 `text`,Discord 读 `content`) | 不设 = 只打印 / 只站内通知 |
 
 - **异地目标还没定**(用户 2026-10-30:先不定)。没设 `BACKUP_OFFSITE_REMOTE` 时备份只在本机 `./backups/`,机器坏了备份一起坏。
 - rclone 的远端配置放在 compose 目录的 `./rclone/rclone.conf`(只读挂进容器,已在 `.gitignore`),
   或者用 `RCLONE_CONFIG_<名字>_*` 环境变量。**是 copy 不是 sync**:本机卷被清空后下一次备份不会把异地也清空。
 - 异地失败时本机备份照样留着,脚本非零退出并告警;healthcheck 只看本机文件,所以异地失败**只靠告警**被看见。
-- 定时任务那一侧:`apps/scheduler/services.py::ops_alert`,在站内通知之外 POST 同一个地址,每个失败 / 逾期回合一次;
+- 定时任务那一侧:`apps/scheduler/services.py::ops_alert`,在站内通知与发给系统管理员的邮件之外 POST 同一个地址;没恢复就每天再提醒一次;
   backend / celery 经 `x-django-env` 收到这个变量。`post_deploy` 在它为空时警告一行。
 - 验:`$DC run --rm --no-deps backup /scripts/backup-db.sh /backups`,看末尾 `Off-site copy complete.`;
   把 `BACKUP_OFFSITE_REMOTE` 临时改成不存在的远端再跑一次,应退出 1 并在 webhook 收到 `backup-db.sh FAILED`。
@@ -918,7 +919,7 @@ backend / celery / celery-beat 共用本机构建的 `soulledger-backend` 镜像
 | Django 会话 | —— | 已过期的(admin 后台的会话) |
 | 朋友圈互动消息 | —— | 90 天(产品文案写死) |
 
-另有各自的任务:审计 / 登录日志(`AUDIT_LOG_RETENTION_DAYS` 365 / `LOGIN_LOG_RETENTION_DAYS` 180,按租户)、
+另有各自的任务:审计 / 登录日志(`AUDIT_LOG_RETENTION_DAYS` 365 / `LOGIN_LOG_RETENTION_DAYS` 180,按租户;判决、处置、调拨、权限变更的审计永久保留)、
 土地神死亡登记请求(`DEATH_SYNC_REQUEST_RETENTION_DAYS` 90,按租户,`death_sync.cleanup_old_requests_for_tenant`;
 此前写死在任务表参数里;用户 2026-10-30 定 90 天后删除 —— 它是外部系统的入站请求记录,不是账号数据)、定时任务执行记录(`SCHEDULER_*`)、灵魂登录记录(90 天)、助手会话(30 天)、个人资料导出(7 天)。
 

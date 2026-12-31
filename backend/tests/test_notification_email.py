@@ -11,7 +11,7 @@ from django.core import mail
 from django.utils import timezone
 
 from apps.authentication.models import User
-from apps.notifications.categories import CATEGORIES
+from apps.notifications.categories import CATEGORIES, MAIL_OFF_BY_DEFAULT
 from apps.notifications.models import NotificationEmail, UserNotification
 from apps.notifications.tasks import email_action_needed_for_tenant, email_action_needed_global
 from apps.tenants.managers import get_current_tenant
@@ -25,8 +25,10 @@ STATUS = "/api/v1/notifications/email-status/"
 def table(*, mail=False, **cells):
     """The whole table as the API returns it: site on everywhere, mail = `mail` except the locked cells."""
     out = {c: {"site": True, "mail": mail} for c in CATEGORIES}
-    for c in ("account_security", "password_help"):
+    for c in ("account_security", "password_help", "system_fault"):
         out[c]["mail"] = True
+    for c in MAIL_OFF_BY_DEFAULT:
+        out[c]["mail"] = False
     out.update(cells)
     return out
 
@@ -99,7 +101,8 @@ def test_only_opted_in_officers_with_an_address_in_this_tenant_are_emailed(cn_te
     assert [m.to for m in mail.outbox] == [["opted@example.com"]]
     assert "请求改派" in mail.outbox[0].subject
     assert "请求改派案件" in mail.outbox[0].body and "待你处理" in mail.outbox[0].body
-    link = f"{settings.DESK_URL}/notifications"
+    pk = UserNotification.objects.get(user=opted, notification_type="JUDGMENT_REASSIGN_REQUESTED").pk
+    link = f"{settings.DESK_URL}/notifications?n={pk}"  # 直达那一件,不只到列表(6-小6)
     assert link in mail.outbox[0].body and f'href="{link}"' in mail.outbox[0].alternatives[0][0]
     rows = NotificationEmail.objects.select_related("notification__user")
     assert [(r.notification.user.username, r.sent) for r in rows] == [("opted", True)]
@@ -146,6 +149,72 @@ def test_a_failure_is_recorded_and_shown_on_the_status_endpoint(cn_tenant, api_c
     other = _officer(cn_tenant, "other")
     sign_in(api_client, other)
     assert api_client.get(STATUS).data == {"last_failure": None}
+
+
+def test_a_failed_mail_is_tried_again_and_then_the_status_clears(cn_tenant, api_client, monkeypatch):
+    """6-M2:从前写下失败行之后永远不再发。变异:`due` 只留 `email__isnull=True` → 红。"""
+    import apps.authentication.mail as mail_module
+
+    user = _officer(cn_tenant, "opted")
+    _notify(user)
+    real = mail_module.send_neutral_mail
+
+    def boom(*args, **kwargs):
+        raise ConnectionRefusedError("smtp down")
+
+    monkeypatch.setattr(mail_module, "send_neutral_mail", boom)
+    email_action_needed_for_tenant(str(cn_tenant.pk))
+    monkeypatch.setattr(mail_module, "send_neutral_mail", real)
+    assert email_action_needed_for_tenant(str(cn_tenant.pk))["sent"] == 0  # 还没到再试的时刻
+    NotificationEmail.objects.update(tried_at=timezone.now() - timedelta(minutes=2))
+    assert email_action_needed_for_tenant(str(cn_tenant.pk))["sent"] == 1
+    row = NotificationEmail.objects.get()
+    assert (row.sent, row.error, row.attempts) == (True, "", 2)
+    sign_in(api_client, user)
+    assert api_client.get(STATUS).data == {"last_failure": None}
+
+
+def test_a_failed_mail_is_not_tried_for_ever(cn_tenant, monkeypatch):
+    import apps.authentication.mail as mail_module
+    from apps.notifications.tasks import MAX_TRIES
+
+    _notify(_officer(cn_tenant, "opted"))
+    monkeypatch.setattr(mail_module, "send_neutral_mail", lambda *a, **k: 1 / 0)
+    for _ in range(MAX_TRIES + 3):
+        email_action_needed_for_tenant(str(cn_tenant.pk))
+        NotificationEmail.objects.update(tried_at=timezone.now() - timedelta(hours=12))
+    assert NotificationEmail.objects.get().attempts == MAX_TRIES
+
+
+def test_what_arrived_while_the_account_was_off_is_not_mailed_when_it_comes_back(cn_tenant):
+    """6-小24。变异:去掉 `_close_for_inactive` → 红。"""
+    user = _officer(cn_tenant, "away")
+    User.objects.filter(pk=user.pk).update(is_active=False)
+    _notify(user)
+    email_action_needed_for_tenant(str(cn_tenant.pk))
+    User.objects.filter(pk=user.pk).update(is_active=True)
+    email_action_needed_for_tenant(str(cn_tenant.pk))
+    assert mail.outbox == []
+    _notify(user)
+    email_action_needed_for_tenant(str(cn_tenant.pk))
+    assert len(mail.outbox) == 1
+
+
+def test_the_four_new_kinds_are_mailed_only_to_who_turned_them_on(cn_tenant):
+    """6-D8:旧的总开关开着也不算,要本人打开那一格。"""
+    def arrive(user):
+        UserNotification.objects.create(
+            user=user, title="t", message="m", notification_type="DEATH_SYNC_RETRY_FAILED", params={"reference": "R-1"})
+
+    old_switch = _officer(cn_tenant, "oldswitch")
+    chose = _officer(cn_tenant, "chose")
+    chose.preferences = {**chose.preferences, "notifications": {
+        "death_sync": {"mail": True, "mail_since": "2020-01-01T00:00:00+00:00"}}}
+    chose.save(update_fields=["preferences"])
+    arrive(old_switch)
+    arrive(chose)
+    email_action_needed_for_tenant(str(cn_tenant.pk))
+    assert [m.to for m in mail.outbox] == [["chose@example.com"]]
 
 
 def test_the_language_follows_the_preference_then_the_civilization(cn_tenant, eu_tenant):

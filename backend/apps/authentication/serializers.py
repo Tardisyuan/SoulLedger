@@ -188,7 +188,7 @@ class LoginTenantRefSerializer(serializers.Serializer):
     display_name_en = serializers.CharField(required=False, allow_blank=True)
     civilization = serializers.CharField()
     seal_glyphs = serializers.ListField(child=serializers.CharField())
-    # `Tenant.hall_names` (blank egy falls back to zh there; the Web's head mark shows English instead).
+    # `Tenant.hall_names` (a blank egy reads the English one).
     hall_names = serializers.DictField(child=serializers.CharField(), read_only=True)
     #: False: the hall is deactivated and takes no new souls; the Web shell says so for as long as it is.
     is_active = serializers.BooleanField(read_only=True)
@@ -1258,6 +1258,11 @@ class NotificationPrefsSerializer(_StrictSerializer):
     dispatch = ChannelPrefsSerializer(required=False)
     letter_handoff = ChannelPrefsSerializer(required=False)
     city_god = ChannelPrefsSerializer(required=False)
+    sentence_request = ChannelPrefsSerializer(required=False)
+    appeal = ChannelPrefsSerializer(required=False)
+    cross_judgment = ChannelPrefsSerializer(required=False)
+    death_sync = ChannelPrefsSerializer(required=False)
+    system_fault = ChannelPrefsSerializer(required=False)
 
     def validate(self, attrs):
         from apps.notifications.categories import LOCKED, MAILED

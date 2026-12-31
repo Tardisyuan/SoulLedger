@@ -20,9 +20,11 @@ def reap_stale_runs():
 
 @shared_task(name="scheduler.check_overdue", **time_limits("scheduler.check_overdue"))
 def check_overdue():
-    from apps.scheduler.services import alert_overdue
+    from apps.scheduler import faults, services
 
-    return {"alerted": alert_overdue()}
+    return {
+        "alerted": services.alert_overdue(), "unrecovered": services.alert_unrecovered(), "faults": faults.remind(),
+    }
 
 
 @shared_task(name="scheduler.prune_runs", **time_limits("scheduler.prune_runs"))

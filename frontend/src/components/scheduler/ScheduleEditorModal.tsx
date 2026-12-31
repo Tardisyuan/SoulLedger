@@ -11,6 +11,7 @@ import {
   type CronPreset,
   type CronPresetKind,
 } from "@soulledger/core/domain/cron";
+import { problemFieldCodes } from "@soulledger/core/api/problem";
 import { classifySchedulerError, useUpdateScheduledJob } from "@soulledger/core/hooks/useScheduler";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { useToast } from "@/src/contexts/ToastContext";
@@ -94,6 +95,11 @@ export function ScheduleEditorModal({ job, jobName, onClose }: Props) {
       onClose();
     } catch (error) {
       const failure = classifySchedulerError(error);
+      if (problemFieldCodes(error).cron?.includes("cron_too_frequent")) {
+        setFieldErrors({ cron: [t("scheduler.editor.too_frequent")] });
+        setAdvanced(true);
+        return;
+      }
       if (failure.kind === "invalid" && Object.keys(failure.fields).length > 0) {
         setFieldErrors(failure.fields);
         // A cron error is shown beside the raw fields, so they must be visible.
@@ -152,7 +158,7 @@ export function ScheduleEditorModal({ job, jobName, onClose }: Props) {
         />
 
         {preset.kind === "every_n_minutes" &&
-          numberField(t("scheduler.editor.interval"), preset.interval, 1, 59, (interval) => ({ ...preset, interval }))}
+          numberField(t("scheduler.editor.interval"), preset.interval, 5, 59, (interval) => ({ ...preset, interval }))}
         {(preset.kind === "daily" || preset.kind === "weekly") &&
           numberField(t("scheduler.editor.hour"), preset.hour, 0, 23, (hour) => ({ ...preset, hour }))}
         {(preset.kind === "hourly" || preset.kind === "daily" || preset.kind === "weekly") &&

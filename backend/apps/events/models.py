@@ -297,6 +297,8 @@ class EventWebhookDelivery(AuditUserFields, models.Model):
     response_status = models.IntegerField(null=True, blank=True)
     error = models.TextField(blank=True, default="")
     delivered_at = models.DateTimeField(null=True, blank=True)
+    #: 管理员已把这条失败重投过(另写了一行)。同一条只重投一次:连点两下从前建出两行,对方收到两次。
+    redelivered_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         verbose_name = "Event Webhook Delivery"

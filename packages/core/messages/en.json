@@ -3112,7 +3112,7 @@
       "mail": "Email",
       "locked": "Always on",
       "settings": "Notification settings",
-      "footnote": "“Always on” can’t be turned off: Account security and Password help are always delivered, and so is the in-app side of Approval timeouts.",
+      "footnote": "“Always on” can’t be turned off: Account security, Password help and System faults are always delivered on both sides; Approval timeouts, sentence requests, appeals, joint judgment invitations and death sync failures always in-app.",
       "categories": {
         "account_security": "Account security",
         "approval": "Pending approvals",
@@ -3121,7 +3121,12 @@
         "password_help": "Password help",
         "dispatch": "Dispatches",
         "letter_handoff": "Letter handoffs",
-        "city_god": "City God review"
+        "city_god": "City God review",
+        "sentence_request": "Sentence requests to decide",
+        "appeal": "Appeals to review",
+        "cross_judgment": "Joint judgment invitations",
+        "death_sync": "Death sync failures",
+        "system_fault": "System faults"
       },
       "notes": {
         "account_security": "Sign-in elsewhere, password changed, two-step changes, someone viewing as you",
@@ -3129,7 +3134,8 @@
         "approval_timeout": "In-app can’t be turned off: a timeout affects the deadline",
         "password_help": "Only administrators receive these",
         "dispatch": "Proposed, approved, rejected, cancelled",
-        "city_god": "A case for first review, or one returned for correction"
+        "city_god": "A case for first review, or one returned for correction",
+        "system_fault": "Scheduled tasks, webhooks or mail failing; administrators only"
       },
       "no_mail": "No email is sent for this category"
     },
@@ -3201,6 +3207,7 @@
     "open_letter": "Open the letter",
     "open_death_sync": "Open death sync",
     "open_scheduler": "Open scheduled tasks",
+    "open_webhooks": "Open webhooks",
     "open_assistant": "Open assistant admin",
     "open_failed": "Could not open: the record is gone",
     "open_sentence_plan_by_civ": {
@@ -4125,6 +4132,11 @@
   "error": {
     "title": "A system error occurred",
     "description": "Sorry, the server encountered a problem",
+    "not_found": "Not found",
+    "not_found_body": "It may have been deleted, or it is not yours to see.",
+    "throttled": "Too many requests",
+    "throttled_body": "Please try again later.",
+    "throttled_wait": "Please try again in {{n}} seconds.",
     "retry": "Reload",
     "next_body": "No server response. The case is unchanged."
   },
@@ -4290,11 +4302,13 @@
       "create": "New webhook",
       "edit_title": "Edit webhook",
       "url": "URL",
-      "url_invalid": "Must start with http:// or https://",
+      "url_invalid": "Must start with https://",
       "url_refused": "The server refused this address: it must be reachable from the public internet",
+      "plain_http": "Not encrypted (http)",
       "api_key": "API key",
       "events": "Events",
-      "events_hint": "Nothing checked means every event. The name is the value of the X-SoulLedger-Event header.",
+      "events_hint": "Choose at least one. The name is the value of the X-SoulLedger-Event header.",
+      "events_required": "Choose at least one event",
       "all_events": "All events",
       "status_label": "Status",
       "status": {
@@ -4307,6 +4321,10 @@
       "disable_message": "No more events are delivered to this address. The row and its delivery history stay; it can be enabled again at any time.",
       "disabled_ok": "Webhook disabled",
       "disable_failed": "Could not disable the webhook",
+      "delete_title": "Delete webhook “{{url}}”?",
+      "delete_message": "Nothing more is delivered to this address, including what is still being retried. The delivery log stays.",
+      "deleted_ok": "Webhook deleted",
+      "delete_failed": "Could not delete the webhook",
       "saved_ok": "Webhook saved",
       "save_failed": "Could not save the webhook",
       "no_webhooks": "No webhooks yet",
@@ -4330,6 +4348,15 @@
           "SUCCESS": "Delivered",
           "FAILED": "Failed",
           "ABANDONED": "Abandoned"
+        },
+        "reason": {
+          "timeout": "The other side did not answer in time",
+          "unreachable": "The other side could not be reached",
+          "address_refused": "The address does not resolve, or is not public",
+          "http_status": "The other side answered with an error status",
+          "no_secret": "No signing secret",
+          "disabled": "The webhook was disabled or deleted",
+          "gave_up": "Every retry was used"
         }
       },
       "send_test": "Send test event",
@@ -4341,6 +4368,11 @@
       "redelivered": "Queued for delivery again",
       "redeliver_not_finished": "This delivery is still being retried; redeliver once it has given up",
       "redeliver_failed": "Could not redeliver",
+      "already_redelivered": "This delivery has already been redelivered",
+      "redeliver_all": "Redeliver all",
+      "redeliver_all_ok": "{{count}} queued for delivery again",
+      "redeliver_all_more": "{{count}} queued for delivery again; {{remaining}} left, click again for more",
+      "redeliver_all_none": "Nothing has been given up",
       "dispatch_event": "Dispatch steps (proposed, approved, rejected, carried out, returned)",
       "never_sent": "Never delivered"
     },
@@ -4999,7 +5031,8 @@
     "disconnected": "Disconnected",
     "failed": "Connection failed",
     "retry": "Reconnect",
-    "offline": "Offline · What you see may not be current"
+    "offline": "Offline · What you see may not be current",
+    "offline_link": "You are offline, so other pages cannot open. Click again once you are back online."
   },
   "scheduler": {
     "title": "Scheduled Tasks",
@@ -5076,6 +5109,7 @@
     },
     "flags": {
       "disabled": "Disabled",
+      "critical": "Only the system administrator can switch it off",
       "overdue": "Overdue",
       "overdue_detail": "Due at {{time}}; no run has been recorded since",
       "failures": "{{count}} failures in a row",
@@ -5103,7 +5137,8 @@
     "toggle": {
       "enabled": "Enabled",
       "disabled": "Disabled",
-      "failed": "Could not change enabled state"
+      "failed": "Could not change enabled state",
+      "critical": "Only the system administrator can switch this task off"
     },
     "editor": {
       "title": "Edit schedule · {{job}}",
@@ -5146,7 +5181,8 @@
       "preview_invalid": "Cron cannot be parsed; no preview",
       "preview_none": "Will not run within a year",
       "saved": "Schedule saved",
-      "save_failed": "Save failed"
+      "save_failed": "Save failed",
+      "too_frequent": "Runs must be at least 5 minutes apart"
     },
     "runs": {
       "title": "Run history · {{job}}",
@@ -7166,11 +7202,23 @@
     },
     "scheduled_task_failed": {
       "title": "Scheduled task failed",
-      "body": "Scheduled task {{task}} failed: {{error}}"
+      "body": "{{hall}}: scheduled task {{task}} failed ({{error}}), {{count}} in a row. The run record has the details."
     },
     "scheduled_task_overdue": {
       "title": "Scheduled task did not run",
-      "body": "Scheduled task {{task}} was due at {{expected_at}}; no run has been recorded since."
+      "body": "{{hall}}: scheduled task {{task}} was due at {{expected_at}}; no run has been recorded since."
+    },
+    "scheduled_task_disabled": {
+      "title": "Scheduled task still switched off",
+      "body": "{{hall}}: scheduled task {{task}} has been switched off for {{days}} days. If that is not intended, switch it back on from the Scheduled tasks page."
+    },
+    "webhook_gave_up": {
+      "title": "Webhook deliveries given up",
+      "body": "{{hall}}: deliveries to the webhook at {{host}} still failed after every retry; {{count}} did not arrive. Once the other side is back, redeliver them all from the Webhooks page."
+    },
+    "mail_not_sent": {
+      "title": "Mail cannot be sent",
+      "body": "System mail is failing: {{error}}. Reminder mail is retried; codes and password-reset mail are not. Check the mail service."
     },
     "soul_account_provisioning_failed": {
       "title": "Soul account could not be opened",
@@ -7222,15 +7270,15 @@
     },
     "assistant_cap_warning": {
       "title": "Assistant spend at 80% of this month’s cap",
-      "body": "Estimated spend this month is {{spent}} against a cap of {{cap}}. The assistant switches off at the cap; the month rolls over on the 1st at 8:00 Beijing time."
+      "body": "Estimated spend this month is {{spent}} against a cap of {{cap}}. The assistant switches off at the cap; the month rolls over on the 1st at 00:00 UTC."
     },
     "assistant_cap_closed": {
       "title": "Assistant switched off: monthly cap reached",
-      "body": "Estimated spend this month, {{spent}}, has reached the cap of {{cap}}, and the assistant master switch is off. It switches back on by itself on the 1st at 8:00 Beijing time, or raise the cap on the Assistant admin page and switch it on by hand."
+      "body": "Estimated spend this month, {{spent}}, has reached the cap of {{cap}}, and the assistant master switch is off. It switches back on by itself on the 1st at 00:00 UTC, or raise the cap on the Assistant admin page and switch it on by hand."
     },
     "assistant_reopened": {
       "title": "Assistant switched back on: new month",
-      "body": "The assistant was switched off last month when spend reached the cap. It is back on for the new month (the month rolls over on the 1st at 8:00 Beijing time)."
+      "body": "The assistant was switched off last month when spend reached the cap. It is back on for the new month (the month rolls over on the 1st at 00:00 UTC)."
     },
     "city_god_case_received": {
       "title": "New case for first review",

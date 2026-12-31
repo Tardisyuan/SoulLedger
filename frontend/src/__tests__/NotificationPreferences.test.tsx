@@ -29,6 +29,11 @@ const PREFS = {
     dispatch: { site: false, mail: false },
     letter_handoff: { site: false, mail: false },
     city_god: { site: false, mail: false },
+    sentence_request: { site: true, mail: false },
+    appeal: { site: true, mail: false },
+    cross_judgment: { site: true, mail: false },
+    death_sync: { site: true, mail: false },
+    system_fault: { site: true, mail: true },
   },
 };
 

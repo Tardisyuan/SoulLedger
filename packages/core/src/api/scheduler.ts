@@ -28,6 +28,8 @@ export type TaskRunSummary = Omit<Schemas["TaskRunSummary"], keyof RunEnums> & R
 export type ScheduledJob = Omit<Schemas["ScheduledJob"], "scope" | "last_run"> & {
   readonly scope: ScheduledJobScope;
   readonly last_run: TaskRunSummary | null;
+  /** 只有系统管理员能停用(403 `critical_job`):处置期满、审批超时、名额分配等。 */
+  readonly critical: boolean;
 };
 
 /** TaskRunSerializer. `error` is truncated server-side (≤4000 chars, traceback tail); `tenant_code` /
@@ -60,7 +62,7 @@ export const schedulerApi = {
   updateJob: (id: number, data: ScheduledJobUpdate) => api.patch<ScheduledJob>(`/scheduler/jobs/${id}/`, data),
   /** 202 with a PENDING/MANUAL run; 409 while a run holds the lock; 503 when enqueue failed. */
   runJob: (id: number) => api.post<TaskRun>(`/scheduler/jobs/${id}/run/`),
-  /** ADMIN only (403 otherwise). */
+  /** SYSTEM_ADMIN only (403 `system_admin_only` otherwise). */
   rebuild: () => api.post<RebuildResult>("/scheduler/jobs/rebuild/"),
   runs: (params: TaskRunFilters) => api.get<PaginatedResponse<TaskRun>>("/scheduler/runs/", { params }),
 };

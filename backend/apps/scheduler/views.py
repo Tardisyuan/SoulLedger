@@ -19,11 +19,11 @@ from django_celery_beat.models import CrontabSchedule, PeriodicTasks
 from drf_spectacular.utils import extend_schema
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
-from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
 from apps.core.permissions import CodenamePermission, TenantPermission
-from apps.core.problems import problem
+from apps.core.problems import ProblemSerializer, problem
 from apps.core.schema import DetailResponseSerializer
 from apps.core.tenant import is_tenant_exempt, scope_to_tenant
 from apps.core.viewsets import CodenameViewSetMixin
@@ -75,9 +75,10 @@ class ScheduledJobViewSet(CodenameViewSetMixin, viewsets.ReadOnlyModelViewSet):
     def get_queryset(self):
         return scope_to_tenant(super().get_queryset(), self.request)
 
-    @extend_schema(request=ScheduledJobUpdateSerializer, responses={200: ScheduledJobSerializer})
+    @extend_schema(request=ScheduledJobUpdateSerializer, responses={200: ScheduledJobSerializer, 403: ProblemSerializer})
     def partial_update(self, request, pk=None):
-        """Change enabled / cron / timezone. Never edits the shared CrontabSchedule
+        """Change enabled / cron / timezone. Switching a critical job off is SYSTEM_ADMIN's (403
+        `critical_job`). Never edits the shared CrontabSchedule
         row in place: it get_or_creates the schedule the new fields describe and
         re-points this PeriodicTask at it, so the other rows sharing the old
         schedule keep theirs."""
@@ -87,6 +88,10 @@ class ScheduledJobViewSet(CodenameViewSetMixin, viewsets.ReadOnlyModelViewSet):
         serializer = ScheduledJobUpdateSerializer(data=request.data, context={"current_cron": current_cron})
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
+
+        if data.get("enabled") is False and job.spec is not None and job.spec.critical and not is_tenant_exempt(request.user):
+            return problem(status.HTTP_403_FORBIDDEN, "critical_job",
+                           "only the system administrator may switch this task off: souls wait on it")
 
         before = {**current_cron, "timezone": str(pt.crontab.timezone) if pt.crontab_id else None, "enabled": pt.enabled}
         with transaction.atomic():
@@ -132,15 +137,16 @@ class ScheduledJobViewSet(CodenameViewSetMixin, viewsets.ReadOnlyModelViewSet):
             request, "EXECUTE", resource_id=job.pk, tenant=job.tenant,
             description=f"EXECUTE {job.periodic_task.name} (manual)", changes={"task_run": run.pk},
         )
-        return Response(TaskRunSerializer(run).data, status=status.HTTP_202_ACCEPTED)
+        return Response(TaskRunSerializer(run, context=self.get_serializer_context()).data, status=status.HTTP_202_ACCEPTED)
 
-    @extend_schema(request=None, responses={200: RebuildResultSerializer})
+    @extend_schema(request=None, responses={200: RebuildResultSerializer, 403: ProblemSerializer})
     @action(detail=False, methods=["post"])
     def rebuild(self, request):
-        """Re-run the registry sync (what the boot command does). ADMIN only:
-        it touches every tenant's rows, which no tenant-scoped role may."""
+        """Re-run the registry sync (what the boot command does). SYSTEM_ADMIN
+        only: it touches every tenant's rows, which no tenant-scoped role may."""
         if not is_tenant_exempt(request.user):
-            raise PermissionDenied("rebuild is ADMIN-only")
+            return problem(status.HTTP_403_FORBIDDEN, "system_admin_only",
+                           "only the system administrator may rebuild every hall's schedule")
         stats = services.sync_schedules()
         result = {k: stats.get(k, 0) for k in ("created", "updated", "removed", "legacy_removed")}
         _audit(request, "EXECUTE", resource_id="rebuild", description="EXECUTE scheduler rebuild", changes=result)

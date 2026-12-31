@@ -197,7 +197,7 @@ class TestWebhookConfigSerializerFieldName:
     def test_create_no_longer_raises_improperly_configured(self):
         resp = _api_key_client(self.raw_key).post(
             "/api/v1/death-sync/webhooks/",
-            {"url": "https://8.8.8.8/new-webhook", "events": []},
+            {"url": "https://8.8.8.8/new-webhook", "events": ["STATE_CHANGED"]},
             format="json",
         )
         assert resp.status_code == status.HTTP_201_CREATED
@@ -207,7 +207,7 @@ class TestWebhookConfigSerializerFieldName:
         """审查 2026-10-31 A8:此前这条路生成了密钥却不返回,外部系统永远验不了签。
         变异:去掉 views 里 `instance._signing_secret = ...` → 第一段红;把字段从 read_only 改成取模型列 → 后几段红。"""
         client = _api_key_client(self.raw_key)
-        resp = client.post("/api/v1/death-sync/webhooks/", {"url": "https://8.8.8.8/once", "events": []}, format="json")
+        resp = client.post("/api/v1/death-sync/webhooks/", {"url": "https://8.8.8.8/once", "events": ["STATE_CHANGED"]}, format="json")
         assert resp.status_code == status.HTTP_201_CREATED, resp.content
         secret = resp.data["_signing_secret"]
         created = WebhookConfig.objects.get(pk=resp.data["id"])
@@ -230,9 +230,9 @@ def test_the_self_service_door_refuses_private_addresses_like_the_admin_one(cn_t
     ExternalApiKey.objects.create(tenant=cn_tenant, name="self-service", system_type="HOSPITAL", key_hash=key_hash,
                                   key_prefix=key_prefix, can_manage_webhooks=True)
     client = _api_key_client(raw)
-    resp = client.post("/api/v1/death-sync/webhooks/", {"url": url, "events": []}, format="json")
+    resp = client.post("/api/v1/death-sync/webhooks/", {"url": url, "events": ["STATE_CHANGED"]}, format="json")
     assert resp.status_code == status.HTTP_400_BAD_REQUEST, resp.content
     assert "url" in field_errors(resp)
     assert not WebhookConfig.objects.filter(url=url).exists()
-    ok = client.post("/api/v1/death-sync/webhooks/", {"url": "https://8.8.8.8/ok", "events": []}, format="json")
+    ok = client.post("/api/v1/death-sync/webhooks/", {"url": "https://8.8.8.8/ok", "events": ["STATE_CHANGED"]}, format="json")
     assert ok.status_code == status.HTTP_201_CREATED, ok.content

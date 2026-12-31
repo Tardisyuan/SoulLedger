@@ -33,6 +33,8 @@ jest.mock("@soulledger/core/api", () => ({
     webhookDeliveries: jest.fn(),
     testWebhook: jest.fn(),
     redeliverWebhook: jest.fn(),
+    redeliverAll: jest.fn(),
+    deleteWebhook: jest.fn(),
   },
 }));
 const { deathSyncApi } = jest.requireMock("@soulledger/core/api") as { deathSyncApi: Record<string, jest.Mock> };
@@ -95,6 +97,7 @@ function delivery(over: Record<string, unknown> = {}) {
     delivered_at: null,
     create_time: "2026-10-08T02:00:00Z",
     update_time: "2026-10-08T02:00:00Z",
+    redelivered_at: null,
     ...over,
   };
 }
@@ -231,7 +234,7 @@ describe("create: the checklist comes from the server and the secret is shown on
     );
   });
 
-  it("a non-http(s) URL cannot be submitted, and a refused create stays in the form with no secret", async () => {
+  it("a non-https URL or an empty checklist cannot be submitted, and a refused create stays in the form with no secret", async () => {
     deathSyncApi.createWebhook.mockRejectedValue(new Error("HTTP 400"));
     renderRoute();
     await screen.findByText("https://hooks.example.org/a");
@@ -247,7 +250,15 @@ describe("create: the checklist comes from the server and the secret is shown on
     fireEvent.change(urlField, { target: { value: "" } });
     expect(within(form).getByText(tZh("common.field_required"))).toBeInTheDocument();
     expect(within(form).queryByText(tZh("death_sync.webhooks.url_invalid"))).toBeNull();
+    // 只许 https,至少勾一项(6-D9)。
     fireEvent.change(urlField, { target: { value: "http://hooks.example.org/x" } });
+    expect(await within(form).findByText(tZh("death_sync.webhooks.url_invalid"))).toBeInTheDocument();
+    fireEvent.change(urlField, { target: { value: "https://hooks.example.org/x" } });
+    fireEvent.click(within(form).getByRole("button", { name: tZh("common.create") }));
+    expect(within(form).getByText(tZh("death_sync.webhooks.events_required"))).toBeInTheDocument();
+    expect(deathSyncApi.createWebhook).not.toHaveBeenCalled();
+    fireEvent.click(boxFor(form, "SOUL_CREATED"));
+    expect(within(form).queryByText(tZh("death_sync.webhooks.events_required"))).toBeNull();
     expect(within(form).queryByText(tZh("common.field_required"))).toBeNull();
     fireEvent.click(within(form).getByRole("button", { name: tZh("common.create") }));
     await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith(tZh("death_sync.webhooks.save_failed"), "error"));
@@ -308,6 +319,54 @@ describe("edit and disable", () => {
     fireEvent.click(screen.getByRole("button", { name: tZh("death_sync.webhooks.enable") }));
     await waitFor(() => expect(deathSyncApi.updateWebhook).toHaveBeenCalledWith("w2", { is_active: true }));
     expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+});
+
+describe("what 2027-01-01 decided", () => {
+  it("an http address saved earlier is marked, and can still be saved unchanged with no events", async () => {
+    deathSyncApi.webhooks.mockResolvedValue(page([hook({ url: "http://old.example.org/a", events: [] })]));
+    deathSyncApi.updateWebhook.mockResolvedValue({ data: hook() });
+    renderRoute();
+    expect(await screen.findByText(tZh("death_sync.webhooks.plain_http"))).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: tZh("common.edit") }));
+    const form = await screen.findByRole("dialog");
+    fireEvent.click(within(form).getByRole("button", { name: tZh("common.save") }));
+    await waitFor(() => expect(deathSyncApi.updateWebhook).toHaveBeenCalledWith("w1", { url: "http://old.example.org/a", events: [] }));
+  });
+
+  it("an https address carries no mark", async () => {
+    renderRoute();
+    await screen.findByText("https://hooks.example.org/a");
+    expect(screen.queryByText(tZh("death_sync.webhooks.plain_http"))).toBeNull();
+  });
+
+  it("delete confirms first", async () => {
+    deathSyncApi.deleteWebhook.mockResolvedValue({});
+    renderRoute();
+    await screen.findByText("https://hooks.example.org/a");
+    fireEvent.click(screen.getAllByRole("button", { name: tZh("common.delete") })[0]);
+    const dialog = await screen.findByRole("alertdialog");
+    expect(deathSyncApi.deleteWebhook).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole("button", { name: tZh("common.delete") }));
+    await waitFor(() => expect(deathSyncApi.deleteWebhook).toHaveBeenCalledWith("w1"));
+  });
+
+  it("redelivers all, says how many, and offers no second redelivery of one row", async () => {
+    deathSyncApi.redeliverAll.mockResolvedValue({ data: { queued: 12, remaining: 0 } });
+    deathSyncApi.webhookDeliveries.mockResolvedValue(page([delivery({ status: "ABANDONED", redelivered_at: "2026-10-08T03:00:00Z" })]));
+    renderRoute();
+    await screen.findByText("RuntimeError: HTTP 502");
+    expect(screen.queryByRole("button", { name: tZh("death_sync.webhooks.redeliver") })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: tZh("death_sync.webhooks.redeliver_all") }));
+    await waitFor(() => expect(deathSyncApi.redeliverAll).toHaveBeenCalledWith({}));
+    await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith(tZh("death_sync.webhooks.redeliver_all_ok", { count: "12" }), "success"));
+  });
+
+  it("a coded failure is worded; the server's text stays in the title", async () => {
+    deathSyncApi.webhookDeliveries.mockResolvedValue(page([delivery({ error: "timeout: ReadTimeout: read timed out" })]));
+    renderRoute();
+    const cell = await screen.findByText(tZh("death_sync.webhooks.delivery.reason.timeout"));
+    expect(cell).toHaveAttribute("title", "timeout: ReadTimeout: read timed out");
   });
 });
 

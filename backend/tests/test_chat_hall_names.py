@@ -44,7 +44,7 @@ def test_a_blank_hall_name_falls_back_to_zh_then_to_the_tenant_name(cn_tenant, m
     _hall(cn_tenant, en="", egy="")
     assert cn_tenant.hall_names == {"zh-Hans": "第五殿", "en": "第五殿", "egy": "第五殿"}
     cn_tenant.display_name_en = "Seventh Hall"  # typed when the hall was created
-    assert (cn_tenant.hall_names["en"], cn_tenant.hall_names["egy"]) == ("Seventh Hall", "第五殿")
+    assert (cn_tenant.hall_names["en"], cn_tenant.hall_names["egy"]) == ("Seventh Hall", "Seventh Hall")
     cn_tenant.display_name_en = ""
     _hall(cn_tenant, zh="", en="", egy="")
     assert set(cn_tenant.hall_names.values()) == {cn_tenant.display_name}

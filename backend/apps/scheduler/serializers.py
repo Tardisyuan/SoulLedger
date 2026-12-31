@@ -9,6 +9,7 @@ from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
+from apps.core.locale import locale_from_context
 from apps.scheduler import services
 from apps.scheduler.models import JobScope, ScheduledJob, TaskRun
 from apps.scheduler.registry import CRON_FIELDS
@@ -20,7 +21,7 @@ class TaskRunSerializer(serializers.ModelSerializer):
     # list and printed the bare pk when the job was not in that list. Null for
     # a global run.
     tenant_code = serializers.CharField(source="tenant.code", read_only=True, allow_null=True)
-    tenant_display_name = serializers.CharField(source="tenant.display_name", read_only=True, allow_null=True)
+    tenant_display_name = serializers.SerializerMethodField(help_text="The hall's own name, by Accept-Language.")
 
     class Meta:
         model = TaskRun
@@ -30,6 +31,9 @@ class TaskRunSerializer(serializers.ModelSerializer):
             "error", "result", "triggered_by", "triggered_by_username",
         ]
         read_only_fields = fields
+
+    def get_tenant_display_name(self, obj) -> str | None:
+        return obj.tenant.hall_name_in(locale_from_context(self.context)) if obj.tenant_id else None
 
 
 class TaskRunSummarySerializer(serializers.ModelSerializer):
@@ -55,6 +59,7 @@ class ScheduledJobSerializer(serializers.ModelSerializer):
     timezone = serializers.SerializerMethodField()
     description_key = serializers.SerializerMethodField()
     max_runtime_seconds = serializers.SerializerMethodField()
+    critical = serializers.SerializerMethodField(help_text="Only SYSTEM_ADMIN may switch it off.")
     next_run_at = serializers.SerializerMethodField()
     last_run = serializers.SerializerMethodField()
     overdue = serializers.SerializerMethodField()
@@ -65,7 +70,7 @@ class ScheduledJobSerializer(serializers.ModelSerializer):
         fields = [
             "id", "job_key", "periodic_task_name", "task_name", "scope", "tenant", "tenant_code",
             "description_key", "enabled", "minute", "hour", "day_of_month", "month_of_year",
-            "day_of_week", "timezone", "max_runtime_seconds", "next_run_at", "last_run",
+            "day_of_week", "timezone", "max_runtime_seconds", "critical", "next_run_at", "last_run",
             "overdue", "expected_at", "consecutive_failures", "last_alerted_at",
         ]
         read_only_fields = fields
@@ -88,6 +93,10 @@ class ScheduledJobSerializer(serializers.ModelSerializer):
     def get_max_runtime_seconds(self, obj):
         return obj.max_runtime
 
+    @extend_schema_field(OpenApiTypes.BOOL)
+    def get_critical(self, obj):
+        return obj.spec is not None and obj.spec.critical
+
     @extend_schema_field(serializers.DateTimeField(allow_null=True))
     def get_next_run_at(self, obj):
         return self._health["next_run_at"]
@@ -104,6 +113,17 @@ class ScheduledJobSerializer(serializers.ModelSerializer):
     @extend_schema_field(serializers.DateTimeField(allow_null=True))
     def get_expected_at(self, obj):
         return self._health["expected_at"]
+
+
+#: The shortest interval any registered job has; a PATCH may not go below it (6-小14).
+MIN_INTERVAL_MINUTES = 5
+
+
+def _runs_closer_than(schedule, minutes: int) -> bool:
+    at = sorted(schedule.minute)
+    if len(schedule.hour) > 1:  # the last run of one hour and the first of the next
+        at.append(at[0] + 60)
+    return any(b - a < minutes for a, b in zip(at, at[1:], strict=False))
 
 
 class ScheduledJobUpdateSerializer(serializers.Serializer):
@@ -136,9 +156,12 @@ class ScheduledJobUpdateSerializer(serializers.Serializer):
             current = self.context["current_cron"]
             merged = {name: attrs.get(name, current[name]) for name in CRON_FIELDS}
             try:
-                crontab(**merged)
+                schedule = crontab(**merged)
             except (ValueError, TypeError, KeyError) as exc:
                 raise serializers.ValidationError({"cron": f"invalid crontab: {exc}"}) from exc
+            if _runs_closer_than(schedule, MIN_INTERVAL_MINUTES):
+                raise serializers.ValidationError(
+                    {"cron": f"runs must be at least {MIN_INTERVAL_MINUTES} minutes apart"}, code="cron_too_frequent")
             attrs["_cron"] = merged
         return attrs
 

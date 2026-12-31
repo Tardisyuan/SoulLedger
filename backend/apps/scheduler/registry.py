@@ -61,6 +61,9 @@ class JobSpec:
     #: the task; for the every-5-minutes job it must also stay *under* the
     #: period, or a crashed run's lock would make the next tick SKIPPED.
     max_runtime: int = 600
+    #: Souls wait on it (a term that ends, an approval that times out, a place handed out): only SYSTEM_ADMIN may
+    #: switch it off (user 2027-01-01).
+    critical: bool = False
 
     @property
     def task(self) -> str:
@@ -98,7 +101,7 @@ REGISTRY: tuple[JobSpec, ...] = (
     JobSpec("ledger.recalculate_tenant", TENANT, "0 0 * * *", max_runtime=7200),
     JobSpec(
         "judgment.auto_conclude_stale_for_tenant", TENANT, "0 1 * * *",
-        kwargs={"days_threshold": 30}, max_runtime=1800,
+        kwargs={"days_threshold": 30}, max_runtime=1800, critical=True,
     ),
     JobSpec(
         "death_sync.cleanup_old_requests_for_tenant", TENANT, "0 2 * * *",
@@ -108,17 +111,17 @@ REGISTRY: tuple[JobSpec, ...] = (
     # 处置期满(apps/disposition/expiry.py):刑期走完的处置记下 `expired_at`。
     # 每天一次足够 —— 期满以日计;排在 02:00 之后,避开上面三条的时段。幂等,
     # 所以漏跑一天由第二天补上,不会重复发事件。
-    JobSpec("disposition.expire_due_for_tenant", TENANT, "30 2 * * *", max_runtime=1800),
+    JobSpec("disposition.expire_due_for_tenant", TENANT, "30 2 * * *", max_runtime=1800, critical=True),
     # 审批节点超时(apps/workflow/timeouts.py):转交 / 自动驳回 / 提醒。审批流按租户存,
     # 自动驳回写的审计行要带租户,所以按租户一行。每 5 分钟 = 超时最多晚 5 分钟触发;
     # 没有到期节点时只是一条查询。锁 240s 的理由同下面的 webhook 重试。
-    JobSpec("workflow.process_timeouts_for_tenant", TENANT, "*/5 * * * *", max_runtime=240),
+    JobSpec("workflow.process_timeouts_for_tenant", TENANT, "*/5 * * * *", max_runtime=240, critical=True),
     # 外域选站提醒(第四十三批,apps/workflow/segments.py::remind_due):停在外域门口的流程每天提醒那个域一次,
     # 满 3 天告诉发起殿的管理员一次。按发起殿一行(流程按租户存)。每天 01:30(UTC);条件写在 UPDATE 里,重跑不重发。
     JobSpec("workflow.pick_reminders_for_tenant", TENANT, "30 1 * * *", max_runtime=600),
     # 转世名额(用户 2027-01-01,apps/reincarnation/seats.py):按等候先后的那一半发给排在最前的灵魂,再催办占满 7 天
     # 还没办的。每天 00:10(UTC),所以每月 1 日先发排队的,12:00 才开抢。幂等,漏跑一天由第二天补上。
-    JobSpec("reincarnation.rebirth_seats_for_tenant", TENANT, "10 0 * * *", max_runtime=1800),
+    JobSpec("reincarnation.rebirth_seats_for_tenant", TENANT, "10 0 * * *", max_runtime=1800, critical=True),
     # 余额月快照(apps/ledger/snapshots.py):仪表盘「平均余额 · 较上月」的上月那一半。
     # 每天覆盖当月那一行,所以过去的月份留下的是它最后一天 23:55(UTC)的值;漏跑一天
     # 只是那个月停在前一天。一条聚合查询加一次 upsert。

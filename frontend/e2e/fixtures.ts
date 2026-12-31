@@ -693,6 +693,7 @@ export const SCHEDULER_JOBS = [
     day_of_week: "*",
     timezone: "UTC",
     max_runtime_seconds: 240,
+    critical: false,
     next_run_at: "2026-09-17T08:05:00Z",
     last_run: {
       id: 11,
@@ -725,6 +726,7 @@ export const SCHEDULER_JOBS = [
     day_of_week: "*",
     timezone: "UTC",
     max_runtime_seconds: 3600,
+    critical: false,
     next_run_at: "2026-09-18T00:00:00Z",
     last_run: {
       id: 12,

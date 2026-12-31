@@ -74,6 +74,7 @@ class ScheduledJob(models.Model):
     consecutive_failures = models.PositiveIntegerField(default=0)
     last_alerted_at = models.DateTimeField(null=True, blank=True)
     overdue_alerted_at = models.DateTimeField(null=True, blank=True)
+    disabled_alerted_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(default=timezone.now, editable=False)
 
     # (job_key, tenant) uniqueness is carried by PeriodicTask.name being unique
@@ -115,7 +116,8 @@ class TaskRun(models.Model):
     queued_at = models.DateTimeField(default=timezone.now)
     started_at = models.DateTimeField(null=True, blank=True)
     finished_at = models.DateTimeField(null=True, blank=True)
-    duration_ms = models.IntegerField(null=True, blank=True)
+    # Big: 32 bits of milliseconds end at 25 days, and a run closed after that failed to save, stopping the reaper.
+    duration_ms = models.BigIntegerField(null=True, blank=True)
     worker_hostname = models.CharField(max_length=255, blank=True, default="")
     error = models.TextField(blank=True, default="")
     result = models.CharField(max_length=RESULT_MAX, blank=True, default="")

@@ -112,7 +112,7 @@
 - 管理员在后台「死亡同步 › Webhook」里填地址;或用开了 `can_manage_webhooks` 的 Key 调
   `death-sync/webhooks/`。签名密钥只在创建时显示一次(201 响应里的 `_signing_secret`;列表、详情、修改都不再返回),
   请交给接收方保存。
-- `events` 填要订阅的事件类型,**留空 = 全部**。发事件的域:workflow、dispatch、sentence_plan、
+- `events` 填要订阅的事件类型,**至少一项**(2027-01-01 起;以前留空建的仍然收全部,编辑时不动这一栏就照旧)。发事件的域:workflow、dispatch、sentence_plan、
   deathsync、social,以及按类型单独登记的 `SCHEDULER_RUN_FAILED`(某个殿的定时任务运行失败)、
   `REINCARNATION_TRIGGERED`(进入候转世)、`REINCARNATION_COMPLETED`(已转世)、`REBIRTH_ARRIVED`(别的文明的灵魂转世到本殿)。
 - 前两个转世事件发给办理转世的那座殿,不带新一世的名字与官员写的改道原因;跨文明转世时,接收的那座殿收到
@@ -120,7 +120,7 @@
 - 每个请求 POST 一段 JSON:
 
 ```json
-{ "event_type": "…", "domain": "…", "tenant_code": "…", "user_ids": [], "permission": "…", "actor": "…", "payload": { … } }
+{ "event_type": "…", "domain": "…", "tenant_code": "…", "actor": "…", "payload": { … } }
 ```
 
 ### 请求头
@@ -155,13 +155,15 @@ def verify(secret: str, body: bytes, headers) -> bool:
 
 - 回 **2xx** 算成功;其他状态码、超时、连不上都算失败。**不跟随重定向**(3xx 也是失败)。
 - 超时默认 10 秒(配置里的 `timeout_seconds`)。
-- 失败后指数退避重试(第 n 次后等 2ⁿ 秒),最多 `max_retries` 次,且不超过 5 次;用完后管理员可在后台
-  「投递记录」里手动重投。
+- 失败后依次在 1 分钟、5 分钟、30 分钟、2 小时、6 小时后重试,最多 `max_retries` 次,且不超过 5 次。用完后放弃,
+  我们会通知管理员;管理员可在后台「投递记录」里逐条重投(同一条只重投一次)或「全部重投」。重投是一次新的投递,
+  `X-SoulLedger-Delivery` 不同。
+- webhook 停用或删除后,还在等重试的投递不再发。
 - 投递是在业务提交之后排队的,**尽力而为**:极端情况下(排队本身失败)可能漏发,需要对账时以登记接口与
   后台记录为准。
 
 ### 地址限制
 
-- 生产环境只接受 `https://`。
+- 只接受 `https://`。2027-01-01 以前填的 `http://` 地址继续投递,后台列表里标着「未加密」。
 - 地址解析出的每个 IP 都必须是公网可路由地址:私网、回环、链路本地、组播、保留段、IPv4 映射的 IPv6
   地址一律拒绝(配置时和每次投递前都会检查)。

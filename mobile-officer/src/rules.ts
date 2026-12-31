@@ -5,7 +5,7 @@
  */
 import { answered, errorCode, errorStatus } from "@soulledger/core/api/errors";
 import { localName } from "@soulledger/core/domain/localName";
-import { NOTIFICATION_CATEGORIES, NOTIFICATION_LOCKED, passwordReasonKeys, type NotificationCategory } from "@soulledger/core/api/auth";
+import { NOTIFICATION_ADMIN_ONLY, NOTIFICATION_CATEGORIES, NOTIFICATION_LOCKED, passwordReasonKeys, type NotificationCategory } from "@soulledger/core/api/auth";
 import type { DispatchRecord } from "@soulledger/core/api/dispatch";
 import { problemFieldMessages } from "@soulledger/core/api/problem";
 import {
@@ -567,9 +567,9 @@ export function reasonBlank(reason: string): boolean {
 
 // ── 通知类别(Design 第三十四批 O-06) ────────────────────────────────────
 
-/** 这个角色看得到的类别(密码求助只有管理员收),顺序同网页。 */
+/** 这个角色看得到的类别(密码求助、后台故障只有管理员收),顺序同网页。 */
 export function visibleNotificationCategories(role: string | undefined): readonly NotificationCategory[] {
-  return NOTIFICATION_CATEGORIES.filter((c) => c !== "password_help" || isAdminRole(role));
+  return NOTIFICATION_CATEGORIES.filter((c) => !NOTIFICATION_ADMIN_ONLY.includes(c) || isAdminRole(role));
 }
 
 /** 手机上的开关 = 网页的「站内」一列;「静音 N 类」数的是站内关着的类别。必收的永远不算。 */

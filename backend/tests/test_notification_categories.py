@@ -43,6 +43,7 @@ def test_the_serializer_fields_are_the_categories():
 @pytest.mark.parametrize("category, channel", [
     ("account_security", "site"), ("account_security", "mail"), ("password_help", "site"),
     ("password_help", "mail"), ("approval_timeout", "site"),
+    ("system_fault", "site"), ("system_fault", "mail"), ("appeal", "site"), ("sentence_request", "site"),
 ])
 def test_a_locked_cell_cannot_be_turned_off(api_client, judge_user, category, channel):
     api_client.force_authenticate(judge_user)
@@ -77,6 +78,9 @@ def test_a_category_that_sends_no_mail_has_no_mail_to_turn_on(api_client, judge_
     assert api_client.patch(PREFS, {"notifications": {category: {"mail": False, "site": False}}},
                             format="json").data["notifications"][category] == {"site": False, "mail": False}
     assert api_client.patch(PREFS, {"notifications": {"reassign": {"mail": True}}}, format="json").status_code == 200
+    # 受刑请求、申诉、联审、死亡同步(2027-01-01):有邮件可开,默认关。
+    assert api_client.get(PREFS).data["notifications"]["appeal"] == {"site": True, "mail": False}
+    assert api_client.patch(PREFS, {"notifications": {"appeal": {"mail": True}}}, format="json").status_code == 200
 
 
 # ── 站内:关了就不写行、不推;邮件列不受影响 ─────────────────────────────

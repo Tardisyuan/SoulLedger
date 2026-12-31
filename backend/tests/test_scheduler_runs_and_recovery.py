@@ -448,6 +448,10 @@ def test_failure_alerts_once_on_the_success_to_failure_edge_and_resets_on_succes
     latest = inbox.latest("created_at")
     assert latest.title == "定时任务失败" and "tests.scheduler_boom" in latest.message
     assert latest.params["kind"] == "scheduled_task_failed"
+    assert latest.notification_type == "SYSTEM_FAULT" and latest.related_id == str(job.pk)
+    # 通知里只有异常的类名(6-小1),没有异常原文、调用栈、路径;全局任务写「全系统」(6-小2)。
+    assert latest.params["error"].isidentifier() and "Traceback" not in latest.message and "/" not in latest.message
+    assert "全系统" in latest.message
 
     # Recovery: a SUCCESS postrun on this job resets the counter, silently.
     TaskRun.objects.create(job=job, task_name=job.job_key, celery_task_id="rec", status=RunStatus.RUNNING, started_at=timezone.now())
@@ -627,6 +631,64 @@ def test_overdue_alerts_once_per_episode(db, admin_user):
     services.alert_overdue(now)
     job.refresh_from_db()
     assert job.overdue_alerted_at is None
+
+
+@pytest.mark.django_db
+def test_an_unrecovered_fault_is_told_again_once_a_day(db, admin_user):
+    """6-D2:持续失败、持续超时,每天再提醒一次;恢复了就不再提。"""
+    now = timezone.now()
+    job = _job("tests.scheduler_boom")
+    _boom_task.apply(task_id=str(uuid.uuid4()), throw=False)
+    inbox = UserNotification.objects.filter(user=admin_user, params__kind="scheduled_task_failed")
+    assert inbox.count() == 1
+    assert services.alert_unrecovered(now + timedelta(hours=23)) == 0
+    assert services.alert_unrecovered(now + timedelta(hours=25)) == 1
+    assert services.alert_unrecovered(now + timedelta(hours=26)) == 0
+    assert inbox.count() == 2
+    ScheduledJob.objects.filter(pk=job.pk).update(consecutive_failures=0)
+    assert services.alert_unrecovered(now + timedelta(days=5)) == 0
+
+
+@pytest.mark.django_db
+def test_an_overdue_job_is_told_again_the_next_day(db, admin_user):
+    now = timezone.now()
+    job = _job("tests.scheduler_ok")
+    long_ago = now - timedelta(days=3)
+    ScheduledJob.objects.filter(pk=job.pk).update(created_at=long_ago)
+    PeriodicTask.objects.filter(pk=job.periodic_task_id).update(date_changed=long_ago)
+    assert services.alert_overdue(now) == 1
+    assert services.alert_overdue(now + timedelta(hours=23)) == 0
+    assert services.alert_overdue(now + timedelta(hours=25)) == 1
+
+
+@pytest.mark.django_db
+def test_a_job_left_switched_off_is_mentioned_after_three_days(db, admin_user):
+    """6-D3:停用的任务不算超时,从前没人会想起它。"""
+    now = timezone.now()
+    job = _job("tests.scheduler_ok")
+    inbox = UserNotification.objects.filter(user=admin_user, params__kind="scheduled_task_disabled")
+
+    def off_since(when):
+        PeriodicTask.objects.filter(pk=job.periodic_task_id).update(enabled=False, date_changed=when)
+
+    off_since(now - timedelta(days=2))
+    assert services.alert_unrecovered(now) == 0
+    off_since(now - timedelta(days=4))
+    assert services.alert_unrecovered(now) == 1
+    assert services.alert_unrecovered(now + timedelta(hours=1)) == 0
+    assert services.alert_unrecovered(now + timedelta(days=3)) == 1
+    assert inbox.count() == 2 and "4 天" in inbox.order_by("created_at").first().message
+    PeriodicTask.objects.filter(pk=job.periodic_task_id).update(enabled=True)
+    assert services.alert_unrecovered(now + timedelta(days=9)) == 0
+    job.refresh_from_db()
+    assert job.disabled_alerted_at is None
+
+
+def test_a_run_may_last_longer_than_an_int_of_milliseconds():
+    """6-M5:26 天 = 2 246 400 000 毫秒,32 位整数写不进去(SQLite 不管,PostgreSQL 报错),收尾任务从此每次都抛。"""
+    from django.db import models
+
+    assert isinstance(TaskRun._meta.get_field("duration_ms"), models.BigIntegerField)
 
 
 @pytest.mark.django_db
