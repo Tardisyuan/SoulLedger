@@ -60,7 +60,7 @@ afterEach(() => {
 describe("C1 · after sealing, the detail stays and says so", () => {
   it("shows 「已落印」 with the seal under the title, dims the dossier to 55 %, and swaps the bar for 「下一件」", async () => {
     mockGet.mockResolvedValue({
-      data: { id: "j-1", case_number: "CN-2026-0021", soul: "s-1", soul_name: "赵志强", civilization: "CHINESE", court: "第一殿", claimed_by: 7, claimed_by_name: "阎罗", is_final: true, concluded_at: null },
+      data: { id: "j-1", case_number: "CN-2026-0021", soul: "s-1", soul_name: "赵志强", civilization: "CHINESE", court: "第一殿", claimed_by: 7, claimed_by_name: "阎罗", is_final: true, concluded_at: null, verdict: "PASSED" },
     });
     const onNext = jest.fn();
     renderOfficer(<Detail target={{ type: "judgment", id: "j-1" }} from="审判" onBack={() => {}} onSettled={() => {}} next={{ name: "王桂兰", left: 5, onNext }} />);
@@ -79,6 +79,22 @@ describe("C1 · after sealing, the detail stays and says so", () => {
     expect(screen.getByTestId("detail-leave")).toHaveTextContent("回到审判");
     fireEvent.press(screen.getByTestId("detail-next"));
     expect(onNext).toHaveBeenCalled();
+  });
+
+  it.each([
+    ["RETRY", { verdict: "RETRY" }, /^已落印，另开一案再审/],
+    ["a reopening, final at once", { verdict: "PASSED", kind: "REOPEN" }, /^已落印(?! ·|，)/],
+    ["before the reload brings the verdict", { verdict: null }, /^已落印(?! ·|，)/],
+  ])("the strip promises no approval for a seal that gets none: %s", async (_, over, title) => {
+    mockGet.mockResolvedValue({
+      data: { id: "j-1", case_number: "CN-2026-0021", soul: "s-1", soul_name: "赵志强", civilization: "CHINESE", court: "第一殿", claimed_by: 7, claimed_by_name: "阎罗", is_final: true, concluded_at: null, ...over },
+    });
+    renderOfficer(<Detail target={{ type: "judgment", id: "j-1" }} from="审判" onBack={() => {}} onSettled={() => {}} next={{ name: "王桂兰", left: 5, onNext: jest.fn() }} />);
+    fireEvent.press(await screen.findByTestId("judgment-judge"));
+    fireEvent.press(screen.getByTestId("mock-seal"));
+    const strip = await screen.findByTestId("detail-sealed");
+    expect(strip).toHaveTextContent(title);
+    expect(strip).not.toHaveTextContent(/进入审批|驳回会重开一案/);
   });
 
   it.each([

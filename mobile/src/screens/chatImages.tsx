@@ -160,8 +160,10 @@ export function ChatImageMessage({ image, mine, ts, now, onOpen, receipt }: { im
 /** 失败的图是不是还值得再试:服务器说了「不行」的(静音、已关闭、文件本身不合格)不再试。 */
 const retryable = (o: Outgoing) => o.state === "failed" && !o.refused;
 
-/** 重试与删除并排:上下放大点按区,左右不放大,免得两个键互相抢。 */
+/** 重试与删除并排:上下放大点按区,左右各 4,只用在间距 8 的一行里,免得两个键互相抢。 */
 export const ROW_HIT = { top: 15, bottom: 15, left: 4, right: 4 };
+/** 图下那一行两个键紧挨着(没有间距),左右不放大。 */
+const TIGHT_ROW_HIT = { ...ROW_HIT, left: 0, right: 0 };
 
 /** 失败的原因行(有明确原因时);没有原因的失败只有「没能发出 · 重试」。 */
 function reasonKey(code: string): string | null {
@@ -212,13 +214,13 @@ export function PendingImage({ o, progress, onResend, onDismiss }: { o: Outgoing
               {`! ${tr("soul_app.chat.image.failed")}`}
             </AlertTxt>
             {retryable(o) ? (
-              <Press testID="resend" accessibilityRole="button" onPress={onResend} hitSlop={ROW_HIT}>
+              <Press testID="resend" accessibilityRole="button" onPress={onResend} hitSlop={TIGHT_ROW_HIT}>
                 <Txt variant="meta" tone="ink" style={styles.underline}>
                   {` · ${tr("soul_app.circle.media.retry")}`}
                 </Txt>
               </Press>
             ) : null}
-            <Press testID="dismiss" accessibilityRole="button" onPress={onDismiss} hitSlop={ROW_HIT}>
+            <Press testID="dismiss" accessibilityRole="button" onPress={onDismiss} hitSlop={TIGHT_ROW_HIT}>
               <Txt variant="meta" tone="ink" style={styles.underline}>
                 {` · ${tr("soul_app.chat.receipt.delete")}`}
               </Txt>

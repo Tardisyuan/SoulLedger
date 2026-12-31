@@ -7,8 +7,9 @@
  * opens that judgment over it in turn: a small stack inside this one detail, 返回 pops it (the shell still has one
  * level). The detail underneath stays mounted, so an open decision sheet or a typed comment is still there.
  */
-import { JUDGMENT_COMMENT_MAX, judgmentApi } from "@soulledger/core/api/judgment";
+import { JUDGMENT_COMMENT_MAX, judgmentApi, type JudgmentDetail as Judgment } from "@soulledger/core/api/judgment";
 import { courtLabel } from "@soulledger/core/domain/courts";
+import { sealGoesToApproval } from "@soulledger/core/domain/verdictNames";
 import { dispatchApi } from "@soulledger/core/api/dispatch";
 import { officerAppApi, type TodoFacts, type TodoItemDetail, type TodoKind } from "@soulledger/core/api/officer-app";
 import { soulAccountsApi } from "@soulledger/core/api/soul-accounts";
@@ -253,18 +254,24 @@ function BarButton({ testID, ink, grow, title, caption, label, onPress }: { test
 
 /**
  * 「已落印」 (第五十批 C1): under the title, on card2, radius 10 -- the hall's seal at 44 (one of the four places a
- * civilization's colour goes), 「已落印 · 进入审批」 and the time with 「驳回会重开一案」.
+ * civilization's colour goes), what the seal led to and the time. The approval copy (「进入审批」「驳回会重开一案」) only for
+ * a verdict that goes to approval, by the seal sheet's own rule; until the reload brings the verdict, just 「已落印」.
  */
-function SealedStrip({ civilization, court, at }: { civilization: string | null | undefined; court?: string | null; at?: string | null }) {
+function SealedStrip({ judgment }: { judgment: Judgment }) {
   const { t } = useI18n();
   const theme = useTheme();
+  const { civilization, court, verdict } = judgment;
+  const original = (judgment.kind ?? "ORIGINAL") === "ORIGINAL";
+  const toApproval = !!verdict && sealGoesToApproval(original, civilization, verdict);
+  const heardAgain = !!verdict && original && !toApproval;
+  const time = formatWhen(judgment.concluded_at);
   return (
     <View testID="detail-sealed" style={{ flexDirection: "row", alignItems: "center", gap: space[3], padding: space[3], borderRadius: radius.dialog, backgroundColor: theme.s2 }}>
       <DossierSeal testID="detail-sealed-seal" civilization={civilization} court={court} size={44} stamp label={t("officer_app.seal.a11y")} />
       <View style={{ flex: 1, gap: 2 }}>
-        <Txt variant="section">{t("officer_app.detail.sealed")}</Txt>
+        <Txt variant="section">{t(toApproval ? "officer_app.detail.sealed" : heardAgain ? "officer_app.seal.done_retry" : "officer_app.seal.done")}</Txt>
         <Txt variant="caption" tone="muted">
-          {t("officer_app.detail.sealed_meta", { time: formatWhen(at) })}
+          {toApproval ? t("officer_app.detail.sealed_meta", { time }) : time}
         </Txt>
       </View>
     </View>
@@ -541,7 +548,7 @@ function JudgmentDetail({
             </View>
             {data.concluded_at && !done ? <DossierSeal testID="judgment-seal" civilization={data.civilization} court={data.court} size={40} stamp={sealed} label={t("officer_app.seal.a11y")} /> : null}
           </View>
-          {done ? <SealedStrip civilization={data.civilization} court={data.court} at={data.concluded_at} /> : null}
+          {done ? <SealedStrip judgment={data} /> : null}
           <View testID={done ? "detail-dimmed" : undefined} style={{ gap: space[4], opacity: done ? DONE_OPACITY : 1 }}>
           <Txt variant="caption" tone="muted">{[courtLabel(t, data.court, locale), data.claimed_by_name].filter(Boolean).join(" · ")}</Txt>
           {/* Sealed but still in approval: `is_final` stays false until the chain ends, yet 「待宣判」 is over. */}

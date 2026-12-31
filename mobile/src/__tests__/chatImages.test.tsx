@@ -347,6 +347,8 @@ describe("an image on its way", () => {
     expect(screen.queryByTestId("pending-image-mask")).toBeNull();
     const retry = screen.getByTestId("resend");
     expect(within(retry).getByText(" · 重试")).toBeTruthy();
+    // 与「删除」紧挨着,没有间距:左右不放大,免得「删除」盖住「重试」的右边。
+    expect([retry.props.hitSlop.right, screen.getByTestId("dismiss").props.hitSlop.left]).toEqual([0, 0]);
     fireEvent.press(retry);
     expect(chat.resend).toHaveBeenCalledWith("t1");
     expect(chat.dismiss).not.toHaveBeenCalled();

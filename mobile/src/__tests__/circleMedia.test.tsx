@@ -342,7 +342,11 @@ describe("composer", () => {
     expect(screen.getByTestId("post-submit-reason").props.children).toBe("有图片没传上去：重试或移除");
     expect(await screen.findByText("每张不超过 5 MB")).toBeTruthy(); // 原因:大小
 
-    await act(async () => fireEvent.press(screen.getByTestId("upload-0-retry")));
+    // 两个键并排:放大的点按区加起来不超过间距,否则后画的「移除」盖住「重试」的右边。
+    const retry = screen.getByTestId("upload-0-retry");
+    const gap = StyleSheet.flatten(screen.getByTestId("upload-0-actions").props.style).gap;
+    expect(retry.props.hitSlop.right + screen.getByTestId("upload-0-remove").props.hitSlop.left).toBeLessThanOrEqual(gap);
+    await act(async () => fireEvent.press(retry));
     await waitFor(() => expect(screen.queryByTestId("upload-0-failed")).toBeNull());
     expect(disabled()).toBe(false);
     expect(calls.filter((c) => c.url === "/me/social/media/")).toHaveLength(2);

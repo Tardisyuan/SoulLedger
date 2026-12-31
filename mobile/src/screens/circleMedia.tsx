@@ -311,11 +311,11 @@ export function ComposeMediaTray({ uploads, onAdd }: { uploads: Uploads; onAdd: 
                   <AlertTxt testID={`upload-${i}-failed`} variant="caption" tone="negInk">
                     {tr("soul_app.circle.media.failed")}
                   </AlertTxt>
-                  <View style={styles.actions}>
-                    <Press testID={`upload-${i}-retry`} accessibilityRole="button" onPress={() => uploads.retry(it.key)} hitSlop={11} style={[styles.action, { borderColor: t.hair2 }]}>
+                  <View testID={`upload-${i}-actions`} style={styles.actions}>
+                    <Press testID={`upload-${i}-retry`} accessibilityRole="button" onPress={() => uploads.retry(it.key)} hitSlop={ACTION_HIT} style={[styles.action, { borderColor: t.hair2 }]}>
                       <Txt variant="label">{tr("soul_app.circle.media.retry")}</Txt>
                     </Press>
-                    <Press testID={`upload-${i}-remove`} accessibilityRole="button" onPress={() => uploads.remove(it.key)} hitSlop={11} style={[styles.action, { borderColor: t.hair2 }]}>
+                    <Press testID={`upload-${i}-remove`} accessibilityRole="button" onPress={() => uploads.remove(it.key)} hitSlop={ACTION_HIT} style={[styles.action, { borderColor: t.hair2 }]}>
                       <Txt variant="label">{tr("soul_app.circle.media.remove")}</Txt>
                     </Press>
                   </View>
@@ -357,6 +357,9 @@ export function ComposeMediaTray({ uploads, onAdd }: { uploads: Uploads; onAdd: 
     </View>
   );
 }
+
+/** 重试与移除只隔 4:左右各放大 2,再多后画的「移除」就盖住「重试」的右边,点重试成了移除。 */
+const ACTION_HIT = { top: 11, bottom: 11, left: 2, right: 2 };
 
 const styles = StyleSheet.create({
   grid: { flexDirection: "row", flexWrap: "wrap", gap: GAP, marginTop: 12 },
