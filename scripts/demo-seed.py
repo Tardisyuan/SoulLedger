@@ -819,7 +819,8 @@ def seed_rebirth_states(admin):
         return
     for app, status in zip(rows[:2], ("EXCEPTION", "APPEAL"), strict=True):
         app.workflow.status = status
-        app.workflow.save(update_fields=["status"])  # post_save → `rebirth.sync_from_workflow`
+        app.workflow.save(update_fields=["status"])
+        rebirth.sync_from_workflow(app.workflow_id)  # nothing in the app writes these two states; the seed does both halves
     ended = rows[2]
     ended.workflow.terminate(admin, "申请人另有未结之案,先行终止。")
     try:
