@@ -24,6 +24,11 @@ import { fieldControl } from "@/src/components/ui/Field";
 import { cn } from "@/lib/utils";
 import { responseCode, responseData } from "@soulledger/core/api/client";
 
+/** 审判、城隍、土地公恢复被拒的 code(backend/apps/judgment/recycle.py),各有一句 `recycle_bin.restore_refused.<code>`。 */
+const RESTORE_REFUSALS = new Set([
+  "open_case", "restore_soul_deleted", "restore_case_over", "name_taken", "region_taken", "restore_city_god_deleted",
+]);
+
 /**
  * Global recycle bin (Stage 4 §4.7) — one screen listing soft-deleted
  * PARENT rows across every registered entity type (today: souls, roles and
@@ -75,8 +80,11 @@ export default function RecycleBinPage() {
     // `template_role_missing` (backend/apps/perm/matrix.py::template_restore_refusal):
     // a workflow template naming roles that are gone. Say which, not just "failed".
     onError: (err) => {
+      const code = responseCode(err) ?? "";
       showToast(
-        responseCode(err) === "template_role_missing"
+        RESTORE_REFUSALS.has(code)
+          ? t(`recycle_bin.restore_refused.${code}`)
+          : code === "template_role_missing"
           ? t("recycle_bin.restore_missing_roles", {
               roles: (responseData<{ missing_roles: string[] }>(err)?.missing_roles ?? []).join("、"),
             })

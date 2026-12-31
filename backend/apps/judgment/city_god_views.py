@@ -116,9 +116,10 @@ class CityGodSerializer(serializers.ModelSerializer):
         return [b for b in CityGodBureau.values if b in chosen]
 
     def validate_is_default(self, value):
-        current = self._siblings().filter(is_default=True).first() if value else None
-        if current is not None:
-            raise serializers.ValidationError(_refusal("default_taken", city_god=current.name))
+        """本殿的兜底只能换人,不能取消(没有兜底,出身地对不上的死亡登记都会被拒):把另一位设为兜底,
+        原来那位就让出来(`CityGodViewSet._save`)。"""
+        if not value and self.instance is not None and self.instance.is_default:
+            raise serializers.ValidationError(_refusal("default_required", city_god=self.instance.name))
         return value
 
     def validate_officer_ids(self, value):
@@ -131,7 +132,8 @@ class CityGodSerializer(serializers.ModelSerializer):
 
 
 class CityGodViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUserViewSetMixin, viewsets.ModelViewSet):
-    """本殿的城隍(只有地府有)。删除是软删,名下还有没解送的案子时 409 `city_god_has_open_cases`。"""
+    """本殿的城隍(只有地府有)。删除是软删,进回收站;名下还有没解送的案子、还有土地公,或它是本殿的兜底时 409
+    (`city_god_has_open_cases` / `city_god_has_tudi_gods` / `city_god_is_default`)。"""
 
     permission_classes = [TenantPermission, CodenamePermission]
     # 城隍一族(用户 2026-10-29 第 3 条):看 city_god.read,增改删与候选名单 city_god.manage(原 judgment.assign)。
@@ -176,6 +178,10 @@ class CityGodViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUserViewS
         # 两个请求同时抢同一个名字 / 兜底:部分唯一约束挡住,答 400 而不是 500。
         try:
             with transaction.atomic():
+                if serializer.validated_data.get("is_default"):
+                    for old in serializer._siblings().filter(is_default=True):
+                        old.is_default = False
+                        old.save(update_fields=["is_default"])
                 serializer.save(**extra)
         except IntegrityError:
             raise serializers.ValidationError(
@@ -202,6 +208,12 @@ class CityGodViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUserViewS
                            "This city god still has cases awaiting review; send them on or transfer "
                                       "them first.",
                            count=open_cases)
+        if god.tudi_gods.filter(is_deleted=False).exists():
+            return problem(status.HTTP_409_CONFLICT, "city_god_has_tudi_gods",
+                           "Earth gods report to this city god; move them to another one first.")
+        if god.is_default:
+            return problem(status.HTTP_409_CONFLICT, "city_god_is_default",
+                           "This is the hall's default city god; make another one the default first.")
         god.soft_delete(user=request.user)
         return Response(status=status.HTTP_204_NO_CONTENT)
 

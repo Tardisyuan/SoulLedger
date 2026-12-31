@@ -202,6 +202,16 @@ describe("RecycleBinPage columns", () => {
     );
     expect(mockShowToast).not.toHaveBeenCalledWith("recycle_bin.restore_error", "error");
   });
+
+  it("says why a withdrawn case cannot come back", async () => {
+    mockUser = { role: "JUDGE", permissions: READ_RESTORE };
+    (recycleBinApi.restore as jest.Mock).mockRejectedValue({
+      response: { status: 400, data: { detail: "x", code: "restore_case_over" } },
+    });
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "recycle_bin.restore" }));
+    await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith("recycle_bin.restore_refused.restore_case_over", "error"));
+  });
 });
 
 // 审计 1017 #15:类型与搜索都在本地筛 —— 接口一次返回全部条目,不再多请求。

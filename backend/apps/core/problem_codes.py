@@ -67,6 +67,8 @@ class ProblemCode(StrEnum):
     CASE_TYPE_REQUIRED = "case_type_required"
     CHAT_NOT_CONFIGURED = "chat_not_configured"
     CITY_GOD_HAS_OPEN_CASES = "city_god_has_open_cases"
+    CITY_GOD_HAS_TUDI_GODS = "city_god_has_tudi_gods"
+    CITY_GOD_IS_DEFAULT = "city_god_is_default"
     CITY_GODS_DIYU_ONLY = "city_gods_diyu_only"
     CIVILIZATION_MISMATCH = "civilization_mismatch"
     CIVILIZATION_OR_SOUL = "civilization_or_soul"
@@ -571,6 +573,10 @@ class ProblemCode(StrEnum):
     TIMEOUT = "timeout"
     READ_ONLY = "read_only"
     EXECUTION_ERROR = "execution_error"
+    REGION_TAKEN = "region_taken"
+    RESTORE_CASE_OVER = "restore_case_over"
+    RESTORE_CITY_GOD_DELETED = "restore_city_god_deleted"
+    RESTORE_SOUL_DELETED = "restore_soul_deleted"
 
 
 PROBLEM_CODES = frozenset(c.value for c in ProblemCode)

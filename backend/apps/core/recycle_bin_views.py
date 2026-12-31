@@ -124,7 +124,12 @@ class RecycleBinRestoreRefusalSerializer(ProblemSerializer):
     refused Egyptian weighing; they never come back through the bin); the other 400s carry
     `error` alone."""
 
-    code = serializers.ChoiceField(choices=["template_role_missing", "system_void"], required=False)
+    code = serializers.ChoiceField(choices=[
+        "template_role_missing", "system_void",
+        # A withdrawn case, a deleted city god or earth god (apps/judgment/recycle.py): its place is taken or gone.
+        "open_case", "restore_soul_deleted", "restore_case_over", "name_taken", "region_taken",
+        "restore_city_god_deleted",
+    ], required=False)
     missing_roles = serializers.ListField(child=serializers.CharField(), required=False)
 
 

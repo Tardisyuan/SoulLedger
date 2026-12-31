@@ -1174,14 +1174,25 @@
       "role": "角色",
       "social_post": "帖子",
       "social_comment": "评论",
-      "workflow_template": "审批流模板"
+      "workflow_template": "审批流模板",
+      "judgment": "审判",
+      "city_god": "城隍",
+      "tudi_god": "土地公"
     },
     "col_location": "原位置",
     "col_deleted_by": "删除人",
     "restore_missing_roles": "不能恢复：此审批流模板引用的角色已不存在（{{roles}}）。请先恢复或重建这些角色。",
     "search": "搜索名称、删除理由、删除人或原位置",
     "all_types": "全部类型",
-    "no_match": "没有符合筛选的条目"
+    "no_match": "没有符合筛选的条目",
+    "restore_refused": {
+      "open_case": "不能恢复：这个灵魂已经有另一件没结的审判",
+      "restore_soul_deleted": "不能恢复：这件审判的灵魂还在回收站里，先恢复灵魂",
+      "restore_case_over": "不能恢复：这个灵魂已经过了审判这一步，这件审判恢复了也结不了",
+      "name_taken": "不能恢复：本殿已经有同名的一位，先给那一位改名",
+      "region_taken": "不能恢复：它管的地名里有的已归另一位城隍管，先从那一位名下去掉",
+      "restore_city_god_deleted": "不能恢复：它的上级城隍还在回收站里，先恢复那位城隍"
+    }
   },
   "permissions": {
     "title": "权限管理",
@@ -9386,17 +9397,19 @@
     "deleted_toast": "城隍已删除",
     "error": {
       "region_taken": "「{{region}}」已归{{city_god}}管，一个地名只能属于一位城隍",
-      "default_taken": "本殿的兜底城隍已是{{city_god}}，先取消它再设这一位",
       "name_taken": "本殿已有一位叫「{{name}}」的城隍",
       "invalid_officer": "这位官员不在本殿能办案的名单里",
       "city_god_has_open_cases": "{{name}}名下还有 {{count}} 件没解送，先解送或改交再删",
       "city_gods_diyu_only": "只有地府的殿能设城隍",
       "city_god_has_tudi_gods": "{{city_god}}名下有土地公，而土地公的上级只能是县城隍；先把土地公改交别的城隍再改级别",
-      "tudi_city_god_not_county": "土地公的上级只能是县城隍"
+      "tudi_city_god_not_county": "土地公的上级只能是县城隍",
+      "default_required": "{{city_god}}是本殿的兜底城隍，不能直接取消；把另一位设为兜底，它就自动让出",
+      "city_god_is_default": "{{name}}是本殿的兜底城隍，先把另一位设为兜底再删",
+      "delete_has_tudi_gods": "{{name}}名下还有土地公，先把他们改交别的城隍再删"
     },
     "no_officers": "名下没有官员：这位城隍的案子只有殿管理员能办",
     "default_regions": "没写中任何一位的案子",
-    "default_current": "现在的兜底城隍：{{name}}",
+    "default_current": "现在的兜底城隍：{{name}}。设了这一位，它就让出。",
     "default_none": "本殿现在没有兜底城隍",
     "go_to_queue": "去初审队列",
     "rank": "级别",

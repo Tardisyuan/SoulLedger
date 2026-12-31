@@ -1174,14 +1174,25 @@
       "role": "Role",
       "social_post": "Post",
       "social_comment": "Comment",
-      "workflow_template": "Workflow template"
+      "workflow_template": "Workflow template",
+      "judgment": "Judgment",
+      "city_god": "City God",
+      "tudi_god": "Earth God"
     },
     "col_location": "Original location",
     "col_deleted_by": "Deleted by",
     "restore_missing_roles": "Cannot restore: this workflow template names roles that no longer exist ({{roles}}). Restore or recreate them first.",
     "search": "Search name, reason, deleted by or location",
     "all_types": "All types",
-    "no_match": "Nothing matches these filters"
+    "no_match": "Nothing matches these filters",
+    "restore_refused": {
+      "open_case": "Cannot restore: this soul already has another open case",
+      "restore_soul_deleted": "Cannot restore: the soul of this case is in the recycle bin; restore the soul first",
+      "restore_case_over": "Cannot restore: this soul is past judgment, so the case could no longer be concluded",
+      "name_taken": "Cannot restore: this hall already has one by that name; rename that one first",
+      "region_taken": "Cannot restore: another City God now has one of its places; remove the place there first",
+      "restore_city_god_deleted": "Cannot restore: the City God above it is in the recycle bin; restore that one first"
+    }
   },
   "permissions": {
     "title": "Permission Management",
@@ -9386,17 +9397,19 @@
     "deleted_toast": "City God deleted",
     "error": {
       "region_taken": "{{region}} already belongs to {{city_god}}; a place can belong to one City God only",
-      "default_taken": "{{city_god}} is already this hall’s default; turn that off first",
       "name_taken": "This hall already has a City God named {{name}}",
       "invalid_officer": "This officer can’t take cases in this hall",
       "city_god_has_open_cases": "{{name}} still has {{count}} cases not sent on; send them on or move them first",
       "city_gods_diyu_only": "Only halls of the Chinese Diyu can have City Gods",
       "city_god_has_tudi_gods": "{{city_god}} has Earth Gods under it, and an Earth God reports only to a county City God; move them to another City God first",
-      "tudi_city_god_not_county": "An Earth God reports only to a county City God"
+      "tudi_city_god_not_county": "An Earth God reports only to a county City God",
+      "default_required": "{{city_god}} is this hall’s default and cannot simply be turned off; make another one the default and it steps down",
+      "city_god_is_default": "{{name}} is this hall’s default; make another one the default first",
+      "delete_has_tudi_gods": "{{name}} still has Earth Gods under it; move them to another City God first"
     },
     "no_officers": "No officers: only hall administrators can act on this City God’s cases",
     "default_regions": "Cases whose place matches no one",
-    "default_current": "Current default: {{name}}",
+    "default_current": "Current default: {{name}}. It steps down when this one is set.",
     "default_none": "This hall has no default City God now",
     "go_to_queue": "Open the review queue",
     "rank": "Rank",
