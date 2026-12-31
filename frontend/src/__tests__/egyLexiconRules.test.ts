@@ -99,7 +99,7 @@ const offenders = (keys: string[], bad: Rule) =>
   keys.filter((k) => bad(EGY[k], k)).map((k) => `${k}: ${EGY[k]}`);
 
 /** 技术词原样引用(词表「技术词不转写」):缩写与角色码。 */
-const CAPS_ALLOWED = new Set(["IP", "PNG", "JPEG", "MB", "MODERATOR", "ID", "GLM", "JSON", "PDF", "CSV", "HEIC", "GBK", "UTF", "VIEWER", "III", "SENTENTIA", "SLO", "INP", "README", "HOSPITAL", "POLICE"]); // HOSPITAL / POLICE: X-Source-System 请求头里的来源代码原样(第六十六批 death_sync.api_keys.allowed_sources_hint);README: 文件名原样(第四十七批 demo.build.contact);SLO / INP: 「系统状况」页的服务目标与 Web Vitals 指标名(第四十六批); // SENTENTIA: 欧洲判决文书的装饰标题与印文,拉丁文「判决」原样大写(v4 第五 / 六批,用户 2026-11-06 定); // III: 出处「Inf. III」(但丁《地狱篇》第三歌,第五十七批 c); // VIEWER: 用户导入模板里的角色字面值(第三十五批);HEIC / GBK / UTF(-8): 图片格式与文件编码名(第三十三批);PDF / CSV: 文件格式名(第三十一批);JSON: 权限配置文件格式名(第十六批);GLM: 智谱的模型名,平台下拉(2026-09-30)
+const CAPS_ALLOWED = new Set(["IP", "PNG", "JPEG", "MB", "MODERATOR", "ID", "GLM", "JSON", "PDF", "CSV", "HEIC", "GBK", "UTF", "VIEWER", "III", "SENTENTIA", "SLO", "INP", "README", "HOSPITAL", "POLICE", "UTC"]); // HOSPITAL / POLICE: X-Source-System 请求头里的来源代码原样(第六十六批 death_sync.api_keys.allowed_sources_hint);README: 文件名原样(第四十七批 demo.build.contact);SLO / INP: 「系统状况」页的服务目标与 Web Vitals 指标名(第四十六批); // SENTENTIA: 欧洲判决文书的装饰标题与印文,拉丁文「判决」原样大写(v4 第五 / 六批,用户 2026-11-06 定); // III: 出处「Inf. III」(但丁《地狱篇》第三歌,第五十七批 c); // VIEWER: 用户导入模板里的角色字面值(第三十五批);HEIC / GBK / UTF(-8): 图片格式与文件编码名(第三十三批);PDF / CSV: 文件格式名(第三十一批);JSON: 权限配置文件格式名(第十六批);GLM: 智谱的模型名,平台下拉(2026-09-30)
 
 /** 已确认改掉的英文残留。新发现一个,改掉之后加进来。 */
 const ENGLISH_RESIDUE = [
@@ -398,7 +398,6 @@ const TECHNICAL: Record<string, string[]> = {
   "ai_assist.screen.model": ["{model}"],
   // 第六十六批:请求头名、来源代码与网址协议前缀照原样(记号去掉两端标点后比对,所以 http:// 记作 http)。
   "death_sync.api_keys.allowed_sources_hint": ["X-Source-System", "HOSPITAL", "POLICE"],
-  "death_sync.webhooks.url_invalid": ["http", "https"],
 };
 
 /** 空白切出的记号去掉两端标点(括号、引号、逗号、句点……),留下可与 TECHNICAL 比对的原形。 */
@@ -669,7 +668,7 @@ const PROPER_NAMES = [
   // 规则:凡是「要用户照抄去别处输入的词」才算专名;不是随手把英文词放进来的口子。
   "Authenticator",
   // 第三十三批(Design):HEIC / GBK / UTF 是格式与编码名;Excel 的「CSV UTF-8」是要用户在 Excel 里找的菜单,Ctrl 是键名(同 Esc)。
-  "HEIC", "GBK", "UTF", "Excel", "Ctrl",
+  "HEIC", "GBK", "UTF", "Excel", "Ctrl", "UTC",
   // 同一条规则用于「供应商」区块的平台下拉(画布 provider-platforms,2026-09-30):厂商 / 产品名原样。
   "DeepSeek", "Qwen", "Kimi", "Doubao", "Gemini", "SiliconFlow", "OpenRouter", "Ollama",
   // v4(Design 第七批,2026-11-06,用户同意):地府十二时辰照地府拼音的惯例(Hai 已是词根,同形,不另登);
@@ -847,7 +846,8 @@ describe("egy 词表规则", () => {
     // 703 → 698:2026-12-28 分诊并进案卷台、审计无权限页改用 403,五个键没有代码读了,删掉;同日「一页一个名字」,
     // 标题跟菜单走,realms.title 随包回填为菜单的 Iri Ta。
     // 698 → 697:同日定时任务页改用共用的殿名写法,scheduler.groups.tenant 没有代码读了,删掉。
-    expect(Object.keys(table)).toHaveLength(697);
+    // 697 → 683:2027-01-01 规则变了,仍写旧规则的 egy 句子删掉,读作英文(不再造新词,见 egyPendingKeys.json)。
+    expect(Object.keys(table)).toHaveLength(683);
     const drift = Object.entries(table)
       .filter(([k, v]) => EGY[k] !== v)
       .map(([k, v]) => `${k}: 表=${v} 包=${EGY[k]}`);

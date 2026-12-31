@@ -652,11 +652,9 @@
       "correct_settlement": {
         "action": "Semawy Khetem",
         "title": "Semawy Khetem-N",
-        "message": "Ba Iyi Er Sekher-N; Wedja Hena Sekher Smen; Khet Sesh Em Medu Maa.",
         "reason": "Khet",
         "reason_required": "Sesh Khet Em Tepy",
         "confirm": "Semawy",
-        "success": "Semawy Khetem-N; Ba Em Sekher-N",
         "failed": "Nen Semawy Khetem"
       },
       "case_open": "Nen Khetem Djer",
@@ -834,8 +832,7 @@
       "NONE": "Qeres Maat",
       "EARLY_DEATH": "Mut Em Ankh Nedjes",
       "NAMELESS": "Nen Ren",
-      "IMPROPER_BURIAL": "Qeres Nen Maat",
-      "help": "Qeres Maat: Wet Hru 70, Er Khet Ba Shem Er Wesekhet Maaty; Tepy: Nen Shesep. Mut Em Ankh Nedjes: Nen Wedja, Er Sekhet Aaru. Nen Ren: Nen Aq Er Duat. Qeres Nen Maat (Khat Nen Neb, Nen Heka): Shem Nen Khetem. Wedja 2: Em Smen Djet."
+      "IMPROPER_BURIAL": "Qeres Nen Maat"
     },
     "baptism": {
       "label": "Baptisma",
@@ -2605,12 +2602,10 @@
         "wavering_has_no_destination": "Fai Nen Smen: Nen Wat. Fekh Wat Er Ta, Er Khet Khetem · Fai Ib Mawy.",
         "wavering_with_open_cross": "Wedja Ta Ky Nen Khetem Djer: Khetem Tepy, Er Khet Wehem Fai.",
         "weighing_in_progress": "Wat Hesy Fai Ib Em Iri: Djehuty, Djadjat En Maat, Heru, Wesir (Er Ammit) Tepy · Er Khet Iri.",
-        "weighing_rejected": "Wat Hesy Fai Ib Khesef-N: Wen Mawy Er Sepret · Nen Iri.",
         "weighing_wavers": "Sekher Em Fai Nen Smen: Nen Iri. Fai Ib Mawy.",
         "approval_flow_required": "Wedja Tepy: Khetem Em Wat Hesy Wa.",
         "weighing_flow_required": "Sep Kemet: Khetem Em Wat Hesy Fai Ib Wa."
-      },
-      "wavering_hint": "«Fai Nen Smen» Er «Wehem Wedja»: Djehuty Sesh; Fai Ib Mawy. Nen Wat."
+      }
     },
     "duat_stage": {
       "EMBALMING": "Em Wet",
@@ -2802,7 +2797,6 @@
     "withdraw_conclusion": {
       "button": "Fekh Khetem",
       "hint": "Sab Henen Nen Iri Djer: Fekh Khetem Pen, Fekh Wat Hesy; Sep Mawy, Wedja Wehem.",
-      "confirm": "Fekh Khetem Pen? Wat Hesy Fekh, Sekher Fekh; Sep Mawy Er Sab Wedja Pen.",
       "done": "Khetem Fekh-N. Sep Mawy: {{case_number}}",
       "refusal": {
         "not_withdrawable": "Wedja Tepy Khetem-N Wa: Fekh Khetem.",
@@ -4746,7 +4740,6 @@
       "cooldown_days": "Hru Tera Qebeh Dbh Wehem Mesut",
       "cooldown_invalid": "Sesh Hesb, 0 Er 365",
       "rebirth_quota_title": "Sep Wehem Mesut Er Pehwy · Abed",
-      "rebirth_quota_body": "Wat Neb · Abed Neb: Sep Wehem Mesut Er Pehwy. Nen Sesh: Nen Er Pehwy. Nen Aq: Ba Em Smen Er Abed Em Khet.",
       "rebirth_quota_unlimited": "Nen Er Pehwy",
       "rebirth_quota_limit_col": "Abed Neb · Er Pehwy",
       "rebirth_quota_used_col": "Abed Pen · Iri-N",
@@ -4757,7 +4750,6 @@
       "saved": "Smen Sau-N",
       "save_failed": "Nen Sau Smen",
       "security": "Sa",
-      "rebirth_quota_body_single": "Wehem Mesut Em Abed: Hesb Wer. Nen Sesh = Nen Hesb. Hesb Neb: Ba Em Smen Wehem Mesut Er Abed Ky, Er Hesb Wer Semawy.",
       "rebirth_quota_single_row": "Wehem Mesut · Abed"
     }
   },
@@ -5320,7 +5312,6 @@
         "ALIVE": "Em Ankh Djer. Er Khet Ankh Pen Khetem, Wedja Hena Sekher Iri-N: Dbh Wehem Mesut Wenen.",
         "JUDGING": "Wedja Nen Khetem Djer. Er Khet Khetem, Sekher Iri-N: Dbh Wehem Mesut Wenen.",
         "DISPOSED": "Sekher Iri-N; Nen Em Wehem Mesut Djer. Er Khet Wesekhet Redi Er Wehem Mesut: Dbh Wenen.",
-        "LOST": "Sesh-Ek: Nen Gem. Nen Dbh Min. Sesh Er Wesekhet.",
         "SETTLED": "Ankh Pen Khetem-N. Nen Dbh Wehem Mesut Mawy."
       },
       "state_note": {
@@ -5367,7 +5358,6 @@
     },
     "errors": {
       "invalid_credentials": "Ren Hesb Ba Er Sekhem Nen Maat",
-      "initial_password_expired": "Sekhem Tepy Mut. Wat Sesh Wenen: «Nen Rekh Sekhem» Em Aq, Wehem Sekhem Djes-Ek. Ky: Dbh Sab Er Wehem Sekhem.",
       "rate_limited": "Aq Hau. Wehem Er Khet",
       "invalid_old_password": "Sekhem Tepy Nen Maat",
       "password_unchanged": "Sekhem Mawy Nen Wa Hena Sekhem-Ek",
@@ -5727,7 +5717,6 @@
         "pending": "Nen Menkh Djer · Wa-Ek",
         "pending_note": "Medu Djeseru Em. Ky Maa Er Khet Menkh. Nen Iri Khet.",
         "hidden": "Imen-N · Ky Nen Maa",
-        "hidden_note": "Wesekhet Imen-N; Wa-Ek Maa.",
         "comments": "Wesheb {{n}}",
         "more": "Ky"
       },
@@ -5740,7 +5729,6 @@
         "more": "Wesheb Ky"
       },
       "muted": {
-        "body": "Ger Er-Ek: Nen Medu, Nen Wesheb. Sesh Er Wesekhet Wenen.",
         "until": "Er {{time}}",
         "reason": "Khet Wesekhet: {{reason}}"
       },
@@ -5849,8 +5837,7 @@
       },
       "screening": {
         "masked": "Per-N Er Neb. Medu Nedjes Iri Ky-N.",
-        "pending_review": "Per-N; Em Wedja. Er Hesy: Djes-Ek Wa Maa.",
-        "hidden": "Nen Shesep Em Maat Djes-Ef; Imen-N."
+        "pending_review": "Per-N; Em Wedja. Er Hesy: Djes-Ek Wa Maa."
       }
     },
     "sentence": {
@@ -6401,7 +6388,6 @@
       "unresolved": "Nen Wedja Djer",
       "group_terms": "Ren Medu",
       "q_appeals": "Sepret 3",
-      "a_appeals": "Sepret Wedja: Wedja Khetem Nen Maat Er-Ek; Hab Er Hru Khetem · Sep 2 Er Pehwy, Fekh Hesb. Sepret Wehem Mesut: Dbh Wehem Mesut Khesef-N · Sep Wa. Sepret Mut Nen Maat: Em Nut Mut Nen Maat · Er Chenghuang; Nen Maat: Wehem Hab Wenen Er Khet.",
       "q_merit": "Nefer Hena Isfet",
       "a_merit": "Sesh Ankh Pen: Iri Nefer = Nefer, Iri Isfet = Isfet. Nefer — Isfet: Hesb Hery «Sesh Ankh Pen».",
       "q_disposition": "Sekher",
@@ -6475,7 +6461,6 @@
       "note_label": "Wesheb Chenghuang",
       "plea_label": "Khet-Ek",
       "plea_required": "Sesh Khet-Ek",
-      "file_body": "Chenghuang Maa. Khet Dens Hena Maat: Per Tepy, Er Wedja. Nen Maat: Em Smen Er Hru Mut Smen; Er Khet Sepret Wehem.",
       "submit": "Hab Sepret Mut Nen Maat",
       "submitted_toast": "Sepret Mut Nen Maat Hab-N",
       "errors": {
@@ -7127,7 +7112,6 @@
     "word_placeholder": "Sesh Medu Djeseru",
     "word_hint": "Gem Em Sesh Nedjes. Medu Hena Wesheb Mawy Em Maat; Nen Maa Er Khet Maat.",
     "confirm_delete_title": "Fekh Khet Pen?",
-    "confirm_delete_body": "Nen Maa Em Medjat Ba; Sesh Maa Wenen.",
     "confirm_remove_word_body": "Khet Mawy Nen Em Maat Em Medu Pen Er Khet.",
     "mute_lifted": "Fekh-N",
     "mute_expired": "Mut",
@@ -7270,7 +7254,6 @@
     "confirm_approve_title": "Menkh Pen?",
     "confirm_approve_body": "Smi Khesef-N; Medu Maa Wenen. Medu Imen In Medu Djeseru: Menkh Hena.",
     "confirm_mute_title": "Ger {{name}} Hru {{n}}?",
-    "confirm_mute_body": "Em Ger: Nen Medu, Nen Wesheb. Khetem Djes-Ef; Er Fekh Tepy Em «Ger».",
     "tab_count_sr": ", Sep {{n}}",
     "scope_civilization": "Wesekhet Neb Taui Pen"
   },
@@ -7912,8 +7895,7 @@
       "officer_per_hour": "Sab · Aq Neb · Unut Neb",
       "monthly_cap": "Hesb Abed Er Pehwy",
       "monthly_cap_hint": "Nen Sesh: Nen Hesb Er Pehwy. Er Hesb Er Pehwy: Khetem. 80%: Sedjem Sab.",
-      "eval_spend_cap": "Hesb Sip Er Pehwy",
-      "rollover": "Abed Mawy: Hru 1, Unut 8. Hesb Wehem."
+      "eval_spend_cap": "Hesb Sip Er Pehwy"
     },
     "read_only": {
       "max_concurrent": "Hehy Em Iri Er Pehwy",
@@ -8081,7 +8063,6 @@
       "spent": "Hesb-N / Er Pehwy",
       "no_cap": "Nen Smen Er Pehwy",
       "alert_mark": "Sedjem Sab 80%",
-      "cap_note": "80%: Sedjem Sab Er-Ek. Hesb Er Pehwy: Khetem, Sedjem Sab Er-Ek. Abed Mawy: Hru 1, Unut 8 — Wen Djes-Ef; Khetem-Ek: Nen Wen Djes-Ef.",
       "unpriced": "Nen Hesb: {{models}}",
       "quality": "Nefer · Abed Pen",
       "rate_unavailable": "Hehy Medu Nen Wenen",
@@ -8964,7 +8945,6 @@
     },
     "file": "Sepret Wedja",
     "file_title": "Sepret · Wedja Pen",
-    "file_body": "Sab Wedja Ky Maa. Wedja Wa: Sepret 2 Er Pehwy; Fekh: Sep Wa.",
     "reason_label": "Khet",
     "reason_required": "Sesh Khet Em Tepy",
     "evidence_label": "Medu Maat Mawy · Nen Em Tepy",
@@ -8972,8 +8952,6 @@
     "submitted_toast": "Sepret Wedja Hab-N",
     "withdraw": "Fekh",
     "withdraw_title": "Fekh Sepret Pen?",
-    "withdraw_body": "Fekh: Sep Wa. Er Khet: Sepret {{left}} Khery.",
-    "withdraw_body_last": "Fekh: Sep Wa. Sepret 2: Er Khet Nen Sepret.",
     "withdrawn_toast": "Sepret Fekh-N",
     "original_verdict": "Wedja Tepy",
     "new_verdict": "Wedja Mawy",
@@ -9084,7 +9062,6 @@
     },
     "no_officers": "Nen Sab: Sab Hery Wa Iri",
     "default_regions": "Nen Gem Nut",
-    "default_current": "Smen Tepy: {{name}}",
     "default_none": "Nen Smen Tepy Em Wesekhet Pen",
     "go_to_queue": "Er Maa Tepy",
     "bureaus_preset": "Smen Tepy · {{level}}",
@@ -9172,7 +9149,6 @@
     "return": "Khesef Er Semawy",
     "return_note": "Khet",
     "return_note_required": "Sesh Khet Em Tepy",
-    "return_hint": "Sab Hery Sedjem. Er Khet Semawy: Chenghuang Pen Hab.",
     "returned_toast": "Khesef-N · Sab Hery Sedjem",
     "transfer": "Hab Ky",
     "transfer_pick": "Setep Chenghuang",
@@ -9264,7 +9240,6 @@
     "done_body": "Aq Em Ren Hena Sekhem Mawy.",
     "go_login": "Wehem Er Aq",
     "invalid_title": "Menf Nis Nen Wenen",
-    "invalid_body": "Dbh Sab Hery: Wehem Nis.",
     "rate_limited": "Dbh Hau. Wehem Iri Er Khet {{seconds}}",
     "link_note": "Menf Nis: Hru 7, Sep Wa.",
     "reset_invalid_body": "Menf Mut Er Iri-N. Dbh Sab Hery: Wehem Sekhem.",

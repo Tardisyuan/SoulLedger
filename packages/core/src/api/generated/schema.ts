@@ -673,7 +673,8 @@ export interface paths {
          *     权限变更时间线 — 查询权限相关操作的审计日志。
          *
          *     Query params:
-         *         resource: 资源类型,精确匹配(小写,如 role、rolepermission、menu、menubutton);不传时取 6 类权限资源
+         *         resource: 资源类型,精确匹配(小写,如 role、rolepermission、menu、menubutton);不传时取 6 类权限资源,
+         *             加上官员的角色、兼任、机构变更(resource=user 只回这些,不回改名、改邮箱)
          *         action: 操作类型过滤 (CREATE, UPDATE, DELETE, PERMISSION_CHANGE)
          *         start_date: 开始日期 (YYYY-MM-DD)
          *         end_date: 结束日期 (YYYY-MM-DD)
@@ -1182,6 +1183,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/officer-link/check/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description POST /api/v1/auth/officer-link/check/ — 邀请链接(含管理员重置的设置链接)或重置链接现在还能不能用。
+         *     只读;真正的判断仍在提交密码那一步。
+         */
+        post: operations["v1_auth_officer_link_check_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/officer-login/": {
         parameters: {
             query?: never;
@@ -1294,6 +1315,27 @@ export interface paths {
          *     PATCH /api/v1/auth/profile/ — update current user
          */
         patch: operations["v1_auth_profile_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/auth/profile/logins/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description GET /api/v1/auth/profile/logins/
+         *     The caller's own last sign-ins, failed ones included, newest first (DECISIONS 5-U6). Anyone can see here that
+         *     somebody else tried their password; the hall's login log is for administrators only.
+         */
+        get: operations["v1_auth_profile_logins_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/auth/profile/preferences/": {
@@ -1856,8 +1898,9 @@ export interface paths {
          *     `DeathRegistrationViewSet`: the key path scopes by key (fail-closed), the
          *     browser path scopes by tenant, and merging them would weaken one.
          *
-         *     No `destroy`: disabling is `PATCH {"is_active": false}`, which keeps the
-         *     row and its `EventWebhookDelivery` history (the FK is CASCADE). The
+         *     `destroy` is a soft delete, so the `EventWebhookDelivery` history stays; a
+         *     delivery still waiting is given up on its next try (`apps/events/tasks.py`).
+         *     Pausing is `PATCH {"is_active": false}`. The
          *     signing secret is generated here and returned once in the 201 as
          *     `_signing_secret`, exactly like `ExternalApiKeyViewSet._raw_key`.
          *
@@ -1882,8 +1925,9 @@ export interface paths {
          *     `DeathRegistrationViewSet`: the key path scopes by key (fail-closed), the
          *     browser path scopes by tenant, and merging them would weaken one.
          *
-         *     No `destroy`: disabling is `PATCH {"is_active": false}`, which keeps the
-         *     row and its `EventWebhookDelivery` history (the FK is CASCADE). The
+         *     `destroy` is a soft delete, so the `EventWebhookDelivery` history stays; a
+         *     delivery still waiting is given up on its next try (`apps/events/tasks.py`).
+         *     Pausing is `PATCH {"is_active": false}`. The
          *     signing secret is generated here and returned once in the 201 as
          *     `_signing_secret`, exactly like `ExternalApiKeyViewSet._raw_key`.
          *
@@ -1920,8 +1964,9 @@ export interface paths {
          *     `DeathRegistrationViewSet`: the key path scopes by key (fail-closed), the
          *     browser path scopes by tenant, and merging them would weaken one.
          *
-         *     No `destroy`: disabling is `PATCH {"is_active": false}`, which keeps the
-         *     row and its `EventWebhookDelivery` history (the FK is CASCADE). The
+         *     `destroy` is a soft delete, so the `EventWebhookDelivery` history stays; a
+         *     delivery still waiting is given up on its next try (`apps/events/tasks.py`).
+         *     Pausing is `PATCH {"is_active": false}`. The
          *     signing secret is generated here and returned once in the 201 as
          *     `_signing_secret`, exactly like `ExternalApiKeyViewSet._raw_key`.
          *
@@ -1945,8 +1990,9 @@ export interface paths {
          *     `DeathRegistrationViewSet`: the key path scopes by key (fail-closed), the
          *     browser path scopes by tenant, and merging them would weaken one.
          *
-         *     No `destroy`: disabling is `PATCH {"is_active": false}`, which keeps the
-         *     row and its `EventWebhookDelivery` history (the FK is CASCADE). The
+         *     `destroy` is a soft delete, so the `EventWebhookDelivery` history stays; a
+         *     delivery still waiting is given up on its next try (`apps/events/tasks.py`).
+         *     Pausing is `PATCH {"is_active": false}`. The
          *     signing secret is generated here and returned once in the 201 as
          *     `_signing_secret`, exactly like `ExternalApiKeyViewSet._raw_key`.
          *
@@ -1957,7 +2003,32 @@ export interface paths {
          */
         put: operations["v1_death_sync_admin_webhooks_update"];
         post?: never;
-        delete?: never;
+        /**
+         * @description Browser-facing management of `WebhookConfig` (JWT, ADMIN only).
+         *
+         *     `WebhookViewSet` above is the external system's self-service endpoint: it
+         *     authenticates with its API key only, so an admin's Bearer JWT gets 401
+         *     there, and the /death-sync page had no way to see or change where this
+         *     tenant's events are posted. This viewset is the operator's door to the
+         *     same rows; the self-service one is unchanged.
+         *
+         *     Separate viewset rather than a second auth class on the one above, for
+         *     the same reason `DeathRegistrationReadViewSet` is separate from
+         *     `DeathRegistrationViewSet`: the key path scopes by key (fail-closed), the
+         *     browser path scopes by tenant, and merging them would weaken one.
+         *
+         *     `destroy` is a soft delete, so the `EventWebhookDelivery` history stays; a
+         *     delivery still waiting is given up on its next try (`apps/events/tasks.py`).
+         *     Pausing is `PATCH {"is_active": false}`. The
+         *     signing secret is generated here and returned once in the 201 as
+         *     `_signing_secret`, exactly like `ExternalApiKeyViewSet._raw_key`.
+         *
+         *     ADMIN cross-tenant: `scope_to_tenant` with the default `admin_bypass`,
+         *     matching `ExternalApiKeyViewSet` beside it — ADMIN is this codebase's one
+         *     globally-scoped role there too. Creation still pins `tenant` to the
+         *     request's tenant and refuses an `api_key` from another tenant.
+         */
+        delete: operations["v1_death_sync_admin_webhooks_destroy"];
         options?: never;
         head?: never;
         /**
@@ -1974,8 +2045,9 @@ export interface paths {
          *     `DeathRegistrationViewSet`: the key path scopes by key (fail-closed), the
          *     browser path scopes by tenant, and merging them would weaken one.
          *
-         *     No `destroy`: disabling is `PATCH {"is_active": false}`, which keeps the
-         *     row and its `EventWebhookDelivery` history (the FK is CASCADE). The
+         *     `destroy` is a soft delete, so the `EventWebhookDelivery` history stays; a
+         *     delivery still waiting is given up on its next try (`apps/events/tasks.py`).
+         *     Pausing is `PATCH {"is_active": false}`. The
          *     signing secret is generated here and returned once in the 201 as
          *     `_signing_secret`, exactly like `ExternalApiKeyViewSet._raw_key`.
          *
@@ -2445,9 +2517,29 @@ export interface paths {
          *     新写一行(同一份 payload 快照,与原来的事件名),原行原样留着当记录 —— 不改写它的次数与错误。
          *     只收**不会再自动重试**的行:ABANDONED,或 FAILED 且次数已到上限(`attempt_ceiling`);
          *     还在重试的 409 `not_finished`(再发一份就是重复投递),成功或待发的同样 409。
-         *     webhook 已停用 409 `webhook_inactive`。
+         *     webhook 已停用或已删除 409 `webhook_inactive`;同一行只重投一次,第二次 409 `already_redelivered`。
          */
         post: operations["v1_death_sync_webhook_deliveries_redeliver_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/death-sync/webhook-deliveries/redeliver-all/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description 「全部重投」:已放弃、还没重投过的投递,各再发一次(用户 2027-01-01)。`webhook` 只投那一个端点的;
+         *     停用或删除的端点与测试事件不算。一次最多 500 条,`remaining` 是还剩几条。
+         */
+        post: operations["v1_death_sync_webhook_deliveries_redeliver_all_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2966,6 +3058,9 @@ export interface paths {
          *     Only the soul's home tenant (or ADMIN) may do this. The residence tenant
          *     cannot send a soul home on its own say-so — that is what executing its
          *     disposition does — and a third tenant never sees the record at all.
+         *
+         *     An open judgment there refuses it (409 `open_judgment`). Once every one of them is past that hall's judgment
+         *     deadline the answer carries `can_force: true`, and `force: true` voids them and brings the soul home.
          */
         post: operations["v1_dispatch_records_return_home_create"];
         delete?: never;
@@ -3222,6 +3317,10 @@ export interface paths {
         /**
          * @description Archive a disposition tied to a concluded verdict. See
          *     Disposition.can_delete.
+         *
+         *     400 `reason_required` without a reason; 409 `disposition_not_served` while it is unexecuted or its term is
+         *     still running (走查 2027-01-01 中 22): an archived disposition can no longer be executed, so filing away a
+         *     pending one left the soul with nowhere to go.
          */
         post: operations["v1_disposition_archive_create"];
         delete?: never;
@@ -3265,7 +3364,8 @@ export interface paths {
          *     celery beat 没部署,每日期满检查不会自己跑 —— 这是刑满之后灵魂往下走(下一站、或候转世)的人手入口。
          *     与每日检查同一条判定(`expiry.releasable`)、同一个写入(`expiry.expire_one`:`expired_at`、
          *     `DISPOSITION_EXPIRED`、欧洲炼狱升天堂、受刑中的那一站结束并推进),同一个事务。权限同「执行」。
-         *     409 `not_serving`:没执行、永久刑、已记期满,或没有期满日;409 `term_not_ended`:期满日还没到。
+         *     409 `not_serving`:没执行、永久刑、已记期满,或没有期满日;409 `term_not_ended`:期满日还没到;
+         *     409 `soul_lost`:灵魂失踪中,召回后再释放。
          */
         post: operations["v1_disposition_release_create"];
         delete?: never;
@@ -3453,7 +3553,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description 「全部操作人」下拉的选项:本殿出现过的非系统操作人,按名字排。 */
+        /**
+         * @description 「全部操作人」下拉的选项:时间线上出现过的非系统操作人的用户名,一人一项,按名字排。
+         *     别的殿的账号(暂居、调拨时在本殿灵魂的时间线上留过名)不列出;事件本身照常显示。
+         */
         get: operations["v1_events_actors_list"];
         put?: never;
         post?: never;
@@ -3714,7 +3817,8 @@ export interface paths {
          *     are optional; none given = the automatic routing, unchanged. Refusals
          *     carry a `code`: realm_not_found, realm_not_allowed (with
          *     `blocked_reason` when the soul's record lacks the gate's fact), term_conflict,
-         *     term_not_applicable, eternal_not_allowed, destination_not_applicable. There is
+         *     term_not_applicable, eternal_not_allowed, destination_not_applicable,
+         *     long_term_reason_required (over ten times the realm's default without `term_reason`). There is
          *     no undo window: the conclusion is written when this call returns.
          *
          *     `fail_reasons` / `fail_reason_note` (v4 D6): a FAILED original case needs
@@ -3726,6 +3830,10 @@ export interface paths {
          *     (`incurable_is_eternal_in_tartarus`). All refusals 400 with a `code`.
          *
          *     `notes` (判词) may not be blank: 400 `note_required`, after every other refusal.
+         *
+         *     A weighed (Egyptian) case is sealed only once its 42 denials have all been heard: 409 `denials_unheard`.
+         *     Hearing a case again is limited: 409 `wavering_used` (Egypt, once), 403 `retry_needs_lead` (elsewhere, the
+         *     third time on, without `judgment.assign`). The new case is claimed for the officer who had this one.
          */
         post: operations["v1_judgment_conclude_create"];
         delete?: never;
@@ -4107,7 +4215,9 @@ export interface paths {
          * @description The officer who sealed an original case takes the seal back before any approver acted (2026-11-14).
          *
          *     `weighing.withdraw_conclusion`: the approval flow ends CANCELLED, the disposition and plan are voided, the soul
-         *     is back in JUDGING and a new case is opened, claimed by the caller; 201 answers that case. The window and the
+         *     is back in JUDGING and a new case is opened, claimed by the caller; 201 answers that case. `reason` is required
+         *     (400 `reason_required`) and kept in the event. An early death marked in error is the hall lead's to take back
+         *     (`judgment.assign`), until the soul is sent on. The window and the
          *     refusals are `weighing.withdrawal_refusal`'s: 403 `not_your_seal`; 409 `not_withdrawable`, `no_pending_flow`,
          *     `cross_judgment_merged`, `approval_started`, `cannot_withdraw`. The case is reached through `get_object()`, so
          *     another hall's case is a 404 like any other.
@@ -4352,7 +4462,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description 退回补正(缺资料)。`note` 必填。只有 PENDING 的能退回;补好之后 `resubmit/` 送回待初审,或直接 `send_on/` 解送。 */
+        /** @description 退回补正(缺资料)。`note` 必填。只有 PENDING 的能退回;补好之后 `resubmit/` 送回待初审,才能解送。 */
         post: operations["v1_judgment_city_god_cases_return_create"];
         delete?: never;
         options?: never;
@@ -4369,7 +4479,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description 解送十殿。`note` 可空。不在城隍处 → 409 `not_at_city_god`;不是名下官员 → 403 `not_city_god_officer`。 */
+        /** @description 解送十殿。`note` 可空。不在城隍处 → 409 `not_at_city_god`;退回补正还没送回 → 409 `correction_pending`;不是名下官员 → 403 `not_city_god_officer`。 */
         post: operations["v1_judgment_city_god_cases_send_on_create"];
         delete?: never;
         options?: never;
@@ -4401,10 +4511,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description 本殿的城隍(只有地府有)。删除是软删,名下还有没解送的案子时 409 `city_god_has_open_cases`。 */
+        /**
+         * @description 本殿的城隍(只有地府有)。删除是软删,进回收站;名下还有没解送的案子、还有土地公,或它是本殿的兜底时 409
+         *     (`city_god_has_open_cases` / `city_god_has_tudi_gods` / `city_god_is_default`)。
+         */
         get: operations["v1_judgment_city_gods_list"];
         put?: never;
-        /** @description 本殿的城隍(只有地府有)。删除是软删,名下还有没解送的案子时 409 `city_god_has_open_cases`。 */
+        /**
+         * @description 本殿的城隍(只有地府有)。删除是软删,进回收站;名下还有没解送的案子、还有土地公,或它是本殿的兜底时 409
+         *     (`city_god_has_open_cases` / `city_god_has_tudi_gods` / `city_god_is_default`)。
+         */
         post: operations["v1_judgment_city_gods_create"];
         delete?: never;
         options?: never;
@@ -4419,15 +4535,24 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description 本殿的城隍(只有地府有)。删除是软删,名下还有没解送的案子时 409 `city_god_has_open_cases`。 */
+        /**
+         * @description 本殿的城隍(只有地府有)。删除是软删,进回收站;名下还有没解送的案子、还有土地公,或它是本殿的兜底时 409
+         *     (`city_god_has_open_cases` / `city_god_has_tudi_gods` / `city_god_is_default`)。
+         */
         get: operations["v1_judgment_city_gods_retrieve"];
         put?: never;
         post?: never;
-        /** @description 本殿的城隍(只有地府有)。删除是软删,名下还有没解送的案子时 409 `city_god_has_open_cases`。 */
+        /**
+         * @description 本殿的城隍(只有地府有)。删除是软删,进回收站;名下还有没解送的案子、还有土地公,或它是本殿的兜底时 409
+         *     (`city_god_has_open_cases` / `city_god_has_tudi_gods` / `city_god_is_default`)。
+         */
         delete: operations["v1_judgment_city_gods_destroy"];
         options?: never;
         head?: never;
-        /** @description 本殿的城隍(只有地府有)。删除是软删,名下还有没解送的案子时 409 `city_god_has_open_cases`。 */
+        /**
+         * @description 本殿的城隍(只有地府有)。删除是软删,进回收站;名下还有没解送的案子、还有土地公,或它是本殿的兜底时 409
+         *     (`city_god_has_open_cases` / `city_god_has_tudi_gods` / `city_god_is_default`)。
+         */
         patch: operations["v1_judgment_city_gods_partial_update"];
         trace?: never;
     };
@@ -4701,6 +4826,9 @@ export interface paths {
          *     reading the rulebook is part of reading a case, the codename is already
          *     defined and granted, and inventing `statute.read` would seed an orphan no
          *     role holds (apps/perm/test_codename_coverage.py catches exactly that).
+         *
+         *     Whoever keeps the ledger (`ledger.manage`) reads the articles too: a deed is filed under one, and a guardian who
+         *     cannot open the book cannot name it (walk 2026-12-31, 中23). The articles only: how often cases cite them is 0.
          */
         get: operations["v1_judgment_statutes_list"];
         put?: never;
@@ -4731,6 +4859,9 @@ export interface paths {
          *     reading the rulebook is part of reading a case, the codename is already
          *     defined and granted, and inventing `statute.read` would seed an orphan no
          *     role holds (apps/perm/test_codename_coverage.py catches exactly that).
+         *
+         *     Whoever keeps the ledger (`ledger.manage`) reads the articles too: a deed is filed under one, and a guardian who
+         *     cannot open the book cannot name it (walk 2026-12-31, 中23). The articles only: how often cases cite them is 0.
          */
         get: operations["v1_judgment_statutes_retrieve"];
         put?: never;
@@ -4773,7 +4904,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description 提出冤情申诉。不在枉死城 → 409 `not_in_wangsi`;已有未决或已属实的 → 409 `grievance_open`。 */
+        /**
+         * @description 提出冤情申诉。不在枉死城 → 409 `not_in_wangsi`;已有未决或已属实的 → 409 `grievance_open`;
+         *     判不属实之后没隔够天数 → 409 `grievance_too_soon`(带 `refile_on`)。
+         */
         post: operations["v1_judgment_wangsi_grievance_create"];
         delete?: never;
         options?: never;
@@ -5682,6 +5816,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/rebirth-applications/{application_id}/path-change/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description 答复官员提请的改道(申请里的 `path_change`)。同意即改期望的道,照原来的批准时刻排队。 */
+        post: operations["v1_me_rebirth_applications_path_change_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/rebirth-applications/cooldown-shortening/": {
         parameters: {
             query?: never;
@@ -6581,7 +6732,7 @@ export interface paths {
         };
         /**
          * @description `GET /notifications/email-status/`:本人邮件通道最近一次失败(apps/notifications/tasks.py),
-         *     没有失败过就是 null。/profile 的开关旁显示它。只看本人:按 `notification__user` 取。
+         *     没有失败过、或那之后又发成了,就是 null。/profile 的开关旁显示它。只看本人:按 `notification__user` 取。
          */
         get: operations["v1_notifications_email_status_retrieve"];
         put?: never;
@@ -7653,6 +7804,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reincarnation/propose-path/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description POST /reincarnation/propose-path/ {soul_id, rebirth_form, reason}: the path the soul asked for has no place;
+         *     ask it to take another (user 2027-01-01). It answers in the App; `reborn` with another path than its own is
+         *     409 `rebirth_path_consent_required` until it agrees. Asking again replaces the open question.
+         */
+        post: operations["v1_reincarnation_propose_path_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reincarnation/quota/": {
         parameters: {
             query?: never;
@@ -7660,7 +7832,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description This hall's rebirth quota for the current month, per path: `limit` null = unlimited (2026-10-24). */
+        /**
+         * @description This hall's rebirth quota for the current month, per path: `limit` null = unlimited (2026-10-24). Only the
+         *     paths of the hall's civilization; a hall where nobody is reborn has no rows (2027-01-01).
+         */
         get: operations["v1_reincarnation_quota_list"];
         put?: never;
         post?: never;
@@ -7684,7 +7859,8 @@ export interface paths {
          *     POST /reincarnation/reborn/
          *     Body: { "soul_id": "...", "disposition_id": "...", "new_identity": "...", "rebirth_form": "HUMAN",
          *             "rebirth_form_reason": "..." }
-         *     `rebirth_form` 省略 = 灵魂已批准申请里的意愿(没有申请时地府为人道);与意愿不同须写 `rebirth_form_reason`。
+         *     `rebirth_form` 省略 = 灵魂已批准申请里的意愿,没有申请就是系统按功过的建议(两样都没有时地府须指定,400
+         *     `rebirth_form_required`);与默认不同须写 `rebirth_form_reason`。灵魂所愿的道没有名额时改道还要它同意(`propose_path`)。
          */
         post: operations["v1_reincarnation_reborn_create"];
         delete?: never;
@@ -7725,7 +7901,8 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * @description Change enabled / cron / timezone. Never edits the shared CrontabSchedule
+         * @description Change enabled / cron / timezone. Switching a critical job off is SYSTEM_ADMIN's (403
+         *     `critical_job`). Never edits the shared CrontabSchedule
          *     row in place: it get_or_creates the schedule the new fields describe and
          *     re-points this PeriodicTask at it, so the other rows sharing the old
          *     schedule keep theirs.
@@ -7760,8 +7937,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * @description Re-run the registry sync (what the boot command does). ADMIN only:
-         *     it touches every tenant's rows, which no tenant-scoped role may.
+         * @description Re-run the registry sync (what the boot command does). SYSTEM_ADMIN
+         *     only: it touches every tenant's rows, which no tenant-scoped role may.
          */
         post: operations["v1_scheduler_jobs_rebuild_create"];
         delete?: never;
@@ -7997,7 +8174,7 @@ export interface paths {
         /**
          * @description 待审 / 已隐藏内容的队列,加四个处置动作。帖子与评论各继承一次 —— 差别只有模型。
          *
-         *     默认 `?moderation_status=PENDING`:队列的默认视图是「等着我看的」。
+         *     不带 `?moderation_status=` 时是「等着我看的」:待审的,加上敏感词自动隐藏、还没人看过的(`mod.AWAITING_REVIEW`)。
          */
         get: operations["v1_social_moderation_comments_list"];
         put?: never;
@@ -8018,7 +8195,7 @@ export interface paths {
         /**
          * @description 待审 / 已隐藏内容的队列,加四个处置动作。帖子与评论各继承一次 —— 差别只有模型。
          *
-         *     默认 `?moderation_status=PENDING`:队列的默认视图是「等着我看的」。
+         *     不带 `?moderation_status=` 时是「等着我看的」:待审的,加上敏感词自动隐藏、还没人看过的(`mod.AWAITING_REVIEW`)。
          */
         get: operations["v1_social_moderation_comments_retrieve"];
         put?: never;
@@ -8041,7 +8218,7 @@ export interface paths {
         /**
          * @description 待审 / 已隐藏内容的队列,加四个处置动作。帖子与评论各继承一次 —— 差别只有模型。
          *
-         *     默认 `?moderation_status=PENDING`:队列的默认视图是「等着我看的」。
+         *     不带 `?moderation_status=` 时是「等着我看的」:待审的,加上敏感词自动隐藏、还没人看过的(`mod.AWAITING_REVIEW`)。
          */
         post: operations["v1_social_moderation_comments_approve_create"];
         delete?: never;
@@ -8062,7 +8239,7 @@ export interface paths {
         /**
          * @description 待审 / 已隐藏内容的队列,加四个处置动作。帖子与评论各继承一次 —— 差别只有模型。
          *
-         *     默认 `?moderation_status=PENDING`:队列的默认视图是「等着我看的」。
+         *     不带 `?moderation_status=` 时是「等着我看的」:待审的,加上敏感词自动隐藏、还没人看过的(`mod.AWAITING_REVIEW`)。
          */
         post: operations["v1_social_moderation_comments_delete_create"];
         delete?: never;
@@ -8083,7 +8260,7 @@ export interface paths {
         /**
          * @description 待审 / 已隐藏内容的队列,加四个处置动作。帖子与评论各继承一次 —— 差别只有模型。
          *
-         *     默认 `?moderation_status=PENDING`:队列的默认视图是「等着我看的」。
+         *     不带 `?moderation_status=` 时是「等着我看的」:待审的,加上敏感词自动隐藏、还没人看过的(`mod.AWAITING_REVIEW`)。
          */
         post: operations["v1_social_moderation_comments_hide_create"];
         delete?: never;
@@ -8104,7 +8281,7 @@ export interface paths {
         /**
          * @description 待审 / 已隐藏内容的队列,加四个处置动作。帖子与评论各继承一次 —— 差别只有模型。
          *
-         *     默认 `?moderation_status=PENDING`:队列的默认视图是「等着我看的」。
+         *     不带 `?moderation_status=` 时是「等着我看的」:待审的,加上敏感词自动隐藏、还没人看过的(`mod.AWAITING_REVIEW`)。
          */
         post: operations["v1_social_moderation_comments_restore_create"];
         delete?: never;
@@ -8145,7 +8322,7 @@ export interface paths {
          *       作者自删的那条仍留在这里(`author_deleted`):这张表是处理记录,作者删帖不抹掉官员的隐藏
          *       (此前 `is_deleted=False` 一条把它连同处理人、理由一起从历史里拿掉了)。它不能再恢复可见。
          *     * 删除:软删除且删除人不是作者本人 —— 作者删自己的东西不是审核处理。读 `deleted_*`。
-         *       删除的行不在这里恢复:帖子与评论不在回收站的登记表里,本分支不另开恢复路径。
+         *       删除的行不在这里恢复:它们在回收站里(`apps/social/apps.py`),由殿管理员在那里恢复。
          *
          *     两个模型各自过 `scope_to_tenant`,再 UNION 成一个查询 —— 分页与计数在数据库里做。
          */
@@ -8254,7 +8431,7 @@ export interface paths {
         /**
          * @description 待审 / 已隐藏内容的队列,加四个处置动作。帖子与评论各继承一次 —— 差别只有模型。
          *
-         *     默认 `?moderation_status=PENDING`:队列的默认视图是「等着我看的」。
+         *     不带 `?moderation_status=` 时是「等着我看的」:待审的,加上敏感词自动隐藏、还没人看过的(`mod.AWAITING_REVIEW`)。
          */
         get: operations["v1_social_moderation_posts_list"];
         put?: never;
@@ -8275,7 +8452,7 @@ export interface paths {
         /**
          * @description 待审 / 已隐藏内容的队列,加四个处置动作。帖子与评论各继承一次 —— 差别只有模型。
          *
-         *     默认 `?moderation_status=PENDING`:队列的默认视图是「等着我看的」。
+         *     不带 `?moderation_status=` 时是「等着我看的」:待审的,加上敏感词自动隐藏、还没人看过的(`mod.AWAITING_REVIEW`)。
          */
         get: operations["v1_social_moderation_posts_retrieve"];
         put?: never;
@@ -8298,7 +8475,7 @@ export interface paths {
         /**
          * @description 待审 / 已隐藏内容的队列,加四个处置动作。帖子与评论各继承一次 —— 差别只有模型。
          *
-         *     默认 `?moderation_status=PENDING`:队列的默认视图是「等着我看的」。
+         *     不带 `?moderation_status=` 时是「等着我看的」:待审的,加上敏感词自动隐藏、还没人看过的(`mod.AWAITING_REVIEW`)。
          */
         post: operations["v1_social_moderation_posts_approve_create"];
         delete?: never;
@@ -8319,7 +8496,7 @@ export interface paths {
         /**
          * @description 待审 / 已隐藏内容的队列,加四个处置动作。帖子与评论各继承一次 —— 差别只有模型。
          *
-         *     默认 `?moderation_status=PENDING`:队列的默认视图是「等着我看的」。
+         *     不带 `?moderation_status=` 时是「等着我看的」:待审的,加上敏感词自动隐藏、还没人看过的(`mod.AWAITING_REVIEW`)。
          */
         post: operations["v1_social_moderation_posts_delete_create"];
         delete?: never;
@@ -8340,7 +8517,7 @@ export interface paths {
         /**
          * @description 待审 / 已隐藏内容的队列,加四个处置动作。帖子与评论各继承一次 —— 差别只有模型。
          *
-         *     默认 `?moderation_status=PENDING`:队列的默认视图是「等着我看的」。
+         *     不带 `?moderation_status=` 时是「等着我看的」:待审的,加上敏感词自动隐藏、还没人看过的(`mod.AWAITING_REVIEW`)。
          */
         post: operations["v1_social_moderation_posts_hide_create"];
         delete?: never;
@@ -8361,7 +8538,7 @@ export interface paths {
         /**
          * @description 待审 / 已隐藏内容的队列,加四个处置动作。帖子与评论各继承一次 —— 差别只有模型。
          *
-         *     默认 `?moderation_status=PENDING`:队列的默认视图是「等着我看的」。
+         *     不带 `?moderation_status=` 时是「等着我看的」:待审的,加上敏感词自动隐藏、还没人看过的(`mod.AWAITING_REVIEW`)。
          */
         post: operations["v1_social_moderation_posts_restore_create"];
         delete?: never;
@@ -9148,10 +9325,27 @@ export interface paths {
          * @description `POST /soul-accounts/accounts/{id}/reset-mfa/`:官员替灵魂关闭两步验证。
          *
          *     码名 `souls.mfa_reset`(默认只 ADMIN,其它角色由管理员授予),不是 soul_account.manage。
-         *     **只关不开**;理由必填并写进审计行;只有灵魂的**原属殿**的官员能做(ADMIN 也一样 ——
-         *     租户豁免只放宽查询,不放宽「谁是本殿官员」);关闭后灵魂收到一条通知。
+         *     **只关不开**;理由必填并写进审计行;只有灵魂的**原属殿**的官员能做,殿里没有在任殿管理员时
+         *     由上级管理员代办(用户 2027-01-01);关闭后灵魂收到一条通知。
          */
         post: operations["v1_soul_accounts_accounts_reset_mfa_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/soul-accounts/accounts/batch-reset-credential/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description 批量重置过期的初始密码(4-D2)。每个账号各自一个事务,一个不成不影响别的;逐个答结果,**不含密码**。 */
+        post: operations["v1_soul_accounts_accounts_batch_reset_credential_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -9187,7 +9381,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description 缩短冷却申请:与转生申请同一把权限(看 `workflow.read`,决定 `workflow.approve`),同一种租户隔离。 */
+        /** @description 缩短冷却申请:看 `workflow.read`;决定 `reincarnation.reborn` —— 只有殿管理员(用户 2027-01-01)。同一种租户隔离。 */
         get: operations["v1_soul_accounts_cooldown_shortenings_list"];
         put?: never;
         post?: never;
@@ -9204,7 +9398,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description 缩短冷却申请:与转生申请同一把权限(看 `workflow.read`,决定 `workflow.approve`),同一种租户隔离。 */
+        /** @description 缩短冷却申请:看 `workflow.read`;决定 `reincarnation.reborn` —— 只有殿管理员(用户 2027-01-01)。同一种租户隔离。 */
         get: operations["v1_soul_accounts_cooldown_shortenings_retrieve"];
         put?: never;
         post?: never;
@@ -9223,7 +9417,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description 缩短冷却申请:与转生申请同一把权限(看 `workflow.read`,决定 `workflow.approve`),同一种租户隔离。 */
+        /** @description 缩短冷却申请:看 `workflow.read`;决定 `reincarnation.reborn` —— 只有殿管理员(用户 2027-01-01)。同一种租户隔离。 */
         post: operations["v1_soul_accounts_cooldown_shortenings_approve_create"];
         delete?: never;
         options?: never;
@@ -9240,7 +9434,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description 缩短冷却申请:与转生申请同一把权限(看 `workflow.read`,决定 `workflow.approve`),同一种租户隔离。 */
+        /** @description 缩短冷却申请:看 `workflow.read`;决定 `reincarnation.reborn` —— 只有殿管理员(用户 2027-01-01)。同一种租户隔离。 */
         post: operations["v1_soul_accounts_cooldown_shortenings_reject_create"];
         delete?: never;
         options?: never;
@@ -9445,42 +9639,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/soul-accounts/rebirth-applications/{id}/cross-civilization/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * @description Mixin that auto-generates the codenames a request must carry.
-         *
-         *     Subclasses set `permission_codename` (e.g. "soul") and the mixin builds
-         *     codenames like "soul.read", "soul.create" from the current DRF action.
-         *
-         *     Custom actions are mapped via `extra_permissions` dict:
-         *         extra_permissions = {
-         *             'die': ['soul.die'],
-         *             'karma': ['soul.read'],
-         *         }
-         *
-         *     `apps/core/permissions.py::CodenamePermission` calls
-         *     get_required_permissions() from `APIView.initial()`. It has to be there
-         *     and not in middleware: the answer depends on `self.action`, which DRF sets
-         *     in `initialize_request()` — inside `dispatch()`. The `PermissionMiddleware`
-         *     this docstring used to name ran in the request phase, read a
-         *     `request.view` attribute nothing sets, and took its `view is None` early
-         *     return on every request ever made. It was deleted 2026-08-28.
-         */
-        post: operations["v1_soul_accounts_rebirth_applications_cross_civilization_create"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/soul-auth/device-login/": {
         parameters: {
             query?: never;
@@ -9512,6 +9670,26 @@ export interface paths {
          *     这个接口原先挂在 /me/ 下,那一下只会 401,服务端那一行永远关不掉)。
          */
         post: operations["v1_soul_auth_device_login_revoke_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/soul-auth/halls/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description 登录页「需要帮助」用的各殿到殿办理信息(4-M3):没登录的灵魂也要能看到去哪里办。只列启用中的殿,
+         *     只有殿名与 `visit`(管理员在租户设置里填的公开信息)。
+         */
+        get: operations["v1_soul_auth_halls_list"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -9636,7 +9814,7 @@ export interface paths {
          * @description Move a soul to the recycle bin — cascading to its karma/demerit
          *     records and pending judgments (Soul.delete_with_cascade) — or refuse
          *     with a clear reason if it has a concluded judgment (Stage 4 §4.7:
-         *     archivable instead of deletable once a verdict exists).
+         *     archivable instead of deletable once a verdict exists). A reason is required: it is what the bin shows.
          */
         delete: operations["v1_souls_destroy"];
         options?: never;
@@ -9657,7 +9835,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Add a merit or demerit record to a soul. */
+        /**
+         * @description Add a merit or demerit record to a soul. After the soul's case was sealed: `late_reason` is required
+         *     (400 `late_reason_required`), or 409 `heart_already_weighed` (`apps/judgment/late_records.py`).
+         */
         post: operations["v1_souls_add_record_create"];
         delete?: never;
         options?: never;
@@ -9844,6 +10025,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/souls/{id}/records/{record_id}/confirm/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Confirm a dedication of merit, which scores from then on, or refuse it with a reason. Not by the officer
+         *     who entered it (403 `own_request`); 409 `already_decided` when it is not waiting.
+         */
+        post: operations["v1_souls_records_confirm_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/souls/{id}/records/{record_id}/unacknowledge-date-warning/": {
         parameters: {
             query?: never;
@@ -9879,7 +10080,7 @@ export interface paths {
         put?: never;
         /**
          * @description 挪到地府十三站的某一站(docs/06 §一;规则在 `apps/souls/stations.py`)。地府的、不在世、未终局的灵魂;
-         *     可以往回挪,要带 `reason`。拒绝:`not_diyu` / `alive` / `soul_settled`(409)、`reason_required`(400)。
+         *     可以往回挪,要带 `reason`。拒绝:`not_diyu` / `alive` / `soul_settled` / `still_on_trial`(409)、`reason_required`(400)。
          */
         post: operations["v1_souls_station_create"];
         delete?: never;
@@ -9965,7 +10166,7 @@ export interface paths {
          *
          *     Before either: 403 without `soul.delete` (destroy's codename), and 400
          *     with DRF field errors for an empty list, more than 100 ids, a
-         *     non-UUID, a duplicate id, or a reason over 500 characters.
+         *     non-UUID, a duplicate id, or a reason that is missing, blank or over 500 characters.
          */
         post: operations["v1_souls_batch_recycle_create"];
         delete?: never;
@@ -10162,7 +10363,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description 停用殿(不删):数据保留,不再收新灵魂与死亡登记。已停用再停用不写。 */
+        /** @description 停用殿(不删):只停收新的 —— 新灵魂、死亡登记、调入、新官员;在办的照常办完(5-U1)。数据保留。已停用再停用不写。 */
         post: operations["v1_tenants_deactivate_create"];
         delete?: never;
         options?: never;
@@ -10354,12 +10555,14 @@ export interface paths {
          * @description 改用户。对另一位管理员:只许没绑殿的 ADMIN + 自己的两步验证码(改邮箱再走邮箱重置 = 接管,所以任何字段都算)。
          *     `is_active=false` 与 `POST deactivate/` 同一套(第 9 条 / M-2):不能停用自己;手上有在途的事 → 409
          *     `officer_has_open_work`(交接要走 deactivate 的 `handover_to`);停用后退出全部设备。
+         *     改主角色与 `assign_roles/` 同一套(`_role_change_refusal`),带 `handover_to` 就先移交。
          */
         put: operations["v1_users_update"];
         post?: never;
         /**
-         * @description 删除 = 软删,与停用同一套(第 9 条 / M-2):不能删自己;对管理员同 `update` 的规则;
-         *     手上有在途的事 → 409;删后退出全部设备。
+         * @description 删除 = 软删进回收站(5-U8),可以恢复;与停用同一套(第 9 条 / M-2):不能删自己;对管理员同 `update` 的规则;
+         *     手上有在途的事 → 409;本殿最后一名在任管理员 → 409;删后退出全部设备。理由(`reason`)选填,回收站里看得到。
+         *     删除时一并停用:恢复回来是停用的,要再点一次启用(对管理员,启用那一步要两步验证码)。
          */
         delete: operations["v1_users_destroy"];
         options?: never;
@@ -10411,7 +10614,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description 分配角色给用户:主角色 `role`、兼任角色 `extra_roles`(权限取并集) */
+        /**
+         * @description 分配角色给用户:主角色 `role`、兼任角色 `extra_roles`(权限取并集)。换了角色就办不下去的在途的事:不带
+         *     `handover_to` 是 409 `officer_has_open_work`,带上本殿一位在职官员则移交与改角色同一个事务(5-M1);
+         *     本殿最后一名在任管理员不能降级(409 `last_hall_admin`)。本人收到通知。
+         */
         post: operations["v1_users_assign_roles_create"];
         delete?: never;
         options?: never;
@@ -11170,8 +11377,8 @@ export interface components {
          *     `events` is a list of real `EventType` members: the delivery code
          *     (`apps/events/handlers/webhook_handler.py`) compares
          *     `envelope.event_type` against this list verbatim, so a misspelt name
-         *     would silently subscribe to nothing. An empty list keeps the model's
-         *     meaning of "everything".
+         *     would silently subscribe to nothing. An empty list still means
+         *     "everything" for a webhook saved before 2027-01-01; a new one names its events.
          *
          *     `api_key` is the external system the webhook belongs to: the
          *     self-service endpoint (`WebhookViewSet`) scopes by it, so an admin-created
@@ -11390,6 +11597,7 @@ export interface components {
             readonly decision_history: unknown;
             readonly timeout_hours: number | null;
             readonly timeout_action: components["schemas"]["ApprovalNodeTimeoutActionEnum"] | components["schemas"]["BlankEnum"];
+            readonly timeout_effect: string;
             readonly timeout_role: string;
             /** Format: date-time */
             readonly activated_at: string | null;
@@ -11488,7 +11696,7 @@ export interface components {
             /** Format: uuid */
             soul: string;
             readonly soul_name: string;
-            /** @description e.g., 十殿审判流程, 欧西里斯称重 */
+            /** @description e.g., 十殿审判流程, 奥西里斯称重 */
             workflow_name: string;
             workflow_name_en?: string;
             case_type?: components["schemas"]["CaseTypeEnum"];
@@ -11531,7 +11739,7 @@ export interface components {
             /** Format: uuid */
             readonly id: string;
             readonly number: string;
-            /** @description e.g., 十殿审判流程, 欧西里斯称重 */
+            /** @description e.g., 十殿审判流程, 奥西里斯称重 */
             workflow_name: string;
             workflow_name_en?: string;
             /** Format: uuid */
@@ -11627,6 +11835,7 @@ export interface components {
             mfa_code?: string;
             role?: string;
             extra_roles?: string[];
+            handover_to?: number | null;
         };
         /**
          * @description `GET /judgment/assignable-officers/` 的一行:改派弹层要的五样,别无其他 ——
@@ -11932,6 +12141,33 @@ export interface components {
             top_resources: components["schemas"]["AuditResourceCount"][];
             total_logs: number;
         };
+        /** @description A row of the permission timeline: also says WHICH role, officer or menu, by name (5-U7). */
+        AuditTimeline: {
+            readonly id: number;
+            action: components["schemas"]["ActionEnum"];
+            resource: string;
+            resource_id?: string;
+            changes?: unknown;
+            ip_address?: string | null;
+            user_agent?: string;
+            description?: string;
+            /** Format: date-time */
+            readonly timestamp: string;
+            readonly username: string | null;
+            readonly tenant_code: string | null;
+            /** @description Return user display name or 'System' for anonymous. */
+            readonly user_display: string;
+            /** @description 请求追踪ID，关联同一HTTP请求内的多个操作 */
+            trace_id?: string;
+            readonly create_user: number | null;
+            readonly update_user: number | null;
+            /** Format: date-time */
+            readonly create_time: string;
+            /** Format: date-time */
+            readonly update_time: string;
+            /** @description The role's code, the officer's username, the menu's name; blank when the row is gone. */
+            readonly resource_label: string;
+        };
         /**
          * @description The dict `AuditLogDetailSerializer.get_user_details` hand-builds.
          *
@@ -11969,7 +12205,7 @@ export interface components {
             readonly needs_soup: boolean;
             /** Format: date-time */
             readonly soup_taken_at: string | null;
-            readonly target_hall: components["schemas"]["TargetHall"] | null;
+            readonly proposed_form: string;
             readonly seat_source: components["schemas"]["SeatSourceEnum"] | components["schemas"]["BlankEnum"];
             /** Format: date-time */
             readonly seat_held_until: string | null;
@@ -12034,15 +12270,35 @@ export interface components {
         BatchDeleteResult: {
             deleted: number;
         };
+        BatchResetRequest: {
+            accounts: string[];
+        };
+        BatchResetResponse: {
+            results: components["schemas"]["BatchResetResult"][];
+        };
+        BatchResetResult: {
+            /** Format: uuid */
+            account: string;
+            soul_name: string | null;
+            code: string | null;
+        };
+        /**
+         * @description * `EMBALMING` - EMBALMING
+         *     * `NAMELESS` - NAMELESS
+         *     * `IMPROPER_BURIAL` - IMPROPER_BURIAL
+         * @enum {string}
+         */
+        BeforeTheHallEnum: "EMBALMING" | "NAMELESS" | "IMPROPER_BURIAL";
         /** @enum {unknown} */
         BlankEnum: "";
         /**
          * @description * `needs_unbaptised` - needs_unbaptised
+         *     * `needs_baptised` - needs_baptised
          *     * `needs_denied_immortality` - needs_denied_immortality
          *     * `needs_neutral_life` - needs_neutral_life
          * @enum {string}
          */
-        BlockedReasonEnum: "needs_unbaptised" | "needs_denied_immortality" | "needs_neutral_life";
+        BlockedReasonEnum: "needs_unbaptised" | "needs_baptised" | "needs_denied_immortality" | "needs_neutral_life";
         Breaker: {
             /** @description 断开中:主用不试,直接用备用 */
             open: boolean;
@@ -12616,12 +12872,19 @@ export interface components {
             eval_soul_account: string | null;
             /** @description 只读;由 POST eval/identities/ 设置 */
             eval_officer: number | null;
-            /** @description 月度上限按 UTC 月份滚动,写成北京时间给管理员看 */
+            /** @description 月度上限按 UTC 月份滚动 */
             month_rolls_over_at: string;
             /** @description 页面改过(不再跟 env)的键 */
             overridden: string[];
             read_only: components["schemas"]["ReadOnlySettings"];
         };
+        /**
+         * @description * `PENDING` - Pending
+         *     * `CONFIRMED` - Confirmed
+         *     * `REFUSED` - Refused
+         * @enum {string}
+         */
+        ConfirmationEnum: "PENDING" | "CONFIRMED" | "REFUSED";
         ConnectivityResult: {
             ok: boolean;
             error_kind: (components["schemas"]["ErrorKindEnum"] | components["schemas"]["NullEnum"]) | null;
@@ -12789,14 +13052,6 @@ export interface components {
             user_id: number;
             name: string;
             signed: boolean;
-        };
-        CrossCivilizationDecision: {
-            cross_civilization: boolean;
-            /**
-             * @description 跨文明时必填:目标殿的 code(`cross_civilization_targets` 之一)。不跨时忽略。
-             * @default
-             */
-            target_tenant: string;
         };
         CrossFlowAt: {
             segment: number;
@@ -13098,12 +13353,18 @@ export interface components {
             failed_registrations_24h: number;
             failed_webhooks_24h: number;
         };
+        /** @description `POST /souls/{id}/records/{record_id}/confirm/`. */
+        DedicationDecision: {
+            decision: components["schemas"]["DedicationDecisionDecisionEnum"];
+            /** @default  */
+            reason: string;
+        };
         /**
-         * @description * `ACCEPT` - ACCEPT
-         *     * `REJECT` - REJECT
+         * @description * `CONFIRM` - CONFIRM
+         *     * `REFUSE` - REFUSE
          * @enum {string}
          */
-        DecisionEnum: "ACCEPT" | "REJECT";
+        DedicationDecisionDecisionEnum: "CONFIRM" | "REFUSE";
         /**
          * @description * `operator` - operator
          *     * `admin` - admin
@@ -13243,6 +13504,8 @@ export interface components {
         /** @description 手动结束暂居。理由必填:这是一次越过「处置执行完毕」的决定,审计里要说得清为什么。 */
         DispatchReturn: {
             reason: string;
+            /** @default false */
+            force: boolean;
         };
         /**
          * @description * `DRAFT` - 草稿
@@ -13321,6 +13584,7 @@ export interface components {
             readonly can_release: boolean;
             readonly default_term_years: number | null;
             readonly after_term: components["schemas"]["AfterTerm"] | null;
+            term_reason?: string;
             readonly is_archived: boolean;
             /** Format: date-time */
             readonly archived_at: string | null;
@@ -13626,13 +13890,18 @@ export interface components {
         };
         /**
          * @description * `WITHDRAWN` - WITHDRAWN
+         *     * `READING_CHANGED` - READING_CHANGED
          *     * `REJECTED` - REJECTED
          *     * `CANCELLED` - CANCELLED
          * @enum {string}
          */
-        EndingEnum: "WITHDRAWN" | "REJECTED" | "CANCELLED";
+        EndingEnum: "WITHDRAWN" | "READING_CHANGED" | "REJECTED" | "CANCELLED";
         /**
-         * @description * `soul` - soul
+         * @description * `user` - user
+         *     * `soul` - soul
+         *     * `judgment` - judgment
+         *     * `city_god` - city_god
+         *     * `tudi_god` - tudi_god
          *     * `workflow_template` - workflow_template
          *     * `menu` - menu
          *     * `role` - role
@@ -13641,7 +13910,7 @@ export interface components {
          *     * `social_comment` - social_comment
          * @enum {string}
          */
-        EntityTypeEnum: "soul" | "workflow_template" | "menu" | "role" | "dispatch_draft" | "social_post" | "social_comment";
+        EntityTypeEnum: "user" | "soul" | "judgment" | "city_god" | "tudi_god" | "workflow_template" | "menu" | "role" | "dispatch_draft" | "social_post" | "social_comment";
         /**
          * @description * `auth` - auth
          *     * `model_not_found` - model_not_found
@@ -13871,6 +14140,7 @@ export interface components {
          *     * `STATE_CHANGED` - State Changed
          *     * `SETTLEMENT_CORRECTED` - Settlement Corrected
          *     * `RECORD_ADDED` - Record Added
+         *     * `DEDICATION_DECIDED` - Dedication Decided
          *     * `JUDGMENT_INITIATED` - Judgment Initiated
          *     * `JUDGMENT_CONCLUDED` - Judgment Concluded
          *     * `JUDGMENT_CONCLUSION_WITHDRAWN` - Judgment Conclusion Withdrawn
@@ -13934,6 +14204,8 @@ export interface components {
          *     * `FERRY_PASSAGE_CHANGED` - Ferry Passage Changed
          *     * `REBIRTH_ARRIVED` - Rebirth Arrived
          *     * `REBIRTH_SEAT_TAKEN` - Rebirth Seat Taken
+         *     * `REBIRTH_PATH_PROPOSED` - Rebirth Path Proposed
+         *     * `REBIRTH_PATH_DECIDED` - Rebirth Path Decided
          *     * `DISPOSITION_EXECUTED` - Disposition Executed
          *     * `CROSS_JUDGMENT_CONVENED` - Cross Judgment Convened
          *     * `CROSS_JUDGMENT_ENDED` - Cross Judgment Ended
@@ -13950,7 +14222,7 @@ export interface components {
          *     * `SCHEDULER_RUN_FAILED` - Scheduler Run Failed
          * @enum {string}
          */
-        EventTypeEnum: "SOUL_CREATED" | "STATE_CHANGED" | "SETTLEMENT_CORRECTED" | "RECORD_ADDED" | "JUDGMENT_INITIATED" | "JUDGMENT_CONCLUDED" | "JUDGMENT_CONCLUSION_WITHDRAWN" | "DISPOSITION_CREATED" | "DISPOSITION_EXPIRED" | "REINCARNATION_TRIGGERED" | "REINCARNATION_COMPLETED" | "KARMA_RECALCULATED" | "WORKFLOW_CREATED" | "WORKFLOW_ASSIGNED" | "WORKFLOW_APPROVED" | "WORKFLOW_REJECTED" | "WORKFLOW_TERMINATED" | "DISPATCH_CREATED" | "DISPATCH_APPROVED" | "DISPATCH_REJECTED" | "DISPATCH_EXECUTED" | "DISPATCH_STATUS_CHANGED" | "DEATH_SYNC_RECEIVED" | "DEATH_SYNC_PROCESSED" | "POST_CREATED" | "POST_UPDATED" | "POST_DELETED" | "COMMENT_CREATED" | "COMMENT_DELETED" | "REACTION_ADDED" | "REACTION_REMOVED" | "USER_FOLLOWED" | "USER_UNFOLLOWED" | "NOTIFICATION_CREATED" | "SOUL_ACCOUNT_CREATED" | "SOUL_ACCOUNT_RETIRED" | "REBIRTH_APPLICATION_SUBMITTED" | "REBIRTH_STATUS_CHANGED" | "REBIRTH_CROSS_CIV_DECIDED" | "COOLDOWN_SHORTENING_REQUESTED" | "COOLDOWN_SHORTENING_DECIDED" | "SENTENCE_PLAN_CREATED" | "SENTENCE_NODE_ACTIVATED" | "SENTENCE_NODE_WAITING" | "SENTENCE_NODE_COMPLETED" | "SENTENCE_NODE_REFUSED" | "SENTENCE_NODE_REDISPATCHED" | "SENTENCE_PLAN_AMENDED" | "SENTENCE_REQUEST_CREATED" | "SENTENCE_REQUEST_DECIDED" | "SENTENCE_PLAN_COMPLETED" | "SENTENCE_PLAN_CANCELLED" | "JUDGMENT_APPEAL_FILED" | "JUDGMENT_APPEAL_WITHDRAWN" | "JUDGMENT_APPEAL_DECIDED" | "CITY_GOD_RECEIVED" | "CITY_GOD_SENT_ON" | "CITY_GOD_RETURNED" | "MENGPO_SOUP_TAKEN" | "PURGATORY_ASCENDED" | "SOUL_CANONIZED" | "HERESY_TRIAL_DECIDED" | "OFFICER_HANDOVER" | "DUAT_PASSAGE_CHANGED" | "FERRY_PASSAGE_CHANGED" | "REBIRTH_ARRIVED" | "REBIRTH_SEAT_TAKEN" | "DISPOSITION_EXECUTED" | "CROSS_JUDGMENT_CONVENED" | "CROSS_JUDGMENT_ENDED" | "DIYU_STATION_CHANGED" | "CAPTURE_WARRANT_ISSUED" | "SOUL_CAPTURED" | "CAPTURE_HANDED_OVER" | "CAPTURE_WARRANT_CANCELLED" | "WANGSI_GRIEVANCE_FILED" | "WANGSI_GRIEVANCE_UPHELD" | "WANGSI_GRIEVANCE_REJECTED" | "WANGSI_GRIEVANCE_DELIVERED" | "NEGATIVE_CONFESSION_HEARD" | "SCHEDULER_RUN_FAILED";
+        EventTypeEnum: "SOUL_CREATED" | "STATE_CHANGED" | "SETTLEMENT_CORRECTED" | "RECORD_ADDED" | "DEDICATION_DECIDED" | "JUDGMENT_INITIATED" | "JUDGMENT_CONCLUDED" | "JUDGMENT_CONCLUSION_WITHDRAWN" | "DISPOSITION_CREATED" | "DISPOSITION_EXPIRED" | "REINCARNATION_TRIGGERED" | "REINCARNATION_COMPLETED" | "KARMA_RECALCULATED" | "WORKFLOW_CREATED" | "WORKFLOW_ASSIGNED" | "WORKFLOW_APPROVED" | "WORKFLOW_REJECTED" | "WORKFLOW_TERMINATED" | "DISPATCH_CREATED" | "DISPATCH_APPROVED" | "DISPATCH_REJECTED" | "DISPATCH_EXECUTED" | "DISPATCH_STATUS_CHANGED" | "DEATH_SYNC_RECEIVED" | "DEATH_SYNC_PROCESSED" | "POST_CREATED" | "POST_UPDATED" | "POST_DELETED" | "COMMENT_CREATED" | "COMMENT_DELETED" | "REACTION_ADDED" | "REACTION_REMOVED" | "USER_FOLLOWED" | "USER_UNFOLLOWED" | "NOTIFICATION_CREATED" | "SOUL_ACCOUNT_CREATED" | "SOUL_ACCOUNT_RETIRED" | "REBIRTH_APPLICATION_SUBMITTED" | "REBIRTH_STATUS_CHANGED" | "REBIRTH_CROSS_CIV_DECIDED" | "COOLDOWN_SHORTENING_REQUESTED" | "COOLDOWN_SHORTENING_DECIDED" | "SENTENCE_PLAN_CREATED" | "SENTENCE_NODE_ACTIVATED" | "SENTENCE_NODE_WAITING" | "SENTENCE_NODE_COMPLETED" | "SENTENCE_NODE_REFUSED" | "SENTENCE_NODE_REDISPATCHED" | "SENTENCE_PLAN_AMENDED" | "SENTENCE_REQUEST_CREATED" | "SENTENCE_REQUEST_DECIDED" | "SENTENCE_PLAN_COMPLETED" | "SENTENCE_PLAN_CANCELLED" | "JUDGMENT_APPEAL_FILED" | "JUDGMENT_APPEAL_WITHDRAWN" | "JUDGMENT_APPEAL_DECIDED" | "CITY_GOD_RECEIVED" | "CITY_GOD_SENT_ON" | "CITY_GOD_RETURNED" | "MENGPO_SOUP_TAKEN" | "PURGATORY_ASCENDED" | "SOUL_CANONIZED" | "HERESY_TRIAL_DECIDED" | "OFFICER_HANDOVER" | "DUAT_PASSAGE_CHANGED" | "FERRY_PASSAGE_CHANGED" | "REBIRTH_ARRIVED" | "REBIRTH_SEAT_TAKEN" | "REBIRTH_PATH_PROPOSED" | "REBIRTH_PATH_DECIDED" | "DISPOSITION_EXECUTED" | "CROSS_JUDGMENT_CONVENED" | "CROSS_JUDGMENT_ENDED" | "DIYU_STATION_CHANGED" | "CAPTURE_WARRANT_ISSUED" | "SOUL_CAPTURED" | "CAPTURE_HANDED_OVER" | "CAPTURE_WARRANT_CANCELLED" | "WANGSI_GRIEVANCE_FILED" | "WANGSI_GRIEVANCE_UPHELD" | "WANGSI_GRIEVANCE_REJECTED" | "WANGSI_GRIEVANCE_DELIVERED" | "NEGATIVE_CONFESSION_HEARD" | "SCHEDULER_RUN_FAILED";
         /**
          * @description Read-only row of `GET /death-sync/webhook-deliveries/`.
          *
@@ -13978,6 +14250,8 @@ export interface components {
             readonly create_time: string;
             /** Format: date-time */
             readonly update_time: string;
+            /** Format: date-time */
+            readonly redelivered_at: string | null;
         };
         /**
          * @description * `PENDING` - Pending
@@ -14414,8 +14688,8 @@ export interface components {
         /**
          * @description 「已处理」的一行,帖子与评论同一形状(见 moderation_views.HandledContentViewSet)。
          *
-         *     * `handling`:HIDDEN 可经 `POST {posts|comments}/{id}/restore/` 恢复可见;DELETED 走回收站的
-         *       规则(帖子与评论目前不在回收站里,所以没有恢复入口)。
+         *     * `handling`:HIDDEN 可经 `POST {posts|comments}/{id}/restore/` 恢复可见;DELETED 在
+         *       回收站里恢复(`apps/social/apps.py` 登记了帖子与评论)。
          *     * `handled_by` 为空:系统处理(命中 HIDE 动作的敏感词,`reason` 是 `sensitive_word:<词>`),
          *       或处理人的账号已不存在。
          *     * `post`:评论所在的帖子;帖子行是它自己。
@@ -14570,6 +14844,8 @@ export interface components {
             title: string;
             /** @description 占位符只有 `{{soul_name}}` 与 `{{hall_name}}`。 */
             body: string;
+            /** @default  */
+            readonly created_by_name: string;
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */
@@ -14678,6 +14954,8 @@ export interface components {
             readonly created_at: string;
             /** Format: date-time */
             readonly concluded_at: string | null;
+            readonly concluded_by_name: string | null;
+            readonly sealed_on_behalf: boolean;
             readonly untimely: boolean;
             /** Format: date */
             readonly held_until: string | null;
@@ -14764,6 +15042,8 @@ export interface components {
             /** Format: date-time */
             readonly grievance_decided_at: string | null;
             readonly grievance_filed_by: number | null;
+            /** Format: date */
+            readonly grievance_refile_on: string | null;
             owner_org?: number;
             readonly owner_org_name: string;
             readonly owner_org_name_en: string;
@@ -14993,6 +15273,8 @@ export interface components {
             destination_realm_id?: string | null;
             term_years?: number | null;
             eternal?: boolean | null;
+            /** @default  */
+            term_reason: string;
             fail_reasons?: string[];
             /** @default  */
             fail_reason_note: string;
@@ -15043,7 +15325,6 @@ export interface components {
              *     * `PATH` - 道
              */
             readonly kind: (components["schemas"]["RealmKindEnum"] | components["schemas"]["NullEnum"]) | null;
-            /** @description How many souls the realm holds at once; null = not recorded */
             readonly capacity: number | null;
             readonly occupancy: number;
             readonly is_eternal: boolean;
@@ -15102,6 +15383,8 @@ export interface components {
             readonly created_at: string;
             /** Format: date-time */
             readonly concluded_at: string | null;
+            readonly concluded_by_name: string | null;
+            readonly sealed_on_behalf: boolean;
             readonly untimely: boolean;
             /** Format: date */
             readonly held_until: string | null;
@@ -15188,6 +15471,8 @@ export interface components {
             /** Format: date-time */
             readonly grievance_decided_at: string | null;
             readonly grievance_filed_by: number | null;
+            /** Format: date */
+            readonly grievance_refile_on: string | null;
             owner_org?: number;
             readonly owner_org_name: string;
             readonly owner_org_name_en: string;
@@ -15225,6 +15510,7 @@ export interface components {
             readonly barred_verdicts: {
                 [key: string]: string;
             };
+            readonly records_since_opening: number;
         };
         /** @description What the verdict document reads of the case's disposition. */
         JudgmentDispositionSummary: {
@@ -15346,6 +15632,8 @@ export interface components {
             readonly created_at: string;
             /** Format: date-time */
             readonly concluded_at: string | null;
+            readonly concluded_by_name: string | null;
+            readonly sealed_on_behalf: boolean;
             readonly untimely: boolean;
             /** Format: date */
             readonly held_until: string | null;
@@ -15431,6 +15719,8 @@ export interface components {
             /** Format: date-time */
             readonly grievance_decided_at: string | null;
             readonly grievance_filed_by: number | null;
+            /** Format: date */
+            readonly grievance_refile_on: string | null;
             owner_org?: number;
             readonly owner_org_name: string;
             readonly owner_org_name_en: string;
@@ -15802,6 +16092,10 @@ export interface components {
             evidence_source: string;
             evidence_note: string;
             sin_gravity: string;
+            confirmation: string;
+            confirmation_note: string;
+            confirmation_asked_by: number | null;
+            late_reason: string;
         };
         /**
          * @description 200 body of `LedgerBalanceView`.
@@ -15855,7 +16149,8 @@ export interface components {
          */
         LifeStageEnum: "CHILDHOOD" | "YOUTH" | "ADULTHOOD" | "OLD_AGE";
         /**
-         * @description Doc-only: the 401 body of `LoginView` for wrong credentials.
+         * @description Doc-only: the 401 body of `LoginView` for wrong credentials (`code` `authentication_failed`), and for the
+         *     right password of a deactivated officer account (`account_disabled`).
          *
          *     `remaining_attempts` is how many more failures this client IP may make
          *     before the next request is refused with 429 (0 means the next one is).
@@ -16180,6 +16475,8 @@ export interface components {
             created_at: string;
             /** Format: date-time */
             concluded_at: string | null;
+            /** @description 已结案为 null。 */
+            readonly waiting: components["schemas"]["MeWaiting"] | null;
         };
         /** @description 灵魂看的:不带复核人是谁(与事件、推送一样不说判官)。 */
         MeJudgmentAppeal: {
@@ -16234,6 +16531,16 @@ export interface components {
             n: number;
             state: components["schemas"]["NegativeConfessionStateEnum"];
         };
+        /** @description 官员提请改道、等灵魂答复(`rebirth.propose_path`)。 */
+        MePathChange: {
+            rebirth_form: string;
+            reason: string;
+            /** Format: date-time */
+            proposed_at: string;
+        };
+        MePathChangeAnswer: {
+            accept: boolean;
+        };
         /** @description instance 是灵魂;本世账号经 context["account"] 传入。 */
         MeProfile: {
             soul_code: string;
@@ -16270,6 +16577,7 @@ export interface components {
             readonly greek_ferry: components["schemas"]["MeGreekFerry"] | null;
             readonly european_vestibule: components["schemas"]["MeVestibule"] | null;
             readonly negative_confession: components["schemas"]["MeNegativeConfession"] | null;
+            readonly before_the_hall: (components["schemas"]["BeforeTheHallEnum"] | components["schemas"]["NullEnum"]) | null;
             /** Format: date-time */
             readonly wangsi_delivered_at: string | null;
         };
@@ -16301,6 +16609,7 @@ export interface components {
             readonly can_appeal: boolean;
             /** Format: date-time */
             readonly cooldown_until: string | null;
+            readonly path_change: components["schemas"]["MePathChange"] | null;
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */
@@ -16418,6 +16727,16 @@ export interface components {
             /** Format: date-time */
             entered_at: string;
         };
+        /** @description `apps/judgment/deadline.py::waiting_of`:这件案子此刻在等什么。「已等 N 天」由 App 按 `since` 算。 */
+        MeWaiting: {
+            step: components["schemas"]["StepEnum"];
+            /** Format: date-time */
+            since: string;
+            /** Format: date */
+            until: string | null;
+            /** Format: date-time */
+            deadline: string | null;
+        };
         /** @description 灵魂看的一件枉死的案子:不带城隍名下的官员是谁、不带审核人。 */
         MeWangsiCase: {
             /** Format: uuid */
@@ -16429,12 +16748,16 @@ export interface components {
             readonly wrongful_death_cause: components["schemas"]["WrongfulDeathCauseEnum"] | components["schemas"]["BlankEnum"];
             readonly grievance_level: components["schemas"]["GrievanceLevelEnum"] | components["schemas"]["BlankEnum"];
             readonly grievance_status: components["schemas"]["GrievanceStatusEnum"] | components["schemas"]["BlankEnum"];
+            /** Format: date-time */
+            readonly grievance_filed_at: string | null;
             readonly grievance_plea: string;
             readonly grievance_note: string;
             /** Format: date-time */
             readonly grievance_decided_at: string | null;
             readonly can_file: boolean;
             readonly refusal_code: string | null;
+            /** Format: date */
+            readonly refile_on: string | null;
         };
         MeWangsiFile: {
             /** Format: uuid */
@@ -16689,10 +17012,11 @@ export interface components {
         /**
          * @description * `city_god` - city_god
          *     * `judge` - judge
+         *     * `admin` - admin
          *     * `soul` - soul
          * @enum {string}
          */
-        MissingEnum: "city_god" | "judge" | "soul";
+        MissingEnum: "city_god" | "judge" | "admin" | "soul";
         ModelEntry: {
             /** @description 模型名(平台 API 里的 id),填进「模型名」 */
             name: string;
@@ -16863,11 +17187,13 @@ export interface components {
         };
         /**
          * @description * `assistant_not_configured` - assistant_not_configured
+         *     * `assistant_turned_off` - assistant_turned_off
+         *     * `assistant_cap_reached` - assistant_cap_reached
          *     * `assistant_unavailable` - assistant_unavailable
          *     * `assistant_busy` - assistant_busy
          * @enum {string}
          */
-        NlFilterErrorCodeEnum: "assistant_not_configured" | "assistant_unavailable" | "assistant_busy";
+        NlFilterErrorCodeEnum: "assistant_not_configured" | "assistant_turned_off" | "assistant_cap_reached" | "assistant_unavailable" | "assistant_busy";
         NlFilterRequest: {
             question: string;
         };
@@ -16983,6 +17309,11 @@ export interface components {
             dispatch?: components["schemas"]["ChannelPrefs"];
             letter_handoff?: components["schemas"]["ChannelPrefs"];
             city_god?: components["schemas"]["ChannelPrefs"];
+            sentence_request?: components["schemas"]["ChannelPrefs"];
+            appeal?: components["schemas"]["ChannelPrefs"];
+            cross_judgment?: components["schemas"]["ChannelPrefs"];
+            death_sync?: components["schemas"]["ChannelPrefs"];
+            system_fault?: components["schemas"]["ChannelPrefs"];
         };
         NotificationSettings: {
             /** @description 转生申请:提交确认、申诉确认、结果 */
@@ -17028,14 +17359,16 @@ export interface components {
          *     * `JUDGMENT_REASSIGN_REQUESTED` - Judgment Reassign Requested
          *     * `DISPATCH_CANCELLED` - Dispatch Cancelled
          *     * `IMPERSONATION_STARTED` - Impersonation Started
+         *     * `ACCOUNT_CHANGED` - Account Changed
          *     * `DEATH_SYNC_RETRY_FAILED` - Death Sync Retry Failed
          *     * `JUDGMENT_CLAIM_CHANGED` - Judgment Claim Changed
          *     * `CITY_GOD_CASE_RECEIVED` - City God Case Received
          *     * `CITY_GOD_CASE_RETURNED` - City God Case Returned
          *     * `WANGSI_GRIEVANCE_FILED` - Wangsi Grievance Filed
+         *     * `SYSTEM_FAULT` - System Fault
          * @enum {string}
          */
-        NotificationTypeEnum: "WORKFLOW_ASSIGNED" | "JUDGMENT_COMPLETED" | "SYSTEM" | "APPEAL_REQUIRED" | "REINCARNATION_COMPLETE" | "KARMIC_UPDATE" | "ROLE_ASSIGNED" | "DISPATCH_PROPOSED" | "DISPATCH_APPROVED" | "DISPATCH_REJECTED" | "CROSS_JUDGMENT_INVITED" | "JUDGMENT_CONCLUDED" | "DISPATCH_RETURN_BLOCKED" | "SENTENCE_NODE_ACTIVE" | "SENTENCE_NODE_DONE" | "SENTENCE_NODE_WAITING" | "SENTENCE_NODE_REFUSED" | "SENTENCE_PLAN_COMPLETED" | "CROSS_SENTENCE_SUBMITTED" | "SENTENCE_PLAN_AMENDED" | "SENTENCE_REQUEST_PENDING" | "SENTENCE_REQUEST_DECIDED" | "SENTENCE_PLAN_CANCELLED" | "PASSWORD_HELP_REQUESTED" | "SOUL_INBOX_ASSIGNED" | "JUDGMENT_REASSIGN_REQUESTED" | "DISPATCH_CANCELLED" | "IMPERSONATION_STARTED" | "DEATH_SYNC_RETRY_FAILED" | "JUDGMENT_CLAIM_CHANGED" | "CITY_GOD_CASE_RECEIVED" | "CITY_GOD_CASE_RETURNED" | "WANGSI_GRIEVANCE_FILED";
+        NotificationTypeEnum: "WORKFLOW_ASSIGNED" | "JUDGMENT_COMPLETED" | "SYSTEM" | "APPEAL_REQUIRED" | "REINCARNATION_COMPLETE" | "KARMIC_UPDATE" | "ROLE_ASSIGNED" | "DISPATCH_PROPOSED" | "DISPATCH_APPROVED" | "DISPATCH_REJECTED" | "CROSS_JUDGMENT_INVITED" | "JUDGMENT_CONCLUDED" | "DISPATCH_RETURN_BLOCKED" | "SENTENCE_NODE_ACTIVE" | "SENTENCE_NODE_DONE" | "SENTENCE_NODE_WAITING" | "SENTENCE_NODE_REFUSED" | "SENTENCE_PLAN_COMPLETED" | "CROSS_SENTENCE_SUBMITTED" | "SENTENCE_PLAN_AMENDED" | "SENTENCE_REQUEST_PENDING" | "SENTENCE_REQUEST_DECIDED" | "SENTENCE_PLAN_CANCELLED" | "PASSWORD_HELP_REQUESTED" | "SOUL_INBOX_ASSIGNED" | "JUDGMENT_REASSIGN_REQUESTED" | "DISPATCH_CANCELLED" | "IMPERSONATION_STARTED" | "ACCOUNT_CHANGED" | "DEATH_SYNC_RETRY_FAILED" | "JUDGMENT_CLAIM_CHANGED" | "CITY_GOD_CASE_RECEIVED" | "CITY_GOD_CASE_RETURNED" | "WANGSI_GRIEVANCE_FILED" | "SYSTEM_FAULT";
         /** @enum {unknown} */
         NullEnum: null;
         OfficerAssistAsk: {
@@ -17113,7 +17446,8 @@ export interface components {
             credential: string;
         };
         /**
-         * @description `code`:device_login_revoked(401,带 `reason`:password_changed / signed_out / turned_off)、
+         * @description `code`:device_login_revoked(401,带 `reason`:password_changed / signed_out / turned_off / deactivated)、
+         *     account_disabled(401,凭据对但账号已停用)、
          *     device_login_invalid(401)、login_locked(429,见 `LoginLockedResponseSerializer`)。
          */
         OfficerDeviceLoginRefusal: {
@@ -17132,7 +17466,7 @@ export interface components {
         };
         /**
          * @description `OfficerTokenObtainPairSerializer` 的第一步换成凭据:用户名 + 凭据 → 同一个 `_finish`(两步验证照常)。
-         *     别人的凭据配这个用户名、停用的账号、灵魂账号 → 与「不认识」同一句 `device_login_invalid`。
+         *     别人的凭据配这个用户名、删除的账号、灵魂账号 → 与「不认识」同一句 `device_login_invalid`。
          */
         OfficerDeviceToken: {
             /** @default false */
@@ -17217,6 +17551,27 @@ export interface components {
             display_name?: string;
             tenant?: string;
         };
+        OfficerLinkCheck: {
+            kind: components["schemas"]["OfficerLinkCheckKindEnum"];
+            uid: string;
+            token: string;
+        };
+        /**
+         * @description * `invite` - invite
+         *     * `reset` - reset
+         * @enum {string}
+         */
+        OfficerLinkCheckKindEnum: "invite" | "reset";
+        OfficerLinkState: {
+            state: components["schemas"]["OfficerLinkStateStateEnum"];
+        };
+        /**
+         * @description * `ok` - ok
+         *     * `expired` - expired
+         *     * `invalid` - invalid
+         * @enum {string}
+         */
+        OfficerLinkStateStateEnum: "ok" | "expired" | "invalid";
         OfficerPushToken: {
             token: string;
             platform: components["schemas"]["PushPlatformEnum"];
@@ -17258,9 +17613,6 @@ export interface components {
             readonly can_appeal: boolean;
             /** Format: date-time */
             readonly cooldown_until: string | null;
-            /** @description 与 `cross-civilization/` 端点同一个判定(rebirth.cross_civilization_refusal)。没有请求上下文时为 False。 */
-            readonly can_decide_cross_civilization: boolean;
-            readonly cross_civilization_targets: components["schemas"]["TargetHall"][];
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */
@@ -17360,7 +17712,8 @@ export interface components {
          *     that stops being true (and is what `tenant_code` answers). The password is
          *     verified BEFORE any hall is revealed, and every failure is the same
          *     `no_active_account` — a wrong password, an unknown name, a soul account and a
-         *     hall hint that does not match are indistinguishable from outside.
+         *     hall hint that does not match are indistinguishable from outside. A deactivated officer
+         *     with the right password is told so (`account_disabled`, `_check_password`).
          */
         OfficerTokenObtainPair: {
             /** @default false */
@@ -18353,8 +18706,8 @@ export interface components {
          *     `events` is a list of real `EventType` members: the delivery code
          *     (`apps/events/handlers/webhook_handler.py`) compares
          *     `envelope.event_type` against this list verbatim, so a misspelt name
-         *     would silently subscribe to nothing. An empty list keeps the model's
-         *     meaning of "everything".
+         *     would silently subscribe to nothing. An empty list still means
+         *     "everything" for a webhook saved before 2027-01-01; a new one names its events.
          *
          *     `api_key` is the external system the webhook belongs to: the
          *     self-service endpoint (`WebhookViewSet`) scopes by it, so an admin-created
@@ -18471,6 +18824,7 @@ export interface components {
             readonly decision_history?: unknown;
             readonly timeout_hours?: number | null;
             readonly timeout_action?: components["schemas"]["ApprovalNodeTimeoutActionEnum"] | components["schemas"]["BlankEnum"];
+            readonly timeout_effect?: string;
             readonly timeout_role?: string;
             /** Format: date-time */
             readonly activated_at?: string | null;
@@ -18528,7 +18882,7 @@ export interface components {
             /** Format: uuid */
             soul?: string;
             readonly soul_name?: string;
-            /** @description e.g., 十殿审判流程, 欧西里斯称重 */
+            /** @description e.g., 十殿审判流程, 奥西里斯称重 */
             workflow_name?: string;
             workflow_name_en?: string;
             case_type?: components["schemas"]["CaseTypeEnum"];
@@ -18824,6 +19178,7 @@ export interface components {
             readonly can_release?: boolean;
             readonly default_term_years?: number | null;
             readonly after_term?: components["schemas"]["AfterTerm"] | null;
+            term_reason?: string;
             readonly is_archived?: boolean;
             /** Format: date-time */
             readonly archived_at?: string | null;
@@ -18891,6 +19246,8 @@ export interface components {
             title?: string;
             /** @description 占位符只有 `{{soul_name}}` 与 `{{hall_name}}`。 */
             body?: string;
+            /** @default  */
+            readonly created_by_name: string;
             /** Format: date-time */
             readonly created_at?: string;
             /** Format: date-time */
@@ -18938,6 +19295,8 @@ export interface components {
             readonly created_at?: string;
             /** Format: date-time */
             readonly concluded_at?: string | null;
+            readonly concluded_by_name?: string | null;
+            readonly sealed_on_behalf?: boolean;
             readonly untimely?: boolean;
             /** Format: date */
             readonly held_until?: string | null;
@@ -19024,6 +19383,8 @@ export interface components {
             /** Format: date-time */
             readonly grievance_decided_at?: string | null;
             readonly grievance_filed_by?: number | null;
+            /** Format: date */
+            readonly grievance_refile_on?: string | null;
             owner_org?: number;
             readonly owner_org_name?: string;
             readonly owner_org_name_en?: string;
@@ -19291,7 +19652,8 @@ export interface components {
             readonly desired_rebirth_form?: string | null;
             /** Format: date-time */
             readonly rebirth_seat_held_until?: string | null;
-            readonly rebirth_target_hall?: components["schemas"]["TargetHall"] | null;
+            readonly suggested_rebirth_form?: string | null;
+            readonly proposed_rebirth_form?: string | null;
             readonly death_date_locked?: boolean;
             owner_org?: number;
             readonly owner_org_name?: string;
@@ -19387,6 +19749,23 @@ export interface components {
             evidence_source?: components["schemas"]["EvidenceSourceEnum"] | components["schemas"]["BlankEnum"];
             /** @description Free text about the source, e.g. which witness or which register. */
             evidence_note?: string;
+            /** @description Why this record was filed or changed after the case was sealed; blank = it was not. */
+            late_reason?: string;
+            /**
+             * @description A dedication scores only once a second officer confirmed it; blank = needs no confirmation.
+             *
+             *     * `PENDING` - Pending
+             *     * `CONFIRMED` - Confirmed
+             *     * `REFUSED` - Refused
+             */
+            readonly confirmation?: components["schemas"]["ConfirmationEnum"] | components["schemas"]["BlankEnum"];
+            /** @description Who entered (or last changed) the dedication; that officer may not confirm it. */
+            readonly confirmation_asked_by?: number | null;
+            readonly confirmation_decided_by?: number | null;
+            /** Format: date-time */
+            readonly confirmation_decided_at?: string | null;
+            /** @description Why it was refused. */
+            readonly confirmation_note?: string;
         };
         /** @description `PATCH /tenants/{code}/seal-glyphs/` 的请求体 —— 只有这一个字段可写。 */
         PatchedTenantSealGlyphs: {
@@ -19420,6 +19799,8 @@ export interface components {
                 [key: string]: number | null;
             };
             judgment_deadline_days?: number | null;
+            judgment_claim_limit?: number | null;
+            wangsi_refile_days?: number | null;
             timezone?: string;
         };
         PatchedTudiGod: {
@@ -19483,6 +19864,7 @@ export interface components {
             readonly password_change_required?: boolean;
             readonly mfa_setup_required?: boolean;
             readonly permissions?: string[];
+            readonly sole_system_admin?: boolean;
         };
         /**
          * @description 分语言的类型按请求语言重渲染 title / message(见 `apps/notifications/messages.py`)。
@@ -19555,6 +19937,7 @@ export interface components {
              * @description Linked underworld actor (e.g. Yanluo Wang as ADMIN)
              */
             actor?: string | null;
+            handover_to?: number | null;
         };
         /**
          * @description Serializer for WebhookConfig (the self-service, API-key endpoint).
@@ -19936,7 +20319,10 @@ export interface components {
         };
         /**
          * @description * `BATCH_TOO_LARGE` - BATCH_TOO_LARGE
+         *     * `HALL_INACTIVE` - HALL_INACTIVE
+         *     * `INTERNAL_ERROR` - INTERNAL_ERROR
          *     * `INVALID_SOURCE_SYSTEM` - INVALID_SOURCE_SYSTEM
+         *     * `INVALID_TRANSITION` - INVALID_TRANSITION
          *     * `KEY_NO_DEATH_PERMISSION` - KEY_NO_DEATH_PERMISSION
          *     * `KEY_SOURCE_NOT_ALLOWED` - KEY_SOURCE_NOT_ALLOWED
          *     * `MAX_RETRIES` - MAX_RETRIES
@@ -19944,9 +20330,15 @@ export interface components {
          *     * `NOT_RETRYABLE` - NOT_RETRYABLE
          *     * `NO_CITY_GOD` - NO_CITY_GOD
          *     * `SENTENCE_NODE_REFUSED` - SENTENCE_NODE_REFUSED
+         *     * `SOUL_AMBIGUOUS` - SOUL_AMBIGUOUS
+         *     * `SOUL_NOT_ALIVE` - SOUL_NOT_ALIVE
+         *     * `SOUL_NOT_FOUND` - SOUL_NOT_FOUND
          *     * `TOO_MANY_REQUESTS` - TOO_MANY_REQUESTS
+         *     * `VALIDATION_ERROR` - VALIDATION_ERROR
          *     * `account_devoured` - account_devoured
+         *     * `account_disabled` - account_disabled
          *     * `account_has_open_work` - account_has_open_work
+         *     * `account_reincarnated` - account_reincarnated
          *     * `account_retired` - account_retired
          *     * `admin_always_all` - admin_always_all
          *     * `admin_only` - admin_only
@@ -19964,6 +20356,7 @@ export interface components {
          *     * `already_enabled` - already_enabled
          *     * `already_handled` - already_handled
          *     * `already_lifted` - already_lifted
+         *     * `already_redelivered` - already_redelivered
          *     * `already_resolved` - already_resolved
          *     * `api_key_required` - api_key_required
          *     * `appeal_closed` - appeal_closed
@@ -19981,7 +20374,9 @@ export interface components {
          *     * `assigned_to_other` - assigned_to_other
          *     * `assignee_out_of_scope` - assignee_out_of_scope
          *     * `assistant_busy` - assistant_busy
+         *     * `assistant_cap_reached` - assistant_cap_reached
          *     * `assistant_not_configured` - assistant_not_configured
+         *     * `assistant_turned_off` - assistant_turned_off
          *     * `assistant_unavailable` - assistant_unavailable
          *     * `at_city_god` - at_city_god
          *     * `authentication_failed` - authentication_failed
@@ -19994,6 +20389,7 @@ export interface components {
          *     * `bad_response` - bad_response
          *     * `bad_signature` - bad_signature
          *     * `bad_type` - bad_type
+         *     * `bench_in_use` - bench_in_use
          *     * `birth_in_future` - birth_in_future
          *     * `builtin_role` - builtin_role
          *     * `cannot_deactivate_self` - cannot_deactivate_self
@@ -20010,10 +20406,14 @@ export interface components {
          *     * `chat_not_configured` - chat_not_configured
          *     * `chat_unavailable` - chat_unavailable
          *     * `city_god_has_open_cases` - city_god_has_open_cases
+         *     * `city_god_has_tudi_gods` - city_god_has_tudi_gods
+         *     * `city_god_is_default` - city_god_is_default
          *     * `city_gods_diyu_only` - city_gods_diyu_only
          *     * `civilization_invalid` - civilization_invalid
          *     * `civilization_mismatch` - civilization_mismatch
+         *     * `civilization_not_here` - civilization_not_here
          *     * `civilization_or_soul` - civilization_or_soul
+         *     * `claim_limit` - claim_limit
          *     * `claimed_by_other` - claimed_by_other
          *     * `closed` - closed
          *     * `concluded` - concluded
@@ -20025,18 +20425,17 @@ export interface components {
          *     * `conflicting_change` - conflicting_change
          *     * `cooldown` - cooldown
          *     * `cooldown_over` - cooldown_over
+         *     * `correction_pending` - correction_pending
          *     * `cosigners_pending` - cosigners_pending
          *     * `countersign_no_signers` - countersign_no_signers
+         *     * `credential_already_delivered` - credential_already_delivered
          *     * `credential_expired` - credential_expired
          *     * `credential_not_pending` - credential_not_pending
          *     * `credential_not_printable` - credential_not_printable
          *     * `credential_not_revealable` - credential_not_revealable
          *     * `credential_not_revealed` - credential_not_revealed
          *     * `credential_void` - credential_void
-         *     * `cross_civilization_target_required` - cross_civilization_target_required
-         *     * `cross_civilization_target_same` - cross_civilization_target_same
-         *     * `cross_civilization_target_terminal` - cross_civilization_target_terminal
-         *     * `cross_civilization_target_unknown` - cross_civilization_target_unknown
+         *     * `critical_job` - critical_job
          *     * `cross_judgment_incomplete` - cross_judgment_incomplete
          *     * `cross_judgment_invalid` - cross_judgment_invalid
          *     * `cross_judgment_merged` - cross_judgment_merged
@@ -20046,9 +20445,11 @@ export interface components {
          *     * `dangling_route` - dangling_route
          *     * `deadline_passed` - deadline_passed
          *     * `death_before_birth` - death_before_birth
+         *     * `death_in_future` - death_in_future
          *     * `declined` - declined
          *     * `defer_reason_required` - defer_reason_required
          *     * `deliver_needs_upheld` - deliver_needs_upheld
+         *     * `denials_unheard` - denials_unheard
          *     * `desired_form_required` - desired_form_required
          *     * `destination_not_applicable` - destination_not_applicable
          *     * `device_login_invalid` - device_login_invalid
@@ -20057,9 +20458,11 @@ export interface components {
          *     * `dispatch_frozen` - dispatch_frozen
          *     * `dispatch_not_started` - dispatch_not_started
          *     * `display_name_length` - display_name_length
+         *     * `display_name_reserved` - display_name_reserved
          *     * `display_name_sensitive` - display_name_sensitive
          *     * `display_name_taken` - display_name_taken
          *     * `disposition_not_executed` - disposition_not_executed
+         *     * `disposition_not_served` - disposition_not_served
          *     * `draft_conflict` - draft_conflict
          *     * `duat_unfinished` - duat_unfinished
          *     * `duplicate` - duplicate
@@ -20084,9 +20487,11 @@ export interface components {
          *     * `eternal_sentence` - eternal_sentence
          *     * `event_after_death` - event_after_death
          *     * `event_before_birth` - event_before_birth
+         *     * `event_in_future` - event_in_future
          *     * `execution_error` - execution_error
          *     * `expired` - expired
          *     * `export_in_progress` - export_in_progress
+         *     * `export_limit` - export_limit
          *     * `fail_reason_contradicts_record` - fail_reason_contradicts_record
          *     * `fail_reason_invalid` - fail_reason_invalid
          *     * `fail_reason_not_failed` - fail_reason_not_failed
@@ -20111,13 +20516,17 @@ export interface components {
          *     * `greek_mark_not_applicable` - greek_mark_not_applicable
          *     * `grievance_not_major` - grievance_not_major
          *     * `grievance_open` - grievance_open
+         *     * `grievance_too_soon` - grievance_too_soon
          *     * `hall_inactive` - hall_inactive
          *     * `hall_not_allowed` - hall_not_allowed
          *     * `hall_of_another_civilization` - hall_of_another_civilization
          *     * `hall_required` - hall_required
          *     * `handover_blocked` - handover_blocked
          *     * `has_children` - has_children
+         *     * `heart_already_weighed` - heart_already_weighed
          *     * `held_until_fated_date` - held_until_fated_date
+         *     * `heresy_cannot_pass` - heresy_cannot_pass
+         *     * `heresy_goes_to_sixth_circle` - heresy_goes_to_sixth_circle
          *     * `heresy_trial_no_open_case` - heresy_trial_no_open_case
          *     * `heresy_trial_open` - heresy_trial_open
          *     * `idempotency_in_progress` - idempotency_in_progress
@@ -20136,6 +20545,7 @@ export interface components {
          *     * `import_rows_invalid` - import_rows_invalid
          *     * `incurable_is_eternal_in_tartarus` - incurable_is_eternal_in_tartarus
          *     * `initial_password_expired` - initial_password_expired
+         *     * `initial_password_not_expired` - initial_password_not_expired
          *     * `invalid` - invalid
          *     * `invalid_assignee` - invalid_assignee
          *     * `invalid_batch` - invalid_batch
@@ -20171,10 +20581,13 @@ export interface components {
          *     * `judgment_not_found` - judgment_not_found
          *     * `jump_target_required` - jump_target_required
          *     * `ladder_running` - ladder_running
+         *     * `last_hall_admin` - last_hall_admin
+         *     * `late_reason_required` - late_reason_required
          *     * `lifespan_not_ended` - lifespan_not_ended
          *     * `locked` - locked
          *     * `locking_clause` - locking_clause
          *     * `login_locked` - login_locked
+         *     * `long_term_reason_required` - long_term_reason_required
          *     * `malformed_csv` - malformed_csv
          *     * `media_not_found` - media_not_found
          *     * `method_not_allowed` - method_not_allowed
@@ -20193,6 +20606,7 @@ export interface components {
          *     * `name_taken` - name_taken
          *     * `no_active_account` - no_active_account
          *     * `no_appeal_above_minos` - no_appeal_above_minos
+         *     * `no_appeal_in_two_truths` - no_appeal_in_two_truths
          *     * `no_approver` - no_approver
          *     * `no_chat_identity` - no_chat_identity
          *     * `no_city_god` - no_city_god
@@ -20223,6 +20637,7 @@ export interface components {
          *     * `not_acceptable` - not_acceptable
          *     * `not_alive` - not_alive
          *     * `not_allowed` - not_allowed
+         *     * `not_an_early_death` - not_an_early_death
          *     * `not_an_image` - not_an_image
          *     * `not_appealable` - not_appealable
          *     * `not_at_city_god` - not_at_city_god
@@ -20291,6 +20706,7 @@ export interface components {
          *     * `parent_not_found` - parent_not_found
          *     * `parse_error` - parse_error
          *     * `passed_has_no_destination` - passed_has_no_destination
+         *     * `passed_not_appealable` - passed_not_appealable
          *     * `password_change_required` - password_change_required
          *     * `password_unchanged` - password_unchanged
          *     * `past_life_read_only` - past_life_read_only
@@ -20311,6 +20727,7 @@ export interface components {
          *     * `private_address` - private_address
          *     * `proof_required` - proof_required
          *     * `purgatory_review_not_serving` - purgatory_review_not_serving
+         *     * `purgatory_review_too_early` - purgatory_review_too_early
          *     * `rate_limited` - rate_limited
          *     * `read_only` - read_only
          *     * `realm_not_allowed` - realm_not_allowed
@@ -20321,21 +20738,27 @@ export interface components {
          *     * `rebirth_continent_not_applicable` - rebirth_continent_not_applicable
          *     * `rebirth_form_not_applicable` - rebirth_form_not_applicable
          *     * `rebirth_form_reason_required` - rebirth_form_reason_required
+         *     * `rebirth_form_required` - rebirth_form_required
          *     * `rebirth_grab_full` - rebirth_grab_full
          *     * `rebirth_grab_not_open` - rebirth_grab_not_open
          *     * `rebirth_not_applicable` - rebirth_not_applicable
          *     * `rebirth_not_approved` - rebirth_not_approved
+         *     * `rebirth_path_consent_required` - rebirth_path_consent_required
+         *     * `rebirth_path_not_proposed` - rebirth_path_not_proposed
+         *     * `rebirth_path_same` - rebirth_path_same
          *     * `rebirth_path_unlimited` - rebirth_path_unlimited
          *     * `rebirth_quota_full` - rebirth_quota_full
          *     * `rebirth_seat_held` - rebirth_seat_held
          *     * `rebirth_seat_required` - rebirth_seat_required
-         *     * `rebirth_target_unavailable` - rebirth_target_unavailable
          *     * `rebuild_running` - rebuild_running
          *     * `refused` - refused
+         *     * `region_taken` - region_taken
          *     * `registration_exists` - registration_exists
          *     * `reject_and_fail_route` - reject_and_fail_route
          *     * `reject_not_earlier` - reject_not_earlier
          *     * `remind_too_soon` - remind_too_soon
+         *     * `rename_limit` - rename_limit
+         *     * `replaces_active` - replaces_active
          *     * `report_limit` - report_limit
          *     * `request_closed` - request_closed
          *     * `request_pending` - request_pending
@@ -20344,7 +20767,11 @@ export interface components {
          *     * `reset_code_expired` - reset_code_expired
          *     * `reset_code_wrong` - reset_code_wrong
          *     * `reset_link_invalid` - reset_link_invalid
+         *     * `restore_case_over` - restore_case_over
+         *     * `restore_city_god_deleted` - restore_city_god_deleted
+         *     * `restore_soul_deleted` - restore_soul_deleted
          *     * `retry_has_no_destination` - retry_has_no_destination
+         *     * `retry_needs_lead` - retry_needs_lead
          *     * `retry_not_a_destination` - retry_not_a_destination
          *     * `retry_with_open_cross` - retry_with_open_cross
          *     * `role_forbidden` - role_forbidden
@@ -20364,6 +20791,7 @@ export interface components {
          *     * `segment_started` - segment_started
          *     * `self` - self
          *     * `self_conversation` - self_conversation
+         *     * `self_follow` - self_follow
          *     * `self_moderation` - self_moderation
          *     * `self_report` - self_report
          *     * `self_route` - self_route
@@ -20374,9 +20802,11 @@ export interface components {
          *     * `shared_source_only` - shared_source_only
          *     * `shortening_pending` - shortening_pending
          *     * `shortening_used` - shortening_used
+         *     * `signed_elsewhere` - signed_elsewhere
          *     * `skipped_not_a_verdict` - skipped_not_a_verdict
          *     * `soul_account` - soul_account
          *     * `soul_alive` - soul_alive
+         *     * `soul_archived` - soul_archived
          *     * `soul_away` - soul_away
          *     * `soul_cannot_reincarnate` - soul_cannot_reincarnate
          *     * `soul_cannot_reopen` - soul_cannot_reopen
@@ -20385,6 +20815,8 @@ export interface components {
          *     * `soul_has_pending_judgment` - soul_has_pending_judgment
          *     * `soul_in_transit` - soul_in_transit
          *     * `soul_is_here` - soul_is_here
+         *     * `soul_lost` - soul_lost
+         *     * `soul_not_disposed` - soul_not_disposed
          *     * `soul_not_found` - soul_not_found
          *     * `soul_not_in_underworld` - soul_not_in_underworld
          *     * `soul_or_judgment` - soul_or_judgment
@@ -20397,6 +20829,7 @@ export interface components {
          *     * `soup_refused` - soup_refused
          *     * `star_not_allowed` - star_not_allowed
          *     * `statute_retired` - statute_retired
+         *     * `still_on_trial` - still_on_trial
          *     * `system_admin_account` - system_admin_account
          *     * `system_admin_only` - system_admin_only
          *     * `system_void` - system_void
@@ -20433,6 +20866,7 @@ export interface components {
          *     * `transition_not_manual` - transition_not_manual
          *     * `tudi_city_god_not_county` - tudi_city_god_not_county
          *     * `tudi_gods_diyu_only` - tudi_gods_diyu_only
+         *     * `tudi_outside_jurisdiction` - tudi_outside_jurisdiction
          *     * `unavailable` - unavailable
          *     * `unbaptised_no_purgatory` - unbaptised_no_purgatory
          *     * `undeliverable` - undeliverable
@@ -20465,6 +20899,7 @@ export interface components {
          *     * `verify_link_invalid` - verify_link_invalid
          *     * `warrant_open` - warrant_open
          *     * `wavering_has_no_destination` - wavering_has_no_destination
+         *     * `wavering_used` - wavering_used
          *     * `wavering_with_open_cross` - wavering_with_open_cross
          *     * `weak_password` - weak_password
          *     * `webhook_inactive` - webhook_inactive
@@ -20482,7 +20917,7 @@ export interface components {
          *     * `wrong_status` - wrong_status
          * @enum {string}
          */
-        ProblemCodeEnum: "BATCH_TOO_LARGE" | "INVALID_SOURCE_SYSTEM" | "KEY_NO_DEATH_PERMISSION" | "KEY_SOURCE_NOT_ALLOWED" | "MAX_RETRIES" | "NOT_FAILED" | "NOT_RETRYABLE" | "NO_CITY_GOD" | "SENTENCE_NODE_REFUSED" | "TOO_MANY_REQUESTS" | "account_devoured" | "account_has_open_work" | "account_retired" | "admin_always_all" | "admin_only" | "admin_only_permission" | "admin_role" | "admin_target_global_only" | "admitted_in_concluded_case" | "alive" | "already_canonized" | "already_claimed" | "already_concluded" | "already_decided" | "already_deferred" | "already_deleted" | "already_enabled" | "already_handled" | "already_lifted" | "already_resolved" | "api_key_required" | "appeal_closed" | "appeal_granted" | "appeal_not_from_judgment" | "appeal_open" | "appeal_rounds_used" | "appeal_used" | "appeal_window_closed" | "application_open" | "approval_flow_required" | "approval_in_progress" | "approval_started" | "ask_data_not_configured" | "assigned_to_other" | "assignee_out_of_scope" | "assistant_busy" | "assistant_not_configured" | "assistant_unavailable" | "at_city_god" | "authentication_failed" | "backup_incomplete" | "bad_before" | "bad_encoding" | "bad_encoding_gbk" | "bad_gateway" | "bad_request" | "bad_response" | "bad_signature" | "bad_type" | "birth_in_future" | "builtin_role" | "cannot_deactivate_self" | "cannot_delete_self" | "cannot_enter_judgment" | "cannot_reopen" | "cannot_withdraw" | "canonization_not_in_heaven" | "capture_refused" | "case_full" | "case_type_not_for_civilization" | "case_type_required" | "catalogue_permission" | "chat_not_configured" | "chat_unavailable" | "city_god_has_open_cases" | "city_gods_diyu_only" | "civilization_invalid" | "civilization_mismatch" | "civilization_or_soul" | "claimed_by_other" | "closed" | "concluded" | "condition_empty" | "condition_invalid" | "condition_overlap" | "conflict" | "conflict_unacknowledged" | "conflicting_change" | "cooldown" | "cooldown_over" | "cosigners_pending" | "countersign_no_signers" | "credential_expired" | "credential_not_pending" | "credential_not_printable" | "credential_not_revealable" | "credential_not_revealed" | "credential_void" | "cross_civilization_target_required" | "cross_civilization_target_same" | "cross_civilization_target_terminal" | "cross_civilization_target_unknown" | "cross_judgment_incomplete" | "cross_judgment_invalid" | "cross_judgment_merged" | "cross_judgment_open" | "curability_required" | "current_session" | "dangling_route" | "deadline_passed" | "death_before_birth" | "declined" | "defer_reason_required" | "deliver_needs_upheld" | "desired_form_required" | "destination_not_applicable" | "device_login_invalid" | "device_login_revoked" | "dims_mismatch" | "dispatch_frozen" | "dispatch_not_started" | "display_name_length" | "display_name_sensitive" | "display_name_taken" | "disposition_not_executed" | "draft_conflict" | "duat_unfinished" | "duplicate" | "duplicate_columns" | "duplicate_media" | "duplicate_soul" | "duplicate_word" | "email_in_person" | "email_invalid" | "email_taken" | "email_unchanged" | "embedding_unavailable" | "empty_changes" | "empty_file" | "empty_post" | "end_has_exit" | "error" | "escalate_past_final" | "eternal_light_locked" | "eternal_not_allowed" | "eternal_not_last" | "eternal_sentence" | "event_after_death" | "event_before_birth" | "execution_error" | "expired" | "export_in_progress" | "fail_reason_contradicts_record" | "fail_reason_invalid" | "fail_reason_not_failed" | "fail_reason_not_selectable" | "fail_reason_note_required" | "fail_reason_note_too_long" | "fail_reason_required" | "feedback_to_hall_only" | "file_required" | "file_too_large" | "final_required" | "final_review_required" | "five_heinous_must_fail" | "forbidden" | "forbidden_function" | "foreign_node" | "foreign_realm" | "foreign_stops_choice_required" | "gateway_timeout" | "gone" | "greek_account_required" | "greek_mark_not_applicable" | "grievance_not_major" | "grievance_open" | "hall_inactive" | "hall_not_allowed" | "hall_of_another_civilization" | "hall_required" | "handover_blocked" | "has_children" | "held_until_fated_date" | "heresy_trial_no_open_case" | "heresy_trial_open" | "idempotency_in_progress" | "idempotency_key_invalid" | "idempotency_key_reused" | "image_not_found" | "images_unavailable" | "impersonate_admin" | "impersonate_self" | "impersonate_unavailable" | "impersonation_ended" | "impersonation_expired" | "impersonation_invalid" | "impersonation_read_only" | "implausible_lifespan" | "import_rows_invalid" | "incurable_is_eternal_in_tartarus" | "initial_password_expired" | "invalid" | "invalid_assignee" | "invalid_batch" | "invalid_case_type" | "invalid_changes" | "invalid_city_god" | "invalid_civilization" | "invalid_confirm_token" | "invalid_credentials" | "invalid_days" | "invalid_death_date" | "invalid_draft" | "invalid_escort" | "invalid_kind" | "invalid_month" | "invalid_officer" | "invalid_old_password" | "invalid_outcome" | "invalid_parameter" | "invalid_range" | "invalid_record_id" | "invalid_resolution" | "invalid_state_transition" | "invalid_station" | "invalid_target" | "invalid_transition" | "invalid_verdict" | "invalid_word" | "invite_link_invalid" | "json_body_not_an_object" | "judgment_has_workflow" | "judgment_not_concluded" | "judgment_not_found" | "jump_target_required" | "ladder_running" | "lifespan_not_ended" | "locked" | "locking_clause" | "login_locked" | "malformed_csv" | "media_not_found" | "method_not_allowed" | "mfa_required" | "mfa_setup_required" | "missing_columns" | "missing_id_column" | "missing_permission" | "mixed_id_columns" | "model_not_found" | "month_too_large" | "mortal_sin_unrepented" | "multiple_statements" | "muted" | "name_empty" | "name_taken" | "no_active_account" | "no_appeal_above_minos" | "no_approver" | "no_chat_identity" | "no_city_god" | "no_draft" | "no_email" | "no_end" | "no_eval_officer" | "no_eval_soul" | "no_exit" | "no_grievance_filed" | "no_mortal_sin" | "no_nodes" | "no_pending_flow" | "no_pending_node" | "no_realm" | "no_rows" | "no_successor" | "no_tenant" | "no_verdict_document" | "node_changed" | "node_locked" | "node_not_found" | "node_not_pending" | "node_not_retryable" | "not_a_draft" | "not_a_request" | "not_a_select" | "not_acceptable" | "not_alive" | "not_allowed" | "not_an_image" | "not_appealable" | "not_at_city_god" | "not_authenticated" | "not_author" | "not_awaiting" | "not_cancellable" | "not_cancelled" | "not_city_god_officer" | "not_claimant" | "not_claimed" | "not_concluded" | "not_current" | "not_current_hall" | "not_deferred" | "not_deletable" | "not_diyu" | "not_eligible" | "not_empty" | "not_enabled" | "not_escalatable" | "not_final_judge" | "not_finished" | "not_foreign" | "not_found" | "not_home" | "not_home_hall" | "not_in_cooldown" | "not_in_initial_review" | "not_in_tenant" | "not_in_wangsi" | "not_inbox" | "not_initiator" | "not_next" | "not_original_judge" | "not_pending" | "not_picked" | "not_refused" | "not_reincarnating" | "not_requester" | "not_reviewer" | "not_serving" | "not_started" | "not_the_approver" | "not_tudi_officer" | "not_uploader" | "not_verified" | "not_weighed" | "not_withdrawable" | "not_your_seal" | "note_required" | "nothing_to_change" | "officer_has_open_work" | "one_segment" | "open_case" | "open_judgment" | "order_locked" | "organization_of_another_hall" | "origin_flow_open" | "origin_refused" | "original_judge" | "overwrite_disabled" | "own_grievance" | "own_request" | "own_sealed_case" | "parent_not_found" | "parse_error" | "passed_has_no_destination" | "password_change_required" | "password_unchanged" | "past_life_read_only" | "payload_too_large" | "peer_blocked" | "peer_retired" | "pending_invalid" | "permission_changed" | "permission_denied" | "plan_busy" | "plan_closed" | "plan_held" | "plan_in_progress" | "plan_in_retrial" | "plan_in_transit" | "post_sealed" | "precondition_failed" | "private_address" | "proof_required" | "purgatory_review_not_serving" | "rate_limited" | "read_only" | "realm_not_allowed" | "realm_not_found" | "reason_locked" | "reason_required" | "rebirth_blocked" | "rebirth_continent_not_applicable" | "rebirth_form_not_applicable" | "rebirth_form_reason_required" | "rebirth_grab_full" | "rebirth_grab_not_open" | "rebirth_not_applicable" | "rebirth_not_approved" | "rebirth_path_unlimited" | "rebirth_quota_full" | "rebirth_seat_held" | "rebirth_seat_required" | "rebirth_target_unavailable" | "rebuild_running" | "refused" | "registration_exists" | "reject_and_fail_route" | "reject_not_earlier" | "remind_too_soon" | "report_limit" | "request_closed" | "request_pending" | "request_throttled" | "reset_code_attempts_exceeded" | "reset_code_expired" | "reset_code_wrong" | "reset_link_invalid" | "retry_has_no_destination" | "retry_not_a_destination" | "retry_with_open_cross" | "role_forbidden" | "role_forbidden_permission" | "role_in_use" | "role_invalid" | "role_referenced_by_workflow_templates" | "same_civilization" | "same_officer" | "same_tenant" | "second_factor_required" | "second_factor_unavailable" | "segment_changed" | "segment_closed" | "segment_done" | "segment_not_found" | "segment_started" | "self" | "self_conversation" | "self_moderation" | "self_report" | "self_route" | "sentence_in_progress" | "sentence_plan_active" | "session_revoked" | "session_unknown" | "shared_source_only" | "shortening_pending" | "shortening_used" | "skipped_not_a_verdict" | "soul_account" | "soul_alive" | "soul_away" | "soul_cannot_reincarnate" | "soul_cannot_reopen" | "soul_deleted" | "soul_devoured" | "soul_has_pending_judgment" | "soul_in_transit" | "soul_is_here" | "soul_not_found" | "soul_not_in_underworld" | "soul_or_judgment" | "soul_recycled" | "soul_residing" | "soul_settled" | "soul_state" | "soup_already_taken" | "soup_not_taken" | "soup_refused" | "star_not_allowed" | "statute_retired" | "system_admin_account" | "system_admin_only" | "system_void" | "table_not_allowed" | "target_dispatch_disabled" | "target_outranks_caller" | "template_not_found" | "template_role_missing" | "tenant_forbidden" | "tenant_not_found" | "term_conflict" | "term_not_applicable" | "term_not_ended" | "term_not_served" | "term_start_before_death" | "term_start_on_a_living_soul" | "terminal_cosmology" | "threshold_out_of_range" | "throttled" | "ticket_expired" | "ticket_invalid" | "timeout" | "timeout_incomplete" | "timeout_role_missing" | "token_not_valid" | "too_early" | "too_large" | "too_many" | "too_many_media" | "too_many_pending" | "too_many_pixels" | "too_many_rows" | "totp_required" | "transition_not_manual" | "tudi_city_god_not_county" | "tudi_gods_diyu_only" | "unavailable" | "unbaptised_no_purgatory" | "undeliverable" | "unferried" | "unknown_civilization" | "unknown_clause" | "unknown_columns" | "unknown_function" | "unknown_node" | "unknown_print_key" | "unparseable" | "unpriced_backup_model" | "unpriced_model" | "unprocessable" | "unreachable" | "unsupported_media_type" | "untested_connection" | "untested_embedding" | "untruthful_confession" | "use_draft_endpoint" | "user_inactive" | "user_not_found" | "username_taken" | "verdict_contradicts_weighing" | "verdict_not_accepted" | "verdict_pdf_not_configured" | "verdict_pdf_unavailable" | "verdict_required" | "verdict_unchanged" | "verify_link_invalid" | "warrant_open" | "wavering_has_no_destination" | "wavering_with_open_cross" | "weak_password" | "webhook_inactive" | "weighing_flow_required" | "workflow_closed" | "workflow_finished" | "workflow_in_progress" | "workflow_in_use" | "workflow_required" | "workflow_running" | "workflow_started" | "write_elsewhere" | "wrong" | "wrong_password" | "wrong_status";
+        ProblemCodeEnum: "BATCH_TOO_LARGE" | "HALL_INACTIVE" | "INTERNAL_ERROR" | "INVALID_SOURCE_SYSTEM" | "INVALID_TRANSITION" | "KEY_NO_DEATH_PERMISSION" | "KEY_SOURCE_NOT_ALLOWED" | "MAX_RETRIES" | "NOT_FAILED" | "NOT_RETRYABLE" | "NO_CITY_GOD" | "SENTENCE_NODE_REFUSED" | "SOUL_AMBIGUOUS" | "SOUL_NOT_ALIVE" | "SOUL_NOT_FOUND" | "TOO_MANY_REQUESTS" | "VALIDATION_ERROR" | "account_devoured" | "account_disabled" | "account_has_open_work" | "account_reincarnated" | "account_retired" | "admin_always_all" | "admin_only" | "admin_only_permission" | "admin_role" | "admin_target_global_only" | "admitted_in_concluded_case" | "alive" | "already_canonized" | "already_claimed" | "already_concluded" | "already_decided" | "already_deferred" | "already_deleted" | "already_enabled" | "already_handled" | "already_lifted" | "already_redelivered" | "already_resolved" | "api_key_required" | "appeal_closed" | "appeal_granted" | "appeal_not_from_judgment" | "appeal_open" | "appeal_rounds_used" | "appeal_used" | "appeal_window_closed" | "application_open" | "approval_flow_required" | "approval_in_progress" | "approval_started" | "ask_data_not_configured" | "assigned_to_other" | "assignee_out_of_scope" | "assistant_busy" | "assistant_cap_reached" | "assistant_not_configured" | "assistant_turned_off" | "assistant_unavailable" | "at_city_god" | "authentication_failed" | "backup_incomplete" | "bad_before" | "bad_encoding" | "bad_encoding_gbk" | "bad_gateway" | "bad_request" | "bad_response" | "bad_signature" | "bad_type" | "bench_in_use" | "birth_in_future" | "builtin_role" | "cannot_deactivate_self" | "cannot_delete_self" | "cannot_enter_judgment" | "cannot_reopen" | "cannot_withdraw" | "canonization_not_in_heaven" | "capture_refused" | "case_full" | "case_type_not_for_civilization" | "case_type_required" | "catalogue_permission" | "chat_not_configured" | "chat_unavailable" | "city_god_has_open_cases" | "city_god_has_tudi_gods" | "city_god_is_default" | "city_gods_diyu_only" | "civilization_invalid" | "civilization_mismatch" | "civilization_not_here" | "civilization_or_soul" | "claim_limit" | "claimed_by_other" | "closed" | "concluded" | "condition_empty" | "condition_invalid" | "condition_overlap" | "conflict" | "conflict_unacknowledged" | "conflicting_change" | "cooldown" | "cooldown_over" | "correction_pending" | "cosigners_pending" | "countersign_no_signers" | "credential_already_delivered" | "credential_expired" | "credential_not_pending" | "credential_not_printable" | "credential_not_revealable" | "credential_not_revealed" | "credential_void" | "critical_job" | "cross_judgment_incomplete" | "cross_judgment_invalid" | "cross_judgment_merged" | "cross_judgment_open" | "curability_required" | "current_session" | "dangling_route" | "deadline_passed" | "death_before_birth" | "death_in_future" | "declined" | "defer_reason_required" | "deliver_needs_upheld" | "denials_unheard" | "desired_form_required" | "destination_not_applicable" | "device_login_invalid" | "device_login_revoked" | "dims_mismatch" | "dispatch_frozen" | "dispatch_not_started" | "display_name_length" | "display_name_reserved" | "display_name_sensitive" | "display_name_taken" | "disposition_not_executed" | "disposition_not_served" | "draft_conflict" | "duat_unfinished" | "duplicate" | "duplicate_columns" | "duplicate_media" | "duplicate_soul" | "duplicate_word" | "email_in_person" | "email_invalid" | "email_taken" | "email_unchanged" | "embedding_unavailable" | "empty_changes" | "empty_file" | "empty_post" | "end_has_exit" | "error" | "escalate_past_final" | "eternal_light_locked" | "eternal_not_allowed" | "eternal_not_last" | "eternal_sentence" | "event_after_death" | "event_before_birth" | "event_in_future" | "execution_error" | "expired" | "export_in_progress" | "export_limit" | "fail_reason_contradicts_record" | "fail_reason_invalid" | "fail_reason_not_failed" | "fail_reason_not_selectable" | "fail_reason_note_required" | "fail_reason_note_too_long" | "fail_reason_required" | "feedback_to_hall_only" | "file_required" | "file_too_large" | "final_required" | "final_review_required" | "five_heinous_must_fail" | "forbidden" | "forbidden_function" | "foreign_node" | "foreign_realm" | "foreign_stops_choice_required" | "gateway_timeout" | "gone" | "greek_account_required" | "greek_mark_not_applicable" | "grievance_not_major" | "grievance_open" | "grievance_too_soon" | "hall_inactive" | "hall_not_allowed" | "hall_of_another_civilization" | "hall_required" | "handover_blocked" | "has_children" | "heart_already_weighed" | "held_until_fated_date" | "heresy_cannot_pass" | "heresy_goes_to_sixth_circle" | "heresy_trial_no_open_case" | "heresy_trial_open" | "idempotency_in_progress" | "idempotency_key_invalid" | "idempotency_key_reused" | "image_not_found" | "images_unavailable" | "impersonate_admin" | "impersonate_self" | "impersonate_unavailable" | "impersonation_ended" | "impersonation_expired" | "impersonation_invalid" | "impersonation_read_only" | "implausible_lifespan" | "import_rows_invalid" | "incurable_is_eternal_in_tartarus" | "initial_password_expired" | "initial_password_not_expired" | "invalid" | "invalid_assignee" | "invalid_batch" | "invalid_case_type" | "invalid_changes" | "invalid_city_god" | "invalid_civilization" | "invalid_confirm_token" | "invalid_credentials" | "invalid_days" | "invalid_death_date" | "invalid_draft" | "invalid_escort" | "invalid_kind" | "invalid_month" | "invalid_officer" | "invalid_old_password" | "invalid_outcome" | "invalid_parameter" | "invalid_range" | "invalid_record_id" | "invalid_resolution" | "invalid_state_transition" | "invalid_station" | "invalid_target" | "invalid_transition" | "invalid_verdict" | "invalid_word" | "invite_link_invalid" | "json_body_not_an_object" | "judgment_has_workflow" | "judgment_not_concluded" | "judgment_not_found" | "jump_target_required" | "ladder_running" | "last_hall_admin" | "late_reason_required" | "lifespan_not_ended" | "locked" | "locking_clause" | "login_locked" | "long_term_reason_required" | "malformed_csv" | "media_not_found" | "method_not_allowed" | "mfa_required" | "mfa_setup_required" | "missing_columns" | "missing_id_column" | "missing_permission" | "mixed_id_columns" | "model_not_found" | "month_too_large" | "mortal_sin_unrepented" | "multiple_statements" | "muted" | "name_empty" | "name_taken" | "no_active_account" | "no_appeal_above_minos" | "no_appeal_in_two_truths" | "no_approver" | "no_chat_identity" | "no_city_god" | "no_draft" | "no_email" | "no_end" | "no_eval_officer" | "no_eval_soul" | "no_exit" | "no_grievance_filed" | "no_mortal_sin" | "no_nodes" | "no_pending_flow" | "no_pending_node" | "no_realm" | "no_rows" | "no_successor" | "no_tenant" | "no_verdict_document" | "node_changed" | "node_locked" | "node_not_found" | "node_not_pending" | "node_not_retryable" | "not_a_draft" | "not_a_request" | "not_a_select" | "not_acceptable" | "not_alive" | "not_allowed" | "not_an_early_death" | "not_an_image" | "not_appealable" | "not_at_city_god" | "not_authenticated" | "not_author" | "not_awaiting" | "not_cancellable" | "not_cancelled" | "not_city_god_officer" | "not_claimant" | "not_claimed" | "not_concluded" | "not_current" | "not_current_hall" | "not_deferred" | "not_deletable" | "not_diyu" | "not_eligible" | "not_empty" | "not_enabled" | "not_escalatable" | "not_final_judge" | "not_finished" | "not_foreign" | "not_found" | "not_home" | "not_home_hall" | "not_in_cooldown" | "not_in_initial_review" | "not_in_tenant" | "not_in_wangsi" | "not_inbox" | "not_initiator" | "not_next" | "not_original_judge" | "not_pending" | "not_picked" | "not_refused" | "not_reincarnating" | "not_requester" | "not_reviewer" | "not_serving" | "not_started" | "not_the_approver" | "not_tudi_officer" | "not_uploader" | "not_verified" | "not_weighed" | "not_withdrawable" | "not_your_seal" | "note_required" | "nothing_to_change" | "officer_has_open_work" | "one_segment" | "open_case" | "open_judgment" | "order_locked" | "organization_of_another_hall" | "origin_flow_open" | "origin_refused" | "original_judge" | "overwrite_disabled" | "own_grievance" | "own_request" | "own_sealed_case" | "parent_not_found" | "parse_error" | "passed_has_no_destination" | "passed_not_appealable" | "password_change_required" | "password_unchanged" | "past_life_read_only" | "payload_too_large" | "peer_blocked" | "peer_retired" | "pending_invalid" | "permission_changed" | "permission_denied" | "plan_busy" | "plan_closed" | "plan_held" | "plan_in_progress" | "plan_in_retrial" | "plan_in_transit" | "post_sealed" | "precondition_failed" | "private_address" | "proof_required" | "purgatory_review_not_serving" | "purgatory_review_too_early" | "rate_limited" | "read_only" | "realm_not_allowed" | "realm_not_found" | "reason_locked" | "reason_required" | "rebirth_blocked" | "rebirth_continent_not_applicable" | "rebirth_form_not_applicable" | "rebirth_form_reason_required" | "rebirth_form_required" | "rebirth_grab_full" | "rebirth_grab_not_open" | "rebirth_not_applicable" | "rebirth_not_approved" | "rebirth_path_consent_required" | "rebirth_path_not_proposed" | "rebirth_path_same" | "rebirth_path_unlimited" | "rebirth_quota_full" | "rebirth_seat_held" | "rebirth_seat_required" | "rebuild_running" | "refused" | "region_taken" | "registration_exists" | "reject_and_fail_route" | "reject_not_earlier" | "remind_too_soon" | "rename_limit" | "replaces_active" | "report_limit" | "request_closed" | "request_pending" | "request_throttled" | "reset_code_attempts_exceeded" | "reset_code_expired" | "reset_code_wrong" | "reset_link_invalid" | "restore_case_over" | "restore_city_god_deleted" | "restore_soul_deleted" | "retry_has_no_destination" | "retry_needs_lead" | "retry_not_a_destination" | "retry_with_open_cross" | "role_forbidden" | "role_forbidden_permission" | "role_in_use" | "role_invalid" | "role_referenced_by_workflow_templates" | "same_civilization" | "same_officer" | "same_tenant" | "second_factor_required" | "second_factor_unavailable" | "segment_changed" | "segment_closed" | "segment_done" | "segment_not_found" | "segment_started" | "self" | "self_conversation" | "self_follow" | "self_moderation" | "self_report" | "self_route" | "sentence_in_progress" | "sentence_plan_active" | "session_revoked" | "session_unknown" | "shared_source_only" | "shortening_pending" | "shortening_used" | "signed_elsewhere" | "skipped_not_a_verdict" | "soul_account" | "soul_alive" | "soul_archived" | "soul_away" | "soul_cannot_reincarnate" | "soul_cannot_reopen" | "soul_deleted" | "soul_devoured" | "soul_has_pending_judgment" | "soul_in_transit" | "soul_is_here" | "soul_lost" | "soul_not_disposed" | "soul_not_found" | "soul_not_in_underworld" | "soul_or_judgment" | "soul_recycled" | "soul_residing" | "soul_settled" | "soul_state" | "soup_already_taken" | "soup_not_taken" | "soup_refused" | "star_not_allowed" | "statute_retired" | "still_on_trial" | "system_admin_account" | "system_admin_only" | "system_void" | "table_not_allowed" | "target_dispatch_disabled" | "target_outranks_caller" | "template_not_found" | "template_role_missing" | "tenant_forbidden" | "tenant_not_found" | "term_conflict" | "term_not_applicable" | "term_not_ended" | "term_not_served" | "term_start_before_death" | "term_start_on_a_living_soul" | "terminal_cosmology" | "threshold_out_of_range" | "throttled" | "ticket_expired" | "ticket_invalid" | "timeout" | "timeout_incomplete" | "timeout_role_missing" | "token_not_valid" | "too_early" | "too_large" | "too_many" | "too_many_media" | "too_many_pending" | "too_many_pixels" | "too_many_rows" | "totp_required" | "transition_not_manual" | "tudi_city_god_not_county" | "tudi_gods_diyu_only" | "tudi_outside_jurisdiction" | "unavailable" | "unbaptised_no_purgatory" | "undeliverable" | "unferried" | "unknown_civilization" | "unknown_clause" | "unknown_columns" | "unknown_function" | "unknown_node" | "unknown_print_key" | "unparseable" | "unpriced_backup_model" | "unpriced_model" | "unprocessable" | "unreachable" | "unsupported_media_type" | "untested_connection" | "untested_embedding" | "untruthful_confession" | "use_draft_endpoint" | "user_inactive" | "user_not_found" | "username_taken" | "verdict_contradicts_weighing" | "verdict_not_accepted" | "verdict_pdf_not_configured" | "verdict_pdf_unavailable" | "verdict_required" | "verdict_unchanged" | "verify_link_invalid" | "warrant_open" | "wavering_has_no_destination" | "wavering_used" | "wavering_with_open_cross" | "weak_password" | "webhook_inactive" | "weighing_flow_required" | "workflow_closed" | "workflow_finished" | "workflow_in_progress" | "workflow_in_use" | "workflow_required" | "workflow_running" | "workflow_started" | "write_elsewhere" | "wrong" | "wrong_password" | "wrong_status";
         /** @description One validation error. A coded field refusal adds its facts as further members (`region`, `city_god` …). */
         ProblemFieldError: {
             /** @description Dotted path (`items.0.name`); absent = the whole request. */
@@ -20490,6 +20925,20 @@ export interface components {
             /** @description DRF's validation code (`required`, `blank`, `max_length` …) or the view's own. */
             code: string;
             detail: string;
+        };
+        ProposePath: {
+            /** Format: uuid */
+            soul_id: string;
+            rebirth_form: components["schemas"]["RebirthFormEnum"];
+            reason: string;
+        };
+        ProposePathResult: {
+            /** Format: uuid */
+            soul_id: string;
+            desired_form: string;
+            proposed_form: string;
+            /** Format: date-time */
+            proposed_at: string;
         };
         /**
          * @description * `anthropic` - anthropic
@@ -20678,8 +21127,7 @@ export interface components {
              *     * `PATH` - 道
              */
             kind?: (components["schemas"]["RealmKindEnum"] | components["schemas"]["BlankEnum"] | components["schemas"]["NullEnum"]) | null;
-            /** @description How many souls the realm holds at once; null = not recorded */
-            capacity?: number | null;
+            readonly capacity: number | null;
             /** @description European only: circle (Inferno) or terrace (Purgatorio) number */
             level?: number | null;
             /** @description European only: ring (7th circle) or bolgia (8th circle) number */
@@ -20749,8 +21197,7 @@ export interface components {
              *     * `PATH` - 道
              */
             kind?: (components["schemas"]["RealmKindEnum"] | components["schemas"]["BlankEnum"] | components["schemas"]["NullEnum"]) | null;
-            /** @description How many souls the realm holds at once; null = not recorded */
-            capacity?: number | null;
+            readonly capacity: number | null;
             /** @description European only: circle (Inferno) or terrace (Purgatorio) number */
             level?: number | null;
             /** @description European only: ring (7th circle) or bolgia (8th circle) number */
@@ -20825,8 +21272,7 @@ export interface components {
              *     * `PATH` - 道
              */
             kind?: (components["schemas"]["RealmKindEnum"] | components["schemas"]["BlankEnum"] | components["schemas"]["NullEnum"]) | null;
-            /** @description How many souls the realm holds at once; null = not recorded */
-            capacity?: number | null;
+            readonly capacity: number | null;
             /** @description European only: circle (Inferno) or terrace (Purgatorio) number */
             level?: number | null;
             /** @description European only: ring (7th circle) or bolgia (8th circle) number */
@@ -20915,7 +21361,6 @@ export interface components {
             reason: string;
         };
         RebirthAppeal: {
-            /** @default  */
             statement: string;
         };
         RebirthApplicationCreate: {
@@ -20998,8 +21443,8 @@ export interface components {
          *     remain readable through the admin and the API filter, but nothing may
          *     newly write it — it is not a seventh path. (`/complete/`, which fell back
          *     to an existing record's form, was removed 2026-10-27: it wrote a second
-         *     record. `/reborn/` is the one action left; omitted, it is HUMAN for a soul
-         *     of Diyu and OTHER for a Greek one — see `rebirth_form_for`.)
+         *     record. `/reborn/` is the one action left; omitted, it is what the
+         *     soul asked for or the merit balance suggests, and OTHER for a Greek one — see `rebirth_form_for`.)
          *
          *     OTHER is kept in the ChoiceField's own choices and refused one layer
          *     later, in validate_rebirth_form. Narrowing the choices to SIX_PATHS would
@@ -21133,7 +21578,9 @@ export interface components {
          * @description 400 body of restore. `code` / `missing_roles` come with a refusal from a
          *     registered restore check (`template_role_missing`: a workflow template in
          *     the cascade names roles that no longer exist) or `system_void` (the system voided the rows, e.g. a
-         *     refused Egyptian weighing; they never come back through the bin); the other 400s carry
+         *     refused Egyptian weighing; they never come back through the bin), a deleted officer whose email another
+         *     account has taken since (`email_taken`) or whose role is gone (`role_invalid`), or
+         *     `duplicate_soul` (the hall has a soul of that name and birth date; `allow_duplicate` restores it anyway); the other 400s carry
          *     `error` alone.
          */
         RecycleBinRestoreRefusal: {
@@ -21153,9 +21600,18 @@ export interface components {
         /**
          * @description * `template_role_missing` - template_role_missing
          *     * `system_void` - system_void
+         *     * `duplicate_soul` - duplicate_soul
+         *     * `open_case` - open_case
+         *     * `restore_soul_deleted` - restore_soul_deleted
+         *     * `restore_case_over` - restore_case_over
+         *     * `name_taken` - name_taken
+         *     * `region_taken` - region_taken
+         *     * `restore_city_god_deleted` - restore_city_god_deleted
+         *     * `email_taken` - email_taken
+         *     * `role_invalid` - role_invalid
          * @enum {string}
          */
-        RecycleBinRestoreRefusalCodeEnum: "template_role_missing" | "system_void";
+        RecycleBinRestoreRefusalCodeEnum: "template_role_missing" | "system_void" | "duplicate_soul" | "open_case" | "restore_soul_deleted" | "restore_case_over" | "name_taken" | "region_taken" | "restore_city_god_deleted" | "email_taken" | "role_invalid";
         /**
          * @description Restore is keyed by cascade id, not by row: the whole set deleted
          *     together comes back together.
@@ -21163,10 +21619,23 @@ export interface components {
         RecycleBinRestoreRequest: {
             /** Format: uuid */
             cascade_id: string;
+            /**
+             * @description Restore a soul although the hall has had another of its name and birth date registered since.
+             * @default false
+             */
+            allow_duplicate: boolean;
         };
         /** @description Rows actually restored, across every model sharing the cascade id. */
         RecycleBinRestoreResult: {
             restored: number;
+        };
+        RedeliverAll: {
+            /** Format: uuid */
+            webhook?: string;
+        };
+        RedeliverAllResult: {
+            queued: number;
+            remaining: number;
         };
         /**
          * @description * `OFFICER` - OFFICER
@@ -21185,6 +21654,7 @@ export interface components {
             /** Format: uuid */
             disposition?: string | null;
             target_realm: string;
+            readonly target_realm_name: string | null;
             rebirth_form?: components["schemas"]["RebirthFormEnum"];
             rebirth_continent?: components["schemas"]["ContinentEnum"] | components["schemas"]["BlankEnum"];
             /** @description Which turn of the wheel this is; the first rebirth is 1. */
@@ -21195,6 +21665,7 @@ export interface components {
             notes?: string;
             /** Format: date-time */
             readonly reincarnated_at: string;
+            readonly to_hall: components["schemas"]["TargetHall"] | null;
         };
         Report: {
             /** Format: uuid */
@@ -21354,6 +21825,7 @@ export interface components {
             username: string;
             code: string;
             detail: string;
+            open_work?: components["schemas"]["OpenWork"];
         };
         RoleMembersChange: {
             action: components["schemas"]["RoleMembersChangeActionEnum"];
@@ -21490,6 +21962,8 @@ export interface components {
             readonly day_of_week: string | null;
             readonly timezone: string;
             readonly max_runtime_seconds: number;
+            /** @description Only SYSTEM_ADMIN may switch it off. */
+            readonly critical: boolean;
             /** Format: date-time */
             readonly next_run_at: string | null;
             readonly last_run: components["schemas"]["TaskRunSummary"] | null;
@@ -21730,10 +22204,16 @@ export interface components {
             reason: string;
         };
         SentencePlanRequestDecide: {
-            decision: components["schemas"]["DecisionEnum"];
+            decision: components["schemas"]["SentencePlanRequestDecideDecisionEnum"];
             /** @default  */
             reason: string;
         };
+        /**
+         * @description * `ACCEPT` - ACCEPT
+         *     * `REJECT` - REJECT
+         * @enum {string}
+         */
+        SentencePlanRequestDecideDecisionEnum: "ACCEPT" | "REJECT";
         /**
          * @description * `AMEND` - 加项 / 减项
          *     * `REOPEN` - 重开审判
@@ -21854,6 +22334,25 @@ export interface components {
          * @enum {string}
          */
         SkipKindEnum: "AT_PICK" | "LATER" | "CANCELLED";
+        /**
+         * @description One selected account a batch toggle left alone, and why (5-小14). `username` is blank for `not_found`: an id
+         *     outside the caller's reach says nothing about whose it is.
+         */
+        SkippedOfficer: {
+            id: string;
+            username: string;
+            reason: components["schemas"]["SkippedOfficerReasonEnum"];
+        };
+        /**
+         * @description * `not_found` - not_found
+         *     * `self` - self
+         *     * `admin_account` - admin_account
+         *     * `target_outranks_caller` - target_outranks_caller
+         *     * `already_active` - already_active
+         *     * `already_inactive` - already_inactive
+         * @enum {string}
+         */
+        SkippedOfficerReasonEnum: "not_found" | "self" | "admin_account" | "target_outranks_caller" | "already_active" | "already_inactive";
         /**
          * @description * `POST` - Post
          *     * `COMMENT` - Comment
@@ -22029,7 +22528,8 @@ export interface components {
             readonly desired_rebirth_form: string | null;
             /** Format: date-time */
             readonly rebirth_seat_held_until: string | null;
-            readonly rebirth_target_hall: components["schemas"]["TargetHall"] | null;
+            readonly suggested_rebirth_form: string | null;
+            readonly proposed_rebirth_form: string | null;
             readonly death_date_locked: boolean;
             owner_org?: number;
             readonly owner_org_name: string;
@@ -22075,7 +22575,6 @@ export interface components {
         /** @description Request body of `POST /souls/batch-recycle/`. */
         SoulBatchRecycle: {
             ids: string[];
-            /** @default  */
             reason: string;
         };
         /** @description One recycled soul. `cascade_id` is what `/recycle-bin/restore/` takes. */
@@ -22137,9 +22636,14 @@ export interface components {
             /** Format: uuid */
             parent: string | null;
             author: components["schemas"]["SoulCard"];
-            content: string;
+            /** @description 被帖主删除的评论是空串。 */
+            readonly content: string;
             moderation_status: components["schemas"]["SocialModerationStatusEnum"];
             readonly is_mine: boolean;
+            /** @description 自己的评论,或自己帖子下的评论(4-D11)。 */
+            readonly can_delete: boolean;
+            /** @description 被帖主删除了:只有评论者本人还看得到这一行占位。 */
+            readonly deleted_by_post_author: boolean;
             /** Format: date-time */
             create_time: string;
         };
@@ -22282,6 +22786,21 @@ export interface components {
         };
         SoulFollowState: {
             following: boolean;
+        };
+        SoulHall: {
+            code: string;
+            display_name: string;
+            /** @description 殿司展示名,按语言:{zh-Hans, en, egy}(`Tenant.hall_names`)。 */
+            readonly hall_names: {
+                [key: string]: string;
+            };
+            /** @description 匾上的印字(1–2 个);空 = 用文明默认字。 */
+            readonly seal_glyphs: string[];
+            /** @description 到殿办理:{address, hours, phone},没填的是空串(`Tenant.settings`;书信没开时 App 帮助页显示)。 */
+            readonly visit: {
+                [key: string]: string;
+            };
+            civilization: string | null;
         };
         SoulHomeTenant: {
             code: string;
@@ -22706,6 +23225,23 @@ export interface components {
             evidence_source?: components["schemas"]["EvidenceSourceEnum"] | components["schemas"]["BlankEnum"];
             /** @description Free text about the source, e.g. which witness or which register. */
             evidence_note?: string;
+            /** @description Why this record was filed or changed after the case was sealed; blank = it was not. */
+            late_reason?: string;
+            /**
+             * @description A dedication scores only once a second officer confirmed it; blank = needs no confirmation.
+             *
+             *     * `PENDING` - Pending
+             *     * `CONFIRMED` - Confirmed
+             *     * `REFUSED` - Refused
+             */
+            readonly confirmation: components["schemas"]["ConfirmationEnum"] | components["schemas"]["BlankEnum"];
+            /** @description Who entered (or last changed) the dedication; that officer may not confirm it. */
+            readonly confirmation_asked_by: number | null;
+            readonly confirmation_decided_by: number | null;
+            /** Format: date-time */
+            readonly confirmation_decided_at: string | null;
+            /** @description Why it was refused. */
+            readonly confirmation_note: string;
         };
         /**
          * @description * `CHARITY` - Charity / Generosity
@@ -22918,6 +23454,7 @@ export interface components {
             realm_type: components["schemas"]["RealmTypeEnum"];
             count: number;
             capacity: number | null;
+            is_eternal: boolean;
             held: number;
         };
         Spine: {
@@ -23037,6 +23574,19 @@ export interface components {
             fallback: boolean;
         };
         /**
+         * @description * `CITY_GOD` - CITY_GOD
+         *     * `WANGSI` - WANGSI
+         *     * `EMBALMING` - EMBALMING
+         *     * `NAMELESS` - NAMELESS
+         *     * `IMPROPER_BURIAL` - IMPROPER_BURIAL
+         *     * `FERRY` - FERRY
+         *     * `DEFERRED` - DEFERRED
+         *     * `CONFESSIONS` - CONFESSIONS
+         *     * `HEARING` - HEARING
+         * @enum {string}
+         */
+        StepEnum: "CITY_GOD" | "WANGSI" | "EMBALMING" | "NAMELESS" | "IMPROPER_BURIAL" | "FERRY" | "DEFERRED" | "CONFESSIONS" | "HEARING";
+        /**
          * @description * `GOVERNMENT` - Government Civil Registry
          *     * `HOSPITAL` - Hospital Death Certificate System
          *     * `POLICE` - Police Household Registration
@@ -23045,7 +23595,7 @@ export interface components {
          * @enum {string}
          */
         SystemTypeEnum: "GOVERNMENT" | "HOSPITAL" | "POLICE" | "MESSAGE_BUS" | "CUSTOM";
-        /** @description 跨文明投生的目标殿(F-REB-11):code 与展示名,与官员 App 的 FactHall 同形。 */
+        /** @description 从前跨文明转生投生到的殿(转生只在本文明,用户 2027-01-01):code 与展示名,与官员 App 的 FactHall 同形。 */
         TargetHall: {
             code: string;
             display_name: string;
@@ -23057,6 +23607,7 @@ export interface components {
             readonly celery_task_id: string;
             readonly tenant: number | null;
             readonly tenant_code: string | null;
+            /** @description The hall's own name, by Accept-Language. */
             readonly tenant_display_name: string | null;
             readonly trigger: components["schemas"]["TriggerEnum"];
             readonly status: components["schemas"]["TaskRunStatusEnum"];
@@ -23136,6 +23687,7 @@ export interface components {
             /** @description 书信是否开着(服务器级 `MATRIX_ENABLED`)。 */
             readonly letters_on: boolean;
             readonly judgment_deadline_days: number | null;
+            readonly judgment_claim_limit: number;
             readonly hall_timezone: string;
             /** Format: date-time */
             readonly created_at: string;
@@ -23238,12 +23790,6 @@ export interface components {
             desired_form?: string;
             /** @description 仅转生:功过结余 = 功 − 过。 */
             merit_balance?: number;
-            /** @description 仅转生:是否跨文明;null = 初审还没定(批准即按「不跨」)。 */
-            cross_civilization?: boolean | null;
-            /** @description 仅转生:跨文明时投生到的殿;不跨或未定为 null(F-REB-11)。 */
-            target_hall?: components["schemas"]["FactHall"] | null;
-            /** @description 仅转生:此刻由你决定初审时可选的目标殿(能转生、不是原属文明);不能决定时为空。 */
-            cross_civilization_targets?: components["schemas"]["FactHall"][];
             /** @description 仅调拨:记录此刻的状态(PROPOSED / APPROVED / …)。 */
             status?: string;
             /** @description 仅缩短冷却:现在还剩几天。 */
@@ -23268,6 +23814,8 @@ export interface components {
             node_name_en?: string;
             /** @description 仅审批节点:`title` 的英文;空 = 用 `title`。 */
             title_en?: string;
+            /** @description 仅审批节点:这条流程是哪个灵魂的(`title` 是流程名)。 */
+            soul_name?: string;
             /** @description 仅转生申请:此时 `title` 是灵魂名,灵魂码作副行。 */
             soul_code?: string;
             /** @description 仅转生申请:是否申诉(客户端据此选标题措辞)。 */
@@ -23306,7 +23854,7 @@ export interface components {
             grievance_level?: string;
         };
         /**
-         * @description `state`:actionable / already_handled / deadline_passed / permission_changed
+         * @description `state`:actionable / already_handled / deadline_passed / permission_changed / signed_elsewhere
          *     (与决定失败的 `code` 同一组词)。`handled_by` 在调拨上恒为 null(调拨记录不存决定人)。
          */
         TodoItemDetail: {
@@ -23466,7 +24014,10 @@ export interface components {
             id: number;
             name: string;
         };
-        /** @description 409 `registration_exists`: the same idempotency key again; `registration` is the one already made. */
+        /**
+         * @description 409 `registration_exists`: the same idempotency key again; `registration` is the one already made. 400 with a
+         *     registration's error code (`SOUL_NOT_ALIVE`, …): it was recorded as FAILED, `registration` is that row.
+         */
         TudiRegistrationExists: {
             /** @description Always `about:blank`: `code` is the discriminator. */
             type: string;
@@ -23483,7 +24034,7 @@ export interface components {
         };
         /** @description 与外部登记同一组字段,外加可选的 `idempotency_key`(重复提交答同一条登记)。灵魂只认 `soul_lookup.soul_id`。 */
         TudiRegistrationRequest: {
-            soul_lookup?: {
+            soul_lookup: {
                 [key: string]: unknown;
             };
             /** Format: date */
@@ -23494,13 +24045,8 @@ export interface components {
             cause_of_death: string;
             /** @default  */
             source_reference: string;
-            /**
-             * Format: email
-             * @default
-             */
-            contact_email: string;
-            /** @default  */
-            contact_phone: string;
+            contact_email?: string;
+            contact_phone?: string;
             metadata?: {
                 [key: string]: unknown;
             };
@@ -23719,6 +24265,7 @@ export interface components {
             readonly password_change_required: boolean;
             readonly mfa_setup_required: boolean;
             readonly permissions: string[];
+            readonly sole_system_admin: boolean;
         };
         /** @description The deity an account acts as (`User.actor`): the approval stops that name it are this account's. */
         UserActorRef: {
@@ -23733,6 +24280,7 @@ export interface components {
          */
         UserBatchDeactivateResult: {
             updated: number;
+            skipped: components["schemas"]["SkippedOfficer"][];
             held: components["schemas"]["HeldOfficer"][];
         };
         /**
@@ -23745,13 +24293,12 @@ export interface components {
         /**
          * @description `{"updated": N}` — what `batch_activate` and `batch_deactivate` return.
          *
-         *     Schema-only, never instantiated. `updated` is the row count from a single
-         *     `QuerySet.update()`, so it counts rows the tenant filter actually reached,
-         *     not the ids the caller sent — a caller passing ids from another tenant gets
-         *     a smaller number, not an error.
+         *     Schema-only, never instantiated. `updated` counts the accounts whose state actually changed; everyone else in
+         *     the selection is in `skipped` with the reason (or in `held`, see below), so the numbers add up.
          */
         UserBatchUpdateResult: {
             updated: number;
+            skipped: components["schemas"]["SkippedOfficer"][];
         };
         /**
          * @description User serializer for creation with password handling.
@@ -23852,6 +24399,8 @@ export interface components {
             readonly extra_roles: unknown;
             readonly mfa: components["schemas"]["UserMfaRef"];
             readonly invite_pending: boolean;
+            readonly invite_expired: boolean;
+            readonly password_reset_pending: boolean;
         };
         /** @description The 「两步验证」 column of the users list. */
         UserMfaRef: {
@@ -24004,6 +24553,7 @@ export interface components {
              * @description Linked underworld actor (e.g. Yanluo Wang as ADMIN)
              */
             actor?: string | null;
+            handover_to?: number | null;
         };
         /** @description User serializer with tenant info + role permissions for login response. */
         UserWithTenant: {
@@ -24109,6 +24659,8 @@ export interface components {
             ferry_passage?: string;
             grievance_status?: string;
             grievance_level?: string;
+            /** Format: date */
+            refile_on?: string;
         };
         /**
          * @description Serializer for WebhookConfig (the self-service, API-key endpoint).
@@ -24379,6 +24931,14 @@ export interface components {
             /** Format: date-time */
             readonly updated_at: string;
             readonly tenant: number | null;
+        };
+        /** @description `POST /workflow/templates/{id}/publish/`. */
+        WorkflowTemplateConfirm: {
+            /**
+             * @description 已看过 409 `replaces_active` 列出的流程,确认换成这一份。
+             * @default false
+             */
+            confirm: boolean;
         };
         /**
          * @description Lightweight serializer for listing templates.
@@ -25918,7 +26478,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AuditLog"][];
+                    "application/json": components["schemas"]["AuditTimeline"][];
                 };
             };
         };
@@ -26853,6 +27413,47 @@ export interface operations {
             };
         };
     };
+    v1_auth_officer_link_check_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OfficerLinkCheck"];
+                "application/x-www-form-urlencoded": components["schemas"]["OfficerLinkCheck"];
+                "multipart/form-data": components["schemas"]["OfficerLinkCheck"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfficerLinkState"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["OfficerResetRefusal"];
+                };
+            };
+        };
+    };
     v1_auth_officer_login_create: {
         parameters: {
             query?: never;
@@ -27065,6 +27666,25 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    v1_auth_profile_logins_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginLog"][];
                 };
             };
         };
@@ -28047,6 +28667,27 @@ export interface operations {
             };
         };
     };
+    v1_death_sync_admin_webhooks_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this Webhook Config. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     v1_death_sync_admin_webhooks_partial_update: {
         parameters: {
             query?: never;
@@ -28692,6 +29333,14 @@ export interface operations {
                     "application/json": components["schemas"]["DeathRegistrationRequest"];
                 };
             };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["TudiRegistrationExists"];
+                };
+            };
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -28793,6 +29442,31 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    v1_death_sync_webhook_deliveries_redeliver_all_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RedeliverAll"];
+                "application/x-www-form-urlencoded": components["schemas"]["RedeliverAll"];
+                "multipart/form-data": components["schemas"]["RedeliverAll"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RedeliverAllResult"];
                 };
             };
         };
@@ -30751,6 +31425,7 @@ export interface operations {
                  *     * `STATE_CHANGED` - State Changed
                  *     * `SETTLEMENT_CORRECTED` - Settlement Corrected
                  *     * `RECORD_ADDED` - Record Added
+                 *     * `DEDICATION_DECIDED` - Dedication Decided
                  *     * `JUDGMENT_INITIATED` - Judgment Initiated
                  *     * `JUDGMENT_CONCLUDED` - Judgment Concluded
                  *     * `JUDGMENT_CONCLUSION_WITHDRAWN` - Judgment Conclusion Withdrawn
@@ -30814,6 +31489,8 @@ export interface operations {
                  *     * `FERRY_PASSAGE_CHANGED` - Ferry Passage Changed
                  *     * `REBIRTH_ARRIVED` - Rebirth Arrived
                  *     * `REBIRTH_SEAT_TAKEN` - Rebirth Seat Taken
+                 *     * `REBIRTH_PATH_PROPOSED` - Rebirth Path Proposed
+                 *     * `REBIRTH_PATH_DECIDED` - Rebirth Path Decided
                  *     * `DISPOSITION_EXECUTED` - Disposition Executed
                  *     * `CROSS_JUDGMENT_CONVENED` - Cross Judgment Convened
                  *     * `CROSS_JUDGMENT_ENDED` - Cross Judgment Ended
@@ -30829,7 +31506,7 @@ export interface operations {
                  *     * `NEGATIVE_CONFESSION_HEARD` - Negative Confession Heard
                  *     * `SCHEDULER_RUN_FAILED` - Scheduler Run Failed
                  */
-                event_type?: "CAPTURE_HANDED_OVER" | "CAPTURE_WARRANT_CANCELLED" | "CAPTURE_WARRANT_ISSUED" | "CITY_GOD_RECEIVED" | "CITY_GOD_RETURNED" | "CITY_GOD_SENT_ON" | "COMMENT_CREATED" | "COMMENT_DELETED" | "COOLDOWN_SHORTENING_DECIDED" | "COOLDOWN_SHORTENING_REQUESTED" | "CROSS_JUDGMENT_CONVENED" | "CROSS_JUDGMENT_ENDED" | "DEATH_SYNC_PROCESSED" | "DEATH_SYNC_RECEIVED" | "DISPATCH_APPROVED" | "DISPATCH_CREATED" | "DISPATCH_EXECUTED" | "DISPATCH_REJECTED" | "DISPATCH_STATUS_CHANGED" | "DISPOSITION_CREATED" | "DISPOSITION_EXECUTED" | "DISPOSITION_EXPIRED" | "DIYU_STATION_CHANGED" | "DUAT_PASSAGE_CHANGED" | "FERRY_PASSAGE_CHANGED" | "HERESY_TRIAL_DECIDED" | "JUDGMENT_APPEAL_DECIDED" | "JUDGMENT_APPEAL_FILED" | "JUDGMENT_APPEAL_WITHDRAWN" | "JUDGMENT_CONCLUDED" | "JUDGMENT_CONCLUSION_WITHDRAWN" | "JUDGMENT_INITIATED" | "KARMA_RECALCULATED" | "MENGPO_SOUP_TAKEN" | "NEGATIVE_CONFESSION_HEARD" | "NOTIFICATION_CREATED" | "OFFICER_HANDOVER" | "POST_CREATED" | "POST_DELETED" | "POST_UPDATED" | "PURGATORY_ASCENDED" | "REACTION_ADDED" | "REACTION_REMOVED" | "REBIRTH_APPLICATION_SUBMITTED" | "REBIRTH_ARRIVED" | "REBIRTH_CROSS_CIV_DECIDED" | "REBIRTH_SEAT_TAKEN" | "REBIRTH_STATUS_CHANGED" | "RECORD_ADDED" | "REINCARNATION_COMPLETED" | "REINCARNATION_TRIGGERED" | "SCHEDULER_RUN_FAILED" | "SENTENCE_NODE_ACTIVATED" | "SENTENCE_NODE_COMPLETED" | "SENTENCE_NODE_REDISPATCHED" | "SENTENCE_NODE_REFUSED" | "SENTENCE_NODE_WAITING" | "SENTENCE_PLAN_AMENDED" | "SENTENCE_PLAN_CANCELLED" | "SENTENCE_PLAN_COMPLETED" | "SENTENCE_PLAN_CREATED" | "SENTENCE_REQUEST_CREATED" | "SENTENCE_REQUEST_DECIDED" | "SETTLEMENT_CORRECTED" | "SOUL_ACCOUNT_CREATED" | "SOUL_ACCOUNT_RETIRED" | "SOUL_CANONIZED" | "SOUL_CAPTURED" | "SOUL_CREATED" | "STATE_CHANGED" | "USER_FOLLOWED" | "USER_UNFOLLOWED" | "WANGSI_GRIEVANCE_DELIVERED" | "WANGSI_GRIEVANCE_FILED" | "WANGSI_GRIEVANCE_REJECTED" | "WANGSI_GRIEVANCE_UPHELD" | "WORKFLOW_APPROVED" | "WORKFLOW_ASSIGNED" | "WORKFLOW_CREATED" | "WORKFLOW_REJECTED" | "WORKFLOW_TERMINATED";
+                event_type?: "CAPTURE_HANDED_OVER" | "CAPTURE_WARRANT_CANCELLED" | "CAPTURE_WARRANT_ISSUED" | "CITY_GOD_RECEIVED" | "CITY_GOD_RETURNED" | "CITY_GOD_SENT_ON" | "COMMENT_CREATED" | "COMMENT_DELETED" | "COOLDOWN_SHORTENING_DECIDED" | "COOLDOWN_SHORTENING_REQUESTED" | "CROSS_JUDGMENT_CONVENED" | "CROSS_JUDGMENT_ENDED" | "DEATH_SYNC_PROCESSED" | "DEATH_SYNC_RECEIVED" | "DEDICATION_DECIDED" | "DISPATCH_APPROVED" | "DISPATCH_CREATED" | "DISPATCH_EXECUTED" | "DISPATCH_REJECTED" | "DISPATCH_STATUS_CHANGED" | "DISPOSITION_CREATED" | "DISPOSITION_EXECUTED" | "DISPOSITION_EXPIRED" | "DIYU_STATION_CHANGED" | "DUAT_PASSAGE_CHANGED" | "FERRY_PASSAGE_CHANGED" | "HERESY_TRIAL_DECIDED" | "JUDGMENT_APPEAL_DECIDED" | "JUDGMENT_APPEAL_FILED" | "JUDGMENT_APPEAL_WITHDRAWN" | "JUDGMENT_CONCLUDED" | "JUDGMENT_CONCLUSION_WITHDRAWN" | "JUDGMENT_INITIATED" | "KARMA_RECALCULATED" | "MENGPO_SOUP_TAKEN" | "NEGATIVE_CONFESSION_HEARD" | "NOTIFICATION_CREATED" | "OFFICER_HANDOVER" | "POST_CREATED" | "POST_DELETED" | "POST_UPDATED" | "PURGATORY_ASCENDED" | "REACTION_ADDED" | "REACTION_REMOVED" | "REBIRTH_APPLICATION_SUBMITTED" | "REBIRTH_ARRIVED" | "REBIRTH_CROSS_CIV_DECIDED" | "REBIRTH_PATH_DECIDED" | "REBIRTH_PATH_PROPOSED" | "REBIRTH_SEAT_TAKEN" | "REBIRTH_STATUS_CHANGED" | "RECORD_ADDED" | "REINCARNATION_COMPLETED" | "REINCARNATION_TRIGGERED" | "SCHEDULER_RUN_FAILED" | "SENTENCE_NODE_ACTIVATED" | "SENTENCE_NODE_COMPLETED" | "SENTENCE_NODE_REDISPATCHED" | "SENTENCE_NODE_REFUSED" | "SENTENCE_NODE_WAITING" | "SENTENCE_PLAN_AMENDED" | "SENTENCE_PLAN_CANCELLED" | "SENTENCE_PLAN_COMPLETED" | "SENTENCE_PLAN_CREATED" | "SENTENCE_REQUEST_CREATED" | "SENTENCE_REQUEST_DECIDED" | "SETTLEMENT_CORRECTED" | "SOUL_ACCOUNT_CREATED" | "SOUL_ACCOUNT_RETIRED" | "SOUL_CANONIZED" | "SOUL_CAPTURED" | "SOUL_CREATED" | "STATE_CHANGED" | "USER_FOLLOWED" | "USER_UNFOLLOWED" | "WANGSI_GRIEVANCE_DELIVERED" | "WANGSI_GRIEVANCE_FILED" | "WANGSI_GRIEVANCE_REJECTED" | "WANGSI_GRIEVANCE_UPHELD" | "WORKFLOW_APPROVED" | "WORKFLOW_ASSIGNED" | "WORKFLOW_CREATED" | "WORKFLOW_REJECTED" | "WORKFLOW_TERMINATED";
                 /** @description 1 hides events whose actor is empty or 'system' */
                 exclude_system?: boolean;
                 /** @description Which field to use when ordering the results. */
@@ -30891,6 +31568,7 @@ export interface operations {
                  *     * `STATE_CHANGED` - State Changed
                  *     * `SETTLEMENT_CORRECTED` - Settlement Corrected
                  *     * `RECORD_ADDED` - Record Added
+                 *     * `DEDICATION_DECIDED` - Dedication Decided
                  *     * `JUDGMENT_INITIATED` - Judgment Initiated
                  *     * `JUDGMENT_CONCLUDED` - Judgment Concluded
                  *     * `JUDGMENT_CONCLUSION_WITHDRAWN` - Judgment Conclusion Withdrawn
@@ -30954,6 +31632,8 @@ export interface operations {
                  *     * `FERRY_PASSAGE_CHANGED` - Ferry Passage Changed
                  *     * `REBIRTH_ARRIVED` - Rebirth Arrived
                  *     * `REBIRTH_SEAT_TAKEN` - Rebirth Seat Taken
+                 *     * `REBIRTH_PATH_PROPOSED` - Rebirth Path Proposed
+                 *     * `REBIRTH_PATH_DECIDED` - Rebirth Path Decided
                  *     * `DISPOSITION_EXECUTED` - Disposition Executed
                  *     * `CROSS_JUDGMENT_CONVENED` - Cross Judgment Convened
                  *     * `CROSS_JUDGMENT_ENDED` - Cross Judgment Ended
@@ -30969,7 +31649,7 @@ export interface operations {
                  *     * `NEGATIVE_CONFESSION_HEARD` - Negative Confession Heard
                  *     * `SCHEDULER_RUN_FAILED` - Scheduler Run Failed
                  */
-                event_type?: "CAPTURE_HANDED_OVER" | "CAPTURE_WARRANT_CANCELLED" | "CAPTURE_WARRANT_ISSUED" | "CITY_GOD_RECEIVED" | "CITY_GOD_RETURNED" | "CITY_GOD_SENT_ON" | "COMMENT_CREATED" | "COMMENT_DELETED" | "COOLDOWN_SHORTENING_DECIDED" | "COOLDOWN_SHORTENING_REQUESTED" | "CROSS_JUDGMENT_CONVENED" | "CROSS_JUDGMENT_ENDED" | "DEATH_SYNC_PROCESSED" | "DEATH_SYNC_RECEIVED" | "DISPATCH_APPROVED" | "DISPATCH_CREATED" | "DISPATCH_EXECUTED" | "DISPATCH_REJECTED" | "DISPATCH_STATUS_CHANGED" | "DISPOSITION_CREATED" | "DISPOSITION_EXECUTED" | "DISPOSITION_EXPIRED" | "DIYU_STATION_CHANGED" | "DUAT_PASSAGE_CHANGED" | "FERRY_PASSAGE_CHANGED" | "HERESY_TRIAL_DECIDED" | "JUDGMENT_APPEAL_DECIDED" | "JUDGMENT_APPEAL_FILED" | "JUDGMENT_APPEAL_WITHDRAWN" | "JUDGMENT_CONCLUDED" | "JUDGMENT_CONCLUSION_WITHDRAWN" | "JUDGMENT_INITIATED" | "KARMA_RECALCULATED" | "MENGPO_SOUP_TAKEN" | "NEGATIVE_CONFESSION_HEARD" | "NOTIFICATION_CREATED" | "OFFICER_HANDOVER" | "POST_CREATED" | "POST_DELETED" | "POST_UPDATED" | "PURGATORY_ASCENDED" | "REACTION_ADDED" | "REACTION_REMOVED" | "REBIRTH_APPLICATION_SUBMITTED" | "REBIRTH_ARRIVED" | "REBIRTH_CROSS_CIV_DECIDED" | "REBIRTH_SEAT_TAKEN" | "REBIRTH_STATUS_CHANGED" | "RECORD_ADDED" | "REINCARNATION_COMPLETED" | "REINCARNATION_TRIGGERED" | "SCHEDULER_RUN_FAILED" | "SENTENCE_NODE_ACTIVATED" | "SENTENCE_NODE_COMPLETED" | "SENTENCE_NODE_REDISPATCHED" | "SENTENCE_NODE_REFUSED" | "SENTENCE_NODE_WAITING" | "SENTENCE_PLAN_AMENDED" | "SENTENCE_PLAN_CANCELLED" | "SENTENCE_PLAN_COMPLETED" | "SENTENCE_PLAN_CREATED" | "SENTENCE_REQUEST_CREATED" | "SENTENCE_REQUEST_DECIDED" | "SETTLEMENT_CORRECTED" | "SOUL_ACCOUNT_CREATED" | "SOUL_ACCOUNT_RETIRED" | "SOUL_CANONIZED" | "SOUL_CAPTURED" | "SOUL_CREATED" | "STATE_CHANGED" | "USER_FOLLOWED" | "USER_UNFOLLOWED" | "WANGSI_GRIEVANCE_DELIVERED" | "WANGSI_GRIEVANCE_FILED" | "WANGSI_GRIEVANCE_REJECTED" | "WANGSI_GRIEVANCE_UPHELD" | "WORKFLOW_APPROVED" | "WORKFLOW_ASSIGNED" | "WORKFLOW_CREATED" | "WORKFLOW_REJECTED" | "WORKFLOW_TERMINATED";
+                event_type?: "CAPTURE_HANDED_OVER" | "CAPTURE_WARRANT_CANCELLED" | "CAPTURE_WARRANT_ISSUED" | "CITY_GOD_RECEIVED" | "CITY_GOD_RETURNED" | "CITY_GOD_SENT_ON" | "COMMENT_CREATED" | "COMMENT_DELETED" | "COOLDOWN_SHORTENING_DECIDED" | "COOLDOWN_SHORTENING_REQUESTED" | "CROSS_JUDGMENT_CONVENED" | "CROSS_JUDGMENT_ENDED" | "DEATH_SYNC_PROCESSED" | "DEATH_SYNC_RECEIVED" | "DEDICATION_DECIDED" | "DISPATCH_APPROVED" | "DISPATCH_CREATED" | "DISPATCH_EXECUTED" | "DISPATCH_REJECTED" | "DISPATCH_STATUS_CHANGED" | "DISPOSITION_CREATED" | "DISPOSITION_EXECUTED" | "DISPOSITION_EXPIRED" | "DIYU_STATION_CHANGED" | "DUAT_PASSAGE_CHANGED" | "FERRY_PASSAGE_CHANGED" | "HERESY_TRIAL_DECIDED" | "JUDGMENT_APPEAL_DECIDED" | "JUDGMENT_APPEAL_FILED" | "JUDGMENT_APPEAL_WITHDRAWN" | "JUDGMENT_CONCLUDED" | "JUDGMENT_CONCLUSION_WITHDRAWN" | "JUDGMENT_INITIATED" | "KARMA_RECALCULATED" | "MENGPO_SOUP_TAKEN" | "NEGATIVE_CONFESSION_HEARD" | "NOTIFICATION_CREATED" | "OFFICER_HANDOVER" | "POST_CREATED" | "POST_DELETED" | "POST_UPDATED" | "PURGATORY_ASCENDED" | "REACTION_ADDED" | "REACTION_REMOVED" | "REBIRTH_APPLICATION_SUBMITTED" | "REBIRTH_ARRIVED" | "REBIRTH_CROSS_CIV_DECIDED" | "REBIRTH_PATH_DECIDED" | "REBIRTH_PATH_PROPOSED" | "REBIRTH_SEAT_TAKEN" | "REBIRTH_STATUS_CHANGED" | "RECORD_ADDED" | "REINCARNATION_COMPLETED" | "REINCARNATION_TRIGGERED" | "SCHEDULER_RUN_FAILED" | "SENTENCE_NODE_ACTIVATED" | "SENTENCE_NODE_COMPLETED" | "SENTENCE_NODE_REDISPATCHED" | "SENTENCE_NODE_REFUSED" | "SENTENCE_NODE_WAITING" | "SENTENCE_PLAN_AMENDED" | "SENTENCE_PLAN_CANCELLED" | "SENTENCE_PLAN_COMPLETED" | "SENTENCE_PLAN_CREATED" | "SENTENCE_REQUEST_CREATED" | "SENTENCE_REQUEST_DECIDED" | "SETTLEMENT_CORRECTED" | "SOUL_ACCOUNT_CREATED" | "SOUL_ACCOUNT_RETIRED" | "SOUL_CANONIZED" | "SOUL_CAPTURED" | "SOUL_CREATED" | "STATE_CHANGED" | "USER_FOLLOWED" | "USER_UNFOLLOWED" | "WANGSI_GRIEVANCE_DELIVERED" | "WANGSI_GRIEVANCE_FILED" | "WANGSI_GRIEVANCE_REJECTED" | "WANGSI_GRIEVANCE_UPHELD" | "WORKFLOW_APPROVED" | "WORKFLOW_ASSIGNED" | "WORKFLOW_CREATED" | "WORKFLOW_REJECTED" | "WORKFLOW_TERMINATED";
                 /** @description 1 hides events whose actor is empty or 'system' */
                 exclude_system?: boolean;
                 /** @description Which field to use when ordering the results. */
@@ -32255,7 +32935,13 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["Reason"];
+                "application/x-www-form-urlencoded": components["schemas"]["Reason"];
+                "multipart/form-data": components["schemas"]["Reason"];
+            };
+        };
         responses: {
             201: {
                 headers: {
@@ -33677,7 +34363,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description CSV, one row per soul in the caller's tenant: Soul ID, Name, Civilization, State, Merit Score, Demerit Score, Karmic Balance, Death Date, Created At. */
+            /** @description CSV, one row per soul in the caller's tenant: Soul ID, Name, Civilization, State, Merit Score, Demerit Score, Karmic Balance, Death Date, Created At, Birth Date, Origin. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -35496,11 +36182,62 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": components["schemas"]["RebirthAppeal"];
                 "application/x-www-form-urlencoded": components["schemas"]["RebirthAppeal"];
                 "multipart/form-data": components["schemas"]["RebirthAppeal"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeRebirthApplication"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    v1_me_rebirth_applications_path_change_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MePathChangeAnswer"];
+                "application/x-www-form-urlencoded": components["schemas"]["MePathChangeAnswer"];
+                "multipart/form-data": components["schemas"]["MePathChangeAnswer"];
             };
         };
         responses: {
@@ -38812,6 +39549,14 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["RoleMembersRefused"];
+                };
+            };
         };
     };
     v1_perm_roles_create_create: {
@@ -39221,6 +39966,63 @@ export interface operations {
             };
         };
     };
+    v1_reincarnation_propose_path_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProposePath"];
+                "application/x-www-form-urlencoded": components["schemas"]["ProposePath"];
+                "multipart/form-data": components["schemas"]["ProposePath"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProposePathResult"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     v1_reincarnation_quota_list: {
         parameters: {
             query?: {
@@ -39406,6 +40208,14 @@ export interface operations {
                     "application/json": components["schemas"]["ScheduledJob"];
                 };
             };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     v1_scheduler_jobs_run_create: {
@@ -39461,6 +40271,14 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RebuildResult"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -41967,6 +42785,31 @@ export interface operations {
             };
         };
     };
+    v1_soul_accounts_accounts_batch_reset_credential_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BatchResetRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["BatchResetRequest"];
+                "multipart/form-data": components["schemas"]["BatchResetRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchResetResponse"];
+                };
+            };
+        };
+    };
     v1_soul_accounts_accounts_provision_create: {
         parameters: {
             query?: never;
@@ -42186,6 +43029,8 @@ export interface operations {
                 ordering?: string;
                 /** @description A page number within the paginated result set. */
                 page?: number;
+                /** @description 只要初始密码已过期、灵魂还没改过密码的(可批量重置的那些)。 */
+                reset_due?: boolean;
                 /** @description A search term. */
                 search?: string;
                 soul?: string;
@@ -42425,58 +43270,6 @@ export interface operations {
             };
         };
     };
-    v1_soul_accounts_rebirth_applications_cross_civilization_create: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description A UUID string identifying this rebirth application. */
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CrossCivilizationDecision"];
-                "application/x-www-form-urlencoded": components["schemas"]["CrossCivilizationDecision"];
-                "multipart/form-data": components["schemas"]["CrossCivilizationDecision"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["OfficerRebirthApplication"];
-                };
-            };
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
     v1_soul_auth_device_login_create: {
         parameters: {
             query?: never;
@@ -42546,6 +43339,25 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    v1_soul_auth_halls_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SoulHall"][];
+                };
             };
         };
     };
@@ -42931,6 +43743,14 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     v1_souls_archive_create: {
@@ -43258,6 +44078,68 @@ export interface operations {
                 };
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    v1_souls_records_confirm_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this Soul. */
+                id: string;
+                /** @description The dedication's SoulRecord id. */
+                record_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DedicationDecision"];
+                "application/x-www-form-urlencoded": components["schemas"]["DedicationDecision"];
+                "multipart/form-data": components["schemas"]["DedicationDecision"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SoulRecord"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -44731,7 +45613,13 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["WorkflowTemplateConfirm"];
+                "application/x-www-form-urlencoded": components["schemas"]["WorkflowTemplateConfirm"];
+                "multipart/form-data": components["schemas"]["WorkflowTemplateConfirm"];
+            };
+        };
         responses: {
             200: {
                 headers: {
