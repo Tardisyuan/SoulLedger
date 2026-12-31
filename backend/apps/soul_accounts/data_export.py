@@ -72,6 +72,10 @@ def effective_status(export, now=None):
     return export.status
 
 
+#: 一天内最多准备几份(失败的不算):每份要读遍这个灵魂的全部记录并写一个文件(4-S8)。
+EXPORTS_PER_DAY = 3
+
+
 def request_export(account, *, request=None):
     """建一份排队中的导出。已有一份在准备 → 409 `export_in_progress`。调用方已核对过身份(密码 / 面容)。"""
     try:
@@ -83,6 +87,10 @@ def request_export(account, *, request=None):
             SoulAccount.objects.select_for_update(of=("self",)).get(pk=account.pk)
             if SoulDataExport.objects.filter(account=account, status__in=EXPORT_IN_PROGRESS).exists():
                 raise SoulAccountError("已经有一份资料在准备了。", "export_in_progress")
+            recent = SoulDataExport.objects.filter(
+                account=account, created_at__gt=timezone.now() - timedelta(days=1)).exclude(status=DataExportStatus.FAILED)
+            if recent.count() >= EXPORTS_PER_DAY:
+                raise SoulAccountError("一天内最多准备三份资料,请明天再来。", "export_limit", 429)
             export = SoulDataExport.objects.create(account=account, soul=account.soul)
             audit("CREATE", account.soul, "申请导出个人资料", actor=account.user, request=request,
                   resource="soul_data_export", resource_id=export.pk)

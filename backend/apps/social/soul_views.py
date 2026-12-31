@@ -261,8 +261,8 @@ class MeSocialCommentsView(SoulSocialView):
     def get(self, request, post_id):
         if not circle.visible_posts_for_soul(request.user).filter(pk=post_id).exists():
             raise circle.SocialError("对象不存在。", "not_found", 404)
-        qs = circle.visible_comments_for_soul(request.user).filter(post_id=post_id)
-        return self.paginate(qs.select_related("author").order_by("create_time"), SoulCommentSerializer)
+        qs = circle.listed_comments_for_soul(request.user, post_id)
+        return self.paginate(qs.select_related("author", "post").order_by("create_time"), SoulCommentSerializer)
 
     @extend_schema(request=SoulCommentCreateSerializer, responses={201: SoulCommentSerializer, **ERRORS})
     def post(self, request, post_id):
@@ -287,7 +287,7 @@ class MeSocialCommentsView(SoulSocialView):
 class MeSocialCommentView(SoulSocialView):
     @extend_schema(operation_id="v1_me_social_comment_delete", responses={204: None, **ERRORS})
     def delete(self, request, comment_id):
-        circle.delete_own_comment(request.user, comment_id)
+        circle.delete_comment(request.user, comment_id)
         return Response(status=204)
 
 

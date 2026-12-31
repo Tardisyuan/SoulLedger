@@ -4,6 +4,7 @@ Tests for social domain business logic services.
 import pytest
 from django.contrib.auth import get_user_model
 
+from apps.core.problems import Refusal
 from apps.social.models import (
     Comment,
     Follow,
@@ -305,8 +306,9 @@ class TestFollowService:
         assert profile1.following_count == 1
 
     def test_follow_self_raises(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(Refusal) as refused:
             FollowService.follow(self.user1, self.user1, self.tenant)
+        assert (refused.value.code, refused.value.status) == ("self_follow", 400)
 
     def test_unfollow_deletes_relationship(self):
         FollowService.follow(self.user1, self.user2, self.tenant)
@@ -315,6 +317,14 @@ class TestFollowService:
         assert not Follow.objects.filter(
             follower=self.user1, following=self.user2, tenant=self.tenant,
         ).exists()
+
+    def test_unfollow_works_when_the_counters_already_disagree(self):
+        """The demo's rows were written without their counters: 0 - 1 broke the `>= 0` constraint, a 500 on every
+        unfollow (4-M8)."""
+        FollowService.follow(self.user1, self.user2, self.tenant)
+        UserProfile.objects.update(following_count=0, followers_count=0)
+        assert FollowService.unfollow(self.user1, self.user2, self.tenant) is True
+        assert not Follow.objects.filter(follower=self.user1, following=self.user2).exists()
 
     def test_unfollow_decrements_counters(self):
         FollowService.follow(self.user1, self.user2, self.tenant)

@@ -194,6 +194,15 @@ describe("the list", () => {
     expect(within(screen.getByTestId("hall-row")).getByText("第五殿 · 殿司")).toBeTruthy();
   });
 
+  it("my letter last: the hall's row says it is the hall's turn and how long it has waited; answered, it does not", () => {
+    const at = (sender: string) => chatState({ conversations: [hall()], timeline: withRoom("!hall:hs.test", [msg("e1", sender, "请殿司过目", NOW - 3 * 86_400_000)]) });
+    const first = wrap(at(ME), <LettersScreen />);
+    expect(screen.getByTestId("hall-row-waiting")).toHaveTextContent(/等殿司回复 · 已等 3/);
+    first.unmount();
+    wrap(at("@officer:hs.test"), <LettersScreen />);
+    expect(screen.queryByTestId("hall-row-waiting")).toBeNull();
+  });
+
   it("the souls are a FlatList keyed by conversation id: a long list mounts only its first screens", () => {
     const souls = Array.from({ length: 60 }, (_, i) => conv({ id: `s${i}`, room_id: `!s${i}`, peer_name: `灵魂${i}` }));
     wrap(chatState({ conversations: souls }), <LettersScreen />);

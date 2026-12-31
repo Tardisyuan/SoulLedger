@@ -87,6 +87,17 @@ describe("app/social/profile/[id]", () => {
     expect(container.querySelector("[data-query-error]")).toBeNull();
   });
 
+  it("没有这个人时说没有这个人,不露出报错原文,也不给重试", async () => {
+    mockGetProfile.mockRejectedValue(Object.assign(new Error("Request failed with status code 404"), { response: { status: 404 } }));
+    mockListPosts.mockResolvedValue({ data: { results: [], count: 0 } });
+
+    const { container } = renderPage();
+
+    expect(await screen.findByText("social.profile_not_found")).toBeInTheDocument();
+    expect(container.querySelector("[data-query-error]")).toBeNull();
+    expect(container.textContent).not.toContain("Request failed");
+  });
+
   it("profile 失败而 posts 成功时,两个失败位置互不冒充", async () => {
     // 反方向:profile 那条错误分支本来就在,这里钉住修 posts 没有把它弄坏,
     // 也钉住 posts 的成功不会被 profile 的失败盖掉。
@@ -97,8 +108,7 @@ describe("app/social/profile/[id]", () => {
 
     const { container } = renderPage();
 
-    await waitFor(() => expect(screen.getByRole("alert")).toBeInTheDocument());
+    await waitFor(() => expect(container.querySelectorAll("[data-query-error]")).toHaveLength(1));
     expect(screen.getByText("一碗汤")).toBeInTheDocument();
-    expect(container.querySelector("[data-query-error]")).toBeNull();
   });
 });

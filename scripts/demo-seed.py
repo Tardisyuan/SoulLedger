@@ -61,7 +61,6 @@ from apps.reincarnation.services import ReincarnationService, drink_soup  # noqa
 from apps.sentence_plan.models import SentencePlan, SentencePlanRequest  # noqa: E402
 from apps.social.models import (  # noqa: E402
     Comment,
-    Follow,
     Post,
     Report,
     ReportEntry,
@@ -70,6 +69,7 @@ from apps.social.models import (  # noqa: E402
     UserProfile,
 )
 from apps.social import soul_circle  # noqa: E402
+from apps.social.services import FollowService  # noqa: E402
 from apps.soul_accounts import rebirth  # noqa: E402
 from apps.soul_accounts import services as accounts  # noqa: E402
 from apps.soul_accounts.models import SoulAccount  # noqa: E402
@@ -614,7 +614,7 @@ def seed_social(tenants):
         for a in us:
             for b in us:
                 if a.pk != b.pk and (a.pk < b.pk or a.username.startswith("demo_")):
-                    Follow.objects.get_or_create(follower=a, following=b, tenant=tenants[code])
+                    FollowService.follow(a, b, tenants[code])  # 带上两边的计数,不只写关系行
     t = tenants["CN_DIYU"]
     cn = [p for p in posts if p.tenant_id == t.pk]
     victim = authors["CN_DIYU"][1]

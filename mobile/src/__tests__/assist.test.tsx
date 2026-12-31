@@ -208,6 +208,16 @@ describe("the four notices (1g)", () => {
     expect(screen.queryByTestId("assist-entry")).toBeNull();
   });
 
+  it.each([
+    ["assistant_turned_off", "本殿把问一问关掉了"],
+    ["assistant_cap_reached", "本殿这个月的问答用完了，下个月再开"],
+  ])("① 503 %s says which of the three it is, with the same way on", async (code, title) => {
+    await openAndAsk(refuse(503, { detail: "x", code }));
+    expect(within(screen.getByTestId("assist-not-configured")).getByText(title)).toBeTruthy();
+    expect(screen.getByTestId("assist-letters")).toBeTruthy();
+    expect(screen.queryByTestId("assist-unanswered")).toBeNull();
+  });
+
   it("② 429 rate_limited: says when from retry_at, keeps the question, and shows no count", async () => {
     const retryAt = "2026-09-28T07:02:00Z";
     await openAndAsk(refuse(429, { detail: "x", code: "rate_limited", retry_at: retryAt }));

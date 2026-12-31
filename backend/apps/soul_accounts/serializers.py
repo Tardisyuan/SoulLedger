@@ -12,6 +12,7 @@ from rest_framework import serializers
 
 from apps.authentication.mfa import OWNER_CONFIRM_METHODS, SECOND_FACTOR_METHODS
 from apps.core.problems import ProblemSerializer
+from apps.judgment.deadline import WAITING_STEPS, waiting_of
 from apps.reincarnation.models import RebirthForm
 from apps.sentence_plan.soul_view import PLAN_STATES as SOUL_PLAN_STATES
 from apps.sentence_plan.soul_view import STATION_STATUSES as SOUL_STATION_STATUSES
@@ -210,6 +211,10 @@ class MeTenantSerializer(serializers.Serializer):
     def get_visit(self, obj) -> dict[str, str]:
         settings = obj.settings or {}
         return {k.removeprefix("visit_"): str(settings.get(k) or "") for k in VISIT_SETTINGS}
+
+
+class SoulHallSerializer(MeTenantSerializer):
+    civilization = serializers.CharField(source="known_civilization", allow_null=True)
 
 
 class SoulCredentialSlipSerializer(serializers.Serializer):
@@ -420,6 +425,17 @@ class MeJudgeSerializer(serializers.Serializer):
     title = serializers.CharField()
 
 
+class MeWaitingSerializer(serializers.Serializer):
+    """`apps/judgment/deadline.py::waiting_of`:这件案子此刻在等什么。「已等 N 天」由 App 按 `since` 算。"""
+
+    step = serializers.ChoiceField(choices=WAITING_STEPS)
+    since = serializers.DateTimeField()
+    #: 枉死城的阳寿到期日、防腐完成日;别的步骤为空。
+    until = serializers.DateField(allow_null=True)
+    #: 判官的期限;不计期限的(开审之前、待定)为空。
+    deadline = serializers.DateTimeField(allow_null=True)
+
+
 class MeJudgmentSerializer(serializers.Serializer):
     id = serializers.UUIDField()
     court = serializers.CharField()
@@ -431,6 +447,12 @@ class MeJudgmentSerializer(serializers.Serializer):
     is_final = serializers.BooleanField()
     created_at = serializers.DateTimeField()
     concluded_at = serializers.DateTimeField(allow_null=True)
+    waiting = serializers.SerializerMethodField(help_text="已结案为 null。")
+
+    @extend_schema_field(MeWaitingSerializer(allow_null=True))
+    def get_waiting(self, judgment):
+        waiting = waiting_of(judgment)
+        return MeWaitingSerializer(waiting).data if waiting else None
 
 
 class MeRealmSerializer(serializers.Serializer):
@@ -689,6 +711,25 @@ class ResetRequestSerializer(serializers.Serializer):
         r"^\+?[1-9]\d{6,14}$", max_length=20, required=False, allow_blank=True,
         error_messages={"invalid": "手机号须为 7-15 位数字,可带 + 前缀"},
     )
+
+
+#: 一次最多重置几份:每份要跑一次密码哈希,在请求里同步做。
+BATCH_RESET_MAX = 50
+
+
+class BatchResetRequestSerializer(serializers.Serializer):
+    accounts = serializers.ListField(child=serializers.UUIDField(), min_length=1, max_length=BATCH_RESET_MAX)
+
+
+class BatchResetResultSerializer(serializers.Serializer):
+    account = serializers.UUIDField()
+    soul_name = serializers.CharField(allow_null=True)
+    #: 空 = 已重置;否则没有重置的原因(`initial_password_not_expired` / `account_retired` / `not_home_hall` / `not_found`)。
+    code = serializers.CharField(allow_null=True)
+
+
+class BatchResetResponseSerializer(serializers.Serializer):
+    results = BatchResetResultSerializer(many=True)
 
 
 class InitialCredentialSerializer(serializers.ModelSerializer):

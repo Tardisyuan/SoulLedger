@@ -54,6 +54,7 @@ from apps.chat.matrix import ROOM_EVENT_LEVELS, MatrixError, get_client, login_j
 from apps.chat.models import ChatBlock, ChatIdentity, Conversation, ConversationKind
 from apps.core.problems import Refusal
 from apps.core.shard_reads import with_fanout
+from apps.core.tenant import is_hall_less_admin, may_act_for_hall
 from apps.social import soul_circle as circle
 from apps.social.models import Follow
 
@@ -1020,6 +1021,10 @@ def officer_reply(conversation, officer, body, *, request=None, txn_id=None):
         raise ChatError("只有殿司收件箱可以由官员回复。", "not_inbox", status=409)
     if conversation.closed_at is not None:
         raise ChatError("会话已关闭(对方已转世)。", "closed", status=409)
+    if conversation.soul_a.is_deleted:
+        raise ChatError("灵魂在回收站里,账号暂停使用,收不到回信。", "soul_recycled", status=409)
+    if not may_act_for_hall(officer, conversation.tenant_id):
+        raise ChatError("只有本殿官员能回信;殿里没有殿管理员时由系统管理员代办。", "not_home_hall", status=403)
     if not inbox.hall_can_reply(conversation):
         # 与灵魂那一侧同一条规则(`refusal` 的 `not_current_hall`):灵魂调走之后只能写给新殿司,
         # 原殿司也不再往这封里写 —— 否则灵魂收到一封回不了的信(2026-11-01 审查 P3)。回归之后又能写。
@@ -1042,7 +1047,8 @@ def officer_reply(conversation, officer, body, *, request=None, txn_id=None):
     conversation.feedback_tag = ""  # 反馈有人回了:列表上的「反馈 · 类别」到此为止
     conversation.save(update_fields=["last_message_at", "last_from", "feedback_tag"])
     inbox.after_reply(conversation, officer)
-    audit("EXECUTE", conversation, "殿司回复", actor=officer, request=request)
+    audit("EXECUTE", conversation, "代殿回复" if is_hall_less_admin(officer) else "殿司回复", actor=officer,
+          request=request)
     return event_id
 
 

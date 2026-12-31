@@ -24,7 +24,8 @@ from django.db.models import Q
 from django.utils import timezone
 
 from apps.core.problems import Refusal
-from apps.core.tenant import SOUL_ROLE
+from apps.core.shard_reads import with_fanout
+from apps.core.tenant import SOUL_ROLE, is_hall_less_admin
 from apps.soul_accounts.delivery import pick_delivery
 from apps.soul_accounts.models import (
     SECRET_BEARING_STATUSES,
@@ -94,10 +95,13 @@ def audit(action, soul, description, *, actor=None, request=None, resource_id=""
           resource="soul_account"):
     """显式写一条 AuditLog。不走 `apps/audit/signals.py` 的通用 diff:这几张表
     不继承 AuditUserFields,开通 / 重置 / 查看 / 交付是动作而不是字段变化,
-    一条说清「谁对哪个灵魂做了什么」的行比一串字段 diff 有用。**不含密码。**"""
+    一条说清「谁对哪个灵魂做了什么」的行比一串字段 diff 有用。**不含密码。**
+    无殿的管理员替殿里办的,说明与 `changes.stand_in` 都写明是代办(用户 2027-01-01)。"""
     from apps.audit.signals import write_audit_row
     from apps.core.client_ip import get_client_ip
 
+    if is_hall_less_admin(actor):
+        description, changes = f"代殿办理:{description}", {**(changes or {}), "stand_in": True}
     write_audit_row(
         tenant=soul.home_tenant,
         user=actor if getattr(actor, "is_authenticated", False) else None,
@@ -224,9 +228,9 @@ def _locked_account(account, souls):
     return locked
 
 
-def reset_credential(account, *, actor=None, request=None):
+def reset_credential(account, *, actor=None, request=None, only_expired=False):
     """官员重置:新密码、新 72 小时,之前所有未完结的凭据作废。**从不重发旧密码** ——
-    旧的明文在发出时就已抹掉,这里也拿不到。"""
+    旧的明文在发出时就已抹掉,这里也拿不到。`only_expired`(批量重置):初始密码没过期、或灵魂已改过密码的不动。"""
     with transaction.atomic():
         # 锁序 灵魂 → 账号(见 rebirth._lock_account):下面插入的凭据行对灵魂取 KEY SHARE。
         from apps.souls.models import Soul
@@ -235,6 +239,8 @@ def reset_credential(account, *, actor=None, request=None):
         account = _locked_account(account, souls)
         if account.retired_at is not None:
             raise SoulAccountError("该账号已随转世停用,不能重置。", "account_retired")
+        if only_expired and not initial_password_expired(account):
+            raise SoulAccountError("初始密码没有过期,或灵魂已经改过密码,不需要重置。", "initial_password_not_expired")
         _void_open_credentials(account)
         credential = _issue_credential(account, account.soul)
         audit("UPDATE", account.soul, f"重置灵魂账号初始密码(第 {account.cycle} 世)", actor=actor,
@@ -351,6 +357,27 @@ def credentials_awaiting_housekeeping():
     return InitialCredential.objects.filter(_due_to_expire(now) | _stalled(now))
 
 
+def undelivered_initial_passwords(credentials, *, after=None, until):
+    """`credentials` 里初始密码至今没改过、有效期落在 (after, until] 的那些,每个账号只取它现行的一份。
+    账号在控制库、凭据在分库,分两次按 id 查;现行的那份与账号写的是同一个有效期(`_issue_credential`)。
+    ponytail: id 走一个 IN 列表;一个殿到期未改的账号上万时改成按账号分页。"""
+    ids = set(credentials.filter(expires_at__lte=until).order_by().values_list("account_id", flat=True))
+    accounts = SoulAccount.objects.filter(
+        pk__in=ids, retired_at__isnull=True, must_change_password=True, initial_password_expires_at__lte=until)
+    if after is not None:
+        accounts = accounts.filter(initial_password_expires_at__gt=after)
+    rows = list(accounts.values_list("pk", "initial_password_expires_at"))
+    return credentials.filter(account_id__in=[pk for pk, _ in rows], expires_at__in={at for _, at in rows})
+
+
+def initial_password_reminder_counts(tenant) -> dict:
+    """殿管理员的每日汇总用:原属本殿、初始密码没改过的,一天内到期几份(`expiring`)、已过期几份(`expired`)。"""
+    now = timezone.now()
+    mine = with_fanout(InitialCredential.objects.filter(soul__home_tenant=tenant, soul__is_deleted=False))
+    return {"expiring": undelivered_initial_passwords(mine, after=now, until=now + timedelta(days=1)).count(),
+            "expired": undelivered_initial_passwords(mine, until=now).count()}
+
+
 def _on_every_master(update):
     """A sweep of every hall's rows, as on the single database: split per master (`shard_reads._split`), each row
     written where it is. In the request's own context a hall of no known civilization (context control) updated
@@ -428,6 +455,8 @@ def mark_delivered(credential_id, *, actor, request=None):
             return credential
     if expired:
         raise SoulAccountError("初始密码已过期,请重置。", "credential_expired", 410)
+    if credential.status == CredentialStatus.DELIVERED:
+        raise SoulAccountError("这份初始密码已经标记过交付。", "credential_already_delivered", 409)
     raise SoulAccountError("只有已查看的待交付项可以标记为已交付。", "credential_not_revealed", 409)
 
 
@@ -502,6 +531,15 @@ def mark_login_email_verified(user, address):
         user.save(update_fields=["email_verified_address", "email_verified_at"])
 
 
+def retired_refusal(account) -> dict:
+    """停用的账号为什么登不进:`{detail, code}`(密码登录、手上的 access、刷新令牌三处同一句)。"""
+    if account.retired_reason == DeviceLoginRevokeReason.ACCOUNT_ANNIHILATED:
+        return {"detail": "这一世的账号已注销：心已交予阿米特。", "code": "account_devoured"}
+    if account.retired_reason == DeviceLoginRevokeReason.ACCOUNT_REINCARNATED:
+        return {"detail": "你已转生,上一世的账号停用了。", "code": "account_reincarnated"}
+    return {"detail": "账号已停用。", "code": "account_retired"}
+
+
 def authenticate(soul_code, password):
     """第一步:编号 + 密码 → 账号(尚未发令牌);失败抛 SoulAccountError(status 401)。
 
@@ -522,22 +560,23 @@ def authenticate(soul_code, password):
             raise SoulAccountError("灵魂已移入回收站,账号暂停使用。", "soul_recycled", 401)
         raise bad
     if account is None or not account.user.is_active:
-        # 被阿米特吞噬的灵魂没有本世账号了。**只有密码对时**才说出原因(第四十九批):编号加错密码照旧是
+        # 被阿米特吞噬、或已经转生还没有新账号的灵魂。**只有密码对时**才说出原因(第四十九批):编号加错密码照旧是
         # 「编号或密码错误」,不向试编号的人泄露这个灵魂的结局。
-        devoured = (
-            SoulAccount.objects.select_related("user")
-            .filter(soul=soul, retired_reason=DeviceLoginRevokeReason.ACCOUNT_ANNIHILATED).order_by("-cycle").first()
+        retired = (
+            SoulAccount.objects.select_related("user").filter(soul=soul, retired_at__isnull=False).order_by("-cycle").first()
             if account is None and soul is not None else None
         )
-        if devoured is not None and devoured.user.check_password(password):
-            raise SoulAccountError("这一世的账号已注销：心已交予阿米特。", "account_devoured", 401)
-        if devoured is None:
+        if retired is not None and retired.user.check_password(password):
+            refusal = retired_refusal(retired)
+            raise SoulAccountError(refusal["detail"], refusal["code"], 401)
+        if retired is None:
             User().set_password(password)
         raise bad
     if not account.user.check_password(password):
         raise bad
     if initial_password_expired(account):
-        raise SoulAccountError("初始密码已过期。绑定了联系邮箱的,可以在登录页点「忘记密码」用邮箱自己重置;否则请联系官员重置。", "initial_password_expired", 401)
+        raise SoulAccountError("初始密码已过期。绑定了联系邮箱的,可以在登录页点「忘记密码」用邮箱自己重置;否则请联系殿司重置。",
+                               "initial_password_expired", 401, hall=account.soul.home_tenant)
     return account
 
 

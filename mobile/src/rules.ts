@@ -317,8 +317,10 @@ export interface FlowStep {
   state: StepState;
   /** A `soul_app.timeline.*` key; `status` fills the decision's outcome. */
   name: { key: string; status?: string };
-  /** A second line of copy (可申诉一次 / 待定 / 无时间戳). */
+  /** A second line of copy (可申诉一次 / 待定). */
   note?: string;
+  /** The current step: waiting since then (「已等 3 天」). */
+  since?: string;
   /** The approver role — only the current step has one (`current_step`). */
   role?: string;
   /** Only `created_at` and `decided_at` exist; no other step ever gets a time. */
@@ -406,7 +408,8 @@ export function buildFlow(a: MeRebirthApplication): FlowStep[] {
       state: "now",
       name: { key: held ?? (a.current_step?.is_appeal ? "soul_app.timeline.appeal_review" : "soul_app.timeline.under_review") },
       ...(a.current_step ? { role: a.current_step.approver_role } : {}),
-      note: "soul_app.timeline.no_time",
+      // An appeal has no time of its own on `/me/`: counting from the first filing would say too much.
+      ...(wasAppealed(a) ? {} : { since: a.created_at }),
       dashedAfter: true,
     });
     steps.push({ key: "decision", state: "todo", name: { key: "soul_app.timeline.decision" }, note: "soul_app.timeline.pending" });

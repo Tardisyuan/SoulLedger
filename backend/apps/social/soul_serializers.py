@@ -138,13 +138,26 @@ class SoulCommentSerializer(ScreeningFieldMixin, serializers.Serializer):
     post = serializers.UUIDField(source="post_id")
     parent = serializers.UUIDField(source="parent_id", allow_null=True)
     author = SoulCardSerializer()
-    content = serializers.CharField()
+    content = serializers.SerializerMethodField(help_text="被帖主删除的评论是空串。")
     moderation_status = serializers.ChoiceField(choices=ModerationStatus.choices)
     is_mine = serializers.SerializerMethodField()
+    can_delete = serializers.SerializerMethodField(help_text="自己的评论,或自己帖子下的评论(4-D11)。")
+    deleted_by_post_author = serializers.SerializerMethodField(
+        help_text="被帖主删除了:只有评论者本人还看得到这一行占位。")
     create_time = serializers.DateTimeField()
 
     def get_is_mine(self, comment) -> bool:
         return comment.author_id == self.context["viewer"].pk
+
+    def get_deleted_by_post_author(self, comment) -> bool:
+        return comment.is_deleted
+
+    def get_content(self, comment) -> str:
+        return "" if comment.is_deleted else comment.content
+
+    def get_can_delete(self, comment) -> bool:
+        viewer = self.context["viewer"].pk
+        return not comment.is_deleted and viewer in (comment.author_id, comment.post.author_id)
 
 
 class SoulPostCreateSerializer(serializers.Serializer):

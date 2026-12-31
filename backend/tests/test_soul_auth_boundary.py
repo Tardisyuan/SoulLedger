@@ -227,6 +227,7 @@ def test_the_initial_password_expires_after_72_hours(cn_tenant):
     account.save()
     response = APIClient().post("/api/v1/soul-auth/login/", body, format="json")
     assert response.status_code == 401 and response.data["code"] == "initial_password_expired"
+    assert response.data["home_tenant"]["code"] == cn_tenant.code  # 去哪个殿重置(4-M3)
     # 已登录的会话也不能在过期之后再改密或读数据。
     client = soul_client(account)
     assert client.get("/api/v1/me/").data["code"] == "initial_password_expired"

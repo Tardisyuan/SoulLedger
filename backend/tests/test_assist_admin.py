@@ -316,7 +316,7 @@ def test_reaching_the_monthly_cap_turns_the_switch_off_audits_and_notifies(api, 
     trip = AuditLog.objects.filter(resource="assistant_config", user=None).get()
     assert trip.changes == {"enabled": [True, False]} and "monthly cap" in trip.description
     assert UserNotification.objects.filter(user=admin, related_resource="assistant_config").count() == 1
-    assert _soul_ask(soul).data["code"] == "assistant_not_configured"
+    assert _soul_ask(soul).data["code"] == "assistant_cap_reached"
     assert usage.enforce_cap() is False  # 已经关了:不再关、不再通知
     assert UserNotification.objects.filter(user=admin).count() == 1
 
@@ -379,7 +379,7 @@ def test_a_switch_the_admin_turned_off_never_reopens_by_itself(api, cn_tenant):
     assert _patch(api, enabled=False).status_code == 200  # ……又手动关上
     _pretend_it_is_a_later_month()
     assert usage.maybe_reopen() is False and config.effective().enabled is False
-    assert _soul_ask(soul).data["code"] == "assistant_not_configured"
+    assert _soul_ask(soul).data["code"] == "assistant_turned_off"
 
 
 def test_eval_spend_does_not_count_toward_the_cap(api, cn_tenant):

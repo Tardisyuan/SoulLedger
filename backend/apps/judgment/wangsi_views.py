@@ -96,7 +96,7 @@ class MeWangsiCaseSerializer(serializers.ModelSerializer):
     class Meta:
         model = Judgment
         fields = ("judgment_id", "case_number", "held_until", "held", "wrongful_death_cause", "grievance_level",
-                  "grievance_status", "grievance_plea", "grievance_note", "grievance_decided_at", "can_file",
+                  "grievance_status", "grievance_filed_at", "grievance_plea", "grievance_note", "grievance_decided_at", "can_file",
                   "refusal_code")
         read_only_fields = fields
 

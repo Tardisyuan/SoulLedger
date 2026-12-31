@@ -540,7 +540,8 @@ class SensitiveWordDailyHit(models.Model):
 
 
 class SocialMute(models.Model):
-    """禁言:`until` 之前该用户在朋友圈只读。解除写 `lifted_at`,行不删(审计与禁言历史)。
+    """禁言:`until` 之前该用户不能发帖、评论、表态、关注、改名,也不能写私信;还能删自己的内容、举报
+    (`soul_circle.ensure_can_write`)。一个灵魂同时只有一条生效的,再禁言就是改期限。解除写 `lifted_at`,行不删(审计与禁言历史)。
 
     挂在 User(即某一世的账号)上:转世后的新账号不继承禁言 —— 与「社交内容随账号」同一规则。
     """
@@ -619,10 +620,14 @@ class SocialInteraction(models.Model):
         ]
 
 
+#: `Comment.delete_reason` of a comment the post's author removed (4-D11). Not a moderation act.
+DELETED_BY_POST_AUTHOR = "post_author"
+
 #: Deleted by someone other than the author: an officer's moderation DELETE.
 #: The author's own delete (soul app, or the web social views) is not a
-#: moderation decision — it is not in「已处理」and not in the recycle bin.
-DELETED_BY_OFFICER = Q(deleted_by__isnull=False) & ~Q(deleted_by=F("author"))
+#: moderation decision — it is not in「已处理」. All deletes go to the recycle bin.
+DELETED_BY_OFFICER = (Q(deleted_by__isnull=False) & ~Q(deleted_by=F("author"))
+                      & ~Q(delete_reason=DELETED_BY_POST_AUTHOR))
 
 
 class ModerationScore(models.Model):

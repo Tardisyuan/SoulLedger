@@ -88,6 +88,8 @@ export type SoulContactUpdate = Schemas["ResetRequest"];
 
 export interface CredentialFilters {
   status?: string;
+  /** Accounts whose initial password ran out before it reached the soul: what the batch reset takes. */
+  reset_due?: boolean;
   soul?: string;
   page?: number;
 }
@@ -99,6 +101,13 @@ export interface RebirthApplicationFilters {
 }
 
 export type CooldownShorteningFilters = RebirthApplicationFilters;
+
+/** One account of a batch reset; `code` null = reset, else why it was left alone. Hand-written until the schema is regenerated. */
+export interface BatchResetResult {
+  account: string;
+  soul_name: string | null;
+  code: string | null;
+}
 
 /** Business refusals: `{detail, code}` with a stable `code`. */
 export interface SoulAccountErrorBody {
@@ -116,8 +125,11 @@ export const soulAccountsApi = {
   /** New password, new 72 h, previous open credentials voided. 409 `account_retired`. */
   resetCredential: (accountId: string, contacts: SoulContactUpdate = {}) =>
     api.post<InitialCredential>(`/soul-accounts/accounts/${accountId}/reset-credential/`, contacts),
+  /** At most 50 accounts, each decided on its own; an account whose password still works is left alone. */
+  batchResetCredential: (accounts: string[]) =>
+    api.post<{ results: BatchResetResult[] }>("/soul-accounts/accounts/batch-reset-credential/", { accounts }),
   /**
-   * 官员替灵魂关闭两步验证 (`souls.mfa_reset`, the soul's own hall only). `reason` is required and goes into the
+   * 官员替灵魂关闭两步验证 (`souls.mfa_reset`, the soul's own hall; a system administrator only when that hall has none). `reason` is required and goes into the
    * audit row. Closes only — there is no way to turn it on for a soul. 403 `not_home_hall`; 409 `not_enabled`.
    * Answers with the refreshed account row.
    */
