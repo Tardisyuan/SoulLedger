@@ -123,13 +123,15 @@ function MenuButtonsPageContent() {
                       return (
                         <tr key={b.id} className="border-t border-[oklch(var(--color-rule))]">
                           <td className="px-3 py-2">
-                            <input
-                              type="checkbox"
-                              checked={on}
-                              disabled={!canManage || toggle.isPending}
-                              onChange={() => toggle.mutate(b)}
-                              aria-label={`${t(b.label)} · ${t("menu_buttons.col_show")}`}
-                            />
+                            <label className="tap inline-flex">
+                              <input
+                                type="checkbox"
+                                checked={on}
+                                disabled={!canManage || toggle.isPending}
+                                onChange={() => toggle.mutate(b)}
+                                aria-label={`${t(b.label)} · ${t("menu_buttons.col_show")}`}
+                              />
+                            </label>
                           </td>
                           <td className="px-3 py-2 text-[oklch(var(--color-ink))]">{t(b.label)}</td>
                           <td className="px-3 py-2 text-[oklch(var(--color-ink-muted))]">{t(b.where)}</td>

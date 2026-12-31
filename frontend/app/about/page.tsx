@@ -97,7 +97,7 @@ function OpenSource() {
     <>
       {OSS_GROUPS.map((group) => (
         <details key={group} className="border-b border-[oklch(var(--color-rule))]">
-          <summary className="cursor-pointer py-2 text-sm">
+          <summary className="cursor-pointer py-2 text-sm pointer-coarse:py-3">
             {t(`about.group_${group}`)}
             <span className={`ml-2 font-mono text-2xs ${MUTED}`}>{OSS_CREDITS[group].length}</span>
           </summary>
@@ -135,7 +135,7 @@ export default function AboutPage() {
   return (
     <PageShell title={t("about.title")} subtitle={t("about.intro")} variant="prose">
       <p className="pt-4 text-sm">
-        <Link href="/about/system" className={LINK}>
+        <Link href="/about/system" className={`tap ${LINK}`}>
           {t("about.system_link")} <span aria-hidden="true">→</span>
         </Link>
       </p>

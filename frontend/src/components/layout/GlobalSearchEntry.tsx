@@ -52,7 +52,7 @@ export function GlobalSearchEntries({
         onClick={(e) => onOpen(e.currentTarget, "desktop")}
         aria-haspopup="dialog"
         aria-keyshortcuts="Meta+K Control+K"
-        className={`hidden h-9 w-60 shrink-0 items-center gap-2 border ${LINE_STRONG} rounded-(--radius-control) bg-[oklch(var(--color-surface-1))] px-3 text-sm text-[oklch(var(--color-ink-subtle))] hover:text-[oklch(var(--color-ink))] min-[769px]:flex`}
+        className={`hidden h-9 pointer-coarse:h-11 w-60 shrink-0 items-center gap-2 border ${LINE_STRONG} rounded-(--radius-control) bg-[oklch(var(--color-surface-1))] px-3 text-sm text-[oklch(var(--color-ink-subtle))] hover:text-[oklch(var(--color-ink))] min-[769px]:flex`}
       >
         <Search aria-hidden="true" size={16} strokeWidth={1.5} />
         <span className="flex-1 text-left">{t("search.aria_label")}</span>

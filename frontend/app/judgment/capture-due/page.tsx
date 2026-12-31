@@ -75,7 +75,7 @@ function CaptureDueContent() {
           return (
             <>
               <td className="px-3 py-2 text-sm whitespace-nowrap">
-                <Link href={`/souls/${s.id}`} className="underline underline-offset-2 text-[oklch(var(--color-ink))]">{s.name}</Link>
+                <Link href={`/souls/${s.id}`} className="tap underline underline-offset-2 text-[oklch(var(--color-ink))]">{s.name}</Link>
               </td>
               <td className="px-3 py-2 text-sm whitespace-nowrap">{s.origin_location || <MissingValue kind="unrecorded" />}</td>
               <td className="px-3 py-2 text-sm whitespace-nowrap font-mono tabular-nums" data-testid={`capture-due-fated-${s.id}`}>

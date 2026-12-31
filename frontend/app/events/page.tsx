@@ -135,7 +135,7 @@ function SoulEventsContent() {
         <Link
           href={`/souls/${lead.soul}#${LIFECYCLE_ANCHOR}`}
           data-testid="soul-event-soul"
-          className="underline underline-offset-3 text-[oklch(var(--color-ink))]"
+          className="tap underline underline-offset-3 text-[oklch(var(--color-ink))]"
         >
           {lead.soul_name || t("common.value.unrecorded")}
         </Link>

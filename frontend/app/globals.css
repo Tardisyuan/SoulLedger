@@ -1039,6 +1039,36 @@
     }
   }
 
+  /* 灵魂事件的平板行(用户 2026-12-31):五列里「细节」只剩两个字宽。时间 / 灵魂 / 事件 / 操作人均分整宽,
+     细节有才在下面另起一整行。用 flex 不用定死的格子:列被用户隐藏时其余的自己补满。 */
+  @media (min-width: 769px) and (max-width: 1023px) {
+    .event-rows :is(table, thead, tbody) {
+      display: block;
+    }
+    .event-rows tr:has([data-col]) {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      height: auto;
+      min-height: 48px;
+    }
+    .event-rows [data-col] {
+      flex: 1 1 0;
+      min-width: 0;
+      padding: 8px 12px;
+    }
+    .event-rows td[data-col="detail"] {
+      flex-basis: 100%;
+      order: 1;
+      /* 与第二列(灵魂)对齐 */
+      padding: 0 12px 8px calc(25% + 12px);
+      color: oklch(var(--color-ink-muted));
+    }
+    .event-rows :is(th[data-col="detail"], td[data-col="detail"]:has([data-missing])) {
+      display: none;
+    }
+  }
+
   /* 灵魂事件的窄屏行(用户 2026-12-28):五列挤在 393 里,灵魂与事件各只剩一两个字。一条两行:灵魂 + 事件 / 时间 + 操作人;
      细节有才另起一行。列可以被用户隐藏,所以按 `data-col` 认,不按序号。 */
   @media (max-width: 768px) {
@@ -1053,7 +1083,7 @@
       grid-template-columns: auto minmax(0, 1fr);
       column-gap: 12px;
       height: auto;
-      padding: 10px 4px;
+      padding: 8px 4px;
     }
     .event-rows td {
       grid-column: 1 / -1;
@@ -1090,7 +1120,7 @@
       grid-template-columns: auto minmax(0, 1fr);
       gap: 4px 12px;
       height: auto;
-      padding: 10px 4px;
+      padding: 8px 4px;
     }
     .audit-rows td[data-col] {
       padding: 0;
@@ -1152,7 +1182,7 @@
       align-items: center;
       gap: 4px 16px;
       height: auto;
-      padding: 10px 4px;
+      padding: 8px 4px;
     }
     /* 标题(与操作)占满第一行,其余格从第二行起。 */
     .phone-rows tr[data-row]::after {
@@ -1164,7 +1194,7 @@
     .phone-rows tr[data-row] > td {
       display: flex;
       align-items: baseline;
-      gap: 6px;
+      gap: 8px;
       order: 4;
       width: auto;
       min-width: 0;
@@ -1552,8 +1582,8 @@
        2026-11-08 此前紧凑只改了变量:DataTable / DataGrid 与各页手写表的单元格是调用方的 `py-3`,
        24 px 内边距加 23 px 内容把行撑在 47,36 等于没写 —— 切换后表格一像素不动。所以这里在紧凑下
        直接收单元格:上下 0、居中(同 v4 `.tr`;4 px 时审判队列「名字 + 案号」两行的格子是 20 + 16 + 8 = 44,
-       行仍是 45),左右 10(v4 未给横向数,用户 11-08 要求一并收),字 12(默认表格已是 13,v4 的紧凑是降一档)。
-       带 colSpan 的是空状态 / 出错 / 加载格,不压。分组头照 v4 `.grpH` 10 / 4。 */
+       行仍是 45),左右 8(v4 未给横向数,用户 11-08 要求一并收;2026-12-31 由 10 归到间距档),字 12(默认表格已是 13,v4 的紧凑是降一档)。
+       带 colSpan 的是空状态 / 出错 / 加载格,不压。分组头 8 / 4(v4 `.grpH` 是 10 / 4,2026-12-31 归到间距档)。 */
     html[data-density="compact"] tbody > tr:not([data-group-head]) {
       height: var(--table-row-h);
     }
@@ -1564,10 +1594,10 @@
       line-height: 18px;
     }
     html[data-density="compact"] tbody > tr:not([data-group-head]) > :is(td, th):not([colspan], .p-0) {
-      padding-inline: 10px;
+      padding-inline: 8px;
     }
     html[data-density="compact"] tbody > tr[data-group-head] > th {
-      padding-top: 10px;
+      padding-top: 8px;
       padding-bottom: 4px;
     }
     html[data-density="compact"] [data-filter-bar] {
@@ -1585,6 +1615,10 @@
   }
   .seal[data-civ="gr"] {
     clip-path: polygon(12% 0, 88% 0, 100% 50%, 88% 100%, 12% 100%, 0 50%);
+  }
+  /* 表格里提到印字时的字体:圣书字(U+13000 起)不在正文字体里,没有这一支就是方框(用户 2026-12-31)。 */
+  .font-seal {
+    font-family: var(--font-title), var(--font-hieroglyphs);
   }
   .seal-glyphs {
     display: flex;
@@ -2752,7 +2786,7 @@ li:last-child > .route-row {
 .route-strip {
   mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 14px), transparent);
   scrollbar-width: thin;
-  padding-inline: 10px;
+  padding-inline: 12px;
   padding-block: 4px 2px;
 }
 @keyframes route-draw {

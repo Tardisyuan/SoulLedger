@@ -182,6 +182,7 @@ function RebirthsContent({ sixPaths }: { sixPaths: boolean }) {
       {sixPaths ? <RebirthQuotaStrip /> : null}
       <DataTable<Reincarnation>
         linkedRows
+        phone="tablet"
         caption={t("rebirths.title")}
         columns={[
           { key: "soul", header: t("rebirths.col_soul") },

@@ -898,13 +898,12 @@ export default function SoulDetailPage() {
       aside={
         soul && !loading ? (
           // 页头右侧一枚淡淡的天体仪(G 版,外环自己慢转,进页时淡入;2026-11-10 用户定把徽记效果铺到这里)。
-          <div className="relative">
+          // 它自己占一格,排在功过的右边:此前垫在数字底下,第二个数读不清(用户 2026-12-31)。放不下的宽度(<1024)不画。
+          <div className="flex items-center gap-4">
+            <SoulHeadingFigures soul={soul} />
             {skinOfCivilization(soul.civilization) && (
-              <CivEmblem civ={skinOfCivilization(soul.civilization)!} size={136} className="soul-head-emblem absolute -top-14 -right-6 max-md:hidden" />
+              <CivEmblem civ={skinOfCivilization(soul.civilization)!} size={136} className="soul-head-emblem shrink-0 -my-12 -mr-6 max-lg:hidden" />
             )}
-            <div className="relative">
-              <SoulHeadingFigures soul={soul} />
-            </div>
           </div>
         ) : undefined
       }

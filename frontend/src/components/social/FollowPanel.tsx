@@ -59,7 +59,7 @@ export function FollowPanel() {
               return (
                 <li key={f.id} className="flex min-h-14 items-center gap-3">
                   <Avatar name={name} size={32} />
-                  <Link href={`/social/profile/${id}`} title={name || id} className="min-w-0 flex-1 truncate text-sm text-[oklch(var(--color-ink))] hover:underline">
+                  <Link href={`/social/profile/${id}`} title={name || id} className="min-w-0 flex-1 truncate text-sm text-[oklch(var(--color-ink))] pointer-coarse:leading-11 hover:underline">
                     {name || id}
                   </Link>
                   <FollowButton userId={id} />

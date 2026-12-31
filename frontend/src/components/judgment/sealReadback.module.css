@@ -9,7 +9,7 @@
   overflow-y: auto;
   display: grid;
   gap: 12px;
-  padding: 20px 22px 18px;
+  padding: 16px 24px 16px;
   border-radius: var(--radius-sheet);
   background: oklch(var(--color-surface-1));
   /* 稿子的 --line2:墨 16%。 */
@@ -28,7 +28,7 @@
   display: grid;
   grid-template-columns: 64px minmax(0, 1fr);
   gap: 12px;
-  padding: 9px 0;
+  padding: 8px 0;
   border-top: 1px solid oklch(var(--color-line));
   align-items: baseline;
 }

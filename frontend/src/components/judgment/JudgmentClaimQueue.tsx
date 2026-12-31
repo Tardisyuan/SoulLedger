@@ -727,14 +727,17 @@ export function JudgmentClaimQueue({
                   ) : canExecute && (
                     /* 左边让出 12px:行首的 3px 认领竖条(RowMark)原来贴着勾选框。 */
                     <td className="w-9 pl-3 pr-1 relative z-10">
-                      <input
-                        type="checkbox"
-                        checked={isSel && !held && !barred}
-                        disabled={held || barred}
-                        onChange={() => toggle(j.id)}
-                        aria-label={t("judgment.claim.select_row", { name: j.soul_name || t(MISSING_LABEL_KEY.unrecorded) })}
-                        className="h-3.5 w-3.5 max-sm:h-5 max-sm:w-5 accent-[oklch(var(--color-accent))]"
-                      />
+                      {/* 套一层 label:`.tap` 靠 ::after 撑点按区,<input> 没有 ::after。 */}
+                      <label className="tap inline-flex">
+                        <input
+                          type="checkbox"
+                          checked={isSel && !held && !barred}
+                          disabled={held || barred}
+                          onChange={() => toggle(j.id)}
+                          aria-label={t("judgment.claim.select_row", { name: j.soul_name || t(MISSING_LABEL_KEY.unrecorded) })}
+                          className="h-3.5 w-3.5 pointer-coarse:h-5 pointer-coarse:w-5 accent-[oklch(var(--color-accent))]"
+                        />
+                      </label>
                     </td>
                   )}
                   <td className="px-2 max-sm:pl-1 max-w-56">

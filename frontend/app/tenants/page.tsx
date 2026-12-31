@@ -176,7 +176,7 @@ function SealGlyphsCell({ tenant }: { tenant: Tenant }) {
   const { t } = useI18n();
   const glyphs = tenant.seal_glyphs ?? [];
   if (glyphs.length > 0) {
-    return <span className="text-[oklch(var(--color-ink))]">{glyphs.join(" ")}</span>;
+    return <span className="font-seal text-[oklch(var(--color-ink))]">{glyphs.join(" ")}</span>;
   }
   const skin = civSkinOf(tenant.code);
   const fallback = skin in DEFAULT_SEAL_GLYPHS ? DEFAULT_SEAL_GLYPHS[skin as SealCiv].join("") : null;
@@ -184,7 +184,7 @@ function SealGlyphsCell({ tenant }: { tenant: Tenant }) {
   const [before, after] = t("tenants.seal.default", { glyph: "\n" }).split("\n");
   return (
     <span className="text-xs text-[oklch(var(--color-ink-subtle))]">
-      {fallback ? <>{before}<span className="text-md text-[oklch(var(--color-ink))]">{fallback}</span>{after}</> : <MissingValue kind="inapplicable" />}
+      {fallback ? <>{before}<span className="font-seal text-md text-[oklch(var(--color-ink))]">{fallback}</span>{after}</> : <MissingValue kind="inapplicable" />}
     </span>
   );
 }

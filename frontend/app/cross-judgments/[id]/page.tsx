@@ -199,13 +199,13 @@ function CrossJudgmentDetail() {
             {originId && (
               <span data-testid="cross-origin">
                 {" · "}
-                <Link href={`/judgment/${originId}`} className="underline underline-offset-2">
+                <Link href={`/judgment/${originId}`} className="tap underline underline-offset-2">
                   {t("crossJudgments.original_judgment")}
                 </Link>
                 {origin?.soul && (
                   <>
                     {" · "}
-                    <Link href={`/souls/${origin.soul}`} className="underline underline-offset-2">
+                    <Link href={`/souls/${origin.soul}`} className="tap underline underline-offset-2">
                       {origin.soul_name || t("crossJudgments.original_soul")}
                     </Link>
                   </>

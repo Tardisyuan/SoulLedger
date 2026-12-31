@@ -327,6 +327,7 @@ function DispatchTable({
   return (
     <DataTable<DispatchRecord>
       linkedRows
+      phone="tablet"
       caption={caption}
       columns={dispatchColumns(t).filter((c) => (cancelable || c.key !== "cancel") && columnVis.isVisible(c.key))}
       data={rows}

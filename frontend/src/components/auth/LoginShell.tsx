@@ -31,9 +31,9 @@ export function statuteTier(text: string): "short" | "medium" | "long" {
 
 const TIER_CLASS = {
   // 36/56 与 28/46 不在八档字号里:36 取 display 40(登录页在 DISPLAY_ALLOW 里),行高照稿。
-  short: "md:text-display md:leading-14 md:max-w-[22em]",
-  medium: "md:text-xl md:leading-11.5",
-  long: "md:text-lg md:leading-9 md:max-w-[34em]",
+  short: "lg:text-display lg:leading-14 lg:max-w-[22em]",
+  medium: "lg:text-xl lg:leading-11.5",
+  long: "lg:text-lg lg:leading-9 lg:max-w-[34em]",
 } as const;
 
 /** 品牌行:天平标加「灵魂簿」与「SoulLedger · 官员台」。标对读屏隐藏 —— 旁边的字说了名字。 */
@@ -87,14 +87,14 @@ export function Statute() {
         <span> · {t("auth.statute_rotates")}</span>
       </p>
       <figure className="m-0 flex flex-col gap-4">
-        <div className={cn("relative", longFolded && "md:max-h-90 md:overflow-hidden")}>
+        <div className={cn("relative", longFolded && "lg:max-h-90 lg:overflow-hidden")}>
           <blockquote
             ref={quoteRef}
             data-testid="login-statute"
             title={folded ? statute.text : undefined}
             className={cn(
               "m-0 font-serif font-medium text-pretty text-[oklch(var(--color-ink))] text-lg leading-8.5",
-              folded && "line-clamp-4 md:line-clamp-none",
+              folded && "line-clamp-4 lg:line-clamp-none",
               TIER_CLASS[tier]
             )}
           >
@@ -104,7 +104,7 @@ export function Statute() {
             <div
               aria-hidden="true"
               data-testid="login-statute-fade"
-              className="pointer-events-none absolute inset-x-0 bottom-0 hidden h-18 bg-linear-to-b from-transparent to-[oklch(var(--color-canvas))] md:block"
+              className="pointer-events-none absolute inset-x-0 bottom-0 hidden h-18 bg-linear-to-b from-transparent to-[oklch(var(--color-canvas))] lg:block"
             />
           ) : null}
         </div>
@@ -118,7 +118,7 @@ export function Statute() {
             )}
           </span>
           {canExpand ? (
-            <span className={cn("flex items-center gap-3", tier !== "long" && "md:hidden")}>
+            <span className={cn("flex items-center gap-3", tier !== "long" && "lg:hidden")}>
               <Button type="button" variant="ghost" size="sm" onClick={() => setExpanded(true)}>
                 {t("auth.statute_expand")}
                 <span aria-hidden="true"> ↓</span>
@@ -141,12 +141,12 @@ export function CivNumbering() {
     <dl
       aria-label={t("auth.numbering")}
       data-testid="login-civs"
-      className="m-0 grid grid-cols-1 border-t border-[oklch(var(--color-ink))] md:grid-cols-4"
+      className="m-0 grid grid-cols-1 border-t border-[oklch(var(--color-ink))] lg:grid-cols-4"
     >
       {CIVS.map((civ) => (
         <div
           key={civ}
-          className="flex min-h-14 items-center justify-between gap-3 border-b border-[oklch(var(--color-line))] md:flex-col md:items-start md:justify-start md:gap-1 md:border-b-0 md:border-r md:px-4 md:py-3 md:first:pl-0 md:last:border-r-0"
+          className="flex min-h-14 items-center justify-between gap-3 border-b border-[oklch(var(--color-line))] lg:flex-col lg:items-start lg:justify-start lg:gap-1 lg:border-b-0 lg:border-r lg:px-4 lg:py-3 lg:first:pl-0 lg:last:border-r-0"
         >
           <dt className="text-xs text-[oklch(var(--color-ink-muted))]">
             <span aria-hidden="true" className="text-[oklch(var(--color-ink))]">{CIVILIZATION_MARK[civ]} </span>
@@ -172,19 +172,19 @@ export function LoginShell({
 }) {
   const { t } = useI18n();
   return (
-    <div className="grid min-h-dvh grid-cols-1 md:h-dvh md:grid-cols-[minmax(0,1fr)_560px]">
+    <div className="grid min-h-dvh grid-cols-1 lg:h-dvh lg:grid-cols-[minmax(0,1fr)_560px]">
       {/* 左栏:律条与四文明。393 在表单下方(order-2),canvas 底加顶线,与表单那块分开。 */}
       <div
         className={cn(
-          "order-2 min-h-0 flex-col border-t border-[oklch(var(--color-line))] bg-[oklch(var(--color-canvas))] px-4 md:order-1 md:flex md:border-t-0 md:border-r md:px-12",
+          "order-2 min-h-0 flex-col border-t border-[oklch(var(--color-line))] bg-[oklch(var(--color-canvas))] px-4 lg:order-1 lg:flex lg:border-t-0 lg:border-r lg:px-12",
           narrowStatute ? "flex" : "hidden"
         )}
       >
-        <div aria-hidden="true" className="hidden h-10 shrink-0 md:block" />
-        <div className="hidden h-11 shrink-0 items-center md:flex">
+        <div aria-hidden="true" className="hidden h-10 shrink-0 lg:block" />
+        <div className="hidden h-11 shrink-0 items-center lg:flex">
           <BrandRow />
         </div>
-        <div aria-hidden="true" className="h-8 shrink-0 md:h-33" />
+        <div aria-hidden="true" className="h-8 shrink-0 lg:h-33" />
         <div className="min-h-0 flex-1 overflow-y-auto pb-8">
           <Statute />
         </div>
@@ -194,12 +194,12 @@ export function LoginShell({
       </div>
 
       {/* 右栏:表单。宽 400,左右各留 80(560 − 400)。
-          md 起整页定高一屏(md:h-dvh),窗口矮于表单时右栏在自己里面滚 —— 与左栏律条区同一做法。
+          md 起整页定高一屏(lg:h-dvh),窗口矮于表单时右栏在自己里面滚 —— 与左栏律条区同一做法。
           此前没有 overflow,内容溢出栏外,栏底色停在视口底边,下面露出画布(用户 2026-10-03 截图)。 */}
-      <div className="order-1 flex min-h-0 flex-col bg-[oklch(var(--color-surface-1))] px-4 md:order-2 md:overflow-y-auto md:px-0">
-        <div aria-hidden="true" className="hidden h-10 shrink-0 md:block" />
-        <div className="flex h-14 shrink-0 items-center justify-between gap-3 md:mx-auto md:h-11 md:w-full md:max-w-[400px] md:justify-end">
-          <div className="flex min-w-0 items-center gap-2 md:hidden">
+      <div className="order-1 flex min-h-0 flex-col bg-[oklch(var(--color-surface-1))] px-4 lg:order-2 lg:overflow-y-auto lg:px-0">
+        <div aria-hidden="true" className="hidden h-10 shrink-0 lg:block" />
+        <div className="flex h-14 shrink-0 items-center justify-between gap-3 lg:mx-auto lg:h-11 lg:w-full lg:max-w-[400px] lg:justify-end">
+          <div className="flex min-w-0 items-center gap-2 lg:hidden">
             {back ? (
               <Link href={back.href} aria-label={back.label} className="flex size-11 shrink-0 items-center justify-center text-[oklch(var(--color-ink))]">
                 <span aria-hidden="true">‹</span>
@@ -212,10 +212,10 @@ export function LoginShell({
             <ThemeToggle />
           </div>
         </div>
-        <div aria-hidden="true" className="h-6 shrink-0 md:h-33" />
+        <div aria-hidden="true" className="h-6 shrink-0 lg:h-33" />
         <main className="mx-auto w-full max-w-[400px] flex-1 pb-8">{children}</main>
-        <div className="mx-auto flex h-11 w-full max-w-[400px] shrink-0 items-center justify-between gap-3 pb-8 md:pb-0 md:mb-8">
-          <Link href="/welcome" className="text-xs text-[oklch(var(--color-ink))] underline underline-offset-2">
+        <div className="mx-auto flex h-11 w-full max-w-[400px] shrink-0 items-center justify-between gap-3 pb-8 lg:pb-0 lg:mb-8">
+          <Link href="/welcome" className="tap text-xs text-[oklch(var(--color-ink))] underline underline-offset-2">
             {t("auth.welcome_link")}
           </Link>
           <span className="font-mono text-xs text-[oklch(var(--color-ink-subtle))]">{APP_VERSION}</span>

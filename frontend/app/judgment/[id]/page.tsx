@@ -822,7 +822,7 @@ export default function JudgmentDetailPage({ params }: PageProps) {
   );
 
   const CURSOR_LINK =
-    "inline-flex items-center gap-2 font-mono text-xs text-[oklch(var(--color-ink-muted))] hover:text-[oklch(var(--color-ink))]";
+    "tap inline-flex items-center gap-2 font-mono text-xs text-[oklch(var(--color-ink-muted))] hover:text-[oklch(var(--color-ink))]";
   const notesShown = isFinal ? judgment.notes : notes;
 
   const showPlacement =
@@ -1223,7 +1223,7 @@ export default function JudgmentDetailPage({ params }: PageProps) {
                     <>
                       <Badge tone="neutral">{t("judgment.detail.final")}</Badge>
                       <p>{t(civKey(t, judgment.workflow ? "caseDesk.dossier.judge.sealed_note_flow" : "caseDesk.dossier.judge.sealed_note", judgment.civilization))}</p>
-                      <a href="#desk-doc-card" data-print-hide="" className="text-sm text-[oklch(var(--color-ink))] underline underline-offset-2">
+                      <a href="#desk-doc-card" data-print-hide="" className="tap text-sm text-[oklch(var(--color-ink))] underline underline-offset-2">
                         {t("caseDesk.dossier.judge.full_text")}
                       </a>
                     </>

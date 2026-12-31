@@ -407,7 +407,7 @@ export function ReportsReview() {
   return (
     <>
     <AiScreenBar screen={screen} />
-    <div className="grid grid-cols-1 border-t border-[oklch(var(--color-block))] md:grid-cols-[minmax(0,440px)_minmax(0,1fr)]">
+    <div className="grid grid-cols-1 border-t border-[oklch(var(--color-block))] md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] xl:grid-cols-[minmax(0,440px)_minmax(0,1fr)]">
       <ul aria-label={t("social_moderation.review.list_label")} className="md:border-r border-[oklch(var(--color-rule))]">
         {shown.map((it) => {
           const on = it.key === selected?.key;
@@ -519,9 +519,9 @@ export function ReportsReview() {
 
           {selected.report && (
             <>
-              <h3 className="mt-6 border-b border-[oklch(var(--color-block))] pb-1 text-2xs uppercase tracking-label text-[oklch(var(--color-ink-subtle))]">
+              <h2 className="mt-6 border-b border-[oklch(var(--color-block))] pb-1 text-2xs uppercase tracking-label text-[oklch(var(--color-ink-subtle))]">
                 {t("social_moderation.review.report_n", { n: String(selected.report.report_count) })}
-              </h3>
+              </h2>
               <ul>
                 {selected.report.entries.map((e, i) => (
                   <li key={i} className="flex items-baseline justify-between gap-3 border-b border-[oklch(var(--color-rule))] py-2 text-sm">

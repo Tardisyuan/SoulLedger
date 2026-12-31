@@ -150,7 +150,7 @@ function RebirthApplicationsContent({ tabs }: { tabs: ReactNode }) {
               className={`px-3 py-3 md:py-2 md:min-h-(--table-row-h) max-md:flex max-md:flex-wrap max-md:items-center max-md:gap-x-4 max-md:gap-y-1 border-b border-[oklch(var(--color-rule))] ${ROW_GRID}`}
             >
               <div className="min-w-0 max-md:flex max-md:w-full max-md:flex-wrap max-md:items-baseline max-md:gap-x-2 md:space-y-1">
-                <Link href={`/souls/${a.soul}`} className="text-sm font-medium text-[oklch(var(--color-ink))] hover:underline break-words">
+                <Link href={`/souls/${a.soul}`} className="tap text-sm font-medium text-[oklch(var(--color-ink))] hover:underline break-words">
                   {a.soul_name}
                 </Link>
                 <p className="text-xs text-[oklch(var(--color-ink-subtle))] break-all">

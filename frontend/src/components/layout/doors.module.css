@@ -93,7 +93,7 @@
   left: calc(100% + 8px);
   top: 50%;
   transform: translateY(-50%);
-  padding: 5px 8px;
+  padding: 4px 8px;
   border-radius: 5px;
   background: oklch(var(--color-ink));
   color: oklch(var(--color-canvas));
@@ -176,7 +176,7 @@
 .section {
   display: flex;
   align-items: stretch;
-  gap: 2px;
+  gap: 4px;
 }
 .section + .section {
   margin-left: 8px;
@@ -185,14 +185,14 @@
 }
 .sectionName {
   align-self: center;
-  margin-right: 6px;
+  margin-right: 8px;
   font-size: var(--tai-micro-size);
   color: oklch(var(--color-ink-subtle));
 }
 .tab {
   display: flex;
   align-items: center;
-  padding: 0 10px;
+  padding: 0 8px;
   font-size: var(--tai-label-size);
   color: oklch(var(--color-ink-muted));
   text-decoration: none;

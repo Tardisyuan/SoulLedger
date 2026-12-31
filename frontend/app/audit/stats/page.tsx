@@ -83,7 +83,7 @@ function AuditStatsContent() {
         </p>
         <p className="mt-1 text-xs text-[oklch(var(--color-ink-muted))]">{t("audit.stats.scope_note")}</p>
 
-        <h3 className="mt-6 mb-2 text-sm font-medium">{t("audit.stats.by_action")}</h3>
+        <h2 className="mt-6 mb-2 text-sm font-medium">{t("audit.stats.by_action")}</h2>
         <ul className="space-y-1">
           {actions.map((a) => (
             <li key={a.action} data-testid="stats-action" className="grid grid-cols-[8rem_1fr_4rem] items-center gap-3 text-sm">
@@ -97,7 +97,7 @@ function AuditStatsContent() {
           <p className="mt-2 text-xs text-[oklch(var(--color-ink-muted))]">{t("audit.stats.zero_actions", { n: String(zeroActions) })}</p>
         )}
 
-        <h3 className="mt-6 mb-2 text-sm font-medium">{t("audit.stats.top_resources")}</h3>
+        <h2 className="mt-6 mb-2 text-sm font-medium">{t("audit.stats.top_resources")}</h2>
         <table className="w-full text-sm">
           <thead>
             <tr className="text-left text-xs text-[oklch(var(--color-ink-subtle))]">
@@ -110,12 +110,12 @@ function AuditStatsContent() {
               const name = auditResourceLabel(t, r.resource);
               return (
                 <tr key={r.resource} data-testid="stats-resource" className="border-t border-[oklch(var(--color-rule))]">
-                  <td className="py-1 pr-3">
+                  <td className="py-1 pointer-coarse:py-3 pr-3">
                     <Link
                       href={`/audit?resource=${encodeURIComponent(r.resource)}`}
                       aria-label={t("audit.stats.row_label", { name })}
                       title={r.resource}
-                      className="text-[oklch(var(--color-accent-ink))] hover:underline"
+                      className="tap text-[oklch(var(--color-accent-ink))] hover:underline"
                     >
                       {name}
                     </Link>

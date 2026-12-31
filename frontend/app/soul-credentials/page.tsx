@@ -290,7 +290,7 @@ function CredentialsPageContent() {
               >
                 <div className="min-w-0 max-md:col-span-full max-md:flex max-md:flex-wrap max-md:items-center max-md:gap-x-3 md:space-y-1">
                   <p className="text-sm font-medium text-[oklch(var(--color-ink))] break-words">
-                    <Link href={`/souls/${c.soul}`} className="hover:underline">
+                    <Link href={`/souls/${c.soul}`} className="tap hover:underline">
                       {c.soul_name}
                     </Link>
                   </p>

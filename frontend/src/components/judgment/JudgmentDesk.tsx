@@ -136,7 +136,7 @@ export function QueueBar({ judgmentId, onDefer }: { judgmentId: string; onDefer?
       )}
       <Link
         href={`/desk?case=${encodeURIComponent(judgmentId)}`}
-        className="underline hover:text-[oklch(var(--color-ink))]"
+        className="tap underline hover:text-[oklch(var(--color-ink))]"
       >
         {t("judgment.queue.enter")}
       </Link>
@@ -213,7 +213,7 @@ export function CitationChips({
               type="button"
               onClick={() => onRemove(c.statute.id)}
               aria-label={t("judgment.desk.uncite", { code: c.statute.code })}
-              className="text-[oklch(var(--color-ink-subtle))] hover:text-[oklch(var(--color-danger))]"
+              className="tap text-[oklch(var(--color-ink-subtle))] hover:text-[oklch(var(--color-danger))]"
             >
               ×
             </button>

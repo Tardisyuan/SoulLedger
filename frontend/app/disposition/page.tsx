@@ -192,7 +192,7 @@ function DispositionPageContent() {
     ) : null;
 
   const soulLink = (d: Disposition) => (
-    <Link href={`/souls/${d.soul}`} className="font-medium text-[oklch(var(--color-ink))] hover:underline">
+    <Link href={`/souls/${d.soul}`} className="tap font-medium text-[oklch(var(--color-ink))] hover:underline">
       {/* 缺键 = 字段权限藏了灵魂姓名(P-11):不把主键印成名字。 */}
       {d.soul_name === undefined ? <MissingValue kind="unrecorded" reason={t("souls.field_withheld")} /> : d.soul_name || d.soul}
     </Link>
@@ -268,7 +268,7 @@ function DispositionPageContent() {
       {/* ── 甲 · 待执行:判决列 + 行尾「执行」(规则 15 例外) ───────────── */}
       <Section {...sectionProps("pending")}>
         {pending.map((d) => (
-          <Row key={d.id} archived={d.is_archived} testId="disposition-pending-row" cols="md:grid-cols-[1.3fr_7rem_1.3fr_8rem_6rem_7rem]">
+          <Row key={d.id} archived={d.is_archived} testId="disposition-pending-row" cols="md:grid-cols-[1.3fr_6rem_1.1fr_7rem_5rem_9rem] lg:grid-cols-[1.3fr_7rem_1.3fr_8rem_6rem_9rem]">
             {soulLink(d)}
             <VerdictBadge verdict={d.verdict} civilization={user?.tenant?.civilization} />
             {realm(d)}
@@ -288,25 +288,21 @@ function DispositionPageContent() {
                   这些灵魂永远停在「已处置」(走查 2026-12-30)。 */}
               {d.is_archived ? null : (
                 <RequirePermission permissions="disposition.execute">
-                  {/* 原审的审批流程没走完(或被驳回)不能执行:置灰,原因写在旁边(用户 2026-10-29)。 */}
-                  {d.flow_waiting ? (
-                    <span className="flex items-center gap-2 min-w-0">
-                      <span data-testid="disposition-flow-waiting" className="text-xs text-[oklch(var(--color-ink-muted))]">
-                        {flowWaitingText(d.flow_waiting)}
-                      </span>
-                      <Button type="button" variant="secondary" size="sm" disabled>
-                        {t("disposition.execute")}
-                      </Button>
-                    </span>
-                  ) : (
-                    <Button type="button" variant="secondary" size="sm" onClick={() => setShowExecuteModal(d.id)}>
-                      {t("disposition.execute")}
-                    </Button>
-                  )}
+                  {/* 原审的审批流程没走完(或被驳回)不能执行:置灰,原因写在行下(用户 2026-10-29;2026-12-31 挪出操作列,那一列放不下)。 */}
+                  <Button type="button" variant="secondary" size="sm" disabled={Boolean(d.flow_waiting)} onClick={() => setShowExecuteModal(d.id)}>
+                    {t("disposition.execute")}
+                  </Button>
                 </RequirePermission>
               )}
               {rowMenu(d)}
             </span>
+            {d.flow_waiting && !d.is_archived ? (
+              <RequirePermission permissions="disposition.execute">
+                <span data-testid="disposition-flow-waiting" className="text-xs text-[oklch(var(--color-ink-muted))] md:col-span-full md:text-right">
+                  {flowWaitingText(d.flow_waiting)}
+                </span>
+              </RequirePermission>
+            ) : null}
           </Row>
         ))}
         {pager("pending")}

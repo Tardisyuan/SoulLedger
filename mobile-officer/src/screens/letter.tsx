@@ -700,7 +700,7 @@ function OutboxLetter({ entry, name, offline, onRetry }: { entry: OutboxEntry; n
             {retryable ? `${t("letters.not_sent")} · ` : `${t("letters.not_sent")} · ${t(`officer_app.outbox.${entry.reason}`)}`}
           </Txt>
           {retryable ? (
-            <Press testID="letter-outbox-retry" accessibilityRole="button" disabled={offline} onPress={onRetry} hitSlop={12}>
+            <Press testID="letter-outbox-retry" accessibilityRole="button" disabled={offline} onPress={onRetry} hitSlop={14}>
               <Txt variant="meta" style={styles.link}>
                 {t("common.retry")}
               </Txt>

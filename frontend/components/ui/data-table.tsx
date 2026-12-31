@@ -408,6 +408,7 @@ export function DataTable<T>({
                 return (
                   <th
                     key={column.key}
+                    data-col={column.key}
                     scope="col"
                     aria-sort={ariaSort(column)}
                     className={cn(

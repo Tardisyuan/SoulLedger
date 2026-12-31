@@ -61,7 +61,7 @@ function TimelineEntry({ log }: { log: AuditLogEntry }) {
   const shown = rows.slice(0, SHOWN_FIELDS);
   const more = rows.length - shown.length;
   return (
-    <li data-testid="timeline-entry" className="relative pl-6 pb-4">
+    <li data-testid="timeline-entry" className="relative pl-6 pb-4 pointer-coarse:pb-6">
       {/* 实心点 = 修改 / 删除 / 其余，空心点 = 新建。方角:规范 v2 A2,状态点不用圆角。 */}
       <span
         aria-hidden="true"
@@ -78,7 +78,7 @@ function TimelineEntry({ log }: { log: AuditLogEntry }) {
         <DomainEnum namespace="audit.actions" value={log.action} className="font-semibold" />
         <span title={log.resource}>{auditResourceLabel(t, log.resource)}</span>
         {log.resource_id && <span className="font-mono text-xs text-[oklch(var(--color-ink-subtle))]">{`#${log.resource_id}`}</span>}
-        <Link href={`/audit/${log.id}`} className="text-xs max-md:ml-auto text-[oklch(var(--color-accent-ink))] underline underline-offset-2">
+        <Link href={`/audit/${log.id}`} className="tap text-xs max-md:ml-auto text-[oklch(var(--color-accent-ink))] underline underline-offset-2">
           {t("audit.timeline.details")}
         </Link>
       </div>
@@ -186,9 +186,9 @@ function PermissionChangesContent() {
       <>
         {days.map((day) => (
           <section key={day.key} className="mb-4">
-            <h3 className="mb-2 text-sm font-medium text-[oklch(var(--color-ink))]">
+            <h2 className="mb-2 text-sm font-medium text-[oklch(var(--color-ink))]">
               {formatDate(day.logs[0].timestamp, { year: "numeric", month: "long", day: "numeric", weekday: "short" })}
-            </h3>
+            </h2>
             <ol className="ml-1 border-l border-[oklch(var(--color-line))]">
               {day.logs.map((log) => (
                 <TimelineEntry key={log.id} log={log} />

@@ -248,7 +248,7 @@ function CategoryToggle({
       data-category-toggle={`${role}:${category}`}
       aria-label={t(allOn ? "permissions.matrix.category_none_label" : "permissions.matrix.category_all_label", { category, role })}
       onClick={() => onSetCategory(role, free, !allOn)}
-      className="ml-1 text-2xs text-[oklch(var(--color-accent-ink))] hover:underline disabled:cursor-not-allowed disabled:opacity-60"
+      className="tap ml-1 text-2xs text-[oklch(var(--color-accent-ink))] hover:underline disabled:cursor-not-allowed disabled:opacity-60"
     >
       {t(allOn ? "permissions.matrix.category_none" : "permissions.matrix.category_all")}
     </button>

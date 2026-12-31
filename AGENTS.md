@@ -61,6 +61,7 @@ token，浅色模式下失效或过淡。执法：eslint `design-system/no-raw-p
   `text-base`/`text-2xl` 之类与 `text-[11px]` 之类都是 error（`design-system/type-scale`）。`display` 只给登录页与律条语料页的展示数字
   （`DISPLAY_ALLOW` / `DISPLAY_NUMERAL_ALLOW`），`display-xl` 只给概览主卡与年报（`DISPLAY_XL_ALLOW`）。
 - **间距只有** 0.5/1/2/3/4/6/8/12 + 0/px/auto（`RHYTHM_OK`，`design-system/spacing-rhythm`）。
+  CSS 文件同一张表，由 `cssSpacingScale.test.ts` 查；光学对齐与扩大点按区域的例外写在它的 `EXEMPT` 里，每条带理由。
   v1 的 1.5 / 10 / 14 在遗留页面里记进了基线，逐页改版时还。豁免表 `RHYTHM_EXEMPT` 为空。
 - **阴影只有两档**：`shadow-raised`（资料舱、批量操作条）与 `shadow-overlay`（弹窗、抽屉），都是两层、随主题（深色第一层是半透明白线），
   值在令牌 `--elevation-*`（`design-system/no-page-shadow`）。

@@ -68,7 +68,7 @@ function CommentItem({ comment, parent, depth, onReply, children }: {
       <Avatar name={nameOf(comment)} size={nested ? 28 : 32} />
       <div className="min-w-0">
         <div className="flex flex-wrap items-baseline gap-x-2">
-          <Link href={`/social/profile/${comment.author}`} className="text-sm font-medium text-[oklch(var(--color-ink))] hover:underline">
+          <Link href={`/social/profile/${comment.author}`} className="tap text-sm font-medium text-[oklch(var(--color-ink))] hover:underline">
             {nameOf(comment)}
           </Link>
           {nested && parent ? (

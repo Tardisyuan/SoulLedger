@@ -243,7 +243,7 @@ export function SoulLifecycleTimeline({
               key={tabKey}
               type="button"
               onClick={() => setTab(tabKey)}
-              className={`px-3 py-1 text-sm transition-colors ${
+              className={`px-3 py-1 pointer-coarse:min-h-11 text-sm transition-colors ${
                 tab === tabKey
                   ? "bg-[oklch(var(--color-ink))] text-[oklch(var(--color-canvas))] font-medium"
                   : "bg-[oklch(var(--color-surface-2))] text-[oklch(var(--color-ink-muted))] hover:text-[oklch(var(--color-ink))]"

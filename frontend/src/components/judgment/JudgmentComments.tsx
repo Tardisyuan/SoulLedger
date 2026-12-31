@@ -60,7 +60,7 @@ export function JudgmentComments({ id, canWrite, concludedAt }: { id: string; ca
         // 打印时这个开关当区块标题印(「评议 · N」纯文字),见 app/print.css。
         data-print-title=""
         onClick={() => setChosen(!open)}
-        className="text-sm font-semibold text-[oklch(var(--color-ink))]"
+        className="tap text-sm font-semibold text-[oklch(var(--color-ink))]"
       >
         {t("officer_app.comment.title")}
         {data ? ` · ${data.length}` : ""}

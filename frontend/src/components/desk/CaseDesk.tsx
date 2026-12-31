@@ -34,6 +34,7 @@ import { verdictNamespace } from "@/src/lib/domainNames";
 import { OpenCase } from "./OpenCase";
 import type { DeskVerdictDraft } from "./VerdictRail";
 import { MOTION_DURATIONS, MOTION_EASINGS } from "@/lib/motion";
+import { useWideViewport } from "@/src/hooks/useWideViewport";
 import s from "./desk.module.css";
 
 /**
@@ -118,6 +119,7 @@ export function CaseDesk() {
   const pathname = usePathname();
   const caseParam = useSearchParams()?.get("case") ?? null;
   const phoneOpen = caseParam !== null;
+  const wide = useWideViewport(769);
   /** 这一件是本页 push 进历史的:「‹ 案卷台」就退一步,与系统返回同一个结果;直接打开的链接没有这一步,换成 replace。 */
   const pushedCase = useRef(false);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -420,8 +422,8 @@ export function CaseDesk() {
     <div className={s.desk} data-open={phoneOpen && current ? "" : undefined} data-testid="case-desk">
       <section className={s.stack} aria-labelledby="desk-title">
         <div className={s.stackHead}>
-          {/* 栏头,不是标题:这一页的 <h1> 是右边摊开那一份的人名(PageHead)。 */}
-          <p id="desk-title" className={s.stackTitle}>
+          {/* 栏头,不是标题:这一页的 <h1> 是右边摊开那一份的人名(PageHead)。窄屏的列表不画那一份,它就是这一页的标题(用户 2026-12-31)。 */}
+          <p id="desk-title" className={s.stackTitle} role={wide ? undefined : "heading"} aria-level={wide ? undefined : 1}>
             {t("officer_app.desk.title")}
           </p>
           {overview.length ? (

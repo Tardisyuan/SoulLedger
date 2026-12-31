@@ -151,7 +151,7 @@ function SentencePlansContent() {
               return (
                 <li key={plan.id} data-plan-id={plan.id} className="px-3 py-3 space-y-1 border-b border-[oklch(var(--color-rule))]">
                   <p className="flex flex-wrap items-center gap-2">
-                    <Link href={`/souls/${plan.soul}`} className="text-sm font-medium text-[oklch(var(--color-ink))] hover:underline underline-offset-2">
+                    <Link href={`/souls/${plan.soul}`} className="tap text-sm font-medium text-[oklch(var(--color-ink))] hover:underline underline-offset-2">
                       {/* 缺键 = 字段权限藏了灵魂姓名(P-11)。 */}
                       {plan.soul_name === undefined ? <MissingValue kind="unrecorded" reason={t("souls.field_withheld")} /> : plan.soul_name}
                     </Link>

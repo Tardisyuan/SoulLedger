@@ -252,7 +252,7 @@ function WorkflowPageContent() {
                         onClick={() => {
                           setEditingTemplateId(String(tmpl.id));
                         }}
-                        className={`w-full text-left rounded-control px-3 py-2 border transition-colors ${
+                        className={`w-full text-left rounded-control px-3 py-2 pointer-coarse:min-h-11 border transition-colors ${
                           editingTemplateId === String(tmpl.id)
                             ? ROW_SELECTED
                             : ROW_IDLE
@@ -283,7 +283,7 @@ function WorkflowPageContent() {
                             setSelectedTemplate(tmpl.key);
                             setEditingTemplateId(null); // 预定义模板用selectedTemplate
                           }}
-                          className={`w-full text-left rounded-control px-3 py-2 border transition-colors text-sm ${
+                          className={`w-full text-left rounded-control px-3 py-2 pointer-coarse:min-h-11 border transition-colors text-sm ${
                             selectedTemplate === tmpl.key && !editingTemplateId
                               ? ROW_SELECTED
                               : ROW_IDLE

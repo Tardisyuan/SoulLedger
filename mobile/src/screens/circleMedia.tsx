@@ -369,7 +369,7 @@ const styles = StyleSheet.create({
   track: { height: 3, width: "100%" },
   bar: { height: 3 },
   actions: { flexDirection: "row", gap: 4, flexWrap: "wrap" },
-  action: { borderWidth: 1, borderRadius: radius.control, paddingHorizontal: 8, paddingVertical: 2 },
+  action: { borderWidth: 1, borderRadius: radius.control, paddingHorizontal: 8, paddingVertical: 4 },
   corner: { position: "absolute", top: 4, right: 4, width: 22, height: 22, borderWidth: 1, alignItems: "center", justifyContent: "center" },
   add: { borderStyle: "dashed", borderWidth: 1, gap: 4 },
   count: { marginTop: 8, fontSize: typeScale.xs.fontSize },

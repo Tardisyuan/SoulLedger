@@ -101,7 +101,7 @@ function TodoCell({
           {t("common.retry")}
         </Button>
       ) : mine ? (
-        <Link href={href} className="shrink-0 text-sm text-[oklch(var(--color-ink-muted))] hover:text-[oklch(var(--color-ink))] hover:underline">
+        <Link href={href} className="tap shrink-0 text-sm text-[oklch(var(--color-ink-muted))] hover:text-[oklch(var(--color-ink))] hover:underline">
           {linkText}
         </Link>
       ) : (

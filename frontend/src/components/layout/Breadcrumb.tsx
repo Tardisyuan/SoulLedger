@@ -188,6 +188,8 @@ export function Breadcrumb({ menus, heading, door }: { menus: SidebarMenu[]; hea
   const { t } = useI18n();
   const all = useBreadcrumbs(menus, door);
   const crumbs = heading && all.length > 1 && all[all.length - 1].label === heading ? all.slice(0, -1) : all;
+  // 末段因为与标题相同而没画时,剩下的最后一段是上级:照旧是链接,不标成当前页(枉死申诉曾把「案卷台」标成当前页,用户 2026-12-31)。
+  const cut = crumbs.length < all.length;
   const label = (key: string, fallback: string) => {
     const value = t(key);
     return value === key ? fallback : value;
@@ -217,7 +219,7 @@ export function Breadcrumb({ menus, heading, door }: { menus: SidebarMenu[]; hea
                   /
                 </span>
               ) : null}
-              {crumb.href && !isLast ? (
+              {crumb.href && (cut || !isLast) ? (
                 <Link
                   href={crumb.href}
                   prefetch={true}
@@ -232,7 +234,7 @@ export function Breadcrumb({ menus, heading, door }: { menus: SidebarMenu[]; hea
                    * 两处:那条规则按行匹配,而它自己的表头写明了代价 ——「跨行写开的
                    * 元素这条规则看不见」。这里就是那个代价的实例。 */
                   title={crumb.label}
-                  className="truncate underline-offset-2 hover:text-[oklch(var(--color-ink))] hover:underline"
+                  className="truncate pointer-coarse:leading-11 underline-offset-2 hover:text-[oklch(var(--color-ink))] hover:underline"
                 >
                   {crumb.label}
                   {crumb.gloss && (
@@ -242,8 +244,8 @@ export function Breadcrumb({ menus, heading, door }: { menus: SidebarMenu[]; hea
               ) : (
                 <span
                   title={crumb.label}
-                  className={`truncate ${isLast ? "text-[oklch(var(--color-ink))]" : ""}`}
-                  aria-current={isLast ? "page" : undefined}
+                  className={`truncate ${isLast && !cut ? "text-[oklch(var(--color-ink))]" : ""}`}
+                  aria-current={isLast && !cut ? "page" : undefined}
                 >
                   {crumb.label}
                   {crumb.gloss && (

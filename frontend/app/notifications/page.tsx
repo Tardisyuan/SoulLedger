@@ -357,14 +357,16 @@ export default function NotificationsPage() {
             className={`min-h-(--table-row-h) px-3 py-3 border-b border-[oklch(var(--color-rule))] transition-colors ${ROW_HOVER}`}
           >
             <div className="flex items-start gap-3">
-              <input
-                type="checkbox"
-                data-notification-select=""
-                checked={selectedIds.has(String(notification.id))}
-                onChange={(e) => toggleOne(String(notification.id), e.target.checked)}
-                aria-label={t("notifications.select_row", { title: notification.title })}
-                className="mt-2 h-3.5 w-3.5 shrink-0 accent-[oklch(var(--color-accent))]"
-              />
+              <label className="tap mt-2 inline-flex shrink-0">
+                <input
+                  type="checkbox"
+                  data-notification-select=""
+                  checked={selectedIds.has(String(notification.id))}
+                  onChange={(e) => toggleOne(String(notification.id), e.target.checked)}
+                  aria-label={t("notifications.select_row", { title: notification.title })}
+                  className="h-3.5 w-3.5 pointer-coarse:h-5 pointer-coarse:w-5 accent-[oklch(var(--color-accent))]"
+                />
+              </label>
               {/* Unread mark: a 6 px square, not a dot. Drawn on every row
                   (transparent when read) so read and unread titles line up. */}
               <span

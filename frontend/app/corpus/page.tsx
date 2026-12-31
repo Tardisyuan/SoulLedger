@@ -526,7 +526,7 @@ function RailLabel({ children }: { children: ReactNode }) {
   return <h2 className="pb-2 text-2xs uppercase tracking-label text-[oklch(var(--color-ink-subtle))]">{children}</h2>;
 }
 
-/** 手机底条两端的 56 方格:等宽编号。没有上 / 下一条时禁用。 */
+/** 窄屏底条两端的 56 方格:箭头。编号放不下(只剩「救…」,用户 2026-12-31),写在可访问名与 title 里。没有上 / 下一条时禁用。 */
 function NavSquare({ article, label, glyph, onChoose }: { article: Article | null; label: string; glyph: string; onChoose: (id: string) => void }) {
   return (
     <button
@@ -535,9 +535,9 @@ function NavSquare({ article, label, glyph, onChoose }: { article: Article | nul
       aria-label={article ? `${label} · ${article.sigil ?? article.statute.code}` : label}
       onClick={() => article && onChoose(article.statute.id)}
       title={article ? article.sigil ?? article.statute.code : undefined}
-      className="size-(--control-h-lg) truncate rounded-control px-1 border border-[oklch(var(--color-line-strong))] font-mono text-xs disabled:opacity-40"
+      className="size-(--control-h-lg) rounded-control border border-[oklch(var(--color-line-strong))] font-mono text-xs disabled:opacity-40"
     >
-      {article ? article.sigil ?? article.statute.code : <span aria-hidden="true">{glyph}</span>}
+      <span aria-hidden="true">{glyph}</span>
     </button>
   );
 }
@@ -595,7 +595,7 @@ function Toc({
                         type="button"
                         aria-current={on ? "true" : undefined}
                         onClick={() => onChoose(a.statute.id)}
-                        className={`w-full grid grid-cols-[minmax(28px,auto)_1fr_auto] items-center gap-2 min-h-10 pl-3 pr-1 text-left ${
+                        className={`w-full grid grid-cols-[minmax(28px,auto)_1fr_auto] items-center gap-2 min-h-10 pointer-coarse:min-h-11 pl-3 pr-1 text-left ${
                           on
                             ? "bg-[oklch(var(--color-ink)/0.07)] font-medium text-[oklch(var(--color-ink))]"
                             : "text-[oklch(var(--color-ink-muted))] hover:bg-[oklch(var(--color-surface-2))]"

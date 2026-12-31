@@ -55,7 +55,7 @@ export function PostCard({ post }: { post: Post }) {
           <Link
             href={`/social/profile/${post.author}`}
             title={name}
-            className="block truncate text-sm font-medium text-[oklch(var(--color-ink))] hover:underline"
+            className="block truncate text-sm font-medium text-[oklch(var(--color-ink))] pointer-coarse:leading-11 hover:underline"
           >
             {name}
           </Link>

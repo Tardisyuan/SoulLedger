@@ -258,7 +258,7 @@ function SchedulerPageContent() {
                     aria-expanded={open}
                     aria-controls={bodyId}
                     onClick={() => setChosen((current) => ({ ...current, [group.key]: !open }))}
-                    className="flex w-full items-center justify-between gap-2 px-3 py-3 text-left hover:bg-[oklch(var(--color-surface-2))] transition-colors"
+                    className="flex w-full items-center justify-between gap-2 px-3 py-3 pointer-coarse:min-h-11 text-left hover:bg-[oklch(var(--color-surface-2))] transition-colors"
                   >
                     <span className="min-w-0 break-words">
                       {group.tenantCode === null ? t("scheduler.groups.global") : tenantLabel(t, { code: group.tenantCode })}

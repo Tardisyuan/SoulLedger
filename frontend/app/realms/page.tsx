@@ -311,7 +311,7 @@ function RealmTree({
       aria-expanded={factsOpen.has(realm.id)}
       aria-label={`${t(factsOpen.has(realm.id) ? "realms.facts.hide" : "realms.facts.show")} · ${nameOf(realm)}`}
       data-facts-toggle={realm.realm_code}
-      className="ml-2 inline-flex items-center min-h-(--control-h-sm) text-2xs font-normal text-[oklch(var(--color-ink-muted))] underline decoration-dotted decoration-1 underline-offset-4"
+      className="tap ml-2 inline-flex items-center min-h-(--control-h-sm) text-2xs font-normal text-[oklch(var(--color-ink-muted))] underline decoration-dotted decoration-1 underline-offset-4"
     >
       {t(factsOpen.has(realm.id) ? "realms.facts.hide" : "realms.facts.show")}
     </button>
@@ -373,7 +373,7 @@ function RealmTree({
               type="button"
               onClick={() => open(realm, "row")}
               aria-label={t("realms.table.edit_capacity_of", { name: nameOf(realm) })}
-              className="inline-flex items-center min-h-(--control-h-sm) underline decoration-dotted decoration-1 underline-offset-4"
+              className="tap inline-flex items-center min-h-(--control-h-sm) underline decoration-dotted decoration-1 underline-offset-4"
             >
               {capText}
             </button>

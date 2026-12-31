@@ -124,7 +124,7 @@ export function MaterialDock({
               tabIndex={m === active ? 0 : -1}
               onClick={() => onActive(m)}
               onKeyDown={(event) => onTabKey(event, m)}
-              className={`relative px-3 text-sm transition-colors duration-fast ${
+              className={`relative px-3 pointer-coarse:min-h-11 text-sm transition-colors duration-fast ${
                 m === active
                   ? "font-semibold text-[oklch(var(--color-ink))] shadow-[inset_0_-2px_0_oklch(var(--color-ink))]"
                   : "text-[oklch(var(--color-ink-muted))] hover:text-[oklch(var(--color-ink))]"

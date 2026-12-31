@@ -285,7 +285,7 @@ export function QueueTab({
                 </Txt>
                 <View style={styles.groupRight}>
                   {group === "mine" && canClaim && onSwipe ? (
-                    <Press testID="queue-open-swipe" accessibilityRole="button" disabled={offline} onPress={onSwipe} hitSlop={12}>
+                    <Press testID="queue-open-swipe" accessibilityRole="button" disabled={offline} onPress={onSwipe} hitSlop={14}>
                       <Txt variant="caption" style={{ color: offline ? theme.faint : theme.ink }}>{`${t("officer_app.queue.open_swipe")} ›`}</Txt>
                     </Press>
                   ) : null}

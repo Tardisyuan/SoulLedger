@@ -211,7 +211,7 @@ export default function LoginVerifyPage() {
         data-testid="mfa-verify-form"
         data-mode={mode}
       >
-        <Link href="/login" className="hidden min-h-11 items-center gap-1 text-xs text-[oklch(var(--color-ink))] underline underline-offset-2 md:inline-flex">
+        <Link href="/login" className="hidden min-h-11 items-center gap-1 text-xs text-[oklch(var(--color-ink))] underline underline-offset-2 lg:inline-flex">
           <span aria-hidden="true">‹ </span>
           {t("mfa.verify.back")}
         </Link>

@@ -215,7 +215,7 @@ export function DoorRail({ onSettings, onLogout }: { onSettings?: () => void; on
         </button>
         <div className={s.railFoot}>
           {/* 头像:中文写姓名首字;en / egy 画「我」的图标(18,描边 1.7)—— 姓名可能是汉字,首字在英文界面里读不出。 */}
-          <Link href="/profile" className={s.me} title={name} aria-label={t("nav.doors.me.label")} aria-current={onMe ? "page" : undefined}>
+          <Link href="/profile" className={`tap ${s.me}`} title={name} aria-label={t("nav.doors.me.label")} aria-current={onMe ? "page" : undefined}>
             {zh ? <span aria-hidden="true">{[...name][0] ?? "·"}</span> : <DoorIcon door="me" className={s.meIcon} />}
           </Link>
         </div>

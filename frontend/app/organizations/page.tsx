@@ -209,7 +209,7 @@ function OrganizationsPageContent() {
                     onClick={() => toggleCollapse(category)}
                     aria-expanded={!isCollapsed}
                     aria-controls={`organizations-${category}`}
-                    className="inline-flex items-center gap-2 text-left hover:underline underline-offset-2"
+                    className="tap inline-flex items-center gap-2 text-left hover:underline underline-offset-2"
                   >
                     {name}
                     <ChevronDown aria-hidden="true" className={`w-4 h-4 text-[oklch(var(--color-ink-muted))] transition-transform duration-fast ease-standard ${isCollapsed ? "-rotate-90" : ""}`} />

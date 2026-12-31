@@ -24,7 +24,7 @@
   border-top: var(--topline, 2px) solid oklch(var(--color-main-ink));
 }
 .stackHead {
-  padding: 16px 20px 8px;
+  padding: 16px 16px 8px;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -51,13 +51,13 @@
 .sources {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
 }
 .chips {
   display: flex;
   flex-wrap: nowrap;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
   overflow-x: auto;
   /* overflow-x 让 y 轴也裁切:留 2px,焦点框不被裁掉。 */
@@ -79,9 +79,9 @@
 .chip {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   min-height: 28px;
-  padding: 0 10px;
+  padding: 0 12px;
   border-radius: var(--radius-control);
   border: 1px solid oklch(var(--color-line));
   background: transparent;
@@ -116,7 +116,7 @@
   flex: 1;
   min-width: 0;
   height: 36px;
-  padding: 0 10px;
+  padding: 0 12px;
   border-radius: 4px;
   border: 1px solid oklch(var(--color-line));
   background: var(--field, oklch(var(--color-surface-1)));
@@ -132,7 +132,7 @@
   border: 1px solid currentColor;
   border-radius: 3px;
   color: inherit;
-  opacity: 0.72;
+  opacity: 0.9;
 }
 .position {
   font-family: var(--font-mono);
@@ -157,7 +157,7 @@
 .groupHead {
   display: flex;
   justify-content: space-between;
-  padding: 16px 20px 6px;
+  padding: 16px 16px 8px;
   font-size: var(--tai-caption-size);
   line-height: var(--tai-caption-leading);
   color: oklch(var(--color-faint-text));
@@ -178,7 +178,7 @@
   gap: 4px 12px;
   width: 100%;
   min-height: 64px;
-  padding: 10px 20px;
+  padding: 8px 16px;
   text-align: left;
   background: transparent;
   border: 0;
@@ -308,7 +308,7 @@
   color: oklch(var(--color-ink-muted));
 }
 .note {
-  padding: 16px 20px;
+  padding: 16px 16px;
   font-size: var(--tai-label-size);
   color: oklch(var(--color-ink-muted));
 }
@@ -345,7 +345,7 @@
   grid-row: 1 / span 3;
 }
 .body {
-  padding: 20px 28px 32px;
+  padding: 16px 24px 32px;
   flex: 1;
 }
 .juan {
@@ -356,7 +356,7 @@
   display: grid;
   grid-template-columns: 136px minmax(0, 1fr) auto;
   gap: 16px;
-  padding: 10px 0;
+  padding: 8px 0;
   border-bottom: 1px solid oklch(var(--color-line));
   align-items: baseline;
 }
@@ -400,12 +400,13 @@
   justify-content: space-between;
   align-items: baseline;
   margin: 0;
-  padding: 14px 16px 6px;
+  padding: 12px 16px 8px;
   font: var(--tai-head);
   letter-spacing: 0.06em;
   color: oklch(var(--color-faint-text));
 }
 .railKeys {
+  color: oklch(var(--color-ink-muted));
   font-family: var(--font-mono);
   font-size: var(--tai-micro-size);
   letter-spacing: 0;
@@ -414,13 +415,13 @@
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   padding: 0 12px;
   min-height: 0;
 }
 .railOpts {
   display: grid;
-  gap: 6px;
+  gap: 8px;
 }
 .railClaim {
   display: flex;
@@ -447,7 +448,7 @@
 .railWords {
   width: 100%;
   min-height: 84px;
-  padding: 8px 10px;
+  padding: 8px 12px;
   border: 1px solid color-mix(in oklch, oklch(var(--color-ink)) 16%, transparent);
   border-radius: var(--radius-panel);
   background: var(--field);
@@ -475,7 +476,7 @@
 .railSeal {
   display: grid;
   grid-template-columns: 64px minmax(0, 1fr);
-  gap: 10px;
+  gap: 8px;
   align-items: center;
 }
 .railSeal p {
@@ -493,9 +494,9 @@
   bottom: 12px;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 2px 10px;
+  gap: 2px 12px;
   align-items: center;
-  padding: 10px 12px 12px;
+  padding: 8px 12px 12px;
   overflow: hidden;
   border-radius: var(--radius-panel);
   border: 1px solid color-mix(in oklch, oklch(var(--color-ink)) 16%, transparent);
@@ -566,7 +567,7 @@
   .rail {
     flex-direction: row;
     align-items: center;
-    padding: 10px 12px;
+    padding: 8px 12px;
   }
   .railOpts {
     grid-auto-flow: column;
@@ -616,11 +617,11 @@
   border: 1px solid oklch(var(--color-line));
   border-radius: 6px;
   background: oklch(var(--color-surface-1));
-  padding: 12px 14px;
+  padding: 12px 16px;
   margin: 0 0 16px;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  gap: 6px 12px;
+  gap: 8px 12px;
   font-size: var(--tai-label-size);
   line-height: var(--tai-label-leading);
 }
@@ -634,7 +635,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 16px;
-  padding: 12px 28px;
+  padding: 12px 24px;
   border-top: 1px solid oklch(var(--color-line));
   font-size: var(--tai-caption-size);
   color: oklch(var(--color-ink-muted));
@@ -659,7 +660,7 @@
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  padding: 20px 28px 16px;
+  padding: 16px 24px 16px;
   border-top: var(--topline, 2px) solid oklch(var(--color-metal));
   background: radial-gradient(120% 140% at 0% 0%, color-mix(in oklch, oklch(var(--color-metal)) 18%, transparent), transparent 60%);
   display: grid;
@@ -684,7 +685,7 @@
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 16px;
-  padding: 8px 28px 0;
+  padding: 8px 24px 0;
 }
 /* 绑殿的管理员只有本殿一栏:不拉满整行(一栏铺满 1200 读起来像空着三栏),取四栏时两栏的宽。 */
 .cols[data-single] {
@@ -695,7 +696,7 @@
   border-top: var(--topline, 2px) solid oklch(var(--color-main-ink));
   border-radius: 6px;
   background: oklch(var(--color-surface-1));
-  padding: 14px 16px;
+  padding: 12px 16px;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -772,13 +773,13 @@
   color: oklch(var(--color-danger));
 }
 .cross {
-  padding: 8px 28px 32px;
+  padding: 8px 24px 32px;
 }
 .crossRow {
   display: grid;
   grid-template-columns: 136px minmax(0, 1fr) auto;
   gap: 16px;
-  padding: 10px 0;
+  padding: 8px 0;
   border-bottom: 1px solid oklch(var(--color-line));
   align-items: baseline;
   color: inherit;
@@ -786,7 +787,7 @@
 }
 .zbFoot {
   margin-top: auto;
-  padding: 12px 28px;
+  padding: 12px 24px;
   border-top: 1px solid oklch(var(--color-line));
   font-size: var(--tai-caption-size);
   color: oklch(var(--color-ink-muted));
@@ -797,6 +798,9 @@
   .kbd,
   .keys {
     display: none;
+  }
+  .chip {
+    min-height: 44px;
   }
 }
 
@@ -842,7 +846,7 @@
   .chip {
     min-height: 44px;
     border-radius: 22px;
-    padding: 0 14px;
+    padding: 0 16px;
     font-size: var(--tai-touch-size);
   }
   .kbd,
@@ -855,7 +859,7 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 10px 16px;
+    padding: 8px 16px;
     font-size: var(--tai-size);
   }
   .phoneBar button {

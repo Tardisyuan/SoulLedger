@@ -499,7 +499,7 @@ export function UnderworldMap({
             type="button"
             data-testid="underworld-map-replay"
             onClick={() => setReplayAt(replayAt === null ? 0 : null)}
-            className="inline-flex h-9 items-center rounded-control border border-[oklch(var(--color-line-strong))] px-3 text-sm text-[oklch(var(--color-ink))] hover:bg-[oklch(var(--color-surface-2))]"
+            className="inline-flex h-9 pointer-coarse:h-11 items-center rounded-control border border-[oklch(var(--color-line-strong))] px-3 text-sm text-[oklch(var(--color-ink))] hover:bg-[oklch(var(--color-surface-2))]"
           >
             <span aria-hidden="true" className="mr-1">{replayAt === null ? "▸" : "■"}</span>
             {t(replayAt === null ? "map.replay.start" : "map.replay.stop")}
@@ -642,7 +642,7 @@ export function UnderworldMap({
         <p className="m-0 flex flex-wrap gap-3 text-xs text-[oklch(var(--color-ink-muted))]">
           {branchInfo.onlyCurrent && <span data-testid="underworld-map-branch-only">{t("map.branch_only")}</span>}
           {branchInfo.hiddenCount > 0 && (
-            <button type="button" data-testid="underworld-map-branches" onClick={() => setBranchesHidden(false)} className="underline decoration-dotted underline-offset-4">
+            <button type="button" data-testid="underworld-map-branches" onClick={() => setBranchesHidden(false)} className="tap underline decoration-dotted underline-offset-4">
               {t("map.branches_hidden", { n: String(branchInfo.hiddenCount) })}
             </button>
           )}

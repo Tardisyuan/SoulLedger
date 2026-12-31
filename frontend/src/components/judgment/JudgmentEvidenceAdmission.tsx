@@ -124,7 +124,7 @@ export function JudgmentEvidenceAdmission({
                     aria-label={t("judgment.admission.toggle_row", { item: label })}
                     disabled={rule.isPending}
                     onClick={() => toggle(record)}
-                    className={`h-3.5 w-3.5 max-sm:h-5 max-sm:w-5 border text-2xs leading-3 text-center ${
+                    className={`tap h-3.5 w-3.5 pointer-coarse:h-5 pointer-coarse:w-5 border text-2xs leading-3 text-center ${
                       admitted
                         ? "border-[oklch(var(--color-accent))] bg-[oklch(var(--color-accent))] text-[oklch(var(--color-canvas))]"
                         : "border-[oklch(var(--color-block))]"

@@ -47,7 +47,7 @@ export function DossierLedger({
             {t("caseDesk.juan.net")} <SignedNumber value={net} />
           </>
         )}
-        {allHref && rows.length > 0 && <Link href={allHref} className="underline underline-offset-2">{`${t("caseDesk.dossier.merits_all", { n: String(rows.length) })} →`}</Link>}
+        {allHref && rows.length > 0 && <Link href={allHref} className="tap underline underline-offset-2">{`${t("caseDesk.dossier.merits_all", { n: String(rows.length) })} →`}</Link>}
       </p>
       {shown.length === 0 ? (
         <p className={s.juanKey}>{t("caseDesk.juan.recent_none")}</p>

@@ -57,7 +57,7 @@ export function FilterChipSelect({ label, value, options, onChange, clearLabel, 
         value={value}
         disabled={disabled}
         onChange={(e) => onChange(e.target.value)}
-        className="appearance-none bg-transparent pr-1 text-xs text-inherit cursor-pointer disabled:cursor-not-allowed"
+        className="self-stretch appearance-none bg-transparent pr-1 text-xs text-inherit cursor-pointer disabled:cursor-not-allowed"
       >
         {options.map((o) => (
           <option key={o.value} value={o.value}>{o.label}</option>
@@ -68,7 +68,7 @@ export function FilterChipSelect({ label, value, options, onChange, clearLabel, 
           type="button"
           aria-label={clearLabel}
           onClick={() => onChange("")}
-          className="text-inherit"
+          className="tap text-inherit"
         >
           ×
         </button>

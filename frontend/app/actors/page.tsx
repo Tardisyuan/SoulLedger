@@ -245,7 +245,7 @@ function ActorsPageContent() {
                         onClick={() => toggleCollapse(civ)}
                         aria-expanded={!isCollapsed}
                         aria-controls={`actors-civ-${civ}`}
-                        className="inline-flex items-center gap-2 text-left hover:underline underline-offset-2"
+                        className="tap inline-flex items-center gap-2 text-left hover:underline underline-offset-2"
                       >
                         <DomainEnum namespace="actors.civilizations" value={civ} />
                         <ChevronDown aria-hidden="true" className={`w-4 h-4 text-[oklch(var(--color-ink-muted))] transition-transform duration-fast ease-standard ${isCollapsed ? "-rotate-90" : ""}`} />

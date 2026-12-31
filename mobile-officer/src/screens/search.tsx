@@ -273,7 +273,7 @@ function GroupHead({ title, action }: { title: string; action?: { testID: string
     <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: space[5], paddingTop: space[4], paddingBottom: space[2], borderBottomWidth: 1, borderBottomColor: theme.hair }}>
       <SectionLabel style={{ color: theme.faintText }}>{title}</SectionLabel>
       {action ? (
-        <Press testID={action.testID} accessibilityRole="button" onPress={action.onPress} hitSlop={12}>
+        <Press testID={action.testID} accessibilityRole="button" onPress={action.onPress} hitSlop={14}>
           <Txt variant="caption" tone="muted">
             {action.label}
           </Txt>

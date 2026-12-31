@@ -159,7 +159,7 @@ function Cell({
         aria-checked
         disabled
         aria-label={`${name} · ${t("profile.notifications.locked")}`}
-        className="text-sm text-[oklch(var(--color-ink-muted))] disabled:cursor-not-allowed"
+        className="tap text-sm text-[oklch(var(--color-ink-muted))] disabled:cursor-not-allowed"
       >
         {t("profile.notifications.locked")}
       </button>

@@ -36,7 +36,7 @@ const SEGMENTS = [
 /** 点进去以后各格去哪儿(都先只读进入那一殿)。 */
 const TARGET = { todo: "/dashboard", judgments: "/judgment", rebirth: "/rebirths", appeals: "/judgment/appeals", enter: "/dashboard" };
 
-const LINK = "underline decoration-[oklch(var(--color-ink-subtle))] underline-offset-2 text-left whitespace-nowrap disabled:cursor-wait";
+const LINK = "tap underline decoration-[oklch(var(--color-ink-subtle))] underline-offset-2 text-left whitespace-nowrap disabled:cursor-wait";
 
 function HallsOverviewContent() {
   const { t, locale } = useI18n();

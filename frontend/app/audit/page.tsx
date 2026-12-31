@@ -391,7 +391,7 @@ function AuditPageContent() {
                     aria-expanded={open}
                     title={t("audit.repeat_rule", { minutes: String(REPEAT_WINDOW_MS / 60000) })}
                     onClick={() => toggleRun(run.key)}
-                    className="ml-2 font-mono text-xs text-[oklch(var(--color-accent-ink))] hover:underline"
+                    className="tap ml-2 font-mono text-xs text-[oklch(var(--color-accent-ink))] hover:underline"
                   >
                     ×{repeats} · {open ? t("audit.repeat_collapse") : t("audit.repeat_expand")}
                   </button>
@@ -402,7 +402,7 @@ function AuditPageContent() {
               <div className="font-mono text-xs text-[oklch(var(--color-ink-subtle))] mt-1">{g.resourceDetail}</div>
               <Link
                 href={`/audit/${g.entries[0].id}`}
-                className="text-xs text-[oklch(var(--color-accent-ink))] hover:underline"
+                className="tap text-xs text-[oklch(var(--color-accent-ink))] hover:underline"
               >
                 {t("audit.detail.open")}
               </Link>
