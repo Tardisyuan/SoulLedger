@@ -1,10 +1,9 @@
 """Retention for `AuditLog` and `LoginLog`: delete rows older than N days, in batches.
 
-Purge records (`PERMANENT_AUDIT_RESOURCES`) are never pruned, whatever the window.
+What `PERMANENT_AUDIT_ROWS` selects (verdicts, dispositions, transfers, permission changes, purge records) is
+never pruned, whatever the window.
 
-Both windows default to 0 = keep forever (settings `AUDIT_LOG_RETENTION_DAYS`,
-`LOGIN_LOG_RETENTION_DAYS`), so installing this deletes nothing until someone
-sets a number. Each run that deletes something leaves one `AuditLog` row
+The windows are the settings `AUDIT_LOG_RETENTION_DAYS` / `LOGIN_LOG_RETENTION_DAYS` (0 = keep forever). Each run that deletes something leaves one `AuditLog` row
 (resource `audit_retention`) saying how many rows, which tenant and the cutoff.
 
 Tenant scope: `AuditLog` has a `tenant` column. `LoginLog` has none, so its
@@ -32,7 +31,21 @@ BATCH_SIZE = 5000
 #: whatever AUDIT_LOG_RETENTION_DAYS says (user, 2026-11-14) -- a record of destruction that expired after
 #: 365 days would be outlived by nothing it records.
 SOUL_PURGE_RESOURCE = "soul_purge"
-PERMANENT_AUDIT_RESOURCES = (SOUL_PURGE_RESOURCE,)
+
+#: The other rows kept forever (user, 2027-01-01): sentences run for years and lives, so who changed a verdict or
+#: approved a change of sentence has to stay answerable. By `AuditLog.resource`: model names (`_get_resource_name`)
+#: and the names written by hand, `judgment.claim_override` included. A batch row joins its resources with commas,
+#: hence a pattern and not `__in`. Rows deleted before this rule are not coming back; nothing existing is touched.
+_PERMANENT_RESOURCES = "|".join((
+    SOUL_PURGE_RESOURCE,
+    "judgment[a-z]*",  # 判决:案件、引用律条、评议、申诉
+    "disposition", "sentenceplan", "sentencenode", "sentenceplanrequest", "sentence_plan",  # 处置与受刑计划
+    "dispatch", "dispatchrecord", "dispatch_record", "crosstenantjudgment[a-z]*", "cross_judgment",  # 调拨与联审
+    "permission", "permission_config", "role", "rolepermission", "fieldpermission", "roledatascope", "roledatascopeorg",
+))
+_PERMANENT_PATTERN = rf"(^|,)({_PERMANENT_RESOURCES})([.,]|$)"
+
+PERMANENT_AUDIT_ROWS = Q(resource__regex=_PERMANENT_PATTERN) | Q(action="PERMISSION_CHANGE")
 
 
 def retention_days(name: str) -> int:
@@ -74,7 +87,7 @@ def prune_logs(tenant=None, *, now=None, batch_size: int = BATCH_SIZE) -> dict:
         cutoff = now - timedelta(days=audit_days)
         result["audit_cutoff"] = cutoff.isoformat()
         rows = AuditLog.all_objects.filter(timestamp__lt=cutoff, tenant=tenant).exclude(
-            resource__in=PERMANENT_AUDIT_RESOURCES)
+            PERMANENT_AUDIT_ROWS)
         result["audit_deleted"] = purge_in_batches(rows, batch_size)
     if login_days:
         cutoff = now - timedelta(days=login_days)
