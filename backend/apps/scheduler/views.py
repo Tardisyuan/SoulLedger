@@ -105,11 +105,12 @@ class ScheduledJobViewSet(CodenameViewSetMixin, viewsets.ReadOnlyModelViewSet):
             pt.save()
             PeriodicTasks.update_changed()
         after = {**{n: getattr(pt.crontab, n) for n in CRON_FIELDS}, "timezone": str(pt.crontab.timezone), "enabled": pt.enabled}
-        _audit(
-            request, "UPDATE", resource_id=job.pk, tenant=job.tenant,
-            description=f"UPDATE schedule {pt.name}",
-            changes={k: {"old": before.get(k), "new": after[k]} for k in after if before.get(k) != after[k]},
-        )
+        changes = {k: {"old": before.get(k), "new": after[k]} for k in after if before.get(k) != after[k]}
+        if changes:
+            _audit(
+                request, "UPDATE", resource_id=job.pk, tenant=job.tenant,
+                description=f"UPDATE schedule {pt.name}", changes=changes,
+            )
         realtime.emit_job_updated(job, reason="patch")
         return Response(ScheduledJobSerializer(job).data)
 

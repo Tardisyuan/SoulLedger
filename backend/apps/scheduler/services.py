@@ -19,6 +19,7 @@ from django.utils import timezone
 from django_celery_beat.models import CrontabSchedule, PeriodicTask, PeriodicTasks
 
 from apps.scheduler import registry
+from apps.scheduler.job_names import JOB_NAMES
 from apps.scheduler.models import (
     OPEN_STATUSES,
     RunStatus,
@@ -242,15 +243,21 @@ def trigger_manual(job: ScheduledJob, user) -> TaskRun:
     if lock_holder(lock_key(job.job_key, job.tenant_id)) is not None:
         raise JobLockedError(job.periodic_task.name)
 
-    run = TaskRun.objects.create(
-        job=job,
-        task_name=spec.task,
-        celery_task_id=str(uuid.uuid4()),
-        tenant=job.tenant,
-        trigger=RunTrigger.MANUAL,
-        triggered_by=user,
-        status=RunStatus.PENDING,
-    )
+    # The lock above exists only once a worker has started. Until then the PENDING row is the claim, taken under the
+    # job's row lock so that two clicks at once queue one run (a row no worker picks up becomes LOST: `reap_stale_runs`).
+    with transaction.atomic():
+        ScheduledJob.objects.select_for_update(of=("self",)).get(pk=job.pk)
+        if job.runs.filter(trigger=RunTrigger.MANUAL, status=RunStatus.PENDING).exists():
+            raise JobLockedError(job.periodic_task.name)
+        run = TaskRun.objects.create(
+            job=job,
+            task_name=spec.task,
+            celery_task_id=str(uuid.uuid4()),
+            tenant=job.tenant,
+            trigger=RunTrigger.MANUAL,
+            triggered_by=user,
+            status=RunStatus.PENDING,
+        )
     try:
         celery_app.send_task(
             spec.task,
@@ -363,12 +370,15 @@ def _notify(job: ScheduledJob, kind: str, **params) -> None:
     from apps.notifications import messages
     from apps.notifications.models import notify_user
 
-    params = {"task": job.periodic_task.name, **params, "kind": kind}
+    # `task` / `task_en` / `task_egy`: the name the scheduler page shows, per language (`messages.render`).
+    slug = job.periodic_task.name
+    names = {locale: pack.get(job.job_key.replace(".", "_"), slug) for locale, pack in JOB_NAMES.items()}
+    params = {"task": names["zh-Hans"], "task_en": names["en"], "task_egy": names["egy"], **params, "kind": kind}
     title, message = messages.render(messages.DEFAULT_LOCALE, kind, params)
     for user in alert_recipients(job):
         notify_user(user, title=title, message=message, related_resource="scheduler", related_id=str(job.pk),
                     params=params)
-    ops_alert(f"{title}: {message}")
+    ops_alert(f"{title}: {message} [{slug}]")
 
 
 def ops_alert(text: str) -> bool:
@@ -417,6 +427,13 @@ def record_final_status(run: TaskRun) -> None:
         job.save(update_fields=["consecutive_failures"])
 
 
+def _in_schedule_zone(job, at) -> str:
+    """`2026-12-29 23:55 (Asia/Shanghai)`: the zone the scheduler page writes this job's cron in."""
+    crontab = job.periodic_task.crontab
+    zone = str(crontab.timezone) if crontab is not None else "UTC"
+    return f"{at.astimezone(ZoneInfo(zone)):%Y-%m-%d %H:%M} ({zone})"
+
+
 def alert_overdue(now=None) -> int:
     """Notify once per overdue episode; clear the marker when the job runs again."""
     now = now or timezone.now()
@@ -427,7 +444,7 @@ def alert_overdue(now=None) -> int:
             if job.overdue_alerted_at is None:
                 job.overdue_alerted_at = now
                 job.save(update_fields=["overdue_alerted_at"])
-                _notify(job, "scheduled_task_overdue", expected_at=health["expected_at"].isoformat())
+                _notify(job, "scheduled_task_overdue", expected_at=_in_schedule_zone(job, health["expected_at"]))
                 alerted += 1
         elif job.overdue_alerted_at is not None:
             job.overdue_alerted_at = None

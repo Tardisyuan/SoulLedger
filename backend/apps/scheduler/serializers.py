@@ -130,6 +130,8 @@ class ScheduledJobUpdateSerializer(serializers.Serializer):
     timezone = serializers.CharField(required=False, max_length=63)
 
     def validate(self, attrs):
+        if not attrs:
+            raise serializers.ValidationError("Nothing to change: send enabled, a cron field or timezone.")
         if any(name in attrs for name in CRON_FIELDS):
             current = self.context["current_cron"]
             merged = {name: attrs.get(name, current[name]) for name in CRON_FIELDS}

@@ -22,8 +22,10 @@ from django.core.cache import cache
 from django.utils import timezone
 from django_celery_beat.models import CrontabSchedule, PeriodicTask
 
+from apps.notifications import messages
 from apps.notifications.models import UserNotification
 from apps.scheduler import registry, services, signals
+from apps.scheduler.job_names import JOB_NAMES
 from apps.scheduler.models import RunStatus, RunTrigger, ScheduledJob, TaskRun
 from apps.scheduler.registry import GLOBAL, JobSpec
 
@@ -625,3 +627,25 @@ def test_overdue_alerts_once_per_episode(db, admin_user):
     services.alert_overdue(now)
     job.refresh_from_db()
     assert job.overdue_alerted_at is None
+
+
+@pytest.mark.django_db
+def test_the_overdue_notice_names_the_task_and_the_time_as_the_page_does(db, admin_user, cn_tenant):
+    """Not the English slug and not an ISO instant in UTC."""
+    services.sync_schedules()
+    job = ScheduledJob.objects.get(job_key="authentication.flush_expired_tokens")
+    crontab, _ = CrontabSchedule.objects.get_or_create(
+        minute="55", hour="23", day_of_week="*", day_of_month="*", month_of_year="*", timezone="Asia/Shanghai")
+    now = timezone.now()
+    long_ago = now - timedelta(days=3)
+    PeriodicTask.objects.filter(pk=job.periodic_task_id).update(crontab=crontab, date_changed=long_ago)
+    ScheduledJob.objects.filter(pk=job.pk).update(created_at=long_ago)
+
+    services.alert_overdue(now)
+
+    note = UserNotification.objects.filter(user=admin_user, related_id=str(job.pk)).get()
+    slug = job.periodic_task.name
+    assert "清理过期令牌" in note.message and " 23:55 (Asia/Shanghai)" in note.message
+    assert slug not in note.message and "+00:00" not in note.message
+    _title, english = messages.render("en", "scheduled_task_overdue", note.params)
+    assert JOB_NAMES["en"]["authentication_flush_expired_tokens"] in english and "清理过期令牌" not in english
