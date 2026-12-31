@@ -9,7 +9,7 @@
 `DataScopeFilter.through_soul`);详情、计数与按 id 的动作经 `get_queryset` / `get_object` 走同一个 queryset。
 """
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Case, DateTimeField, DurationField, ExpressionWrapper, F, IntegerField, Q, Value, When
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import mixins, status, viewsets
@@ -310,10 +310,13 @@ class OfficerCooldownShorteningViewSet(CodenameViewSetMixin, viewsets.ReadOnlyMo
             "soul__home_tenant", "application__soul__home_tenant", "decided_by"
         )
         qs = DataScopeFilter.through_soul(self.request, scope_to_tenant(qs, self.request, field="soul__home_tenant"))
-        return self._ordered(qs) if self.action == "list" else qs
+        if self.action != "list":
+            return qs
+        live_end = Case(When(sort_group=0, then=F("sort_end")), default=None, output_field=DateTimeField())
+        return self._grouped(qs).annotate(sort_live_end=live_end).order_by("sort_group", "sort_live_end", "-created_at")
 
     @staticmethod
-    def _ordered(qs):
+    def _grouped(qs):
         """A11 默认顺序,在库里排好,分页才对:待决且冷却未结束的在前、按剩余从少到多;
         待决但冷却已结束的其次;已决定的最后、保持最近提交在前。
 
@@ -323,7 +326,6 @@ class OfficerCooldownShorteningViewSet(CodenameViewSetMixin, viewsets.ReadOnlyMo
         """
         from datetime import timedelta
 
-        from django.db.models import Case, DateTimeField, DurationField, ExpressionWrapper, F, IntegerField, Value, When
         from django.utils import timezone
 
         from apps.tenants.models import Tenant
@@ -341,17 +343,16 @@ class OfficerCooldownShorteningViewSet(CodenameViewSetMixin, viewsets.ReadOnlyMo
             When(pending, then=Value(1)),
             default=Value(2), output_field=IntegerField(),
         )
-        qs = qs.annotate(sort_end=end).annotate(sort_group=group)
-        live_end = Case(When(sort_group=0, then=F("sort_end")), default=None, output_field=DateTimeField())
-        return qs.annotate(sort_live_end=live_end).order_by("sort_group", "sort_live_end", "-created_at")
+        return qs.annotate(sort_end=end).annotate(sort_group=group)
 
     @extend_schema(responses={200: CooldownShorteningCountsSerializer})
     @action(detail=False, methods=["get"])
     def counts(self, request):
-        """筛选签与页签的计数:本租户范围内各状态的申请数(不受分页与筛选影响)。"""
+        """筛选签与页签的计数:本租户范围内各状态的申请数(不受分页与筛选影响)。冷却已结束的待决行批不了,
+        不算待决定 —— 与官员端待办、角标同一口径(`officer_app/todo.py`,F-OFF-01);列表里仍在,写着「冷却已结束」。"""
         from django.db.models import Count
 
-        rows = self.get_queryset().order_by().values("status").annotate(n=Count("pk"))
+        rows = self._grouped(self.get_queryset()).exclude(sort_group=1).order_by().values("status").annotate(n=Count("pk"))
         found = {r["status"]: r["n"] for r in rows}
         return Response({s: found.get(s, 0) for s in ("PENDING", "APPROVED", "REJECTED")})
 

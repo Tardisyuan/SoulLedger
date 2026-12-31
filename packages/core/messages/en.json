@@ -364,6 +364,7 @@
       "REBIRTH_APPLICATION_SUBMITTED": "Rebirth application submitted",
       "REBIRTH_STATUS_CHANGED": "Rebirth application status changed",
       "REBIRTH_CROSS_CIV_DECIDED": "Cross-civilization rebirth decided",
+      "COOLDOWN_SHORTENING_REQUESTED": "Cooldown shortening requested",
       "COOLDOWN_SHORTENING_DECIDED": "Cooldown shortening decided",
       "SENTENCE_PLAN_CREATED": "Placement plan created",
       "SENTENCE_NODE_ACTIVATED": "Placement stage started",

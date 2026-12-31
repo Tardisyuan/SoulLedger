@@ -364,6 +364,7 @@
       "REBIRTH_APPLICATION_SUBMITTED": "转生申请提交",
       "REBIRTH_STATUS_CHANGED": "转生申请状态变更",
       "REBIRTH_CROSS_CIV_DECIDED": "跨文明转生裁定",
+      "COOLDOWN_SHORTENING_REQUESTED": "申请缩短冷却",
       "COOLDOWN_SHORTENING_DECIDED": "缩短冷却裁定",
       "SENTENCE_PLAN_CREATED": "去处计划生成",
       "SENTENCE_NODE_ACTIVATED": "去处节点开始",
