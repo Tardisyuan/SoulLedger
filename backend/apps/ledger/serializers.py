@@ -230,6 +230,12 @@ class LedgerRecordSummarySerializer(serializers.Serializer):
     evidence_note = serializers.CharField(allow_blank=True)
     #: 欧洲 大罪 / 小罪(SoulRecord.SinGravity);空串 = 没记。
     sin_gravity = serializers.CharField(allow_blank=True)
+    #: 回向的确认:PENDING / REFUSED 不计分,CONFIRMED 与空串计分;`asked_by` 是录的人(不能自己确认)。
+    confirmation = serializers.CharField(allow_blank=True)
+    confirmation_note = serializers.CharField(allow_blank=True)
+    confirmation_asked_by = serializers.IntegerField(allow_null=True)
+    #: 落印之后补记的理由;空串 = 不是补记。
+    late_reason = serializers.CharField(allow_blank=True)
 
 
 class LedgerSummarySerializer(serializers.Serializer):

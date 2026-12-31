@@ -381,8 +381,11 @@ def test_a_record_a_concluded_case_admitted_is_no_longer_edited(cn, mod):
     assert response.status_code == 409 and response.data["code"] == "admitted_in_concluded_case", response.data
     admitted.refresh_from_db()
     assert admitted.weight == 10
-    assert client.patch(f"{url}{refused.pk}/", {"weight": 3}, format="json").status_code == 200
-    assert client.patch(f"{url}{later.pk}/", {"weight": 3}, format="json").status_code == 200
+    for row in (refused, later):  # not what the verdict rested on: still editable, but the change says why
+        response = client.patch(f"{url}{row.pk}/", {"weight": 3}, format="json")
+        assert response.status_code == 400 and response.data["code"] == "late_reason_required", response.data
+        response = client.patch(f"{url}{row.pk}/", {"weight": 3, "late_reason": "录错了分值"}, format="json")
+        assert response.status_code == 200 and response.data["late_reason"] == "录错了分值", response.data
 
 
 # ── item 20 who decides a REOPEN request ─────────────────────────────────────

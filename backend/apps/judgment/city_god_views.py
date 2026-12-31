@@ -116,9 +116,10 @@ class CityGodSerializer(serializers.ModelSerializer):
         return [b for b in CityGodBureau.values if b in chosen]
 
     def validate_is_default(self, value):
-        current = self._siblings().filter(is_default=True).first() if value else None
-        if current is not None:
-            raise serializers.ValidationError(_refusal("default_taken", city_god=current.name))
+        """本殿的兜底只能换人,不能取消(没有兜底,出身地对不上的死亡登记都会被拒):把另一位设为兜底,
+        原来那位就让出来(`CityGodViewSet._save`)。"""
+        if not value and self.instance is not None and self.instance.is_default:
+            raise serializers.ValidationError(_refusal("default_required", city_god=self.instance.name))
         return value
 
     def validate_officer_ids(self, value):
@@ -131,7 +132,8 @@ class CityGodSerializer(serializers.ModelSerializer):
 
 
 class CityGodViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUserViewSetMixin, viewsets.ModelViewSet):
-    """本殿的城隍(只有地府有)。删除是软删,名下还有没解送的案子时 409 `city_god_has_open_cases`。"""
+    """本殿的城隍(只有地府有)。删除是软删,进回收站;名下还有没解送的案子、还有土地公,或它是本殿的兜底时 409
+    (`city_god_has_open_cases` / `city_god_has_tudi_gods` / `city_god_is_default`)。"""
 
     permission_classes = [TenantPermission, CodenamePermission]
     # 城隍一族(用户 2026-10-29 第 3 条):看 city_god.read,增改删与候选名单 city_god.manage(原 judgment.assign)。
@@ -176,6 +178,10 @@ class CityGodViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUserViewS
         # 两个请求同时抢同一个名字 / 兜底:部分唯一约束挡住,答 400 而不是 500。
         try:
             with transaction.atomic():
+                if serializer.validated_data.get("is_default"):
+                    for old in serializer._siblings().filter(is_default=True):
+                        old.is_default = False
+                        old.save(update_fields=["is_default"])
                 serializer.save(**extra)
         except IntegrityError:
             raise serializers.ValidationError(
@@ -202,6 +208,12 @@ class CityGodViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUserViewS
                            "This city god still has cases awaiting review; send them on or transfer "
                                       "them first.",
                            count=open_cases)
+        if god.tudi_gods.filter(is_deleted=False).exists():
+            return problem(status.HTTP_409_CONFLICT, "city_god_has_tudi_gods",
+                           "Earth gods report to this city god; move them to another one first.")
+        if god.is_default:
+            return problem(status.HTTP_409_CONFLICT, "city_god_is_default",
+                           "This is the hall's default city god; make another one the default first.")
         god.soft_delete(user=request.user)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
@@ -336,7 +348,7 @@ class CityGodCaseViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUserV
     @extend_schema(request=CityGodSendOnSerializer, responses={200: CityGodCaseSerializer, **_REFUSALS})
     @action(detail=True, methods=["post"])
     def send_on(self, request, pk=None):
-        """解送十殿。`note` 可空。不在城隍处 → 409 `not_at_city_god`;不是名下官员 → 403 `not_city_god_officer`。"""
+        """解送十殿。`note` 可空。不在城隍处 → 409 `not_at_city_god`;退回补正还没送回 → 409 `correction_pending`;不是名下官员 → 403 `not_city_god_officer`。"""
         body = CityGodSendOnSerializer(data=request.data)
         body.is_valid(raise_exception=True)
         return self._answer(lambda pk: city_gods.send_on(pk, request.user, body.validated_data["note"]))
@@ -344,7 +356,7 @@ class CityGodCaseViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUserV
     @extend_schema(request=CityGodReturnSerializer, responses={200: CityGodCaseSerializer, **_REFUSALS})
     @action(detail=True, methods=["post"], url_path="return")
     def return_case(self, request, pk=None):
-        """退回补正(缺资料)。`note` 必填。只有 PENDING 的能退回;补好之后 `resubmit/` 送回待初审,或直接 `send_on/` 解送。"""
+        """退回补正(缺资料)。`note` 必填。只有 PENDING 的能退回;补好之后 `resubmit/` 送回待初审,才能解送。"""
         body = CityGodReturnSerializer(data=request.data)
         body.is_valid(raise_exception=True)
         return self._answer(lambda pk: city_gods.return_case(pk, request.user, body.validated_data["note"]))

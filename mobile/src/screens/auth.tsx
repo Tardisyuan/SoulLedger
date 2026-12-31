@@ -1,5 +1,6 @@
 import { LOCALE_LABELS, SUPPORTED_LOCALES } from "@soulledger/core/config/locale";
-import { soulDeviceLoginFailure, soulErrorCode, soulErrorMessage, type SoulErrorMessage } from "@soulledger/core/api/soul";
+import { responseData } from "@soulledger/core/api/client";
+import { soulDeviceLoginFailure, soulErrorCode, soulErrorMessage, type SoulErrorMessage, type SoulHall } from "@soulledger/core/api/soul";
 import { SOUL_CODE_LENGTH, formatSoulCode } from "@soulledger/core/domain/soulCode";
 import { useNavigation, useRoute, type NavigationProp, type RouteProp } from "@react-navigation/native";
 import { useEffect, useRef, useState } from "react";
@@ -24,6 +25,7 @@ import { Block, Button, GUTTER, Interp, Input, Notice, Screen, SmallButton, Txt,
 import { useBiometry } from "@soulledger/mobile-ui/src/deviceCredential";
 import { useNow } from "../useNow";
 import { ForgetNumberSheet, SwitchAccountSheet } from "./bio";
+import { VisitLines } from "./help";
 import { LoginSecondStep } from "./loginMfa";
 
 /** Refusals are the user's to fix (red); a rate limit or a dead network is not (neutral). */
@@ -130,7 +132,7 @@ function LapsedNotice({ lapse, bio }: { lapse: Lapse; bio: string }) {
 
 export function LoginScreen() {
   const theme = useTheme();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const navigation = useNavigation<NavigationProp<{ Login: LoginParams; ForgotPassword: undefined; ScanCode: undefined; Help: { only: "login" } }>>();
   // Set by the 「忘记密码」 flow on its way back here. It says the reset worked; it does not sign in.
   const params = useRoute<RouteProp<{ Login: LoginParams }, "Login">>().params;
@@ -168,6 +170,8 @@ export function LoginScreen() {
   // Set when the password was right and the account has two-step verification on: the screen shows the second step.
   const [challenge, setChallenge] = useState<MfaChallenge | null>(null);
   const [error, setError] = useState<SoulErrorMessage | null>(state.status === "signedOut" ? (state.notice ?? null) : null);
+  /** The initial password ran out (the password was right): the soul's own hall, whose counter resets it. */
+  const [resetAt, setResetAt] = useState<Pick<SoulHall, "display_name" | "hall_names" | "visit"> | null>(null);
   const passwordRef = useRef<TextInput>(null);
   const code = account?.code ?? soulCode;
   const bioScreen = known && bioHere && !wantPassword && !bioFailed;
@@ -221,11 +225,14 @@ export function LoginScreen() {
     setBusy(true);
     setError(null);
     setLapse(null);
+    setResetAt(null);
     try {
       await enter(signIn(code, password));
     } catch (e) {
       // 第四十九批:the password was right and the heart has gone to Ammit -- the same notice as the 面容 path.
       if (soulErrorCode(e) === "account_devoured") return lapseTo("devoured", code);
+      if (soulErrorCode(e) === "account_reincarnated") return lapseTo("reborn", code);
+      setResetAt(responseData<{ home_tenant: SoulHall }>(e)?.home_tenant ?? null);
       setError(soulErrorMessage(e));
       setBusy(false);
     }
@@ -402,6 +409,12 @@ export function LoginScreen() {
             <Notice tone={NEUTRAL_ERRORS.has(error.key) ? "neutral" : "neg"} testID="login-error">
               {t(error.key, error.params)}
             </Notice>
+            {resetAt ? (
+              <View testID="login-reset-hall" style={styles.resetHall}>
+                <Txt variant="section">{resetAt.hall_names[locale] || resetAt.display_name}</Txt>
+                <VisitLines visit={resetAt.visit} testID="login-reset-hall" />
+              </View>
+            ) : null}
           </View>
         ) : null}
         {lapse ? (
@@ -735,6 +748,7 @@ const styles = StyleSheet.create({
   login: { borderTopWidth: 1, marginHorizontal: 24, paddingTop: 24 },
   lead: { marginTop: 8 },
   gapTop: { marginTop: 16 },
+  resetHall: { marginTop: 12, gap: 4 },
   fields: { marginTop: 24, gap: 24 },
   dimmed: { opacity: PENDING_OPACITY },
   submit: { marginTop: 24 },

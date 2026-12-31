@@ -261,6 +261,7 @@ function ProposeDispatchForm() {
     if (code === "target_dispatch_disabled") mapped.target_tenant_code = t("dispatch.target_tenant_closed");
     // 灵魂不在冥府(在世、轮回中、终局、失踪)或受刑计划进行中:放到灵魂那一栏下(2026-11-01)。
     if (code === "soul_not_in_underworld") mapped.soul_id = t("dispatch.soul_not_in_underworld");
+    if (code === "soul_has_pending_judgment") mapped.soul_id = t("dispatch.soul_has_pending_judgment");
     if (code === "sentence_plan_active") mapped.soul_id = t(civKey(t, "dispatch.soul_on_sentence_plan", hallCiv));
     setFieldErrors(mapped);
     if (Object.keys(mapped).length > 0) {

@@ -28,8 +28,10 @@ from dataclasses import dataclass, field
 from django.db import transaction
 from django.db.models.functions import Lower
 
-from apps.souls.dates import check_birth_date, check_soul_dates, validate_historical_date
+from apps.core.dates import hall_today
+from apps.souls.dates import check_not_future, check_soul_dates, validate_historical_date
 from apps.souls.models import Civilization, Soul
+from apps.souls.names import clean_name
 from apps.tenants.models import Tenant
 
 #: Most data rows one file may carry. A product limit, not a technical one: a larger
@@ -159,11 +161,12 @@ def validate_csv(data: bytes, tenant) -> list[RowResult]:
     """One RowResult per data row. Raises ImportFileError for file-level problems."""
     header, raw_rows = _read(data)
     expected = tenant.known_civilization
+    today = hall_today(tenant)
     results = []
     for line_no, cells in raw_rows:
         values = {c: "" for c in COLUMNS}
         for col, cell in zip(header, cells, strict=False):
-            values[col] = cell.strip()
+            values[col] = clean_name(cell) if col in ("name", "birth_name") else cell.strip()
         res = RowResult(row=line_no, values=values)
         if len(cells) > len(header):
             res.add("_row", "too_many_cells")
@@ -202,8 +205,9 @@ def validate_csv(data: bytes, tenant) -> list[RowResult]:
                 date_bad = True
                 res.add(col, "invalid_date")
         if not date_bad:
-            for problem in check_birth_date(dates["birth_date"]):
-                res.add("birth_date", problem.code)
+            for kind in ("birth", "death"):
+                for problem in check_not_future(kind, dates[f"{kind}_date"], today):
+                    res.add(f"{kind}_date", problem.code)
             for problem in check_soul_dates(dates["birth_date"], dates["death_date"]):
                 res.add("death_date", problem.code)  # death_before_birth / implausible_lifespan
 
@@ -280,3 +284,19 @@ def create_souls(results, tenant) -> uuid.UUID:
         for r in results:
             Soul.objects.create(tenant=tenant, import_batch=batch, **r.parsed)
     return batch
+
+
+def restore_would_duplicate(cascade_id):
+    """Recycle-bin check: a soul may have been registered again while the old one lay in the bin. Same key, code and
+    way through (`allow_duplicate`) as registering it (`SoulSerializer._refuse_a_duplicate`)."""
+    for soul in Soul.all_objects.filter(delete_cascade_id=cascade_id, is_deleted=True).select_related("tenant"):
+        twins = souls_named(soul.tenant, [soul.name]).filter(
+            birth_year=soul.birth_year, birth_month=soul.birth_month, birth_day=soul.birth_day)[:5]
+        if twins:
+            return {"code": "duplicate_soul",
+                    "detail": "This hall has had a soul with this name and birth date registered since; send "
+                              "allow_duplicate to restore this one as well.",
+                    "existing": [{"id": str(s.pk), "name": s.name, "soul_code": s.soul_code,
+                                  "current_state": s.current_state, "origin_location": s.origin_location}
+                                 for s in twins]}
+    return None

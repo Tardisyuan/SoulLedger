@@ -13,12 +13,14 @@ import {
   onSoulPasswordChangeRequired,
   rotateSoulTokens,
   soulApi,
+  soulCodeMessage,
   soulErrorCode,
   soulErrorMessage,
   soulErrorStatus,
   soulHttp,
   soulRefreshSettled,
   storeSoulTokens,
+  takeSessionEndCode,
   type MeProfile,
   type SoulErrorMessage,
   type SoulLoginOutcome,
@@ -226,7 +228,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       clearOutbox();
       clearVoiceNumbers();
       clearSocialStatus();
-      setState({ status: "signedOut" });
+      // The life ended (reborn, devoured) or the soul is in the recycle bin: say so on the sign-in page.
+      const ended = takeSessionEndCode();
+      setState({ status: "signedOut", ...(ended ? { notice: soulCodeMessage(ended) } : {}) });
     });
     const off = onSoulPasswordChangeRequired(() =>
       setState((prev) => (prev.status === "mustChangePassword" ? prev : { status: "mustChangePassword", expiresAt: null }))
@@ -414,6 +418,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     [state, signIn, deviceSignIn, verifyMfa, changePassword, signOut, refreshProfile, retryBoot]
   );
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
+}
+
+/** The soul is marked lost: the app is read-only until the hall recalls it (the server refuses writes with `soul_lost`). */
+export function useIsLost(): boolean {
+  const session = useContext(SessionContext);
+  return session?.state.status === "signedIn" && session.state.profile.current_state === "LOST";
 }
 
 export function useSession(): Session {

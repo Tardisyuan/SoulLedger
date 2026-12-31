@@ -5,6 +5,7 @@ import type { LedgerRecord } from "@soulledger/core/api";
 import { formatHistoricalDate, formatListDate } from "@soulledger/core/domain/dates";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { MissingValue } from "@/src/components/ui/DomainValue";
+import { DedicationTag } from "@/src/components/souls/SoulLedgerBook";
 import { MeritMark, SignedNumber } from "./MeritMark";
 import s from "./dossier.module.css";
 
@@ -60,7 +61,10 @@ export function DossierLedger({
               <div key={r.id} className={s.ledgerRow} data-kind={kind}>
                 <span className={`${s.juanKey} whitespace-nowrap`}>{when ?? <MissingValue kind="unrecorded" />}</span>
                 <MeritMark civilization={civilization} kind={kind} />
-                <span className={s.juanVal}>{r.description}</span>
+                <span className={s.juanVal}>
+                  {r.description}
+                  {r.category === "DEDICATION" && <DedicationTag confirmation={r.confirmation} />}
+                </span>
                 <span>{r.original_weight == null ? <MissingValue kind="unrecorded" /> : <SignedNumber value={r.original_weight} sign={kind === "merit" ? 1 : -1} />}</span>
               </div>
             );

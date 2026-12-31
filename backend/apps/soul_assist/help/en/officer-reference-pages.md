@@ -15,4 +15,4 @@ Reference pages, mostly read-only:
 - "Organization Structure": the organization tree; needs the org read permission, changes need the org manage permission.
 - "Tenant Management": the list of halls, for administrators only; anyone else who opens it sees an access-denied page. The fields are read-only except the seal glyphs on the plaque, which only an administrator can change.
 - Menus and menu buttons: editing needs the menu manage permission, which by default only administrators hold.
-- "Corpus": statute articles with a table of contents and search; "Copy citation".
+- "Corpus": statute articles with a table of contents and search; "Copy citation". Needs the judgment read permission; whoever manages merit and demerit records may read it too, to cite articles.

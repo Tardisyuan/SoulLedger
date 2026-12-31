@@ -58,3 +58,26 @@ def hall_zone(tenant) -> ZoneInfo:
 def hall_today(tenant, now=None) -> date:
     """Today in the hall (user 2027-01-01): every rule that asks "has the day come" asks the hall's calendar, not UTC's."""
     return (now or timezone.now()).astimezone(hall_zone(tenant)).date()
+
+
+def hall_month_start(tenant, now=None) -> datetime:
+    """The hall's 1st of the month, 0:00 by its own clock."""
+    return datetime.combine(hall_today(tenant, now).replace(day=1), time.min, tzinfo=hall_zone(tenant))
+
+
+def per_hall_q(build, now=None, hall="tenant_id") -> Q:
+    """`build(today)` with each row read against its own hall's today; `hall`: the row's path to the hall's id.
+
+    For querysets that may span halls. The halls share at most three dates, so this ORs that few branches, and none
+    when every hall has the same date."""
+    from apps.tenants.models import Tenant  # registry: models modules import this one
+
+    days = {}
+    for tenant in Tenant.objects.all():
+        days.setdefault(hall_today(tenant, now), []).append(tenant.pk)
+    if len(days) <= 1:
+        return build(next(iter(days), hall_today(None, now)))
+    q = Q(**{f"{hall}__isnull": True}) & build(hall_today(None, now))
+    for day, ids in days.items():
+        q |= Q(**{f"{hall}__in": ids}) & build(day)
+    return q

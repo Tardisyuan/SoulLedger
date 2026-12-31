@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { DIYU_BRANCHES } from "@soulledger/core/domain/diyuStations";
 import { DIYU_STATIONS, diyuStationOrdinal, soulsApi, type Soul } from "@soulledger/core/api";
 import { soulKeys } from "@soulledger/core/query_keys";
 import { useI18n } from "@/src/contexts/I18nContext";
@@ -80,6 +81,8 @@ export function DiyuStationStrip({ soul, canMove }: { soul: Soul; canMove: boole
     );
   }
   const name = (s: Station) => t(`souls.diyu_station.${s}`);
+  // 岔路两站(十八层地狱、莲花台)在当前站之前也未必去过:有挪站记录才算「已过」(走查 1-小10)。
+  const visited = new Set((Array.isArray(moves.data) ? moves.data : []).flatMap((e) => [e.payload?.from, e.payload?.to]));
   const stay = stayFrom(Array.isArray(moves.data) ? diyuArrival(moves.data, DIYU_STATIONS[at - 1]) : null);
   return (
     <section
@@ -103,7 +106,8 @@ export function DiyuStationStrip({ soul, canMove }: { soul: Soul; canMove: boole
       </div>
       <ol className="mt-3 flex gap-1" aria-label={t("souls.diyu_station.label")}>
         {DIYU_STATIONS.map((s, i) => {
-          const where = diyuCardState(i, at);
+          const order = diyuCardState(i, at);
+          const where = order === "passed" && DIYU_BRANCHES.has(s) && !visited.has(s) ? "skipped" : order;
           const n = String(i + 1);
           return (
             <li
@@ -112,7 +116,7 @@ export function DiyuStationStrip({ soul, canMove }: { soul: Soul; canMove: boole
               data-state={where}
               title={name(s)}
               aria-current={where === "current" ? "step" : undefined}
-              className={cn("diyu-card", `diyu-card--${where}`)}
+              className={cn("diyu-card", `diyu-card--${where === "skipped" ? "ahead" : where}`)}
             >
               {where === "current" ? (
                 <>
@@ -155,7 +159,7 @@ export function DiyuStationStrip({ soul, canMove }: { soul: Soul; canMove: boole
 const REASON_MAX = 500;
 const REASON_ID = "soul-diyu-station-reason";
 /** 拒绝码里写在弹层正文顶上的那几个(`souls.diyu_station.error.*`);别的落到 `common.error`,同一处。 */
-const FORM_ERRORS = new Set(["not_diyu", "alive", "soul_settled"]);
+const FORM_ERRORS = new Set(["not_diyu", "alive", "soul_settled", "still_on_trial"]);
 
 /**
  * 挪站弹层(S-1b):一个下拉列 13 站(当前站标「· 现在」不可选),一个理由框,一句后果。

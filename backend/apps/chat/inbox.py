@@ -56,7 +56,7 @@ ASSIGNEE_PERMISSION = "soul_inbox.reply"
 
 def awaiting_reply_q(conversations) -> Q:
     """「待回复」:最后一封是灵魂写的,且殿司此刻回得了(与 `hall_can_reply` + `last_from` 同一条规则):灵魂此刻
-    在这个殿。The conversations' (pk, soul, hall) first, then those souls' current hall by id from every leg -- not
+    在这个殿、不在回收站。The conversations' (pk, soul, hall) first, then those souls' current hall by id from every leg -- not
     `soul_a__tenant_id`, a join through a crossing key that a shard answers from control's copy of the soul, a
     mirror stage 5 deletes (PREP-stage5 M3). `conversations`: the rows the condition will filter.
     ponytail: reads the ids of every open conversation whose last letter is the soul's in `conversations`."""
@@ -65,7 +65,7 @@ def awaiting_reply_q(conversations) -> Q:
 
     rows = list(conversations.filter(last_from="soul", closed_at__isnull=True).order_by()
                 .values_list("pk", "soul_a_id", "tenant_id"))
-    here = dict(with_fanout(Soul._base_manager.filter(pk__in={s for _, s, _ in rows if s is not None}))
+    here = dict(with_fanout(Soul._base_manager.filter(pk__in={s for _, s, _ in rows if s is not None}, is_deleted=False))
                 .values_list("pk", "tenant_id"))
     return Q(pk__in=[pk for pk, soul, hall in rows if soul is not None and here.get(soul) == hall])
 
@@ -74,8 +74,9 @@ DRAFT_MAX_LENGTH = 4000
 
 
 def hall_can_reply(conversation):
-    """殿司此刻能不能在这封收件箱里回信:没关闭,且灵魂**此刻**就在这个殿司。"""
-    return conversation.closed_at is None and conversation.soul_a.tenant_id == conversation.tenant_id
+    """殿司此刻能不能在这封收件箱里回信:没关闭,灵魂**此刻**就在这个殿司,也不在回收站里(账号暂停,收不到)。"""
+    soul = conversation.soul_a
+    return conversation.closed_at is None and soul.tenant_id == conversation.tenant_id and not soul.is_deleted
 
 
 def awaiting_reply(conversation):

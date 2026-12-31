@@ -27,6 +27,11 @@ export function SoulDeleteModal({
 }) {
   const { t } = useI18n();
   const [reason, setReason] = useState("");
+  const [missing, setMissing] = useState(false);
+  const submit = () => {
+    if (!reason.trim()) return setMissing(true);
+    onConfirm(reason.trim());
+  };
 
   return (
     <BaseModal
@@ -50,7 +55,7 @@ export function SoulDeleteModal({
           </Button>
           {/* 移入回收站,不是抹去(见下面那句说明):可逆的风险动作 = warning(规范 v3);
               danger-strong 只给不可逆的删除。 */}
-          <Button type="button" variant="warning" onClick={() => onConfirm(reason.trim())} loading={isPending}>
+          <Button type="button" variant="warning" onClick={submit} loading={isPending}>
             {isPending ? t("souls.detail.deleting") : t("souls.detail.confirm_delete_action")}
           </Button>
         </div>
@@ -64,11 +69,13 @@ export function SoulDeleteModal({
         <TextAreaField
           id="soul-delete-reason"
           className="mt-4"
-          label={t("records.archive.reason")}
+          label={t("records.archive.reason_required")}
+          required
+          error={missing ? t("judgment.claim.reason_required") : null}
           rows={2}
           maxLength={500}
           value={reason}
-          onChange={(e) => setReason(e.target.value)}
+          onChange={(e) => { setReason(e.target.value); setMissing(false); }}
         />
       )}
     </BaseModal>

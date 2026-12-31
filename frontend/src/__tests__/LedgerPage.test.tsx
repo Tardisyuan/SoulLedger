@@ -90,7 +90,7 @@ describe("pure helpers", () => {
   it("steps months across the year boundary in UTC", () => {
     expect(shiftMonth("2026-01", -1)).toBe("2025-12");
     expect(shiftMonth("2026-12", 1)).toBe("2027-01");
-    expect(currentMonth(new Date(Date.UTC(2026, 5, 30, 23, 59)))).toBe("2026-06");
+    expect(currentMonth(new Date(2026, 6, 1, 0, 30))).toBe("2026-07");
   });
 
   it("walks the balance back from the closing, newest row first", () => {

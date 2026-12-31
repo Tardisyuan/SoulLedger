@@ -82,7 +82,8 @@ def _register_by_tudi(tenant, soul):
     tudi = TudiGod.objects.create(tenant=tenant, name="青山镇土地", regions=["青山镇"], city_god=lingan)
     tudi.officers.add(clerk)
     res = officer_client(clerk).post(f"{TUDI}{tudi.pk}/register-death/", {
-        "soul_lookup": {"soul_id": str(soul.pk)}, "death_date": "2026-10-01"}, format="json")
+        "soul_lookup": {"soul_id": str(soul.pk)}, "death_date": "2026-10-01",
+        "death_location": "临安县青山镇"}, format="json")
     assert res.status_code == 201, res.data
     assert res.data["status"] == "PROCESSED", res.data
     return lingan

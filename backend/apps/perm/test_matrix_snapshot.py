@@ -453,7 +453,7 @@ ENFORCED_WRITE_PROBES = {
         SOUL_ADD_RECORD,
     ),
     "DELETE /souls/{soul}/": (
-        lambda client, soul: client.delete(f"/api/v1/souls/{soul.id}/"),
+        lambda client, soul: client.delete(f"/api/v1/souls/{soul.id}/", {"reason": "probe"}, format="json"),
         SOUL_DELETE,
     ),
     "POST /judgment/": (
@@ -709,7 +709,7 @@ def test_soul_delete_snapshot(role_clients, snapshot_tenant, role):
     from apps.souls.models import Soul
 
     soul = _soul(snapshot_tenant, f"snapshot-delete-{role}")
-    response = role_clients[role].delete(f"/api/v1/souls/{soul.id}/")
+    response = role_clients[role].delete(f"/api/v1/souls/{soul.id}/", {"reason": "probe"}, format="json")
     assert response.status_code == SOUL_DELETE[role]
     # Deletion is soft, so Soul.objects (which excludes soft-deleted rows) is
     # what "gone" means here — the audit measured soft_deleted=1 after a VIEWER

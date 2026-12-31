@@ -11,6 +11,7 @@ import { useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { crossTenantJudgmentsApi, judgmentApi, soulsApi } from "@soulledger/core/api";
 import { fetchFailureOf } from "@soulledger/core/api/client";
+import { recordCounts } from "@soulledger/core/api/ledgerQuantities";
 import { concludeRefusalOf } from "@soulledger/core/api/judgment";
 import { judgmentKeys, soulKeys, crossJudgmentKeys } from "@soulledger/core/query_keys";
 import { useI18n } from "@/src/contexts/I18nContext";
@@ -890,6 +891,7 @@ export default function JudgmentDetailPage({ params }: PageProps) {
             admissions={judgment.evidence_admissions ?? []}
             balance={judgment.admitted_balance}
             canRule={!isFinal && canEditCase}
+            recordsSinceOpening={judgment.records_since_opening}
           />
           {/* `evidence_json` is the case's own free-form record, separate from the ledger
               evidence above; shown only when the case carries any. */}
@@ -1096,6 +1098,7 @@ export default function JudgmentDetailPage({ params }: PageProps) {
                       ? (ledgerData?.records ?? []).filter(
                           (r) =>
                             (r.type === "MERIT" || r.type === "DEMERIT") &&
+                            recordCounts(r) &&
                             r.recorded_at > (judgment.concluded_at as string)
                         ).length
                       : 0

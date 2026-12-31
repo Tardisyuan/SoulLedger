@@ -3,9 +3,10 @@
  * never because the check failed. The screen sits above the session, so signed-out users see it too.
  */
 import { act, fireEvent, screen } from "@testing-library/react-native";
-import { Linking, Text } from "react-native";
+import { Alert, Linking, Text } from "react-native";
 
-import { VersionGate } from "@soulledger/mobile-ui/src/versionGate";
+import { persistentStore } from "@soulledger/mobile-ui/src/platform";
+import { UPDATE_TOLD_KEY, VersionGate } from "@soulledger/mobile-ui/src/versionGate";
 import { renderSoul } from "./harness";
 
 // jest.setup pins the app version to 0.1.0.
@@ -69,6 +70,27 @@ test("no store link from the backend: no button, the rest of the screen stays", 
   expect(screen.getByTestId("update-required")).toBeTruthy();
   expect(screen.queryByTestId("update-open-store")).toBeNull();
   expect(screen.getByTestId("update-version")).toBeTruthy();
+});
+
+test("a newer version that is not required is told once per version, and the app stays", async () => {
+  persistentStore.remove(UPDATE_TOLD_KEY);
+  const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+  reply({ min_supported: "0.1.0", latest: "0.2.0", store_url: "https://store.test/app" });
+  const first = await mount();
+  expect(screen.getByTestId("app-body")).toBeTruthy();
+  expect(alert).toHaveBeenCalledTimes(1);
+  expect(alert.mock.calls[0][0]).toBe("有新版本");
+  expect(alert.mock.calls[0][1]).toContain("0.2.0");
+  first.unmount();
+  await mount();
+  expect(alert).toHaveBeenCalledTimes(1);
+
+  reply({ min_supported: "0.1.0", latest: "0.3.0", store_url: "" });
+  await mount();
+  expect(alert).toHaveBeenCalledTimes(2);
+  // No store link: only 「以后再说」.
+  expect(alert.mock.calls[1][2]).toHaveLength(1);
+  alert.mockRestore();
 });
 
 test.each([

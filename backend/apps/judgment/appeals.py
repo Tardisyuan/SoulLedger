@@ -42,7 +42,7 @@ from apps.judgment.models import (
     JudgmentKind,
 )
 from apps.perm.checker import check_permission, holders_or_hall_less_admins
-from apps.souls.models import Civilization, Soul
+from apps.souls.models import Civilization, Soul, SoulState
 
 
 class AppealRefusedError(ClaimRefusedError):
@@ -149,6 +149,8 @@ def appeal_refusal(judgment, account):
         return AppealRefusedError("Minos's judgment cannot be appealed.", "no_appeal_above_minos")
     if devoured(judgment.soul_id):
         return AppealRefusedError("A soul devoured by Ammit no longer exists to appeal.", "soul_devoured")
+    if account.soul.current_state == SoulState.LOST:
+        return AppealRefusedError("A soul marked lost can only read.", "soul_lost", status=403)
     if judgment.verdict is None or not judgment.is_final or judgment.is_deleted:
         return AppealRefusedError("This judgment has not been concluded.", "not_concluded")
     if judgment.kind != JudgmentKind.ORIGINAL:

@@ -35,7 +35,6 @@ from apps.workflow.models import (
     ApprovalNode,
     ApprovalWorkflow,
     ApprovalWorkflowStatus,
-    CaseType,
     NodeKind,
     NodeStatus,
     TimeoutAction,
@@ -165,8 +164,7 @@ def _fire(workflow_pk, now) -> str | None:
         escalate_to = node.timeout_role
         node.timed_out_at = now
         entry = {"event": "timeout", "action": action, "at": now.isoformat()}
-        if (action == TimeoutAction.AUTO_REJECT and workflow.case_type != CaseType.APPEAL
-                and (workflow.decides_judgment or workflow.case_type == CaseType.HERESY_TRIAL)):
+        if node.timeout_effect != action:
             # Only a person refusing withdraws a conclusion (`_finish`; user 2026-11-12, flow walk F-JUDG-14): a
             # clock running out on a flow that decides a judgment refused it, and the refusal withdrew the
             # conclusion and opened the case again. The step goes up instead — to the node's `timeout_role` when

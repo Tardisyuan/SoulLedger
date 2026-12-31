@@ -178,12 +178,13 @@ describe("buildFlow (handoff 2e)", () => {
   const shape = (a: MeRebirthApplication) =>
     buildFlow(a).map((s) => `${s.key}:${s.state}${s.at ? `@${s.at}` : ""}${s.dashedAfter ? ":dashed" : ""}`);
 
-  it("A · under review: submitted, the current step (role, no time, dashed after), decision pending", () => {
+  it("A · under review: submitted, the current step (role, waiting since the filing, dashed after), decision pending", () => {
     const a = app({ created_at: CREATED });
     expect(shape(a)).toEqual([`submitted:done@${CREATED}`, "current:now:dashed", "decision:todo"]);
     const current = buildFlow(a).find((s) => s.key === "current")!;
-    expect(current).toMatchObject({ role: "JUDGE", name: { key: "soul_app.timeline.under_review" } });
+    expect(current).toMatchObject({ role: "JUDGE", name: { key: "soul_app.timeline.under_review" }, since: CREATED });
     expect(current.at).toBeUndefined();
+    expect(current.note).toBeUndefined();
   });
 
   it("B · rejected and appealable: the decision carries decided_at, then an open appeal", () => {
@@ -205,6 +206,8 @@ describe("buildFlow (handoff 2e)", () => {
     });
     expect(shape(a)).toEqual([`submitted:done@${CREATED}`, `first-decision:done@${FIRST}`, "current:now:dashed", "decision:todo"]);
     expect(buildFlow(a)[2].name.key).toBe("soul_app.timeline.appeal_review");
+    // The appeal's own time is not on `/me/`: no count from the first filing.
+    expect(buildFlow(a)[2].since).toBeUndefined();
   });
 
   it("C′ · appealed before first_decided_at existed: the first rejection says 'unrecorded', borrows no other time", () => {

@@ -162,7 +162,8 @@ def test_out_of_scope_rows_are_404_on_detail_update_delete_and_actions(w):
 
 
 def test_batch_actions_answer_out_of_scope_ids_as_not_found(w):
-    res = w.c.post("/api/v1/souls/batch-recycle/", {"ids": [str(w.sA.pk), str(w.sB.pk)]}, format="json")
+    res = w.c.post("/api/v1/souls/batch-recycle/", {"ids": [str(w.sA.pk), str(w.sB.pk)], "reason": "重复"},
+                   format="json")
     assert res.status_code == 404, res.data
     assert [str(i) for i in res.data["ids"]] == [str(w.sB.pk)]
     assert not Soul.all_objects.get(pk=w.sA.pk).is_deleted  # 整批不动

@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { reincarnationApi } from "@soulledger/core/api";
 import { quotaIsFull, type RebirthQuotaUsage } from "@soulledger/core/api/reincarnation";
-import { utcMonth } from "@soulledger/core/domain/dates";
+import { localMonth } from "@soulledger/core/domain/dates";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { Badge } from "@/src/components/ui/Badge";
 import { SIX_PATHS } from "@/src/components/souls/RebirthFormSelect";
@@ -22,12 +22,6 @@ export function useRebirthQuota(enabled = true) {
     enabled,
   });
 }
-
-/**
- * 标题里的月份是 **UTC** 的 `YYYY-MM`(`utcMonth`):后端 `TIME_ZONE = "UTC"`,配额从 UTC 月初算
- * (`apps/reincarnation/services.py` `_month_start`)。按浏览器本地月写的话,东边的时区在每月 1 日头几个小时
- * 标题已是新月份、数还是上个月的。
- */
 
 /** 格子的次序:六道按 `reincarnation.groups` 的顺序,「未归类」排最后。画哪几格由后端答的行决定(地府六道,希腊一格)。 */
 const STRIP_ORDER: readonly string[] = [...SIX_PATHS, "OTHER"];
@@ -51,7 +45,7 @@ export function RebirthQuotaStrip({ civilization }: { civilization?: string }) {
   return (
     <section aria-labelledby="rebirth-quota-title" data-testid="rebirth-quota-strip" className="pb-4">
       <h2 id="rebirth-quota-title" className="mb-2 text-2xs uppercase text-[oklch(var(--color-ink-muted))]">
-        {t("rebirths.quota.title", { month: formatDate(`${utcMonth()}-01T00:00`, { year: "numeric", month: "long" }) })}
+        {t("rebirths.quota.title", { month: formatDate(`${localMonth()}-01T00:00`, { year: "numeric", month: "long" }) })}
       </h2>
       <ul className="m-0 grid list-none gap-2 p-0 max-sm:grid-flow-col max-sm:auto-cols-[9.5rem] max-sm:overflow-x-auto sm:grid-cols-4 lg:grid-cols-7">
         {rows.map((row) => {

@@ -17,6 +17,10 @@ describe("decisionFailureOf", () => {
     expect(decisionFailureOf(refused(400, { code: "reason_required" }))).toEqual({ code: "reason_required", handledBy: null });
   });
 
+  it("a stop of a review another of whose stops this officer decided is its own reason, not a lost permission", () => {
+    expect(decisionFailureOf(refused(403, { code: "signed_elsewhere" }))).toEqual({ code: "signed_elsewhere", handledBy: null });
+  });
+
   it("reads a bare 403 as permission_changed", () => {
     expect(decisionFailureOf(refused(403))).toEqual({ code: "permission_changed", handledBy: null });
     expect(decisionFailureOf(refused(403, { code: "not_ours" }))).toEqual({ code: "permission_changed", handledBy: null });

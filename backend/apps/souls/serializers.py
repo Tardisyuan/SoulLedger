@@ -3,13 +3,13 @@ REST serializers for Soul app.
 """
 import datetime
 
-from django.utils import timezone
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 from rest_framework.exceptions import APIException
 
 from apps.core.archive import ARCHIVE_FIELDS, ArchiveSerializerMixin
 from apps.core.csv_safe import csv_safe
+from apps.core.dates import hall_today
 from apps.core.field_permissions import DROP, FieldPermissionMixin, hidden_fields, withhold
 from apps.core.problems import Problem, ProblemSerializer
 from apps.core.reason import ReasonSerializer, StrictTextField
@@ -23,7 +23,7 @@ from apps.souls import acheron
 from apps.souls.dates import (
     ERROR,
     WARNING,
-    check_birth_date,
+    check_not_future,
     check_record_date,
     check_soul_dates,
     compare_historical_dates,
@@ -31,6 +31,7 @@ from apps.souls.dates import (
 )
 from apps.souls.fields import HistoricalDateField
 from apps.souls.models import CIVILIZATION_TENANT, Civilization, Soul, SoulState
+from apps.souls.names import NameField
 from apps.souls.record_models import DEMERIT_CATEGORIES, MERIT_CATEGORIES, RecordCategory, RecordType, SoulRecord
 from apps.tenants.models import Tenant
 
@@ -379,8 +380,15 @@ class SoulRecordSerializer(serializers.ModelSerializer):
             # V5 structure: article link (snapshot taken by save, read-only
             # here), life stage, and where the record came from.
             "statute", "statute_snapshot", "life_stage", "evidence_source", "evidence_note",
+            # 落印之后补记 / 修改的理由;落印之前写的不收(`apps/judgment/late_records.py`)。
+            "late_reason",
+            # 回向的确认(`POST …/records/{id}/confirm/`);PENDING / REFUSED 不计分。
+            "confirmation", "confirmation_asked_by", "confirmation_decided_by", "confirmation_decided_at",
+            "confirmation_note",
         ]
-        read_only_fields = ["id", "recorded_at", "cycle", "statute_snapshot"]
+        read_only_fields = ["id", "recorded_at", "cycle", "statute_snapshot", "confirmation",
+                            "confirmation_asked_by", "confirmation_decided_by", "confirmation_decided_at",
+                            "confirmation_note"]
         extra_kwargs = {
             # PositiveIntegerField maps to min_value=0; a count of 0 occasions
             # is not a record of anything.
@@ -403,6 +411,13 @@ class SoulRecordSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError({
                 "statute": f"{statute.code} belongs to another hall's statute book, not this soul's.",
             }, code="statute_other_hall")
+
+    def validate_record_type(self, value):
+        """The API files deeds. JUDGMENT / DISPOSITION rows score nothing and mislead the ledger (walk 3-小10); a row
+        that already is one may be edited without changing its type."""
+        if value not in (RecordType.MERIT, RecordType.DEMERIT) and value != getattr(self.instance, "record_type", None):
+            raise serializers.ValidationError("Only merit and demerit records are entered by hand.")
+        return value
 
     def validate_category(self, value):
         """改判补偿 is written only by an amended appeal (apps/judgment/appeals.py), never by hand, and a
@@ -666,6 +681,9 @@ class SoulRecordSerializer(serializers.ModelSerializer):
     def _check_against_soul(self, attrs, soul) -> None:
         if not _touches_dates(attrs, self.instance, "event"):
             return
+        future = check_not_future("event", _date_after_write(attrs, self.instance, "event"), hall_today(soul.tenant))
+        if future:
+            raise serializers.ValidationError({"event_date": [p.message for p in future]}, code=future[0].code)
         if self.instance is not None and self.instance.cycle != soul.life_index:
             # Editing a previous life's deed: the soul's current dates say
             # nothing about it. New records always land in the current life.
@@ -728,6 +746,8 @@ class SoulSerializer(ArchiveSerializerMixin, FieldPermissionMixin, serializers.M
     # "YYYY-MM-DD" strings on write for backward compatibility.
     birth_date = HistoricalDateField(prefix="birth")
     death_date = HistoricalDateField(prefix="death")
+    name = NameField(max_length=255)
+    birth_name = NameField(max_length=255, required=False, allow_blank=True)
     # 阳寿 (2026-10-24): the fated date of death an officer records; see Soul.fated_death_year.
     fated_death_date = HistoricalDateField(prefix="fated_death", required=False)
     # Soul.civilization is a property derived from the tenant code. The list
@@ -940,11 +960,13 @@ class SoulSerializer(ArchiveSerializerMixin, FieldPermissionMixin, serializers.M
                 and self.instance.current_state != SoulState.ALIVE):
             raise serializers.ValidationError({"duat_passage": [
                 "An early death is recorded before death; this soul's case has already opened."]})
-        if _touches_dates(attrs, self.instance, "birth"):
+        today = hall_today(self.instance.tenant if self.instance is not None else self._hall_of(attrs))
+        for kind in ("birth", "death"):
             # About one date, so unlike the pair rules below it can name its field.
-            future = check_birth_date(_date_after_write(attrs, self.instance, "birth"))
-            if future:
-                raise serializers.ValidationError({"birth_date": [p.message for p in future]})
+            if _touches_dates(attrs, self.instance, kind):
+                future = check_not_future(kind, _date_after_write(attrs, self.instance, kind), today)
+                if future:
+                    raise serializers.ValidationError({f"{kind}_date": [p.message for p in future]}, code=future[0].code)
         if not _touches_dates(attrs, self.instance, "birth", "death", "fated_death"):
             return attrs
         self._refuse_rewriting_a_death(attrs)
@@ -952,11 +974,25 @@ class SoulSerializer(ArchiveSerializerMixin, FieldPermissionMixin, serializers.M
         birth, fated = (_date_after_write(attrs, self.instance, prefix) for prefix in ("birth", "fated_death"))
         if birth[0] is not None and fated[0] is not None and compare_historical_dates(fated, birth) < 0:
             raise serializers.ValidationError({"fated_death_date": ["The fated date is before the birth date."]})
+        self._refuse_moving_a_warranted_lifespan(attrs, fated, today)
         _reject_errors(check_soul_dates(
             _date_after_write(attrs, self.instance, "birth"),
             _date_after_write(attrs, self.instance, "death"),
         ))
         return attrs
+
+    def _refuse_moving_a_warranted_lifespan(self, attrs, fated, today) -> None:
+        """An open 勾魂牒 stands on the lifespan having ended. Moving 阳寿 to a later day (or clearing it) while one is
+        out needs the warrant revoked first (user 2027-01-01): it used to be served all the same."""
+        from apps.dispatch.models import OPEN_CAPTURE, CaptureWarrant  # cycle: dispatch.models imports souls
+
+        if self.instance is None or not _touches_dates(attrs, self.instance, "fated_death"):
+            return
+        if fated[0] is not None and compare_historical_dates(fated, (today.year, today.month, today.day)) <= 0:
+            return
+        if CaptureWarrant.objects.filter(soul=self.instance, status__in=OPEN_CAPTURE).exists():
+            raise serializers.ValidationError({"fated_death_date": [
+                "A capture warrant is out for this soul; revoke it before moving the lifespan."]}, code="warrant_open")
 
     def _refuse_rewriting_a_death(self, attrs) -> None:
         """A soul that is not alive keeps its death date, and once its case is open the date is not edited at all
@@ -1038,7 +1074,7 @@ class SoulSerializer(ArchiveSerializerMixin, FieldPermissionMixin, serializers.M
 
         old, old_ferry = instance.duat_passage, instance.ferry_passage
         old_dates = instance.death_dates()
-        waited = acheron.waiting(instance, timezone.localdate())
+        waited = acheron.waiting(instance, hall_today(instance.tenant))
         validated_data.pop("allow_duplicate", None)
         self._require_assign_to_move_an_open_case(
             instance, old, validated_data.get("duat_passage", old),
@@ -1094,7 +1130,7 @@ class SoulSerializer(ArchiveSerializerMixin, FieldPermissionMixin, serializers.M
         return _soul_level_date_problems(obj)
 
     def get_ferry_century_passed(self, obj) -> bool:
-        return acheron.crossed(obj, timezone.localdate())
+        return acheron.crossed(obj, hall_today(obj.tenant))
 
     def to_representation(self, instance):
         # VIEWER: the scores, and the starting point of this life (score data too), are removed entirely.
@@ -1237,7 +1273,7 @@ class SoulBatchRecycleSerializer(serializers.Serializer):
     # Same column the single delete writes (SoftDeleteMixin.delete_reason,
     # max_length=500) — bounded here because PostgreSQL enforces the width
     # and SQLite does not.
-    reason = serializers.CharField(max_length=500, required=False, default="", allow_blank=True)
+    reason = serializers.CharField(max_length=500)
 
     def validate_ids(self, value):
         # Refused rather than de-duplicated: a duplicate means the caller's
@@ -1369,6 +1405,14 @@ class SoulImportFileErrorSerializer(ProblemSerializer):
     columns = serializers.ListField(child=serializers.CharField(), required=False)
     max_rows = serializers.IntegerField(required=False)
     max_bytes = serializers.IntegerField(required=False)
+
+
+class DedicationDecisionSerializer(serializers.Serializer):
+    """`POST /souls/{id}/records/{record_id}/confirm/`."""
+
+    decision = serializers.ChoiceField(choices=["CONFIRM", "REFUSE"])
+    # 不予确认必填;案子已落印时确认也必填(补记的理由,录的时候写过就不用再写)。
+    reason = StrictTextField(max_length=500, allow_blank=True, default="")
 
 
 class SoulStationMoveSerializer(serializers.Serializer):

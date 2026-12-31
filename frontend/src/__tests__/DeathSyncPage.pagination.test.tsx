@@ -150,7 +150,8 @@ describe("death registration status filter", () => {
 /*
  * W-12 (user decision 2026-10-16): retry only for INTERNAL_ERROR, under the
  * row's max_retries. Every other failure keeps no button but stays on screen:
- * the reason as a translated enum (raw code in `title`) and the server's text.
+ * the reason as a translated enum (raw code in `title`). The server's English text shows only where it says more
+ * than the reason (VALIDATION_ERROR, INTERNAL_ERROR), marked as the original.
  */
 describe("death registration retry", () => {
   const failed = (id: string, error_code: string, extra: Record<string, unknown> = {}) => ({
@@ -171,7 +172,7 @@ describe("death registration retry", () => {
 
   const rowOf = (name: string) => screen.getByText(name).closest("tr") as HTMLElement;
 
-  it("offers retry on INTERNAL_ERROR only, and shows the other failures' reason and detail", async () => {
+  it("offers retry on INTERNAL_ERROR only, and shows the other failures' reason, not the server's English", async () => {
     withRows([
       failed("a", "INTERNAL_ERROR"),
       failed("b", "SOUL_NOT_FOUND"),
@@ -187,12 +188,26 @@ describe("death registration retry", () => {
       const r = rowOf(`Registry ${id}`);
       expect(within(r).queryByRole("button", { name: "death_sync.retry.action" })).toBeNull();
       expect(within(r).getByTitle(code)).toBeInTheDocument();
-      expect(within(r).getByText(`detail ${id}`)).toBeInTheDocument();
+      expect(r).not.toHaveTextContent(`detail ${id}`);
     }
+    expect(rowOf("Registry a")).toHaveTextContent("death_sync.detail.original:detail a");
     // At the limit: no button, and the count says why.
     const spent = rowOf("Registry e");
     expect(within(spent).queryByRole("button", { name: "death_sync.retry.action" })).toBeNull();
     expect(within(spent).getByText("death_sync.retry.count:3,3")).toBeInTheDocument();
+  });
+
+  it("a validation failure names the fields; a 土地公 row shows no internal key as its reference", async () => {
+    withRows([
+      failed("a", "VALIDATION_ERROR", { error_message: "death_date: Date has wrong format." }),
+      { ...row(1), source_system: "TUDI", source_reference_id: "", idempotency_key: "tudi_53d_abc", error_code: "", retry_count: 0, max_retries: 3 },
+    ]);
+    renderPage();
+    await screen.findByText("Registry a");
+    expect(rowOf("Registry a")).toHaveTextContent("death_sync.detail.fields:death_sync.detail.field.death_date");
+    const tudi = rowOf("earthGods.title");
+    expect(tudi).not.toHaveTextContent("tudi_53d");
+    expect(tudi).not.toHaveTextContent("death_sync.reference");
   });
 
   it("no retry button on a row that did not fail", async () => {

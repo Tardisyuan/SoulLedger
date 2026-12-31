@@ -284,6 +284,8 @@ const RENAME_REFUSALS: Record<string, string> = {
   display_name_length: "soul_app.circle.me.name_length",
   display_name_sensitive: "soul_app.circle.me.name_sensitive",
   display_name_taken: "soul_app.circle.me.name_taken",
+  display_name_reserved: "soul_app.circle.me.name_reserved",
+  rename_limit: "soul_app.circle.me.name_limit",
 };
 
 /** Editing my circle name in place. The rules are the server's; a refusal is said under the field. */

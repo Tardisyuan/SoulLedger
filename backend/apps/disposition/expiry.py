@@ -31,6 +31,7 @@ from django.db.models.functions import Cast, Coalesce, ExtractDay, ExtractMonth,
 from django.db.models.lookups import GreaterThanOrEqual
 from django.utils import timezone
 
+from apps.core.dates import hall_today
 from apps.core.shard_reads import soul_ids
 from apps.souls.dates import compare_historical_dates
 from apps.souls.models import SoulState
@@ -107,6 +108,25 @@ def term_has_ended(term_start, sentence_years, today: datetime.date, lost_days=0
     elif end_day is None:
         end_day = calendar.monthrange(max(end_year, 1), end_month)[1]
     return (today.year, today.month, today.day) >= (end_year, end_month, end_day)
+
+
+def _ordinal(year, month, day) -> int:
+    """日序。年份可以是公元前(-1 = 1 BCE,没有 0 年)或超过 9999:按 400 年一周折进 `date` 能表示的范围。
+    缺月取 12 月 31 日,缺日取那个月最后一天,与 `term_has_ended` 相同。"""
+    cycles, rest = divmod((year + 1 if year < 0 else year) - 1, 400)
+    if month is None:
+        month, day = 12, 31
+    last = calendar.monthrange(rest + 1, month)[1]
+    return datetime.date(rest + 1, month, min(day or last, last)).toordinal() + 146_097 * cycles
+
+
+def has_served_a_tenth(term_start, sentence_years, today: datetime.date, lost_days=0) -> bool:
+    """`today` 这一天已经服满刑期的十分之一(炼狱复核的门槛,用户 2027-01-01)。没记刑期或算不出起算日:没有可量的刑期,不拦。"""
+    end = term_end(term_start, sentence_years)
+    if end is None:
+        return True
+    start = _ordinal(*term_start)
+    return (_ordinal(today.year, today.month, today.day) - start - (lost_days or 0)) * 10 >= _ordinal(*end) - start
 
 
 #: `term_end_sort_key` 给「没有期满日」的行的值:永久刑、没记刑期、没有起算日。
@@ -193,7 +213,7 @@ def reopen_if_term_extended(disposition, today: datetime.date | None = None) -> 
     )
     if term_end(start, disposition.sentence_years) is None:
         return False
-    if term_has_ended(start, disposition.sentence_years, today or timezone.localdate(), disposition.lost_days):
+    if term_has_ended(start, disposition.sentence_years, today or hall_today(disposition.tenant), disposition.lost_days):
         return False
     disposition.expired_at = None
     return True
@@ -215,7 +235,7 @@ def serving(disposition, today: datetime.date | None = None) -> bool:
     刑满才能转世)。没记刑期(`sentence_years` 为空)的没有期满日可等,不算受刑中 —— 执行即服完,照旧。"""
     if not disposition.is_executed or disposition.is_eternal or disposition.expired_at is not None:
         return False
-    has_end, ended = _term_ended(disposition, today or timezone.localdate())
+    has_end, ended = _term_ended(disposition, today or hall_today(disposition.tenant))
     return has_end and not ended
 
 
@@ -227,7 +247,7 @@ def releasable(disposition, today: datetime.date | None = None) -> bool:
     # 召回后计划悬空(走查 2027-01-01 严重 3)。
     if soul_is_lost(disposition.soul):
         return False
-    has_end, ended = _term_ended(disposition, today or timezone.localdate())
+    has_end, ended = _term_ended(disposition, today or hall_today(disposition.tenant))
     return has_end and ended
 
 
@@ -341,7 +361,7 @@ def expire_for_tenant(tenant, today: datetime.date | None = None) -> dict:
     from apps.disposition.models import Disposition
 
     if today is None:
-        today = timezone.localdate()
+        today = hall_today(tenant)
     now = timezone.now()
 
     due = [
@@ -388,7 +408,7 @@ def hold_term_while_lost(soul, old_state, new_state, now=None) -> int:
     """失踪与召回时刑期的停与走(用户 2026-10-25 决定)。由 `Soul.transition_to` 在同一事务里调。
 
     标记失踪(→ LOST):这一世在服、未期满的处置记下 `lost_since`。召回(LOST →):把
-    失踪起到今天的天数(本地日期相减)加进 `lost_days`,清掉 `lost_since`。此前就已失踪、
+    失踪起到今天的天数(殿的日期相减)加进 `lost_days`,清掉 `lost_since`。此前就已失踪、
     没有 `lost_since` 的存量行召回时不顺延 —— 不知道从哪天算起,不猜。返回顺延了几天(没有为 0)。
     """
     from apps.disposition.models import Disposition
@@ -401,9 +421,9 @@ def hold_term_while_lost(soul, old_state, new_state, now=None) -> int:
     if new_state == SoulState.LOST:
         running.update(lost_since=now)
         return 0
-    today, held = timezone.localdate(now), 0
+    today, held = hall_today(soul.tenant, now), 0
     for row in running.filter(lost_since__isnull=False).select_for_update():
-        days = max((today - timezone.localdate(row.lost_since)).days, 0)
+        days = max((today - hall_today(soul.tenant, row.lost_since)).days, 0)
         row.lost_days += days
         row.lost_since = None
         row.save(update_fields=["lost_days", "lost_since"])

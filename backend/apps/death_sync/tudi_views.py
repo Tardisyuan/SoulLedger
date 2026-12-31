@@ -4,7 +4,8 @@
   —— 与城隍同一组码名(`apps/judgment/city_god_views.py`),土地公是城隍下面的一级。
 * `{id}/register-death/`:以这位土地公的名义登记一条死亡。要 `soul.die`,且是他名下的官员或持 `judgment.assign`。
   走死亡同步的同一条处理(`DeathSyncService.register_by_tudi`):灵魂进 JUDGING、开审判、到十三站的土地庙,
-  案子交他的上级城隍初审。答一条登记(与 `/death-sync/registrations/` 同一形状);失败也是一条 FAILED 的登记。
+  案子交他的上级城隍初审。籍贯与死亡地点都不在他管辖地内的 409 `tudi_outside_jurisdiction`,不留登记。登记成功答 201 与那条登记
+  (与 `/death-sync/registrations/` 同一形状);没登记成的答 400,`code` 是失败原因,`registration` 是留下的那条 FAILED。
 """
 from django.db import IntegrityError, transaction
 from django.db.models import Count, Q
@@ -19,7 +20,7 @@ from apps.core.problems import ProblemSerializer, problem
 from apps.core.shard_reads import control_m2m, control_m2m_cached, prefetch_control_m2m
 from apps.core.tenant import request_tenant, scope_to_tenant
 from apps.core.viewsets import AuditUserViewSetMixin, CodenameViewSetMixin, DataScopeViewSetMixin
-from apps.death_sync.models import DeathRegistrationRequest, TudiGod
+from apps.death_sync.models import DeathRegistrationRequest, DeathRegistrationStatus, TudiGod
 from apps.death_sync.serializers import DeathRegistrationCreateSerializer, DeathRegistrationRequestSerializer
 from apps.death_sync.services import DeathSyncService, RetryRefusedError
 from apps.judgment.claims import is_assignable
@@ -105,11 +106,12 @@ class TudiRegistrationRequestSerializer(DeathRegistrationCreateSerializer):
     def validate_soul_lookup(self, value):
         if not value or "soul_id" not in value:
             raise serializers.ValidationError("Provide soul_lookup.soul_id.")
-        return value
+        return super().validate_soul_lookup(value)
 
 
 class TudiRegistrationExistsSerializer(ProblemSerializer):
-    """409 `registration_exists`: the same idempotency key again; `registration` is the one already made."""
+    """409 `registration_exists`: the same idempotency key again; `registration` is the one already made. 400 with a
+    registration's error code (`SOUL_NOT_ALIVE`, …): it was recorded as FAILED, `registration` is that row."""
 
     registration = DeathRegistrationRequestSerializer()
 
@@ -175,7 +177,7 @@ class TudiGodViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUserViewS
         return Response(status=status.HTTP_204_NO_CONTENT)
 
     @extend_schema(request=TudiRegistrationRequestSerializer,
-                   responses={201: DeathRegistrationRequestSerializer, 403: TudiRefusalSerializer,
+                   responses={201: DeathRegistrationRequestSerializer, 400: TudiRegistrationExistsSerializer, 403: TudiRefusalSerializer,
                               409: TudiRegistrationExistsSerializer})
     @action(detail=True, methods=["post"], url_path="register-death")
     def register_death(self, request, pk=None):
@@ -204,4 +206,7 @@ class TudiGodViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUserViewS
         except RetryRefusedError as refused:
             return problem(status.HTTP_409_CONFLICT, "registration_exists",
                            registration=DeathRegistrationRequestSerializer(refused.record).data)
+        if record.status == DeathRegistrationStatus.FAILED:
+            return problem(status.HTTP_400_BAD_REQUEST, record.error_code, record.error_message,
+                           registration=DeathRegistrationRequestSerializer(record).data)
         return Response(DeathRegistrationRequestSerializer(record).data, status=status.HTTP_201_CREATED)

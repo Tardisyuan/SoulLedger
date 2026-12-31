@@ -18,6 +18,7 @@ claim,所以:
 from rest_framework.exceptions import AuthenticationFailed, PermissionDenied
 from rest_framework_simplejwt.authentication import JWTAuthentication
 from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
+from rest_framework_simplejwt.settings import api_settings
 from rest_framework_simplejwt.tokens import AccessToken, RefreshToken
 
 from apps.core.tenant import SOUL_ROLE
@@ -62,6 +63,15 @@ def soul_is_recycled(account, using=None) -> bool:
 
     # `using`: a database named by the caller; None asks the router (db_manager(None) is the manager as it is).
     return account is not None and Soul.all_objects.db_manager(using).filter(pk=account.soul_id, is_deleted=True).exists()
+
+
+def retired_refusal_for(user_id) -> dict | None:
+    """这个用户的灵魂账号已停用时,答给它的 `{detail, code}`;没停用(或不是灵魂)为 None。"""
+    from apps.soul_accounts.models import SoulAccount  # registry: REST framework's settings load this module
+    from apps.soul_accounts.services import retired_refusal  # cycle: services imports this module (issue_tokens)
+
+    account = SoulAccount.objects.filter(user_id=user_id, retired_at__isnull=False).first()
+    return retired_refusal(account) if account is not None else None
 
 
 def _parses_as(token_class, raw) -> bool:
@@ -146,13 +156,20 @@ class SoulJWTAuthentication(JWTAuthentication):
             raise InvalidToken({"detail": str(exc), "code": "token_not_valid"}) from None
 
     def get_user(self, validated_token):
-        # 父类已检查 is_active:转世停用的账号在这里就是 401。
-        user = super().get_user(validated_token)
+        # 父类已检查 is_active:转世停用的账号在这里就是 401,答「已转生 / 已注销」而不是它那句英文(4-S14)。
+        try:
+            user = super().get_user(validated_token)
+        except AuthenticationFailed:
+            refusal = retired_refusal_for(validated_token.get(api_settings.USER_ID_CLAIM))
+            if refusal is None:
+                raise
+            raise AuthenticationFailed(refusal) from None
         if getattr(user, "role", None) != SOUL_ROLE:
             raise PermissionDenied("官员账号不能访问灵魂接口。")
         account = getattr(user, "soul_account", None)
         if account is None or account.retired_at is not None:
-            raise AuthenticationFailed("账号已停用。", code="account_retired")
+            raise AuthenticationFailed(retired_refusal_for(user.pk)
+                                       or {"detail": "账号已停用。", "code": "account_retired"})
         # A read request asks the soul's primary shard, where it reads next (apps/core/shard_reads.py::
         # soul_read_context; tests/test_soul_reads_one_shard.py counts it), not every leg. A write request, and a soul
         # with no hall, ask the router as before: a write reads where it writes, and a recycling just written there.

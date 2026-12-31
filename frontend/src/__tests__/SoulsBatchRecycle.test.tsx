@@ -144,8 +144,10 @@ it("移入回收站 confirms in the recycle-bin wording, then sends the selected
   expect(within(dialog).getByText("souls.batch.confirm_title:2")).toBeInTheDocument();
   expect(within(dialog).getByText("souls.detail.delete_confirm_message")).toBeInTheDocument();
   fireEvent.click(within(dialog).getByRole("button", { name: "souls.detail.confirm_delete_action" }));
-  expect(mockMutate).toHaveBeenCalledWith({ ids: ["a1", "b2"] }, expect.anything());
-  fireEvent.change(within(dialog).getByLabelText("records.archive.reason"), { target: { value: " 录重了 " } });
+  // 理由必填(2026-12-31):空着点了不发,在框下说。
+  expect(mockMutate).not.toHaveBeenCalled();
+  expect(within(dialog).getByText("judgment.claim.reason_required")).toBeInTheDocument();
+  fireEvent.change(within(dialog).getByLabelText(/records\.archive\.reason_required/), { target: { value: " 录重了 " } });
   fireEvent.click(within(dialog).getByRole("button", { name: "souls.detail.confirm_delete_action" }));
   expect(mockMutate).toHaveBeenLastCalledWith({ ids: ["a1", "b2"], reason: "录重了" }, expect.anything());
 });
@@ -157,6 +159,7 @@ it("a refused batch names the refused soul by name, deletes nothing and keeps th
   fireEvent.click(box("周慕云"));
   fireEvent.click(within(bar() as HTMLElement).getByRole("button", { name: "souls.detail.confirm_delete_action" }));
   const dialog = screen.getByRole("dialog");
+  fireEvent.change(within(dialog).getByLabelText(/records\.archive\.reason_required/), { target: { value: "录重了" } });
   fireEvent.click(within(dialog).getByRole("button", { name: "souls.detail.confirm_delete_action" }));
 
   const alert = within(dialog).getByRole("alert");

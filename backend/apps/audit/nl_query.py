@@ -16,9 +16,9 @@ import json
 import re
 from datetime import date
 
-from django.utils import timezone
-
 from apps.audit.models import AuditAction, AuditLog
+from apps.core.dates import hall_today
+from apps.core.tenant import request_tenant
 
 FIELDS = ("action", "resource", "resource_id", "username", "start_date", "end_date", "trace_id", "tenant", "search")
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -98,7 +98,7 @@ def propose(request, question, *, ctx=None, today=None, lang="zh-Hans", conn=Non
     from apps.soul_assist.redact import data_block
 
     ctx = ctx or context(request)
-    data = {"today": (today or timezone.localdate()).isoformat(), "language": lang, **ctx}
+    data = {"today": (today or hall_today(request_tenant(request))).isoformat(), "language": lang, **ctx}
     done = features.complete("audit_query", request, system=SYSTEM, facts=json.dumps(data, ensure_ascii=False),
                              prompt=data_block("question", question[:MAX_QUESTION]), conn=conn)
     raw = features.json_object(done.text)

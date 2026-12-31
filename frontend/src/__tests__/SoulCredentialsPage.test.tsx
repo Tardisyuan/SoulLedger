@@ -25,10 +25,11 @@ jest.mock("@soulledger/core/api", () => ({
     markDelivered: jest.fn(),
     retry: jest.fn(),
     printSlip: jest.fn(),
+    batchResetCredential: jest.fn(),
   },
 }));
 const { soulAccountsApi } = jest.requireMock("@soulledger/core/api") as {
-  soulAccountsApi: Record<"credentials" | "revealCredential" | "markDelivered" | "retry" | "printSlip", jest.Mock>;
+  soulAccountsApi: Record<"credentials" | "revealCredential" | "markDelivered" | "retry" | "printSlip" | "batchResetCredential", jest.Mock>;
 };
 
 let mockUser: { id: number; username: string; role: string; permissions: string[] } | null = null;
@@ -133,6 +134,47 @@ describe("access", () => {
       "/souls/s1#soul-account"
     );
     expect(row("c3").queryByRole("button", { name: tZh("soul_accounts.credentials.actions.reveal") })).toBeNull();
+  });
+});
+
+describe("过期未交付:批量重置(用户 2027-01-01,4-D2)", () => {
+  const dueFilter = async () => {
+    renderPage();
+    await screen.findAllByText("张三");
+    fireEvent.click(screen.getByRole("button", { name: tZh("soul_accounts.credentials.filters.RESET_DUE") }));
+    await waitFor(() => expect(soulAccountsApi.credentials).toHaveBeenLastCalledWith(expect.objectContaining({ reset_due: true })));
+  };
+  const batch = () => screen.queryByRole("button", { name: tZh("soul_accounts.credentials.batch_reset.action", { n: "2" }) });
+
+  it("asks once, resets the accounts on this page, and says how many were left and why", async () => {
+    asManager();
+    soulAccountsApi.credentials.mockResolvedValue(page([
+      credential({ status: "VOID", expires_at: PAST }), credential({ id: "c2", account: "a2", status: "VOID", expires_at: PAST }),
+    ]));
+    soulAccountsApi.batchResetCredential.mockResolvedValue({ data: { results: [
+      { account: "a1", soul_name: "张三", code: null }, { account: "a2", soul_name: "张三", code: "not_home_hall" },
+    ] } });
+    await dueFilter();
+    await waitFor(() => expect(batch()).toBeEnabled());
+    fireEvent.click(batch()!);
+    const dialog = await screen.findByRole("alertdialog");
+    expect(soulAccountsApi.batchResetCredential).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole("button", { name: tZh("soul_accounts.credentials.batch_reset.confirm") }));
+    await waitFor(() => expect(soulAccountsApi.batchResetCredential).toHaveBeenCalledWith(["a1", "a2"]));
+    await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith(
+      `${tZh("soul_accounts.credentials.batch_reset.done", { n: "1" })} ${tZh("soul_accounts.credentials.batch_reset.left", { n: "1" })}`, "info"));
+  });
+
+  it("is not offered to a reader, nor under another filter", async () => {
+    asManager();
+    soulAccountsApi.credentials.mockResolvedValue(page([credential(), credential({ id: "c2", account: "a2" })]));
+    const { unmount } = renderPage();
+    await screen.findAllByText("张三");
+    expect(batch()).toBeNull();
+    unmount();
+    asRole("soul_account.read");
+    await dueFilter();
+    expect(batch()).toBeNull();
   });
 });
 

@@ -16,7 +16,7 @@ class SoulsConfig(AppConfig):
     verbose_name = "Souls"
 
     def ready(self):
-        from apps.core.recycle_bin import register_bin_type
+        from apps.core.recycle_bin import register_bin_type, register_restore_check
 
         # Import signal handler to register it
         from . import signals  # noqa: F401
@@ -30,6 +30,10 @@ class SoulsConfig(AppConfig):
             "soul", Soul, "domain", lambda soul: soul.name,
             location=lambda soul: {"kind": "civilization", "value": soul.civilization},
         )
+
+        from .importer import restore_would_duplicate
+
+        register_restore_check(restore_would_duplicate)
 
         # Derive the placement table now (every model is loaded before any `ready()`): a tenant-path tie
         # raises here, at startup, instead of on the first request or migration that asks where a model lives

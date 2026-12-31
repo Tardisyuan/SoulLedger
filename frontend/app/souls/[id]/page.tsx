@@ -893,7 +893,8 @@ export default function SoulDetailPage() {
       <SoulLedgerBook
         records={ledger.records}
         civilization={soul?.civilization}
-        edit={soul && hasPermission("ledger.manage") ? { soulId: soul.id, civilization: soul.civilization, soulState: soul.current_state, soulName: soul.name } : undefined}
+        edit={soul && !archived && hasPermission("ledger.manage") ? { soulId: soul.id, civilization: soul.civilization, soulState: soul.current_state, soulName: soul.name } : undefined}
+        decide={soul && !readOnlyAway && !archived && hasPermission("judgment.execute") ? { soulId: soul.id, userId: user?.id } : undefined}
       />
     </div>
   ) : (
@@ -1120,6 +1121,7 @@ export default function SoulDetailPage() {
         name={soul?.name ?? ""}
         onClose={() => setIsArchiveOpen(false)}
         onConfirm={handleArchive}
+        reasonRequired
         isPending={archiveSoulMutation.isPending}
       />
 

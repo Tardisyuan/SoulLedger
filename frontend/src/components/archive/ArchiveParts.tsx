@@ -58,7 +58,7 @@ export function ArchiveBanner({
   );
 }
 
-/** 归档对话框:理由选填(处置必填),会记进审计日志。 */
+/** 归档对话框:理由会记进审计日志;灵魂与处置必填(`reasonRequired`,后端 `reason_required`),审判选填。 */
 export function ArchiveDialog({
   isOpen,
   name,
@@ -76,6 +76,11 @@ export function ArchiveDialog({
 }) {
   const { t } = useI18n();
   const [reason, setReason] = useState("");
+  const [missing, setMissing] = useState(false);
+  const submit = () => {
+    if (reasonRequired && !reason.trim()) return setMissing(true);
+    onConfirm(reason.trim());
+  };
   return (
     <Modal
       isOpen={isOpen}
@@ -86,7 +91,7 @@ export function ArchiveDialog({
           <Button type="button" variant="ghost" onClick={onClose} disabled={isPending}>
             {t("common.cancel")}
           </Button>
-          <Button type="button" variant="primary" onClick={() => onConfirm(reason.trim())} loading={isPending} disabled={reasonRequired && !reason.trim()}>
+          <Button type="button" variant="primary" onClick={submit} loading={isPending}>
             {t("records.archive.confirm")}
           </Button>
         </div>
@@ -95,10 +100,11 @@ export function ArchiveDialog({
       <TextAreaField
         label={t(reasonRequired ? "records.archive.reason_required" : "records.archive.reason")}
         required={reasonRequired}
+        error={missing ? t("judgment.claim.reason_required") : null}
         value={reason}
         maxLength={500}
         rows={3}
-        onChange={(e) => setReason(e.target.value)}
+        onChange={(e) => { setReason(e.target.value); setMissing(false); }}
       />
     </Modal>
   );

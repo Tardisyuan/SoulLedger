@@ -26,6 +26,7 @@ officer_urlpatterns = [
 soul_auth_urlpatterns = [
     path("login/", me_views.SoulLoginView.as_view(), name="soul-login"),
     path("refresh/", me_views.SoulRefreshView.as_view(), name="soul-refresh"),
+    path("halls/", me_views.SoulHallsView.as_view(), name="soul-halls"),
     path("logout/", me_views.SoulLogoutView.as_view(), name="soul-logout"),
     path("mfa/verify/", mfa_views.SoulMfaVerifyView.as_view(), name="soul-mfa-verify"),
     path("device-login/", device_login_views.SoulDeviceLoginView.as_view(), name="soul-device-login"),

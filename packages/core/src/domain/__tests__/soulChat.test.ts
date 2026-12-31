@@ -85,6 +85,11 @@ describe("chatMode — the design's eight states from the server's facts", () =>
     expect(chatMode(hall({ refusal: "not_current_hall" }), facts()).kind).toBe("hall_sealed");
     expect(chatMode(hall({ refusal: "muted" }), facts()).kind).toBe("hall");
   });
+
+  it("marked lost (2027-01-01): both the hall and the souls are read-only, and it is not called closed", () => {
+    expect(chatMode(hall({ refusal: "soul_lost" }), facts())).toEqual({ kind: "lost" });
+    expect(chatMode(conv({ refusal: "soul_lost" }), facts())).toEqual({ kind: "lost" });
+  });
 });
 
 describe("sendsThroughBackend — the path each send takes", () => {

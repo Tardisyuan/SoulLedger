@@ -82,7 +82,7 @@ class TestSoulCRUD:
         create_resp = self.client.post("/api/v1/souls/", soul_data, format="json")
         soul_id = create_resp.data["id"]
 
-        response = self.client.delete(f"/api/v1/souls/{soul_id}/")
+        response = self.client.delete(f"/api/v1/souls/{soul_id}/", {"reason": "dup"}, format="json")
         assert response.status_code == 204
 
     def test_list_souls_pagination(self):

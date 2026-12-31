@@ -6,6 +6,7 @@ import datetime
 from django.utils import timezone
 from rest_framework.exceptions import APIException
 
+from apps.core.dates import hall_today
 from apps.core.problems import Problem
 from apps.core.shard_reads import with_fanout
 from apps.disposition.models import Disposition, MemoryResetMechanism
@@ -298,7 +299,6 @@ def soup_civilization(civilization) -> bool:
 def drink_soup(soul):
     """记下本世饮孟婆汤(灵魂行锁下)。地府、REINCARNATING、本世未饮,三者都满足才写;事件同一事务。"""
     from django.db import transaction
-    from django.utils import timezone
 
 
     with transaction.atomic():
@@ -317,12 +317,6 @@ def drink_soup(soul):
 
         stations.arrive(soul, Soul.DiyuStation.HUANHUN_CLIFF, via="soup")
     return soul
-
-
-def month_start():
-    from django.utils import timezone
-
-    return timezone.localtime().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
 
 
 def quota_of(tenant) -> dict:
@@ -603,7 +597,7 @@ class ReincarnationService:
             soul.canonized_at = None
             # 这一世生于转世完成这一天(用户 2026-10-29):birth_* 改成今天,不再留着上一世的出生日。
             # 四大部洲各有人寿(docs/07 §人道表):生在某洲,阳寿默认 = 这个出生日 + 该洲人寿,官员仍可改。
-            born = timezone.localdate()
+            born = hall_today(soul.tenant)
             soul.birth_year, soul.birth_month, soul.birth_day = born.year, born.month, born.day
             fated = continent_fated_death(rebirth_continent, born)
             if fated:

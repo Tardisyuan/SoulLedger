@@ -202,6 +202,33 @@ describe("RecycleBinPage columns", () => {
     );
     expect(mockShowToast).not.toHaveBeenCalledWith("recycle_bin.restore_error", "error");
   });
+
+  it("asks before restoring a soul whose twin was registered since, and only then sends allow_duplicate (2-小8)", async () => {
+    mockUser = { role: "JUDGE", permissions: READ_RESTORE };
+    (recycleBinApi.restore as jest.Mock)
+      .mockRejectedValueOnce({ response: { status: 400, data: { detail: "x", code: "duplicate_soul", existing: [] } } })
+      .mockResolvedValueOnce({ data: { restored: 1 } });
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "recycle_bin.restore" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("recycle_bin.duplicate_message(旧菜单)")).toBeInTheDocument();
+    expect(recycleBinApi.restore).toHaveBeenCalledTimes(1);
+    expect(recycleBinApi.restore).toHaveBeenLastCalledWith("c-7", undefined);
+    expect(mockShowToast).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole("button", { name: "recycle_bin.duplicate_confirm" }));
+    await waitFor(() => expect(recycleBinApi.restore).toHaveBeenLastCalledWith("c-7", true));
+    await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith("recycle_bin.restore_success", "success"));
+  });
+
+  it("says why a withdrawn case cannot come back", async () => {
+    mockUser = { role: "JUDGE", permissions: READ_RESTORE };
+    (recycleBinApi.restore as jest.Mock).mockRejectedValue({
+      response: { status: 400, data: { detail: "x", code: "restore_case_over" } },
+    });
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "recycle_bin.restore" }));
+    await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith("recycle_bin.restore_refused.restore_case_over", "error"));
+  });
 });
 
 // 审计 1017 #15:类型与搜索都在本地筛 —— 接口一次返回全部条目,不再多请求。

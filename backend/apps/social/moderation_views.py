@@ -173,14 +173,18 @@ class ReportViewSet(ModerationViewSet, mixins.ListModelMixin, mixins.RetrieveMod
 class ModeratedContentViewSet(ModerationViewSet, mixins.ListModelMixin, mixins.RetrieveModelMixin):
     """待审 / 已隐藏内容的队列,加四个处置动作。帖子与评论各继承一次 —— 差别只有模型。
 
-    默认 `?moderation_status=PENDING`:队列的默认视图是「等着我看的」。
+    不带 `?moderation_status=` 时是「等着我看的」:待审的,加上敏感词自动隐藏、还没人看过的(`mod.AWAITING_REVIEW`)。
     """
 
     filter_backends = [DjangoFilterBackend]
     filterset_fields = ["moderation_status"]
     extra_permissions = {**{a.lower(): [MODERATE] for a in mod.CONTENT_ACTIONS}, "ai_screen": [MODERATE]}
 
-    default_list_filter = {"moderation_status": ModerationStatus.PENDING}
+    def filter_queryset(self, queryset):
+        qs = super().filter_queryset(queryset)
+        if self.action == "list" and "moderation_status" not in self.request.query_params:
+            return qs.filter(mod.AWAITING_REVIEW)
+        return qs
 
     #: `ModerationScore.kind` 里的名字。
     ai_kind = ""
@@ -214,7 +218,7 @@ class ModeratedContentViewSet(ModerationViewSet, mixins.ListModelMixin, mixins.R
         from apps.core.locale import locale_from_request
         from apps.social import ai_screen
 
-        queue = self.get_queryset().filter(moderation_status=ModerationStatus.PENDING)
+        queue = self.get_queryset().filter(mod.AWAITING_REVIEW)
         lang = "zh-Hans" if locale_from_request(request).lower().startswith("zh") else "en"
         done, scores = ai_screen.screen(queue, self.ai_kind, request, lang=lang)
         return Response({
@@ -552,7 +556,7 @@ class HandledContentViewSet(ModerationViewSet, mixins.ListModelMixin):
       作者自删的那条仍留在这里(`author_deleted`):这张表是处理记录,作者删帖不抹掉官员的隐藏
       (此前 `is_deleted=False` 一条把它连同处理人、理由一起从历史里拿掉了)。它不能再恢复可见。
     * 删除:软删除且删除人不是作者本人 —— 作者删自己的东西不是审核处理。读 `deleted_*`。
-      删除的行不在这里恢复:帖子与评论不在回收站的登记表里,本分支不另开恢复路径。
+      删除的行不在这里恢复:它们在回收站里(`apps/social/apps.py`),由殿管理员在那里恢复。
 
     两个模型各自过 `scope_to_tenant`,再 UNION 成一个查询 —— 分页与计数在数据库里做。
     """

@@ -69,6 +69,30 @@ const NEXT_LINKS: Record<string, (reg: DeathRegistration) => { href: string; lab
   NO_CITY_GOD: () => ({ href: "/city-gods", label: "death_sync.next.link_city_gods" }),
 };
 
+/** 失败原因本身由 `death_sync.error.<码>` 写;服务端的英文原文只在它说得更多时才给(哪几项不合格式、内部错误),并写明是原文。 */
+const DETAILED_ERRORS = ["VALIDATION_ERROR", "INTERNAL_ERROR"];
+const DETAIL_FIELDS = ["soul_lookup", "death_date", "death_location", "cause_of_death", "source_reference", "contact_email", "contact_phone"];
+
+function FailureDetail({ reg }: { reg: DeathRegistration }) {
+  const { t } = useI18n();
+  if (!reg.error_message || !DETAILED_ERRORS.includes(reg.error_code)) return null;
+  const fields = reg.error_code === "VALIDATION_ERROR" ? DETAIL_FIELDS.filter((f) => reg.error_message.includes(`${f}: `)) : [];
+  return (
+    <div className="text-[oklch(var(--color-ink-muted))]">
+      {fields.length > 0 && (
+        <p>{t("death_sync.detail.fields", { fields: fields.map((f) => t(`death_sync.detail.field.${f}`)).join("、") })}</p>
+      )}
+      <p>{t("death_sync.detail.original", { text: reg.error_message })}</p>
+    </div>
+  );
+}
+
+/** 来源系统能认的编号:它自己的来源编号,没有就是它给的幂等键。土地公登记的、和服务器代生成的键(`death_sync/services.py`、
+ *  `views.py`)外面没人认得,不写。 */
+const GENERATED_KEY = /^(batch_|[0-9a-f-]{36}_[0-9a-f]{64}$)/;
+const externalReference = (reg: DeathRegistration) =>
+  reg.source_reference_id || (reg.source_system === "TUDI" || GENERATED_KEY.test(reg.idempotency_key) ? "" : reg.idempotency_key);
+
 function FailureNextStep({ reg }: { reg: DeathRegistration }) {
   const { t } = useI18n();
   const key = `death_sync.next.${reg.error_code}`;
@@ -272,8 +296,8 @@ function DeathSyncRoute() {
           renderRow={(reg) => (
             <>
               <td className="px-3 py-2 whitespace-nowrap">
-                <p className="font-medium text-[oklch(var(--color-ink))]">{reg.source_system}</p>
-                <p className="text-xs text-[oklch(var(--color-ink-subtle))]">
+                <p className="font-medium text-[oklch(var(--color-ink))]">{reg.source_system === "TUDI" ? t("earthGods.title") : reg.source_system}</p>
+                {externalReference(reg) && <p className="text-xs text-[oklch(var(--color-ink-subtle))]">
                   {/* IdentifierChip, not dead text. This one is a genuine
                       exception to clauses 1-2 and is registered as such in
                       IDENTIFIER_POLICY_EXCEPTIONS — an external system's
@@ -282,21 +306,19 @@ function DeathSyncRoute() {
                       into the source system is a decoration, not a trace. */}
                   {t("death_sync.reference")}:{" "}
                   <IdentifierChip
-                    id={reg.source_reference_id || reg.idempotency_key}
+                    id={externalReference(reg)}
                     variant="inline"
                   />
-                </p>
+                </p>}
                 {(reg.error_code || reg.error_message) && (
                   <div className="max-w-80 whitespace-normal text-xs">
                     {/* 补足 C15:出错是冷玫红「✕ 原因」。原因是译名,原码在 title 里;
-                        服务端的原文另起一行，失败无论能否重试都留在这里给管理员看。 */}
+                        服务端的原文只在说得更多时另起一行(`FailureDetail`)。 */}
                     <p className="text-[oklch(var(--color-danger))]">
                       <span aria-hidden="true">✕ </span>
                       <DomainEnum namespace="death_sync.error" value={reg.error_code} />
                     </p>
-                    {reg.error_message && (
-                      <p className="text-[oklch(var(--color-ink-muted))]">{reg.error_message}</p>
-                    )}
+                    <FailureDetail reg={reg} />
                     {reg.status === "FAILED" && <FailureNextStep reg={reg} />}
                   </div>
                 )}

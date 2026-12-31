@@ -152,8 +152,8 @@ def _waiting_workflows(scope):
     if user.actor_id:
         mine |= Q(current_node__approver_type="ACTOR", current_node__approver_actor_id=user.actor_id)
     waiting = _workflows(scope).filter(status=ApprovalWorkflowStatus.IN_PROGRESS, current_node__status=NodeStatus.PENDING)
-    if is_admin(user):  # the stops whose deity nobody acts as (`workflow/stand_in.py`)
-        mine |= Q(current_node__approver_actor_id__in=stand_in.unheld_actor_ids(waiting))
+    if is_admin(user):  # the stops nobody of the hall can decide (`workflow/stand_in.py`)
+        mine |= stand_in.candidates_q(waiting)
     qs = waiting.filter(mine).order_by("created_at")
     return [(wf, wf.current_node) for wf in qs if wf.current_node.can_approve(user)]
 
@@ -252,7 +252,7 @@ def build(user, request=None, kind=None, offset=0):
     for app in RebirthApplication.objects.filter(Q(workflow__in=rebirth_wfs) | Q(appeal_workflow__in=rebirth_wfs)):
         apps_by_wf[app.workflow_id] = apps_by_wf[app.appeal_workflow_id] = app
 
-    approvals = [_item("approval", wf.pk, wf.workflow_name, node.activated_at or wf.created_at,
+    approvals = [_item("approval", wf.pk, wf.workflow_name, node.activated_at or wf.created_at, soul_name=wf.soul.name,
                        node_name=node.node_name, node_name_en=node.node_name_en, title_en=wf.workflow_name_en)
                  for wf, node in plain]
     rebirths = [_item("rebirth", apps_by_wf[wf.pk].pk, wf.soul.name, wf.created_at, **_rebirth_facts(wf))
@@ -320,7 +320,7 @@ def _workflow_state(wf, user):
         return _state(True, node_id=str(node.pk), required_verdicts=verdicts, **cosign.facts(node, user))
     code, extra = blocked
     # 流程已经往下走:当前节点是别人的,但刚才被决定的是上一个节点。
-    if code == "permission_changed":
+    if code in ("permission_changed", "signed_elsewhere"):
         last = wf.nodes.exclude(decided_at=None).order_by("-decided_at").first()
         if last is not None and last.pk != node.pk:
             return _state(False, "already_handled", decision_codes.handled_by(last), last.decided_at,

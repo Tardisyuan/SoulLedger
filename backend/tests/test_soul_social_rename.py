@@ -3,16 +3,25 @@
 每条拒绝都断言两件事:答的是哪个 `code`,以及**旧名字还在** —— 一个先存后拒的实现
 会让第一条绿、第二条红。
 """
+import uuid
 from datetime import timedelta
 
 import pytest
+from django.core.cache.backends.locmem import LocMemCache
 from django.utils import timezone
 
+from apps.social import soul_circle as circle
 from apps.social.models import SensitiveWord, SocialMute
 from apps.soul_accounts.models import SoulAccount
 from tests.soul_social_support import SOCIAL, soul
 
 pytestmark = pytest.mark.django_db
+
+
+@pytest.fixture(autouse=True)
+def _fresh_rename_counter(monkeypatch):
+    """改名次数按用户 id 记在缓存里,缓存跨测试不清、id 却会重复。"""
+    monkeypatch.setattr(circle, "cache", LocMemCache(f"renames-{uuid.uuid4()}", {}))
 
 
 def _rename(client, name):
@@ -109,3 +118,35 @@ def test_a_muted_soul_cannot_rename(cn_tenant):
     assert res.status_code == 403
     assert res.json()["code"] == "muted"
     assert _name_of(me) == "原名"
+
+
+@pytest.mark.parametrize("name", ["地府判官", "殿 司", "Admin", "ＡＤＭＩＮ", "The Judge", "幽都大殿", "崔判", "王主簿"])
+def test_a_name_that_reads_as_the_hall_is_refused(cn_tenant, django_user_model, name):
+    """官职、殿名、本殿神祇、本殿官员的显示名(4-M6)。"""
+    from apps.actors.models import Actor
+
+    cn_tenant.display_name = "幽都大殿"
+    cn_tenant.save(update_fields=["display_name"])
+    Actor.objects.create(name="崔判", name_zh="崔判", civilization="CHINESE", role="JUDGE", tenant=cn_tenant)
+    django_user_model.objects.create_user(username="clerk", password="x", role="MODERATOR", tenant=cn_tenant,
+                                          display_name="王主簿")
+    me, client = soul(cn_tenant, "原名")
+    res = _rename(client, name)
+    assert (res.status_code, res.json()["code"]) == (400, "display_name_reserved"), res.content
+    assert _name_of(me) == "原名"
+
+
+def test_invisible_characters_are_dropped_and_words_that_only_contain_a_title_are_fine(cn_tenant):
+    me, client = soul(cn_tenant, "原名")
+    assert _rename(client, "\u202e新\u200b名").status_code == 200
+    assert _name_of(me) == "新名"
+    assert _rename(client, "Judgement Day").status_code == 200
+
+
+def test_three_renames_a_day_and_saving_the_same_name_is_not_one(cn_tenant):
+    me, client = soul(cn_tenant, "原名")
+    for name in ("第一个", "第二个", "第二个", "第三个"):
+        assert _rename(client, name).status_code == 200
+    res = _rename(client, "第四个")
+    assert (res.status_code, res.json()["code"]) == (429, "rename_limit")
+    assert _name_of(me) == "第三个"

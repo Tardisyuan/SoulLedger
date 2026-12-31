@@ -75,10 +75,10 @@ def facts_of(judgment, lang="zh-Hans", *, ignore_cited=False):
     """白名单材料(不含条文):罪目、脱敏的案由、采信证据的类别与年份、文明与殿名。"""
     from apps.judgment.services import EvidenceAdmissionService
     from apps.soul_assist.redact import redact
-    from apps.souls.record_models import RecordCategory, SoulRecord
+    from apps.souls.record_models import COUNTED_Q, RecordCategory, SoulRecord
 
     refused = set(EvidenceAdmissionService.not_admitted_ids(judgment))
-    records = SoulRecord.objects.filter(soul_id=judgment.soul_id, cycle=judgment.cycle,
+    records = SoulRecord.objects.filter(COUNTED_Q, soul_id=judgment.soul_id, cycle=judgment.cycle,
                                         record_type__in=EvidenceAdmissionService.SCORED_TYPES).order_by("event_year")
     evidence = [{"type": r.record_type, "category": RecordCategory(r.category).label if r.category in RecordCategory.values
                  else r.category, "year": r.event_year, "weight": r.weight} for r in records if r.id not in refused][:40]

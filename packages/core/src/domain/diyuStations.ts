@@ -22,6 +22,9 @@ export const DIYU_STATIONS = [
   "HUANHUN_CLIFF",
 ] as const satisfies readonly Station[];
 
+/** 岔路两站:只有被送去的灵魂才经过,站次在它们后面不等于走过(枉死城送到莲花台的没下过十八层地狱)。 */
+export const DIYU_BRANCHES: ReadonlySet<string> = new Set<Station>(["EIGHTEEN_HELLS", "LOTUS_TERRACE"]);
+
 /** 第几站(1-13);"" 或认不出是 null。 */
 export function diyuStationOrdinal(station: string | null | undefined): number | null {
   const at = (DIYU_STATIONS as readonly string[]).indexOf(station ?? "");

@@ -28,6 +28,8 @@ export type TodoFacts = components["schemas"]["TodoFacts"] & {
  * already waits at this realm's gate, else `stations_ahead`. Read the hall through `pickHall`.
  */
 export type TodoItemExtra = {
+  /** 审批节点:哪个灵魂的(`title` 是流程名);旧服务器没有。 */
+  soul_name?: string;
   request_kind?: string;
   /** 受刑请求(kind = sentence_change):灵魂 id,桌面链接据此收窄(`deskPath`);旧服务器没有。 */
   soul_id?: string;
@@ -73,6 +75,7 @@ export const DECISION_FAILURE_CODES = [
   "already_handled", // body also has `handled_by: { id, name }`
   "deadline_passed",
   "permission_changed",
+  "signed_elsewhere", // 炼狱复核 / 封圣审查: this officer already decided another stop of the flow
   "no_approver",
   "reason_required",
 ] as const;

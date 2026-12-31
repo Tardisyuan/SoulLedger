@@ -85,9 +85,29 @@ export function isMfaRequired(outcome: SoulLoginOutcome): outcome is SoulMfaRequ
  * and `is_residing` is the server's word on whether the soul is away from home.
  */
 export type MeProfile = Schemas["MeProfile"];
-export type MeLife = Schemas["MeLife"];
+/** What an undecided case waits for (`MeWaitingSerializer`); an unknown step is not said. Hand-written until the
+ *  schema is regenerated, as is `waiting` below. */
+export type MeWaitingStep =
+  | "CITY_GOD"
+  | "WANGSI"
+  | "EMBALMING"
+  | "NAMELESS"
+  | "IMPROPER_BURIAL"
+  | "FERRY"
+  | "DEFERRED"
+  | "CONFESSIONS"
+  | "HEARING";
+export interface MeWaiting {
+  step: MeWaitingStep;
+  since: string;
+  /** The day a held case opens (the City of Wrongful Death, embalming). */
+  until: string | null;
+  /** The judge's own deadline; null while none runs. */
+  deadline: string | null;
+}
+export type MeLife = Omit<Schemas["MeLife"], "judgments"> & { judgments: MeJudgment[] };
 export type MeRecord = Schemas["MeRecord"];
-export type MeJudgment = Schemas["MeJudgment"];
+export type MeJudgment = Schemas["MeJudgment"] & { waiting?: MeWaiting | null };
 export type MeDisposition = Schemas["MeDisposition"];
 /** 审判申诉(第五十二批):本世已结案的审判能不能申诉,与灵魂自己的各轮。 */
 export type MeAppealableJudgment = Schemas["MeAppealableJudgment"];
@@ -96,7 +116,8 @@ export type MeJudgmentAppeal = Omit<Schemas["MeJudgmentAppeal"], "compensations"
 };
 export type MeJudgmentAppealList = { judgments: MeAppealableJudgment[]; results: MeJudgmentAppeal[] };
 /** 枉死城(地府):本人本世一件枉死的案子,还押与否、冤情申诉到哪一步(`GET /me/wangsi/`)。 */
-export type MeWangsiCase = Schemas["MeWangsiCase"];
+/** `refile_on`: the day a grievance found untrue may be filed again. Both spelled out until the schema is regenerated. */
+export type MeWangsiCase = Schemas["MeWangsiCase"] & { grievance_filed_at?: string | null; refile_on?: string | null };
 export type MeReincarnation = Schemas["MeReincarnation"];
 /** 「我的受刑」:本人本世的计划,节点状态已按画布 1a 合并成灵魂看的几档(REMOVED 不出现)。 */
 export type MeSentencePlan = Schemas["MeSentencePlan"];
@@ -122,6 +143,13 @@ export type ContactEmailStatus = Schemas["ContactEmailStatus"];
 /** One push the soul was sent, every status included (`/me/notifications/`); `data` is the tap target (`landingOf`). */
 export type PushHistoryItem = Schemas["PushHistoryItem"];
 export type PaginatedPushHistory = Schemas["PaginatedPushHistory"];
+/** `GET /soul-auth/halls/`. Hand-written until the schema is regenerated. */
+export interface SoulHall {
+  code: string;
+  display_name: string;
+  hall_names: Record<string, string>;
+  visit: Record<string, string>;
+}
 export type Civilization = Schemas["CivilizationEnum"];
 
 /** The six forms a soul may ask for — the schema's enum, `OTHER` excluded server-side. */
@@ -179,10 +207,28 @@ function isSoulAuthEndpoint(url: string | undefined): boolean {
 
 let refreshInFlight: Promise<string> | null = null;
 
+/** Why the server refused the last rotation, when the account itself has ended; `null` for an ordinary expiry. */
+const ENDED_ACCOUNT_CODES: readonly unknown[] = ["account_reincarnated", "account_devoured", "account_retired", "soul_recycled"];
+let endedCode: string | null = null;
+
+/** Read (and cleared) by the session when it is ended for the soul, so the sign-in page can say why. */
+export function takeSessionEndCode(): string | null {
+  const code = endedCode;
+  endedCode = null;
+  return code;
+}
+
 async function rotate(refresh: string): Promise<string> {
-  const { data } = await soulHttp.post<SoulTokenPair>("/soul-auth/refresh/", { refresh });
-  storeSoulTokens(data);
-  return data.access;
+  endedCode = null;
+  try {
+    const { data } = await soulHttp.post<SoulTokenPair>("/soul-auth/refresh/", { refresh });
+    storeSoulTokens(data);
+    return data.access;
+  } catch (error) {
+    const code = soulErrorCode(error);
+    if (ENDED_ACCOUNT_CODES.includes(code)) endedCode = code;
+    throw error;
+  }
 }
 
 /**
@@ -326,6 +372,8 @@ export const soulApi = {
   contactEmailConfirm: (code: string) =>
     soulHttp.post<ContactEmailStatus>("/me/contact-email/confirm/", { code }).then((r) => r.data),
   /** Best effort: the server answers 204 whatever the token's state. */
+  /** Every open hall and what its counter says (address, hours, phone). Works signed out. */
+  halls: () => soulHttp.get<SoulHall[]>("/soul-auth/halls/").then((r) => r.data),
   logout: (refresh: string) => soulHttp.post("/soul-auth/logout/", { refresh }),
   /** 200 is a NEW token pair; the old refresh token is dead the moment this returns. */
   changePassword: (old_password: string, new_password: string, push_token?: string, device_credential?: string) =>
@@ -371,7 +419,7 @@ export const soulApi = {
     soulHttp.post<MeJudgmentAppeal>(`/me/judgment-appeals/${id}/withdraw/`).then((r) => r.data),
   /** 本人本世枉死的案子(新的在前);不是地府、没有枉死的案子是空表。 */
   wangsi: () => soulHttp.get<MeWangsiCase[]>("/me/wangsi/").then((r) => r.data),
-  /** 枉死城的冤情申诉。404 `not_found`;409 `not_pending` / `not_in_wangsi` / `grievance_open`。 */
+  /** 枉死城的冤情申诉。404 `not_found`;409 `not_pending` / `not_in_wangsi` / `grievance_open` / `grievance_too_soon`。 */
   fileWangsiGrievance: (judgment: string, plea: string) =>
     soulHttp.post<MeWangsiCase>("/me/wangsi/", { judgment, plea }).then((r) => r.data),
   applications: () =>
@@ -454,6 +502,8 @@ export const APPEAL_REFUSAL_CODES = [
   "no_appeal_above_minos",
   // 埃及:被阿米特吞噬即不复存在，无从申诉(P2-10,用户 2026-10-27)。
   "soul_devoured",
+  // 失踪期间只读,召回后再申诉(用户 2027-01-01)。
+  "soul_lost",
   // 上诉到申诉流程:上一轮要是一次复核、维持原判(2026-10-27)。
   "not_escalatable",
   // 撤回被拒(apps/judgment/appeals.py `withdraw`):已有结论 / 已撤回,或已进申诉流程。
@@ -478,6 +528,9 @@ export function rejectionReasonOf(application: MeRebirthApplication): string {
 export const SOUL_ERROR_CODES = [
   "invalid_credentials",
   "initial_password_expired",
+  // 上一世的账号:已转生 / 心已交予阿米特(登录、手上的令牌、刷新三处同一个码)。
+  "account_reincarnated",
+  "account_devoured",
   "rate_limited",
   "invalid_old_password",
   "password_unchanged",
@@ -486,6 +539,8 @@ export const SOUL_ERROR_CODES = [
   "account_retired",
   // 灵魂在回收站里:已登录的会话收到它;登录(密码对时)与面容登录也答它(F-ACCT-06)。
   "soul_recycled",
+  // 失踪期间只读(用户 2027-01-01):申请、发帖、写信都答它。
+  "soul_lost",
   "application_open",
   "desired_form_required",
   "rebirth_form_not_applicable",

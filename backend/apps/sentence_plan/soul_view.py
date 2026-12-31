@@ -18,6 +18,7 @@ disposition / dispatch / request 的 id、计划的 cancel_reason 都不在这�
 from calendar import monthrange
 from datetime import date
 
+from apps.core.dates import hall_today
 from apps.disposition.expiry import effective_term_start, term_end
 from apps.disposition.models import Disposition
 from apps.sentence_plan.models import SentenceNodeStatus, SentencePlan, SentencePlanStatus
@@ -85,13 +86,14 @@ def _as_date(year, month, day, *, last=False):
     return date(year, month, day or (monthrange(year, month)[1] if last else 1))
 
 
-def _dates(n, node, status, disposition):
+def _dates(n, node, status, disposition, hall):
     """`(started_on, ends_on)`。已结束的站:开始与实际结束那天。在受 / 暂留的站读那份处置的起算日与期满日 ——
     与官员端 `term_start` / `term_end` 同一个算法,失踪顺延的天数也在里面(走查 2027-01-01 中 20;此前自己拿
-    「这一站开始那天 + 刑期」另算了一份)。还没执行的,第一站的刑期从死亡日起算,执行时才定,不给期满日。"""
-    began = node.activated_at.date() if node.activated_at else None
+    「这一站开始那天 + 刑期」另算了一份)。日子按那一站所在殿的时区(没有处置的按灵魂此刻的殿,`hall`)。还没执行的,第一站的刑期从死亡日起算,执行时才定,不给期满日。"""
+    hall = disposition.tenant if disposition is not None else hall
+    began = hall_today(hall, node.activated_at) if node.activated_at else None
     if status == "done":
-        return began, node.completed_at.date() if node.completed_at else None
+        return began, hall_today(hall, node.completed_at) if node.completed_at else None
     if status not in ("active", "waiting") or disposition is None:
         return began, None
     start = effective_term_start(
@@ -137,7 +139,7 @@ def soul_plan(account):
     for n, node in enumerate(nodes, start=1):
         status = SOUL_STATUS[node.status]
         disposition = dispositions.get(node.disposition_id)
-        started_on, ends_on = _dates(n, node, status, disposition)
+        started_on, ends_on = _dates(n, node, status, disposition, soul.tenant)
         stations.append({
             "id": node.pk, "n": n, "status": status, "is_home": node.is_home,
             "civilization": civs.get(node.tenant_code, UNKNOWN_CIVILIZATION),

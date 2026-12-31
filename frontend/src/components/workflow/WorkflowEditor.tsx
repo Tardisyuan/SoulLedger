@@ -46,6 +46,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   workflowApi,
   type ConditionClause,
+  type ReplacedTemplate,
   type TemplateBranch,
   type TemplateSigner,
   type TemplateValidationIssue,
@@ -78,6 +79,7 @@ import {
 } from "@/src/components/workflow/WorkflowEditorPanels";
 import { Popover } from "@base-ui/react/popover";
 import { Button } from "@/src/components/ui/Button";
+import { ConfirmDialog } from "@/src/components/ui/Modal";
 import { Badge } from "@/src/components/ui/Badge";
 import { MissingValue } from "@/src/components/ui/DomainValue";
 import { TAB_BASE, TAB_ON, TAB_OFF } from "@/src/lib/tabClasses";
@@ -729,25 +731,35 @@ export default function WorkflowEditor({
     },
   });
 
+  /** The flows a publish would take out of service, while the operator is asked about it. */
+  const [replaces, setReplaces] = useState<ReplacedTemplate[] | null>(null);
   // 发布: save the canvas as the draft, then put that draft into service. Two
   // requests, in that order, so what is published is exactly what is on screen.
   const publishMutation = useMutation({
-    mutationFn: async (data: WorkflowTemplateInput) => {
+    mutationFn: async ({ data, confirm }: { data: WorkflowTemplateInput; confirm: boolean }) => {
       const saved = await writeDraft(data);
-      const res = await workflowApi.templates.publish(saved.id);
+      const res = await workflowApi.templates.publish(saved.id, confirm);
       return res.data;
     },
     onSuccess: (template) => {
+      setReplaces(null);
       queryClient.invalidateQueries({ queryKey: workflowKeys.templates.all });
       showToast(t("workflow.editor.published", { n: String(template?.published_version ?? "") }), "success");
       finish();
     },
     onError: (error: unknown) => {
       queryClient.invalidateQueries({ queryKey: workflowKeys.templates.all });
-      const issues = (error as { response?: { data?: { issues?: TemplateValidationIssue[] } } })?.response?.data
-        ?.issues;
+      const refused = (error as { response?: { data?: { issues?: TemplateValidationIssue[]; replaces?: ReplacedTemplate[] } } })
+        ?.response?.data;
+      // Another flow of this case type is in service: say which, and publish once they agree.
+      if (responseCode(error) === "replaces_active" && refused?.replaces) return setReplaces(refused.replaces);
+      setReplaces(null);
+      const issues = refused?.issues;
+      const stuck = (Array.isArray(issues) ? issues : []).filter((i) => i.code === "nobody_can_act").map((i) => String(i.name ?? ""));
       showToast(
-        Array.isArray(issues)
+        stuck.length > 0
+          ? t("workflow.editor.publish_unstaffed", { nodes: stuck.join(locale === "zh-Hans" ? "、" : ", ") })
+          : Array.isArray(issues)
           ? t("workflow.editor.publish_rejected", { n: String(issues.length) })
           : caseTypeRefused(error)
             ? t("workflow.editor.case_type_not_for_civilization")
@@ -1482,7 +1494,7 @@ export default function WorkflowEditor({
   }, [hallMissing, showToast, t, templatePayload, saveMutation]);
   const handlePublish = useCallback(() => {
     if (hallMissing) showToast(t("workflow.editor.hall_required"), "error");
-    else publishMutation.mutate(templatePayload());
+    else publishMutation.mutate({ data: templatePayload(), confirm: false });
   }, [hallMissing, showToast, t, templatePayload, publishMutation]);
 
   // 三档急缓的文案复用 `workflow.detail.*`——`app/workflow/[id]/page.tsx` 用同一
@@ -2215,6 +2227,22 @@ export default function WorkflowEditor({
       </div>
       {inspector}
       </div>
+      <ConfirmDialog
+        isOpen={replaces !== null}
+        title={t("workflow.editor.replace_title")}
+        message={(replaces ?? [])
+          .map((r) =>
+            t(r.id === null ? "workflow.editor.replace_built_in" : "workflow.editor.replace_template", {
+              name: locale === "zh-Hans" ? r.name : r.name_en || r.name,
+            })
+          )
+          .join(" ")}
+        confirmText={t("workflow.editor.replace_confirm")}
+        variant="warning"
+        confirmLoading={publishMutation.isPending}
+        onConfirm={() => publishMutation.mutate({ data: templatePayload(), confirm: true })}
+        onCancel={() => setReplaces(null)}
+      />
     </div>
   );
 }

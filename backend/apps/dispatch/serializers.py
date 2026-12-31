@@ -326,6 +326,8 @@ class DispatchCancelSerializer(serializers.Serializer):
 class DispatchReturnSerializer(serializers.Serializer):
     """手动结束暂居。理由必填:这是一次越过「处置执行完毕」的决定,审计里要说得清为什么。"""
     reason = serializers.CharField(max_length=1000)
+    #: 强制召回:暂居殿未结的审判都过了那座殿的期限时,作废它们并让灵魂回来(409 `open_judgment` 的 `can_force` 说能不能)。
+    force = serializers.BooleanField(required=False, default=False)
 
 
 class CrossTenantJudgmentParticipantSerializer(serializers.ModelSerializer):
@@ -619,7 +621,7 @@ class CrossTenantJudgmentSentenceSerializer(serializers.Serializer):
     """
     participant = serializers.UUIDField()
     realm_code = serializers.CharField(max_length=50)
-    sentence_years = serializers.IntegerField(required=False, allow_null=True, min_value=0, max_value=MAX_TERM_YEARS)
+    sentence_years = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=MAX_TERM_YEARS)
     notes = serializers.CharField(required=False, allow_blank=True, default="", max_length=5000)
 
 

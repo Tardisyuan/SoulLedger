@@ -8,6 +8,7 @@
 (同一条帖子被两个官员同时「恢复」与「删除」只有一个生效,另一个看到新状态后得 409)。
 锁的语义只在 PostgreSQL 上成立 —— SQLite 没有行锁,见报告「需真 PG 验证」一节。
 """
+import re
 from dataclasses import dataclass, field
 from datetime import timedelta
 
@@ -38,6 +39,7 @@ from apps.social.soul_circle import (
     visible_comments_for_soul,
     visible_posts_for_soul,
 )
+from apps.soul_accounts.models import SoulAccount
 
 #: 每个灵魂 24 小时内最多提交的举报条数(滚动窗口,不按自然日 —— 不用操心时区)。
 REPORTS_PER_DAY = 10
@@ -76,17 +78,33 @@ def normalize_word(word):
     return (word or "").strip().lower()
 
 
+_CJK = "\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff\U00020000-\U0003ffff"
+_INVISIBLE = "\u00ad\u200b-\u200f\u2060\ufeff"
+#: 比对时跳过的字符(4-S5):两个汉字之间的空白,与任何位置的零宽字符。拉丁字母之间的空格照算 ——
+#: 去掉它会让「has sins」命中里面拼出来的词。
+#: ponytail: 标点隔开的(「劫.狱」)不管;真有人这么绕再加进来。
+_SKIPPED = re.compile(f"(?<=[{_CJK}])[\\s{_INVISIBLE}]+(?=[{_CJK}])|[{_INVISIBLE}]+")
+
+
+def _squeeze(text) -> tuple[str, list[int]]:
+    """比对用的小写形,与它每个字符在原文里的位置。词与正文都过这一道。"""
+    skipped = {i for m in _SKIPPED.finditer(text) for i in range(*m.span())}
+    pairs = [(low, i) for i, ch in enumerate(text) if i not in skipped for low in ch.lower()]
+    return "".join(low for low, _ in pairs), [i for _, i in pairs]
+
+
 def hits_sensitive_word(tenant, *texts):
-    """命中的第一个敏感词,没有命中为 None。小写子串匹配。不看动作、不计命中 ——
+    """命中的第一个敏感词,没有命中为 None。小写子串匹配(`_squeeze`)。不看动作、不计命中 ——
     改显示名(soul_circle.rename)用它:名字命中任何词都直接拒。
 
     ponytail: 每次写入把本文明词表整张读出来做子串扫描;词表上千条再换 Aho-Corasick 或缓存。
     """
-    haystack = "\n".join(t for t in texts if t).lower()
-    if not haystack or tenant is None:
+    haystacks = [_squeeze(t)[0] for t in texts if t]
+    if not haystacks or tenant is None:
         return None
     for word in SensitiveWord.objects.filter(tenant=tenant).values_list("word", flat=True):
-        if word and word in haystack:
+        needle = _squeeze(word)[0]
+        if needle and any(needle in haystack for haystack in haystacks):
             return word
     return None
 
@@ -135,21 +153,18 @@ class Screening:
 
 
 def mask_words(text, words):
-    """把 `text` 里所有 `words`(小写)的出现替换成 ***,与检测同一种小写子串匹配。
+    """把 `text` 里所有 `words` 的出现替换成 ***,与检测同一种匹配(`_squeeze`)。
 
-    在小写副本上找位置、在原文上替换:重叠或相邻的命中合并成一个 ***。
-    `str.lower()` 对极少数字符会改变长度(如 "İ"),那时位置对不上原文 —— 退回把
-    整段转小写后再替换,宁可丢大小写也不漏掉一个该遮的词。
+    在比对形上找位置、在原文上替换(夹在字中间的空白一起遮掉):重叠或相邻的命中合并成一个 ***。
     """
-    lowered = text.lower()
-    if len(lowered) != len(text):
-        text = lowered
+    squeezed, position = _squeeze(text)
     spans = []
     for word in words:
-        start = lowered.find(word)
-        while word and start != -1:
-            spans.append((start, start + len(word)))
-            start = lowered.find(word, start + 1)
+        needle = _squeeze(word)[0]
+        start = squeezed.find(needle)
+        while needle and start != -1:
+            spans.append((position[start], position[start + len(needle) - 1] + 1))
+            start = squeezed.find(needle, start + 1)
     if not spans:
         return text
     spans.sort()
@@ -173,17 +188,17 @@ def screen_content(tenant, content):
     由调用方在写入的同一事务里调,写入失败则不计。
 
     * REVIEW → PENDING,进待审队列(`/social-moderation/posts|comments/`,默认视图),与 0007 之前一致;
-    * HIDE → HIDDEN,直接进「已处理」,作者本人仍看得见(带状态);
+    * HIDE → HIDDEN,作者本人仍看得见(带状态);也进待审队列,等人确认隐藏或恢复(`AWAITING_REVIEW`);
     * MASK → 命中的片段在写入时换成 ***,内容照常发布。
     检测一律在原文上做:先遮掉的 MASK 词不会让另一个重叠的 REVIEW / HIDE 词漏检。
     """
     if not content or tenant is None:
         return Screening(content=content)
-    haystack = content.lower()
+    haystack, _ = _squeeze(content)
     hits = [
         (pk, word, action)
         for pk, word, action in SensitiveWord.objects.filter(tenant=tenant).values_list("id", "word", "action")
-        if word and word in haystack
+        if (needle := _squeeze(word)[0]) and needle in haystack
     ]
     if not hits:
         return Screening(content=content)
@@ -360,9 +375,7 @@ def _resolve_target(reporter, target_type, target_id):
 
 def submit_report(reporter, target_type, target_id, reason, detail=""):
     """返回 `(report, counted)`。`counted=False` 表示这个人已经举报过这条(幂等,不占每日额度)。"""
-    from apps.soul_accounts.models import SoulAccount
-
-    tenant = ensure_can_write(reporter)
+    tenant = ensure_can_write(reporter, while_muted=True)
     lookup, target_user = _resolve_target(reporter, target_type, target_id)
     if target_user.pk == reporter.pk:
         raise SocialError("不能举报自己。", "self_report", 400)
@@ -416,6 +429,13 @@ CONTENT_TRANSITIONS = {
 }
 CONTENT_ACTIONS = [*CONTENT_TRANSITIONS, "DELETE"]
 
+#: What waits for an officer: content held by the word list, and content the word list hid by itself that nobody has
+#: looked at yet (4-S4) -- before, the second kind was only in the history, so a post hidden by mistake stayed hidden.
+#: An officer's HIDE confirms it (`moderated_by` set), RESTORE publishes it; either takes it off the queue.
+AWAITING_REVIEW = Q(moderation_status=ModerationStatus.PENDING) | Q(
+    moderation_status=ModerationStatus.HIDDEN, moderated_by__isnull=True,
+    moderation_reason__startswith=AUTO_REASON_PREFIX)
+
 #: An author's edit is screened again like a new post, except that it never touches a HIDDEN one: HIDDEN -> PENDING
 #: is no edge of CONTENT_TRANSITIONS, and an edit that did it put an officer's HIDE back in the review queue, where an
 #: APPROVE published it; HIDDEN -> HIDDEN overwrote the officer's reason (state-machine audit 2026-11-20).
@@ -464,7 +484,8 @@ def moderate_content(obj, action, *, actor, request=None, reason="", reason_code
             after = "DELETED"
         else:
             allowed, after = CONTENT_TRANSITIONS[action]
-            if before not in allowed:
+            confirms = action == "HIDE" and before == ModerationStatus.HIDDEN and row.moderated_by_id is None
+            if before not in allowed and not confirms:
                 raise SocialError(f"当前状态 {before} 不能执行 {action}。", "invalid_transition", 409)
             # `.update()` 而不是 `save()`:通用审计信号会再写一条字段 diff,而下面这条已经说清楚了。
             decided = {"moderated_by": actor, "moderated_at": timezone.now(), "moderation_reason": reason[:500]}
@@ -482,7 +503,7 @@ def moderate_content(obj, action, *, actor, request=None, reason="", reason_code
                  {"target_type": kind, "target_id": str(row.pk), "action": action})
         from apps.soul_push import services as push
 
-        # 点推送打开那条帖子(评论落在它所在的帖子);帖子已删就落「此生」。作者看得到自己被隐藏的帖子。
+        # 点推送打开那条帖子(评论落在它所在的帖子);帖子已删就落在朋友圈。作者看得到自己被隐藏的帖子。
         if kind == ReportTargetType.POST:
             post_id = None if action == "DELETE" else row.pk
         else:
@@ -524,16 +545,39 @@ def _close_reports(kind, row, resolution, *, actor, note=""):
     )
 
 
+def _lock_muted_account(user_id):
+    """禁言与解除按账号串行:一个灵魂同时只有一条生效的禁言(4-M4)。"""
+    SoulAccount.objects.select_for_update(of=("self",)).filter(user_id=user_id).first()
+
+
+def _lift_active(user_id, actor, *, also=None) -> list:
+    """解除这个灵魂此刻生效的全部禁言(旧数据可能叠着几条),→ 它们的截止时间。`also`:连同这一行,哪怕已到期。"""
+    now = timezone.now()
+    rows = SocialMute.objects.select_for_update(of=("self",)).filter(user_id=user_id, lifted_at__isnull=True).filter(
+        Q(until__gt=now) | Q(pk=also))
+    ends = []
+    for row in rows:  # saved one by one: `apps/chat/signals.py` gives the soul its voice back on the save
+        row.lifted_at, row.lifted_by = now, actor
+        row.save(update_fields=["lifted_at", "lifted_by"])
+        ends.append(row.until)
+    return sorted(ends)
+
+
 def mute_user(user, tenant, days, *, actor, request=None, reason=""):
+    """禁言。已在禁言中的就是**改期限**(可长可短):旧的解除、只留这一条,通知只说新的截止。"""
     if not 1 <= int(days) <= MAX_MUTE_DAYS:
         raise SocialError(f"禁言天数须在 1–{MAX_MUTE_DAYS} 之间。", "invalid_days", 400)
     with transaction.atomic():
+        _lock_muted_account(user.pk)
+        replaced = _lift_active(user.pk, actor)
         mute = SocialMute.objects.create(
             tenant=tenant, user=user, until=timezone.now() + timedelta(days=int(days)),
             reason=reason[:500], created_by=actor,
         )
         audit("CREATE", tenant, mute.pk, f"禁言用户 {user.pk} {days} 天" + (f":{reason}" if reason else ""),
-              actor=actor, request=request, changes={"user": user.pk, "days": int(days)})
+              actor=actor, request=request, changes={
+                  "user": user.pk, "days": int(days),
+                  **({"until": [replaced[-1].isoformat(), mute.until.isoformat()]} if replaced else {})})
         publish_event("SOCIAL_MUTED", tenant, [user.pk], {"until": mute.until.isoformat()})
         # 告诉被禁言的灵魂(带理由):此前它要到发帖或写信被拒才知道,也不知道为什么(2026-11-01 审查 P3)。
         from apps.soul_push import services as push
@@ -545,12 +589,14 @@ def mute_user(user, tenant, days, *, actor, request=None, reason=""):
 
 
 def lift_mute(mute, *, actor, request=None):
+    """解除禁言:这个灵魂生效中的全部解除,不只点的这一条(4-M4)。"""
     with transaction.atomic():
+        _lock_muted_account(mute.user_id)
         row = SocialMute.objects.select_for_update(of=("self",)).get(pk=mute.pk)
         if row.lifted_at is not None:
             raise SocialError("禁言已解除。", "already_lifted", 409)
-        row.lifted_at, row.lifted_by = timezone.now(), actor
-        row.save(update_fields=["lifted_at", "lifted_by"])
+        _lift_active(row.user_id, actor, also=row.pk)
+        row.refresh_from_db()
         audit("UPDATE", row.tenant, row.pk, f"解除用户 {row.user_id} 的禁言", actor=actor, request=request)
         publish_event("SOCIAL_UNMUTED", row.tenant, [row.user_id], {})
     return row
@@ -576,6 +622,8 @@ def resolve_report(report, resolution, *, actor, request=None, note="", mute_day
     if resolution == ReportResolution.WARN and not note.strip():
         raise SocialError("警告作者须写理由。", "reason_required", 400)
     with transaction.atomic():
+        if resolution == ReportResolution.MUTE:
+            _lock_muted_account(report.target_user_id)  # before the report, in `submit_report`'s order: account, report
         row = Report.objects.select_for_update(of=("self",)).select_related("post", "comment", "target_user").get(
             pk=report.pk
         )

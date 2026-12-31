@@ -74,7 +74,7 @@ function SentenceForm({ judgmentId, seat }: { judgmentId: string; seat: CrossTen
     onError: (error) => showToast(errorText(error) ?? t("sentence_plan.cross.submit_error"), "error"),
   });
 
-  const yearsInvalid = termYearsInvalid(years, 0);
+  const yearsInvalid = termYearsInvalid(years);
   return (
     <form
       className="w-full space-y-2 pt-2"

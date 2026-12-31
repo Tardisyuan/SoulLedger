@@ -1,7 +1,7 @@
 """Places in a path's monthly rebirth quota (user 2027-01-01).
 
 A limited path (`Tenant.settings["rebirth_monthly_quota"]`) splits its month in two: the larger half goes by waiting
-order, the other half is opened to be taken on the 1st at `GRAB_OPENS_HOUR` (UTC). A place is held for the officer for
+order, the other half is opened to be taken on the 1st at `GRAB_OPENS_HOUR` (the hall's time; the month too). A place is held for the officer for
 `HOLD` and is **not** taken back when the officer is late: the hall is reminded instead. One soul holds one place.
 
 A held place is three columns on the approved `RebirthApplication` (`seat_month` / `seat_source` / `seat_held_at`), not a
@@ -19,6 +19,7 @@ from django.db.models import Count, Exists, OuterRef, Q
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 
+from apps.core.dates import hall_month_start
 from apps.core.problems import Problem
 from apps.events.services import EventService
 from apps.notifications import messages
@@ -28,7 +29,7 @@ from apps.soul_accounts.models import RebirthApplication, RebirthApplicationStat
 from apps.souls.models import Soul, SoulState
 from apps.tenants.models import Tenant
 
-GRAB_OPENS_HOUR = 12
+GRAB_OPENS_HOUR = 20
 
 SEAT_REFUSALS = {
     "rebirth_not_approved": "The soul has no approved rebirth application in this life.",
@@ -48,17 +49,17 @@ class SeatRefused(Problem):
         super().__init__(409, code, SEAT_REFUSALS[code])
 
 
-def _month() -> datetime.date:
-    return services.month_start().date()
+def _month(hall) -> datetime.date:
+    return hall_month_start(hall).date()
 
 
-def grab_opens_at():
-    """This month's opening, past or not."""
-    return services.month_start().replace(hour=GRAB_OPENS_HOUR)
+def grab_opens_at(hall):
+    """This month's opening, past or not, by the hall's clock."""
+    return hall_month_start(hall).replace(hour=GRAB_OPENS_HOUR)
 
 
-def next_opening():
-    first = grab_opens_at()
+def next_opening(hall):
+    first = grab_opens_at(hall)
     if timezone.now() < first:
         return first
     return (first + datetime.timedelta(days=32)).replace(day=1)
@@ -66,7 +67,7 @@ def next_opening():
 
 def usage_by_form(hall) -> dict:
     """{form: {"queue": n, "grab": n, "held": n}}: places of this month taken by either half; `held` = not reborn yet."""
-    month = _month()
+    month = _month(hall)
     out = {form: {"queue": 0, "grab": 0, "held": 0} for form in RebirthForm.values}
 
     def add(rows, held):
@@ -78,7 +79,7 @@ def usage_by_form(hall) -> dict:
     add(RebirthApplication.objects.filter(soul__tenant=hall, seat_month=month).order_by()
         .values_list("desired_form", "seat_source").annotate(n=Count("pk")), True)
     add(Reincarnation.objects.filter(Q(quota_month__isnull=True) | Q(quota_month=month), tenant=hall,
-                                     reincarnated_at__gte=services.month_start()).order_by()
+                                     reincarnated_at__gte=hall_month_start(hall)).order_by()
         .values_list("rebirth_form", "quota_source").annotate(n=Count("pk")), False)
     return out
 
@@ -131,7 +132,7 @@ def _set(application, **values):
 
 def _hold(application, soul, source):
     """Under the soul's and the hall's locks."""
-    _set(application, seat_month=_month(), seat_source=source, seat_held_at=timezone.now(), **_PROPOSAL)
+    _set(application, seat_month=_month(soul.tenant), seat_source=source, seat_held_at=timezone.now(), **_PROPOSAL)
     EventService.log(soul, "REBIRTH_SEAT_TAKEN", {
         "application_id": str(application.pk), "rebirth_form": application.desired_form,
         "source": source, "month": application.seat_month.isoformat()[:7],
@@ -161,13 +162,13 @@ def state_of(soul) -> dict | None:
     reason = None
     if not in_line:
         reason = "soup_not_taken" if getattr(settings, "MENGPO_SOUP_REQUIRED", True) and services.needs_soup(soul) and soul.soup_taken_at is None else "not_in_line"
-    elif timezone.now() < grab_opens_at():
+    elif timezone.now() < grab_opens_at(soul.tenant):
         reason = "rebirth_grab_not_open"
     elif free["grab"] <= 0:
         reason = "rebirth_grab_full"
     return {"rebirth_form": form, "held": None, "held_until": None, "limit": limit,
             "position": ahead_of(application, line) + 1 if in_line else None,
-            "queue_left": free["queue"], "grab_left": free["grab"], "opens_at": next_opening(),
+            "queue_left": free["queue"], "grab_left": free["grab"], "opens_at": next_opening(soul.tenant),
             "can_grab": reason is None, "reason": reason}
 
 
@@ -187,7 +188,7 @@ def grab(soul_id) -> dict:
         limit = services.quota_of(hall).get(application.desired_form)
         if limit is None:
             raise SeatRefused("rebirth_path_unlimited")
-        if timezone.now() < grab_opens_at():
+        if timezone.now() < grab_opens_at(hall):
             raise SeatRefused("rebirth_grab_not_open")
         if left(hall, application.desired_form, limit)["grab"] <= 0:
             raise SeatRefused("rebirth_grab_full")
@@ -231,7 +232,7 @@ def spend(soul, form):
     another path goes back to its month."""
     hall = _lock_hall(soul)
     application = application_of(soul)
-    month, source = _month(), ""
+    month, source = _month(hall), ""
     if application is not None and application.seat_month is not None and application.desired_form == form:
         month, source = application.seat_month, application.seat_source
     else:

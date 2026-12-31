@@ -42,6 +42,13 @@ describe("the to-do type filter", () => {
     expect(glyph.props).toMatchObject({ accessibilityElementsHidden: true, importantForAccessibility: "no" });
   });
 
+  it("an approval's row names its soul: the title is the flow's", async () => {
+    mockTodo.mockResolvedValue({ data: { ...DATA, approvals: group([{ ...row("approval", "a1"), soul_name: "张三" }]) } });
+    mount();
+    expect(await screen.findByText("张三")).toBeTruthy();
+    expect(screen.getByText("t-a1")).toBeTruthy();
+  });
+
   it("shows every group when nothing is chosen, with a count in each chip's label", async () => {
     mount();
     expect(await screen.findByTestId("todo-group-approval")).toBeTruthy();

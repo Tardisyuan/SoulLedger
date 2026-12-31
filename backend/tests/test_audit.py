@@ -197,7 +197,7 @@ class TestAuditLogSignals:
         create_log_count = AuditLog.objects.count()
 
         # Delete
-        auth_client.delete(f"/api/v1/souls/{soul_id}/")
+        auth_client.delete(f"/api/v1/souls/{soul_id}/", {"reason": "dup"}, format="json")
 
         # Should have at least one more audit log
         assert AuditLog.objects.count() >= create_log_count + 1, "Should create audit log on delete"

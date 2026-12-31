@@ -92,6 +92,11 @@ def test_preview_never_writes(world):
     assert AuditLog.objects.count() == before_audit
 
 
+def test_control_characters_in_a_name_are_dropped_so_it_is_the_same_name(world):
+    r = _post(world["client"], PREVIEW, HEADER + _row() + _row(name="甲\u202e魂") + _row(name="\u202e"))
+    assert _errors(r) == [set(), {("name", "duplicate_in_file")}, {("name", "required")}]
+
+
 def test_preview_reports_every_bad_row_not_just_the_first(world):
     r = _post(world["client"], PREVIEW, HEADER + _row(name="") + _row(name="乙魂") + _row(civilization="MARS"))
     assert _errors(r) == [{("name", "required")}, set(), {("civilization", "invalid_civilization")}]
@@ -185,6 +190,11 @@ def test_civilization_must_be_the_importers_own(world):
 def test_a_future_birth_is_a_cell_error_on_birth_date(world):
     r = _post(world["client"], PREVIEW, HEADER + _row(birth_date="2999"))
     assert _errors(r) == [{("birth_date", "birth_in_future")}]
+
+
+def test_a_future_death_is_a_cell_error_on_death_date(world):
+    r = _post(world["client"], PREVIEW, HEADER + _row(death_date="2999"))
+    assert ("death_date", "death_in_future") in _errors(r)[0]
 
 
 def test_cross_tenant_commit_is_refused_and_writes_nothing(world):

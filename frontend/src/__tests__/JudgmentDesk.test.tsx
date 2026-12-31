@@ -1359,6 +1359,23 @@ describe("卷宗 · 台:去处 1–4", () => {
     expect(screen.queryByText(tZh("caseDesk.dossier.judge.full_text"))).toBeNull();
     expect(screen.getByText(tZh("caseDesk.dossier.judge.voided_note"))).toBeInTheDocument();
   });
+
+  it("落印后补记使读数变了的原审标「读数已变」(3-U6);未结的案子提示开案后新增了几条(1-U1),没有就不提", async () => {
+    judgmentApi.get.mockResolvedValue({ data: judgment({ is_final: true, verdict: "FAILED", concluded_at: "2026-06-01T08:00:00Z", workflow: "wf-1", voided: { ending: "READING_CHANGED", retrial: "j-new", retrial_case_number: "CN-2026-0043" } }) });
+    const a = renderPage();
+    expect(await screen.findByTestId("judgment-voided")).toHaveTextContent(tZh("caseDesk.dossier.judge.voided_reading_changed"));
+    a.unmount();
+
+    judgmentApi.get.mockResolvedValue({ data: judgment({ records_since_opening: 2 }) });
+    const b = renderPage();
+    expect(await screen.findByTestId("records-since-opening")).toHaveTextContent(tZh("judgment.admission.records_since_opening", { n: "2" }));
+    b.unmount();
+
+    judgmentApi.get.mockResolvedValue({ data: judgment({ records_since_opening: 0 }) });
+    renderPage();
+    await screen.findByTestId("evidence-admission");
+    expect(screen.queryByTestId("records-since-opening")).toBeNull();
+  });
 });
 
 describe("v3 · 资料舱", () => {
