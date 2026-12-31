@@ -563,9 +563,7 @@
       "verdict_retry": "重审",
       "reincarnate": "轮回 →",
       "reincarnate_confirm": "「{{name}}」转世后，这一世的灵魂账号随即停用，不能撤回。现在就办？",
-      "rebirth_target_hall": "获批投生到{{hall}}：办完后灵魂离开本殿，由那边接手。",
       "reincarnate_success": "轮回完成",
-      "reincarnate_success_across": "「{{name}}」已投生到{{hall}}",
       "rebirth_suggestion": "第十殿按结案时的功过建议：{{form}}",
       "rebirth_pick_form": "功过为负而未至地狱道，第十殿不作建议：请选择一道",
       "being_reborn": "灵魂正在轮回中…",
@@ -727,7 +725,8 @@
         "stage_na": "不适用"
       },
       "lifespan_not_yet": "阳寿到 {{date}}，未到之前不登记死亡。",
-      "rebirth_seat_held": "这个灵魂已有转生名额，{{date}} 前办理。"
+      "rebirth_seat_held": "这个灵魂已有转生名额，{{date}} 前办理。",
+      "reincarnate_confirm_to": "「{{name}}」将转入{{to}}。这一世的灵魂账号随即停用，不能撤回。现在就办？"
     },
     "date_problem_filter": "仅看有问题的",
     "balance_not_applicable": "不适用 — 详见灵魂详情",
@@ -1853,7 +1852,8 @@
         "reason": "理由",
         "reason_required": "请写明理由。"
       },
-      "whose_stop": "这一站归{{who}}裁决，这里只能查看。"
+      "whose_stop": "这一站归{{who}}裁决，这里只能查看。",
+      "terminate_reason_soul_reads": "灵魂会在 App 里读到这一句。"
     },
     "verdicts": {
       "passed": "通过",
@@ -2706,7 +2706,8 @@
         "term_not_applicable": "该去处不计年限：永恒之所与埃及的去处都没有年限。",
         "retry_has_no_destination": "「重审」不发落：这件案子会另开一案再审，清空发落再结案。",
         "passed_has_no_destination": "地府判无罪不发落：结案（审批流程走完）后直接进入轮回中，清空发落再结案。",
-        "heresy_goes_to_sixth_circle": "以「否认灵魂不灭」判不通过，只能去第六圈。清空去处再结案，会自动送往那里。"
+        "heresy_goes_to_sixth_circle": "以「否认灵魂不灭」判不通过，只能去第六圈。清空去处再结案，会自动送往那里。",
+        "long_term_reason_required": "刑期超过此处默认的十倍，要写明理由。"
       },
       "draft": "草稿 · 未提交",
       "filtered_by": "按裁决「{{verdict}}」过滤；不适用的列出但不可选，已满的仍可选。",
@@ -2716,7 +2717,9 @@
         "needs_denied_immortality": "只收登记为否认灵魂不灭的灵魂",
         "needs_neutral_life": "只收登记为中立者的灵魂",
         "needs_baptised": "未受洗或生于基督之前的灵魂不入天国，判通过入林勃"
-      }
+      },
+      "term_reason": "长刑期的理由",
+      "term_reason_hint": "超过此处默认 {{n}} 年的十倍，要写明理由，记入处置。"
     },
     "row_mark": {
       "mine": "待我处理"
@@ -3506,7 +3509,8 @@
       "save_failed": "容量保存失败",
       "near": "将满",
       "near_warning": "将满：在押 {{held}}，改为 {{cap}} 后占用 {{pct}}%。",
-      "keys": "Enter 保存 · Esc 取消"
+      "keys": "Enter 保存 · Esc 取消",
+      "no_capacity": "不设容量"
     },
     "kind": {
       "HALL": "殿",
@@ -4755,7 +4759,7 @@
     },
     "rebirth": {
       "title": "转生申请",
-      "subtitle": "灵魂提交的转生申请：审批进度、申诉与是否跨文明",
+      "subtitle": "灵魂提交的转生申请：审批进度与申诉",
       "filters": {
         "label": "按状态筛选",
         "all": "全部"
@@ -4775,11 +4779,6 @@
         "rejection_reason": "驳回理由",
         "cooldown": "冷却"
       },
-      "cross": {
-        "undecided": "尚未决定",
-        "yes": "跨文明",
-        "no": "本文明内"
-      },
       "appeal": {
         "none": "未申诉",
         "available": "可申诉一次（尚未使用）",
@@ -4788,19 +4787,12 @@
       "no_current_node": "申请已结束，没有待审节点",
       "statement_empty": "灵魂未填写",
       "open_workflow": "打开审批流程",
-      "cross_title": "是否跨文明（初审决定）",
-      "cross_hint": "仅在初审节点待决时，由该节点指定的审批人设置",
-      "cross_saved": "已保存",
-      "cross_failed": "保存失败",
-      "cross_not_approver": "只有初审节点指定的审批人可以决定",
-      "cross_not_in_initial": "初审已结束，不能再决定是否跨文明",
       "empty": "还没有转生申请",
       "empty_filtered": "该状态下没有申请",
       "cooldown_until": "冷却至 {{time}},期内灵魂不能重新申请",
       "step_appeal": "(申诉)",
       "cross_to": "跨文明 → {{hall}}",
-      "cross_no_targets": "眼下没有可投生的别的文明。",
-      "cross_target_refused": "这个去处不能选：殿已停用、是终局文明，或与原属同一文明。"
+      "cross_cancelled": "原定跨文明；跨文明转生已于 2027-01-01 取消，按本文明办理"
     },
     "cooldown": {
       "tabs": {
@@ -4892,7 +4884,8 @@
     "release_error": {
       "term_not_ended": "期满日还没到，不能释放。",
       "not_serving": "这份处置不在服刑中。",
-      "generic": "释放失败"
+      "generic": "释放失败",
+      "soul_lost": "灵魂失踪，刑期停着，找回之后才能释放。"
     },
     "flow_waiting": {
       "approval_in_progress": "审批流程还没走完：走完之后才能执行。",
@@ -4900,9 +4893,14 @@
       "approval_cancelled": "审批流程因跨域审判取消或管理员结束而中止，没有走完：不能直接执行。持改派权限的人可对这件审判「重开一案」。"
     },
     "term_overdue": "期满未释放",
-    "overdue_since": "期满于 {{date}}",
     "release_warning_by_civ": {
       "cn": "记下期满，灵魂离开这一站：受刑计划还有下一站就去下一站，没有就等候转生（或终局）。不可撤销。"
+    },
+    "archive_not_served": "还没服完的处置不能归档。",
+    "execute_refused": {
+      "soul_not_disposed": "灵魂此刻不在「已处置」，不能执行。",
+      "soul_lost": "灵魂失踪，找回之后才能执行。",
+      "plan_in_progress": "灵魂还在走去处计划，这份处置由计划执行。"
     }
   },
   "reincarnation": {
@@ -4942,7 +4940,9 @@
           "BLISS": "{{name}}永居至福岛，没有下一世。"
         }
       },
-      "rebirth_seat_required": "{{name}}前面还有灵魂在等。剩下的名额按等候先后发，或由灵魂在 App 里抢。"
+      "rebirth_seat_required": "{{name}}前面还有灵魂在等。剩下的名额按等候先后发，或由灵魂在 App 里抢。",
+      "rebirth_form_reason_required_suggested": "{{name}}按功过建议去{{form}}；改选别的道要写原因。",
+      "rebirth_form_required": "{{name}}没有建议的道，请先选一道。"
     },
     "next_continent": "下一世部洲 · 选填",
     "next_continent_same": "同本世",
@@ -4950,10 +4950,22 @@
     "next_continent_unset": "不指定",
     "desired_form": "灵魂所愿：{{form}}",
     "form_reason": "改道原因",
-    "form_reason_hint": "与灵魂所愿不同：写明原因，记入转生记录。",
+    "form_reason_hint": "与默认的道不同：写明原因，记入转生记录。",
     "forms_by_civ": {
       "gr": {
         "OTHER": "自择一生"
+      }
+    },
+    "propose": {
+      "needed": "{{desired}}眼下没有它的名额。改去{{form}}，要先由灵魂在 App 里同意。",
+      "action": "提请改道",
+      "sent": "已提请，等灵魂在 App 里答复",
+      "waiting": "已提请改去{{form}}，等灵魂答复",
+      "reason_hint": "写明原因。灵魂会读到这一句。",
+      "error": {
+        "rebirth_not_approved": "这个灵魂没有已批准的转生申请，不能提请改道。",
+        "rebirth_path_same": "选的就是灵魂所愿的那一道，不用提请。",
+        "rebirth_seat_held": "灵魂已有这一道的名额，可以直接办转生。"
       }
     }
   },
@@ -5074,7 +5086,7 @@
       "hall_name_egy": "殿司展示名(egy)",
       "description": "说明",
       "cooldown_days": "转生申请冷却天数",
-      "cooldown_hint": "最近一次终局驳回之后这么多天内不能再申请;0 到 365,留空用默认 30 天",
+      "cooldown_hint": "从第一次被驳回那天算起，这么多天内不能再申请；0 到 365，留空用默认 30 天。调短时，正在冷却的跟着缩短；调长不影响他们。",
       "cooldown_invalid": "请填 0 到 365 之间的整数",
       "claim_limit": "每位官员在手件数上限",
       "claim_limit_hint": "一位官员最多同时认领几件未结案的案子；1 到 100，留空用默认 5。管理员改派不受此限。",
@@ -5696,7 +5708,6 @@
       "rejection_reason": "驳回理由",
       "decided_at": "决定时间",
       "cross_civilization": "跨文明",
-      "cross_undecided": "待判官初审决定",
       "cross_yes": "是",
       "cross_no": "否",
       "appeal": "转生申诉",
@@ -5711,7 +5722,11 @@
       "appeal_rejection_reason": "申诉驳回理由",
       "not_recorded": "未记录",
       "new_result": "新结果",
-      "cross_to": "是 · 投生到{{hall}}"
+      "cross_to": "是 · 投生到{{hall}}",
+      "cross_cancelled": "已取消，按本文明办理",
+      "termination_reason": "终止理由",
+      "appeal_confirm_title": "提交转生申诉？",
+      "appeal_confirm_body": "每份申请只能申诉一次，提交后不能修改。"
     },
     "errors": {
       "invalid_credentials": "灵魂编号或密码错误",
@@ -5760,7 +5775,8 @@
       "rebirth_not_approved": "转生申请还没获批，不能抢名额",
       "account_reincarnated": "你已转生，上一世的账号停用了。请用这一世的初始密码登录。",
       "account_devoured": "这一世的账号已注销：心已交予阿米特。",
-      "soul_lost": "你的记录处于「失踪」状态，现在只能查看；殿司召回后恢复"
+      "soul_lost": "你的记录处于「失踪」状态，现在只能查看；殿司召回后恢复",
+      "rebirth_path_not_proposed": "殿里眼下没有请你改道，或者你已经答复过了。"
     },
     "lexicon": {
       "eg": {
@@ -6902,6 +6918,14 @@
         "CONFESSIONS": "四十二条否定告白还没记完",
         "HEARING": "判官判决"
       }
+    },
+    "path_change": {
+      "title": "殿里请你改一道转生",
+      "body": "你想去{{from}}，眼下没有名额。殿里请你改去{{to}}。你不同意，就保留原来的道，接着等名额。",
+      "accept": "同意改去{{to}}",
+      "decline": "保留{{from}}",
+      "accepted": "已同意改去{{to}}",
+      "declined": "已保留{{from}}"
     }
   },
   "soul_push": {
@@ -8129,7 +8153,7 @@
       "eternal_hint": "该界域是永久刑期，这一站只能排在最后",
       "years": "刑期（年）",
       "years_hint": "留空表示未记录",
-      "years_invalid": "请输入 0 或正整数",
+      "years_invalid": "请输入 1 到 100000 的整数",
       "notes": "备注",
       "submit": "提交",
       "submitted": "这一站已提交",
@@ -8326,7 +8350,8 @@
     },
     "list_empty_by_civ": {
       "cn": "没有符合条件的受刑计划"
-    }
+    },
+    "reject_reason": "理由（必填，提出方看得到）"
   },
   "seal": {
     "aria": "{{court}}之印"
@@ -9347,17 +9372,6 @@
       "confirm": "改派给{{name}}",
       "done": "已改派给{{name}}"
     },
-    "rebirth": {
-      "cross_civ_none": "⇄ 跨文明：不跨",
-      "cross_civ_body": "跨文明只能在初审定，要在电脑上定。现在批准，就按「不跨」定下来，以后不能再改。",
-      "approve_no_cross": "批准 · 不跨",
-      "decide_on_desk": "在电脑上定",
-      "cross_wanted": "申请去往别的文明，要在电脑上审。",
-      "cross_civ_to": "⇄ 跨文明：投生到{{hall}}",
-      "cross_civ_pick": "跨文明只能在初审定。选好去处再批准，批准后不能再改。",
-      "cross_option_none": "不跨",
-      "approve_cross": "批准 · 跨到{{hall}}"
-    },
     "dispatch": {
       "approved_next": "已批准。接收方殿还要在电脑上执行一次，灵魂才会动身。",
       "awaiting_receiver": "◐ 等接收方执行"
@@ -9560,13 +9574,12 @@
     "col_life": "第几世",
     "life_value": "第 {{from}} → {{to}} 世",
     "col_form": "转生形态",
-    "col_to": "去往界域",
+    "col_to": "上一世服刑界域",
     "col_time": "时间",
     "total": "共 {{n}} 条",
     "empty": "还没有转生记录",
     "awaiting": {
       "title": "已批准、待办转生",
-      "to": "投生到{{hall}}",
       "approved_on": "{{date}} 批准",
       "seat": "已有名额 · {{date}} 前办理",
       "seat_overdue": "已有名额 · 应于 {{date}} 前办理，已超期"
@@ -9585,7 +9598,8 @@
       "title": "{{civ}}没有转生",
       "body": "这里的路在处置之后结束，不再转生。转生申请只出现在地府和希腊。",
       "back": "回到概览"
-    }
+    },
+    "to_hall": "转入{{hall}}"
   },
   "hall_settings": {
     "visit": {

@@ -563,9 +563,7 @@
       "verdict_retry": "Retry",
       "reincarnate": "Reincarnate →",
       "reincarnate_confirm": "Once {{name}} is reborn, this life’s soul account closes and this cannot be undone. Go ahead?",
-      "rebirth_target_hall": "Approved to be reborn into {{hall}}: afterwards the soul leaves this hall and belongs there.",
       "reincarnate_success": "Reincarnation complete",
-      "reincarnate_success_across": "{{name}} was reborn into {{hall}}",
       "rebirth_suggestion": "Suggested by the tenth court from the merit and demerit at conclusion: {{form}}",
       "rebirth_pick_form": "Negative merit, but not low enough for the hell path: the tenth court gives no suggestion. Choose a path.",
       "being_reborn": "Soul is being reborn…",
@@ -727,7 +725,8 @@
         "stage_na": "not applicable"
       },
       "lifespan_not_yet": "The fated date is {{date}}; the death is not recorded before then.",
-      "rebirth_seat_held": "This soul holds a rebirth place, due by {{date}}."
+      "rebirth_seat_held": "This soul holds a rebirth place, due by {{date}}.",
+      "reincarnate_confirm_to": "{{name}} will be reborn into: {{to}}. This life’s soul account closes and this cannot be undone. Go ahead?"
     },
     "date_problem_filter": "Problems only",
     "balance_not_applicable": "Not applicable — see soul detail",
@@ -1853,7 +1852,8 @@
         "reason": "Reason",
         "reason_required": "Give a reason."
       },
-      "whose_stop": "This stop is decided by {{who}}; you can only view it."
+      "whose_stop": "This stop is decided by {{who}}; you can only view it.",
+      "terminate_reason_soul_reads": "The soul will read this in the App."
     },
     "verdicts": {
       "passed": "Passed",
@@ -2706,7 +2706,8 @@
         "term_not_applicable": "This destination takes no term: eternal realms and the Egyptian outcomes have none.",
         "retry_has_no_destination": "A RETRY sends the soul nowhere: the case is heard again. Clear the placement and conclude.",
         "passed_has_no_destination": "Acquitted in Diyu, the soul is not placed: once the case is concluded (and its approval flow completes) it awaits rebirth. Clear the placement and conclude.",
-        "heresy_goes_to_sixth_circle": "A soul failed for denying immortality goes only to the sixth circle. Clear the placement and conclude; it is routed there."
+        "heresy_goes_to_sixth_circle": "A soul failed for denying immortality goes only to the sixth circle. Clear the placement and conclude; it is routed there.",
+        "long_term_reason_required": "The term is more than ten times this realm’s default; give a reason."
       },
       "draft": "Draft · not submitted",
       "filtered_by": "Filtered by the verdict “{{verdict}}”; realms it cannot reach are listed but cannot be chosen, full ones still can.",
@@ -2716,7 +2717,9 @@
         "needs_denied_immortality": "only for a soul recorded as denying immortality",
         "needs_neutral_life": "only for a soul recorded as neutral in life",
         "needs_baptised": "not for a soul unbaptised or born before Christ; Passed sends it to Limbo"
-      }
+      },
+      "term_reason": "Reason for the long term",
+      "term_reason_hint": "More than ten times this realm’s default of {{n}} years: give the reason; it is kept with the disposition."
     },
     "row_mark": {
       "mine": "Awaiting me"
@@ -3506,7 +3509,8 @@
       "save_failed": "Could not save the capacity",
       "near": "nearly full",
       "near_warning": "Nearly full: {{held}} held; at {{cap}} it is {{pct}}% occupied.",
-      "keys": "Enter saves · Esc cancels"
+      "keys": "Enter saves · Esc cancels",
+      "no_capacity": "No limit"
     },
     "kind": {
       "HALL": "Court",
@@ -4755,7 +4759,7 @@
     },
     "rebirth": {
       "title": "Rebirth Applications",
-      "subtitle": "Applications filed by souls: review progress, appeals and the cross-civilization decision",
+      "subtitle": "Applications filed by souls: review progress and appeals",
       "filters": {
         "label": "Filter by status",
         "all": "All"
@@ -4775,11 +4779,6 @@
         "rejection_reason": "Rejection reason",
         "cooldown": "Cooldown"
       },
-      "cross": {
-        "undecided": "Not decided",
-        "yes": "Cross-civilization",
-        "no": "Within this civilization"
-      },
       "appeal": {
         "none": "No appeal",
         "available": "One appeal available (unused)",
@@ -4788,19 +4787,12 @@
       "no_current_node": "The application is closed; no step is pending",
       "statement_empty": "Left blank by the soul",
       "open_workflow": "Open the approval workflow",
-      "cross_title": "Cross-civilization (initial review decides)",
-      "cross_hint": "Set only while the initial review step is pending, by the approver that step names",
-      "cross_saved": "Saved",
-      "cross_failed": "Could not save",
-      "cross_not_approver": "Only the approver named by the initial review step can decide",
-      "cross_not_in_initial": "The initial review is over; cross-civilization can no longer be decided",
       "empty": "No rebirth applications yet",
       "empty_filtered": "No applications with this status",
       "cooldown_until": "Cooling down until {{time}}; the soul cannot apply again before then",
       "step_appeal": "(appeal)",
       "cross_to": "Cross-civilization → {{hall}}",
-      "cross_no_targets": "No other civilization takes rebirths right now.",
-      "cross_target_refused": "That hall cannot be chosen: it is closed, its civilization is terminal, or it is the soul’s own civilization."
+      "cross_cancelled": "Had been set to cross; cross-civilization rebirth ended on 2027-01-01, so it is handled in its own civilization"
     },
     "cooldown": {
       "tabs": {
@@ -4892,7 +4884,8 @@
     "release_error": {
       "term_not_ended": "The term has not ended yet; it cannot be released.",
       "not_serving": "This disposition is not being served.",
-      "generic": "Release failed"
+      "generic": "Release failed",
+      "soul_lost": "The soul is missing and its term is on hold; it can be released once found."
     },
     "flow_waiting": {
       "approval_in_progress": "The approval workflow is still running: execution waits for it to finish.",
@@ -4900,9 +4893,14 @@
       "approval_cancelled": "The approval workflow was stopped, by a cancelled cross-realm judgment or by an administrator, and never finished: it cannot be executed as is. Someone who holds the reassign-cases permission can reopen this judgment as a new case."
     },
     "term_overdue": "Term ended, not released",
-    "overdue_since": "Ended {{date}}",
     "release_warning_by_civ": {
       "cn": "Records the term as served and the soul leaves this stop: to the next stop of its sentence plan, or, if none is left, to await rebirth (or its final rest). This can’t be undone."
+    },
+    "archive_not_served": "A disposition that has not been served out cannot be archived.",
+    "execute_refused": {
+      "soul_not_disposed": "The soul is not awaiting its disposition right now, so this cannot be executed.",
+      "soul_lost": "The soul is missing; this can be executed once it is found.",
+      "plan_in_progress": "The soul is still on its placement plan, which executes this disposition itself."
     }
   },
   "reincarnation": {
@@ -4942,7 +4940,9 @@
           "BLISS": "{{name}} dwells in the Isles of the Blessed forever; there is no next life."
         }
       },
-      "rebirth_seat_required": "Other souls are ahead of {{name}}. The places left go by waiting order, or are taken by souls in the App."
+      "rebirth_seat_required": "Other souls are ahead of {{name}}. The places left go by waiting order, or are taken by souls in the App.",
+      "rebirth_form_reason_required_suggested": "{{form}} is suggested for {{name}} from merit and demerit; give a reason to choose another path.",
+      "rebirth_form_required": "There is no suggested path for {{name}}; choose one first."
     },
     "next_continent": "Continent of the next life · optional",
     "next_continent_same": "Same as this life",
@@ -4950,10 +4950,22 @@
     "next_continent_unset": "Not specified",
     "desired_form": "The soul asks for: {{form}}",
     "form_reason": "Reason for another path",
-    "form_reason_hint": "This differs from what the soul asked for: give the reason; it is kept with the rebirth.",
+    "form_reason_hint": "This differs from the default path: give the reason; it is kept with the rebirth.",
     "forms_by_civ": {
       "gr": {
         "OTHER": "A life of its own choosing"
+      }
+    },
+    "propose": {
+      "needed": "There is no place for it in {{desired}} now. To send it to {{form}} instead, the soul must agree in the App first.",
+      "action": "Ask the soul",
+      "sent": "Sent; waiting for the soul to answer in the App",
+      "waiting": "Asked to take {{form}} instead; waiting for the soul",
+      "reason_hint": "Give the reason. The soul will read it.",
+      "error": {
+        "rebirth_not_approved": "This soul has no approved rebirth application, so there is no path to change.",
+        "rebirth_path_same": "That is the path the soul already asked for.",
+        "rebirth_seat_held": "The soul already holds a place on its path; the rebirth can go ahead."
       }
     }
   },
@@ -5074,7 +5086,7 @@
       "hall_name_egy": "Hall name (egy)",
       "description": "Description",
       "cooldown_days": "Rebirth application cooldown (days)",
-      "cooldown_hint": "Days after the last final rejection before a soul may apply again; 0 to 365, empty uses the default of 30",
+      "cooldown_hint": "Days from the first rejection before a soul may apply again; 0 to 365, empty uses the default of 30. Shortening it also shortens cooldowns already running; lengthening it does not affect them.",
       "cooldown_invalid": "Enter a whole number from 0 to 365",
       "claim_limit": "Open cases per officer",
       "claim_limit_hint": "How many open cases one officer may claim at once; 1 to 100, empty uses the default of 5. Reassigning is not limited.",
@@ -5696,7 +5708,6 @@
       "rejection_reason": "Reason for rejection",
       "decided_at": "Decided",
       "cross_civilization": "Cross-civilization",
-      "cross_undecided": "To be decided at first review",
       "cross_yes": "Yes",
       "cross_no": "No",
       "appeal": "Rebirth appeal",
@@ -5711,7 +5722,11 @@
       "appeal_rejection_reason": "Appeal rejected because",
       "not_recorded": "Not recorded",
       "new_result": "New result",
-      "cross_to": "Yes · reborn into {{hall}}"
+      "cross_to": "Yes · reborn into {{hall}}",
+      "cross_cancelled": "No longer offered; handled in your own civilization",
+      "termination_reason": "Why it was ended",
+      "appeal_confirm_title": "Submit your rebirth appeal?",
+      "appeal_confirm_body": "Each application can be appealed once, and you can’t change it after you submit."
     },
     "errors": {
       "invalid_credentials": "Wrong soul code or password",
@@ -5760,7 +5775,8 @@
       "rebirth_not_approved": "Your rebirth application is not approved yet",
       "account_reincarnated": "You have been reborn and the last life’s account is closed. Sign in with this life’s initial password.",
       "account_devoured": "This life’s account is closed: the heart has gone to Ammit.",
-      "soul_lost": "Your record is marked lost, so you can only read for now; this ends when the hall recalls you"
+      "soul_lost": "Your record is marked lost, so you can only read for now; this ends when the hall recalls you",
+      "rebirth_path_not_proposed": "Your hall is not asking you to change path, or you have already answered."
     },
     "lexicon": {
       "eg": {
@@ -6902,6 +6918,14 @@
         "CONFESSIONS": "The forty-two negative confessions are still being recorded",
         "HEARING": "The judge’s verdict"
       }
+    },
+    "path_change": {
+      "title": "Your hall asks you to take another path",
+      "body": "You asked for {{from}}, and there is no place now. Your hall asks you to take {{to}} instead. If you don’t agree, you keep your path and go on waiting for a place.",
+      "accept": "Take {{to}}",
+      "decline": "Keep {{from}}",
+      "accepted": "You agreed to take {{to}}",
+      "declined": "You kept {{from}}"
     }
   },
   "soul_push": {
@@ -8129,7 +8153,7 @@
       "eternal_hint": "This realm is an eternal term; this stop must be last",
       "years": "Term (years)",
       "years_hint": "Leave empty if not recorded",
-      "years_invalid": "Enter a whole number, zero or more",
+      "years_invalid": "Enter a whole number from 1 to 100000",
       "notes": "Notes",
       "submit": "Submit",
       "submitted": "Stop submitted",
@@ -8326,7 +8350,8 @@
     },
     "list_empty_by_civ": {
       "cn": "No sentence plans match"
-    }
+    },
+    "reject_reason": "Reason (required; the hall that asked will see it)"
   },
   "seal": {
     "aria": "Seal of {{court}}"
@@ -9347,17 +9372,6 @@
       "confirm": "Reassign to {{name}}",
       "done": "Reassigned to {{name}}"
     },
-    "rebirth": {
-      "cross_civ_none": "⇄ Cross-civilisation: no",
-      "cross_civ_body": "Cross-civilisation can only be set at first review, on a computer. Approving now sets it to “no” for good.",
-      "approve_no_cross": "Approve · no cross",
-      "decide_on_desk": "Decide on computer",
-      "cross_wanted": "This asks for another civilisation; review it on a computer.",
-      "cross_civ_to": "⇄ Cross-civilisation: to {{hall}}",
-      "cross_civ_pick": "Cross-civilisation is set at first review. Choose where the soul goes, then approve; it cannot be changed afterwards.",
-      "cross_option_none": "No cross",
-      "approve_cross": "Approve · to {{hall}}"
-    },
     "dispatch": {
       "approved_next": "Approved. The receiving hall still has to carry it out on a computer before the soul moves.",
       "awaiting_receiver": "◐ Waiting for receiving hall"
@@ -9560,13 +9574,12 @@
     "col_life": "Life",
     "life_value": "Life {{from}} → {{to}}",
     "col_form": "Form",
-    "col_to": "To realm",
+    "col_to": "Realm served in",
     "col_time": "Time",
     "total": "{{n}} records",
     "empty": "No rebirths yet",
     "awaiting": {
       "title": "Approved, rebirth to be done",
-      "to": "To {{hall}}",
       "approved_on": "Approved {{date}}",
       "seat": "Place held · due by {{date}}",
       "seat_overdue": "Place held · was due by {{date}}, overdue"
@@ -9585,7 +9598,8 @@
       "title": "No rebirth in the {{civ}} tradition",
       "body": "Here the road ends with the disposition; no soul is reborn. Rebirth applications exist only in Diyu and Greece.",
       "back": "Back to the overview"
-    }
+    },
+    "to_hall": "Into {{hall}}"
   },
   "hall_settings": {
     "visit": {
