@@ -38,6 +38,11 @@ POST /auth/refresh/
 Body: { "refresh": "jwt..." }
 ```
 
+A refused login is 401 with `remaining_attempts`; `code` is `account_disabled` only when the password was right and
+the account is deactivated, so it never tells a guesser which accounts exist. It counts against the same limits.
+Usernames are matched without regard to case. `GET /auth/profile/logins/` lists the caller's own recent sign-ins;
+`POST /auth/officer-link/check/` says whether an invite or reset link still works (`ok` / `expired` / `invalid`).
+
 The web client opts out of handling the refresh token (2026-10-29, `apps/authentication/refresh_cookie.py`):
 with the request header `X-Auth-Cookie: 1`, every response that issues tokens (login, `mfa/verify/`, refresh,
 change-password) leaves `refresh` out of the body and sets it as the httpOnly, `SameSite=Strict` cookie
@@ -263,12 +268,12 @@ The soul's own `GET /me/` carries `capture_warrant` `{status, issued_at}` (åœ°åº
 |--------|----------|-------------|
 | GET | /users/ | List users (`?search=`, `?role=`, `?is_active=`, `?mfa=`, `?organization=` includes sub-units) |
 | POST | /users/ | Create user (a hall member who is not ADMIN needs an `organization` of that hall) |
-| PATCH | /users/{id}/ | Update user (no `password`; `is_active=false` is a deactivation, see below) |
-| DELETE | /users/{id}/ | Soft-delete user (same rules as deactivate) |
+| PATCH | /users/{id}/ | Update user (no `password`; `is_active=false` is a deactivation, see below; a new `role` that cannot handle the open work is a 409 `officer_has_open_work` unless `handover_to` is given) |
+| DELETE | /users/{id}/ | Move the user to the recycle bin (same rules as deactivate); restored accounts come back deactivated |
 | POST | /users/{id}/reset_password/ | Void the password, sign out everywhere, answer `{link, expires_in}`: a single-use setup link (no password is returned) |
 | POST | /users/{id}/deactivate/ | Deactivate; 409 `officer_has_open_work` unless `handover_to` names an active officer of the hall |
-| POST | /users/batch_activate/, /users/batch_deactivate/ | Batch toggle; ADMIN accounts and the caller are left out, officers with open work come back in `held` |
-| POST | /users/{id}/assign_roles/ | Primary `role` and `extra_roles` |
+| POST | /users/batch_activate/, /users/batch_deactivate/ | Batch toggle; ADMIN accounts and the caller are left out, officers with open work come back in `held`, everyone else left alone in `skipped` with a `reason` |
+| POST | /users/{id}/assign_roles/ | Primary `role` and `extra_roles`; same 409 and `handover_to` as PATCH |
 | POST | /users/{id}/reset-mfa/ | Reset two-step verification (reason required) |
 
 Scope (2026-10-29, `apps/authentication/views.py`): the hall-less ADMIN sees every hall; anyone else, a
@@ -276,7 +281,8 @@ hall-bound ADMIN included, only their own hall, narrowed further by the role dat
 `user.manage` who is not ADMIN never sees an ADMIN account; MODERATOR may never hold the code. Any write to
 another ADMIN (edit, roles, reset password, reset-mfa, deactivate, delete) is only for the hall-less ADMIN and
 needs the caller's own TOTP or recovery code (403 `second_factor_required` without it). Nobody deactivates or
-deletes themselves; deactivating or deleting ends every session (refresh tokens, devices, push registrations,
+deletes themselves, and a hall's last administrator in service cannot be deactivated, deleted, demoted or moved
+(409 `last_hall_admin`); deactivating or deleting ends every session (refresh tokens, devices, push registrations,
 sockets). A role change pushes a permission refresh to that user's open sockets.
 
 Online sessions: `GET /auth/admin/sessions/` lists who is signed in (officers and souls),
