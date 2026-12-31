@@ -7,7 +7,9 @@ import logging
 from django.db import DatabaseError, transaction
 
 from apps.core.problems import Refusal
+from apps.judgment import claims
 from apps.judgment.models import Judgment, case_civilization
+from apps.realms.cosmology import no_appeal_code
 from apps.soul_accounts import rebirth
 from apps.souls.models import Civilization
 from apps.workflow import cosign, decision_codes, stand_in, subjects
@@ -39,14 +41,14 @@ class WorkflowInProgressError(Exception):
         self.workflow = workflow
 
 
-class NoAppealAboveMinosError(ValueError):
-    """A Greek APPEAL workflow: Minos's judgment is final (docs/02_希腊冥府审判与人物详解.md §5.2, user 2026-10-27).
-    A ``ValueError`` so every caller that already refuses an invalid case type refuses this one too."""
+class NoAppealError(ValueError):
+    """An APPEAL workflow where the hall's judgment is the last word: Minos's (docs/02_希腊冥府审判与人物详解.md §5.2,
+    user 2026-10-27), the Hall of Two Truths' (user 2027-01-01). `code` is `cosmology.no_appeal_code`'s, the soul-side
+    refusal's too. A ``ValueError`` so every caller that already refuses an invalid case type refuses this one too."""
 
-    code = "no_appeal_above_minos"
-
-    def __init__(self):
-        super().__init__("Minos's judgment cannot be appealed: there is no Greek appeal flow.")
+    def __init__(self, code):
+        super().__init__("This hall's judgment is the last word: it has no appeal flow.")
+        self.code = code
 
 
 class OriginFlowOpenError(ValueError):
@@ -224,8 +226,8 @@ class WorkflowService:
         Returns:
             Error message if invalid, None if valid
         """
-        if civilization == Civilization.GREEK and case_type == CaseType.APPEAL:
-            return str(NoAppealAboveMinosError())
+        if case_type == CaseType.APPEAL and (code := no_appeal_code(civilization)):
+            return str(NoAppealError(code))
         valid_types = VALID_CASE_TYPES_BY_CIVILIZATION.get(civilization, set())
         if case_type not in valid_types:
             return (
@@ -758,8 +760,8 @@ class WorkflowService:
         civilization = case_civilization(judgment) if judgment is not None else soul.civilization
         validation_error = cls.validate_civilization_case_type(civilization, case_type)
         if validation_error:
-            if civilization == Civilization.GREEK and case_type == CaseType.APPEAL:
-                raise NoAppealAboveMinosError()
+            if case_type == CaseType.APPEAL and (code := no_appeal_code(civilization)):
+                raise NoAppealError(code)
             raise ValueError(validation_error)
         if case_type == CaseType.APPEAL:
             from apps.judgment.weighing import origin_flow_open
@@ -888,6 +890,9 @@ class WorkflowService:
             if not workflow.terminate(user=user, reason=reason):
                 return False
             EventService.log_workflow_terminated(workflow, reason, actor=getattr(user, "username", None) or "system")
+            if workflow.judgment is not None and workflow.decides_judgment:
+                claims.tell_holder(workflow.judgment, workflow.judgment.concluded_by_id, user,
+                                   "judgment_flow_ended_for_you", reason)
         return True
 
     @staticmethod
@@ -994,7 +999,7 @@ class WorkflowService:
             qs = User.objects.filter(role=node.approver_role, tenant_id=tenant_id)
         else:
             return User.objects.none()
-        return qs.filter(is_active=True)
+        return qs.filter(is_active=True).exclude(pk__in=stand_in.recused_ids(node.workflow))
 
     @classmethod
     def notify_designated(cls, workflow, node, *, kind: str, category: str | None = None, **extra) -> int:
@@ -1059,7 +1064,7 @@ class DecisionRefusedError(Refusal):
 
 
 def decide(workflow: ApprovalWorkflow, user, verdict: str, *, node_id=None, notes: str = "",
-           soul_reason: str = "", require_reason: bool = False) -> None:
+           soul_reason: str = "") -> None:
     """A person's decision on a node: who may decide it, whether it is the stop the flow stands on, owed co-signatures,
     the reasons a refusal needs — then `complete_node` and the soul's timeline, in one transaction; the announcement
     after it commits. Raises `DecisionRefusedError`, and lets the end-of-flow hooks' refusals through (the view
@@ -1112,8 +1117,8 @@ def decide(workflow: ApprovalWorkflow, user, verdict: str, *, node_id=None, note
             raise DecisionRefusedError(said, "reason_required",
                                        errors=[{"field": "rejection_reason_for_soul", "code": "required",
                                                 "detail": said}])
-        # 官员端 App 驳回必须写理由(`require_reason`,桌面端不传)。转生申请的理由由上面那道检查负责。
-        if require_reason and not passing and not notes.strip() and not for_soul:
+        # 驳回必须写理由(2027-01-01 起每个入口一样)。转生申请的理由由上面那道检查负责。
+        if not passing and not notes.strip() and not for_soul:
             raise DecisionRefusedError("驳回必须写理由。", "reason_required")
 
         # 决定与给灵魂的理由同一事务(申请状态的同步在 `complete_node` 的 `_finish` 里,也在这个事务里)。

@@ -200,7 +200,7 @@ def test_the_endpoint_still_refuses_a_case_type_the_civilization_has_not(seeded)
 @pytest.mark.django_db
 def test_a_greek_appeal_is_refused_at_both_doors(seeded):
     """No appeal above Minos (docs/02_希腊冥府审判与人物详解.md §5.2): a clean 400 with a code, not a built flow."""
-    from apps.workflow.services import NoAppealAboveMinosError
+    from apps.workflow.services import NoAppealError
 
     tenant = _tenant(Civilization.GREEK)
     client = APIClient(**_bearer(_admin(tenant, "appeal_greek_admin")))
@@ -208,7 +208,7 @@ def test_a_greek_appeal_is_refused_at_both_doors(seeded):
     response = client.post("/api/v1/workflows/create_from_judgment/",
                            {"judgment_id": str(judgment.id), "is_appeal": True}, format="json")
     assert response.status_code == 400 and response.data["code"] == "appeal_not_from_judgment", response.data
-    with pytest.raises(NoAppealAboveMinosError):
+    with pytest.raises(NoAppealError):
         WorkflowService.create_from_judgment(judgment, is_appeal=True)
     response = client.post("/api/v1/workflows/start/",
                            {"soul": str(judgment.soul_id), "case_type": CaseType.APPEAL, "reason": "申诉"}, format="json")

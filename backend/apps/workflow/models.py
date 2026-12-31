@@ -1728,6 +1728,9 @@ class ApprovalNode(AuditUserFields, models.Model):
         user_tenant_id = getattr(user, "tenant_id", None)
         if self.segment_id is not None and user_tenant_id is not None and user_tenant_id != self.segment.tenant_id:
             return False
+        # 申诉流程一律回避原判官(用户 2027-01-01),加签、会签、按角色的站也一样。
+        if user.pk in stand_in.recused_ids(self.workflow):
+            return False
         # 加签: a co-signer who has not signed yet may act on the node.
         if self.cosigners_json:
             from apps.workflow import cosign
