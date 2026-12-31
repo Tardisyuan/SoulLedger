@@ -58,6 +58,7 @@ export interface DataGridProps<T> {
   page?: number
   totalPages?: number
   totalCount?: number
+  totalCapped?: boolean
   onPageChange?: (page: number) => void
 
   selection?: DataGridSelection<T>
@@ -126,6 +127,7 @@ export function DataGrid<T>({
   page,
   totalPages,
   totalCount,
+  totalCapped,
   onPageChange,
   selection,
   groupHeader,
@@ -271,6 +273,7 @@ export function DataGrid<T>({
         page={page}
         totalPages={totalPages}
         totalCount={totalCount}
+        totalCapped={totalCapped}
         onPageChange={onPageChange}
       />
     </div>

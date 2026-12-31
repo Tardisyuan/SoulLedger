@@ -17448,6 +17448,8 @@ export interface components {
              */
             previous?: string | null;
             results: components["schemas"]["AuditLog"][];
+            /** @description true: there are more than `count`; the pages end there, filter instead. */
+            count_capped: boolean;
         };
         PaginatedAwaitingRebirthList: {
             /** @example 123 */
@@ -18060,6 +18062,8 @@ export interface components {
              */
             previous?: string | null;
             results: components["schemas"]["SoulEvent"][];
+            /** @description true: there are more than `count`; the pages end there, filter instead. */
+            count_capped: boolean;
         };
         PaginatedSoulInteractions: {
             count: number;
@@ -30912,6 +30916,8 @@ export interface operations {
                          */
                         previous?: string | null;
                         results: string[];
+                        /** @description true: there are more than `count`; the pages end there, filter instead. */
+                        count_capped: boolean;
                     };
                 };
             };

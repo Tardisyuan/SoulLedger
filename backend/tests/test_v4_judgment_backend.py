@@ -9,6 +9,7 @@ from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
 import pytest
+from django.db.models import Q
 from django.utils import timezone
 
 from apps.events.models import SoulEvent
@@ -271,6 +272,27 @@ def test_hall_stats_average_leaves_out_time_on_hold(cn_judge, cn_tenant):
     Judgment.all_objects.filter(pk=case.pk).update(
         claimable_since=case.concluded_at - timedelta(days=3), deferred_total=timedelta(days=1))
     assert cn_judge.get(f"{BASE}hall-stats/").data["avg_days"] == 2.0
+
+
+@pytest.mark.django_db
+def test_the_weeks_are_the_halls_and_the_desk_month_is_the_overviews(cn_judge, cn_tenant):
+    """分周在数据库里做(`TruncWeek`),按本殿时区:上海周一 00:30 的一件还是 UTC 的周日。
+    变异:TruncWeek 不给 tzinfo → 上周 2、本周 0,红;month_done_pct 不数已结 → 0,红。"""
+    from apps.judgment import hall_stats
+
+    now = timezone.now().replace(year=2026, month=12, day=23, hour=4)  # 周三
+    monday = now.replace(day=20, hour=16, minute=30)  # 上海 12-21 周一 00:30
+    for name, at in (("本周", monday), ("上周", monday - timedelta(hours=1))):
+        case = _case(cn_tenant, name=name)
+        case.conclude("FAILED", "")
+        Judgment.all_objects.filter(pk=case.pk).update(concluded_at=at)
+    _case(cn_tenant, name="未结")
+    pending = Judgment.objects.filter(is_final=False)
+    weeks = hall_stats.overview(Judgment.objects.all(), Q(is_final=False), cn_tenant, now=now)["weeks"]
+    assert [w["concluded"] for w in weeks[-3:]] == [0, 1, 1]
+    Judgment.all_objects.filter(is_final=True).update(concluded_at=timezone.now())
+    assert hall_stats.overview(Judgment.objects.all(), Q(is_final=False), cn_tenant)["month_done_pct"] == 67
+    assert hall_stats.month_done_pct(Judgment.objects.all(), pending.count(), cn_tenant) == 67
 
 
 @pytest.mark.django_db

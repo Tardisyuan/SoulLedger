@@ -186,7 +186,6 @@ class Disposition(ArchivableMixin, AuditUserFields, models.Model):
         verbose_name_plural = "Dispositions"
         indexes = [
             models.Index(fields=["tenant", "created_at"]),
-            models.Index(fields=["soul"]),
             models.Index(fields=["is_executed"]),
             models.Index(fields=["soul", "cycle"]),
         ]

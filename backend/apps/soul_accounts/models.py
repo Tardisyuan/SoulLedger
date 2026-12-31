@@ -40,6 +40,10 @@ class SoulAccount(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="soul_account"
     )
     soul = models.ForeignKey("souls.Soul", on_delete=models.DO_NOTHING, db_constraint=False, related_name="accounts")
+    #: 灵魂此刻在哪个殿:`Soul.tenant` 的冗余,只为在控制库上按殿筛账号(朋友圈、搜人),不必把一殿几十万个灵魂 id
+    #: 读出来再 IN(2026-12-31 压测:一次 3.6 秒)。只由 `tenants/soul_directory.py` 写,别处判断「在哪」照旧读 `Soul.tenant`。
+    soul_tenant = models.ForeignKey(
+        "tenants.Tenant", null=True, blank=True, editable=False, on_delete=models.SET_NULL, related_name="+")
     cycle = models.PositiveIntegerField(help_text="这个账号属于第几世;0 是第一世。")
     previous_account = models.OneToOneField(
         "self", null=True, blank=True, on_delete=models.SET_NULL, related_name="next_account"
@@ -72,6 +76,11 @@ class SoulAccount(models.Model):
                 name="soul_account_one_current",
             ),
         ]
+
+    def save(self, *args, **kwargs):
+        if self._state.adding and self.soul_tenant_id is None:
+            self.soul_tenant_id = self.soul.tenant_id
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return f"{self.soul_id} cycle {self.cycle}"

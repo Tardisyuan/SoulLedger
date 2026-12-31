@@ -194,11 +194,13 @@ class SoulEvent(AuditUserFields, models.Model):
         on_delete=models.PROTECT,
         related_name="soul_events",
         null=True,
+        db_index=False,  # (tenant, create_time) below serves it; every event paid for the second index
     )
     soul = models.ForeignKey(
         "souls.Soul",
         on_delete=models.DO_NOTHING, db_constraint=False,
         related_name="events",
+        db_index=False,  # (soul, create_time) below serves it
     )
     event_type = models.CharField(max_length=50, choices=EventType.choices)
     payload = models.JSONField(default=dict)
@@ -212,6 +214,10 @@ class SoulEvent(AuditUserFields, models.Model):
             models.Index(fields=["soul", "create_time"]),
             models.Index(fields=["event_type"]),
             models.Index(fields=["tenant", "create_time"]),
+            # The events page of a hall also lists its souls residing away (`residence_read_q`): an OR across the
+            # soul, which no (tenant, …) index orders. Read newest first and filtered, 20 rows come at once (27 s
+            # with 13 million events, 2026-12-31).
+            models.Index(fields=["create_time"], name="soulevent_time_idx"),
             # 事件页按类型筛 + 日期区间(`date_range_q`,半开区间才走得上它)。
             models.Index(fields=["tenant", "event_type", "create_time"], name="soulevent_tenant_type_time_idx"),
         ]

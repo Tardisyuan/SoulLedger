@@ -43,6 +43,8 @@ export interface UserFilters {
 
 export interface PaginatedResponse<T> {
   count: number;
+  /** Only the logs that stop counting at 10 000 (events, audit): there are more than `count`. */
+  count_capped?: boolean;
   next: string | null;
   previous: string | null;
   results: T[];

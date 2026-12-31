@@ -345,6 +345,8 @@ class Soul(ArchivableMixin, AuditUserFields, models.Model):
             # The default list order is `-create_time`, always inside one tenant;
             # without this PostgreSQL sorts the tenant's rows on every page.
             models.Index(fields=["tenant", "-create_time"], name="souls_soul_tenant_created_idx"),
+            # ... and the same list with the souls residing away in it (tenant OR home_tenant): see SoulEvent's.
+            models.Index(fields=["create_time"], name="souls_soul_created_idx"),
             models.Index(fields=["tenant", "name"], name="souls_soul_tenant_name_idx"),
             models.Index(fields=["tenant", "owner_org"], name="souls_soul_tenant_owner_idx"),
             # 待重算的灵魂(`record_models.py` 打标、重算清标);常态只有极少数行。

@@ -133,6 +133,7 @@ class SoulRecord(AuditUserFields, models.Model):
         Soul,
         on_delete=models.DO_NOTHING, db_constraint=False,
         related_name="records",
+        db_index=False,  # (soul, …) below serve it
     )
     record_type = models.CharField(max_length=20, choices=RecordType.choices)
     category = models.CharField(
@@ -156,6 +157,7 @@ class SoulRecord(AuditUserFields, models.Model):
         "tenants.Tenant",
         on_delete=models.CASCADE,
         related_name="soul_records",
+        db_index=False,  # (tenant, …) below serves it
         null=True,
         blank=True,
     )

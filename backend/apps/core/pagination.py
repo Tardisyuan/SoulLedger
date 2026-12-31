@@ -8,7 +8,9 @@ database and by the shards differed on 115 (the Greek shadow diff (not in this r
 export). With the pk last, both answer one order (tests/test_sharded_reads_equal_single_db.py compares every
 page and every export line).
 """
+from django.core.paginator import Paginator
 from django.db.models.query import ModelIterable, QuerySet
+from django.utils.functional import cached_property
 from rest_framework.pagination import PageNumberPagination
 
 
@@ -31,3 +33,35 @@ class TotalOrderPagination(PageNumberPagination):
 
     def paginate_queryset(self, queryset, request, view=None):
         return super().paginate_queryset(total_order(queryset), request, view)
+
+
+class _CappedPaginator(Paginator):
+    CAP = 10_000
+
+    @cached_property
+    def _counted(self):
+        return self.object_list.order_by()[:self.CAP + 1].count()
+
+    @cached_property
+    def count(self):
+        return min(self._counted, self.CAP)
+
+
+class CappedCountPagination(TotalOrderPagination):
+    """For a log that only grows: counts to 10 000 and stops. Counting one hall's 3 million events took 4 s a page
+    (2026-12-31), and nobody turns to page 501: they filter. `count_capped` says that `count` is "at least"."""
+
+    django_paginator_class = _CappedPaginator
+
+    def get_paginated_response(self, data):
+        response = super().get_paginated_response(data)
+        paginator = self.page.paginator
+        response.data["count_capped"] = paginator._counted > paginator.CAP
+        return response
+
+    def get_paginated_response_schema(self, schema):
+        out = super().get_paginated_response_schema(schema)
+        out["properties"]["count_capped"] = {
+            "type": "boolean", "description": "true: there are more than `count`; the pages end there, filter instead."}
+        out["required"] = [*out["required"], "count_capped"]
+        return out

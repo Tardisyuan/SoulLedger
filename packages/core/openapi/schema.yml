@@ -7971,6 +7971,7 @@ paths:
                 required:
                 - count
                 - results
+                - count_capped
                 properties:
                   count:
                     type: integer
@@ -7989,6 +7990,10 @@ paths:
                     type: array
                     items:
                       type: string
+                  count_capped:
+                    type: boolean
+                    description: 'true: there are more than `count`; the pages end
+                      there, filter instead.'
           description: ''
   /api/v1/judgment/:
     get:
@@ -39542,6 +39547,7 @@ components:
       required:
       - count
       - results
+      - count_capped
       properties:
         count:
           type: integer
@@ -39560,6 +39566,10 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/AuditLog'
+        count_capped:
+          type: boolean
+          description: 'true: there are more than `count`; the pages end there, filter
+            instead.'
     PaginatedAwaitingRebirthList:
       type: object
       required:
@@ -40516,6 +40526,7 @@ components:
       required:
       - count
       - results
+      - count_capped
       properties:
         count:
           type: integer
@@ -40534,6 +40545,10 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/SoulEvent'
+        count_capped:
+          type: boolean
+          description: 'true: there are more than `count`; the pages end there, filter
+            instead.'
     PaginatedSoulInteractions:
       type: object
       properties:

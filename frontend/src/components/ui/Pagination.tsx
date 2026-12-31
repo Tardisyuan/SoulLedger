@@ -8,6 +8,8 @@ interface PaginationProps {
   page: number;
   totalPages: number;
   count: number;
+  /** There are more than `count` (`PaginatedResponse.count_capped`): shown as "10000+". */
+  countCapped?: boolean;
   onPageChange: (page: number) => void;
   showInfo?: boolean;
 }
@@ -32,7 +34,7 @@ interface PaginationProps {
  * back to the current page. It syncs FROM `page` when the page changes
  * elsewhere, and is otherwise theirs.
  */
-export function Pagination({ page, totalPages, count, onPageChange, showInfo = true }: PaginationProps) {
+export function Pagination({ page, totalPages, count, countCapped, onPageChange, showInfo = true }: PaginationProps) {
   const { t } = useI18n();
   const [draft, setDraft] = useState(String(page));
 
@@ -70,7 +72,7 @@ export function Pagination({ page, totalPages, count, onPageChange, showInfo = t
           {t("pagination.info", {
             page: String(page),
             total: String(Math.max(1, totalPages)),
-            count: String(count),
+            count: countCapped ? `${count}+` : String(count),
           })}
         </p>
       )}

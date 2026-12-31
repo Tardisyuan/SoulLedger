@@ -111,8 +111,13 @@ describe("每个 DomainEnum 命名空间在三份 bundle 里都存在", () => {
       });
       expect({ ns, "zh-Hans": keysets[1] }).toEqual({ ns, "zh-Hans": keysets[0] });
       // egy 可以恰好缺 egyPendingKeys.json 里列的键(Design 还没给词;懒加载时读 zh-Hans),别的不许缺。
-      const pending = new Set((egyPendingKeys as string[]).filter((k) => k.startsWith(`${ns}.`)).map((k) => k.slice(ns.length + 1)));
-      expect({ ns, egy: keysets[2] }).toEqual({ ns, egy: keysets[0].filter((k) => !pending.has(k)) });
+      // 成员本身是一组键时(`disposition.after_term.*`),组里每一个都在待补清单上才算待补。
+      const isPending = (key: string, value: unknown): boolean =>
+        typeof value === "object" && value !== null
+          ? Object.entries(value).every(([k, v]) => isPending(`${key}.${k}`, v))
+          : (egyPendingKeys as string[]).includes(key);
+      const zh = (resolve(BUNDLES["zh-Hans"], ns) ?? {}) as Record<string, unknown>;
+      expect({ ns, egy: keysets[2] }).toEqual({ ns, egy: keysets[0].filter((k) => !isPending(`${ns}.${k}`, zh[k])) });
     }
   });
 });

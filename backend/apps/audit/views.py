@@ -17,7 +17,7 @@ from rest_framework.response import Response
 from apps.core.csv_safe import csv_safe
 from apps.core.dates import caller_hall_tz, date_range_q, parse_date_param  # noqa: F401  re-exported
 from apps.core.exports import EXPORT_MAX_ROWS, record_export, refuse_if_too_many
-from apps.core.pagination import total_order
+from apps.core.pagination import CappedCountPagination, total_order
 from apps.core.permissions import CodenamePermission, TenantPermission
 from apps.core.problems import problem
 from apps.core.tenant import is_hall_less_admin, reaches_hall, request_tenant, scope_to_tenant
@@ -179,6 +179,7 @@ class AuditLogViewSet(CodenameViewSetMixin, viewsets.ReadOnlyModelViewSet):
     # `?search=` (SearchFilter is a default backend). The list page's search box used to filter
     # only the 20 rows it had fetched; the export runs the same `filter_queryset`, so it follows.
     search_fields = ["resource", "resource_id", "description", "user__username"]
+    pagination_class = CappedCountPagination
     ordering_fields = ["timestamp", "action", "resource"]
     ordering = ["-timestamp"]
 

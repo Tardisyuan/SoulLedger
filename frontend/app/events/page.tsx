@@ -265,6 +265,7 @@ function SoulEventsContent() {
         page={page}
         totalPages={totalPages}
         totalCount={data?.count}
+        totalCapped={data?.count_capped}
         onPageChange={setPage}
       />
     </PageShell>

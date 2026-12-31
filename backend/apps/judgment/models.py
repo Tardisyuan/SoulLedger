@@ -360,6 +360,7 @@ class Judgment(ArchivableMixin, AuditUserFields, models.Model):
         Soul,
         on_delete=models.DO_NOTHING, db_constraint=False,
         related_name="judgments",
+        db_index=False,  # (soul, verdict) and (soul, cycle) below serve it
     )
     civilization = models.CharField(max_length=20, choices=Civilization.choices)
     judge = models.ForeignKey(
@@ -573,6 +574,9 @@ class Judgment(ArchivableMixin, AuditUserFields, models.Model):
             models.Index(fields=["is_final"]),
             models.Index(fields=["soul", "cycle"]),
             models.Index(fields=["tenant", "deferred_at", "claimed_by"]),
+            # What a hall concluded since a date (hall_stats, the desk's month).
+            models.Index(fields=["tenant", "concluded_at"], name="judgment_tenant_concluded_idx",
+                         condition=models.Q(is_final=True, is_deleted=False)),
             models.Index(fields=["tenant", "owner_org"], name="judgment_tenant_owner_idx"),
             # 案卷台与 queue-counts(`views.PENDING` / `group_q`,按 `created_at` 排)。部分索引:只收未结案件,
             # 大小随待办数而不随历年案件数 —— 结案**不清** `claimed_by`(见上),全表索引里「我的」会扫到本人
@@ -1220,7 +1224,6 @@ class JudgmentCitation(AuditUserFields, models.Model):
             ),
         ]
         indexes = [
-            models.Index(fields=["judgment"]),
             models.Index(fields=["tenant", "created_at"]),
         ]
 
@@ -1320,6 +1323,7 @@ class NegativeConfession(AuditUserFields, models.Model):
         "tenants.Tenant",
         on_delete=models.CASCADE,
         related_name="negative_confessions",
+        db_index=False,  # (tenant, created_at) below serves it
         null=True,
     )
 

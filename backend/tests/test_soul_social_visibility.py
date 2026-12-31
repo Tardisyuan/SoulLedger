@@ -209,3 +209,35 @@ def test_a_muted_soul_is_read_only(cn_tenant):
 
     status = client.get(f"{SOCIAL}/status/").json()
     assert status["can_write"] is False and status["muted_until"] is not None
+
+
+# ── 按殿筛账号的冗余列 `SoulAccount.soul_tenant` ─────────────────────────────
+
+
+def test_a_soul_that_leaves_takes_its_posts_out_of_the_feed(cn_tenant, eu_tenant):
+    _, viewer = soul(cn_tenant, "留下的")
+    leaver, _ = soul(cn_tenant, "要走的")
+    stays, _ = soul(cn_tenant, "不走的")
+    gone, kept = post(leaver, "走之前写的", Visibility.PUBLIC), post(stays, "一直在", Visibility.PUBLIC)
+    assert {str(gone.pk), str(kept.pk)} <= set(feed_ids(viewer))
+
+    leaver.soul.tenant, leaver.soul.owner_org = eu_tenant, None
+    leaver.soul.save(update_fields=["tenant", "owner_org"])
+
+    leaver.refresh_from_db()
+    assert leaver.soul_tenant_id == eu_tenant.pk
+    ids = feed_ids(viewer)
+    assert str(gone.pk) not in ids
+    assert str(kept.pk) in ids
+
+
+def test_the_end_of_a_move_between_databases_carries_every_life_s_account(cn_tenant, eu_tenant):
+    """跨库调拨不经 `Soul.save()`(逐行 update / bulk_create),终点是 `soul_directory.moved`。"""
+    from apps.tenants import soul_directory
+
+    mover, _ = soul(cn_tenant, "跨库的")
+    other, _ = soul(cn_tenant, "旁人")
+    soul_directory.moved(mover.soul_id, cn_tenant.pk, eu_tenant.pk)
+    mover.refresh_from_db()
+    other.refresh_from_db()
+    assert (mover.soul_tenant_id, other.soul_tenant_id) == (eu_tenant.pk, cn_tenant.pk)

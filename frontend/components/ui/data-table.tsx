@@ -167,6 +167,7 @@ export interface DataTableProps<T> {
   page?: number
   totalPages?: number
   totalCount?: number
+  totalCapped?: boolean
   onPageChange?: (page: number) => void
 
   /**
@@ -276,6 +277,7 @@ export function DataTable<T>({
   page,
   totalPages,
   totalCount,
+  totalCapped,
   onPageChange,
   transitionKey,
   isRefreshing,
@@ -596,6 +598,7 @@ export function DataTable<T>({
           page={page}
           totalPages={totalPages}
           count={totalCount ?? data?.length ?? 0}
+          countCapped={totalCapped}
           onPageChange={onPageChange}
         />
       )}

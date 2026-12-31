@@ -9,6 +9,7 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from apps.core.dates import caller_hall_tz, date_range_q
+from apps.core.pagination import CappedCountPagination
 from apps.core.permissions import CodenamePermission, TenantPermission
 from apps.core.viewsets import CodenameViewSetMixin, DataScopeViewSetMixin
 from apps.events.models import SoulEvent
@@ -56,6 +57,7 @@ class SoulEventViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, viewsets.Rea
     # every soul's timeline in its hall. The timeline is soul data; it takes the codename the soul page takes.
     # ADMIN / JUDGE / GUARDIAN / VIEWER hold `soul.read` by default (`ROLE_PERMISSIONS`), so the page they
     # open is unchanged. The soul app does not read this endpoint.
+    pagination_class = CappedCountPagination
     permission_codename = "soul"
     extra_permissions = {"actors": ["soul.read"]}
     queryset = SoulEvent.objects.select_related("soul", "tenant").all()

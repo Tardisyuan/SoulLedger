@@ -349,7 +349,6 @@ class ApprovalWorkflow(AuditUserFields, models.Model):
         verbose_name_plural = "Approval Workflows"
         indexes = [
             models.Index(fields=["tenant", "status"]),
-            models.Index(fields=["soul"]),
             models.Index(fields=["status"]),
             models.Index(fields=["case_type"]),
         ]
@@ -1428,6 +1427,7 @@ class ApprovalNode(AuditUserFields, models.Model):
         ApprovalWorkflow,
         on_delete=models.CASCADE,
         related_name="nodes",
+        db_index=False,  # (workflow, …) below serves it
     )
 
     # Node definition

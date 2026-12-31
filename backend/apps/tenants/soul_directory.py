@@ -26,6 +26,7 @@ whose step 1 committed without its SOUL_MOVING row (the same window) reads, unti
 it on the master it asks first -- the arriving row if that is the target.
 """
 from django.conf import settings
+from django.db.models import Q
 
 from apps.core.shard_reads import CONTROL_ALIAS
 
@@ -53,6 +54,7 @@ def moved(soul_pk, source_hall_pk, arrived_hall_pk=None, left_civ=None):
     _codes().filter(kind=MOVING, value=str(soul_pk), tenant_id=source_hall_pk).delete()
     if arrived_hall_pk is not None:
         _lives_in(soul_pk, arrived_hall_pk)
+        accounts_follow([soul_pk], arrived_hall_pk)
     if left_civ:
         note_rows_in(left_civ, [soul_pk])
 
@@ -63,6 +65,21 @@ def _lives_in(soul_pk, hall_pk):
     _codes().filter(kind=LIVES_IN, value=str(soul_pk)).exclude(tenant_id=hall_pk).delete()
     GlobalCode.objects.using(CONTROL_ALIAS).bulk_create(
         [GlobalCode(kind=LIVES_IN, value=str(soul_pk), tenant_id=hall_pk)], ignore_conflicts=True)
+
+
+def accounts_follow(soul_pks, hall_pk):
+    """`SoulAccount.soul_tenant` of these souls' accounts is the hall they are in now."""
+    from apps.soul_accounts.models import SoulAccount
+
+    elsewhere = Q(soul_tenant__isnull=True) if hall_pk is None else Q(soul_tenant=hall_pk)
+    (SoulAccount._base_manager.using(CONTROL_ALIAS).filter(soul_id__in=soul_pks).exclude(elsewhere)
+     .update(soul_tenant_id=hall_pk))
+
+
+def _on_soul_save(sender, instance, created=False, raw=False, update_fields=None, **kwargs):
+    """A move inside one master is a save of the soul (a move across masters ends in `moved`)."""
+    if not raw and not created and (update_fields is None or {"tenant", "tenant_id"} & set(update_fields)):
+        accounts_follow([instance.pk], instance.tenant_id)
 
 
 def whereabouts(soul_pk):
@@ -142,6 +159,7 @@ def note_from_shards(aliases):
                       .values_list("pk", "tenant_id"))
         for pk, hall_pk in living:
             _lives_in(pk, hall_pk)
+            accounts_follow([pk], hall_pk)
         out[alias] = (len(away), len(living))
     return out
 
@@ -150,6 +168,8 @@ def connect():
     from django.db.models.signals import post_save
 
     from apps.core.shard_reads import keys_to_soul
+    from apps.souls.models import Soul
 
+    post_save.connect(_on_soul_save, sender=Soul, dispatch_uid="soul_directory:accounts_follow")
     for model in {f.model._meta.concrete_model for f in keys_to_soul()}:
         post_save.connect(_on_save, sender=model, dispatch_uid=f"soul_directory:{model._meta.label}")

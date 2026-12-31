@@ -362,7 +362,8 @@ def test_a_report_resolved_after_the_author_deleted_the_post_says_nothing_was_do
 
 
 def _move_soul(account, tenant):
-    type(account.soul).all_objects.filter(pk=account.soul_id).update(tenant=tenant)
+    account.soul.tenant, account.soul.owner_org = tenant, None
+    account.soul.save(update_fields=["tenant", "owner_org"])
 
 
 def test_a_mute_follows_the_soul_to_its_current_hall(cn_tenant, eu_tenant, eu_moderator, django_user_model):

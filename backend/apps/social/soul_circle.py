@@ -26,6 +26,7 @@ from dataclasses import dataclass
 
 from django.db import transaction
 from django.db.models import Count, OuterRef, Prefetch, Q, Subquery
+from django.db.models.functions import Coalesce
 from django.utils import timezone
 
 from apps.core.problems import Refusal
@@ -100,21 +101,11 @@ def is_following(follower, target) -> bool:
     ).exists()
 
 
-def soul_ids_in(tenant):
-    """此刻在 `tenant` 的灵魂的 id,从灵魂的主份读(按路由)。账号、帖子、评论在控制库,灵魂在分库:不在控制库上
-    join `soul_account__soul` —— 那是写切文明灵魂的镜像,阶段 5 删掉它(PREP-stage5 M4)。
-    ponytail: 一殿的灵魂 id 全部读出来再 IN;一殿灵魂到数万时改成控制库 SoulAccount 上的冗余列 soul_tenant_id
-    (调拨 saga 第 3 步同事务更新)。"""
-    from apps.souls.models import Soul
-
-    return list(Soul._base_manager.filter(tenant=tenant).values_list("pk", flat=True))
-
-
 def souls_in(tenant, *, include_retired=False):
-    """此刻在 `tenant` 的灵魂账号(User 查询集)。默认只要本世账号 —— 搜索、关注都只针对活人账号。"""
+    """此刻在 `tenant` 的灵魂账号(User 查询集),按控制库上的 `SoulAccount.soul_tenant`(不 join 灵魂表,它在分库)。默认只要本世账号 —— 搜索、关注都只针对活人账号。"""
     from apps.authentication.models import User
 
-    qs = User.objects.filter(role=SOUL_ROLE, soul_account__soul_id__in=soul_ids_in(tenant))
+    qs = User.objects.filter(role=SOUL_ROLE, soul_account__soul_tenant=tenant)
     if not include_retired:
         qs = qs.filter(soul_account__retired_at__isnull=True, is_active=True)
     return qs
@@ -151,7 +142,7 @@ def visible_posts_for_soul(viewer, queryset=None):
     return qs.filter(
         tenant=tenant,
         author__role=SOUL_ROLE,
-        author__soul_account__soul_id__in=soul_ids_in(tenant),
+        author__soul_account__soul_tenant=tenant,
     ).filter(
         Q(moderation_status=ModerationStatus.PUBLISHED) | Q(author=viewer)
     ).filter(
@@ -170,28 +161,30 @@ def visible_comments_for_soul(viewer, queryset=None):
     return qs.filter(
         post__in=visible_posts_for_soul(viewer),
         author__role=SOUL_ROLE,
-        author__soul_account__soul_id__in=soul_ids_in(tenant),
+        author__soul_account__soul_tenant=tenant,
     ).filter(Q(moderation_status=ModerationStatus.PUBLISHED) | Q(author=viewer))
+
+
+def _count_of(model, **where):
+    """每条帖子一个子查询,不是 join + GROUP BY:join 要先把整个动态流的帖子 × 评论 × 表态聚合完才能取第一页
+    (2026-12-31 压测:0.7 秒),子查询只为取出的那一页算,`count()` 也不带上它。"""
+    rows = model.objects.filter(post=OuterRef("pk"), is_deleted=False, **where)
+    return Coalesce(Subquery(rows.order_by().values("post").annotate(n=Count("pk")).values("n")), 0)
+
+
+def visible_reaction_count():
+    return _count_of(Reaction)
 
 
 def reaction_kind_counts():
     """每种表态各自的数(未删除的),注解名 `reactions_<type>` —— `SoulReactionCountsSerializer` 读它。
     灵魂端的帖子列表与官员审核后台共用。"""
-    return {
-        f"reactions_{kind.lower()}": Count(
-            "reactions", filter=Q(reactions__is_deleted=False, reactions__reaction_type=kind), distinct=True
-        )
-        for kind in ReactionType.values
-    }
+    return {f"reactions_{kind.lower()}": _count_of(Reaction, reaction_type=kind) for kind in ReactionType.values}
 
 
 def comment_count_in(status):
     """某个审核状态下、未删除的评论数。三个读者(已发布 / 待审 / 已隐藏)共用这一处口径。"""
-    return Count(
-        "comments",
-        filter=Q(comments__moderation_status=status, comments__is_deleted=False),
-        distinct=True,
-    )
+    return _count_of(Comment, moderation_status=status)
 
 
 def visible_comment_count():
@@ -212,14 +205,14 @@ def moderation_comment_counts():
 def annotate_posts_for(viewer, qs):
     """列表要的计数(总数与五种各自的数)与「我的表态」。计数只数已发布、未删除的评论 —— 待审评论不能经计数泄露存在。
 
-    ponytail: 每页一次聚合查询;帖子量上来后改为维护专用计数列。
+    ponytail: 每条帖子七个子查询,各走 `post` 上的索引;一条帖子几万个表态时改为维护专用计数列。
     """
     return qs.select_related("author").prefetch_related(
         # 图片随帖子一次取出(每页一条查询),`PostMedia.objects` 已排除软删除的。
         Prefetch("media", queryset=PostMedia.objects.order_by("position"), to_attr="live_media"),
     ).annotate(
         visible_comment_count=visible_comment_count(),
-        visible_reaction_count=Count("reactions", filter=Q(reactions__is_deleted=False), distinct=True),
+        visible_reaction_count=visible_reaction_count(),
         **reaction_kind_counts(),
         my_reaction=my_reaction_of(viewer),
     )

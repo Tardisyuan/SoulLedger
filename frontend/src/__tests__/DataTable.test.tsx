@@ -192,6 +192,11 @@ describe("DataTable", () => {
     expect(onPageChange).toHaveBeenCalledWith(3);
   });
 
+  it("says when there are more rows than were counted", () => {
+    renderTable({ page: 1, totalPages: 500, totalCount: 10000, totalCapped: true, onPageChange: jest.fn() });
+    expect(screen.getByText(/\(10000\+ items\)/)).toBeInTheDocument();
+  });
+
   it("hides pagination while loading and when page props are absent", () => {
     const { rerender, container } = renderTable();
     expect(screen.queryByText(/Page/)).not.toBeInTheDocument();

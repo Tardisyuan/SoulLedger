@@ -65,7 +65,6 @@ SITES = [
     ('apps/tenants/overview.py', 'Soul._base_manager', 1, 'PK', 'FANOUT', "hall_row (stage 5 prep M3): the souls of this hall's open Greek originals, by those ids, from every leg (on Acheron's bank or not)"),
     ('apps/chat/services.py', 'Soul._base_manager', 1, 'CODE', 'FANOUT', "find_by_soul_code (stage 5 prep M6): the soul with this exact code, from every leg (a letter crosses civilizations); its account then has to be in _reachable"),
     ('apps/social/moderation_views.py', 'Soul._base_manager', 1, 'FILTERED', 'CONTEXT', "SocialMuteViewSet.get_queryset (stage 5 prep M4): wrapped in scope_to_tenant -- the request's halls' souls, by id"),
-    ('apps/social/soul_circle.py', 'Soul._base_manager', 1, 'FILTERED', 'CONTEXT', "soul_ids_in (stage 5 prep M4): the souls whose current hall is the one given (the viewer's own)"),
     ('apps/social/soul_views.py', 'Soul._base_manager', 1, 'FILTERED', 'CONTEXT', "MeSocialSearchView (stage 5 prep M4): the soul with the searched code in the viewer's own hall"),
     ('apps/org/ownership.py', 'Organization.all_objects', 1, 'FILTERED', 'CONTEXT', "revives the hall's own deleted root: filtered by tenant and the root code"),
     ('apps/authentication/officer_invite.py', 'User.all_objects', 2, 'GLOBAL', 'CONTROL', 'existence probe of a username, which is unique across the whole table, deleted accounts included; nothing is read back'),
