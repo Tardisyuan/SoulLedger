@@ -142,6 +142,24 @@ def test_a_station_served_abroad_carries_its_dates(cn, eg, eu):
     assert current["ends_on"] == start.replace(year=start.year + 5).isoformat()
 
 
+def test_the_souls_end_date_is_the_dispositions_lost_days_included(cn, eg, eu):
+    """走查 2027-01-01 中 20:灵魂端曾自己拿「这一站开始那天 + 刑期」算,失踪顺延不算进去。"""
+    from apps.disposition.models import Disposition
+    from apps.disposition.serializers import DispositionSerializer
+
+    soul, p, client = _three_stops(cn, eg, eu)
+    plan.serve(soul, p, 1)
+    plan.arrive(soul, p, 2)
+    plan.execute_only(soul, p, 2)
+    row = Disposition.all_objects.get(pk=plan.node(p, 2).disposition_id)
+    Disposition.all_objects.filter(pk=row.pk).update(
+        term_start_year=2025, term_start_month=3, term_start_day=1, sentence_years=30, lost_days=400)
+    row.refresh_from_db()
+    current = _get(client)["stations"][1]
+    assert (current["started_on"], current["ends_on"]) == ("2025-03-01", "2056-04-04")
+    assert DispositionSerializer(row).data["term_end"] == {"year": 2056, "month": 4, "day": 4}
+
+
 def test_a_removed_station_is_gone_entirely_and_the_rest_renumber(cn, eg, eu, judges):
     soul, p, client = _three_stops(cn, eg, eu)
     plan.serve(soul, p, 1)

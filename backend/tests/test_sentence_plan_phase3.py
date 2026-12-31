@@ -184,6 +184,9 @@ def test_an_amendment_without_changes_files_no_request(cn, eg, eu, judges):
     ({"add": [{"tenant_code": "EU_HEAVEN_HELL", "realm_code": "EU_HEAVEN_HELL_TEST_HALL"}]}, "foreign_node", 400),
     ({"add": [{"realm_code": "EU_HEAVEN_HELL_TEST_HALL"}]}, "foreign_realm", 400),
     ({"add": [{"realm_code": "EG_DUAT_TEST_HALL", "sentence_years": -1}]}, "invalid_changes", 400),
+    # 刑期上限(走查 2027-01-01 中 21):此前没有,批准时整数列溢出 500。
+    ({"add": [{"realm_code": "EG_DUAT_TEST_HALL", "sentence_years": 100_001}]}, "invalid_changes", 400),
+    ({"add": [{"realm_code": "EG_DUAT_TEST_HALL", "sentence_years": 99_999_999_999}]}, "invalid_changes", 400),
     ({"remove": ["CURRENT"]}, "node_not_pending", 400),
     ({"remove": ["00000000-0000-0000-0000-000000000009"]}, "unknown_node", 400),
     ({"move": []}, "invalid_changes", 400),
@@ -358,7 +361,9 @@ def test_a_decided_request_cannot_be_decided_again(cn, eg, eu, judges):
     soul, p = _two_stops(cn, eg, eu)
     req = _file(judges["eu"], p, kind="AMEND", changes={"add": [{"realm_code": plan.stop_realm(eu)}]}).data
     url = f"{PLANS}{p.pk}/requests/{req['id']}/decide/"
-    assert _c(judges["cn"]).post(url, {"decision": "REJECT"}, format="json").status_code == 200
+    bare = _c(judges["cn"]).post(url, {"decision": "REJECT"}, format="json")  # 驳回要写理由(走查 2027-01-01 3-小4)
+    assert (bare.status_code, bare.data["code"]) == (400, "reason_required")
+    assert _c(judges["cn"]).post(url, {"decision": "REJECT", "reason": "不必"}, format="json").status_code == 200
     before = _shape(p)
     response = _c(judges["cn"]).post(url, {"decision": "ACCEPT"}, format="json")
     assert response.status_code == 409 and response.data["code"] == "request_closed"

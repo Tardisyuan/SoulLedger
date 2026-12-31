@@ -1469,7 +1469,8 @@ class JudgmentViewSet(JudgmentAIActionsMixin, NegativeConfessionActionsMixin, Ca
         are optional; none given = the automatic routing, unchanged. Refusals
         carry a `code`: realm_not_found, realm_not_allowed (with
         `blocked_reason` when the soul's record lacks the gate's fact), term_conflict,
-        term_not_applicable, eternal_not_allowed, destination_not_applicable. There is
+        term_not_applicable, eternal_not_allowed, destination_not_applicable,
+        long_term_reason_required (over ten times the realm's default without `term_reason`). There is
         no undo window: the conclusion is written when this call returns.
 
         `fail_reasons` / `fail_reason_note` (v4 D6): a FAILED original case needs
@@ -1507,6 +1508,7 @@ class JudgmentViewSet(JudgmentAIActionsMixin, NegativeConfessionActionsMixin, Ca
                 destination_realm_id=serializer.validated_data.get("destination_realm_id"),
                 term_years=serializer.validated_data.get("term_years"),
                 eternal=serializer.validated_data.get("eternal"),
+                term_reason=serializer.validated_data.get("term_reason", ""),
                 by=request.user,
                 skip_node_orders=serializer.validated_data.get("skip_node_orders") or (),
                 fail_reasons=serializer.validated_data.get("fail_reasons") or (),

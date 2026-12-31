@@ -54,7 +54,8 @@ class EventService:
         }, actor)
 
     @staticmethod
-    def log_disposition_created(disposition, actor: str = "system", *, auto_realm=None, overridden=False) -> None:
+    def log_disposition_created(disposition, actor: str = "system", *, auto_realm=None, overridden=False,
+                                term_reason="") -> None:
         payload = {
             "disposition_id": str(disposition.id),
             "realm": disposition.destination_realm.realm_code if disposition.destination_realm else None,
@@ -68,6 +69,8 @@ class EventService:
                 auto_realm=auto_realm.realm_code if auto_realm else None,
                 sentence_years=disposition.sentence_years,
             )
+        if term_reason:  # 超过默认刑期 10 倍的理由(用户 2027-01-01)
+            payload["term_reason"] = term_reason
         EventService.log(disposition.soul, "DISPOSITION_CREATED", payload, actor)
 
     @staticmethod

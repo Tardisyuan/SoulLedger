@@ -11,6 +11,7 @@ from django.core.management import CommandError, call_command
 from django.utils import timezone
 
 from apps.audit.models import AuditLog
+from apps.core.dates import hall_today
 from apps.disposition.expiry import expire_for_tenant, term_end, term_has_ended
 from apps.disposition.models import Disposition
 from apps.disposition.tasks import expire_due_dispositions_for_tenant
@@ -332,6 +333,17 @@ class TestLostDaysPushTheEnd:
         assert term_end((2000, None, None), 10, 1) == (2011, 1, 1)
         assert term_end((2000, 2, 29), 1, 1) == (2001, 3, 2)
 
+    def test_a_leap_day_start_never_names_a_day_that_does_not_exist(self):
+        """走查 2027-01-01 3-小1:2016-02-29 起算 10 年,接口曾答 2026-02-29。"""
+        assert term_end((2016, 2, 29), 10) == (2026, 3, 1)
+        assert term_end((2016, 2, 29), 4) == (2020, 2, 29)
+        assert term_end((-5, 2, 29), 4) == (-1, 2, 29)  # 5 BCE 与 1 BCE 都是闰年(天文纪年 -4、0)
+        assert term_end((-5, 2, 29), 5) == (1, 3, 1)
+
+    def test_a_term_past_the_year_9999_still_adds_its_lost_days(self):
+        assert term_end((2000, 12, 31), 10_000, 1) == (12001, 1, 1)
+        assert term_end((2000, 2, 28), 100_000, 1) == (102000, 2, 29)
+
 
 @pytest.mark.django_db
 class TestLostSoulsHoldTheirTerm:
@@ -363,3 +375,194 @@ class TestLostSoulsHoldTheirTerm:
         # 原本 BOUNDARY 当天期满;顺延 5 天后,第 4 天未满、第 5 天满。
         assert expire_for_tenant(tenant, today=BOUNDARY + datetime.timedelta(days=4))["expired"] == 0
         assert expire_for_tenant(tenant, today=BOUNDARY + datetime.timedelta(days=5))["expired"] == 1
+
+
+@pytest.mark.django_db
+class TestLostSoulsAreNotReleasedByHand:
+    """走查 2027-01-01 严重 3:失踪的灵魂能手动「期满释放」,受刑计划悬空。"""
+
+    @pytest.fixture
+    def admin(self, tenant, django_user_model):
+        from tests.soul_account_support import officer_client
+
+        return officer_client(django_user_model.objects.create_user(
+            username="exp_admin", password="x", role="ADMIN", tenant=tenant))
+
+    def test_release_is_refused_while_lost_and_offered_again_after(self, tenant, admin):
+        row = _disposition(tenant, "lost by hand")
+        Soul.objects.filter(pk=row.soul_id).update(current_state=SoulState.LOST)
+        url = f"/api/v1/disposition/{row.pk}/"
+        assert admin.get(url).json()["can_release"] is False
+
+        refused = admin.post(f"{url}release/", {}, format="json")
+        assert (refused.status_code, refused.json()["code"]) == (409, "soul_lost")
+        row.refresh_from_db()
+        assert row.expired_at is None
+
+        Soul.objects.filter(pk=row.soul_id).update(current_state=SoulState.DISPOSED)
+        assert admin.get(url).json()["can_release"] is True
+
+    def test_recall_moves_a_plan_whose_stop_was_already_over(self):
+        """存量:失踪时已被释放过,那一站已完成,计划没人再推。召回那一刻推进。"""
+        from apps.sentence_plan.services import SentencePlanService
+        from tests import sentence_plan_support as support
+
+        soul, plan = support.planned(support.tenant("CN_DIYU"), name="悬空")
+        row = Disposition.all_objects.get(pk=support.node(plan, 1).disposition_id)
+        Disposition.all_objects.filter(pk=row.pk).update(sentence_years=50)
+        support.execute_only(soul, plan, 1)
+        row.refresh_from_db()
+        soul.refresh_from_db()
+        assert soul.transition_to(SoulState.LOST, "走失") is True
+        SentencePlanService.on_term_served(soul, row)
+        assert support.node(plan, 1).status == "COMPLETED"
+
+        assert soul.transition_to(SoulState.DISPOSED, "召回") is True
+        assert soul.current_state == SoulState.REINCARNATING
+        soul.refresh_from_db()
+        assert soul.current_state == SoulState.REINCARNATING
+
+
+@pytest.mark.django_db
+class TestArchivingAndFilingByHand:
+    """走查 2027-01-01 中 22、2-小6:未执行的处置归档后灵魂卡住;手建的处置要执行得了才收。"""
+
+    @pytest.fixture
+    def admin(self, tenant, django_user_model):
+        from tests.soul_account_support import officer_client
+
+        return officer_client(django_user_model.objects.create_user(
+            username="arch_admin", password="x", role="ADMIN", tenant=tenant))
+
+    def _row(self, tenant, name, **extra):
+        from apps.judgment.models import Judgment
+
+        row = _disposition(tenant, name, **extra)
+        row.judgment = Judgment.objects.create(soul=row.soul, civilization="CHINESE", tenant=tenant,
+                                               verdict="FAILED", is_final=True)
+        row.save(update_fields=["judgment"])
+        return row
+
+    def _archive(self, admin, row, reason="整理"):
+        return admin.post(f"/api/v1/disposition/{row.pk}/archive/", {"reason": reason}, format="json")
+
+    def test_only_a_served_one_is_archived(self, tenant, admin):
+        today = timezone.localdate()
+        pending = self._row(tenant, "pending", executed=False)
+        running = self._row(tenant, "running", start=(today.year, today.month, 1))
+        for row in (pending, running):
+            refused = self._archive(admin, row)
+            assert (refused.status_code, refused.json()["code"]) == (409, "disposition_not_served")
+            row.refresh_from_db()
+            assert row.is_archived is False
+        served = self._row(tenant, "served")
+        assert self._archive(admin, served).status_code == 200
+
+    def test_a_reason_is_needed(self, tenant, admin):
+        refused = self._archive(admin, self._row(tenant, "served"), reason="  ")
+        assert (refused.status_code, refused.json()["code"]) == (400, "reason_required")
+
+    @pytest.mark.parametrize("state", [SoulState.JUDGING, SoulState.SETTLED, SoulState.ALIVE])
+    def test_a_soul_not_sentenced_takes_none_by_hand(self, tenant, admin, state):
+        soul = Soul.objects.create(name="凭空", tenant=tenant, current_state=state)
+        refused = admin.post("/api/v1/disposition/", {"soul": str(soul.pk)}, format="json")
+        assert (refused.status_code, refused.json()["code"]) == (409, "soul_not_disposed")
+        assert not Disposition.all_objects.filter(soul=soul).exists()
+
+    def test_a_soul_on_a_plan_takes_none_by_hand(self, admin, django_user_model):
+        from tests import sentence_plan_support as support
+        from tests.soul_account_support import officer_client
+
+        cn = support.tenant("CN_DIYU")
+        soul, _plan = support.planned(cn, name="在计划里")
+        user = django_user_model.objects.create_user(username="plan_admin", password="x", role="ADMIN", tenant=cn)
+        refused = officer_client(user).post("/api/v1/disposition/", {"soul": str(soul.pk)}, format="json")
+        assert (refused.status_code, refused.json()["code"]) == (409, "plan_in_progress")
+
+
+@pytest.mark.django_db
+class TestTheTermRunsFromDeath:
+    """用户 2027-01-01:刑期从死亡日起算;第二站及以后从那一站开始那天起算。"""
+
+    def _pending(self, soul, years=10, **extra):
+        return Disposition.objects.create(soul=soul, tenant=soul.tenant, sentence_years=years, **extra)
+
+    def _soul(self, tenant, death):
+        year, month, day = death
+        return Soul.objects.create(name="亡", tenant=tenant, current_state=SoulState.DISPOSED,
+                                   death_year=year, death_month=month, death_day=day)
+
+    def _start(self, row):
+        row.refresh_from_db()
+        return row.term_start_year, row.term_start_month, row.term_start_day
+
+    @pytest.mark.parametrize("death", [(-402, 6, 1), (1950, None, None), (2000, 2, None)])
+    def test_the_first_stop_starts_on_the_day_of_death_as_recorded(self, tenant, death):
+        from apps.disposition.services import DispositionService
+
+        row = self._pending(self._soul(tenant, death), years=50_000)
+        assert DispositionService.execute(row) is True
+        assert self._start(row) == death
+        assert row.expired_at is None
+
+    def test_a_term_already_over_is_expired_on_execution(self, tenant):
+        from apps.disposition.services import DispositionService
+
+        row = self._pending(self._soul(tenant, (-402, 6, 1)))
+        assert DispositionService.execute(row) is True
+        row.refresh_from_db()
+        assert row.expired_at is not None
+        assert SoulEvent.objects.filter(soul=row.soul, event_type="DISPOSITION_EXPIRED").count() == 1
+
+    def test_the_second_stop_starts_the_day_it_begins(self, tenant):
+        from apps.disposition.services import DispositionService
+
+        soul = self._soul(tenant, (1950, 1, 1))
+        self._pending(soul, is_executed=True, executed_at=timezone.now())
+        second = self._pending(soul, years=100)
+        assert DispositionService.execute(second) is True
+        today = hall_today(tenant, second.executed_at)
+        assert self._start(second) == (today.year, today.month, today.day)
+
+    def test_no_recorded_death_starts_today(self, tenant):
+        from apps.disposition.services import DispositionService
+
+        row = self._pending(self._soul(tenant, (None, None, None)))
+        assert DispositionService.execute(row) is True
+        assert self._start(row)[0] is not None and row.expired_at is None
+
+
+@pytest.mark.django_db
+class TestTermLength:
+    """用户 2027-01-01:超过默认 10 倍要写理由;系统上限 10 万年。"""
+
+    def _patch(self, row, **data):
+        from apps.disposition.serializers import DispositionSerializer
+
+        return DispositionSerializer(instance=row, data=data, partial=True)
+
+    @pytest.fixture
+    def row(self, tenant):
+        from apps.realms.models import Realm
+
+        realm = Realm.objects.create(realm_code="DY_COURT_02_CHUJIANG", civilization="CHINESE", name_local="二殿",
+                                     realm_type="HELL", tenant=tenant)
+        row = _disposition(tenant, "long", executed=False, start=None)
+        row.destination_realm = realm
+        row.save(update_fields=["destination_realm"])
+        return row
+
+    def test_over_ten_times_the_default_needs_a_reason(self, row):
+        assert self._patch(row, sentence_years=100).is_valid()
+        refused = self._patch(row, sentence_years=101)
+        assert not refused.is_valid()
+        assert refused.errors["term_reason"][0].code == "long_term_reason_required"
+        given = self._patch(row, sentence_years=101, term_reason="屡犯")
+        assert given.is_valid(), given.errors
+        given.save()
+        row.refresh_from_db()
+        assert row.sentence_years == 101 and "屡犯" in row.notes
+
+    def test_the_system_maximum(self, row):
+        refused = self._patch(row, sentence_years=100_001, term_reason="屡犯")
+        assert not refused.is_valid() and "sentence_years" in refused.errors

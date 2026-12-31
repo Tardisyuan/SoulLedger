@@ -247,6 +247,7 @@ class JudgmentConclusionService:
         destination_realm_id=None,
         term_years=None,
         eternal=None,
+        term_reason="",
         by=None,
         skip_node_orders=(),
         fail_reasons=(),
@@ -431,7 +432,7 @@ class JudgmentConclusionService:
                 from apps.disposition.destination import resolve_placement  # lazy: tests patch it at its source
                 placement = resolve_placement(
                     judgment, verdict, realm_id=destination_realm_id,
-                    term_years=term_years, eternal=eternal,
+                    term_years=term_years, eternal=eternal, term_reason=term_reason,
                 )
 
             # 「不过」的理由与希腊的标记(v4 D6 / D7 / D8):经接口结原审时必填,给了就校验。写入之前、别的拒绝之后 ——

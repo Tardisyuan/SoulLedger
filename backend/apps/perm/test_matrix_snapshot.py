@@ -748,6 +748,7 @@ def test_disposition_create_snapshot(role_clients, snapshot_tenant, role):
     from apps.disposition.models import Disposition
 
     soul = _soul(snapshot_tenant, f"snapshot-disposition-{role}")
+    type(soul).objects.filter(pk=soul.pk).update(current_state="DISPOSED")  # 判过的灵魂才收手建的处置(2027-01-01)
     response = role_clients[role].post(
         "/api/v1/disposition/", {"soul": str(soul.id)}, format="json"
     )
@@ -947,6 +948,8 @@ def test_enforced_writes_agree_through_the_db_path(
     """Same ten endpoints, same expected codes, resolved from RolePermission rows."""
     probe, expected = ENFORCED_WRITE_PROBES[probe_name]
     soul = _soul(snapshot_tenant, f"dbpath-{role}-{uuid.uuid4().hex[:8]}")
+    if probe_name == "POST /disposition/":
+        type(soul).objects.filter(pk=soul.pk).update(current_state="DISPOSED")  # 判过的才收(2027-01-01)
     response = probe(role_clients[role], soul)
     assert response.status_code == expected[role], (
         f"{role} {probe_name} returned {response.status_code} with soul.*/ledger.*/"

@@ -47,12 +47,25 @@ DEFAULT_TERM_YEARS = {
     "EU_PURGATORY_T7_LUST": 100,
 }
 
+#: 刑期的系统上限(用户 2027-01-01):结案、加减项审判、联审、处置的 PATCH 同一个。最长的默认刑期是希腊的 1000 年,
+#: 十倍是 1 万年;再留十倍余量。此前上限是整数列的上界,加减项连上限都没有,批准时 500。
+MAX_TERM_YEARS = 100_000
+
+#: 超过默认刑期这么多倍就要写理由(用户 2027-01-01)。
+LONG_TERM_FACTOR = 10
+
 
 def default_term_years(realm_code, *, is_eternal=False):
     """这个界域没写刑期时的默认年数;永久刑、或表里没有,为 None。"""
     if is_eternal or not realm_code:
         return None
     return DEFAULT_TERM_YEARS.get(realm_code)
+
+
+def is_long_term(years, realm_code):
+    """刑期超过这个界域默认的 `LONG_TERM_FACTOR` 倍,要写理由。没有默认刑期的界域没有可比的,只受系统上限。"""
+    default = default_term_years(realm_code)
+    return bool(default) and years is not None and years > default * LONG_TERM_FACTOR
 
 
 def fill(sentence_years, realm_code, *, is_eternal=False):

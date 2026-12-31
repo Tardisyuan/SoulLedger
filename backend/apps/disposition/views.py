@@ -15,15 +15,15 @@ from apps.core.idempotency import idempotent
 from apps.core.mixins import TenantCreateMixin, TenantQuerySetMixin
 from apps.core.pagination import TotalOrderPagination
 from apps.core.permissions import CodenamePermission, TenantPermission
-from apps.core.problems import problem
+from apps.core.problems import Refusal, problem
 from apps.core.reason import ReasonSerializer, read_reason
 from apps.core.viewsets import AuditUserViewSetMixin, CodenameViewSetMixin, DataScopeViewSetMixin
 from apps.disposition.expiry import term_end_sort_key
 from apps.disposition.models import SECTION_FILTERS, Disposition, DispositionSection
 from apps.disposition.serializers import DispositionExecuteSerializer, DispositionSerializer
-from apps.disposition.services import DispositionService
+from apps.disposition.services import DispositionService, plan_blocks_nodeless
 from apps.reincarnation.models import Reincarnation
-from apps.souls.models import Soul
+from apps.souls.models import Soul, SoulState
 from apps.workflow.models import ApprovalWorkflow, judgment_deciding
 
 
@@ -195,6 +195,16 @@ class DispositionViewSet(CodenameViewSetMixin, TenantQuerySetMixin, DataScopeVie
         from apps.realms.path import SoulPathService
 
         with transaction.atomic():
+            # 手建的处置只在它执行得了的时候才收(走查 2027-01-01 2-小6、3-小11):此前给已安息、审判中、
+            # 或正在走受刑计划的灵魂也建得出来,永远执行不了,还挡住转世。
+            soul = Soul.lock(serializer.validated_data["soul"].pk)
+            if soul.current_state != SoulState.DISPOSED:
+                raise Refusal("Only a soul already sentenced takes a disposition by hand", "soul_not_disposed",
+                              status=409, soul_state=soul.current_state)
+            judgment = serializer.validated_data.get("judgment")
+            if (judgment is None or judgment.kind == JudgmentKind.ORIGINAL) and plan_blocks_nodeless(soul):
+                raise Refusal("The soul's sentence plan is in progress; this disposition is not on it",
+                              "plan_in_progress", status=409)
             super().perform_create(serializer)
             disposition = serializer.instance
             if disposition.destination_realm_id is None:
@@ -257,8 +267,6 @@ class DispositionViewSet(CodenameViewSetMixin, TenantQuerySetMixin, DataScopeVie
             # Soul row first, then the disposition: the order every other writer takes (cancelling a plan locks
             # the soul, then its nodes, then the disposition it pardons). Disposition-first deadlocked against it
             # on PostgreSQL (test_cancelling_a_plan_while_it_advances_leaves_nothing_dispatching, 2026-11-01).
-            from apps.souls.models import Soul
-
             Soul.lock(disposition.soul_id)
             locked = (
                 Disposition.objects.select_for_update()
@@ -281,8 +289,6 @@ class DispositionViewSet(CodenameViewSetMixin, TenantQuerySetMixin, DataScopeVie
             # 挂在受刑计划节点上的处置:转生 / 终局由计划完成时的 `advance` 做
             # (docs/ARCHITECTURE-sentence-plan.md §3.3,原来在这里的那次调用挪过去了)。
             on_plan = SentencePlanService.node_for_disposition(disposition) is not None
-            from apps.disposition.services import plan_blocks_nodeless
-
             if not on_plan and plan_blocks_nodeless(disposition.soul):
                 # 手建的处置不越过进行中的受刑计划(F-DISP-03);服务层同一条,这里给出能读的码。
                 return problem(status.HTTP_409_CONFLICT, "plan_in_progress",
@@ -333,11 +339,12 @@ class DispositionViewSet(CodenameViewSetMixin, TenantQuerySetMixin, DataScopeVie
         celery beat 没部署,每日期满检查不会自己跑 —— 这是刑满之后灵魂往下走(下一站、或候转世)的人手入口。
         与每日检查同一条判定(`expiry.releasable`)、同一个写入(`expiry.expire_one`:`expired_at`、
         `DISPOSITION_EXPIRED`、欧洲炼狱升天堂、受刑中的那一站结束并推进),同一个事务。权限同「执行」。
-        409 `not_serving`:没执行、永久刑、已记期满,或没有期满日;409 `term_not_ended`:期满日还没到。"""
+        409 `not_serving`:没执行、永久刑、已记期满,或没有期满日;409 `term_not_ended`:期满日还没到;
+        409 `soul_lost`:灵魂失踪中,召回后再释放。"""
         from django.db import transaction
         from django.utils import timezone
 
-        from apps.disposition.expiry import expire_one, releasable, serving
+        from apps.disposition.expiry import expire_one, releasable, serving, soul_is_lost
 
         disposition = self.get_object()
         with transaction.atomic():
@@ -351,6 +358,10 @@ class DispositionViewSet(CodenameViewSetMixin, TenantQuerySetMixin, DataScopeVie
             if locked is None:
                 return problem(status.HTTP_404_NOT_FOUND)
             if not releasable(locked):
+                if locked.is_executed and soul_is_lost(locked.soul):
+                    # 失踪期间刑期不走,召回时顺延;召回后再释放(走查 2027-01-01 严重 3)。
+                    return problem(status.HTTP_409_CONFLICT, "soul_lost",
+                                   "The soul is missing; its term is on hold until it is recalled")
                 code = "term_not_ended" if serving(locked) else "not_serving"
                 return problem(status.HTTP_409_CONFLICT, code, "This disposition cannot be released")
             expire_one(locked, timezone.now(), actor=request.user.username)
@@ -394,12 +405,23 @@ class DispositionViewSet(CodenameViewSetMixin, TenantQuerySetMixin, DataScopeVie
     @action(detail=True, methods=["post"])
     def archive(self, request, pk=None):
         """Archive a disposition tied to a concluded verdict. See
-        Disposition.can_delete."""
+        Disposition.can_delete.
+
+        400 `reason_required` without a reason; 409 `disposition_not_served` while it is unexecuted or its term is
+        still running (走查 2027-01-01 中 22): an archived disposition can no longer be executed, so filing away a
+        pending one left the soul with nowhere to go."""
         disposition = self.get_object()
         reason = read_reason(request)
+        if not reason.strip():
+            return problem(status.HTTP_400_BAD_REQUEST, "reason_required", "Archiving a disposition needs a reason")
         if disposition.can_delete:
             return problem(status.HTTP_400_BAD_REQUEST, None,
                            "This disposition has no concluded verdict; delete it instead of archiving.")
+        from apps.disposition.expiry import serving
+
+        if not disposition.is_executed or serving(disposition):
+            return problem(status.HTTP_409_CONFLICT, "disposition_not_served",
+                           "Only a disposition already served can be archived")
         disposition.archive(user=request.user, reason=reason)
         return Response(DispositionSerializer(disposition, context=self.get_serializer_context()).data)
 

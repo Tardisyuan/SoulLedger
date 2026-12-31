@@ -814,7 +814,7 @@ class Soul(ArchivableMixin, AuditUserFields, models.Model):
             # must roll the transition back. (It used to be written after the lock was released; the bus only
             # writes a row, it makes no external call.)
             # 失踪期间刑期不走,召回后顺延(2026-10-25),与状态变化同一个事务。
-            from apps.disposition.expiry import hold_term_while_lost
+            from apps.disposition.expiry import hold_term_while_lost, resume_plan_after_recall
 
             hold_term_while_lost(locked_soul, old_state, new_state)
 
@@ -825,6 +825,7 @@ class Soul(ArchivableMixin, AuditUserFields, models.Model):
                 DispatchService.void_in_flight(locked_soul, f"soul left {old_state} for {new_state}")
 
             log_soul_state_change(locked_soul, old_state, new_state, reason, actor)
+            resume_plan_after_recall(locked_soul, old_state)
 
         # Sync back to self instance. Copy the raw year/month/day (not via
         # the birth_date/death_date properties) so a BCE death date isn't

@@ -14,7 +14,7 @@ from apps.core.shard_reads import related_of, with_fanout
 from apps.core.tenant import ADMIN_ROLES
 from apps.core.tenant_fields import same_tenant_or_404_message, tenant_scoped
 from apps.core.viewer import sees, viewer_tenant_id
-from apps.disposition.destination import MAX_TERM_YEARS
+from apps.disposition.default_terms import MAX_TERM_YEARS
 from apps.disposition.models import Disposition
 from apps.disposition.serializers import DispositionSerializer
 from apps.judgment import deadline, snapshot, sources, wangsi, weighing
@@ -812,6 +812,8 @@ class JudgmentConcludeSerializer(serializers.Serializer):
         required=False, allow_null=True, min_value=1, max_value=MAX_TERM_YEARS,
     )
     eternal = serializers.BooleanField(required=False, allow_null=True)
+    # 刑期超过这扇门默认的 10 倍时必填(400 `long_term_reason_required`,用户 2027-01-01)。
+    term_reason = serializers.CharField(required=False, allow_blank=True, default="", max_length=500)
     # 「不过」的理由(v4 D6)与希腊落印的两样(D8 / D7)。形状在这里校验;属不属于本文明、必不必填、与灵魂登记
     # 合不合,在结案事务里(apps/judgment/fail_reasons.py),拒绝带稳定的 `code`。
     fail_reasons = serializers.ListField(

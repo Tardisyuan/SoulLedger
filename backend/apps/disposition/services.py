@@ -2,6 +2,8 @@
 Disposition service — creates disposition from judgment verdict.
 Routes to the correct realm based on civilization and verdict.
 """
+from apps.core.dates import hall_today
+from apps.core.shard_reads import with_fanout
 from apps.disposition.models import Disposition, MemoryResetMechanism
 from apps.events.services import EventService
 from apps.judgment.models import OFFENCE_COURT, GreekCurability, Judgment, JudgmentMethod, Verdict, case_civilization
@@ -174,7 +176,7 @@ class DispositionService:
     @classmethod
     def create_from_judgment(
         cls, judgment: Judgment, *, realm=_AUTO, sentence_years=None, is_eternal=None,
-        auto_realm=None,
+        auto_realm=None, term_reason="",
     ) -> Disposition:
         """
         Create a disposition based on judgment verdict and civilization.
@@ -240,7 +242,7 @@ class DispositionService:
 
             # Same transaction as the row it describes: a failed event insert rolls the disposition back.
             from apps.events.services import log_disposition_created
-            log_disposition_created(disposition, auto_realm=auto_realm, overridden=overridden)
+            log_disposition_created(disposition, auto_realm=auto_realm, overridden=overridden, term_reason=term_reason)
 
         return disposition
 
@@ -1078,22 +1080,29 @@ class DispositionService:
     def _mark_executed(disposition):
         """执行的那一笔写入,三条执行分支共用:`is_executed` / `executed_at`,以及起算日。
 
-        起算日没记的,记成执行那天(产品负责人 2026-09-25 决定:执行即开始服刑)。已经记了的
-        —— 判官录入的史实起算日,例如公元前 399 年 —— 不覆盖。自动生成的处置
-        (`create_from_judgment`)建出来时没有起算日,也是在这里、执行时记上。
+        起算日没记的在这里记上(用户 2027-01-01):这一世第一份执行的处置记死亡日,第二站及以后记执行那天
+        (`expiry.first_term_start`)。已经记了的 —— 判官录入的史实起算日 —— 不覆盖。
+        从死亡日算起、执行时刑期已经走完的,当场记期满(欧洲炼狱随之升天堂),不留一颗「期满释放」给官员补点。
         """
         from django.utils import timezone
 
+        from apps.disposition.expiry import first_term_start, record_expired, releasable  # cycle: it imports this one
+
         now = timezone.now()
+        today = hall_today(disposition.tenant)
         disposition.is_executed = True
         disposition.executed_at = now
         if disposition.term_start_year is None:
-            today = timezone.localdate(now)
-            disposition.term_start_year = today.year
-            disposition.term_start_month = today.month
-            disposition.term_start_day = today.day
+            # 在别的殿服过的站也算「前一站」,所以查全部分库。
+            served_before = with_fanout(Disposition.objects.filter(
+                soul_id=disposition.soul_id, cycle=disposition.cycle, is_executed=True,
+            ).exclude(pk=disposition.pk)).exists()
+            disposition.term_start_year, disposition.term_start_month, disposition.term_start_day = (
+                first_term_start(disposition.soul, served_before, today))
         disposition.save()
         EventService.log_disposition_executed(disposition)
+        if releasable(disposition, today):
+            record_expired(disposition, now)
         # 被阿米特吞噬:这一世的灵魂账号在同一事务里永久注销,数据保留(用户 2026-10-20)。
         # 三条执行分支都经过这里,所以接在这一处。
         if disposition.destination_realm_id and disposition.destination_realm.realm_code == DispositionService.EG_ANNIHILATION:
