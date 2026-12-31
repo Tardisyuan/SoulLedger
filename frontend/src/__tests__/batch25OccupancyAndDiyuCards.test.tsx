@@ -115,6 +115,26 @@ describe("十三站卡折叠", () => {
     expect(cards.filter((c) => c.hasAttribute("aria-current"))).toHaveLength(1);
   });
 
+  it("a branch before the current station is passed only when the soul was moved through it (1-小10)", async () => {
+    const soul = { id: "s9", name: "王五", civilization: "CHINESE", current_state: "DISPOSED", diyu_station: "LOTUS_TERRACE" } as unknown as Soul;
+    const state = (s: string) => document.querySelector(`li[data-station="${s}"]`)?.getAttribute("data-state");
+    mockEvents.mockResolvedValue({ data: { results: [{ payload: { from: "FENGDU_CITY", to: "LOTUS_TERRACE" }, create_time: "2026-11-06T00:00:00Z" }] } });
+    const { unmount } = renderWithProviders(<DiyuStationStrip soul={soul} canMove={false} />, { retryOff: false, i18n: false });
+    await screen.findByTestId("diyu-card-stay");
+    expect(state("EIGHTEEN_HELLS")).toBe("skipped");
+    expect(state("FENGDU_CITY")).toBe("passed");
+    expect(document.querySelector('li[data-station="EIGHTEEN_HELLS"]')?.textContent).not.toContain("✓");
+    unmount();
+
+    mockEvents.mockResolvedValue({ data: { results: [
+      { payload: { from: "FENGDU_CITY", to: "EIGHTEEN_HELLS" }, create_time: "2026-11-05T00:00:00Z" },
+      { payload: { from: "EIGHTEEN_HELLS", to: "LOTUS_TERRACE" }, create_time: "2026-11-06T00:00:00Z" },
+    ] } });
+    renderWithProviders(<DiyuStationStrip soul={{ ...soul, id: "s10" } as Soul} canMove={false} />, { retryOff: false, i18n: false });
+    await screen.findByTestId("diyu-card-stay");
+    expect(state("EIGHTEEN_HELLS")).toBe("passed");
+  });
+
   it("diyuArrival: the latest station event, only when it moved the soul to this station", () => {
     const ev = (to: string, at: string) => ({ payload: { from: "", to, via: "officer" }, create_time: at });
     expect(diyuArrival([ev("GHOST_FORT", "2026-11-01T00:00:00Z"), ev("FENGDU_CITY", "2026-11-06T00:00:00Z")], "FENGDU_CITY")).toBe("2026-11-06T00:00:00Z");

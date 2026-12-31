@@ -3,15 +3,18 @@
 import type React from "react";
 import { useState } from "react";
 import Link from "next/link";
+import { responseCode } from "@soulledger/core/api/client";
 import type { LedgerRecord } from "@soulledger/core/api/ledger";
-import { RECORD_QUANTITIES } from "@soulledger/core/api/ledgerQuantities";
+import { RECORD_QUANTITIES, recordCounts } from "@soulledger/core/api/ledgerQuantities";
 import { civKey } from "@soulledger/core/domain/sentenceNodeStates";
 import { signedNumber } from "@soulledger/core/domain/signedNumber";
+import { RECORD_REFUSALS, useDecideDedication } from "@soulledger/core/hooks/useSouls";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { DomainEnum, MissingValue } from "@/src/components/ui/DomainValue";
 import { formatHistoricalDate } from "@/lib/utils";
 import { Button } from "@/src/components/ui/Button";
 import { Badge } from "@/src/components/ui/Badge";
+import { ReasonDialog } from "@/src/components/judgment/JudgmentClaimDialogs";
 import { SoulRecordFormModal } from "@/src/components/souls/SoulRecordFormModal";
 
 /**
@@ -99,6 +102,8 @@ export function settlementOrder(records: LedgerRecord[]): LedgerBookRow[] {
   let running: number | null = 0;
   return ordered.map((record, i) => {
     const w = record.original_weight;
+    // 待确认 / 未获确认的回向照列、不计分:余额原样带过去。
+    if (!recordCounts(record)) return { record, n: i + 1, runningBalance: running };
     running = running === null || w === null ? null : running + (record.type === "MERIT" ? w : -w);
     return { record, n: i + 1, runningBalance: running };
   });
@@ -123,6 +128,7 @@ function entryWeight(record: LedgerRecord): number | null {
 function sumWeights(rows: LedgerBookRow[]): number | null {
   let total = 0;
   for (const r of rows) {
+    if (!recordCounts(r.record)) continue;
     const w = entryWeight(r.record);
     if (w === null) return null;
     total += w;
@@ -150,13 +156,64 @@ function clauseTitle(record: LedgerRecord, locale: string): string | undefined {
 /**
  * 超度回向的小方标「⇠ 阳间」(第五十一批 D-2):这笔功德是阳间送进来的,不是本人生前所做。
  * 字形 ⇠ = 从外面送进来;数值颜色与普通功德相同,不另造颜色。台账、时间线、功过总账共用。
+ * 还没有另一名官员确认、或没被确认的,旁边再写一枚「… · 不计分」。
  */
-export function DedicationTag() {
+export function DedicationTag({ confirmation }: { confirmation?: string }) {
   const { t } = useI18n();
   return (
-    <Badge tone="neutral" glyph="⇠" className="ml-2" data-dedication-tag="">
-      {t("souls.dedication.tag")}
-    </Badge>
+    <>
+      <Badge tone="neutral" glyph="⇠" className="ml-2" data-dedication-tag="">
+        {t("souls.dedication.tag")}
+      </Badge>
+      {(confirmation === "PENDING" || confirmation === "REFUSED") && (
+        <Badge tone={confirmation === "PENDING" ? "warning" : "neutral"} className="ml-2" data-dedication-state={confirmation}>
+          {t(confirmation === "PENDING" ? "souls.dedication.state_pending" : "souls.dedication.state_refused")}
+        </Badge>
+      )}
+    </>
+  );
+}
+
+/** 待确认的回向下面两个按钮。案子已落印时确认也要写理由:后端叫了才问(`late_reason_required`)。 */
+function DedicationDecision({ soulId, record }: { soulId: string; record: LedgerRecord }) {
+  const { t } = useI18n();
+  const decide = useDecideDedication();
+  const [asking, setAsking] = useState<"CONFIRM" | "REFUSE" | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const send = (decision: "CONFIRM" | "REFUSE", reason?: string) => {
+    setError(null);
+    decide.mutate(
+      { id: soulId, recordId: record.id, decision, reason },
+      {
+        onSuccess: () => setAsking(null),
+        onError: (e) => {
+          const code = responseCode(e);
+          setAsking(code === "late_reason_required" ? "CONFIRM" : null);
+          if (code === "already_decided" || code === "own_request") setError(t(`souls.dedication.err.${code}`));
+          else if (code && code !== "late_reason_required" && RECORD_REFUSALS.includes(code)) setError(t(`ledger.book.form.err.${code}`));
+        },
+      },
+    );
+  };
+  return (
+    <div className="mt-1 flex flex-wrap items-center gap-2" data-dedication-decide={record.id}>
+      <Button type="button" size="sm" variant="secondary" loading={decide.isPending} onClick={() => send("CONFIRM")}>
+        {t("souls.dedication.confirm")}
+      </Button>
+      <Button type="button" size="sm" variant="ghost" disabled={decide.isPending} onClick={() => setAsking("REFUSE")}>
+        {t("souls.dedication.refuse")}
+      </Button>
+      {error && <span role="alert" className="text-xs text-[oklch(var(--color-danger))]">✕ {error}</span>}
+      <ReasonDialog
+        isOpen={asking !== null}
+        title={t(asking === "CONFIRM" ? "souls.dedication.confirm" : "souls.dedication.refuse")}
+        hint={t(asking === "CONFIRM" ? "souls.dedication.confirm_late_hint" : "souls.dedication.refuse_hint")}
+        confirmText={t(asking === "CONFIRM" ? "souls.dedication.confirm" : "souls.dedication.refuse")}
+        pending={decide.isPending}
+        onCancel={() => setAsking(null)}
+        onConfirm={(reason) => asking && send(asking, reason)}
+      />
+    </div>
   );
 }
 
@@ -244,11 +301,13 @@ export interface SoulLedgerBookProps {
    * `ledger.manage`(后端对 add_record / 改一条强制同一把码名,2026-10-29 起)。审判台的证据行不传,只读。
    */
   edit?: { soulId: string; civilization: string; soulState?: string; soulName?: string };
+  /** 有 = 看的人持 `judgment.execute`,可以确认别人录的回向(自己录的那条不画按钮,后端同样拒)。 */
+  decide?: { soulId: string; userId: number | undefined };
   /** 灵魂的文明:埃及的两列读作羽侧 / 心侧(`ledger.book.col_*_by_civ.eg`,用户 2026-11-08)。 */
   civilization?: string;
 }
 
-export function SoulLedgerBook({ records, edit, civilization }: SoulLedgerBookProps) {
+export function SoulLedgerBook({ records, edit, decide, civilization }: SoulLedgerBookProps) {
   const { t, formatDate, locale } = useI18n();
   const rows = settlementOrder(records);
   // `null` = 窗口关着;`"new"` = 新增;一条记录 = 修改它。
@@ -359,11 +418,19 @@ export function SoulLedgerBook({ records, edit, civilization }: SoulLedgerBookPr
                       <>
                         <span className="block text-[oklch(var(--color-ink))]">
                           {t("souls.categories.DEDICATION")}
-                          <DedicationTag />
+                          <DedicationTag confirmation={record.confirmation} />
                         </span>
                         <span className="mt-0.5 block text-xs" data-dedication-source="">
                           {record.evidence_note || record.description}
                         </span>
+                        {record.confirmation === "REFUSED" && record.confirmation_note && (
+                          <span className="mt-0.5 block text-xs" data-dedication-refused="">
+                            {t("judgment.admission.reason_shown", { reason: record.confirmation_note })}
+                          </span>
+                        )}
+                        {decide && record.confirmation === "PENDING" && record.confirmation_asked_by !== decide.userId && (
+                          <DedicationDecision soulId={decide.soulId} record={record} />
+                        )}
                       </>
                     ) : (
                       <>
@@ -385,6 +452,11 @@ export function SoulLedgerBook({ records, edit, civilization }: SoulLedgerBookPr
                           </span>
                         )}
                         <RecordFacts record={record} />
+                      </span>
+                    )}
+                    {record.late_reason && (
+                      <span className="mt-0.5 block text-xs text-[oklch(var(--color-ink-subtle))]" data-late-reason="">
+                        {t("ledger.book.late_shown", { reason: record.late_reason })}
                       </span>
                     )}
                     {edit && (

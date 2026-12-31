@@ -339,6 +339,7 @@
       "SOUL_DIED": "Death recorded",
       "STATE_CHANGED": "State changed",
       "RECORD_ADDED": "Deed recorded",
+      "DEDICATION_DECIDED": "Dedication decided",
       "JUDGMENT_INITIATED": "Judgment opened",
       "JUDGMENT_CONCLUDED": "Judgment concluded",
       "JUDGMENT_CONCLUSION_WITHDRAWN": "Seal withdrawn by the judge",
@@ -473,6 +474,19 @@
       },
       "not_eligible_by_civ": {
         "cn": "Only for souls being judged or serving a sentence. {{name}} is {{state}} now."
+      },
+      "needs_confirmation": "Another judge or an administrator must confirm it after entry; it does not count until then.",
+      "state_pending": "Awaiting confirmation · not counted",
+      "state_refused": "Not confirmed · not counted",
+      "confirm": "Confirm",
+      "refuse": "Do not confirm",
+      "confirm_late_hint": "The case is sealed, so confirming needs a reason too; the judge who sealed it is notified",
+      "refuse_hint": "Required; the officer who entered it will see it",
+      "confirmed_done": "Confirmed; it counts now",
+      "refused_done": "Noted; this entry does not count",
+      "err": {
+        "already_decided": "This dedication has already been decided",
+        "own_request": "You entered this dedication; someone else must confirm it"
       }
     },
     "life_stages": {
@@ -921,7 +935,8 @@
         "not_diyu": "Only a soul of Diyu walks the thirteen stations.",
         "alive": "A living soul is not on the road.",
         "reason_required": "A reason is needed to move back.",
-        "soul_settled": "This soul is settled; its station can no longer be moved."
+        "soul_settled": "This soul is settled; its station can no longer be moved.",
+        "still_on_trial": "The case is still open; the soul cannot move past Fengdu City yet."
       },
       "move_title": "Move station · {{name}}",
       "move_current": "Now: station {{n}} · {{station}}",
@@ -934,6 +949,7 @@
       "now_card": "Now · station {{n}}",
       "state_passed": "passed",
       "state_ahead": "ahead",
+      "state_skipped": "Not visited",
       "reason_required_mark": "Required",
       "reason_hint_back": "Moving back needs a reason.",
       "reason_hint_forward": "Optional when moving forward.",
@@ -1178,7 +1194,10 @@
     "restore_missing_roles": "Cannot restore: this workflow template names roles that no longer exist ({{roles}}). Restore or recreate them first.",
     "search": "Search name, reason, deleted by or location",
     "all_types": "All types",
-    "no_match": "Nothing matches these filters"
+    "no_match": "Nothing matches these filters",
+    "duplicate_title": "A soul with this name and birth date exists",
+    "duplicate_message": "Since the deletion, another soul with the same name and birth date was registered here. Restoring “{{name}}” leaves two. Restore it anyway?",
+    "duplicate_confirm": "Restore anyway"
   },
   "permissions": {
     "title": "Permission Management",
@@ -2194,9 +2213,16 @@
           "pair": "Give a count and a clause together, or neither",
           "count_min": "Count must be a whole number, 1 or more",
           "unknown_enum": "Not one of the allowed values",
-          "category_side": "This category does not fit the chosen side; pick another"
-        }
-      }
+          "category_side": "This category does not fit the chosen side; pick another",
+          "late_reason_required": "The case is sealed; a record filed now needs a reason",
+          "heart_already_weighed": "The heart has been weighed; this life’s records can no longer be added to or changed.",
+          "admitted_in_concluded_case": "A concluded verdict rests on this entry, so it cannot be changed. To correct it, add another entry with a reason.",
+          "soul_archived": "This soul is archived and read-only. Unarchive it to make changes."
+        },
+        "late_reason": "Reason for the late entry",
+        "late_reason_hint": "The case is sealed and its verdict stands. The reason is kept in the book and sent to the judge who sealed it."
+      },
+      "late_shown": "Filed after the seal · {{reason}}"
     },
     "series_effective": "Effective",
     "series_decayed": "Decayed away",
@@ -2591,7 +2617,8 @@
       "rule_error": "The ruling was not saved",
       "not_current_life": "This judgment is from an earlier life; its evidence is not listed here",
       "empty": "No merit or demerit records in this life",
-      "reason_shown": "Reason: {{reason}}"
+      "reason_shown": "Reason: {{reason}}",
+      "records_since_opening": "Records added since the case opened: {{n}}. Read them before you rule."
     },
     "draft": {
       "saved_at": "Autosaved {{time}}",
@@ -7260,6 +7287,22 @@
       "title": "Approval refused, new case opened",
       "body": "The case you sealed, {{case}} ({{soul}}), was refused in approval. A new case, {{retrial}}, is open."
     },
+    "late_record_filed": {
+      "title": "Record filed after your seal",
+      "body": "{{by}} filed a merit or demerit record for {{soul}} after case {{case}} was sealed. The verdict stands. Reason: {{reason}}"
+    },
+    "late_record_returned": {
+      "title": "The reading changed; the case is back",
+      "body": "{{by}} filed a merit or demerit record for {{soul}} after case {{case}} was sealed. The reading changed, so its approval was stopped and a new case, {{retrial}}, awaits you. Reason: {{reason}}"
+    },
+    "dedication_pending": {
+      "title": "Dedication awaiting confirmation",
+      "body": "{{by}} entered a dedication of merit for {{soul}}. It counts only once another officer confirms it."
+    },
+    "dedication_refused": {
+      "title": "Dedication not confirmed",
+      "body": "{{by}} did not confirm the dedication you entered for {{soul}}; it does not count. Reason: {{reason}}"
+    },
     "appeal_awaiting_decision": {
       "title": "Appeal awaiting your decision",
       "body": "The appeal of {{soul}} on case {{case}} has passed every station and stands. It awaits your decision."
@@ -9083,6 +9126,7 @@
       "title": "Archive “{{name}}”",
       "read_only": "Archived records are read-only. Unarchive to edit.",
       "reason": "Reason · optional, kept in the audit log",
+      "reason_required": "Reason · required, kept in the audit log",
       "confirm": "Archive",
       "done": "Archived",
       "failed": "Couldn’t archive, please try again",
@@ -9145,7 +9189,6 @@
     "groups": {
       "lifecycle": "Soul lifecycle",
       "workflow": "Approvals",
-      "dispatch": "Dispatch",
       "death_sync": "Death sync",
       "account": "Soul accounts & rebirth",
       "punishment": "Placement plans",
@@ -10717,6 +10760,7 @@
         "sealed_note_flow": "The seal went to approval: a rejection reopens the case; once approved, only an appeal can change the verdict.",
         "hint_retry": "Choose a destination and write the verdict, then seal it. It does not go to approval; a new case opens to hear it again.",
         "voided_withdrawn": "Withdrawn",
+        "voided_reading_changed": "Reading changed",
         "voided_rejected": "Refused in approval",
         "voided_cancelled": "Approval cancelled",
         "voided_note": "This seal did not get through approval. It no longer stands and has no verdict document.",

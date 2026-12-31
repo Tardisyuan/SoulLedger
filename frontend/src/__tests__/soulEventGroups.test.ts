@@ -6,7 +6,7 @@
  */
 import zhHans from "@soulledger/core/messages/zh-Hans.json";
 import type { SoulEvent } from "@soulledger/core/api/events";
-import { BACKEND_EVENT_TYPES, SOUL_EVENT_GROUPS, isSystemActor } from "@/lib/events/event_registry";
+import { BACKEND_EVENT_TYPES, NEVER_WRITTEN_EVENTS, SOUL_EVENT_GROUPS, isSystemActor } from "@/lib/events/event_registry";
 import { groupSystemEvents, makeSystemEventLabels } from "@/src/components/souls/soulLifecycleRows";
 import { buildEventRows, eventDetail, eventListParams } from "@/src/components/events/soulEventRows";
 import { tZh } from "./support/zhBundle";
@@ -14,11 +14,12 @@ import { tZh } from "./support/zhBundle";
 const grouped = Object.values(SOUL_EVENT_GROUPS).flat() as string[];
 
 describe("SOUL_EVENT_GROUPS", () => {
-  it("puts every type the soul timeline names into exactly one group", () => {
+  it("puts every written type the soul timeline names into exactly one group", () => {
     const backend = new Set<string>(BACKEND_EVENT_TYPES);
     const timeline = Object.keys(zhHans.souls.events).filter((type) => backend.has(type));
     expect(timeline.length).toBeGreaterThan(30);
-    expect(timeline.filter((type) => !grouped.includes(type))).toEqual([]);
+    // 从不写入的六个不在下拉里:选了只会是空页(走查 1-小15 / 2-小12 / 3-小8)。
+    expect(timeline.filter((type) => !grouped.includes(type)).sort()).toEqual([...NEVER_WRITTEN_EVENTS].sort());
     expect(grouped.filter((type, i) => grouped.indexOf(type) !== i)).toEqual([]);
   });
 
@@ -28,8 +29,8 @@ describe("SOUL_EVENT_GROUPS", () => {
     expect(grouped.filter((type) => !backend.has(type) || !named.has(type))).toEqual([]);
   });
 
-  it("is the six groups Design named, each with a heading in the bundle", () => {
-    expect(Object.keys(SOUL_EVENT_GROUPS)).toEqual(["lifecycle", "workflow", "dispatch", "death_sync", "account", "punishment"]);
+  it("is the five groups with something in them, each with a heading in the bundle", () => {
+    expect(Object.keys(SOUL_EVENT_GROUPS)).toEqual(["lifecycle", "workflow", "death_sync", "account", "punishment"]);
     for (const group of Object.keys(SOUL_EVENT_GROUPS)) {
       expect(tZh(`events.groups.${group}`)).not.toBe(`events.groups.${group}`);
     }

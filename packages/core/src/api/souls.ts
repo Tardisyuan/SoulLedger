@@ -245,6 +245,11 @@ export interface SoulRecordEntry {
   evidence_note?: string;
   /** 只欧洲的过:大罪 / 小罪;"" = 未分。 */
   sin_gravity?: SoulSinGravity;
+  /** 超度回向的确认与补记理由,见 `RecordConfirmation`(`./ledger`)。 */
+  confirmation?: string;
+  confirmation_note?: string;
+  confirmation_asked_by?: number | null;
+  late_reason?: string;
 }
 
 // Backward-compatible alias. NOTE: this is an alias for the *soul*, not for a
@@ -252,15 +257,10 @@ export interface SoulRecordEntry {
 export type SoulRecord = Soul;
 
 /**
- * Body of POST /souls/batch-recycle/ — 1 to 100 distinct soul ids.
- *
- * `reason` is optional on the wire (`required: [ids]` in the schema) but the
- * generated type makes it required: openapi-typescript treats a field with a
- * `default` as always present, which is true of the backend's validated data,
- * not of what a client must send. So it is loosened here, and only here.
+ * Body of POST /souls/batch-recycle/ — 1 to 100 distinct soul ids and the reason (required: every soul that goes to
+ * the bin says why).
  */
-export type SoulBatchRecycleRequest = Omit<Schemas["SoulBatchRecycle"], "reason"> &
-  Partial<Pick<Schemas["SoulBatchRecycle"], "reason">>;
+export type SoulBatchRecycleRequest = Schemas["SoulBatchRecycle"];
 /** 200 body: every id recycled, in request order, each with its own cascade id. */
 export type SoulBatchRecycleResult = Schemas["SoulBatchRecycleResult"];
 /**
@@ -440,9 +440,10 @@ export const soulsApi = {
   create: (data: object) => api.post<Soul>("/souls/", data),
   update: (id: string, data: Partial<SoulInput>) => api.patch<Soul>(`/souls/${id}/`, data),
   /** 移入回收站;理由选填,写进审计日志与回收站那一行。 */
-  delete: (id: string, reason?: string) => api.delete<void>(`/souls/${id}/`, reason ? { data: { reason } } : undefined),
-  /** 归档(`soul.delete`):只收有结案判决的灵魂;理由选填,记入审计日志。 */
-  archive: (id: string, reason = "") => api.post<Soul>(`/souls/${id}/archive/`, { reason }),
+  /** 移入回收站;理由必填(400 `reason_required`)。 */
+  delete: (id: string, reason: string) => api.delete<void>(`/souls/${id}/`, { data: { reason } }),
+  /** 归档(`soul.delete`):只收有结案判决的灵魂;理由必填,记入审计日志。 */
+  archive: (id: string, reason: string) => api.post<Soul>(`/souls/${id}/archive/`, { reason }),
   unarchive: (id: string) => api.post<Soul>(`/souls/${id}/unarchive/`),
   // All or nothing — see SoulBatchRecycleError. Same codename as `delete`.
   batchRecycle: (data: SoulBatchRecycleRequest) =>
@@ -475,7 +476,7 @@ export const soulsApi = {
     }),
   die: (id: string, data?: object) => api.post<Soul>(`/souls/${id}/die/`, data),
   transition: (id: string, data: object) => api.post<Soul>(`/souls/${id}/transition/`, data),
-  /** 挪到十三站的某一站(只地府、不在世、未终局;409 `not_diyu` / `alive` / `soul_settled`)。
+  /** 挪到十三站的某一站(只地府、不在世、未终局;409 `not_diyu` / `alive` / `soul_settled` / `still_on_trial`)。
       往回挪必须带 `reason`(≤500,否则 400 `reason_required`);往前挪不带这个字段。 */
   moveStation: (id: string, station: Schemas["DiyuStationEnum"], reason?: string) =>
     api.post<Soul>(`/souls/${id}/station/`, reason ? { station, reason } : { station }),
@@ -488,6 +489,9 @@ export const soulsApi = {
   /** PATCH /souls/{id}/records/{recordId}/ —— 改一条已入簿的功过(部分更新;soul.update)。 */
   updateRecord: (id: string, recordId: string, data: object) =>
     api.patch<SoulRecordEntry>(`/souls/${id}/records/${recordId}/`, data),
+  /** POST /souls/{id}/records/{recordId}/confirm/ —— 超度回向的确认:录的人之外的官员点头才计分。 */
+  decideDedication: (id: string, recordId: string, decision: "CONFIRM" | "REFUSE", reason = "") =>
+    api.post<SoulRecordEntry>(`/souls/${id}/records/${recordId}/confirm/`, { decision, reason }),
   // Bare array — the action returns `Response(serializer.data)` directly
   // (backend/apps/souls/views.py:164), not a pagination envelope.
   records: (id: string) => api.get<SoulRecordEntry[]>(`/souls/${id}/records/`),

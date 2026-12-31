@@ -81,7 +81,7 @@ import { CaptureCard, CaptureLine, ConfessionCard, DeliveredRow, FerryCard, Vest
 import { useCurrentHall } from "../useCurrentHall";
 import { SentenceSection, useSentencePlan, type SentenceLanding } from "./sentence";
 import { formatSoulCode, spellSoulCode } from "@soulledger/core/domain/soulCode";
-import { DIYU_STATIONS, diyuStationOrdinal } from "@soulledger/core/domain/diyuStations";
+import { DIYU_BRANCHES, DIYU_STATIONS, diyuStationOrdinal } from "@soulledger/core/domain/diyuStations";
 import { useLiveProgress } from "../liveProgress";
 import { soulRoute, type RouteStep, type SoulRoute } from "@soulledger/core/domain/soulRoute";
 
@@ -741,7 +741,7 @@ function RouteRow({
 
 /**
  * 「赴冥 · 十三站」(Design 第五十七批 S-2):本世五段条里「赴冥」那一段的放大,在路上时才画,走完(转世)就没有。
- * 同一种行程条(已过 ■ · 当前 ▪ · 未到 □),手机上只写当前站名,再一句这一站是什么地方(docs/06 §一)。
+ * 同一种行程条(已过 ■ · 当前 ▪ · 未到 □;岔路两站在前面也画 □:`/me/` 不说灵魂去没去过),手机上只写当前站名,再一句这一站是什么地方(docs/06 §一)。
  */
 function StationsCard({ station }: { station: string }) {
   const t = useTheme();
@@ -761,7 +761,7 @@ function StationsCard({ station }: { station: string }) {
       <View testID="life-stations-strip" accessible accessibilityLabel={`${tr("soul_app.life.station_at", { n: String(at) })} · ${name}`} style={styles.stationsStrip}>
         {DIYU_STATIONS.map((s, i) => (
           <Txt key={s} style={[styles.stationGlyph, { color: i + 1 === at ? t.ink : t.inkMuted }]}>
-            {i + 1 < at ? "■" : i + 1 === at ? "▪" : "□"}
+            {i + 1 < at && !DIYU_BRANCHES.has(s) ? "■" : i + 1 === at ? "▪" : "□"}
           </Txt>
         ))}
       </View>

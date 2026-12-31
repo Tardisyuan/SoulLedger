@@ -17,7 +17,7 @@ export type ApprovalWorkflowListItem = Required<Schemas["ApprovalWorkflowList"]>
 
 /**
  * ApprovalWorkflowSerializer — GET /workflows/{id}/ and every action that answers with the flow.
- * `end_reason`: RETURN_LIMIT / SOUL_DEVOURED / CROSS_CANCELLED / BRANCH_SKIPPED / CASE_REOPENED, "" otherwise.
+ * `end_reason`: RETURN_LIMIT / SOUL_DEVOURED / CROSS_CANCELLED / BRANCH_SKIPPED / CASE_REOPENED / READING_CHANGED, "" otherwise.
  * `current_node_detail` is null when there is no current node.
  */
 export type ApprovalWorkflow = Omit<Required<Schemas["ApprovalWorkflow"]>, "current_node_detail" | "nodes" | "segments"> & {

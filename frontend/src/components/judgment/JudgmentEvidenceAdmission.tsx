@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { LedgerRecord } from "@soulledger/core/api";
+import { recordCounts } from "@soulledger/core/api/ledgerQuantities";
 import type { AdmittedBalance, EvidenceAdmission } from "@soulledger/core/api/judgment";
 import { useRuleEvidence } from "@soulledger/core/hooks/useJudgments";
 import { useI18n } from "@/src/contexts/I18nContext";
@@ -19,7 +20,7 @@ import { signedNumber } from "@soulledger/core/domain/signedNumber";
  * 丙 · 证据 · 采信(规范 v1 第三类 A·01 的 EvidenceRow)。
  *
  * 证据是这一世的功过记录 —— 服务端 `EvidenceAdmissionService.rule` 只接受「同一灵魂、同一世、
- * MERIT / DEMERIT」的记录,所以这里只列这两类。没有裁定的记录就是采信的(`evidence_admissions`
+ * MERIT / DEMERIT」的记录,所以这里只列这两类;还没确认、或没被确认的回向不计分,也就不是证据。没有裁定的记录就是采信的(`evidence_admissions`
  * 只列做过的裁定)。不采信必须写理由;采信回来不要理由。
  *
  * 每行的焦点落在它的采信开关上(一个 `role="checkbox"` 的按钮),空格切换**获焦的那一行** ——
@@ -40,6 +41,7 @@ export function JudgmentEvidenceAdmission({
   admissions,
   balance,
   canRule,
+  recordsSinceOpening = 0,
 }: {
   judgmentId: string;
   /** `/souls/{id}/karma/` 的 records —— 灵魂当前这一世。 */
@@ -48,6 +50,8 @@ export function JudgmentEvidenceAdmission({
   balance: AdmittedBalance | undefined;
   /** 未结案且持 judgment.execute。否则只读。 */
   canRule: boolean;
+  /** `JudgmentDetail.records_since_opening`:开案后才入簿的,落判前要提一句(用户 2026-12-31,1-U1)。 */
+  recordsSinceOpening?: number;
 }) {
   const { t, formatDate, locale } = useI18n();
   const { showToast } = useToast();
@@ -55,7 +59,7 @@ export function JudgmentEvidenceAdmission({
   const [asking, setAsking] = useState<LedgerRecord | null>(null);
 
   const rulings = new Map(admissions.map((a) => [a.record, a]));
-  const evidence = (records ?? []).filter((r) => SCORED.has(r.type));
+  const evidence = (records ?? []).filter((r) => SCORED.has(r.type) && recordCounts(r));
   const admittedCount = evidence.filter((r) => rulings.get(r.id)?.admitted !== false).length;
   const otherLife = balance?.reason_code === NOT_CURRENT_LIFE;
 
@@ -88,6 +92,12 @@ export function JudgmentEvidenceAdmission({
       {canRule && evidence.length > 0 && !otherLife && (
         <p className="mt-1 font-mono text-2xs text-[oklch(var(--color-ink-subtle))] max-md:hidden">
           <Kbd>␣</Kbd> {t("judgment.admission.toggle_hint")}
+        </p>
+      )}
+      {recordsSinceOpening > 0 && (
+        <p role="status" data-testid="records-since-opening" className="mt-2 text-sm text-[oklch(var(--color-warning))]">
+          <span aria-hidden="true">◐ </span>
+          {t("judgment.admission.records_since_opening", { n: String(recordsSinceOpening) })}
         </p>
       )}
 

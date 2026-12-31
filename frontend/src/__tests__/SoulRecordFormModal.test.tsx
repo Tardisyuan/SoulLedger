@@ -13,10 +13,11 @@ import { renderWithProviders } from "./support/render";
 import { LEDGER_RECORD_BLANKS } from "./support/ledgerQuantityFixtures";
 
 jest.mock("@soulledger/core/api", () => ({
-  soulsApi: { addRecord: jest.fn(), updateRecord: jest.fn() },
+  soulsApi: { addRecord: jest.fn(), updateRecord: jest.fn(), decideDedication: jest.fn() },
+  judgmentApi: {},
 }));
 const { soulsApi } = jest.requireMock("@soulledger/core/api") as {
-  soulsApi: { addRecord: jest.Mock; updateRecord: jest.Mock };
+  soulsApi: { addRecord: jest.Mock; updateRecord: jest.Mock; decideDedication: jest.Mock };
 };
 
 function mockStatute(id: string, code: string, civilization: string, clauses: string[] = []) {
@@ -61,6 +62,7 @@ const lastCall = (mock: jest.Mock) => mock.mock.calls[mock.mock.calls.length - 1
 beforeEach(() => {
   soulsApi.addRecord.mockReset();
   soulsApi.updateRecord.mockReset();
+  soulsApi.decideDedication.mockReset();
 });
 
 function openAdd(onClose = jest.fn()) {
@@ -345,5 +347,79 @@ describe("超度回向 (第五十一批 D-1 / D-2)", () => {
     expect(tags).toHaveLength(1);
     expect(tags[0]).toHaveTextContent(tZh("souls.dedication.tag"));
     expect(document.querySelector("[data-dedication-source]")).toHaveTextContent("长子 王正亿 · 七七斋");
+  });
+});
+
+const refusal = (status: number, code: string) => ({ response: { status, data: { status, code, title: "x", detail: "x" } } });
+
+describe("落印之后补记(2-R4 + 3-U6)", () => {
+  it("asks for the reason only once the server says the case is sealed, then sends it", async () => {
+    soulsApi.addRecord.mockRejectedValueOnce(refusal(400, "late_reason_required")).mockResolvedValueOnce({ data: { statute_snapshot: null } });
+    const onClose = openAdd();
+    expect(screen.queryByLabelText(new RegExp(tZh("ledger.book.form.late_reason")))).toBeNull();
+    type(label("ledger.book.col_item"), "赈济");
+    fireEvent.click(screen.getByRole("button", { name: tZh("common.save") }));
+    const reason = await screen.findByLabelText(new RegExp(tZh("ledger.book.form.late_reason")));
+    expect(lastCall(soulsApi.addRecord)[1]).not.toHaveProperty("late_reason");
+    expect(screen.getByText(tZh("ledger.book.form.err.late_reason_required"))).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: tZh("common.save") }));
+    expect(soulsApi.addRecord).toHaveBeenCalledTimes(1);
+    type(reason, " 亲属事后来报 ");
+    fireEvent.click(screen.getByRole("button", { name: tZh("common.save") }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(lastCall(soulsApi.addRecord)[1]).toMatchObject({ late_reason: "亲属事后来报" });
+  });
+
+  it.each(["heart_already_weighed", "admitted_in_concluded_case", "soul_archived"])("%s is said at the top of the form, which stays open", async (code) => {
+    soulsApi.addRecord.mockRejectedValueOnce(refusal(409, code));
+    const onClose = openAdd();
+    type(label("ledger.book.col_item"), "赈济");
+    fireEvent.click(screen.getByRole("button", { name: tZh("common.save") }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(tZh(`ledger.book.form.err.${code}`));
+    expect(onClose).not.toHaveBeenCalled();
+  });
+});
+
+describe("超度回向的确认(1-U1)", () => {
+  const pending: LedgerRecord = {
+    ...RECORD, id: "r9", type: "MERIT", category: "DEDICATION", statute_clause: "", statute_snapshot: null, occurrence_count: null,
+    evidence_note: "长子 · 七七斋", confirmation: "PENDING", confirmation_asked_by: 7,
+  };
+  const decideButton = () => screen.queryByRole("button", { name: tZh("souls.dedication.confirm") });
+
+  it("is marked as not counted, and only another officer gets the two buttons", () => {
+    const own = wrap(<SoulLedgerBook records={[pending]} decide={{ soulId: "s1", userId: 7 }} />);
+    expect(document.querySelector('[data-dedication-state="PENDING"]')).toHaveTextContent(tZh("souls.dedication.state_pending"));
+    expect(decideButton()).toBeNull();
+    own.unmount();
+    const reader = wrap(<SoulLedgerBook records={[pending]} />);
+    expect(decideButton()).toBeNull();
+    reader.unmount();
+    wrap(<SoulLedgerBook records={[pending]} decide={{ soulId: "s1", userId: 8 }} />);
+    expect(decideButton()).toBeInTheDocument();
+  });
+
+  it("confirms with one click; asks for the reason when the case is already sealed", async () => {
+    soulsApi.decideDedication.mockRejectedValueOnce(refusal(400, "late_reason_required")).mockResolvedValueOnce({ data: {} });
+    wrap(<SoulLedgerBook records={[pending]} decide={{ soulId: "s1", userId: 8 }} />);
+    fireEvent.click(decideButton()!);
+    const dialog = await screen.findByRole("dialog");
+    expect(soulsApi.decideDedication).toHaveBeenLastCalledWith("s1", "r9", "CONFIRM", undefined);
+    type(within(dialog).getByRole("textbox"), "亲属事后来报");
+    fireEvent.click(within(dialog).getByRole("button", { name: tZh("souls.dedication.confirm") }));
+    await waitFor(() => expect(soulsApi.decideDedication).toHaveBeenLastCalledWith("s1", "r9", "CONFIRM", "亲属事后来报"));
+  });
+
+  it("refusing needs a reason before anything is sent", async () => {
+    soulsApi.decideDedication.mockResolvedValue({ data: {} });
+    wrap(<SoulLedgerBook records={[pending]} decide={{ soulId: "s1", userId: 8 }} />);
+    fireEvent.click(screen.getByRole("button", { name: tZh("souls.dedication.refuse") }));
+    const dialog = await screen.findByRole("dialog");
+    const send = within(dialog).getByRole("button", { name: tZh("souls.dedication.refuse") });
+    fireEvent.click(send);
+    expect(soulsApi.decideDedication).not.toHaveBeenCalled();
+    type(within(dialog).getByRole("textbox"), "没有这场法事");
+    fireEvent.click(send);
+    await waitFor(() => expect(soulsApi.decideDedication).toHaveBeenLastCalledWith("s1", "r9", "REFUSE", "没有这场法事"));
   });
 });
