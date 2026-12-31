@@ -11195,6 +11195,8 @@ export interface components {
             /** Format: double */
             not_admitted_net: number | null;
             reason_code: string | null;
+            merit: number | null;
+            demerit: number | null;
             current_balance?: number | null;
             weighing?: components["schemas"]["Weighing"];
         };
@@ -12374,6 +12376,8 @@ export interface components {
             readonly untimely: boolean;
             /** Format: date */
             readonly held_until: string | null;
+            /** Format: date-time */
+            readonly stale_since: string | null;
             /** Format: date-time */
             readonly created_at: string;
             readonly registered_via: components["schemas"]["RegisteredViaEnum"];

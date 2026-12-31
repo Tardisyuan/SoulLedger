@@ -25125,6 +25125,12 @@ components:
         reason_code:
           type: string
           nullable: true
+        merit:
+          type: integer
+          nullable: true
+        demerit:
+          type: integer
+          nullable: true
         current_balance:
           type: integer
           nullable: true
@@ -25132,6 +25138,8 @@ components:
           $ref: '#/components/schemas/Weighing'
       required:
       - balance
+      - demerit
+      - merit
       - not_admitted_count
       - not_admitted_net
       - reading_kind
@@ -27690,6 +27698,11 @@ components:
           format: date
           readOnly: true
           nullable: true
+        stale_since:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
         created_at:
           type: string
           format: date-time
@@ -27741,6 +27754,7 @@ components:
       - soul_death_year
       - soul_fated_death_year
       - soul_name
+      - stale_since
       - untimely
     CityGodCaseRefusal:
       type: object
