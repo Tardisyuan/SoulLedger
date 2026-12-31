@@ -503,7 +503,7 @@ const REASON_LABEL: Record<string, string> = {
  */
 function PathChangeBlock({ application: a, onAnswered }: { application: MeRebirthApplication; onAnswered: () => Promise<unknown> }) {
   const theme = useTheme();
-  const { t } = useI18n();
+  const { t, enumLabel } = useI18n();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<SoulErrorMessage | null>(null);

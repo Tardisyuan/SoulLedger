@@ -386,7 +386,7 @@ describe("审批页「待我选站」(W-2)", () => {
     });
     wrap(<PickNodesGroup />);
     const rows = (await screen.findByTestId("pick-nodes-group")).querySelectorAll("li");
-    expect(rows[0]).toHaveTextContent(tZh("workflow.pick_group.row_meta", { realm: tZh("souls.civilizations.CHINESE"), hall: "酆都", order: "2" }));
+    expect(rows[0]).toHaveTextContent(tZh("workflow.pick_group.row_meta", { realm: tZh("souls.civilizations.CHINESE"), hall: tZh("organization.halls.CHINESE"), order: "2" }));
     expect(rows[0]).not.toHaveTextContent("Chinese Afterlife");
     expect(rows[1]).toHaveTextContent("Nowhere Hall");
   });

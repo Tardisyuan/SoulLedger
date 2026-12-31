@@ -258,7 +258,6 @@ export function WebhooksPanel() {
           title={t("death_sync.webhooks.delete_title", { url: deleting?.url ?? "" })}
           message={t("death_sync.webhooks.delete_message")}
           confirmText={t("common.delete")}
-          variant="danger"
           confirmLoading={remove.isPending}
           onConfirm={() => deleting && remove.mutate(deleting)}
           onCancel={() => setDeleting(null)}

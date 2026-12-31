@@ -133,7 +133,7 @@ describe("useAddSoulRecord", () => {
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
     expect(soulsApi.addRecord).toHaveBeenCalledWith("s4", { merit: 5 });
-    expect(keys(invalidate)).toEqual(['["souls","detail","s4"]', '["souls","ledger","s4"]']);
+    expect(keys(invalidate)).toEqual(['["souls","detail","s4"]', '["souls","ledger","s4"]', '["judgments"]']);
     expect(keys(invalidate)).not.toContain('["souls"]');
   });
 

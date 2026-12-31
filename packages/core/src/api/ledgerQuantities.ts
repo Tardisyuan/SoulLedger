@@ -148,7 +148,8 @@ export const READING_QUANTITIES: {
  * weight. They are classified here so that the next panel to print one has to
  * say which, rather than reaching for the bold numeral that a weight sum uses.
  */
-export const RECORD_QUANTITIES: Record<NumericFields<LedgerRecord>, QuantityKind> = {
+// `confirmation_asked_by` is an officer's id: a number, not a quantity.
+export const RECORD_QUANTITIES: Record<Exclude<NumericFields<LedgerRecord>, "confirmation_asked_by">, QuantityKind> = {
   original_weight: "magnitude",
   effective_weight: "magnitude",
   years_elapsed: "duration",

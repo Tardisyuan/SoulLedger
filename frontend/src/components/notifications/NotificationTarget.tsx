@@ -61,6 +61,8 @@ export const NAVIGABLE: Record<string, (n: NotificationRef, id: string) => Notif
   scheduler: (_n, id) => ({
     kind: "href", href: id ? `/scheduler?job=${encodeURIComponent(id)}` : "/scheduler", label: "notifications.open_scheduler",
   }),
+  // 邀请过期:到用户页重发,过期的在行内标着。
+  officer_invite: () => ({ kind: "href", href: "/users", label: "notifications.help_open_users" }),
   webhook: () => ({ kind: "href", href: "/death-sync/webhooks", label: "notifications.open_webhooks" }),
   assistant_config: () => ({ kind: "href", href: "/admin/assistant", label: "notifications.open_assistant" }),
   // 转生申请的审批流程(`WorkflowService.notice_target`)把通知挂在申请上,收件人是审批官员;灵魂那一份(`rebirth.py`)不上 Web。

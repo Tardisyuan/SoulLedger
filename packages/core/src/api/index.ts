@@ -215,7 +215,7 @@ export { menusApi, menuButtonsApi, type MenuItem, type MenuButton, type MenuButt
 export { adminSessionsApi, type AdminSession, type AdminSessionKind, auditApi, loginLogsApi, type AuditActionOption, type AuditLogDetail, type AuditLogEntry, type AuditNlFilter, type AuditNlFilterValues, type AuditStats, type AuditTimelineEntry, type AuditTimelineParams, type LoginLogEntry, type LoginLogStatus } from "./audit";
 
 // Tenants
-export { tenantsApi, REBIRTH_COOLDOWN_SETTING, REBIRTH_QUOTA_SETTING, MFA_REQUIRED_ROLES_SETTING, SOUL_EMAIL_SELF_SERVICE_SETTING, VISIT_SETTING_LIMITS, type Tenant, type TenantSettingsPatch, type TenantMfaRoleRow, type TenantCreateBody, type HallOverviewRow, type HallQuotaRow } from "./tenants";
+export { tenantsApi, CLAIM_LIMIT_SETTING, WANGSI_REFILE_SETTING, REBIRTH_COOLDOWN_SETTING, REBIRTH_QUOTA_SETTING, MFA_REQUIRED_ROLES_SETTING, SOUL_EMAIL_SELF_SERVICE_SETTING, VISIT_SETTING_LIMITS, type Tenant, type TenantSettingsPatch, type TenantMfaRoleRow, type TenantCreateBody, type HallOverviewRow, type HallQuotaRow } from "./tenants";
 
 // Organizations
 export { organizationsApi, organizationNotEmptyOf, type Organization, type OrganizationInput, type OrganizationNotEmpty } from "./organizations";

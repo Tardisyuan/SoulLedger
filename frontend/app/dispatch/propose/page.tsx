@@ -584,10 +584,10 @@ function ProposeDispatchForm() {
             [t("dispatch.flow.step_propose", { tenant: sourceTenantRow ? tenantName(sourceTenantRow) : sourceCode ?? "" }), t("dispatch.flow.pending_submit")],
             [t("dispatch.flow.step_approve", { tenant: targetTenantRow ? tenantName(targetTenantRow) : t("dispatch.flow.target_unchosen") }), t("dispatch.flow.not_yet")],
             [t("dispatch.flow.step_execute"), t("dispatch.flow.not_yet")],
-          ].map(([step, when], i) => (
+          ].map(([what, when], i) => (
             <li key={i} className="grid grid-cols-[24px_1fr_auto] border-b border-[oklch(var(--color-rule))] py-2">
               <span className="font-mono text-[oklch(var(--color-ink-subtle))]">{i + 1}</span>
-              <span className="text-[oklch(var(--color-ink))]">{step}</span>
+              <span className="text-[oklch(var(--color-ink))]">{what}</span>
               <span className="text-[oklch(var(--color-ink-subtle))]">{when}</span>
             </li>
           ))}

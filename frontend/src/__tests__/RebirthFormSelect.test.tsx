@@ -218,9 +218,9 @@ describe("本月配额 (第五十一批 Q-3)", () => {
   it("满了的道仍然列出、仍然能选,只标「已满 · 已用 / 上限」;没满的、不限的不标", () => {
     const { onChange } = renderSelect({
       quota: [
-        { rebirth_form: "DIVINE", limit: 20, used: 20 },
-        { rebirth_form: "HUMAN", limit: null, used: 412 },
-        { rebirth_form: "HUNGRY_GHOST", limit: 40, used: 31 },
+        { rebirth_form: "DIVINE", limit: 20, used: 20, held: 0 },
+        { rebirth_form: "HUMAN", limit: null, used: 412, held: 0 },
+        { rebirth_form: "HUNGRY_GHOST", limit: 40, used: 31, held: 0 },
       ],
     });
     const divine = screen.getByRole("radio", { name: /^DIVINE/ });

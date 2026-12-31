@@ -17,10 +17,12 @@ it("异常处理中 is warn, 复议中 is 审批中's neutral, 已终止 is neut
   expect(rebirthTone("TERMINATED")).not.toBe(rebirthTone("APPEAL_REJECTED"));
 });
 
-it("the filters follow the flow: 全部 · 审批中 · 申诉中 · 已批准 · 已驳回 · 申诉被驳回 · 已终止", () => {
+it("the filters follow the flow: 全部 · 审批中 · 异常处理中 · 复议中 · 申诉中 · 已批准 · 已驳回 · 申诉被驳回 · 已终止", () => {
   expect(REBIRTH_FILTERS).toEqual([
     "",
     "UNDER_REVIEW",
+    "EXCEPTION",
+    "RECONSIDERING",
     "APPEALING",
     "APPROVED",
     "REJECTED",
@@ -30,7 +32,7 @@ it("the filters follow the flow: 全部 · 审批中 · 申诉中 · 已批准 �
 });
 
 it("every filter, and each state without one, has its label in zh, en and egy (Design's words)", () => {
-  const members = [...REBIRTH_FILTERS.filter(Boolean), "RECONSIDERING", "EXCEPTION"];
+  const members = REBIRTH_FILTERS.filter(Boolean);
   for (const bundle of [zh, en, egy]) expect(members.filter((m) => !statuses(bundle)[m])).toEqual([]);
   expect([statuses(zh).RECONSIDERING, statuses(zh).EXCEPTION, statuses(zh).TERMINATED]).toEqual(["复议中", "异常处理中", "已终止"]);
   // 复议 is not the soul's 申诉: the two never share a label.

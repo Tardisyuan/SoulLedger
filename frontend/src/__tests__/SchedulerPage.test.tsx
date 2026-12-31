@@ -374,7 +374,7 @@ describe("a critical task (6-D3)", () => {
     asRole("scheduler.read", "scheduler.manage");
     schedulerApi.jobs.mockResolvedValue({ data: [job(critical)] });
     renderPage();
-    expect(await screen.findByRole("switch")).toBeDisabled();
+    expect(await screen.findByRole("switch")).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByText(tZh("scheduler.flags.critical"), { exact: false })).toBeInTheDocument();
   });
 
@@ -382,12 +382,12 @@ describe("a critical task (6-D3)", () => {
     asRole("scheduler.read", "scheduler.manage");
     schedulerApi.jobs.mockResolvedValue({ data: [job({ critical: true, enabled: false })] });
     const { unmount } = renderPage();
-    expect(await screen.findByRole("switch")).toBeEnabled();
+    expect(await screen.findByRole("switch")).not.toHaveAttribute("aria-disabled");
     unmount();
     asAdmin();
     schedulerApi.jobs.mockResolvedValue({ data: [job(critical)] });
     renderPage();
-    expect(await screen.findByRole("switch")).toBeEnabled();
+    expect(await screen.findByRole("switch")).not.toHaveAttribute("aria-disabled");
   });
 });
 
@@ -600,7 +600,7 @@ describe("run history tab", () => {
     asAdmin();
     const panel = await openHistory();
     const select = within(panel).getByLabelText(tZh("scheduler.history.tenant")) as HTMLSelectElement;
-    expect([...select.options].map((o) => o.textContent)).toEqual([tZh("scheduler.history.all_tenants"), "第五殿", "两真之殿"]);
+    expect([...select.options].map((o) => o.textContent)).toEqual([tZh("scheduler.history.all_tenants"), "两真之殿", "第五殿"]);
   });
 
   it("a tenant-scoped reader gets no tenant filter", async () => {

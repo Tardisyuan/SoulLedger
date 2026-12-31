@@ -225,7 +225,7 @@ export function SoulLifecycleTimeline({
     // does, because `tf` and `stageLabels` are memoised on it above — so this
     // recomputes on a language switch and on nothing else it did not already
     // recompute on.
-  }, [soul, judgments, dispositions, reincarnations, events, ledgerRecords, includeSystemEvents, openJudgment, systemEventLabels, stageLabels, t, tf]);
+  }, [soul, judgments, dispositions, reincarnations, events, ledgerRecords, includeSystemEvents, openJudgment, systemEventLabels, stageLabels, t, tf, locale]);
 
   const visibleRows = filterRows(rows, tab, includeSystemEvents);
 

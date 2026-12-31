@@ -114,7 +114,7 @@ describe("/cross-judgments", () => {
     renderWith(<CrossJudgmentsPage />);
     fireEvent.click(await screen.findByRole("button", { name: "common.export_csv" }));
     await waitFor(() => expect(crossTenantJudgmentsApi.exportCsv).toHaveBeenCalledWith({}));
-    expect(saveBlob).toHaveBeenCalledWith(csv.data, expect.stringMatching(/^crossJudgments\.title-plaque\.office\.trials-\d{8}-\d{4}\.csv$/));
+    expect(saveBlob).toHaveBeenCalledWith(csv.data, expect.stringMatching(/^crossJudgments\.title-\d{8}-\d{4}\.csv$/));
   });
 
   it("filters by status and by our side, and the export carries the same filters", async () => {

@@ -210,7 +210,7 @@ describe("a hook drives the port, not the context", () => {
       wrapper: testProviders({ client: queryClient, i18n: false }).wrapper,
     });
 
-    result.current.mutate({ id: "d-1" });
+    result.current.mutate({ id: "d-1", reason: "判错了" });
 
     await waitFor(() => expect(calls.length).toBe(1));
     expect(calls[0]).toEqual(["records.archive.done", "success", undefined]);
@@ -226,7 +226,7 @@ describe("a hook drives the port, not the context", () => {
       wrapper: testProviders({ client: queryClient, i18n: false }).wrapper,
     });
 
-    result.current.mutate({ id: "d-1" });
+    result.current.mutate({ id: "d-1", reason: "判错了" });
 
     await waitFor(() => expect(calls.length).toBe(1));
     expect(calls[0]).toEqual(["records.archive.failed", "error", undefined]);

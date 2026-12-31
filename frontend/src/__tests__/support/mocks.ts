@@ -131,7 +131,7 @@ export function userRow(over: Partial<User> = {}): User {
   return {
     id: 1, username: "officer", email: "", first_name: "", last_name: "", role: "JUDGE", tenant: null, actor: null,
     civilization: null, organization: null, position: "", is_active: true, create_time: "2026-01-01T00:00:00Z",
-    avatar: null, is_eval_identity: false, extra_roles: [], invite_pending: false,
+    avatar: null, is_eval_identity: false, extra_roles: [], invite_pending: false, invite_expired: false, password_reset_pending: false,
     mfa: { enabled: false, required: false, confirmed_at: null, last_used_at: null },
     ...over,
   };

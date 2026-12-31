@@ -52,7 +52,7 @@ afterEach(() => {
 async function refusal(status: number, data: unknown): Promise<unknown> {
   reply = { status, data };
   try {
-    await soulsApi.batchRecycle({ ids: ["a"] });
+    await soulsApi.batchRecycle({ ids: ["a"], reason: "录重了" });
   } catch (error) {
     return error;
   }

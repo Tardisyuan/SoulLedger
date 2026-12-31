@@ -41,6 +41,8 @@ const SCAN_ROOTS = ["app", "components", path.join("src", "components")];
  * and `ALIVE — 存活` of §4.6.
  */
 const ENUM_FIELDS = [
+  "before_the_hall",
+  "step",
   "status",
   "state",
   "current_state",

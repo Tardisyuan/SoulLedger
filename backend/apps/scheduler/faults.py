@@ -16,7 +16,7 @@ from apps.notifications.models import NotificationType, UserNotification, notify
 from apps.scheduler.services import REMIND_EVERY, fault_recipients, hall_names, ops_alert
 
 
-def _tell(kind, tenant, resource, related_id, now=None, **params) -> int:
+def _tell(kind, tenant, related_id, now=None, *, related_resource, **params) -> int:
     params = {**hall_names(tenant), **params, "kind": kind}
     title, body = messages.render(messages.DEFAULT_LOCALE, kind, params)
     since = (now or timezone.now()) - REMIND_EVERY
@@ -28,7 +28,7 @@ def _tell(kind, tenant, resource, related_id, now=None, **params) -> int:
         ).exists():
             continue
         notify_user(user, title=title, message=body, notification_type=NotificationType.SYSTEM_FAULT,
-                    related_resource=resource, related_id=related_id, params=params)
+                    related_resource=related_resource, related_id=related_id, params=params)
         told += 1
     if told:
         ops_alert(f"{title}: {body}")
@@ -38,7 +38,7 @@ def _tell(kind, tenant, resource, related_id, now=None, **params) -> int:
 def tell_webhook_gave_up(webhook, now=None) -> int:
     """The host only: a webhook address may carry a token in its path or query."""
     lost = webhook.event_deliveries.filter(status=EventWebhookStatus.ABANDONED, redelivered_at__isnull=True).count()
-    return _tell("webhook_gave_up", webhook.tenant, "webhook", str(webhook.pk), now,
+    return _tell("webhook_gave_up", webhook.tenant, str(webhook.pk), now, related_resource="webhook",
                  host=urlsplit(webhook.url).hostname or "-", count=lost)
 
 
@@ -54,6 +54,6 @@ def remind(now=None) -> int:
         if last is not None and last.status == EventWebhookStatus.ABANDONED:
             told += tell_webhook_gave_up(webhook, now)
     if error := mail_fault():
-        told += _tell("mail_not_sent", None, "mail", "mail", now, error=error)
+        told += _tell("mail_not_sent", None, "mail", now, related_resource="mail", error=error)
     return told
 

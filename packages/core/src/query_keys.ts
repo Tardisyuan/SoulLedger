@@ -238,7 +238,7 @@ export const schedulerKeys = {
 export const soulAccountKeys = {
   all: ["soul-accounts"] as const,
   chain: (soulId: string) => ["soul-accounts", "chain", soulId] as const,
-  credentials: (params: Record<string, string | number | undefined>) => ["soul-accounts", "credentials", params] as const,
+  credentials: (params: Record<string, string | number | boolean | undefined>) => ["soul-accounts", "credentials", params] as const,
   rebirthApplications: (params: Record<string, string | number | undefined>) =>
     ["soul-accounts", "rebirth-applications", params] as const,
   cooldownShortenings: (params: Record<string, string | number | undefined>) =>

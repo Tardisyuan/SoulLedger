@@ -62,7 +62,7 @@ describe("Egyptian templates: Osiris judges in the Hall of Two Truths", () => {
   });
 
   it.each(egyptian)("%s seats every Osiris node in the Hall", (_key, template) => {
-    const osiris = nodesNaming(template, "Osiris");
+    const osiris = nodesNaming(template, "奥西里斯");
     expect(osiris.length).toBeGreaterThan(0);
     for (const node of osiris) {
       expect(node.court).toBe(HALL);
@@ -86,8 +86,8 @@ describe("Egyptian routine: Ammit is the failure branch, not a step before the v
     // Budge/Ani p. 258: the Ennead answers Thoth's reading of the verdict with
     // "Let it not be given to the devourer Amemet to prevail over him" — the
     // devouring is a consequence of the verdict, so it cannot precede it.
-    const ammit = orderOf(routine, "Ammit");
-    const osiris = orderOf(routine, "Osiris");
+    const ammit = orderOf(routine, "阿米特");
+    const osiris = orderOf(routine, "奥西里斯");
     expect(ammit).toBeDefined();
     expect(osiris).toBeDefined();
     expect(ammit as number).toBeGreaterThan(osiris as number);
@@ -97,7 +97,7 @@ describe("Egyptian routine: Ammit is the failure branch, not a step before the v
     // The schema is a flat ordered list with no branch field, so the node type
     // is the only place this fact can live. If it reads like an ordinary step
     // ("吞噬宣判", "地狱分流"), the preset asserts that every soul is devoured.
-    const ammitNodes = templates.flatMap(([, template]) => nodesNaming(template, "Ammit"));
+    const ammitNodes = templates.flatMap(([, template]) => nodesNaming(template, "阿米特"));
     expect(ammitNodes.length).toBeGreaterThan(0);
     for (const node of ammitNodes) {
       expect(node.type).toBe("失败分支");
@@ -112,7 +112,7 @@ describe("Egyptian routine: Ammit is the failure branch, not a step before the v
     const assessors = routine.nodes.filter((node) => node.name.includes("四十二判官"));
     expect(assessors).toHaveLength(1);
     expect(assessors[0].court).toBe(HALL);
-    expect(assessors[0].order).toBeLessThan(orderOf(routine, "Thoth") as number);
+    expect(assessors[0].order).toBeLessThan(orderOf(routine, "托特") as number);
     // Not an appellate tier: "初审" would make the bench a first instance that
     // some later node reviews, which the rite does not have.
     expect(assessors[0].name).not.toContain("初审");
@@ -125,7 +125,7 @@ describe("Egyptian trials: Horus escorts, he does not hold a first hearing", () 
   it("names no first-instance hearing for Horus anywhere", () => {
     // Budge/Ani Plate IV: Horus takes the already-vindicated Ani by the hand
     // and leads him to Osiris. There is no Horus hearing to be first at.
-    const horus = templates.flatMap(([, template]) => nodesNaming(template, "Horus"));
+    const horus = templates.flatMap(([, template]) => nodesNaming(template, "荷鲁斯"));
     expect(horus.length).toBeGreaterThan(0);
     for (const node of horus) {
       expect(node.name).not.toContain("初审");
@@ -134,7 +134,7 @@ describe("Egyptian trials: Horus escorts, he does not hold a first hearing", () 
   });
 
   it("keeps Horus ahead of Osiris, because he leads the dead to him", () => {
-    expect(orderOf(trials, "Horus") as number).toBeLessThan(orderOf(trials, "Osiris") as number);
+    expect(orderOf(trials, "荷鲁斯") as number).toBeLessThan(orderOf(trials, "奥西里斯") as number);
   });
 });
 
@@ -166,7 +166,7 @@ describe("Greek template follows Gorgias 524a", () => {
     const orders = greek.nodes
       .filter((node) => greek.routes?.[node.id]?.kind !== "END")
       .map((node) => node.order);
-    expect(orderOf(greek, "Minos")).toBe(Math.max(...orders));
+    expect(orderOf(greek, "米诺斯")).toBe(Math.max(...orders));
   });
 
   it("does not stage Aeacus and Rhadamanthus as an appellate ladder", () => {
@@ -177,7 +177,7 @@ describe("Greek template follows Gorgias 524a", () => {
       expect(node.type).not.toBe("初审");
       expect(node.type).not.toBe("复核");
     }
-    for (const actor of ["Aeacus", "Rhadamanthus"]) {
+    for (const actor of ["艾亚哥斯", "拉达曼迪斯"]) {
       expect(nodesNaming(greek, actor)[0].type).toBe("分区审判");
     }
   });
@@ -189,13 +189,13 @@ describe("Greek template follows Gorgias 524a", () => {
     const fork = greek.routes?.n1;
     expect(fork?.kind).toBe("NOTIFY");
     expect(fork?.branches?.map((b) => [b.when[0].value, b.target])).toEqual([
-      [["EUROPE"], id("Aeacus")],
-      [["ASIA"], id("Rhadamanthus")],
+      [["EUROPE"], id("艾亚哥斯")],
+      [["ASIA"], id("拉达曼迪斯")],
     ]);
-    expect(fork?.onPass).toBe(id("Minos"));
-    for (const actor of ["Aeacus", "Rhadamanthus"]) {
-      expect(greek.routes?.[id(actor)]?.onFail).toBe(id("Minos"));
-      expect(greek.routes?.[id(actor)]?.onPass).not.toBe(id("Minos"));
+    expect(fork?.onPass).toBe(id("米诺斯"));
+    for (const actor of ["艾亚哥斯", "拉达曼迪斯"]) {
+      expect(greek.routes?.[id(actor)]?.onFail).toBe(id("米诺斯"));
+      expect(greek.routes?.[id(actor)]?.onPass).not.toBe(id("米诺斯"));
     }
   });
 
@@ -217,7 +217,7 @@ describe("Dante's hell circles: Minos sorts at the second circle", () => {
     const classifier = circles.nodes.find((node) => node.type === "罪行分类");
     expect(classifier).toBeDefined();
     expect(classifier?.court).not.toBe("地狱第一层");
-    expect(classifier?.name).toContain("Minos");
+    expect(classifier?.name).toContain("米诺斯");
   });
 
   it("does not have the ninth-circle node pronouncing sentence", () => {
@@ -228,10 +228,10 @@ describe("Dante's hell circles: Minos sorts at the second circle", () => {
     // one figure, but only one of the two spellings resolves to an Actor, and
     // backend/tests/test_workflow_template_cast.py holds every preset node to
     // naming somebody seed_mythology can supply.
-    const ninth = circles.nodes.find((node) => node.name.includes("Satan"));
+    const ninth = circles.nodes.find((node) => node.name.includes("撒旦"));
     expect(ninth).toBeDefined();
     expect(ninth?.name).not.toContain("宣判");
-    expect(circles.nodes.some((node) => node.name.includes("Lucifer"))).toBe(false);
+    expect(circles.nodes.some((node) => node.name.includes("路西法"))).toBe(false);
   });
 });
 
@@ -258,13 +258,13 @@ describe("European Christian templates: Christ judges, Michael leads", () => {
 
   it.each(christian)("%s ends at Christ, not at an archangel", (_key, template) => {
     const last = [...template.nodes].sort((a, b) => a.order - b.order).at(-1);
-    expect(last?.name).toContain("Christ");
+    expect(last?.name).toContain("基督");
   });
 
   it("gives Michael no hearing to hold, in any template", () => {
     // Absence as well as presence: he must still be there (he leads), and no
     // node of his may be an instance of judgment.
-    const michael = templates.flatMap(([, template]) => nodesNaming(template, "Michael"));
+    const michael = templates.flatMap(([, template]) => nodesNaming(template, "米迦勒"));
     expect(michael.length).toBeGreaterThan(0);
     for (const node of michael) {
       expect(node.name).not.toContain("审");

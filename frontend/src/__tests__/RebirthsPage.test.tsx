@@ -170,7 +170,7 @@ describe("转生登记簿", () => {
     renderPage();
     expect(await screen.findByText("第二殿")).toBeInTheDocument();
     expect(screen.queryByText(/DY_COURT_02/)).toBeNull();
-    expect(screen.getByText(/GR_LETHE/)).toHaveTextContent(tZh("rebirths.to_hall", { hall: "希腊冥界" }));
+    expect(screen.getByText(/GR_LETHE/)).toHaveTextContent(tZh("rebirths.to_hall", { hall: tZh("organization.halls.GREEK") }));
   });
 
   it("有编号才印编号", async () => {

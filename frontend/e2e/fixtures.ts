@@ -1242,8 +1242,8 @@ function paginated(results: unknown[]) {
  * text: keep one `/^…$/,` per line.
  */
 const BACKGROUND_PATHS: RegExp[] = [
-  // /notifications/, its email status, the three bulk writes, and one notification's mark_read.
-  /^\/notifications\/((email-status|batch-delete|batch-read|mark_all_read)\/|[^/]+\/mark_read\/)?$/,
+  // /notifications/, its email status, the three bulk writes, one notification and its mark_read.
+  /^\/notifications\/((email-status|batch-delete|batch-read|mark_all_read)\/|[^/]+\/(mark_read\/)?)?$/,
   // /menus/ and /menus/buttons/, each with its detail.
   /^\/menus\/(buttons\/)?([^/]+\/)?$/,
   // The six social collections, each with one more segment: an id, or feed / following / followers / toggle / me.

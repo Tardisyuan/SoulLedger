@@ -123,6 +123,7 @@ jest.mock("@/src/contexts/ToastContext", () => ({
 
 jest.mock("@/src/components/ui/Modal", () => ({
   Modal: ({ isOpen, children }: any) => (isOpen ? <div>{children}</div> : null),
+  ConfirmDialog: () => null,
 }));
 
 import { Flip } from "gsap/Flip";

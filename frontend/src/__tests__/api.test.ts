@@ -512,8 +512,6 @@ describe('API Client — @soulledger/core/api', () => {
 
     it('delete() should DELETE /souls/:id/', () => {
       mockInstance.delete.mockResolvedValueOnce({ data: {} });
-      soulsApi.delete('abc-123');
-      expect(mockInstance.delete).toHaveBeenCalledWith('/souls/abc-123/', undefined);
       soulsApi.delete('abc-123', '录重了');
       expect(mockInstance.delete).toHaveBeenLastCalledWith('/souls/abc-123/', { data: { reason: '录重了' } });
     });

@@ -120,7 +120,7 @@ describe("全局搜索", () => {
       return el;
     });
     expect(hit.textContent).toContain(tZh("users.roles.JUDGE"));
-    fireEvent.click(hit);
+    fireEvent.mouseDown(hit, { button: 0 });
     expect(mockPush).toHaveBeenCalledWith("/users?username=lu_pan");
     view.unmount();
 

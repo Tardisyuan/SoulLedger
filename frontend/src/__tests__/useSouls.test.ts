@@ -244,7 +244,7 @@ describe("useDeleteSoul behavior", () => {
     const { queryClient, wrapper } = createWrapper();
     const { result } = renderHook(() => useDeleteSoul(), { wrapper });
     await act(async () => {
-      result.current.mutate({ id: "soul-1" });
+      result.current.mutate({ id: "soul-1", reason: "录重了" });
     });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(queryClient.invalidateQueries).toHaveBeenCalledWith(
@@ -257,7 +257,7 @@ describe("useDeleteSoul behavior", () => {
     const { wrapper } = createWrapper();
     const { result } = renderHook(() => useDeleteSoul(), { wrapper });
     await act(async () => {
-      result.current.mutate({ id: "soul-1" });
+      result.current.mutate({ id: "soul-1", reason: "录重了" });
     });
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(mockShowToast).toHaveBeenCalledWith(
@@ -369,7 +369,7 @@ describe("the shared 「删除失败」 key still reaches single deletes", () =>
     const { wrapper } = createWrapper();
     const { result } = renderHook(() => useDeleteSoul(), { wrapper });
     await act(async () => {
-      result.current.mutate({ id: "soul-1" });
+      result.current.mutate({ id: "soul-1", reason: "录重了" });
     });
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(mockShowToast).toHaveBeenCalledWith("souls.detail.error_delete", "error");
@@ -387,7 +387,7 @@ describe("the shared 「删除失败」 key still reaches single deletes", () =>
     const { wrapper } = createWrapper();
     const { result } = renderHook(() => useDeleteSoul(), { wrapper });
     await act(async () => {
-      result.current.mutate({ id: "soul-1" });
+      result.current.mutate({ id: "soul-1", reason: "录重了" });
     });
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(mockShowToast).toHaveBeenCalledWith("souls.detail.error_delete_residing", "error");
