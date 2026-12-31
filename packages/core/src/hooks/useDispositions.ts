@@ -2,18 +2,20 @@
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { dispositionApi, type DispositionListParams } from "../api/index";
+import { responseCode } from "../api/client";
 import { notify } from "../platform/index";
 import { dispositionKeys } from "../query_keys";
 
 export function useArchiveDisposition() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, reason }: { id: string; reason?: string }) => dispositionApi.archive(id, reason).then((r) => r.data),
+    mutationFn: ({ id, reason }: { id: string; reason: string }) => dispositionApi.archive(id, reason).then((r) => r.data),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: dispositionKeys.all });
       notify("records.archive.done", "success");
     },
-    onError: () => notify("records.archive.failed", "error"),
+    onError: (err) =>
+      notify(responseCode(err) === "disposition_not_served" ? "disposition.archive_not_served" : "records.archive.failed", "error"),
   });
 }
 

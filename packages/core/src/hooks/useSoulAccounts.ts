@@ -138,13 +138,6 @@ export function useRejectCooldownShortening() {
   );
 }
 
-/** `target`: the hall code when `value` is true (F-REB-11); ignored otherwise. */
-export function useDecideCrossCivilization() {
-  return useSoulAccountWrite(async ({ id, value, target }: { id: string; value: boolean; target?: string }) =>
-    (await soulAccountsApi.decideCrossCivilization(id, value, value ? target ?? "" : "")).data
-  );
-}
-
 /**
  * A failed soul-account call, read off the axios error: HTTP status plus the
  * backend's stable `code` (`{detail, code}`). 400 field errors (contact

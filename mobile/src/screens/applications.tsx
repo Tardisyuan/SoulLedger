@@ -28,6 +28,7 @@ import { radius, space, GONE_OPACITY, typeScale } from "@soulledger/mobile-ui/sr
 import { Block, Button, DataRow, DataRows, EnumBadge, enumText, EnumValue, FadeIn, GUTTER, Input, Interp, Notice, OneLine, PageEmptyArt, Quote, RadioMark, Screen, ScreenError, SectionLabel, Skeleton, StaleLine, Txt, useLandingFade, useLayout, useReducedMotion, useReloadOnRefocus, useRemote, useTheme, Press } from "@soulledger/mobile-ui/src/ui";
 import { CooldownShorteningBlock } from "./cooldown";
 import { useDiscardGuard } from "./discardGuard";
+import { ButtonPair, MfaSheet } from "./mfaParts";
 import { useWaited } from "./lifeProgress";
 import { useResidenceNames } from "../residence";
 import type { AppStackParams } from "../navTypes";
@@ -491,6 +492,58 @@ function LandingHighlight({ on, children }: { on: boolean; children: ReactNode }
   );
 }
 
+const REASON_LABEL: Record<string, string> = {
+  APPEAL_REJECTED: "soul_app.detail.appeal_rejection_reason",
+  TERMINATED: "soul_app.detail.termination_reason",
+};
+
+/**
+ * The hall asks to take another path because the one asked for has no place (2027-01-01). Nothing changes until the
+ * soul answers, and 「保留原来的道」 is as good an answer as agreeing.
+ */
+function PathChangeBlock({ application: a, onAnswered }: { application: MeRebirthApplication; onAnswered: () => Promise<unknown> }) {
+  const theme = useTheme();
+  const { t } = useI18n();
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<SoulErrorMessage | null>(null);
+  const ask = a.path_change;
+  if (!ask) return null;
+  const forms = {
+    from: enumText(enumLabel("reincarnation.forms", a.desired_form), t),
+    to: enumText(enumLabel("reincarnation.forms", ask.rebirth_form), t),
+  };
+  const answer = async (accept: boolean) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await soulApi.answerPathChange(a.id, accept);
+      toast(t(accept ? "soul_app.path_change.accepted" : "soul_app.path_change.declined", forms));
+      await onAnswered();
+    } catch (e) {
+      setError(soulErrorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Block testID="path-change" style={[styles.stack, { backgroundColor: theme.s1 }]}>
+      <View>
+        <SectionLabel>{t("soul_app.path_change.title")}</SectionLabel>
+        <Txt testID="path-change-body" variant="bodyLg" style={styles.hint}>
+          {t("soul_app.path_change.body", forms)}
+        </Txt>
+      </View>
+      {ask.reason ? <Quote testID="path-change-reason" text={ask.reason} /> : null}
+      {error ? <Notice tone="neg">{t(error.key, error.params)}</Notice> : null}
+      <ButtonPair>
+        <Button testID="path-change-decline" kind="secondary" title={t("soul_app.path_change.decline", forms)} onPress={() => void answer(false)} busy={busy} style={styles.fill} />
+        <Button testID="path-change-accept" title={t("soul_app.path_change.accept", forms)} onPress={() => void answer(true)} busy={busy} style={styles.fill} />
+      </ButtonPair>
+    </Block>
+  );
+}
+
 export function ApplicationDetailScreen({ id, landed }: { id: string; landed?: boolean }) {
   const theme = useTheme();
   const { t } = useI18n();
@@ -499,6 +552,8 @@ export function ApplicationDetailScreen({ id, landed }: { id: string; landed?: b
   const app = useRemote(fetcher);
   const residence = useResidenceNames();
   const [appeal, setAppeal] = useState("");
+  const [asking, setAsking] = useState(false);
+  const guard = useDiscardGuard(!!appeal.trim(), "application-appeal");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<SoulErrorMessage | null>(null);
 
@@ -533,19 +588,21 @@ export function ApplicationDetailScreen({ id, landed }: { id: string; landed?: b
     setBusy(true);
     setError(null);
     try {
-      await soulApi.appeal(a.id, appeal);
+      await soulApi.appeal(a.id, appeal.trim());
       setAppeal("");
       toast(t("soul_app.detail.appealed"));
       await app.reload();
     } catch (e) {
       setError(soulErrorMessage(e));
     } finally {
+      setAsking(false);
       setBusy(false);
     }
   };
 
   return (
     <Screen refreshing={app.loading} onRefresh={app.reload}>
+      {guard.sheet}
       <StaleLine state={app} onRetry={() => void app.reload()} />
       <FadeIn>
         <LandingHighlight on={!!landed}>
@@ -591,17 +648,19 @@ export function ApplicationDetailScreen({ id, landed }: { id: string; landed?: b
                 </DataRow>
               </>
             ) : null}
-            <DataRow label={t("soul_app.detail.cross_civilization")}>
-              {a.cross_civilization === null || a.cross_civilization === undefined
-                ? t("soul_app.detail.cross_undecided")
-                : a.cross_civilization && a.target_hall
-                  ? // F-REB-11: where the soul will be reborn, named as the soul knows it (哈迪斯, not 「GR_HADES」).
-                    t("soul_app.detail.cross_to", { hall: realmLabel(t, a.target_hall.code, a.target_hall.display_name) })
-                  : t(a.cross_civilization ? "soul_app.detail.cross_yes" : "soul_app.detail.cross_no")}
-            </DataRow>
+            {/* Rebirth stays home since 2027-01-01: only a past decision still says anything here. */}
+            {a.cross_civilization ? (
+              <DataRow label={t("soul_app.detail.cross_civilization")}>
+                {a.target_hall
+                  ? t("soul_app.detail.cross_to", { hall: realmLabel(t, a.target_hall.code, a.target_hall.display_name) })
+                  : t("soul_app.detail.cross_cancelled")}
+              </DataRow>
+            ) : null}
           </DataRows>
         </Block>
         </LandingHighlight>
+
+        <PathChangeBlock application={a} onAnswered={app.reload} />
 
         <Block>
           <SectionLabel style={styles.heading}>
@@ -643,7 +702,7 @@ export function ApplicationDetailScreen({ id, landed }: { id: string; landed?: b
           <Block style={{ backgroundColor: theme.s1 }} testID="rejection">
             <View style={styles.headingRow}>
               <SectionLabel>
-                {t(a.status === "APPEAL_REJECTED" ? "soul_app.detail.appeal_rejection_reason" : "soul_app.detail.rejection_reason")}
+                {t(REASON_LABEL[a.status] ?? "soul_app.detail.rejection_reason")}
               </SectionLabel>
               {a.decided_at ? (
                 <OneLine variant="value" tone="subtle" style={styles.meta}>
@@ -684,9 +743,20 @@ export function ApplicationDetailScreen({ id, landed }: { id: string; landed?: b
             <Button
               testID="submit-appeal"
               title={t(busy ? "soul_app.applications.submitting" : "soul_app.detail.appeal_submit")}
-              onPress={submitAppeal}
+              onPress={() => setAsking(true)}
+              disabled={!appeal.trim()}
               busy={busy}
             />
+            <MfaSheet testID="appeal-confirm-sheet" open={asking} onClose={() => setAsking(false)} closeLabel={t("soul_app.common.cancel")}>
+              <Txt variant="title" accessibilityRole="header">
+                {t("soul_app.detail.appeal_confirm_title")}
+              </Txt>
+              <Txt variant="bodyLg">{t("soul_app.detail.appeal_confirm_body")}</Txt>
+              <ButtonPair>
+                <Button testID="appeal-confirm-cancel" kind="secondary" title={t("soul_app.common.cancel")} onPress={() => setAsking(false)} style={styles.fill} />
+                <Button testID="appeal-confirm" title={t("soul_app.detail.appeal_submit")} onPress={() => void submitAppeal()} busy={busy} style={styles.fill} />
+              </ButtonPair>
+            </MfaSheet>
           </Block>
         ) : null}
       </FadeIn>

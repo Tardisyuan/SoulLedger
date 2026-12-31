@@ -195,7 +195,7 @@ class TestTermStartWrites:
 
 @pytest.mark.django_db
 class TestExecutionRecordsTheTermStart:
-    """2026-09-25 决定:执行即开始服刑。空的起算日在执行时记成执行那天。"""
+    """空的起算日在执行时记成死亡日(用户 2027-01-01;此前是执行那天)。"""
 
     @pytest.fixture(autouse=True)
     def setup(self, db):
@@ -210,21 +210,16 @@ class TestExecutionRecordsTheTermStart:
         )
         return soul
 
-    def test_executing_records_today_as_the_term_start(self):
-        from django.utils import timezone
-
+    def test_executing_records_the_day_of_death_as_the_term_start(self):
         from apps.disposition.services import DispositionService
 
         disposition = Disposition.objects.create(soul=self._disposed(), tenant=self.tenant, sentence_years=5)
         assert DispositionService.execute(disposition) is True
         disposition.refresh_from_db()
-        today = timezone.localdate(disposition.executed_at)
-        assert (disposition.term_start_year, disposition.term_start_month, disposition.term_start_day) == (
-            today.year, today.month, today.day,
-        )
+        assert (disposition.term_start_year, disposition.term_start_month, disposition.term_start_day) == (-402, 6, 1)
         # 序列化器的期满日读同一个起算日。
         assert DispositionSerializer(disposition).data["term_end"] == {
-            "year": today.year + 5, "month": today.month, "day": today.day,
+            "year": -397, "month": 6, "day": 1,
         }
 
     def test_a_recorded_start_is_not_overwritten(self):

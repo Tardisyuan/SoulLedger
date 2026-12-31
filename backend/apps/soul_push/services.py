@@ -72,11 +72,13 @@ def enabled() -> bool:
 
 #: 转生申请状态 → 推送种类。**只推结果**(2026-09-18 用户决定):提交申请(REBIRTH_APPLICATION_SUBMITTED)
 #: 与提交申诉(new=APPEALING)是灵魂自己刚在 App 里做的事,不推确认;UNDER_REVIEW 同理。
-#: 三种结果各有文案(锁屏上区分批准 / 驳回),但仍不含理由原文、转生去向、判决内容。
+#: 四种结果各有文案(锁屏上区分批准 / 驳回),但仍不含理由原文、转生去向、判决内容。
 REBIRTH_STATUS_KINDS = {
     "APPROVED": "rebirth_approved",
     "REJECTED": "rebirth_rejected",
     "APPEAL_REJECTED": "rebirth_appeal_rejected",
+    # 管理员终止:不能申诉、冷却照算,灵魂该知道(走查 2027-01-01 中 18)。
+    "TERMINATED": "rebirth_terminated",
 }
 
 #: 缩短冷却申请的结果(apps/soul_accounts/rebirth.py::decide_cooldown_shortening)。提交不推(灵魂自己刚做的事);
@@ -113,6 +115,11 @@ def rule_for(event_type, payload, account):
         if not (app_id and kind):
             return None
         return ("rebirth", kind, f"rebirth:{app_id}:{new}", {"screen": "ApplicationDetail", "application_id": app_id})
+    if event_type == "REBIRTH_PATH_PROPOSED":
+        app_id, at = payload.get("application_id"), payload.get("proposed_at")
+        # 官员可以再提一次,带上提请的时刻,每次都推。锁屏上不说改到哪一道、为什么。
+        return ("rebirth", "rebirth_path_proposed", f"rebirth:{app_id}:path:{at}"[:120],
+                {"screen": "ApplicationDetail", "application_id": app_id}) if app_id and at else None
     if event_type == "COOLDOWN_SHORTENING_DECIDED":
         request_id, kind = payload.get("request_id"), COOLDOWN_SHORTENING_KINDS.get(payload.get("status"))
         if not (request_id and kind):
@@ -139,6 +146,9 @@ def rule_for(event_type, payload, account):
         # 退回用那条 SoulEvent 的 id —— 由 `SoulPushHandler` 从 AuditHandler 写下的行放进 `_event_id`,一次回归只有一条。
         key = payload.get("dispatch_id") or payload.get("_event_id")
         return ("residence", RESIDENCE_ACTIONS[action], f"residence:{key}:{action}", {"screen": "Life"}) if key else None
+    if event_type == "STATE_CHANGED" and payload.get("term_held_days") and payload.get("_event_id"):
+        # 失踪期间刑期不走,召回后期满日往后推(`expiry.hold_term_while_lost`)。
+        return ("judgment", "term_extended", f"term-extended:{payload['_event_id']}", {"screen": "Life"})
     if event_type in SENTENCE_EVENTS:
         return _sentence_rule(event_type, payload)
     if event_type == "JUDGMENT_APPEAL_DECIDED":
@@ -200,7 +210,8 @@ def _wangsi_rule(payload):
 
 #: 受刑计划(docs/ARCHITECTURE-sentence-plan.md §5.2)。`SentencePlanService` 直接写 SoulEvent,
 #: 由 `signals.py` 接。
-#: * `disposition_executed` 改挂节点结束(COMPLETED / ETERNAL;手动结束的 ABORTED 没有处置执行,不推)。
+#: * `disposition_executed` 只推永久的一站(ETERNAL);`stop_served` 推结束了的一站(COMPLETED,走查 2027-01-01 小 12:
+#:   刑满出站时说「处置已执行」是错的)。手动结束的 ABORTED 没有处置执行,不推。
 #:   它以前挂「灵魂进入 REINCARNATING / SETTLED」,而计划期间处置执行不再改灵魂状态;
 #:   dedupe_key 用节点 id,一站一条。
 #: * `sentence_completed` 只推给**开放了转生申请**的(文案说「可以申请转生」,终局文明的灵魂、
@@ -212,14 +223,15 @@ def _wangsi_rule(payload):
 #:   dedupe 用那条事件的 id(每次变更一条)。请求的创建 / 决定不推(官员之间的流程)。
 SENTENCE_EVENTS = frozenset({"SENTENCE_NODE_COMPLETED", "SENTENCE_PLAN_COMPLETED", "SENTENCE_NODE_WAITING",
                              "SENTENCE_PLAN_AMENDED", "SENTENCE_PLAN_CANCELLED"})
-DISPOSITION_DONE_NODE_STATUSES = ("COMPLETED", "ETERNAL")
+NODE_DONE_KINDS = {"COMPLETED": "stop_served", "ETERNAL": "disposition_executed"}
 
 
 def _sentence_rule(event_type, payload):
     life = {"screen": "Life"}
     if event_type == "SENTENCE_NODE_COMPLETED":
         node_id = payload.get("node_id")
-        if not node_id or payload.get("status") not in DISPOSITION_DONE_NODE_STATUSES:
+        kind = NODE_DONE_KINDS.get(payload.get("status"))
+        if not node_id or not kind:
             return None
         # 落地时高亮「去向」里那一次处置(第四十批 S-e):节点建处置时记下了它的 id;没有(老节点)就只落到本世。
         from apps.sentence_plan.models import SentenceNode
@@ -232,7 +244,7 @@ def _sentence_rule(event_type, payload):
         disposition_id = node_pk and SentenceNode.objects.filter(pk=node_pk).values_list(
             "disposition_id", flat=True).first()
         data = {**life, "disposition_id": str(disposition_id)} if disposition_id else life
-        return ("judgment", "disposition_executed", f"node:{node_id}:done", data)
+        return ("judgment", kind, f"node:{node_id}:done", data)
     if event_type == "SENTENCE_NODE_WAITING":
         node_id = payload.get("node_id")
         return ("residence", "sentence_waiting", f"node:{node_id}:waiting", {**life, "node_ids": [node_id]}) \
@@ -253,7 +265,7 @@ def _sentence_rule(event_type, payload):
     return ("rebirth", "sentence_completed", f"plan:{plan_id}:completed", life)
 
 
-HANDLED_EVENTS = frozenset({"REBIRTH_STATUS_CHANGED", "COOLDOWN_SHORTENING_DECIDED", "JUDGMENT_CONCLUDED",
+HANDLED_EVENTS = frozenset({"REBIRTH_STATUS_CHANGED", "REBIRTH_PATH_PROPOSED", "COOLDOWN_SHORTENING_DECIDED", "JUDGMENT_CONCLUDED",
                             "JUDGMENT_CONCLUSION_WITHDRAWN", "STATE_CHANGED", "JUDGMENT_APPEAL_DECIDED", *SENTENCE_EVENTS, *WANGSI_EVENTS})
 
 #: 种类 → 偏好类别。发送前(含补发)再核对一次偏好时用。
@@ -264,6 +276,9 @@ KIND_CATEGORY = {
     "judgment_rehearing": "judgment",
     "judgment_withdrawn": "judgment",
     "disposition_executed": "judgment",
+    "stop_served": "judgment",
+    "term_extended": "judgment",
+    "rebirth_path_proposed": "rebirth",
     **{kind: "judgment" for kind in APPEAL_KINDS.values()},
     **{kind: "judgment" for kind in WANGSI_STATUS_KINDS.values()},
     **{kind: "residence" for kind in RESIDENCE_ACTIONS.values()},
@@ -316,7 +331,7 @@ def sentence_wording(kind, payload, home_civilization):
       读 `station.civilization`)。希腊按《理想国》判的(原审判 `greek_account == REPUBLIC`)是
       `("gr_republic", "gr")`,先查前者。
     * `place`:这一站去处的类型(`Realm.realm_type`,与 App 的 `REALM_SHOWN_TYPE` 同源于种子)。
-      `sentence_waiting` 是刑满的那一站;`sentence_completed` / `sentence_pardoned` 是 App 横幅读的那一站
+      `sentence_waiting` / `stop_served` 是刑满的那一站;`sentence_completed` / `sentence_pardoned` 是 App 横幅读的那一站
       (`currentStation`:在受 / 暂留 / 永久的,否则最后一站);`sentence_amended` 只按文明(计划一层),没有 place。
     """
     from apps.realms.models import realm_by_code
@@ -324,7 +339,7 @@ def sentence_wording(kind, payload, home_civilization):
     from apps.sentence_plan.soul_view import origin_greek_account
 
     node, plan = None, None
-    if kind == "sentence_waiting":
+    if kind in ("sentence_waiting", "stop_served"):
         node_pk = _uuid_or_none(payload.get("node_id"))
         node = node_pk and SentenceNode.objects.filter(pk=node_pk).select_related("plan__tenant").first()
         plan = node.plan if node else None
@@ -360,7 +375,7 @@ def record_for_event(event_type, payload, tenant_code):
     rule = rule_for(event_type, payload, account)
     if rule is None:
         return []
-    wording = sentence_wording(rule[1], payload, account.soul.home_civilization) if rule[1].startswith("sentence_") else None
+    wording = sentence_wording(rule[1], payload, account.soul.home_civilization) if rule[1].startswith(("sentence_", "stop_")) else None
     return _record(account, event_type, *rule, wording=wording)
 
 

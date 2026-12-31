@@ -11,10 +11,10 @@
 * 灵魂失踪(`LOST`)中 —— 失踪期间刑期不走(用户 2026-10-25 决定)。召回时把失踪的天数记进
   `lost_days`,期满日顺延这么多天(`hold_term_while_lost`、`term_end` 的 `lost_days`)。
 
-起算日(`effective_term_start`):记了 `term_start_*` 就用它;**没记而已执行的,从执行那天
-(`executed_at` 的本地日期)算**(产品负责人 2026-09-25 决定)。执行时 `DispositionService`
-本来就会把空的起算日记成执行日,所以这条规则只接住那之前执行的存量行 —— 不回填数据,
-规则写在这里,期满检查与序列化器的 `term_end` 读同一个函数。
+起算日(`effective_term_start`):记了 `term_start_*` 就用它;没记而已执行的,从执行那天
+(`executed_at` 的本地日期)算 —— 只接住 2026-09-25 之前执行的存量行,不回填数据。执行时
+`DispositionService._mark_executed` 会写起算日:这一世第一份执行的处置从**死亡日**起算(用户 2027-01-01),
+第二站及以后从执行那天起算(`first_term_start`)。期满检查与序列化器的 `term_end` 读同一个函数。
 
 边界:刑期在起算日的第 N 个周年日**当天**走完。起算日缺月或缺日时,取那一年 /
 那个月里**最晚**的可能 —— 宁可晚一天记期满,不提前放人。这与
@@ -33,6 +33,8 @@ from django.utils import timezone
 
 from apps.core.dates import hall_today
 from apps.core.shard_reads import soul_ids
+from apps.souls.dates import compare_historical_dates
+from apps.souls.models import SoulState
 
 logger = logging.getLogger(__name__)
 
@@ -50,11 +52,24 @@ def effective_term_start(term_start, executed_at):
     return (day.year, day.month, day.day)
 
 
+def first_term_start(soul, served_before: bool, today: datetime.date):
+    """执行时记下的起算日 `(year, month, day)`(用户 2027-01-01:刑期从死亡日起算)。
+
+    只有这一世第一份执行的处置从死亡日算;`served_before`(已有别的处置执行过,也就是计划的第二站及以后)从今天算。
+    死亡日原样照抄:公元前的年是负数,只有年份的月、日留空,期满按那一年最后一天算(`term_has_ended`)。
+    没登记死亡日、或死亡日在今天之后,从今天算。"""
+    now = (today.year, today.month, today.day)
+    died = (soul.death_year, soul.death_month, soul.death_day)
+    if served_before or died[0] is None or compare_historical_dates(died, now) > 0:
+        return now
+    return died
+
+
 def term_end(term_start, sentence_years, lost_days=0):
     """刑期走完的那一天,`(year, month, day)`;算不出来时 None。
 
     年份跨过公元前 / 公元交界时多加一年:没有公元 0 年,所以 1 BCE 起算的 1 年刑
-    在 1 CE 走完,不是在「0 年」。月、日照抄起算日 —— 缺的就还是缺的
+    在 1 CE 走完,不是在「0 年」。月、日照抄起算日(2 月 29 日遇平年落在 3 月 1 日)—— 缺的就还是缺的
     (`None`),由 `term_has_ended` 决定缺精度时怎么比。
     """
     if term_start is None or sentence_years is None:
@@ -67,11 +82,17 @@ def term_end(term_start, sentence_years, lost_days=0):
         end_year += 1
     if lost_days and end_year >= 1:
         month = month or 12
-        last = calendar.monthrange(end_year, month)[1]
+        # `date` 只到公元 9999 年,刑期可以更长:先减去若干个 400 年(格里历一周期)算,再加回来。
+        cycles = max(0, (end_year - 2000) // 400) * 400
+        last = calendar.monthrange(end_year - cycles, month)[1]
         day = day or last
-        # 2 月 29 日起算、期满年不是闰年:多出的一天顺到 3 月 1 日,与 `term_has_ended` 的比较一致。
-        end = datetime.date(end_year, month, min(day, last)) + datetime.timedelta(days=lost_days + max(day - last, 0))
-        return (end.year, end.month, end.day)
+        # 2 月 29 日起算、期满年不是闰年:多出的一天顺到 3 月 1 日。
+        end = (datetime.date(end_year - cycles, month, min(day, last))
+               + datetime.timedelta(days=lost_days + max(day - last, 0)))
+        return (end.year + cycles, end.month, end.day)
+    # 没有公元 0 年:公元前 1 年在天文纪年里是 0 年,闰年按那个数算。
+    if (month, day) == (2, 29) and not calendar.isleap(end_year if end_year > 0 else end_year + 1):
+        return (end_year, 3, 1)  # 此前原样照抄,页面写出不存在的「2 月 29 日」
     return (end_year, month, day)
 
 
@@ -86,7 +107,6 @@ def term_has_ended(term_start, sentence_years, today: datetime.date, lost_days=0
         end_month, end_day = 12, 31
     elif end_day is None:
         end_day = calendar.monthrange(max(end_year, 1), end_month)[1]
-    # 2 月 29 日起算、期满年不是闰年:3 月 1 日期满(元组比较自然给出这个答案)。
     return (today.year, today.month, today.day) >= (end_year, end_month, end_day)
 
 
@@ -220,23 +240,37 @@ def serving(disposition, today: datetime.date | None = None) -> bool:
 
 
 def releasable(disposition, today: datetime.date | None = None) -> bool:
-    """官员可以「期满释放」:已执行、不是永久、还没记期满,期满日已到。与每日检查同一条判定。"""
+    """官员可以「期满释放」:已执行、不是永久、还没记期满,期满日已到,灵魂不在失踪中。与每日检查同一条判定。"""
     if not disposition.is_executed or disposition.is_eternal or disposition.expired_at is not None:
+        return False
+    # 失踪期间刑期不走(见模块 docstring)。此前只有每日检查排除失踪,手动释放照样结束那一站,而失踪的灵魂推进不了,
+    # 召回后计划悬空(走查 2027-01-01 严重 3)。
+    if soul_is_lost(disposition.soul):
         return False
     has_end, ended = _term_ended(disposition, today or hall_today(disposition.tenant))
     return has_end and ended
 
 
-def expire_one(row, now, actor: str = "system") -> None:
-    """记下这一行期满:`expired_at`、`DISPOSITION_EXPIRED`、欧洲炼狱升天堂,然后结束受刑中的那一站并推进
-    (`DispositionService.finish_serving`)。调用方持有这一行的锁与事务;任何一步失败整行回滚。"""
-    from apps.disposition.services import DispositionService
+def soul_is_lost(soul) -> bool:
+    return soul.current_state == SoulState.LOST
+
+
+def record_expired(row, now, actor: str = "system") -> None:
+    """记下这一行期满:`expired_at`、`DISPOSITION_EXPIRED`、欧洲炼狱升天堂。那一站的结束由调用方接着做。"""
     from apps.events.services import log_disposition_expired
 
     row.expired_at = now
     row.save(update_fields=["expired_at"])
     log_disposition_expired(row, actor)
     ascend_from_purgatory(row, via="TERM_SERVED")
+
+
+def expire_one(row, now, actor: str = "system") -> None:
+    """`record_expired`,然后结束受刑中的那一站并推进(`DispositionService.finish_serving`)。
+    调用方持有这一行的锁与事务;任何一步失败整行回滚。"""
+    from apps.disposition.services import DispositionService
+
+    record_expired(row, now, actor)
     DispositionService.finish_serving(row)
 
 
@@ -251,8 +285,6 @@ def candidates(tenant_id, today: datetime.date):
     失踪中的灵魂不选:失踪期间刑期不走。
     """
     from apps.disposition.models import Disposition
-    from apps.souls.models import SoulState
-
     return (
         Disposition.objects.filter(
             tenant_id=tenant_id,
@@ -372,27 +404,38 @@ def expire_for_tenant(tenant, today: datetime.date | None = None) -> dict:
     return {"tenant": tenant.code, "expired": expired, "failed": failed, "today": today.isoformat()}
 
 
-def hold_term_while_lost(soul, old_state, new_state, now=None) -> None:
+def hold_term_while_lost(soul, old_state, new_state, now=None) -> int:
     """失踪与召回时刑期的停与走(用户 2026-10-25 决定)。由 `Soul.transition_to` 在同一事务里调。
 
     标记失踪(→ LOST):这一世在服、未期满的处置记下 `lost_since`。召回(LOST →):把
     失踪起到今天的天数(殿的日期相减)加进 `lost_days`,清掉 `lost_since`。此前就已失踪、
-    没有 `lost_since` 的存量行召回时不顺延 —— 不知道从哪天算起,不猜。
+    没有 `lost_since` 的存量行召回时不顺延 —— 不知道从哪天算起,不猜。返回顺延了几天(没有为 0)。
     """
     from apps.disposition.models import Disposition
-    from apps.souls.models import SoulState
-
     if SoulState.LOST not in (old_state, new_state) or old_state == new_state:
-        return
+        return 0
     now = now or timezone.now()
     running = Disposition.objects.filter(
         soul_id=soul.pk, tenant_id=soul.tenant_id, is_executed=True, expired_at__isnull=True
     )
     if new_state == SoulState.LOST:
         running.update(lost_since=now)
-        return
-    today = hall_today(soul.tenant, now)
+        return 0
+    today, held = hall_today(soul.tenant, now), 0
     for row in running.filter(lost_since__isnull=False).select_for_update():
-        row.lost_days += max((today - hall_today(soul.tenant, row.lost_since)).days, 0)
+        days = max((today - hall_today(soul.tenant, row.lost_since)).days, 0)
+        row.lost_days += days
         row.lost_since = None
         row.save(update_fields=["lost_days", "lost_since"])
+        held = max(held, days if row.sentence_years and not row.is_eternal else 0)
+    return held
+
+
+def resume_plan_after_recall(soul, old_state) -> None:
+    """召回之后把受刑计划再推进一次:失踪期间推进不了(灵魂不在「已处置」),那一站若已结束(在失踪时期满释放过的存量、
+    炼狱复核通过),没有别的事会再推它。`advance` 是状态的纯函数,没有可推的什么都不写。灵魂的行随之更新。"""
+    from apps.sentence_plan.services import SentencePlanService  # cycle: it imports this module
+
+    if old_state == SoulState.LOST and soul.current_state == SoulState.DISPOSED:
+        SentencePlanService.advance(soul)
+        soul.refresh_from_db(fields=["current_state"])

@@ -94,7 +94,7 @@ deliberately not kept here.
 | `tenants/` | officer | halls (tenants): `{code}/`, `{code}/settings/`, `{code}/mfa-roles/`, `{code}/seal-glyphs/` |
 | `souls/` | officer | souls, records, `die`, `transition`, `station`, import/export, `batch-recycle`; delete, archive and `batch-recycle` need a `reason` |
 | `judgment/` | officer | judgments, `statutes/`, queue, draft, precedents, citations, `negative-confessions/`, `city-gods/`, `city-god-cases/`, `wangsi/`, `appeals/`, `handover/` |
-| `disposition/` | officer | dispositions (`execute`, `archive`, export) |
+| `disposition/` | officer | dispositions (`execute`, `archive`, export); only a served-out one is archived, with a `reason` |
 | `ledger/` | officer | ledger balance / journal / stats (formerly `karma`) |
 | `reincarnation/` | officer | reincarnation records (read-only), `reborn/`, `drink-soup/`, `quota/` |
 | `realms/`, `actors/`, `events/` | officer | realms (+ `occupancy/`), mythology actors, soul event log |
@@ -200,7 +200,7 @@ civilization. Anything displayed to a user should come from `reading`. See
 ### Reincarnation
 
 `ReincarnationViewSet` is read-only (`backend/apps/reincarnation/views.py:61`): there is no
-`POST /reincarnation/`. Rows are written only by the two actions below.
+`POST /reincarnation/`. Rows are written only by `reborn/`.
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
@@ -209,12 +209,19 @@ civilization. Anything displayed to a user should come from `reading`. See
 | GET | /reincarnation/quota/ | This month's rebirth quota per path (`reincarnation.read`) |
 | GET | /reincarnation/awaiting/ | Approved, rebirth still to be done: held places first, then the longest waiting (`reincarnation.read`) |
 | POST | /reincarnation/reborn/ | Rebirth a soul and complete it at once (`reincarnation.reborn`) |
+| POST | /reincarnation/propose-path/ | Ask the soul to take another path (`{"soul_id", "rebirth_form", "reason"}`, `reincarnation.reborn`) |
 | POST | /reincarnation/drink-soup/ | 孟婆汤 (`{"soul_id": "..."}`, `reincarnation.manage`) |
 
 A path with a monthly limit gives half its places by waiting order (a daily job) and opens half on the 1st at 20:00 by the hall's clock (`Tenant.hall_timezone`):
 the soul takes one with `POST /me/rebirth-applications/seat/`, and reads its state in `seat` of
 `GET /me/rebirth-applications/`. A held place is not taken back; after 7 days the hall is reminded. `reborn` answers
 409 `rebirth_quota_full` when nothing is left and `rebirth_seat_required` when souls ahead in line come first.
+
+Rebirth stays in the soul's own civilization (2027-01-01). Without an application `reborn` takes the suggested path;
+any other path needs `rebirth_form_reason` (400 `rebirth_form_reason_required`), and a soul with no suggestion needs a
+`rebirth_form` (400 `rebirth_form_required`). When the path the soul asked for has no place for it, another path needs
+its consent first (409 `rebirth_path_consent_required`): `propose-path/` asks, and the soul answers with
+`POST /me/rebirth-applications/{id}/path-change/` (`{"accept": true|false}`).
 
 A record carries `rebirth_continent` (四大部洲); `reborn` accepts it only for a 地府 rebirth into the human
 path, else 400 `rebirth_continent_not_applicable`.

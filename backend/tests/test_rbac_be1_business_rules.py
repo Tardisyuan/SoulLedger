@@ -239,6 +239,7 @@ def test_a_hall_less_admin_files_in_the_souls_hall(eu):
     created = client.post("/api/v1/judgment/", {"soul": str(soul.pk)}, format="json")
     assert created.status_code == 201, created.data
     assert Judgment.all_objects.get(pk=created.data["id"]).tenant_id == eu.pk
+    Soul.objects.filter(pk=soul.pk).update(current_state=SoulState.DISPOSED)  # 判过的灵魂才收手建的处置(2027-01-01)
     filed = client.post("/api/v1/disposition/", {"soul": str(soul.pk)}, format="json")
     assert filed.status_code == 201, filed.data
     assert Disposition.all_objects.get(pk=filed.data["id"]).tenant_id == eu.pk

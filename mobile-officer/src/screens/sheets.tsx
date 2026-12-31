@@ -5,22 +5,20 @@
  * button is never disabled beforehand. The confirmation is ink-solid, not the hall's colour. A
  * failure puts a Notice inside the sheet and KEEPS what was typed.
  */
-import { cosignRefusalOf, officerAppApi, type SignerCandidate, type TodoFacts, type TodoItemDetail, type TodoKind } from "@soulledger/core/api/officer-app";
+import { cosignRefusalOf, officerAppApi, type SignerCandidate, type TodoItemDetail, type TodoKind } from "@soulledger/core/api/officer-app";
 import { useCallback, useEffect, useState } from "react";
-import { Pressable, Share, View } from "react-native";
+import { Pressable, View } from "react-native";
 
 import { NotConfirmed, confirmedDecision, useBioWord } from "../deviceCheck";
 import { ActionButton, Row, Segmented } from "../kit";
 import { recentReasons, rememberReason } from "../memory";
 import {
   decisionFailure,
-  deskUrl,
   failureReasonKey,
   hallLabel,
   passVerdictsOf,
   reasonMaxLength,
   reasonMissing,
-  rebirthCross,
   todoTitle,
   type FailureReason,
   type PassVerdict,
@@ -65,14 +63,6 @@ export function DecisionSheet({
   const bio = useBioWord();
   const theme = useTheme();
   const toast = useToast();
-  // O-b: a rebirth's first review says 「不跨」 on the sheet and on the button; one already set to cross is the desk's.
-  const cross = verdict === "approve" ? rebirthCross(detail) : null;
-  const toDesk = () => void Share.share({ message: deskUrl({ kind: "rebirth", id: detail.id }) }).catch(() => {});
-  // F-REB-11: the first review may also send the soul to another civilization -- the halls are the server's
-  // (`cross_civilization_targets`: rebirth-capable, not the soul's own). "none" = 不跨.
-  const crossTargets = cross === "no" ? ((detail.facts as TodoFacts | undefined)?.cross_civilization_targets ?? []) : [];
-  const [crossPick, setCrossPick] = useState<string>("none");
-  const crossHall = crossTargets.find((h) => h.code === crossPick) ?? null;
   // Kept by item and verdict (keptText.ts): closing the sheet, or leaving the detail by a tab switch, keeps the words; the
   // next opening starts with them. Before this a new `key` per opening wiped a half-written reason (review 2026-11-01).
   const [reason, setReason, dropReason] = useKeptText(`decision:${verdict}:${detail.kind}:${detail.id}`);
@@ -118,7 +108,6 @@ export function DecisionSheet({
         reason,
         days: parsedDays ?? undefined,
         passVerdict: verdict === "approve" ? chosenPass : undefined,
-        crossTarget: crossHall?.code ?? null,
       })
     )
       .then(() => {
@@ -137,29 +126,6 @@ export function DecisionSheet({
     <Sheet open={open} onClose={onClose} edge={theme.hair} closeLabel={t("soul_app.common.cancel")}>
       <View testID={`sheet-${verdict}`} style={{ padding: space[5], gap: space[4] }}>
         <Txt variant="title">{t(verdict === "approve" ? "officer_app.confirm.approve_title" : "officer_app.confirm.reject_title")}</Txt>
-        {cross === "no" ? (
-          // Written first, above the object: approving here settles it for good.
-          <View testID="decision-cross" style={{ gap: space[2] }}>
-            <Txt variant="bodyLg">
-              {crossHall ? t("officer_app.rebirth.cross_civ_to", { hall: hall(crossHall) }) : t("officer_app.rebirth.cross_civ_none")}
-            </Txt>
-            <Txt variant="body" tone="muted">{t(crossTargets.length > 0 ? "officer_app.rebirth.cross_civ_pick" : "officer_app.rebirth.cross_civ_body")}</Txt>
-            {crossTargets.length > 0 ? (
-              <Segmented
-                testID="decision-cross-target"
-                role="radiogroup"
-                value={crossPick}
-                onChange={setCrossPick}
-                options={[
-                  { key: "none", label: t("officer_app.rebirth.cross_option_none") },
-                  ...crossTargets.map((h) => ({ key: h.code, label: hall(h) })),
-                ]}
-              />
-            ) : null}
-          </View>
-        ) : cross === "desk" ? (
-          <Txt variant="body" testID="decision-cross-wanted">{t("officer_app.rebirth.cross_wanted")}</Txt>
-        ) : null}
         {/* 对象: a bordered block (what, then who asked). 后果: one sentence under it. */}
         <View testID="decision-object" style={{ borderWidth: 1, borderRadius: radius.dialog, borderColor: theme.hair, padding: space[3], gap: space[1] }}>
           <Txt variant="bodyLg">{objectTop}</Txt>
@@ -253,32 +219,16 @@ export function DecisionSheet({
               : t(verdict === "approve" ? "officer_app.biometric.failed" : "officer_app.biometric.failed_reject", { bio: bio.start })}
           </Notice>
         ) : null}
-        {cross === "desk" ? (
-          // No approval on the phone: approving would turn down the wish for another civilization.
-          <View style={{ flexDirection: "row", gap: space[3] }}>
-            <ActionButton testID="decision-cancel" kind="outline" title={t("soul_app.common.cancel")} onPress={onClose} />
-            <ActionButton testID="decision-desk" kind="primary" title={t("officer_app.continue_on_desk")} onPress={toDesk} />
-          </View>
-        ) : (
-          <View style={{ flexDirection: "row", gap: space[3] }}>
-            {cross === "no" ? (
-              <ActionButton testID="decision-desk" kind="outline" title={t("officer_app.rebirth.decide_on_desk")} onPress={toDesk} />
-            ) : (
-              <ActionButton testID="decision-cancel" kind="outline" title={t("soul_app.common.cancel")} onPress={onClose} />
-            )}
-            <ActionButton
-              testID="decision-confirm"
-              kind={verdict === "approve" ? "primary" : "ink"}
-              busy={busy}
-              title={
-                crossHall
-                  ? t("officer_app.rebirth.approve_cross", { hall: hall(crossHall) })
-                  : t(cross === "no" ? "officer_app.rebirth.approve_no_cross" : verdict === "approve" ? "officer_app.confirm.approve_ok" : "officer_app.confirm.reject_ok")
-              }
-              onPress={confirm}
-            />
-          </View>
-        )}
+        <View style={{ flexDirection: "row", gap: space[3] }}>
+          <ActionButton testID="decision-cancel" kind="outline" title={t("soul_app.common.cancel")} onPress={onClose} />
+          <ActionButton
+            testID="decision-confirm"
+            kind={verdict === "approve" ? "primary" : "ink"}
+            busy={busy}
+            title={t(verdict === "approve" ? "officer_app.confirm.approve_ok" : "officer_app.confirm.reject_ok")}
+            onPress={confirm}
+          />
+        </View>
       </View>
     </Sheet>
   );

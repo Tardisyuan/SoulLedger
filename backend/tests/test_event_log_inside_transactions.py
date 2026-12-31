@@ -25,7 +25,6 @@ row's failure is logged, counted in the result and does not stop the batch) and 
 """
 import datetime
 from dataclasses import dataclass
-from unittest import mock
 
 import pytest
 from django.db import OperationalError, connection, transaction
@@ -266,18 +265,6 @@ def _rebirth(event_type):
     return path
 
 
-def _rebirth_arrives_in_another_civilization():
-    """The receiving hall's REBIRTH_ARRIVED is in the rebirth's own transaction (one database for both halls)."""
-    account, _client = rebirth_ready_soul(_cn())
-    pk, greek = account.soul.pk, plan.tenant("GR_HADES")
-
-    def run():
-        with mock.patch("apps.soul_accounts.rebirth.approved_rebirth_target", return_value=greek):
-            return ReincarnationService.complete_rebirth(Soul.all_objects.get(pk=pk), new_identity="来生")
-
-    return run, lambda: Soul.all_objects.get(pk=pk).tenant_id == greek.pk, "REBIRTH_ARRIVED"
-
-
 def _rebirth_submit():
     from apps.soul_accounts import rebirth
     from apps.soul_accounts.models import RebirthApplication
@@ -501,6 +488,25 @@ def _rebirth_seat():
             lambda: RebirthApplication.objects.get(pk=application.pk).seat_month is not None, "REBIRTH_SEAT_TAKEN")
 
 
+def _rebirth_path(event_type):
+    """An officer asks the soul to change paths, and the soul's answer."""
+    def build():
+        from apps.soul_accounts import rebirth
+        from apps.soul_accounts.models import RebirthApplication
+
+        account, application = _submitted_application()
+        rows = RebirthApplication.objects.filter(pk=application.pk)
+        rows.update(status="APPROVED", decided_at=timezone.now())
+        judge = _judge()
+        if event_type == "REBIRTH_PATH_PROPOSED":
+            return (lambda: rebirth.propose_path(account.soul_id, "ANIMAL", "人道名额已满", judge),
+                    lambda: rows.get().proposed_form == "ANIMAL", event_type)
+        rebirth.propose_path(account.soul_id, "ANIMAL", "人道名额已满", judge)
+        return (lambda: rebirth.answer_path(SoulAccount.objects.get(pk=account.pk), application.pk, True),
+                lambda: rows.get().desired_form == "ANIMAL", event_type)
+    return build
+
+
 def _rejected_application():
     """Submitted, then the workflow is rejected and the application follows (the real sync, uninjected)."""
     from apps.soul_accounts import rebirth
@@ -584,18 +590,6 @@ def _rebirth_cooldown_decide():
     return (lambda: rebirth.decide_cooldown_shortening(request.pk, judge, approve=False, note="冷却照旧"),
             lambda: CooldownShorteningRequest.objects.get(pk=request.pk).status == CooldownShorteningStatus.REJECTED,
             "COOLDOWN_SHORTENING_DECIDED")
-
-
-def _rebirth_cross_civ():
-    from apps.soul_accounts import rebirth
-    from apps.soul_accounts.models import RebirthApplication
-
-    account, application = _submitted_application()
-    judge = _judge()
-    # 「不跨」:跨文明还要建一个目标殿(F-REB-11),写事件的路径是同一条。
-    return (lambda: rebirth.decide_cross_civilization(application.pk, judge, False),
-            lambda: RebirthApplication.objects.get(pk=application.pk).cross_civilization is False,
-            "REBIRTH_CROSS_CIV_DECIDED")
 
 
 def _rebirth_decision_syncs_the_application():
@@ -1003,7 +997,6 @@ PATHS = {
     "correct_settlement/JUDGMENT_INITIATED": _correct_settlement("JUDGMENT_INITIATED"),
     "reincarnation_execute/REINCARNATION_TRIGGERED": _reincarnation_trigger,
     "complete_rebirth/REINCARNATION_COMPLETED": _rebirth("REINCARNATION_COMPLETED"),
-    "complete_rebirth/REBIRTH_ARRIVED": _rebirth_arrives_in_another_civilization,
     "complete_rebirth/STATE_CHANGED": _rebirth("STATE_CHANGED"),
     "complete_rebirth/SOUL_ACCOUNT_RETIRED": _rebirth("SOUL_ACCOUNT_RETIRED"),
     "rebirth_submit/REBIRTH_APPLICATION_SUBMITTED": _rebirth_submit,
@@ -1015,7 +1008,8 @@ PATHS = {
     "devour/JUDGMENT_APPEAL_DECIDED": _devour_voids_the_appeal,
     "rebirth_cooldown_request/COOLDOWN_SHORTENING_REQUESTED": _rebirth_cooldown_request,
     "rebirth_cooldown_decide/COOLDOWN_SHORTENING_DECIDED": _rebirth_cooldown_decide,
-    "rebirth_cross_civ/REBIRTH_CROSS_CIV_DECIDED": _rebirth_cross_civ,
+    "rebirth_propose_path/REBIRTH_PATH_PROPOSED": _rebirth_path("REBIRTH_PATH_PROPOSED"),
+    "rebirth_answer_path/REBIRTH_PATH_DECIDED": _rebirth_path("REBIRTH_PATH_DECIDED"),
     # workflow decisions: the timeline event is written in the decision's transaction (`record_events`)
     "workflow_approve/WORKFLOW_APPROVED": _workflow_decision("PASSED", "WORKFLOW_APPROVED"),
     "workflow_reject/WORKFLOW_REJECTED": _workflow_decision("FAILED", "WORKFLOW_REJECTED"),

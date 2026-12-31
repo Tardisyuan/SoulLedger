@@ -587,7 +587,8 @@ export function UnderworldMap({
                 <>
                   <p className="m-0 flex items-baseline gap-2">
                     <span data-load={cardLevel ?? undefined} className="font-mono text-[oklch(var(--color-ink-muted))]">
-                      <span className="text-xl text-[oklch(var(--color-ink))]">{cardLoad.held}</span> / {cardLoad.capacity ?? <MissingValue kind="unrecorded" />}
+                      <span className="text-xl text-[oklch(var(--color-ink))]">{cardLoad.held}</span>
+                      {cardLoad.uncapped ? null : <> / {cardLoad.capacity ?? <MissingValue kind="unrecorded" />}</>}
                     </span>
                     <span className="ml-auto">{t("realms.table.col_held")}</span>
                   </p>
@@ -614,7 +615,9 @@ export function UnderworldMap({
                   {cardLevel === "near" && <p className="m-0">◐ {t("realms.table.near")}</p>}
                 </>
               )}
-              {cardLoad?.capacity === null && <p className="m-0">{t("realms.table.capacity_unrecorded")}</p>}
+              {cardLoad?.capacity === null && (
+                <p className="m-0">{t(cardLoad.uncapped ? "realms.table.no_capacity" : "realms.table.capacity_unrecorded")}</p>
+              )}
             </div>
           </div>
         )}

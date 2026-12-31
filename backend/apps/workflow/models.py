@@ -1194,6 +1194,11 @@ class ApprovalWorkflow(AuditUserFields, models.Model):
                 decided_at=now)
             self.segments.filter(state=SegmentState.AWAITING_PICK).update(
                 state=SegmentState.SKIPPED, version=models.F("version") + 1)
+            if self.case_type == CaseType.REBIRTH_APPLICATION:
+                # The soul reads why in the App, like a rejection's reason (walk 2027-01-01, #18).
+                from apps.soul_accounts.rebirth import record_reason_for_soul  # cycle: rebirth -> workflow
+
+                record_reason_for_soul(self, reason)
             self._finish(ApprovalWorkflowStatus.CANCELLED, now, end_reason=end_reason)
             if self.case_type == CaseType.APPEAL:
                 from apps.judgment import appeals

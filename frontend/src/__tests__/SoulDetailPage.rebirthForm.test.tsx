@@ -98,6 +98,7 @@ jest.mock("@soulledger/core/api/ledger", () => ({
 }));
 
 const mockReborn = jest.fn();
+const mockProposePath = jest.fn();
 const mockQuota = jest.fn();
 const mockDispositionList = jest.fn();
 jest.mock("@soulledger/core/api", () => ({
@@ -112,6 +113,7 @@ jest.mock("@soulledger/core/api", () => ({
   reincarnationApi: {
     list: jest.fn().mockResolvedValue({ data: { results: [] } }),
     reborn: (...args: unknown[]) => mockReborn(...args),
+    proposePath: (...args: unknown[]) => mockProposePath(...args),
     quota: (...args: unknown[]) => mockQuota(...args),
   },
   eventsApi: { list: jest.fn().mockResolvedValue({ data: { results: [] } }) },
@@ -147,6 +149,7 @@ beforeEach(() => {
   mockSoulsGet.mockResolvedValue({ data: disposedSoul });
   mockDispositionList.mockResolvedValue({ data: { results: [pendingDisposition] } });
   mockReborn.mockResolvedValue({ data: {} });
+  mockProposePath.mockResolvedValue({ data: {} });
   mockQuota.mockResolvedValue({ data: [] });
 });
 
@@ -201,10 +204,8 @@ describe("SoulDetailPage — rebirth form selection", () => {
     expect(mockReborn.mock.calls[0][0]).toMatchObject({ rebirth_form: "ANIMAL" });
   });
 
-  it("the tenth court's suggestion is the default and the officer can change it (docs/07 §四)", async () => {
-    mockDispositionList.mockResolvedValue({
-      data: { results: [{ ...pendingDisposition, suggested_rebirth_form: "ANIMAL" }] },
-    });
+  it("the suggestion on the soul is the default; another path needs a written reason (2027-01-01)", async () => {
+    mockSoulsGet.mockResolvedValue({ data: { ...disposedSoul, suggested_rebirth_form: "ANIMAL" } });
     renderPage();
 
     await screen.findByTestId("rebirth-suggestion");
@@ -217,6 +218,13 @@ describe("SoulDetailPage — rebirth form selection", () => {
     fireEvent.click(screen.getByRole("radio", { name: "HUMAN" }));
     expect(screen.getByRole("radio", { name: "HUMAN" })).toBeChecked();
     expect(screen.getByRole("radio", { name: "ANIMAL" })).not.toBeChecked();
+    const button = screen.getByRole("button", { name: /souls\.detail\.reincarnate/ });
+    expect(button).toBeDisabled();
+    fireEvent.change(screen.getByLabelText(/reincarnation\.form_reason/), { target: { value: "十殿改判" } });
+    fireEvent.click(button);
+    fireEvent.click(await screen.findByRole("button", { name: "common.confirm" }));
+    await waitFor(() => expect(mockReborn).toHaveBeenCalledTimes(2));
+    expect(mockReborn.mock.calls[1][0]).toMatchObject({ rebirth_form: "HUMAN", rebirth_form_reason: "十殿改判" });
   });
 
   it("a Greek soul has no six paths: no picker, the button is live, no rebirth_form is sent (G-2, 2026-10-27)", async () => {
@@ -255,34 +263,47 @@ describe("SoulDetailPage — rebirth form selection", () => {
   });
 });
 
-describe("SoulDetailPage — a rebirth into another civilization (walk 2026-12-30)", () => {
-  const reborn = async () => {
-    fireEvent.click(await screen.findByRole("button", { name: /souls\.detail\.reincarnate/ }));
-    const dialog = await screen.findByRole("alertdialog");
-    fireEvent.click(screen.getByRole("button", { name: "common.confirm" }));
-    return dialog.textContent;
-  };
+describe("SoulDetailPage — another path because the wished one is full is the soul's to agree (2027-01-01)", () => {
+  const wishing = { ...disposedSoul, desired_rebirth_form: "HUMAN" };
+  const full = [{ rebirth_form: "HUMAN", limit: 20, used: 20 }];
 
-  it("names the hall in the card and the question, then goes back to the list: the soul is no longer this hall's", async () => {
-    mockSoulsGet.mockResolvedValue({
-      data: { ...disposedSoul, civilization: "GREEK", home_civilization: "GREEK", rebirth_target_hall: { code: "EU_HEAVEN_HELL", display_name: "Heaven and Hell" } },
-    });
+  it("asks the soul instead of rebirthing it, with the officer's reason", async () => {
+    mockQuota.mockResolvedValue({ data: full });
+    mockSoulsGet.mockResolvedValue({ data: wishing });
     renderPage();
-    expect(await screen.findByTestId("rebirth-target-hall")).toHaveTextContent("souls.detail.rebirth_target_hall");
-    expect(await reborn()).toContain("souls.detail.rebirth_target_hall");
-    await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/souls"));
-    expect(mockShowToast).toHaveBeenCalledWith(expect.stringContaining("souls.detail.reincarnate_success_across"), "success");
-    expect(mockSoulsGet).toHaveBeenCalledTimes(1);
+
+    await screen.findByTestId("rebirth-quota-full");
+    fireEvent.click(screen.getByRole("radio", { name: "ASURA" }));
+    expect(await screen.findByTestId("rebirth-consent-needed")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/reincarnation\.form_reason/), { target: { value: "人道已满" } });
+    fireEvent.click(screen.getByRole("button", { name: "reincarnation.propose.action" }));
+    await waitFor(() => expect(mockProposePath).toHaveBeenCalledWith(SOUL_ID, "ASURA", "人道已满"));
+    expect(mockReborn).not.toHaveBeenCalled();
   });
 
-  it("a rebirth at home names no hall and stays on the page", async () => {
-    mockSoulsGet.mockResolvedValue({ data: { ...disposedSoul, civilization: "GREEK", home_civilization: "GREEK", rebirth_target_hall: null } });
+  it("while the soul has not answered, the same question is not asked twice", async () => {
+    mockQuota.mockResolvedValue({ data: full });
+    mockSoulsGet.mockResolvedValue({ data: { ...wishing, proposed_rebirth_form: "ASURA" } });
     renderPage();
-    expect(await reborn()).not.toContain("souls.detail.rebirth_target_hall");
-    await waitFor(() => expect(mockReborn).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(mockSoulsGet.mock.calls.length).toBeGreaterThan(1));
-    expect(screen.queryByTestId("rebirth-target-hall")).toBeNull();
-    expect(mockPush).not.toHaveBeenCalled();
+
+    expect(await screen.findByTestId("rebirth-path-proposed")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("radio", { name: "ASURA" }));
+    fireEvent.change(await screen.findByLabelText(/reincarnation\.form_reason/), { target: { value: "人道已满" } });
+    expect(screen.queryByTestId("rebirth-consent-needed")).toBeNull();
+    expect(screen.getByRole("button", { name: "reincarnation.propose.action" })).toBeDisabled();
+  });
+
+  it("a 409 rebirth_path_consent_required (only the server knows the queue) turns the button into the question", async () => {
+    mockSoulsGet.mockResolvedValue({ data: wishing });
+    mockReborn.mockRejectedValue({ response: { status: 409, data: { code: "rebirth_path_consent_required", desired_form: "HUMAN" } } });
+    renderPage();
+
+    fireEvent.click(await screen.findByRole("radio", { name: "ASURA" }));
+    fireEvent.change(await screen.findByLabelText(/reincarnation\.form_reason/), { target: { value: "排在后面" } });
+    fireEvent.click(screen.getByRole("button", { name: /souls\.detail\.reincarnate/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "common.confirm" }));
+    expect(await screen.findByTestId("rebirth-consent-needed")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "reincarnation.propose.action" })).toBeEnabled();
   });
 });
 
@@ -324,6 +345,14 @@ describe("SoulDetailPage — monthly rebirth quota (第五十一批 Q-3)", () =>
 
     expect(await screen.findByTestId("rebirth-quota-full")).toHaveTextContent("rebirths.quota.full");
     expect(mockReborn).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: /souls\.detail\.reincarnate/ })).toBeDisabled();
+  });
+
+  it("a Greek soul's rebirth is counted under OTHER: a full month is said and the button is grey", async () => {
+    mockSoulsGet.mockResolvedValue({ data: { ...disposedSoul, civilization: "GREEK", home_civilization: "GREEK" } });
+    mockQuota.mockResolvedValue({ data: [{ rebirth_form: "OTHER", limit: 3, used: 3 }] });
+    renderPage();
+    expect(await screen.findByTestId("rebirth-quota-full")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /souls\.detail\.reincarnate/ })).toBeDisabled();
   });
 });

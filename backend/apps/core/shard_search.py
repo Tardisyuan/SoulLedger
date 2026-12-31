@@ -26,6 +26,14 @@ from apps.core.shard_reads import crossing_q, orders_across
 
 
 class ShardSearchFilter(SearchFilter):
+    def get_search_terms(self, request):
+        """DRF takes the quotes off a quoted phrase; a lone `'` or `""` becomes an empty term, which every row
+        contains. Such a term is dropped; when nothing else was typed, what was typed is searched as it is."""
+        terms = super().get_search_terms(request)
+        if all(terms):
+            return terms
+        return [t for t in terms if t] or [request.query_params[self.search_param].strip()]
+
     def filter_queryset(self, request, queryset, view):
         if not settings.SHARDED:
             return super().filter_queryset(request, queryset, view)

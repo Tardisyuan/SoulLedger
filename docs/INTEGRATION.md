@@ -114,9 +114,9 @@
   请交给接收方保存。
 - `events` 填要订阅的事件类型,**留空 = 全部**。发事件的域:workflow、dispatch、sentence_plan、
   deathsync、social,以及按类型单独登记的 `SCHEDULER_RUN_FAILED`(某个殿的定时任务运行失败)、
-  `REINCARNATION_TRIGGERED`(进入候转世)、`REINCARNATION_COMPLETED`(已转世)、`REBIRTH_ARRIVED`(别的文明的灵魂转世到本殿)。
-- 前两个转世事件发给办理转世的那座殿,不带新一世的名字与官员写的改道原因;跨文明转世时,接收的那座殿收到
-  `REBIRTH_ARRIVED`,载荷是灵魂 id、`reincarnation_id` 与原殿代码 `from_tenant`。两边用 `reincarnation_id` 对账。
+  `REINCARNATION_TRIGGERED`(进入候转世)、`REINCARNATION_COMPLETED`(已转世)、`REBIRTH_ARRIVED`(别的文明的灵魂转世到本殿;2027-01-01 起转世只在本文明,不再发出)。
+- 前两个转世事件发给办理转世的那座殿,不带新一世的名字与官员写的改道原因。从前的跨文明转世另给接收的那座殿发过
+  `REBIRTH_ARRIVED`(灵魂 id、`reincarnation_id` 与原殿代码 `from_tenant`),两边用 `reincarnation_id` 对账。
 - 每个请求 POST 一段 JSON:
 
 ```json

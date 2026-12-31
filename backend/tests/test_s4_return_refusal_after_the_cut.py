@@ -266,7 +266,7 @@ def test_the_residence_concluding_an_amendment_files_the_request_on_the_home_hal
         assert Judgment._base_manager.using(_master(x["res"])).get(pk=case).is_final, where
         _assert_abroad(x, where)
         # The home's judge decides it, as on one database.
-        r = x["home_admin"].post(_plan_url("decide", pk=x["plan"].pk, request_id=req.pk), {"decision": "REJECT"},
+        r = x["home_admin"].post(_plan_url("decide", pk=x["plan"].pk, request_id=req.pk), {"decision": "REJECT", "reason": "否"},
                                  format="json")
         assert r.status_code == 200, (where, r.status_code, r.content[:2000])
         _quiet(where)

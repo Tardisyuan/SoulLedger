@@ -6,7 +6,8 @@ import type { ConcludeJudgmentPayload, JudgmentVerdict } from "@soulledger/core/
 import { useJudgmentDestinations } from "@soulledger/core/hooks/useJudgments";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { JudgmentSectionHead } from "@/src/components/judgment/JudgmentGroundsPanel";
-import { SelectField, TextField } from "@/src/components/ui/Field";
+import { SelectField, TextAreaField, TextField } from "@/src/components/ui/Field";
+import { MAX_TERM_YEARS, isLongTerm } from "@/src/lib/dispositionTerm";
 
 /**
  * 戊 · 发落(原审判):目的地与刑期。都不选 = 自动分派,与以前一样 —— 所以空的发落不往结案
@@ -25,6 +26,8 @@ export interface Placement {
   /** 只存正整数的十进制字符串,或空。 */
   term: string;
   eternal: boolean;
+  /** 刑期超过默认十倍时写的理由。不随草稿保存。 */
+  termReason?: string;
 }
 
 export const EMPTY_PLACEMENT: Placement = { verdict: "", realmId: "", term: "", eternal: false };
@@ -33,11 +36,12 @@ export const EMPTY_PLACEMENT: Placement = { verdict: "", realmId: "", term: "", 
 export function placementFor(
   p: Placement,
   verdict: string
-): Pick<ConcludeJudgmentPayload, "destination_realm_id" | "term_years" | "eternal"> {
+): Pick<ConcludeJudgmentPayload, "destination_realm_id" | "term_years" | "eternal" | "term_reason"> {
   if (p.verdict !== verdict) return {};
   return {
     ...(p.realmId ? { destination_realm_id: p.realmId } : {}),
     ...(p.eternal ? { eternal: true } : p.term ? { term_years: Number(p.term) } : {}),
+    ...(p.termReason?.trim() ? { term_reason: p.termReason.trim() } : {}),
   };
 }
 
@@ -103,6 +107,7 @@ export function JudgmentPlacement({
   const defaultRealm = options.find((o) => o.id === data?.default_realm_id);
   const chosen = options.find((o) => o.id === current.realmId) ?? (current.realmId ? undefined : defaultRealm);
   const canBeEternal = !!chosen?.is_eternal;
+  const longTerm = !current.eternal && !canBeEternal && isLongTerm(Number(current.term), chosen?.default_term_years);
   const isFull = (o: { capacity: number | null; occupancy: number }) => o.capacity !== null && o.occupancy >= o.capacity;
   const verdictName = verdict ? verdictText(t, civilization, verdict) : "";
 
@@ -125,7 +130,7 @@ export function JudgmentPlacement({
           onChange={(e) => {
             // 永恒界域不收年数(服务端 `term_not_applicable`):换到那里时把写过的年数一并清掉。
             const next = options.find((o) => o.id === e.target.value) ?? defaultRealm;
-            set({ realmId: e.target.value, eternal: false, ...(next?.is_eternal ? { term: "" } : {}) });
+            set({ realmId: e.target.value, eternal: false, termReason: undefined, ...(next?.is_eternal ? { term: "" } : {}) });
           }}
           options={[
             {
@@ -167,9 +172,25 @@ export function JudgmentPlacement({
               : undefined
           }
           disabled={current.eternal || canBeEternal}
-          // 只收正整数:非数字剥掉,前导零与单独的 0 归空。
-          onChange={(e) => set({ term: String(Number(e.target.value.replace(/\D/g, "")) || "") })}
+          // 只收正整数:非数字剥掉,前导零与单独的 0 归空;超过系统上限写成上限。
+          onChange={(e) => {
+            const term = String(Math.min(Number(e.target.value.replace(/\D/g, "")), MAX_TERM_YEARS) || "");
+            set({ term, ...(isLongTerm(Number(term), chosen?.default_term_years) ? {} : { termReason: undefined }) });
+          }}
         />}
+        {!noTerm && longTerm && (
+          <TextAreaField
+            className="md:col-span-2"
+            label={t("judgment.placement.term_reason")}
+            description={t("judgment.placement.term_reason_hint", { n: String(chosen?.default_term_years) })}
+            required
+            rows={2}
+            maxLength={500}
+            modEnterSubmits={false}
+            value={current.termReason ?? ""}
+            onChange={(e) => set({ termReason: e.target.value })}
+          />
+        )}
         {canBeEternal && (
           <label htmlFor={eternalId} className="flex items-center gap-2 text-sm text-[oklch(var(--color-ink))] md:col-span-2">
             <input

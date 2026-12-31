@@ -196,6 +196,23 @@ def test_a_term_without_a_destination_goes_to_the_routed_realm(cn_judge, cn_real
     assert (d.destination_realm_id, d.sentence_years) == (cn_realms["hell2"].pk, 7)
 
 
+def test_a_term_over_ten_times_the_default_needs_a_written_reason(cn_judge, cn_realms, cn_tenant):
+    """用户 2027-01-01(1-U4):第二殿默认 10 年,100 年以内照收,再长要写理由。"""
+    from apps.events.models import SoulEvent
+
+    case = _case(cn_tenant)
+    refused = _conclude(cn_judge, case, term_years=101, term_reason="  ")
+    assert (refused.status_code, refused.data["code"]) == (400, "long_term_reason_required")
+    _nothing_written(case)
+    assert _conclude(cn_judge, case, term_years=101, term_reason="屡犯不改").status_code == 200
+    created = SoulEvent.objects.get(soul=case.soul, event_type="DISPOSITION_CREATED")
+    assert created.payload["term_reason"] == "屡犯不改"
+
+
+def test_ten_times_the_default_exactly_needs_none(cn_judge, cn_realms, cn_tenant):
+    assert _conclude(cn_judge, _case(cn_tenant), term_years=100).status_code == 200
+
+
 # ── 拒绝 ────────────────────────────────────────────────────────────────────
 
 
@@ -286,7 +303,7 @@ def test_eternal_with_the_routed_realm_not_eternal_is_refused(cn_judge, cn_realm
     assert (response.status_code, response.data["code"]) == (400, "eternal_not_allowed")
 
 
-@pytest.mark.parametrize("term", [0, -1, 1.5, "三", True, 2**31])
+@pytest.mark.parametrize("term", [0, -1, 1.5, "三", True, 2**31, 100_001])
 def test_a_term_that_is_not_a_positive_integer_is_refused(cn_judge, cn_realms, cn_tenant, term):
     case = _case(cn_tenant)
     response = _conclude(cn_judge, case, term_years=term)

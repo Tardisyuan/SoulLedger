@@ -4449,7 +4449,6 @@
     },
     "rebirth": {
       "title": "Dbh Wehem Mesut",
-      "subtitle": "Dbh Wehem Mesut Ba: Em Wedja, Sepret, Taui Ky",
       "filters": {
         "label": "Setep Em Kheperu",
         "all": "Neb"
@@ -4468,11 +4467,6 @@
         "rejection_reason": "Khet Khesef",
         "cooldown": "Tera Qebeh"
       },
-      "cross": {
-        "undecided": "Nen Wedja",
-        "yes": "Taui Ky",
-        "no": "Taui Pen"
-      },
       "appeal": {
         "none": "Nen Sepret",
         "available": "Sepret Wa (Nen Iri)",
@@ -4481,20 +4475,12 @@
       "no_current_node": "Dbh Khetem; Nen Sekhet Em Smen",
       "statement_empty": "Ba Nen Sesh",
       "open_workflow": "Wen Wat Hesy",
-      "cross_title": "Taui Ky (Em Wedja Tepy)",
-      "cross_hint": "Em Sekhet Wedja Tepy Wa: Sab Sekhet Pen Smen",
-      "cross_saved": "Sau-N",
-      "cross_failed": "Nen Sau",
-      "cross_not_approver": "Sab Sekhet Wedja Tepy Wa Wedja",
-      "cross_not_in_initial": "Wedja Tepy Khetem; Nen Wedja Taui Ky",
       "empty": "Nen Dbh Wehem Mesut",
       "empty_filtered": "Nen Dbh Em Kheperu Pen",
       "cooldown_until": "Tera Qebeh Er {{time}}; Ba Nen Dbh Djer",
       "step_appeal": "(Sepret)",
       "appeal_title": "Dbh Wehem Mesut Sepret · {{name}}",
-      "cross_to": "Taui Ky → {{hall}}",
-      "cross_no_targets": "Min: Nen Taui Ky Shesep Wehem Mesut.",
-      "cross_target_refused": "Wesekhet Pen Nen Setep: Khetem-N, Taui Djet, Er Taui Tepy."
+      "cross_to": "Taui Ky → {{hall}}"
     },
     "cooldown": {
       "tabs": {
@@ -4586,7 +4572,6 @@
       "approval_rejected": "Wat Hesy Khesef-N: Wen Mawy Er Sepret · Nen Iri.",
       "approval_cancelled": "Wat Hesy Fekh-N Hena Wedja Taui Ky · Nen Khetem: Nen Iri. Sab Hab Ky Wenen: Wedja Wehem · Sep Mawy."
     },
-    "overdue_since": "Khetem: {{date}}",
     "term_overdue": "Renpet Khetem · Nen Per Djer",
     "release_warning_by_civ": {
       "cn": "Sesh Renpet Khetem; Ba Per Em Sekhet Pen: Er Sekhet Khery Em Sekher; Nen Sekhet Ky: Em Smen Wehem Mesut (Er Pehwy). Nen Fekh."
@@ -4636,7 +4621,6 @@
     "next_continent_unset": "Nen Setep",
     "desired_form": "Mer Ba: {{form}}",
     "form_reason": "Khet Wat Ky",
-    "form_reason_hint": "Nen Mi Mer Ba: Sesh Khet · Sesh Em Wehem Mesut.",
     "forms_by_civ": {
       "gr": {
         "OTHER": "Setep Ankh"
@@ -4758,7 +4742,6 @@
       "hall_name_egy": "Ren Wesekhet · Medu Kemet",
       "description": "Medu-N",
       "cooldown_days": "Hru Tera Qebeh Dbh Wehem Mesut",
-      "cooldown_hint": "Er Khet Khesef: Nen Dbh Wehem Mesut Em Tera Qebeh; 365 Er Pehwy; Nen Sesh: Tepy Hru 30",
       "cooldown_invalid": "Sesh Hesb, 0 Er 365",
       "rebirth_quota_title": "Sep Wehem Mesut Er Pehwy · Abed",
       "rebirth_quota_body": "Wat Neb · Abed Neb: Sep Wehem Mesut Er Pehwy. Nen Sesh: Nen Er Pehwy. Nen Aq: Ba Em Smen Er Abed Em Khet.",
@@ -5364,7 +5347,6 @@
       "rejection_reason": "Khet Khesef",
       "decided_at": "Tera Wedja",
       "cross_civilization": "Taui Ky",
-      "cross_undecided": "Sab Tepy Er Wedja",
       "cross_yes": "Iu",
       "cross_no": "Nen",
       "appeal": "Sepret Wehem Mesut",
@@ -7502,7 +7484,6 @@
       "eternal_hint": "Ta Djet; Sekhet Em Pehwy",
       "years": "Renpet",
       "years_hint": "Shut: Nen Sesh",
-      "years_invalid": "Renpet Isfet",
       "notes": "Medu-N",
       "submit": "Hab",
       "submitted": "Sekhet Sesh-N",
@@ -8654,17 +8635,6 @@
       "done": "Hab Ky-N Er {{name}}",
       "hint": "Sab Wedja Wesekhet Pen · Sep Nedjes Er Tepy"
     },
-    "rebirth": {
-      "cross_civ_none": "⇄ Taui Ky: Nen",
-      "approve_no_cross": "Hesy · Nen Taui Ky",
-      "decide_on_desk": "Wedja Em Medjat Sab",
-      "cross_wanted": "Dbh Taui Ky: Wedja Em Medjat Sab.",
-      "cross_civ_body": "Taui Ky: Sab Tepy Wedja · Em Medjat Sab. Hesy Min: «Nen», Nen Semawy.",
-      "cross_civ_to": "⇄ Taui Ky: Wehem Mesut Er {{hall}}",
-      "cross_civ_pick": "Taui Ky: Em Maa Tepy Wa. Setep Ta, Er Khet Henen; Henen-N: Nen Semawy.",
-      "cross_option_none": "Nen Taui Ky",
-      "approve_cross": "Henen · Er {{hall}}"
-    },
     "dispatch": {
       "approved_next": "Hesy-N. Wesekhet Shesep Iri Em Medjat Sab: Ba Nen Shem Djer.",
       "awaiting_receiver": "◐ Nen Iri Wesekhet Shesep Djer"
@@ -8937,7 +8907,6 @@
     "col_life": "Ankh",
     "life_value": "Ankh {{from}} → {{to}}",
     "col_form": "Kheperu Wehem Mesut",
-    "col_to": "Ta",
     "col_time": "Unut",
     "total": "Neb {{n}}",
     "empty": "Wehem Mesut Nen Iri Djer",

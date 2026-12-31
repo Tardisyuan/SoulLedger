@@ -123,11 +123,9 @@ export type MeReincarnation = Schemas["MeReincarnation"];
 export type MeSentencePlan = Schemas["MeSentencePlan"];
 export type MeSentenceStation = Schemas["MeSentenceStation"];
 export type SentenceStationStatus = Schemas["SoulSentenceStationStatusEnum"];
-/** `target_hall` (F-REB-11: the hall a cross-civilization rebirth goes to) spelled out until the schema is
- *  regenerated; once it is, the intersection is a no-op. */
-export type MeRebirthApplication = Schemas["MeRebirthApplication"] & {
-  target_hall?: { code: string; display_name: string } | null;
-};
+/** `target_hall`: the hall of another civilization an old rebirth went to; null otherwise (rebirth stays home since
+ *  2027-01-01). `path_change`: the hall asks to take another path; answered with `answerPathChange`. */
+export type MeRebirthApplication = Schemas["MeRebirthApplication"];
 export type MeRebirthApplicationList = Schemas["MeRebirthApplicationList"];
 /** The place in this month's rebirth quota, `seat` of the list; null = the path has no limit or nothing is approved. */
 export type MeRebirthSeat = Schemas["MeRebirthSeat"];
@@ -438,6 +436,12 @@ export const soulApi = {
       .then((r) => r.data),
   /** Take one of this month's open rebirth places. 409 `rebirth_grab_not_open` / `rebirth_grab_full` / `rebirth_seat_held` … */
   grabRebirthSeat: () => soulHttp.post<MeRebirthSeat>("/me/rebirth-applications/seat/").then((r) => r.data),
+  /** Agree to the path the hall proposes (`path_change`), or keep the one asked for. 409 `rebirth_path_not_proposed`. */
+  answerPathChange: (id: string, accept: boolean) =>
+    soulHttp
+      .post<MeRebirthApplication>(`/me/rebirth-applications/${id}/path-change/`, { accept })
+      .then((r) => r.data),
+  /** `statement` is required: an application is appealed once. */
   appeal: (id: string, statement: string) =>
     soulHttp
       .post<MeRebirthApplication>(`/me/rebirth-applications/${id}/appeal/`, { statement })
@@ -552,6 +556,7 @@ export const SOUL_ERROR_CODES = [
   "rebirth_seat_held",
   "rebirth_path_unlimited",
   "rebirth_not_approved",
+  "rebirth_path_not_proposed",
   "cooldown",
   "terminal_cosmology",
   "soul_state",

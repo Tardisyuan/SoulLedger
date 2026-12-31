@@ -563,6 +563,8 @@ export interface ConcludeJudgmentPayload {
   destination_realm_id?: string | null;
   /** Positive whole years. Not together with `eternal: true`. */
   term_years?: number | null;
+  /** Required over ten times the destination's default term (400 `long_term_reason_required`). */
+  term_reason?: string;
   /** Only where the destination `is_eternal`. */
   eternal?: boolean | null;
   /**
@@ -1069,6 +1071,8 @@ export const PLACEMENT_REFUSALS = [
   "retry_has_no_destination",
   // 地府判无罪不发落,结案后直接候转世(同上)。
   "passed_has_no_destination",
+  // 刑期超过界域默认的十倍要写理由(2027-01-01);加减项审判的加站也答这一个。
+  "long_term_reason_required",
   // 欧洲以「否认灵魂不灭」判不通过,只去第六圈(用户 2027-01-01)。
   "heresy_goes_to_sixth_circle",
 ] as const;

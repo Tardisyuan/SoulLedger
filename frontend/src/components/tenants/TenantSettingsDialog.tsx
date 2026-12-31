@@ -55,8 +55,8 @@ export function parseClaimLimit(value: string): number | null | undefined {
   return n >= 1 && n <= 100 ? n : undefined;
 }
 
-/** 转世配额的行(第五十一批 Q-1):六道按 `reincarnation.groups` 的顺序,再加「未归类」一行(后端也按它计数)。 */
-export const QUOTA_FORMS = [...SIX_PATHS, "OTHER"] as const;
+/** 转世配额存得下的键:六道(地府)与 OTHER(希腊)。画哪几行按本殿的文明,后端只收走得到的道。 */
+const QUOTA_FORMS = [...SIX_PATHS, "OTHER"] as const;
 /** 与 `TenantSettingsSerializer.rebirth_monthly_quota` 的 `max_value` 同一个数。 */
 export const QUOTA_MAX = 100000;
 
@@ -115,7 +115,7 @@ export function TenantSettingsDialog({ tenant, onClose }: { tenant: Tenant; onCl
   // Only Diyu is reborn into a path (core sixPaths.ts). Greece is stored as OTHER and counted as one row:
   // a Greek hall sets one monthly limit, not one per path it does not have (wording review SH-4).
   const sixPaths = hasSixPaths(tenant.civilization);
-  const quotaForms: readonly string[] = sixPaths ? QUOTA_FORMS : ["OTHER"];
+  const quotaForms: readonly string[] = sixPaths ? SIX_PATHS : ["OTHER"];
   const [quotaStart] = useState(() => initialQuota(tenant));
   const [quota, setQuota] = useState<Record<string, string>>(quotaStart);
   const ownHall = tenantCode === tenant.code;

@@ -131,14 +131,17 @@ describe("受刑请求收件箱", () => {
     await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith(tZh("sentence_plan.accepted"), "success"));
   });
 
-  it("驳回走同一个接口,decision=REJECT", async () => {
+  it("驳回走同一个接口,decision=REJECT;不写理由提交不了(3-小4)", async () => {
     as("JUDGE", "CN_DIYU", ...JUDGE);
     renderWith(<SentenceRequestsPage />);
     const row = (await screen.findByText("张三")).closest("li") as HTMLElement;
     fireEvent.click(within(row).getByRole("button", { name: tZh("sentence_plan.reject") }));
     const dialog = await screen.findByRole("dialog");
-    fireEvent.click(within(dialog).getByRole("button", { name: tZh("sentence_plan.reject") }));
-    await waitFor(() => expect(planApi.decide).toHaveBeenCalledWith("p1", "r1", { decision: "REJECT", reason: "" }));
+    const confirm = within(dialog).getByRole("button", { name: tZh("sentence_plan.reject") });
+    expect(confirm).toBeDisabled();
+    fireEvent.change(within(dialog).getByLabelText(new RegExp(tZh("sentence_plan.reject_reason"))), { target: { value: "刑期未满" } });
+    fireEvent.click(confirm);
+    await waitFor(() => expect(planApi.decide).toHaveBeenCalledWith("p1", "r1", { decision: "REJECT", reason: "刑期未满" }));
   });
 
   it("按服务端的 can_decide 给按钮:原属殿里不能决定的人没有,写明等谁(走查 2026-12-30)", async () => {
@@ -154,6 +157,15 @@ describe("受刑请求收件箱", () => {
     renderWith(<SentenceRequestsPage />);
     expect(await screen.findByRole("button", { name: tZh("sentence_plan.accept") })).toBeInTheDocument();
     expect(screen.queryByTestId("sentence-request-awaiting")).toBeNull();
+  });
+
+  it("原属殿的殿管理员没有「撤回」:点了只会 403 not_requester(3-小3)", async () => {
+    as("ADMIN", "CN_DIYU");
+    planApi.list.mockResolvedValue(page([plan()]));
+    renderWith(<SentenceRequestsPage />);
+    const row = (await screen.findByText("张三")).closest("li") as HTMLElement;
+    expect(within(row).getByRole("button", { name: tZh("sentence_plan.accept") })).toBeInTheDocument();
+    expect(within(row).queryByRole("button", { name: tZh("sentence_plan.withdraw") })).toBeNull();
   });
 
   it("提出方只能撤回,不能批准", async () => {

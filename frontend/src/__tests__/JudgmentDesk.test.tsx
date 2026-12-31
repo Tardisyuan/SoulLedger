@@ -950,6 +950,28 @@ describe("戊 · 发落", () => {
     });
   });
 
+  it("刑期超过默认十倍才出现理由一栏,理由随结案发出;年数最多写到系统上限(1-U4)", async () => {
+    judgmentApi.destinations.mockResolvedValue({ data: {
+      verdict: "FAILED", default_realm_id: "r-5", default_term_years: null, not_applicable: [],
+      options: DESTINATIONS.map((o) => (o.id === "r-9" ? { ...o, default_term_years: 10 } : o)),
+    } });
+    renderPage();
+    await screen.findAllByRole("radio");
+    fireEvent.keyDown(document.body, { key: "2" });
+    await screen.findByLabelText(tZh("judgment.placement.destination"));
+    fireEvent.change(destinationBox(), { target: { value: "r-9" } });
+    fireEvent.change(termBox(), { target: { value: "100" } });
+    const reasonBox = () => screen.queryByLabelText(new RegExp(tZh("judgment.placement.term_reason")));
+    expect(reasonBox()).toBeNull();
+    fireEvent.change(termBox(), { target: { value: "99999999" } });
+    expect(termBox().value).toBe("100000");
+    fireEvent.change(termBox(), { target: { value: "101" } });
+    fireEvent.change(reasonBox()!, { target: { value: "屡犯" } });
+    await conclude();
+    await waitFor(() => expect(judgmentApi.conclude).toHaveBeenCalledTimes(1));
+    expect(judgmentApi.conclude.mock.calls[0][1]).toMatchObject({ term_years: 101, term_reason: "屡犯" });
+  });
+
   it("换了裁决,为旧裁决选的发落就不再随请求发出", async () => {
     renderPage();
     await screen.findAllByRole("radio");

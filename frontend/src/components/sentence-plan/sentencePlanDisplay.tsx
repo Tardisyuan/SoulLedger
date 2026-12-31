@@ -55,6 +55,8 @@ export const endsForever = (plan: { status: string; nodes: { status: string }[] 
 
 export function refusalKey(error: unknown): string {
   const code = responseCode(error);
+  // 与结案同一个码、同一句(`PLACEMENT_REFUSALS`)。
+  if (code === "long_term_reason_required") return "judgment.placement.errors.long_term_reason_required";
   return code !== null && (SENTENCE_PLAN_REFUSAL_CODES as readonly string[]).includes(code)
     ? `sentence_plan.errors.${code}`
     : "sentence_plan.errors.failed";

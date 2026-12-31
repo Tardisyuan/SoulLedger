@@ -14,7 +14,7 @@ import { join, relative } from "path";
 
 const SRC = join(__dirname, "..");
 const DECISION = /\b(submitDecision|submitVerdict|decideGrievance|dispositionApi\s*\.\s*release|sendOn|returnCase)\s*\(/g;
-const LOW_LEVEL = /\b(judgmentApi\s*\.\s*conclude|approveNode|approveCooldownShortening|rejectCooldownShortening|decideCrossCivilization|dispatchApi\s*\.\s*(approve|reject))\s*\(/g;
+const LOW_LEVEL = /\b(judgmentApi\s*\.\s*conclude|approveNode|approveCooldownShortening|rejectCooldownShortening|dispatchApi\s*\.\s*(approve|reject))\s*\(/g;
 const WRAP = 'confirmedDecision(t("officer_app.biometric.prompt"), () =>';
 
 function sources(dir: string): string[] {

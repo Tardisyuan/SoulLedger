@@ -5,6 +5,8 @@ import pytest
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.core.problems import field_errors
+from apps.disposition.models import Disposition
+from apps.realms.models import Realm
 from apps.reincarnation.models import SIX_PATHS, RebirthForm, Reincarnation
 from apps.souls.models import Soul, SoulState
 
@@ -31,6 +33,21 @@ class TestReincarnationAPI:
         )
         response = client.get("/api/v1/reincarnation/")
         assert response.status_code == 200
+
+    def test_the_register_names_the_realm_the_life_was_served_in(self, api_client, admin_user, cn_tenant):
+        """It answered the realm's code alone, and the page printed `DY_COURT_02_CHUJIANG` (走查 2027-01-01 3-小5)."""
+        realm = Realm.objects.create(
+            tenant=cn_tenant, realm_code="CN_T_COURT", name_en="Second Court", name_zh="第二殿",
+            civilization="CHINESE", realm_type="HELL",
+        )
+        soul = Soul.objects.create(name="NamedRealm", tenant=cn_tenant)
+        disposition = Disposition.objects.create(
+            soul=soul, tenant=cn_tenant, destination_realm=realm, is_executed=True, is_eternal=False)
+        Reincarnation.objects.create(soul=soul, tenant=cn_tenant, disposition=disposition, target_realm="CN_T_COURT",
+                                     cycle_count=1, rebirth_form="HUMAN")
+        client = _auth(api_client, admin_user)
+        rows = client.get("/api/v1/reincarnation/", {"soul": str(soul.pk)}, HTTP_ACCEPT_LANGUAGE="zh-Hans").data["results"]
+        assert [(r["target_realm"], r["target_realm_name"]) for r in rows] == [("CN_T_COURT", "第二殿")]
 
     def test_list_reincarnations_unauthenticated(self, api_client):
         """GET /api/v1/reincarnation/ without auth returns 401."""
@@ -223,7 +240,7 @@ class TestRebirthFormIsValidated:
 
         response = client.post(
             "/api/v1/reincarnation/reborn/",
-            {"soul_id": str(soul.id), "rebirth_form": form.value},
+            {"soul_id": str(soul.id), "rebirth_form": form.value, "rebirth_form_reason": "官员定"},
             format="json",
         )
 

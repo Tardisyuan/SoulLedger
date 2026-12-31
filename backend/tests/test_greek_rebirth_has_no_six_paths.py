@@ -45,7 +45,7 @@ def test_a_greek_soul_given_a_path_is_refused_and_does_not_move(admin_user, form
 
 def test_a_soul_of_diyu_still_takes_the_path_it_is_given_and_defaults_to_human(admin_user):
     asura = _disposed("CN_DIYU")
-    assert _reborn(admin_user, asura, rebirth_form="ASURA").data["rebirth_form"] == "ASURA"
+    assert _reborn(admin_user, asura, rebirth_form="ASURA", rebirth_form_reason="改道").data["rebirth_form"] == "ASURA"
     plain = _disposed("CN_DIYU")
     assert _reborn(admin_user, plain).data["rebirth_form"] == "HUMAN"
 

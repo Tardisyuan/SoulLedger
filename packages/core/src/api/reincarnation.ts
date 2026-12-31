@@ -12,19 +12,24 @@ export interface Reincarnation {
   /** 登记这次转生的殿的文明(CHINESE / GREEK …);全局登记簿的「形态」列按它选词。 */
   civilization?: string | null;
   disposition: string | null;
+  /** Code of the realm this life was served in, not where the soul went. */
   target_realm: string;
+  /** Its name in the reader's language; null when the row links no disposition for it. */
+  target_realm_name?: string | null;
   rebirth_form: string;
   cycle_count: number;
   previous_realm: string;
   new_identity: string;
   notes: string;
   reincarnated_at: string;
+  /** The hall of another civilization an old rebirth went to (rebirth stays home since 2027-01-01); null for the rest. */
+  to_hall?: { code: string; display_name: string } | null;
 }
 
 /**
  * One row of `GET /reincarnation/quota/` (2026-10-24): this calendar month's rebirths on a path against
- * its limit — `null` = no limit, 0 = none this month. Every path is listed, `OTHER` included. A plain
- * list: the schema calls it paginated only because the viewset has a paginator; the action does not use it.
+ * its limit — `null` = no limit, 0 = none this month. The paths of the hall's own civilization: the six of
+ * Diyu, `OTHER` for the Greeks, none where nobody is reborn. A plain list: the schema calls it paginated only because the viewset has a paginator; the action does not use it.
  */
 export type RebirthQuotaUsage = components["schemas"]["RebirthQuotaUsage"];
 
@@ -84,12 +89,26 @@ export function rebirthTermEndOf(error: unknown): HistoricalDate | null {
   return responseCode(error) === "term_not_served" && end ? end : null;
 }
 
-/** 400 `rebirth_form_reason_required` (2026-10-29): the chosen path differs from the soul's approved wish and
- *  no reason was given. Returns the wished path, or null. */
-export function rebirthReasonRequiredOf(error: unknown): string | null {
-  return responseStatus(error) === 400 && responseCode(error) === "rebirth_form_reason_required"
-    ? (responseData<{ desired_form: string }>(error)?.desired_form ?? "")
-    : null;
+/** 400 `rebirth_form_reason_required` (2026-10-29): the chosen path differs from the soul's approved wish
+ *  (`desired`) or, with no application, from what the merit balance suggests (`suggested`, 2027-01-01), and no reason
+ *  was given. null for any other error. */
+export function rebirthReasonRequiredOf(error: unknown): { desired: string | null; suggested: string | null } | null {
+  if (responseStatus(error) !== 400 || responseCode(error) !== "rebirth_form_reason_required") return null;
+  const d = responseData<{ desired_form: string | null; suggested_form: string | null }>(error);
+  return { desired: d?.desired_form || null, suggested: d?.suggested_form || null };
+}
+
+/** 409 `rebirth_path_consent_required` (2027-01-01): the path the soul asked for has no place for it now, so another
+ *  path needs its own consent first (`reincarnationApi.proposePath`). */
+export const rebirthConsentRequiredOf = (error: unknown): boolean =>
+  responseStatus(error) === 409 && responseCode(error) === "rebirth_path_consent_required";
+
+const PROPOSE_REFUSALS = ["rebirth_not_approved", "rebirth_path_same", "rebirth_seat_held"] as const;
+
+/** Why `proposePath` was refused; null for a code this build does not know. */
+export function proposePathRefusalOf(error: unknown): (typeof PROPOSE_REFUSALS)[number] | null {
+  const c = responseCode(error);
+  return PROPOSE_REFUSALS.find((known) => known === c) ?? null;
 }
 
 /** The refusal code of `drinkSoup` (409: `not_diyu` / `not_reincarnating` / `soup_already_taken`), else null. */
@@ -106,6 +125,13 @@ export const reincarnationApi = {
   /** 筛选只有后端已有的:`soul`、`rebirth_form`(单值)、`cycle_count`;`ordering` 可按 `reincarnated_at` / `cycle_count`。 */
   list: (params?: Record<string, string>) => api.get<PaginatedResponse<Reincarnation>>("/reincarnation/", { params }),
   reborn: (data: object) => api.post<Reincarnation>("/reincarnation/reborn/", data),
+  /** Ask the soul to take another path (it answers in the App). A second request replaces the first. */
+  proposePath: (soulId: string, rebirthForm: string, reason: string) =>
+    api.post<components["schemas"]["ProposePathResult"]>("/reincarnation/propose-path/", {
+      soul_id: soulId,
+      rebirth_form: rebirthForm,
+      reason,
+    }),
   /** 登记这一世已饮孟婆汤。没有撤销:登记后只会在转世完成时清空。 */
   drinkSoup: (soulId: string) => api.post<{ soul_id: string; soup_taken_at: string }>("/reincarnation/drink-soup/", { soul_id: soulId }),
   awaiting: () => api.get<PaginatedResponse<AwaitingRebirth>>("/reincarnation/awaiting/"),

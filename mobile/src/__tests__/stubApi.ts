@@ -127,6 +127,7 @@ export function application(overrides: Record<string, unknown> = {}) {
     current_step: { node_type: "EVALUATION", approver_role: "JUDGE", is_appeal: false },
     can_appeal: false,
     cooldown_until: null,
+    path_change: null,
     created_at: "2026-09-10T00:00:00Z",
     updated_at: "2026-09-10T00:00:00Z",
     ...overrides,

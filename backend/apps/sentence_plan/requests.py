@@ -18,7 +18,7 @@ from apps.core.recycle_bin import system_void
 from apps.core.tenant import RESIDENCE_WRITE_REOPEN, reaches_hall, residence_writable
 from apps.dispatch import transfer
 from apps.dispatch.models import DispatchRecord, DispatchStatus, ParticipantRole
-from apps.disposition.default_terms import default_term_years
+from apps.disposition.default_terms import MAX_TERM_YEARS, default_term_years, is_long_term
 from apps.disposition.models import Disposition
 from apps.disposition.services import DispositionService
 from apps.events.models import EventType
@@ -120,8 +120,13 @@ def normalize_changes(plan, from_tenant_code, changes, kind):
             raise PlanChangeRefusedError(f"Realm {item.get('realm_code')!r} is not a realm of {from_tenant_code}",
                                     "foreign_realm")
         years = item.get("sentence_years")
-        if years is not None and (not isinstance(years, int) or isinstance(years, bool) or years < 0):
-            raise PlanChangeRefusedError("sentence_years is a non-negative integer or null", "invalid_changes")
+        if years is not None and (not isinstance(years, int) or isinstance(years, bool)
+                                  or not 1 <= years <= MAX_TERM_YEARS):
+            raise PlanChangeRefusedError(f"sentence_years is an integer from 1 to {MAX_TERM_YEARS}, or null",
+                                         "invalid_changes")
+        if is_long_term(years, realm.realm_code) and not str(item.get("reason") or "").strip():
+            raise PlanChangeRefusedError("A term over ten times this realm's default needs a written reason",
+                                         "long_term_reason_required")
         added.append({
             "tenant_code": from_tenant_code, "realm_code": realm.realm_code, "sentence_years": years,
             "is_eternal": realm.is_eternal, "memory_reset": realm.memory_reset_mechanism or "NONE",
@@ -299,12 +304,15 @@ def _assert_may_decide(plan, req, user):
 
 
 def decide(plan, request_id, *, accept, reason, user):
-    """原审判官决定。ACCEPT 应用改动(REOPEN 则立即在原属地开重开审判,Q7);REJECT 只记。然后推进。"""
+    """原审判官决定。ACCEPT 应用改动(REOPEN 则立即在原属地开重开审判,Q7);REJECT 只记,要写理由(400 `reason_required`)。
+    然后推进。"""
     with transaction.atomic():
         soul = Soul.lock(plan.soul_id)
         plan = lock_plan(plan.pk)
         req = _locked_pending_request(plan, request_id)
         _assert_may_decide(plan, req, user)
+        if not accept and not (reason or "").strip():
+            raise PlanChangeRefusedError("Rejecting a request needs a reason", "reason_required")
         if accept:
             if plan.status not in IN_PROGRESS_PLAN_STATUSES:
                 raise PlanChangeRefusedError(f"This plan is {plan.status}", "plan_closed", status=409)

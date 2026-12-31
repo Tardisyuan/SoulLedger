@@ -12,7 +12,6 @@ import {
   decisionFailureOf,
   type DecisionFailureCode,
   type Todo,
-  type TodoFacts,
   type TodoItemDetail,
   type TodoKind,
 } from "@soulledger/core/api/officer-app";
@@ -124,20 +123,6 @@ export function verdictsAllowed(kind: TodoKind, permissions: readonly string[] |
 }
 
 export { passVerdictsOf, refuseVerdictOf, type PassVerdict } from "@soulledger/core/domain/nodeVerdicts";
-
-/**
- * 转生初审的批准底页(Design 第四十批 O-b),不加开关:
- * `no` = 初审(第一步、不是申诉)且没定成跨 —— 底页写「跨文明：不跨，批准后不能改」,按钮「批准 · 不跨」;
- * `desk` = 已定为跨文明 —— 手机上不给批准,只有「在电脑上继续」;`null` = 不是这件事(别的种类或后面的步骤)。
- * The application carries no wished-for civilization of its own (only `desired_form`), so "the wish is another
- * civilization" is read as the flag already set to cross.
- */
-export function rebirthCross(detail: Pick<TodoItemDetail, "kind" | "facts" | "is_appeal">): "no" | "desk" | null {
-  if (detail.kind !== "rebirth") return null;
-  const facts = detail.facts as TodoFacts | undefined;
-  if (facts?.cross_civilization === true) return "desk";
-  return !detail.is_appeal && (facts?.node?.index ?? 1) === 1 ? "no" : null;
-}
 
 /** A reject without a reason is refused HERE, before any request; the screen marks it on confirm. */
 export function reasonMissing(verdict: Verdict, reason: string): boolean {

@@ -16,7 +16,7 @@ from apps.core.shard_reads import related_of, with_fanout
 from apps.core.tenant import ADMIN_ROLES
 from apps.core.tenant_fields import same_tenant_or_404_message, tenant_scoped
 from apps.core.viewer import sees, viewer_tenant_id
-from apps.disposition.destination import MAX_TERM_YEARS
+from apps.disposition.default_terms import MAX_TERM_YEARS
 from apps.disposition.models import Disposition
 from apps.disposition.serializers import DispositionSerializer
 from apps.judgment import deadline, snapshot, sources, wangsi, weighing
@@ -848,6 +848,8 @@ class JudgmentConcludeSerializer(serializers.Serializer):
         required=False, allow_null=True, min_value=1, max_value=MAX_TERM_YEARS,
     )
     eternal = serializers.BooleanField(required=False, allow_null=True)
+    # 刑期超过这扇门默认的 10 倍时必填(400 `long_term_reason_required`,用户 2027-01-01)。
+    term_reason = serializers.CharField(required=False, allow_blank=True, default="", max_length=500)
     # 「不过」的理由(v4 D6)与希腊落印的两样(D8 / D7)。形状在这里校验;属不属于本文明、必不必填、与灵魂登记
     # 合不合,在结案事务里(apps/judgment/fail_reasons.py),拒绝带稳定的 `code`。
     fail_reasons = serializers.ListField(
@@ -863,6 +865,7 @@ class JudgmentDestinationOptionSerializer(serializers.ModelSerializer):
     """One realm the 「戊 · 发落」 picker may offer for a candidate verdict."""
     name = serializers.SerializerMethodField()
     occupancy = serializers.IntegerField(read_only=True)
+    capacity = serializers.IntegerField(source="shown_capacity", read_only=True, allow_null=True)
     # 判官不写刑期时这扇门填的默认年数(2026-10-29,`disposition.default_terms`);永久或没有默认为 null。
     default_term_years = serializers.SerializerMethodField()
     # 裁决去得了、但灵魂的登记够不上的门缺哪一项(`disposition.destination.unmet_fact`);其余为空。

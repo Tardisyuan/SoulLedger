@@ -37,7 +37,7 @@ import { loadOf, stationLoadsOf } from "@/src/lib/underworldMapLayers";
  * 与这张图共用布局、不共用画法。切换文明只换查看的形状,匾与印仍是自己的文明;
  * 选中段是墨底,不是文明色:分段控件是中性的 ink(`ui/Segmented` 同一画法;v4 的文明色给强调与当前项,不给分段)。
  *
- * **只有容量可改。** `PATCH /realms/{id}/` 只收 `capacity`(别的字段 400),持
+ * **只有容量可改(永恒的去处不设容量,不可改)。** `PATCH /realms/{id}/` 只收 `capacity`(别的字段 400),持
  * `realms.manage`(默认只 ADMIN)的人点容量数字就地改(窄屏从底部抽屉改);其余各列来自
  * 神话语料,不经接口改。不持有的人看到的仍是只读表,表下写明原因。容量降到在押人数以下
  * 是允许的(后端不拒):谁都不挪,之后仍可发落到这里(容量只是读数)—— 编辑时与
@@ -363,6 +363,18 @@ function RealmTree({
     const cap = realm.capacity ?? null;
     const load = occupancyFailed ? null : loadOf(held, cap);
     const capText = cap === null ? "—" : String(cap);
+    if (realm.is_eternal && !occupancyFailed) {
+      // 永恒的去处只进不出,不设容量,只写人数(用户 2027-01-01)。
+      return (
+        <>
+          <span className="font-mono tabular-nums">
+            {held}
+            <span className="sr-only"> · {t("realms.table.no_capacity")}</span>
+          </span>
+          {reserve && <span aria-hidden="true" className="inline-block min-w-16 ml-2" />}
+        </>
+      );
+    }
     return (
       <>
         <span className="font-mono tabular-nums">
@@ -455,7 +467,7 @@ function RealmTree({
                     ) : inline ? (
                       editor(realm)
                     ) : (
-                      heldCap(realm, canManage, true)
+                      heldCap(realm, canManage && !realm.is_eternal, true)
                     )}
                   </td>
                   <td className={`pr-4 ${MUTED}`}>{eternal(realm)}</td>
@@ -500,7 +512,7 @@ function RealmTree({
           );
           return (
             <li key={realm.id} data-realm-card={realm.realm_code} className="border-b border-[oklch(var(--color-line))]">
-              {canManage && !noPlace ? (
+              {canManage && !noPlace && !realm.is_eternal ? (
                 <button
                   type="button"
                   onClick={() => open(realm, "sheet")}

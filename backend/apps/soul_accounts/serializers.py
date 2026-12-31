@@ -496,13 +496,26 @@ class MeCurrentStepSerializer(serializers.Serializer):
 
 
 class TargetHallSerializer(serializers.Serializer):
-    """跨文明投生的目标殿(F-REB-11):code 与展示名,与官员 App 的 FactHall 同形。"""
+    """从前跨文明转生投生到的殿(转生只在本文明,用户 2027-01-01):code 与展示名,与官员 App 的 FactHall 同形。"""
 
     code = serializers.CharField()
     display_name = serializers.CharField()
 
 
+class MePathChangeSerializer(serializers.Serializer):
+    """官员提请改道、等灵魂答复(`rebirth.propose_path`)。"""
+
+    rebirth_form = serializers.CharField(source="proposed_form")
+    reason = serializers.CharField(source="proposed_reason")
+    proposed_at = serializers.DateTimeField()
+
+
+class MePathChangeAnswerSerializer(serializers.Serializer):
+    accept = serializers.BooleanField()
+
+
 class MeRebirthApplicationSerializer(serializers.ModelSerializer):
+    path_change = serializers.SerializerMethodField()
     current_step = serializers.SerializerMethodField()
     can_appeal = serializers.SerializerMethodField()
     cooldown_until = serializers.SerializerMethodField()
@@ -513,8 +526,13 @@ class MeRebirthApplicationSerializer(serializers.ModelSerializer):
         fields = [
             "id", "cycle", "desired_form", "statement", "appeal_statement", "status",
             "cross_civilization", "target_hall", "rejection_reason", "decided_at", "first_rejection_reason",
-            "first_decided_at", "reconsidered_at", "current_step", "can_appeal", "cooldown_until", "created_at", "updated_at",
+            "first_decided_at", "reconsidered_at", "current_step", "can_appeal", "cooldown_until", "path_change",
+            "created_at", "updated_at",
         ]
+
+    @extend_schema_field(MePathChangeSerializer(allow_null=True))
+    def get_path_change(self, obj):
+        return MePathChangeSerializer(obj).data if obj.proposed_form else None
 
     @extend_schema_field(serializers.DateTimeField(allow_null=True))
     def get_cooldown_until(self, obj):
@@ -536,7 +554,7 @@ class MeRebirthApplicationSerializer(serializers.ModelSerializer):
 
     @extend_schema_field(TargetHallSerializer(allow_null=True))
     def get_target_hall(self, obj):
-        """跨文明时投生到哪个殿(F-REB-11);不跨或尚未决定为 null。"""
+        """从前跨文明转生的那一世投生到的殿(`rebirth.target_hall_of`);别的为 null。"""
         from apps.soul_accounts.rebirth import target_hall_of
 
         return target_hall_of(obj)
@@ -646,7 +664,8 @@ class RebirthApplicationCreateSerializer(serializers.Serializer):
 
 
 class RebirthAppealSerializer(serializers.Serializer):
-    statement = serializers.CharField(max_length=2000, required=False, allow_blank=True, default="")
+    #: 必填:申诉只有一次,空着交等于白用掉(走查 2027-01-01 中 24)。
+    statement = serializers.CharField(max_length=2000)
 
 
 # ── 官员端 ───────────────────────────────────────────────────────────────
@@ -783,9 +802,7 @@ class OfficerRebirthApplicationSerializer(serializers.ModelSerializer):
     current_step = serializers.SerializerMethodField()
     can_appeal = serializers.SerializerMethodField()
     cooldown_until = serializers.SerializerMethodField()
-    can_decide_cross_civilization = serializers.SerializerMethodField()
     target_hall = serializers.SerializerMethodField()
-    cross_civilization_targets = serializers.SerializerMethodField()
 
     class Meta:
         model = RebirthApplication
@@ -794,7 +811,7 @@ class OfficerRebirthApplicationSerializer(serializers.ModelSerializer):
             "appeal_statement", "status", "workflow", "appeal_workflow", "cross_civilization", "target_hall",
             "rejection_reason", "decided_at", "first_rejection_reason", "first_decided_at",
             "current_step", "can_appeal", "cooldown_until",
-            "can_decide_cross_civilization", "cross_civilization_targets", "created_at", "updated_at",
+            "created_at", "updated_at",
         ]
         read_only_fields = fields
 
@@ -816,37 +833,12 @@ class OfficerRebirthApplicationSerializer(serializers.ModelSerializer):
 
         return cooldown_until(obj)
 
-    def get_can_decide_cross_civilization(self, obj) -> bool:
-        """与 `cross-civilization/` 端点同一个判定(rebirth.cross_civilization_refusal)。没有请求上下文时为 False。"""
-        from apps.soul_accounts.rebirth import cross_civilization_refusal
-
-        request = self.context.get("request")
-        return request is not None and cross_civilization_refusal(obj, request.user) is None
-
     @extend_schema_field(TargetHallSerializer(allow_null=True))
     def get_target_hall(self, obj):
-        """初审选的目标殿(F-REB-11);不跨或尚未决定为 null。"""
+        """从前跨文明转生的那一世投生到的殿;定过跨文明而没转的为 null(按本文明办,用户 2027-01-01)。"""
         from apps.soul_accounts.rebirth import target_hall_of
 
         return target_hall_of(obj)
-
-    @extend_schema_field(TargetHallSerializer(many=True))
-    def get_cross_civilization_targets(self, obj):
-        """初审可选的目标殿(`rebirth.cross_civilization_targets`:能转生、不是原属文明的启用殿)。
-        只在此刻能决定时给出,否则是空列表 —— 选项只给能写的人。"""
-        if not self.get_can_decide_cross_civilization(obj):
-            return []
-        from apps.soul_accounts.rebirth import cross_civilization_targets, target_hall_fact
-
-        return [target_hall_fact(hall) for hall in cross_civilization_targets(obj.soul)]
-
-
-class CrossCivilizationDecisionSerializer(serializers.Serializer):
-    cross_civilization = serializers.BooleanField()
-    target_tenant = serializers.CharField(
-        max_length=50, required=False, allow_blank=True, default="",
-        help_text="跨文明时必填:目标殿的 code(`cross_civilization_targets` 之一)。不跨时忽略。",
-    )
 
 
 # ── 缩短冷却申请 ──────────────────────────────────────────────────────────
@@ -873,7 +865,7 @@ class OfficerCooldownShorteningSerializer(serializers.ModelSerializer):
     cooldown_total_days = serializers.SerializerMethodField()
     cooldown_past_days = serializers.SerializerMethodField()
     #: 用户决定 #17(2026-11-21):冷却已结束的待决申请批不了(`cooldown_over`),但驳回照样可以、把这一行收掉。
-    #: 网页按它放「驳回」,不再按 `cooldown_until` 自己推。权限(`workflow.approve`)仍由调用方看。
+    #: 网页按它放「驳回」,不再按 `cooldown_until` 自己推。权限(`reincarnation.reborn`)仍由调用方看。
     can_reject = serializers.SerializerMethodField()
 
     class Meta:

@@ -843,6 +843,7 @@ describe("DashboardPage ledger tab", () => {
           { realm_code: "A", realm_name: "Half", civilization: "CHINESE", realm_type: "HELL", count: 9, capacity: 8, held: 4 },
           { realm_code: "B", realm_name: "Full", civilization: "CHINESE", realm_type: "HELL", count: 5, capacity: 5, held: 5 },
           { realm_code: "C", realm_name: "Open", civilization: "CHINESE", realm_type: "HELL", count: 1, capacity: null, held: 3 },
+          { realm_code: "D", realm_name: "Forever", civilization: "EGYPTIAN", realm_type: "PARADISE", count: 9, capacity: 5, held: 9, is_eternal: true },
         ],
       },
     });
@@ -857,6 +858,10 @@ describe("DashboardPage ledger tab", () => {
     const open = await row("Open");
     expect(open.querySelector("[data-occupancy]")).toBeNull();
     expect(open.querySelector('[data-missing="unrecorded"]')).not.toBeNull();
+    // An eternal realm has no capacity to fill (2027-01-01).
+    const forever = await row("Forever");
+    expect(forever).toHaveTextContent("realms.table.no_capacity");
+    expect(forever.querySelector("[data-occupancy]")).toBeNull();
   });
 
   it("lists the realms in the top-realms table", async () => {

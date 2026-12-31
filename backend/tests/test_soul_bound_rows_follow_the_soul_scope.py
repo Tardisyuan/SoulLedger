@@ -21,7 +21,7 @@ from apps.souls.models import Soul, SoulState
 from apps.workflow.models import ApprovalWorkflow, CaseType
 from tests import sentence_plan_support as sp
 from tests.data_scope_support import org, scope
-from tests.perm_support import seeded_grants, seeded_permission
+from tests.perm_support import seeded_grants, seeded_permission, seeded_role
 from tests.soul_account_support import officer_client
 
 pytestmark = pytest.mark.django_db
@@ -85,6 +85,8 @@ def _details(w, side):
 
 def test_an_org_scoped_judge_sees_only_his_orgs_souls_rows(w):
     """兼任的 P10_CLERK 没配范围:P-12 之前它会把范围放宽成全殿,这里每个计数都会是 2。"""
+    RolePermission.objects.get_or_create(role=seeded_role("JUDGE"), permission=seeded_permission("reincarnation.reborn"))
+    invalidate_all_permissions()  # who decides a cooldown (user 2027-01-01)
     scope("JUDGE", "ORG")
     assert _counts(w.client) == dict.fromkeys(LISTS, 1)
     assert set(_details(w, "theirs").values()) == {404}

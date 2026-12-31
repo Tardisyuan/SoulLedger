@@ -30,7 +30,7 @@
   所以这里的数与官员台翻到底的条数是同一个数。最早来信的在前(先来先回)。只读我们库里的列与 `last_from`,
   **不碰 Synapse**:信的正文不进这个接口。
 
-每一类还要有对应的权限码(`workflow.approve` / `dispatch.approve` / `soul_inbox.reply`)。没有时该组为空,不报错。
+每一类还要有对应的权限码(`workflow.approve` / `reincarnation.reborn` / `dispatch.approve` / `soul_inbox.reply`)。没有时该组为空,不报错。
 `total()` 是所有组的和 —— 角标、推送里的数字、语音读数都读它或同一个和,加一组就同步变。
 
 范围由一个「像请求的对象」(`.user` / `.tenant`)给出,这样推送(没有请求)也能算同一个数。
@@ -259,7 +259,7 @@ def build(user, request=None, kind=None, offset=0):
                 for wf in rebirth_wfs if wf.pk in apps_by_wf]
 
     cooldowns, reassignments = [], []
-    if check_permission(user, "workflow.approve"):
+    if check_permission(user, "reincarnation.reborn"):  # 只有殿管理员能决定(用户 2027-01-01)
         # 冷却已结束 / 作废的待决行批不了,不算待办、不进角标(F-OFF-01)。
         cooldowns = [_item("cooldown", c.pk, c.soul.name, c.created_at)
                      for c in _cooldowns(scope).filter(status=CooldownShorteningStatus.PENDING)
@@ -360,14 +360,6 @@ def detail(user, kind, pk, request=None):
             app = RebirthApplication.objects.select_related("soul").get(pk=pk)
             facts.update(item_facts.rebirth_facts(app))
             facts["reason"] = app.appeal_statement if wf.is_appeal and app.appeal_statement else app.statement
-            # O-b:初审批准底页按它写「不跨」或只给「在电脑上继续」。
-            facts["cross_civilization"] = app.cross_civilization
-            # F-REB-11:跨文明时投生到哪个殿;初审此刻能由他决定时,一并给出可选的目标殿(与 Web 同一个函数)。
-            facts["target_hall"] = rebirth.target_hall_of(app)
-            facts["cross_civilization_targets"] = (
-                [rebirth.target_hall_fact(h) for h in rebirth.cross_civilization_targets(app.soul)]
-                if rebirth.cross_civilization_refusal(app, user) is None else []
-            )
         return {"kind": kind, "id": str(pk), "title": wf.soul.name if kind == "rebirth" else wf.workflow_name,
                 "title_en": "" if kind == "rebirth" else wf.workflow_name_en,
                 "workflow_id": str(wf.pk), "created_at": wf.created_at, "facts": facts,
@@ -378,7 +370,7 @@ def detail(user, kind, pk, request=None):
             return None
         pending = row.status == CooldownShorteningStatus.PENDING
         live = rebirth.shortening_is_live(row)
-        ok = live and check_permission(user, "workflow.approve")
+        ok = live and check_permission(user, "reincarnation.reborn")
         who = decision_codes.person(row.decided_by)
         code = "already_handled" if not pending else "deadline_passed" if not live else "permission_changed"
         return {"kind": kind, "id": str(row.pk), "title": row.soul.name, "created_at": row.created_at,

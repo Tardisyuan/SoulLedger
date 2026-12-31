@@ -109,8 +109,14 @@ def test_the_journal_search_does_not_total_a_soul_outside_the_scope(cn_tenant, u
 
 def test_cooldown_todos_follow_the_souls_scope(cn_tenant, units, judge_user, django_capture_on_commit_callbacks):
     from apps.officer_app import todo
+    from apps.perm.cache import invalidate_all_permissions
+    from apps.perm.models import RolePermission
+    from tests.perm_support import seeded_grants, seeded_permission, seeded_role
     from tests.test_rebirth_cooldown_shortening import _rejected_soul, _request
 
+    seeded_grants()
+    RolePermission.objects.get_or_create(role=seeded_role("JUDGE"), permission=seeded_permission("reincarnation.reborn"))
+    invalidate_all_permissions()  # who decides a cooldown (user 2027-01-01)
     account, client, _ = _rejected_soul(cn_tenant, judge_user, django_capture_on_commit_callbacks)
     assert _request(client).status_code == 201
     judge_user.organization = units[0]

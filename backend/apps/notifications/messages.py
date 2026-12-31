@@ -77,6 +77,9 @@ MESSAGES = {
         "rebirth_status_approved": {"title": "转生申请状态更新", "body": "你的转生申请状态：已批准。"},
         "rebirth_ready": {"title": "转生申请已批准，待办转世", "body": "灵魂「{{soul}}」的转生申请已批准，等待办理转世。"},
         "soul_reborn_here": {"title": "有灵魂投生到本殿", "body": "灵魂「{{soul}}」由 {{tenant}} 办理转世，已投生到本殿。"},
+        "rebirth_path_proposed": {"title": "殿里请你改一道转生", "body": "你想去的那一道眼下没有名额，殿里请你改去别的道。请在「申请」里答复。"},
+        "rebirth_path_accepted": {"title": "灵魂同意改道", "body": "灵魂「{{soul}}」同意改道，已按原来的批准时间排队。"},
+        "rebirth_path_declined": {"title": "灵魂不同意改道", "body": "灵魂「{{soul}}」不同意改道，继续等原来那一道的名额。"},
         "soul_missing": {"title": "灵魂失踪", "body": "灵魂「{{soul}}」被标记为失踪。找到后请在灵魂详情页召回。"},
         "judgment_overdue": {"title": "审判超过期限", "body": "你认领的灵魂「{{soul}}」的审判已超过期限，请尽快办理。"},
         "hall_daily_digest": {
@@ -203,6 +206,9 @@ MESSAGES = {
         "rebirth_status_approved": {"title": "Rebirth application update", "body": "Your rebirth application was approved."},
         "rebirth_ready": {"title": "Rebirth approved, waiting to be done", "body": "The rebirth application of {{soul}} was approved. The rebirth is waiting to be done."},
         "soul_reborn_here": {"title": "A soul was reborn into this hall", "body": "{{soul}} was reborn into this hall from {{tenant}}."},
+        "rebirth_path_proposed": {"title": "Your hall asks you to take another path", "body": "The path you asked for has no place now, and your hall asks you to take another. Answer under Applications."},
+        "rebirth_path_accepted": {"title": "The soul agreed to change path", "body": "{{soul}} agreed to the other path and is in its line by the original approval time."},
+        "rebirth_path_declined": {"title": "The soul declined to change path", "body": "{{soul}} declined the other path and keeps waiting for a place on the first one."},
         "soul_missing": {"title": "Soul marked lost", "body": "{{soul}} was marked lost. Once found, recall the soul from its page."},
         "judgment_overdue": {"title": "Judgment past its deadline", "body": "The judgment of {{soul}} that you claimed is past its deadline. Please handle it soon."},
         "hall_daily_digest": {
@@ -383,6 +389,8 @@ SYSTEM_KINDS = {
     "rebirth_ready", "soul_reborn_here",
     # 转世名额(`apps/reincarnation/seats.py`):给灵魂,按等候先后得到名额;给官员,占着的名额满 7 天没办。
     "rebirth_seat_given", "rebirth_seat_overdue",
+    # 改道(`apps/soul_accounts/rebirth.py::propose_path`):给灵魂,官员提请;给官员,灵魂的答复。
+    "rebirth_path_proposed", "rebirth_path_accepted", "rebirth_path_declined",
     # 给邀请人:邀请信过期了还没人接受(`apps/authentication/tasks.py::notify_expired_invites`)。
     "officer_invite_expired",
     # 每日汇总、审判超期、灵魂失踪(`apps/notifications/reminders.py`)。

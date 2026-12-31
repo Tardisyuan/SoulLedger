@@ -15,6 +15,7 @@ from apps.dispatch.models import (
     JudgmentStatus,
     ParticipantRole,
 )
+from apps.disposition.default_terms import MAX_TERM_YEARS
 from apps.judgment.models import Judgment
 from apps.workflow.serializers import CrossJudgmentWorkflowSummarySerializer
 
@@ -620,7 +621,7 @@ class CrossTenantJudgmentSentenceSerializer(serializers.Serializer):
     """
     participant = serializers.UUIDField()
     realm_code = serializers.CharField(max_length=50)
-    sentence_years = serializers.IntegerField(required=False, allow_null=True, min_value=1)
+    sentence_years = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=MAX_TERM_YEARS)
     notes = serializers.CharField(required=False, allow_blank=True, default="", max_length=5000)
 
 

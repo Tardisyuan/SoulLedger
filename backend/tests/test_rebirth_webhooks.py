@@ -102,20 +102,3 @@ def test_a_delivery_that_cannot_be_written_does_not_cost_the_rebirth(cn):
     assert failed
     assert Soul.objects.get(pk=soul.pk).current_state == SoulState.ALIVE
     assert not _sent(COMPLETED).exists()
-
-
-def test_a_rebirth_into_another_civilization_is_the_origin_halls_to_tell(cn):
-    greek = sp.tenant("GR_HADES")
-    _hook(greek)
-    soul = _waiting(cn)
-    with mock.patch("apps.soul_accounts.rebirth.approved_rebirth_target", return_value=greek):
-        ReincarnationService.complete_rebirth(soul, new_identity="新名甲", rebirth_form="HUMAN")
-    sent = _sent(COMPLETED).get()
-    assert (sent.tenant.code, sent.payload_json["payload"]["to_tenant"]) == ("CN_DIYU", "GR_HADES")
-    # The receiving hall hears of the arrival, once: ids and the origin hall, nothing else.
-    arrived = _sent(ARRIVED).get()
-    assert arrived.tenant == greek
-    assert arrived.payload_json["payload"] == {
-        "soul_id": str(soul.pk), "reincarnation_id": sent.payload_json["payload"]["reincarnation_id"],
-        "from_tenant": "CN_DIYU"}
-    assert SoulEvent.all_objects.get(soul_id=soul.pk, event_type=ARRIVED).tenant == greek
