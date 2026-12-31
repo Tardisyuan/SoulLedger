@@ -10,7 +10,7 @@ import { renderWithProviders } from "./support/render";
 import { userRow } from "./support/mocks";
 
 jest.mock("@soulledger/core/api", () => ({
-  authApi: { acceptOfficerInvite: jest.fn() },
+  authApi: { acceptOfficerInvite: jest.fn(), checkOfficerLink: jest.fn() },
   handoverApi: { officers: jest.fn(), preview: jest.fn(), commit: jest.fn() },
   usersApi: { list: jest.fn(), deactivate: jest.fn() },
   officerRefusalOf: (error: { response?: { data?: { code?: string } } }) =>
@@ -36,6 +36,7 @@ jest.mock("@/src/contexts/I18nContext", () => ({
 jest.mock("@/src/components/ui/Toast", () => ({ showToast: jest.fn() }));
 
 const accept = authApi.acceptOfficerInvite as jest.Mock;
+const check = authApi.checkOfficerLink as jest.Mock;
 const preview = handoverApi.preview as jest.Mock;
 const commit = handoverApi.commit as jest.Mock;
 const list = usersApi.list as jest.Mock;
@@ -49,6 +50,7 @@ const officer = (id: number, username: string): User =>
 
 beforeEach(() => {
   jest.clearAllMocks();
+  check.mockResolvedValue({ data: { state: "ok" } });
   window.history.pushState({}, "", "/");
 });
 
@@ -60,11 +62,21 @@ describe("/accept-invite", () => {
     expect(screen.getByText("acceptInvite.link_note")).toBeInTheDocument();
   });
 
+  it("an expired link says so before anyone types a password, and whom to ask", async () => {
+    window.history.pushState({}, "", "/accept-invite?uid=abc&token=tok-12345678");
+    check.mockResolvedValue({ data: { state: "expired" } });
+    render(<AcceptInvitePage />);
+    expect(await screen.findByText("acceptInvite.expired_title")).toBeInTheDocument();
+    expect(screen.getByText("acceptInvite.expired_body")).toBeInTheDocument();
+    expect(check).toHaveBeenCalledWith({ kind: "invite", uid: "abc", token: "tok-12345678" });
+    expect(screen.queryByLabelText(/acceptInvite\.new_password/)).toBeNull();
+  });
+
   it("lists every reason a weak password is refused for", async () => {
     window.history.pushState({}, "", "/accept-invite?uid=abc&token=tok-12345678");
     accept.mockRejectedValue({ response: { status: 400, data: { code: "weak_password", errors: [{ field: "new_password", code: "too_short", detail: "x" }, { field: "new_password", code: "numeric", detail: "x" }] } } });
     render(<AcceptInvitePage />);
-    const pw = screen.getByLabelText(/acceptInvite\.new_password/);
+    const pw = await screen.findByLabelText(/acceptInvite\.new_password/);
     fireEvent.change(pw, { target: { value: "Str0ng-enough-pass!" } });
     fireEvent.change(screen.getByLabelText(/acceptInvite\.confirm_password/), { target: { value: "Str0ng-enough-pass!" } });
     fireEvent.click(screen.getByRole("button", { name: "acceptInvite.submit" }));
@@ -78,7 +90,7 @@ describe("/accept-invite", () => {
     window.history.pushState({}, "", "/accept-invite?uid=abc&token=tok-12345678");
     accept.mockRejectedValue({ response: { status: 429, data: { code: "rate_limited", retry_after: 30 } } });
     render(<AcceptInvitePage />);
-    fireEvent.change(screen.getByLabelText(/acceptInvite\.new_password/), { target: { value: "Str0ng-enough-pass!" } });
+    fireEvent.change(await screen.findByLabelText(/acceptInvite\.new_password/), { target: { value: "Str0ng-enough-pass!" } });
     fireEvent.change(screen.getByLabelText(/acceptInvite\.confirm_password/), { target: { value: "Str0ng-enough-pass!" } });
     fireEvent.click(screen.getByRole("button", { name: "acceptInvite.submit" }));
     expect(await screen.findByText("acceptInvite.rate_limited(30)")).toBeInTheDocument();
@@ -204,5 +216,24 @@ describe("OfficerHandoverDialog, opened from deactivation", () => {
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(deactivate).toHaveBeenCalledWith("1", 2);
     expect(commit).not.toHaveBeenCalled();
+  });
+});
+
+describe("OfficerHandoverDialog, opened from a role change", () => {
+  it("hands over and changes the role in one call, never the bare handover", async () => {
+    officers.mockResolvedValue(HALL);
+    preview.mockResolvedValue({ data: { judgments: 1, appeals: 0, appeals_returned_to_pool: 0, city_gods: [], letters: 0, problems: [] } });
+    const changeRole = jest.fn().mockResolvedValue({});
+    const onClose = jest.fn();
+    renderWithProviders(<OfficerHandoverDialog from={officer(1, "alice")} changeRole={changeRole} onClose={onClose} />, { i18n: false });
+    expect(screen.getByTestId("handover-role-prompt")).toHaveTextContent("officerHandover.role_prompt(alice)");
+    const [, target] = await screen.findAllByRole("combobox");
+    await within(target).findByRole("option", { name: "bob" });
+    fireEvent.change(target, { target: { value: "2" } });
+    await waitFor(() => expect(screen.getByTestId("handover-submit")).toHaveTextContent("officerHandover.submit_and_role_n(1)"));
+    fireEvent.click(screen.getByTestId("handover-submit"));
+    await waitFor(() => expect(changeRole).toHaveBeenCalledWith(2));
+    expect(commit).not.toHaveBeenCalled();
+    expect(deactivate).not.toHaveBeenCalled();
   });
 });

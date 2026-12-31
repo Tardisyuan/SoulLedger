@@ -147,7 +147,11 @@ def test_early_death_cannot_be_recorded_once_the_case_has_opened(eg_tenant, admi
     assert case.duat_stage == DuatStage.NAMELESS and not case.is_final
     alive = _soul(eg_tenant)
     res = client.patch(f"/api/v1/souls/{alive.pk}/", {"duat_passage": "EARLY_DEATH"}, format="json")
-    assert res.status_code == 200
+    assert res.status_code == 400 and "duat_passage" in field_errors(res)  # no birth date: nothing shows a child
+    born = f"{date.today().year - 3}-01-01"
+    res = client.patch(f"/api/v1/souls/{alive.pk}/", {"duat_passage": "EARLY_DEATH", "birth_date": born},
+                       format="json")
+    assert res.status_code == 200, res.data
 
 
 def _patch_passage(admin_user, soul, passage):

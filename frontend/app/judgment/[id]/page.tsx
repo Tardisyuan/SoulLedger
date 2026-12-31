@@ -301,9 +301,11 @@ export default function JudgmentDetailPage({ params }: PageProps) {
     judgment?.offence === "FIVE_HEINOUS"
       ? "judgment.detail.passed_barred_five_heinous"
       : (confessionsHeard?.tally?.untruthful ?? 0) > 0
-        ? "judgment.detail.passed_barred_untruthful"
+        ? judgment?.barred_verdicts?.PURGATORY === "wavering_used"
+          ? "judgment.detail.passed_barred_untruthful_final"
+          : "judgment.detail.passed_barred_untruthful"
         : null;
-  /* 欧洲:按已采信的罪落不了的裁决(未悔的大罪去不了天堂与炼狱……),服务端按结案那一条规则算好。 */
+  /* 此刻落不了的裁决:欧洲按已采信的罪(未悔的大罪去不了天堂与炼狱……),各文明按再审过几次;服务端按结案那一条规则算好。 */
   const barredByGravity = judgment?.barred_verdicts;
   const weighingForced = weighedCase && (judgment?.kind ?? "ORIGINAL") === "ORIGINAL";
   /* 原审一律走审批流程(用户 2026-10-29,四文明):流程走完才执行处置,驳回就重开一案。服务端同样拒收不带流程的原审结案
@@ -425,13 +427,11 @@ export default function JudgmentDetailPage({ params }: PageProps) {
     }
   }, [judgment]);
 
-  /* 「通过」被拒收时不停在它上面(草稿或天平预选的,或告白合计晚一步到):退回预选的「待定」。 */
+  /* 落不了的裁决不停在它上面(草稿或天平预选的,或告白合计晚一步到):退回第一个落得了的,先问「待定」。 */
   useEffect(() => {
     if (judgment?.verdict || !selectedVerdict) return;
-    if (selectedVerdict === "PASSED" && passedBarredBy) setSelectedVerdict(DEFAULT_VERDICT);
-    else if (barredByGravity?.[selectedVerdict]) {
-      setSelectedVerdict(([DEFAULT_VERDICT, "PASSED", "FAILED"] as const).find((v) => !barredByGravity[v]) ?? "");
-    }
+    const barred = (v: string) => (v === "PASSED" && !!passedBarredBy) || !!barredByGravity?.[v];
+    if (barred(selectedVerdict)) setSelectedVerdict(([DEFAULT_VERDICT, "PASSED", "FAILED"] as const).find((v) => !barred(v)) ?? "");
   }, [judgment?.verdict, selectedVerdict, passedBarredBy, barredByGravity]);
 
   const isAmendment = judgment?.kind === "AMENDMENT" && !!judgment?.amends_plan_id;
@@ -740,7 +740,21 @@ export default function JudgmentDetailPage({ params }: PageProps) {
   const soulName = soulData?.name || judgment.soul_name;
   const citations = judgment.citations ?? [];
   const citedIds = new Set(citations.map((c) => c.statute.id));
-  const canEditGrounds = !isFinal && canEditCase;
+  // 引用律条与采信要先认领(服务端 409 `not_claimed`):没人认领的案子只给一句话,不给控件。
+  const canEditGrounds = !isFinal && canEditCase && !!judgment.claimed_by;
+  // 再审裁决(重审、地府的存疑、埃及的天平摇摆)不是终局:另开了一案,没有可打印的文书。
+  const hearsAgain = isFinal && originalForced && !sealGoesToApproval(true, judgment.civilization, judgment.verdict);
+  const earlyDeath = judgment.duat_stage === "EARLY_DEATH";
+  const signer = localName(judgment, locale, "judge_name") || (judgment.sealed_on_behalf ? "" : judgment.concluded_by_name);
+  const sealedNote = earlyDeath
+    ? "caseDesk.dossier.judge.sealed_note_early_death"
+    : hearsAgain
+      ? "caseDesk.dossier.judge.sealed_note_retry"
+      : (() => {
+          const base = judgment.workflow ? "caseDesk.dossier.judge.sealed_note_flow" : "caseDesk.dossier.judge.sealed_note";
+          const own = civKey(t, base, judgment.civilization);
+          return own === base && judgment.verdict === "PASSED" ? `${base}_passed` : own;
+        })();
   const concludeRefusal = concludeRefusalOf(concludeMutation.error);
   const placementRefusal = concludeRefusal?.kind === "placement" ? concludeRefusal.code : null;
 
@@ -992,10 +1006,10 @@ export default function JudgmentDetailPage({ params }: PageProps) {
             )}
             {/* 原审流程被联审撤销、发落卡住:殿主「重开一案」(fix-be1 遗留)。 */}
             {judgment.flow_cancelled && hasPermission("judgment.assign") && <ReopenCancelledButton judgmentId={judgment.id} />}
-            {/* 落印后、审批人动手前:落印的判官「撤回落印」(服务端定窗口,`can_withdraw`)。 */}
-            {judgment.can_withdraw && <WithdrawConclusionButton judgmentId={judgment.id} />}
+            {/* 落印后、审批人动手前:落印的判官「撤回落印」;误标的早夭由殿管理员撤回(服务端定窗口,`can_withdraw`)。 */}
+            {judgment.can_withdraw && <WithdrawConclusionButton judgmentId={judgment.id} earlyDeath={earlyDeath} />}
             {/* 判词(结案后的文书)可以打印;未结案的草稿不是文书,不给入口。 */}
-            {isFinal && !judgment.voided && (
+            {isFinal && !judgment.voided && !hearsAgain && (
               <Button type="button" variant="secondary" size="sm" onClick={() => window.print()}>
                 {t("print.button")}
               </Button>
@@ -1054,7 +1068,11 @@ export default function JudgmentDetailPage({ params }: PageProps) {
                   ? judgment.claimed_at
                     ? t("caseDesk.juan.claimed", { name: judgment.claimed_by_name, date: formatDate(judgment.claimed_at) })
                     : judgment.claimed_by_name
-                  : t("caseDesk.juan.unclaimed")}
+                  : judgment.concluded_by_name
+                    ? t("caseDesk.juan.sealed_by_officer", { name: judgment.concluded_by_name })
+                    : isFinal
+                      ? <MissingValue kind="inapplicable" />
+                      : t("caseDesk.juan.unclaimed")}
               </JuanRow>
               <JuanRow label={t("judgment.detail.civilization")}>{civilisation}</JuanRow>
               <JuanRow label={t("judgment.detail.court")}>
@@ -1225,7 +1243,7 @@ export default function JudgmentDetailPage({ params }: PageProps) {
                     data-testid="sealed-by"
                     className="max-w-full truncate font-mono text-xs text-[oklch(var(--color-ink-subtle))]"
                     title={
-                      [localName(judgment, locale, "judge_name"), judgment.concluded_at && formatDateTime(judgment.concluded_at)]
+                      [signer, judgment.concluded_at && formatDateTime(judgment.concluded_at)]
                         .filter(Boolean)
                         .join(" · ") || undefined
                     }
@@ -1236,17 +1254,24 @@ export default function JudgmentDetailPage({ params }: PageProps) {
                       <MissingValue kind="unrecorded" />
                     )}
                     <span aria-hidden="true" className="mx-2">·</span>
-                    <DomainText value={localName(judgment, locale, "judge_name")} />
+                    <DomainText value={signer} />
                   </p>
+                  {judgment.sealed_on_behalf && (
+                    <p data-testid="sealed-on-behalf" className="text-xs text-[oklch(var(--color-ink-subtle))]">
+                      {t("caseDesk.dossier.judge.sealed_on_behalf", { name: judgment.concluded_by_name ?? "" })}
+                    </p>
+                  )}
                   {judgment.voided ? (
                     <p>{t("caseDesk.dossier.judge.voided_note")}</p>
                   ) : (
                     <>
-                      <Badge tone="neutral">{t("judgment.detail.final")}</Badge>
-                      <p>{t(civKey(t, judgment.workflow ? "caseDesk.dossier.judge.sealed_note_flow" : "caseDesk.dossier.judge.sealed_note", judgment.civilization))}</p>
-                      <a href="#desk-doc-card" data-print-hide="" className="tap text-sm text-[oklch(var(--color-ink))] underline underline-offset-2">
-                        {t("caseDesk.dossier.judge.full_text")}
-                      </a>
+                      {!hearsAgain && <Badge tone="neutral">{t("judgment.detail.final")}</Badge>}
+                      <p data-testid="sealed-note">{t(sealedNote)}</p>
+                      {!hearsAgain && (
+                        <a href="#desk-doc-card" data-print-hide="" className="tap text-sm text-[oklch(var(--color-ink))] underline underline-offset-2">
+                          {t("caseDesk.dossier.judge.full_text")}
+                        </a>
+                      )}
                     </>
                   )}
                 </div>
@@ -1316,6 +1341,10 @@ export default function JudgmentDetailPage({ params }: PageProps) {
                   {t(`sentence_plan.errors.${code}`)}
                 </p>
               ))}
+              {/* 地府的「存疑」与「重审」去处一样(另开一案),差在为什么:写出来(2027-01-01)。 */}
+              {judgment.civilization === "CHINESE" && (
+                <p data-testid="hears-again-hint" className="text-xs text-[oklch(var(--color-ink-subtle))]">{t("judgment.detail.hears_again_hint")}</p>
+              )}
               {/* 埃及:天平此刻的读数(按本案采信的证据)。 */}
               {weighing && (
                 <p data-testid="weighing-scale" className="text-xs text-[oklch(var(--color-ink-subtle))]">
@@ -1432,6 +1461,9 @@ export default function JudgmentDetailPage({ params }: PageProps) {
                   citations={citations}
                   onRemove={canEditGrounds ? (statuteId) => unciteMutation.mutate(statuteId) : undefined}
                 />
+                {!isFinal && canEditCase && !judgment.claimed_by && (
+                  <p data-testid="cite-claim-first" className="text-xs text-[oklch(var(--color-ink-subtle))]">{t("judgment.claim.first_to_cite")}</p>
+                )}
                 {canEditGrounds && (
                   <a
                     href="#desk-materials"

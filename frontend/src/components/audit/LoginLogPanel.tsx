@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useDebouncedValue } from "@soulledger/core/hooks/useDebouncedValue";
 import { loginLogsApi, PAGE_SIZE, type LoginLogEntry, type LoginLogStatus } from "@soulledger/core/api";
+import { loginFailureLabel } from "@soulledger/core/domain/signInLabels";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { DataTable } from "@/components/ui/data-table";
 import { PageShell } from "@/src/components/ui/PageShell";
@@ -136,7 +137,7 @@ export function LoginLogPanel() {
               />
             </td>
             <td className="px-3 py-2 text-sm text-[oklch(var(--color-ink-muted))]">
-              {row.failure_reason || <MissingValue kind="inapplicable" />}
+              {loginFailureLabel(t, row.failure_reason) || <MissingValue kind="inapplicable" />}
             </td>
             <td className="px-3 py-2 font-mono text-xs whitespace-nowrap text-[oklch(var(--color-ink-muted))]">
               {row.ip_address || <MissingValue kind="unrecorded" />}

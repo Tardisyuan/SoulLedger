@@ -123,7 +123,8 @@ class RecycleBinRestoreRefusalSerializer(ProblemSerializer):
     """400 body of restore. `code` / `missing_roles` come with a refusal from a
     registered restore check (`template_role_missing`: a workflow template in
     the cascade names roles that no longer exist) or `system_void` (the system voided the rows, e.g. a
-    refused Egyptian weighing; they never come back through the bin) or
+    refused Egyptian weighing; they never come back through the bin), a deleted officer whose email another
+    account has taken since (`email_taken`) or whose role is gone (`role_invalid`), or
     `duplicate_soul` (the hall has a soul of that name and birth date; `allow_duplicate` restores it anyway); the other 400s carry
     `error` alone."""
 
@@ -132,6 +133,7 @@ class RecycleBinRestoreRefusalSerializer(ProblemSerializer):
         # A withdrawn case, a deleted city god or earth god (apps/judgment/recycle.py): its place is taken or gone.
         "open_case", "restore_soul_deleted", "restore_case_over", "name_taken", "region_taken",
         "restore_city_god_deleted",
+        "email_taken", "role_invalid",
     ], required=False)
     missing_roles = serializers.ListField(child=serializers.CharField(), required=False)
 

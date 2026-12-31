@@ -15,6 +15,7 @@ import {
   collectDescendantIds,
   deriveCodename,
   MENU_TYPE_OPTIONS,
+  type MenuFieldErrors,
   type MenuFormState,
   type MenuItemFull,
   type MenuTypeOption,
@@ -36,6 +37,7 @@ export function MenuFormModal({
   form,
   setForm,
   iconError,
+  fieldErrors,
   setIconError,
   onSubmit,
   isSubmitting = false,
@@ -49,6 +51,8 @@ export function MenuFormModal({
   form: MenuFormState;
   setForm: React.Dispatch<React.SetStateAction<MenuFormState>>;
   iconError: boolean;
+  /** 服务端挡下的那一格(`menu_loop` / `path_invalid` / `path_taken`),已是人话。 */
+  fieldErrors?: MenuFieldErrors;
   setIconError: (value: boolean) => void;
   onSubmit: (e: React.FormEvent) => void;
   /** Locks the submit button while a create/update is in flight. */
@@ -157,6 +161,7 @@ export function MenuFormModal({
             id={parentSelectId}
             label={t("menus.parent_label")}
             value={form.parent ?? ""}
+            error={fieldErrors?.parent}
             onChange={(e) => setForm({ ...form, parent: e.target.value ? Number(e.target.value) : null })}
             options={[
               { value: "", label: t("menus.parent_none") },
@@ -181,6 +186,7 @@ export function MenuFormModal({
           <TextField
             id={pathId}
             label={t("menus.path")}
+            error={fieldErrors?.path}
             value={form.path}
             onChange={(e) => setForm({ ...form, path: e.target.value })}
             required

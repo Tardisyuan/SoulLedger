@@ -18,15 +18,26 @@ import { responseCode, responseData } from "@soulledger/core/api/client";
  * stays in the prompt with the attempts left; cancelling rejects with the original refusal. The caller's `onError`
  * says what is left to say through `toastRefusal`.
  */
+/** Refusals of an account action that say what to do next; anything else is the caller's own sentence. */
+const REFUSALS: Record<string, string> = {
+  admin_target_global_only: "users.second_factor.admin_target_global_only",
+  second_factor_unavailable: "users.second_factor.second_factor_unavailable",
+  last_hall_admin: "users.refusal.last_hall_admin",
+  officer_has_open_work: "users.refusal.officer_has_open_work",
+  target_outranks_caller: "users.refusal.target_outranks_caller",
+  hall_inactive: "users.refusal.hall_inactive",
+  duplicate: "users.refusal.duplicate",
+};
+
 /**
- * The one toast of a failed `run`: the two refusals no code can fix in their own words, nothing when the operator
+ * The one toast of a failed `run`: the refusals no code can fix in their own words, nothing when the operator
  * cancelled the prompt (or it said "locked" itself), otherwise the caller's sentence.
  */
 export function toastRefusal(t: (key: string) => string, error: unknown, fallback: string): void {
   const code = responseCode(error);
   if (code === "second_factor_required") return;
-  const own = code === "admin_target_global_only" || code === "second_factor_unavailable";
-  showToast(own ? t(`users.second_factor.${code}`) : fallback, "error");
+  const own = code ? REFUSALS[code] : undefined;
+  showToast(own ? t(own) : fallback, "error");
 }
 
 export function useSecondFactor(targetName: string): {

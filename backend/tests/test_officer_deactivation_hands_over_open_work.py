@@ -87,7 +87,7 @@ def test_batch_with_nobody_holding_work_has_an_empty_held_list(held):
     w, _, admin = held
     b = w.users["b"]
     res = admin.post("/api/v1/users/batch_deactivate/", {"user_ids": [b.pk]}, format="json")
-    assert (res.status_code, res.data) == (200, {"updated": 1, "held": []})
+    assert (res.status_code, res.data) == (200, {"updated": 1, "held": [], "skipped": []})
 
 
 def test_the_handover_audit_failing_rolls_back_the_deactivation(held):

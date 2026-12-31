@@ -104,6 +104,11 @@ describe("欧洲", () => {
     expect(verdictDocument({ ...eu, verdict: "PURGATORY", realmCode: "EU_PURGATORY_T5_AVARICE", citedDeadlySins: ["envy"] }, tz)!.ruling).toContain("第 5 层");
   });
 
+  it("未受洗而判通过,文书写林勃,不写天国", () => {
+    const doc = verdictDocument({ ...base, civilization: "EUROPEAN", verdict: "PASSED", realmCode: "EU_HELL_1ST" }, tz)!;
+    expect(doc.ruling).toBe(tz("verdict_doc.eu.verdict.limbo"));
+  });
+
   it("第一圈林勃不是刑罚,也不是大罪(措辞审查 EU-1)", () => {
     const limbo = verdictDocument({ ...eu, verdict: "FAILED", realmCode: "EU_HELL_1ST", citedDeadlySins: ["pride"] }, tz)!;
     expect(limbo.ruling).toBe("未受洗，又没有更重的罪，入第一圈林勃。此处不施刑罚。");
@@ -127,6 +132,26 @@ describe("埃及", () => {
     const doc = verdictDocument({ ...base, civilization: "EGYPTIAN", soulName: "Nebamun", concludedAtLocal: "2026-11-06T23:40:00+02:00" }, tz)!;
     expect(doc.ruling).toBe("其中未见恶。不得交与阿米特。荷鲁斯引其至奥西里斯座前，往芦苇原。");
     expect(doc.date).toBe("2026年11月6日 · 夜 · 第 6 时");
+  });
+
+  const eg = { ...base, civilization: "EGYPTIAN", soulName: "Nebamun" };
+  it("早夭:不受审,文书不写称心与托特", () => {
+    const doc = verdictDocument({ ...eg, verdict: "PASSED", earlyDeath: true }, tz)!;
+    expect(doc.body).toBe("Nebamun早夭，不受审，没有称心。");
+    expect(doc.ruling).toBe("直入芦苇原。");
+    expect(doc.signs).toEqual([]);
+    expect(JSON.stringify(doc)).not.toMatch(/天平|托特/);
+  });
+
+  it("不过写明不能申诉;心轻而告白不实的不说「心重于羽」;天平摇摆没有文书", () => {
+    expect(verdictDocument({ ...eg, verdict: "FAILED", weighingResult: "HEAVIER" }, tz)!.ruling).toMatch(/^心重于羽。.*不能申诉。$/);
+    const untruthful = verdictDocument({ ...eg, verdict: "FAILED", weighingResult: "LIGHTER" }, tz)!.ruling;
+    expect(untruthful).toMatch(/^心不重于羽.*不能申诉。$/);
+    expect(verdictDocument({ ...eg, verdict: "PURGATORY" }, tz)).toBeNull();
+  });
+
+  it("没有殿的管理员落的印,落款多一行「代办」", () => {
+    expect(verdictDocument({ ...eg, verdict: "PASSED", onBehalfBy: "张三" }, tz)!.signs).toEqual(["托特 记录并宣读", "张三 代办"]);
   });
 });
 

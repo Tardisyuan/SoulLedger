@@ -906,7 +906,8 @@ describe("WorkflowEditor · case types follow the civilization", () => {
     fireEvent.change(caseTypeSelect(), { target: { value: "SPECIAL" } });
     fireEvent.change(civilizationSelect(), { target: { value: "EGYPTIAN" } });
     expect((caseTypeSelect() as HTMLSelectElement).value).toBe("ROUTINE");
-    expect(offered()).not.toContain("SPECIAL");
+    // Nor APPEAL: a judgment of the Two Truths cannot be appealed (2027-01-01).
+    expect(offered().sort()).toEqual(["DIVINE_TRIAL", "HEART_WEIGHING", "ROUTINE"]);
     fireEvent.click(screen.getByText(/Save Template/));
     await waitFor(() => expect(workflowApi.templates.create).toHaveBeenCalled());
     expect(workflowApi.templates.create).toHaveBeenLastCalledWith(

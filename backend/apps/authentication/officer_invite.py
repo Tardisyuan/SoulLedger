@@ -6,12 +6,15 @@
 - 被邀请的人先建成**在职、无可用密码**的官员(`set_unusable_password`),所以在设好密码之前登不进来。
 - 令牌哈希里有密码哈希、`last_login`、邮箱:设了密码、改了邮箱,链接即失效 —— 只能用一次,服务端不存令牌。
   另外只接受「还没有可用密码」的账号:一个已经设过密码的人,旧邀请链接永远无效。
-- 有效期 7 天(`INVITE_TIMEOUT`),与重置的 1 小时分开:邀请信常常隔几天才被打开。
+- 有效期 7 天(`INVITE_TIMEOUT`),与重置的 1 小时分开:邀请信常常隔几天才被打开。从 `User.invited_at` 算,过期的在
+  用户列表标「已过期」、可以重发;过期当天告诉邀请人(`tasks.notify_expired_invites`,5-U4)。
+- 邀请信写明所属殿、角色、邀请人(5-小17)。停用的殿不能邀请(5-U1,视图里拦)。
 - 设好密码 = 邮箱已验证(点链接就是证明),之后忘记密码能走邮箱重置。
 - 同一殿里对同一邮箱再邀请一次 = 重发(还没接受时),角色以最后一次为准(2026-12-31 用户决定);邮箱已属于别的账号 → `email_taken`。
 - 批量导入(`UserViewSet.import_csv`)里不写密码而写了邮箱的行,也走这里发邀请。
 """
 import logging
+from datetime import timedelta
 
 from django.contrib.auth.tokens import PasswordResetTokenGenerator
 from django.db import IntegrityError, transaction
@@ -21,9 +24,11 @@ from django.utils.http import base36_to_int
 
 from apps.core.problems import Refusal
 
+from .account_notices import letter, role_name
+from .login_identity import username_taken
 from .models import User, UserRole, is_assignable_role
-from .officer_reset import ResetRefusedError, _audit, _link, _send, locked_user_from_uid
-from .passwords import set_officer_password, weak_password_reasons
+from .officer_reset import ResetRefusedError, _audit, _link, _send, locked_user_from_uid, user_from_uid
+from .passwords import end_push_registrations, end_sessions, set_officer_password, weak_password_reasons
 
 logger = logging.getLogger(__name__)
 
@@ -36,18 +41,27 @@ class InviteTokenGenerator(PasswordResetTokenGenerator):
     key_salt = "apps.authentication.officer_invite.InviteTokenGenerator"
     timeout = INVITE_TIMEOUT
 
-    def check_token(self, user, token):
-        """父类同一套比较,只是有效期读 `self.timeout` 而不是 `PASSWORD_RESET_TIMEOUT`。"""
+    def _age(self, user, token):
+        """签名对得上的令牌发出了多少秒;对不上 → None。与父类同一套比较。"""
         if not (user and token):
-            return False
+            return None
         try:
             ts = base36_to_int(token.split("-")[0])
         except ValueError:
-            return False
+            return None
         if not any(constant_time_compare(self._make_token_with_timestamp(user, ts, secret), token)
                    for secret in [self.secret, *self.secret_fallbacks]):
-            return False
-        return (self._num_seconds(self._now()) - ts) <= self.timeout
+            return None
+        return self._num_seconds(self._now()) - ts
+
+    def check_token(self, user, token):
+        """有效期读 `self.timeout` 而不是 `PASSWORD_RESET_TIMEOUT`。"""
+        age = self._age(user, token)
+        return age is not None and age <= self.timeout
+
+    def is_expired(self, user, token):
+        age = self._age(user, token)
+        return age is not None and age > self.timeout
 
 
 class SetupLinkTokenGenerator(InviteTokenGenerator):
@@ -69,15 +83,24 @@ class InviteRefusedError(Refusal):
 
 
 def is_pending(user) -> bool:
-    """邀请了、还没设密码。"""
+    """还没有可用密码:邀请了没接受,或密码被管理员重置了还没重设(`awaits_reset`)。"""
     return user.is_active and user.role != UserRole.SOUL and not user.has_usable_password()
 
 
+def awaits_reset(user) -> bool:
+    """登录过的人,密码被管理员重置了、还没用设置链接重设。不是「待接受邀请」(5-小13)。"""
+    return is_pending(user) and user.last_login is not None
+
+
+def expires_at(user):
+    """邀请什么时候过期。`invited_at` 之前(2026-12-31)发的邀请按建号时间算。"""
+    return (user.invited_at or user.create_time) + timedelta(seconds=INVITE_TIMEOUT)
+
+
 def _free_username(email):
-    base = (email.split("@", 1)[0] or "officer")[:140]
+    base = (email.split("@", 1)[0] or "officer")[:60]  # 邮箱前缀可以有 64 字以上,用户表里那一格放不下(5-小3)
     name, n = base, 1
-    # `all_objects`: the unique constraint counts deleted accounts too; `objects` hid them and the insert was a 500.
-    while User.all_objects.filter(username=name).exists():
+    while username_taken(name):
         n += 1
         name = f"{base}{n}"
     return name
@@ -99,7 +122,7 @@ def validate(email, role, tenant, *, username=""):
         if existing.tenant_id == tenant.pk and is_pending(existing):
             return existing
         raise InviteRefusedError("email_taken", "email already belongs to another account", "email")
-    if username and User.all_objects.filter(username=username).exists():
+    if username and username_taken(username):
         raise InviteRefusedError("username_taken", f"username '{username}' already exists", "username")
     return None
 
@@ -112,11 +135,18 @@ def create_invitee(email, role, tenant, *, username="", display_name=""):
                                     organization=default_officer_organization(tenant, role, None))
 
 
-def send_after_commit(user):
-    """邀请信在提交后发(账号回滚就不发);发不出去只记日志 —— 管理员可以再点一次重发。"""
+def stamp_and_send(user, *, actor):
+    """记下这次邀请的时间与邀请人,提交后发信(账号回滚就不发);发不出去只记日志 —— 管理员可以再点一次重发。"""
+    user.invited_at, user.invited_by = timezone.now(), actor
+    user.save(update_fields=["invited_at", "invited_by"])
+    inviter = actor.display_name or actor.username
+    facts = {"hall": user.tenant.hall_names if user.tenant_id else {"zh-Hans": "", "en": ""},
+             "role": {locale: role_name(user.role, locale) for locale in ("zh-Hans", "en")},
+             "inviter": {"zh-Hans": inviter, "en": inviter}}
+
     def send():
         try:
-            _send(user, "invite", _link("/accept-invite", user, invite_tokens))
+            _send(user, "invite", _link("/accept-invite", user, invite_tokens), facts)
         except Exception:
             logger.error("officer invite mail could not be sent", exc_info=False)
 
@@ -172,15 +202,13 @@ def _invited(user, email, *, actor, resent, request):
     """The audit line and the letter of one invitation. In a transaction."""
     _audit(user, f"管理员邀请官员 {email}" + ("(重发)" if resent else ""), request=request,
            changes={"invited_by": str(actor.pk), "role": user.role, "resent": resent})
-    send_after_commit(user)
+    stamp_and_send(user, actor=actor)
 
 
 def issue_setup_link(user, *, actor, request=None) -> tuple[str, int]:
     """管理员重置密码(第 8 条):旧密码当场作废(设成不可用,账号回到「待设密码」),所有设备退出、推送登记删掉,
     返回 24 小时、只能用一次的设置链接与有效秒数,由管理员转交本人。明文密码不再经过管理员。
     令牌哈希里有密码哈希:再重置一次(新的不可用哈希)或本人设好密码,旧链接都失效。调用方负责权限。"""
-    from .passwords import end_push_registrations, end_sessions
-
     with transaction.atomic():
         user.set_unusable_password()
         user.must_change_password = False
@@ -189,7 +217,22 @@ def issue_setup_link(user, *, actor, request=None) -> tuple[str, int]:
         end_push_registrations(user)
         _audit(user, "管理员重置官员密码:旧密码作废、所有设备已退出,发出 24 小时一次性设置链接", request=request,
                changes={"password_reset": True, "sessions_revoked": True, "setup_link": True, "by": str(actor.pk)})
+        letter(user, "admin_reset", actor=actor)
     return _link("/accept-invite", user, setup_tokens) + "&kind=reset", SETUP_LINK_TIMEOUT
+
+
+def link_state(uid, token) -> str:
+    """打开邀请 / 设置链接时先问一句(5-小1),不必填完两遍密码才知道不能用:`ok` / `expired` / `invalid`。
+    令牌的签名对得上才说得出「过期」,别的一律 `invalid`,所以拿不到令牌的人问不出账号在不在。"""
+    user = user_from_uid(uid)
+    if user is None or not is_pending(user):
+        return "invalid"
+    for generator in (invite_tokens, setup_tokens):
+        if generator.check_token(user, token):
+            return "ok"
+        if generator.is_expired(user, token):
+            return "expired"
+    return "invalid"
 
 
 def accept(uid, token, new_password, *, request=None) -> User:

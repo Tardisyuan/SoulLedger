@@ -110,6 +110,16 @@ export function sealReady(civ: string, c: SealChoice): boolean {
   return c.verdict !== null;
 }
 
+/** 这个裁决此刻为什么落不了(服务端按结案那一条规则算好的 `barred_verdicts`):译文键或 null。 */
+export function barredBy(j: Pick<JudgmentDetail, "barred_verdicts">, verdict: SealVerdict): string | null {
+  const code = j.barred_verdicts?.[verdict];
+  return code ? `sentence_plan.errors.${code}` : null;
+}
+
+/** 落印后还能不能走申诉:埃及、希腊的判决与「通过」都不能(用户 2027-01-01)。 */
+export const appealable = (civ: string, verdict: SealVerdict | null): boolean =>
+  civ !== "EGYPTIAN" && civ !== "GREEK" && verdict !== "PASSED";
+
 /**
  * 「通过」为什么不能选(网页 `passedBarredBy` 的一半):罪目是五逆(400 `five_heinous_must_fail`)。另一半(埃及有「不实」
  * 告白,400 `untruthful_confession`)手机上不预先置灰:服务端拒收,抽屉写出它回的那句。返回译文键或 null。

@@ -17,6 +17,7 @@ from apps.judgment.models import (
     ChineseOffence,
     EvidenceAdmission,
     Judgment,
+    JudgmentCitation,
     JudgmentMethod,
     NegativeConfession,
     Statute,
@@ -131,7 +132,7 @@ def test_an_advisor_seat_gets_no_segment_at_generation_or_when_seated_later(w): 
     assert wf.segments.count() == 2
 
 
-# ── E / I. 重审不继承采信、供述、否定告白 ─────────────────────────────────────────
+# ── E / I. 重审不继承供述与否定告白;判词草稿、引律、采信带过去(2027-01-01) ─────────────────────────────────────────
 
 
 @pytest.fixture
@@ -143,19 +144,28 @@ def weighed():
                                    judgment_method=JudgmentMethod.HEART_WEIGHING)
 
 
-def test_a_retrial_inherits_no_admission_no_confession_and_no_negative_confession(weighed):
+def test_a_retrial_carries_the_officers_work_but_no_confession_and_no_denial(weighed):
     record = SoulRecord.objects.create(soul=weighed.soul, record_type="DEMERIT", description="窃", weight=5)
     EvidenceAdmission.objects.create(judgment=weighed, record=record, admitted=False, reason="伪证",
                                      tenant_id=weighed.tenant_id)
-    Judgment.all_objects.filter(pk=weighed.pk).update(confession="我未曾偷窃")
+    Judgment.all_objects.filter(pk=weighed.pk).update(confession="我未曾偷窃", notes="判词")
+    kept, retired = Statute.objects.filter(tenant_id=weighed.tenant_id,
+                                           corpus=StatuteCorpus.NEGATIVE_CONFESSION).order_by("ordinal")[:2]
+    for statute in (kept, retired):
+        JudgmentCitation.objects.create(judgment=weighed, statute=statute, note="引", tenant_id=weighed.tenant_id)
     confessions.record(weighed, 1, False, "不实")
     confessions.record(weighed, 2, True)
+    retired.soft_delete(reason="废止")
     weighed.refresh_from_db()
 
     retrial = weighing.open_retrial(weighed)
     assert retrial.retrial_of_id == weighed.pk
     assert retrial.confession == "" and weighed.confession == "我未曾偷窃"
-    assert not EvidenceAdmission.all_objects.filter(judgment=retrial).exists()
+    assert retrial.notes == "判词" and retrial.verdict is None and retrial.draft_verdict is None
+    [ruling] = EvidenceAdmission.all_objects.filter(judgment=retrial)
+    assert (ruling.record_id, ruling.admitted, ruling.reason) == (record.pk, False, "伪证")
+    cited = JudgmentCitation.all_objects.filter(judgment=retrial, is_deleted=False)
+    assert [(c.statute_id, c.note) for c in cited] == [(kept.pk, "引")]  # a retired article cannot be cited again
     assert EvidenceAdmission.all_objects.filter(judgment=weighed).count() == 1
     assert not NegativeConfession.all_objects.filter(judgment=retrial).exists()
     assert NegativeConfession.all_objects.filter(judgment=weighed).count() == 2

@@ -151,10 +151,12 @@ def reaches_hall(user, *tenant_ids) -> bool:
 
 
 def hall_has_admin(tenant_id) -> bool:
-    """An ADMIN bound to this hall who can sign in."""
+    """An ADMIN bound to this hall who can sign in: one who has not accepted the invitation, or whose password was
+    reset and not set again, is not in service yet."""
     from django.contrib.auth import get_user_model
 
-    return get_user_model().objects.filter(role=ADMIN_ROLE, tenant_id=tenant_id, is_active=True).exists()
+    admins = get_user_model().objects.filter(role=ADMIN_ROLE, tenant_id=tenant_id, is_active=True)
+    return any(admin.has_usable_password() for admin in admins)
 
 
 def may_act_for_hall(user, tenant_id) -> bool:

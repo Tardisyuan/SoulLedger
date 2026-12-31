@@ -184,7 +184,7 @@ def test_the_api_tells_the_loser_what_happened(contested_node):
 
     resp = client.post(
         f"/api/v1/workflows/{wf.pk}/approve_node/",
-        {"node_id": str(node.pk), "verdict": "FAILED"},
+        {"node_id": str(node.pk), "verdict": "FAILED", "notes": "驳"},
         format="json",
     )
     assert resp.status_code == 400, resp.data

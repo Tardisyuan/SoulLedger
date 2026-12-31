@@ -240,13 +240,11 @@ class MenuViewSet(AuditUserViewSetMixin, CodenameViewSetMixin, viewsets.ModelVie
         Now it asks `menu_is_visible_to` and hands the request down in the
         serializer context so `get_children` can filter too.
         """
-        top_menus = Menu.objects.filter(parent__isnull=True, is_active=True).order_by("order")
-        accessible_menus = [
-            MenuSerializer(menu, context={"request": request}).data
-            for menu in top_menus
-            if menu_is_visible_to(menu, request.user)
-        ]
-        return Response(accessible_menus)
+        # The active rows `list` serves, prefetched and kept per process: reading the children and buttons of every
+        # menu one query at a time made this the slowest call of the settings pages (5-小20).
+        accessible = [m for m in menu_rows.get(False, lambda: _menu_rows(False))
+                      if m.parent_id is None and menu_is_visible_to(m, request.user)]
+        return Response(MenuSerializer(accessible, many=True, context={"request": request}).data)
 
 
 @extend_schema_view(

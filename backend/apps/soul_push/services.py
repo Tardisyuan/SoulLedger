@@ -128,11 +128,18 @@ def rule_for(event_type, payload, account):
         return ("rebirth", kind, f"cooldown-shortening:{request_id}:{payload['status']}", {"screen": "Applications"})
     if event_type == "JUDGMENT_CONCLUDED":
         judgment_id = payload.get("judgment_id")
-        if not judgment_id or _delivered_from_wangsi(judgment_id):
+        kind = _conclusion_kind(judgment_id) if judgment_id else None
+        if kind is None:
             return None
         # `judgment_id`:落地时高亮本世「审判」里那一件(第四十批 S-e)。
-        return ("judgment", "judgment_result", f"judgment:{judgment_id}",
-                {"screen": "Life", "judgment_id": str(judgment_id)})
+        return ("judgment", kind, f"judgment:{judgment_id}", {"screen": "Life", "judgment_id": str(judgment_id)})
+    if event_type == "JUDGMENT_CONCLUSION_WITHDRAWN":
+        # 推过「有了结论」的那一件被撤回了:告诉灵魂,落在新开的那一件上。不说是谁、为什么。
+        judgment_id, retrial_id = payload.get("judgment_id"), payload.get("retrial_id")
+        if not (judgment_id and retrial_id):
+            return None
+        return ("judgment", "judgment_withdrawn", f"judgment-withdrawn:{judgment_id}",
+                {"screen": "Life", "judgment_id": str(retrial_id)})
     if event_type == "STATE_CHANGED" and payload.get("action") in RESIDENCE_ACTIONS:
         action = payload["action"]
         # 调拨记录 id 是这次暂居的业务主键;回归时记录可能不存在(数据修正过的灵魂,dispatch_id=None),
@@ -161,22 +168,28 @@ APPEAL_KINDS = {"UPHELD": "appeal_upheld", "AMENDED": "appeal_amended"}
 #: 枉死城冤情申诉的结论(apps/judgment/wangsi.py;2026-10-29 用户决定推给灵魂)。按 payload 的 `status` 分四种:
 #: 属实 · 提前释放 / 属实(期满后才审,没有可放的)/ 属实 · 超度 / 不属实。提出申诉不推(灵魂自己或官员替它刚做的)。
 #: 落点与审判结论同一处:本世里那件审判。超度同时会结案:那一次结案不再推 `judgment_result`
-#: (用户 2026-10-29),`wangsi_delivered` 已经说了结果(`_delivered_from_wangsi`)。
+#: (用户 2026-10-29),`wangsi_delivered` 已经说了结果(`_conclusion_kind`)。
 WANGSI_EVENTS = frozenset({"WANGSI_GRIEVANCE_UPHELD", "WANGSI_GRIEVANCE_DELIVERED", "WANGSI_GRIEVANCE_REJECTED"})
 WANGSI_STATUS_KINDS = {"UPHELD": "wangsi_upheld", "UPHELD_LATE": "wangsi_upheld_late",
                        "DELIVERED": "wangsi_delivered", "REJECTED": "wangsi_rejected"}
 
 
-def _delivered_from_wangsi(judgment_id) -> bool:
-    """这件审判是超度结的案(`wangsi._deliver`:先记 DELIVERED、推 `wangsi_delivered`,再结案)。
-    DELIVERED 只由超度写,超度必结案;同一件审判的结案推送本来就按 `judgment:{id}` 去重只有一条。"""
-    from apps.judgment.models import GrievanceStatus, Judgment
+def _conclusion_kind(judgment_id) -> str | None:
+    """结案推哪一句;None 是不推。这件审判是超度结的案(`wangsi._deliver`:先记 DELIVERED、推 `wangsi_delivered`,再结案)
+    就不推:DELIVERED 只由超度写,超度必结案。裁决是「再审一次」(存疑 / 重审 / 天平摇摆)时没有结论可看,单列一句
+    (用户 2027-01-01)。同一件审判的结案推送本来就按 `judgment:{id}` 去重只有一条。"""
+    from apps.judgment.models import GrievanceStatus, Judgment, case_civilization, hears_again
 
     try:
         judgment_pk = uuid.UUID(str(judgment_id))
     except ValueError:
-        return False  # 非法 id 不查(PostgreSQL 上会中止事务),照旧推
-    return Judgment.all_objects.filter(pk=judgment_pk, grievance_status=GrievanceStatus.DELIVERED).exists()
+        return "judgment_result"  # 非法 id 不查(PostgreSQL 上会中止事务),照旧推
+    judgment = Judgment.all_objects.select_related("tenant").filter(pk=judgment_pk).first()
+    if judgment is None:
+        return "judgment_result"
+    if judgment.grievance_status == GrievanceStatus.DELIVERED:
+        return None
+    return "judgment_rehearing" if hears_again(case_civilization(judgment), judgment.verdict) else "judgment_result"
 
 
 def _wangsi_rule(payload):
@@ -253,13 +266,15 @@ def _sentence_rule(event_type, payload):
 
 
 HANDLED_EVENTS = frozenset({"REBIRTH_STATUS_CHANGED", "REBIRTH_PATH_PROPOSED", "COOLDOWN_SHORTENING_DECIDED", "JUDGMENT_CONCLUDED",
-                            "STATE_CHANGED", "JUDGMENT_APPEAL_DECIDED", *SENTENCE_EVENTS, *WANGSI_EVENTS})
+                            "JUDGMENT_CONCLUSION_WITHDRAWN", "STATE_CHANGED", "JUDGMENT_APPEAL_DECIDED", *SENTENCE_EVENTS, *WANGSI_EVENTS})
 
 #: 种类 → 偏好类别。发送前(含补发)再核对一次偏好时用。
 KIND_CATEGORY = {
     **{kind: "rebirth" for kind in REBIRTH_STATUS_KINDS.values()},
     **{kind: "rebirth" for kind in COOLDOWN_SHORTENING_KINDS.values()},
     "judgment_result": "judgment",
+    "judgment_rehearing": "judgment",
+    "judgment_withdrawn": "judgment",
     "disposition_executed": "judgment",
     "stop_served": "judgment",
     "term_extended": "judgment",

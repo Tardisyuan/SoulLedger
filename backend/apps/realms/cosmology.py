@@ -16,6 +16,10 @@ Registered so far (the rest of the chains are listed, with counts, in
   * `route` — the automatic router for a concluded case (`DispositionService._route_to_realm`).
   * `rebirth_forms` — the paths a rebirth of this cosmology may be recorded under: six in Diyu, `OTHER` for the
     Greeks (no path to choose), none where there is no next life. The monthly quota is set and listed per these.
+  * `rehearings` — how many times one case may be heard again, or None for no limit
+    (`apps.judgment.weighing.rehearing_refusal`).
+  * `no_appeal` — the refusal code where the hall's judgment is the last word (`apps.judgment.appeals`,
+    `WorkflowService.validate_civilization_case_type`); empty where the soul may appeal.
   * `shape` — the dossier spine's shape. Registered, read by nothing yet; the four names
     (line / funnel / scale / fork) wait on the design system's confirmation (be-domain §5).
 
@@ -74,11 +78,13 @@ class CosmologyPolicy:
     outcome: Callable[[str], str]
     reading: Callable[..., dict]
     route: Callable[..., str]
-    rebirth_forms: tuple[str, ...]
+    rehearings: int | None = None
+    no_appeal: str = ""
+    rebirth_forms: tuple[str, ...] = ()
 
 
 def _policy(civilization, *, shape, rebirth_capable, purgatory_rehears, passed_acquits, name,
-            rebirth_forms=()) -> CosmologyPolicy:
+            rehearings=None, no_appeal="", rebirth_forms=()) -> CosmologyPolicy:
     return CosmologyPolicy(
         civilization=civilization,
         shape=shape,
@@ -87,6 +93,8 @@ def _policy(civilization, *, shape, rebirth_capable, purgatory_rehears, passed_a
         reading=_deferred("apps.ledger.readings", f"_{name}_reading"),
         route=_deferred("apps.disposition.services", f"DispositionService._route_case_{name}"),
         rebirth_forms=rebirth_forms,
+        rehearings=rehearings,
+        no_appeal=no_appeal,
     )
 
 
@@ -100,15 +108,24 @@ COSMOLOGY: dict[str, CosmologyPolicy] = {
     Civilization.EUROPEAN: _policy(Civilization.EUROPEAN, shape="funnel", rebirth_capable=False,
                                    purgatory_rehears=False, passed_acquits=False, name="european"),
     Civilization.EGYPTIAN: _policy(Civilization.EGYPTIAN, shape="scale", rebirth_capable=False,
-                                   purgatory_rehears=True, passed_acquits=False, name="egyptian"),
+                                   purgatory_rehears=True, passed_acquits=False, name="egyptian",
+                                   # The scale may waver once; then it must judge. What it gives is final: a heart that
+                                   # fails goes to Ammit without waiting for an appeal (user 2027-01-01).
+                                   rehearings=1, no_appeal="no_appeal_in_two_truths"),
     Civilization.GREEK: _policy(Civilization.GREEK, shape="fork", rebirth_capable=True,
                                 purgatory_rehears=False, passed_acquits=False, name="greek",
-                                rebirth_forms=("OTHER",)),
+                                # Minos's word is the last (docs/02_希腊冥府审判与人物详解.md §5.2; user 2026-10-27).
+                                no_appeal="no_appeal_above_minos", rebirth_forms=("OTHER",)),
 }
 
 #: The outcome for a civilization with no entry: unchanged from before the registry — an undecided verdict
 #: (RETRY, PURGATORY) is reheard, nothing is acquitted to rebirth.
 UNREGISTERED_OUTCOME = partial(_outcome, purgatory_rehears=True, passed_acquits=False)
+
+
+def no_appeal_code(civilization) -> str:
+    policy = COSMOLOGY.get(civilization)
+    return policy.no_appeal if policy is not None else ""
 
 
 def outcome_of(civilization, verdict) -> str:

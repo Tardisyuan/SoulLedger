@@ -63,7 +63,12 @@ describe("菜单按钮配置页", () => {
     const souls = WIRED_BUTTONS.filter((b) => b.menu === "/souls");
     expect(group.getByText(tZh("menu_buttons.count", { menu: "灵魂管理", n: String(souls.length) }))).toBeInTheDocument();
     expect(group.getAllByRole("checkbox")).toHaveLength(souls.length);
-    expect(group.getByText("soul.create")).toBeInTheDocument();
+    expect(group.getByText(tZh("permission.names.soul.create"))).toBeInTheDocument();
+    // 「也需要权限」一栏全是名称,没有混着码(5-小9)。
+    for (const b of WIRED_BUTTONS) expect(screen.queryByText(b.permission)).toBeNull();
+    // /judgment 不在这个人的菜单树里:写菜单名,不写路径。
+    expect(screen.getByTestId("menu-buttons-/judgment")).toHaveTextContent(tZh("breadcrumb.menu.judgment"));
+    expect(screen.getByTestId("menu-buttons-/judgment").querySelector("summary")).not.toHaveTextContent("/judgment");
     expect(screen.getByText(tZh("menu_buttons.rule"))).toBeInTheDocument();
     // F-ADM-18: the switch is display only; the page says so and points at revoking the permission.
     expect(screen.getByTestId("menu-buttons-display-only")).toHaveTextContent(tZh("menu_buttons.display_only_note"));

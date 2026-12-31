@@ -184,6 +184,8 @@ export function OpenCase({
                 ) : (
                   j.claimed_by_name
                 )
+              ) : full?.concluded_by_name ? (
+                t("caseDesk.juan.sealed_by_officer", { name: full.concluded_by_name })
               ) : isDuatBarred(j) ? (
                 /* 第六十一批 二:谁都认领不了的不写「未认领」—— 到不了殿 ⊘,候至未到 ‖ 加起始日,次要字。
                    候至已过的照常是「未认领」:阶段清不掉是后端的事,界面不跟着一直说「暂不能认领」。 */

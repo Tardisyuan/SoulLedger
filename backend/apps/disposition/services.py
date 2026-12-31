@@ -653,6 +653,8 @@ class DispositionService:
           does not climb the mountain (Purg. VII). 400 `unbaptised_no_purgatory`. Before this a PASSED verdict
           sent such a soul to Limbo for ever while the harsher PURGATORY sent it, in time, to heaven.
           `UNRECORDED` is not checked, and PASSED / FAILED are as they were.
+        * PASSED is refused for a soul recorded as denying immortality (user 2027-01-01): a heresy that was
+          established does not enter heaven or Limbo. 400 `heresy_cannot_pass`.
         RETRY is not checked: an original RETRY hears the case again, and elsewhere it is refused already.
         Only European souls; the caller checks the civilization.
         """
@@ -667,6 +669,10 @@ class DispositionService:
             raise PlanChangeRefusedError(
                 "An admitted mortal sin unrepented at death excludes heaven and purgatory; the verdict is FAILED",
                 "mortal_sin_unrepented")
+        if verdict == Verdict.PASSED and soul.denied_immortality:
+            raise PlanChangeRefusedError(
+                "The soul's heresy is established (it denied the immortality of the soul); the verdict cannot be PASSED",
+                "heresy_cannot_pass")
         if verdict == Verdict.PURGATORY and soul.baptism in (Soul.Baptism.UNBAPTISED, Soul.Baptism.BEFORE_CHRIST):
             raise PlanChangeRefusedError(
                 "Purgatory holds those who died in grace; a soul unbaptised or born before Christ is not sent "

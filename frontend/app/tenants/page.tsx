@@ -194,7 +194,7 @@ function SealGlyphsCell({ tenant }: { tenant: Tenant }) {
    里 RequireAdmin 的注释)。这两页对应的后端确实是硬编码的 ADMIN,不是某个码名。 */
 export default function TenantsPage() {
   return (
-    <RequireAdmin fallback={<PermissionDenied />}>
+    <RequireAdmin fallback={<PermissionDenied wholeCivilization />}>
       <TenantsPageContent />
     </RequireAdmin>
   );

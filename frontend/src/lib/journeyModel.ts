@@ -1,5 +1,6 @@
 import type { Station, StationState, Topology } from "./routeTopology";
 import type { StepStatus } from "@/src/components/souls/detail/soulProgress";
+import { isDuatBarred, isHeldUntilFatedDate } from "@soulledger/core/domain/dates";
 import { hasRebirth } from "./hasRebirth";
 
 /**
@@ -186,12 +187,13 @@ export type JudgingLine = { kind: "weighing" } | { kind: "court"; court: string 
 export function judgingLine(
   state: string | null | undefined,
   civilization: string | null | undefined,
-  judgments: readonly { court: string; verdict: unknown; concluded_at: string | null; created_at: string }[],
+  judgments: readonly { court: string; verdict: unknown; concluded_at: string | null; created_at: string; duat_stage?: string | null; held_until?: string | null }[],
 ): JudgingLine | null {
   if (state !== "JUDGING") return null;
   const open = judgments.filter((j) => !j.concluded_at).sort((a, b) => (a.created_at < b.created_at ? 1 : -1))[0];
   if (!open) return null;
-  if (civilization === "EGYPTIAN") return open.verdict == null ? { kind: "weighing" } : null;
+  // 还在防腐、或到不了两真之殿的(无名、葬仪不当):心没上天平。
+  if (civilization === "EGYPTIAN") return open.verdict == null && !isDuatBarred(open) && !isHeldUntilFatedDate(open) ? { kind: "weighing" } : null;
   const court = (open.court ?? "").trim();
   return court ? { kind: "court", court } : null;
 }

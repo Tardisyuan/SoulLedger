@@ -110,6 +110,8 @@ def test_a_judge_takes_a_soul_from_registration_to_an_executed_sentence(seeded, 
     case_id = _case_of(judge, soul_id)
 
     judge("post", f"judgment/{case_id}/claim/")
+    for denial in judge("get", f"judgment/{case_id}/negative-confessions/")["items"]:  # Egypt's 42, heard before the seal
+        judge("put", f"judgment/{case_id}/negative-confessions/{denial['ordinal']}/", {"truthful": True})
     judge("post", f"judgment/{case_id}/conclude/", {"notes": "判词", "create_workflow": True, **CONCLUDE[code]})
     _walk_flow(case_id, admin, judge)
 

@@ -28,6 +28,8 @@ MESSAGES = {
         "term_extended": {"title": "期满日往后推了", "body": "你失踪的那些天不计入刑期，期满日已往后推。打开灵魂簿查看。"},
         "cooldown_shortening_approved": {"title": "缩短冷却申请已批准", "body": "你的缩短冷却申请已批准，打开灵魂簿查看新的冷却截止。"},
         "cooldown_shortening_rejected": {"title": "缩短冷却申请被驳回", "body": "你的缩短冷却申请被驳回，打开灵魂簿查看理由。"},
+        "judgment_rehearing": {"title": "案子要再审一次", "body": "你的案子还没有定论，要再审一次。打开灵魂簿查看。"},
+        "judgment_withdrawn": {"title": "上一次的结论已撤回", "body": "你的审判结论已撤回，案子会重新审理。打开灵魂簿查看。"},
         "judgment_result": {"title": "审判有了结论", "body": "你的审判有了结论，打开灵魂簿查看。"},
         "appeal_upheld": {"title": "申诉复核：维持原判", "body": "你的申诉已复核，维持原判。打开灵魂簿查看复核意见。"},
         "appeal_amended": {"title": "申诉复核：已改判", "body": "你的申诉已复核，原判已改。打开灵魂簿查看新的裁决。"},
@@ -95,6 +97,8 @@ MESSAGES = {
             "title": "Cooldown shortening rejected",
             "body": "Your request to shorten the cooldown was rejected. Open Soul Ledger to see why.",
         },
+        "judgment_rehearing": {"title": "Your case will be heard again", "body": "There is no verdict yet: your case will be heard once more. Open Soul Ledger to see it."},
+        "judgment_withdrawn": {"title": "The earlier verdict was withdrawn", "body": "Your verdict has been withdrawn and the case will be heard again. Open Soul Ledger to see it."},
         "judgment_result": {
             "title": "Judgment concluded",
             "body": "Your judgment has concluded. Open Soul Ledger to see it.",

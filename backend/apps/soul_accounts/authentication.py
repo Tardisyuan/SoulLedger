@@ -21,6 +21,7 @@ from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
 from rest_framework_simplejwt.settings import api_settings
 from rest_framework_simplejwt.tokens import AccessToken, RefreshToken
 
+from apps.authentication import impersonation
 from apps.core.tenant import SOUL_ROLE
 
 
@@ -93,8 +94,6 @@ class OfficerJWTAuthentication(JWTAuthentication):
         self._decoded = getattr(request, DECODED_ACCESS_ATTR, None)
         result = super().authenticate(request)
         if result is not None:
-            from apps.authentication import impersonation
-
             if impersonation.is_impersonation(result[1]):
                 impersonation.enforce(request, *result)
             else:
@@ -135,6 +134,8 @@ class OfficerJWTAuthentication(JWTAuthentication):
             raise
 
     def get_user(self, validated_token):
+        if impersonation.is_impersonation(validated_token):
+            impersonation.refuse_ended(validated_token)
         user = super().get_user(validated_token)
         if getattr(user, "role", None) == SOUL_ROLE:
             raise PermissionDenied("灵魂账号不能访问官员接口。")

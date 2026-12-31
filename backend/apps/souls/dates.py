@@ -136,6 +136,15 @@ def to_legacy_date(year, month, day):
         return None
 
 
+def last_day_of(year, month, day):
+    """The last calendar day a CE date can mean: itself when complete, else the last of its month or its year.
+    None when unset, BCE, or past what ``datetime.date`` holds."""
+    if year is None or not 1 <= year < datetime.MAXYEAR:
+        return None
+    month = month or 12
+    return datetime.date(year, month, day or calendar.monthrange(year, month)[1])
+
+
 def year_span(from_year: int, to_year: int) -> int:
     """Whole years between two historical (no-year-0) years, ``to - from``.
 

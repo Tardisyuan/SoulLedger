@@ -1011,7 +1011,8 @@ describe("埃及入殿前 (review P2-9)", () => {
     const embalmed = rowOf("Ka");
     expect(embalmed).toHaveAttribute("data-held", "held");
     expect(within(embalmed).getByTestId("duat-mark")).toHaveTextContent(tZh("judgment.duat_stage.EMBALMING"));
-    expect(within(embalmed).getByTestId("held-reason")).toHaveTextContent(tZh("judgment.duat_stage.EMBALMING"));
+    // 徽标已经写了「木乃伊制作中」,名字下不再写第二遍。
+    expect(within(embalmed).queryByTestId("held-reason")).toBeNull();
     // 日期在右侧写成「暂不能认领 · … 起可认领」,名字下不再重复「候至」。
     expect(within(embalmed).getByTestId("claim-held")).toHaveTextContent(tZh("judgment.claim.held_from", { date: formatIsoDay("2999-03-01") }));
     expect(within(embalmed).getByTestId("duat-mark")).not.toHaveTextContent(tZh("judgment.held_until", { date: formatIsoDay("2999-03-01") }));

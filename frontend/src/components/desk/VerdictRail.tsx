@@ -184,6 +184,9 @@ export default function VerdictRail({
           </button>
         ))}
       </div>
+      {row.civilization === "CHINESE" && (selected === "PURGATORY" || selected === "RETRY") ? (
+        <p className={s.railNote} data-testid="desk-rail-hears-again">{t("judgment.detail.hears_again_hint")}</p>
+      ) : null}
       {toDossier ? null : (
         <>
           <label htmlFor="desk-verdict-notes" className="sr-only">

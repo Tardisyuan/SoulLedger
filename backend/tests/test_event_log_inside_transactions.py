@@ -239,10 +239,13 @@ def _soul_created():
             lambda: Soul.all_objects.filter(name="新魂").exists(), "SOUL_CREATED")
 
 
-def _correct_settlement():
-    soul = Soul.objects.create(name="误结", tenant=_cn(), current_state=SoulState.SETTLED)
-    return (lambda: Soul.all_objects.get(pk=soul.pk).correct_settlement(reason="录入错误"),
-            lambda: Soul.all_objects.get(pk=soul.pk).current_state == SoulState.DISPOSED, "SETTLEMENT_CORRECTED")
+def _correct_settlement(event_type):
+    """更正结案与它开的那件重开审判(`requests.reopen_settled`)同一事务,两条事件少一条都整笔回滚。"""
+    def path():
+        soul = Soul.objects.create(name="误结", tenant=_cn(), current_state=SoulState.SETTLED)
+        return (lambda: Soul.all_objects.get(pk=soul.pk).correct_settlement(reason="录入错误"),
+                lambda: Soul.all_objects.get(pk=soul.pk).current_state == SoulState.DISPOSED, event_type)
+    return path
 
 
 def _reincarnation_trigger():
@@ -990,7 +993,8 @@ PATHS = {
     "expire_for_tenant/DISPOSITION_EXPIRED": _expiry,
     "soulrecord_create/KARMA_RECALCULATED": _karma,
     "soul_create/SOUL_CREATED": _soul_created,
-    "correct_settlement/SETTLEMENT_CORRECTED": _correct_settlement,
+    "correct_settlement/SETTLEMENT_CORRECTED": _correct_settlement("SETTLEMENT_CORRECTED"),
+    "correct_settlement/JUDGMENT_INITIATED": _correct_settlement("JUDGMENT_INITIATED"),
     "reincarnation_execute/REINCARNATION_TRIGGERED": _reincarnation_trigger,
     "complete_rebirth/REINCARNATION_COMPLETED": _rebirth("REINCARNATION_COMPLETED"),
     "complete_rebirth/STATE_CHANGED": _rebirth("STATE_CHANGED"),

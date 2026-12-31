@@ -38,6 +38,11 @@ POST /auth/refresh/
 Body: { "refresh": "jwt..." }
 ```
 
+A refused login is 401 with `remaining_attempts`; `code` is `account_disabled` only when the password was right and
+the account is deactivated, so it never tells a guesser which accounts exist. It counts against the same limits.
+Usernames are matched without regard to case. `GET /auth/profile/logins/` lists the caller's own recent sign-ins;
+`POST /auth/officer-link/check/` says whether an invite or reset link still works (`ok` / `expired` / `invalid`).
+
 The web client opts out of handling the refresh token (2026-10-29, `apps/authentication/refresh_cookie.py`):
 with the request header `X-Auth-Cookie: 1`, every response that issues tokens (login, `mfa/verify/`, refresh,
 change-password) leaves `refresh` out of the body and sets it as the httpOnly, `SameSite=Strict` cookie
@@ -214,6 +219,21 @@ the soul takes one with `POST /me/rebirth-applications/seat/`, and reads its sta
 A record carries `rebirth_continent` (四大部洲); `reborn` accepts it only for a 地府 rebirth into the human
 path, else 400 `rebirth_continent_not_applicable`.
 
+### Judgment rules added 2027-01-01
+
+- Rehearing: the Egyptian scale wavers at most once per case (409 `wavering_used`); elsewhere the third rehearing and
+  later need `judgment.assign` (403 `retry_needs_lead`). The new case goes back to the same judge.
+- Egypt: every denial is heard before the seal (409 `denials_unheard`), and there is no appeal (`no_appeal_in_two_truths`).
+  A PASSED judgment is not appealable anywhere (`passed_not_appealable`).
+- `POST judgment/{id}/withdraw-conclusion/` takes a required `reason`; it also undoes an early death marked in error
+  (`judgment.assign`).
+- Claiming is limited per officer (409 `claim_limit` with `limit`; `Tenant.judgment_claim_limit`, default 5). Citing needs
+  the case claimed (409 `not_claimed`).
+- Europe: a recorded denial of immortality cannot pass (400 `heresy_cannot_pass`) and, failed for it, goes only to the
+  sixth circle (`heresy_goes_to_sixth_circle`).
+- An appeal withdrawn before anybody claims it does not use up a round; in an appeal's flow the officers of the original
+  judgment decide no station; refusing any approval station needs `notes` (400 `reason_required`).
+
 ### Workflow rules added 2026-10-29
 
 Not endpoints but refusals the approval routes now give (`backend/apps/workflow/`, `apps/judgment/`):
@@ -269,12 +289,12 @@ The soul's own `GET /me/` carries `capture_warrant` `{status, issued_at}` (地�
 |--------|----------|-------------|
 | GET | /users/ | List users (`?search=`, `?role=`, `?is_active=`, `?mfa=`, `?organization=` includes sub-units) |
 | POST | /users/ | Create user (a hall member who is not ADMIN needs an `organization` of that hall) |
-| PATCH | /users/{id}/ | Update user (no `password`; `is_active=false` is a deactivation, see below) |
-| DELETE | /users/{id}/ | Soft-delete user (same rules as deactivate) |
+| PATCH | /users/{id}/ | Update user (no `password`; `is_active=false` is a deactivation, see below; a new `role` that cannot handle the open work is a 409 `officer_has_open_work` unless `handover_to` is given) |
+| DELETE | /users/{id}/ | Move the user to the recycle bin (same rules as deactivate); restored accounts come back deactivated |
 | POST | /users/{id}/reset_password/ | Void the password, sign out everywhere, answer `{link, expires_in}`: a single-use setup link (no password is returned) |
 | POST | /users/{id}/deactivate/ | Deactivate; 409 `officer_has_open_work` unless `handover_to` names an active officer of the hall |
-| POST | /users/batch_activate/, /users/batch_deactivate/ | Batch toggle; ADMIN accounts and the caller are left out, officers with open work come back in `held` |
-| POST | /users/{id}/assign_roles/ | Primary `role` and `extra_roles` |
+| POST | /users/batch_activate/, /users/batch_deactivate/ | Batch toggle; ADMIN accounts and the caller are left out, officers with open work come back in `held`, everyone else left alone in `skipped` with a `reason` |
+| POST | /users/{id}/assign_roles/ | Primary `role` and `extra_roles`; same 409 and `handover_to` as PATCH |
 | POST | /users/{id}/reset-mfa/ | Reset two-step verification (reason required) |
 
 Scope (2026-10-29, `apps/authentication/views.py`): the hall-less ADMIN sees every hall; anyone else, a
@@ -282,7 +302,8 @@ hall-bound ADMIN included, only their own hall, narrowed further by the role dat
 `user.manage` who is not ADMIN never sees an ADMIN account; MODERATOR may never hold the code. Any write to
 another ADMIN (edit, roles, reset password, reset-mfa, deactivate, delete) is only for the hall-less ADMIN and
 needs the caller's own TOTP or recovery code (403 `second_factor_required` without it). Nobody deactivates or
-deletes themselves; deactivating or deleting ends every session (refresh tokens, devices, push registrations,
+deletes themselves, and a hall's last administrator in service cannot be deactivated, deleted, demoted or moved
+(409 `last_hall_admin`); deactivating or deleting ends every session (refresh tokens, devices, push registrations,
 sockets). A role change pushes a permission refresh to that user's open sockets.
 
 Online sessions: `GET /auth/admin/sessions/` lists who is signed in (officers and souls),

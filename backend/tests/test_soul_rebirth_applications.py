@@ -266,7 +266,7 @@ def test_other_workflows_do_not_require_the_soul_reason(cn_tenant, judge_user):
     workflow.current_node = node
     workflow.save()
     response = officer_client(judge_user).post(f"/api/v1/workflows/{workflow.pk}/approve_node/",
-                                               {"verdict": "FAILED"}, format="json")
+                                               {"verdict": "FAILED", "notes": "内部备注"}, format="json")
     assert response.status_code == 200, response.data
 
 

@@ -35,6 +35,7 @@ def test_every_kind_the_rules_can_produce_has_text_in_every_locale():
     assert {"rebirth_approved", "rebirth_rejected", "rebirth_appeal_rejected", "rebirth_terminated",
             "rebirth_path_proposed", "stop_served", "term_extended",
             "cooldown_shortening_approved", "cooldown_shortening_rejected", "judgment_result",
+            "judgment_rehearing", "judgment_withdrawn",
             "disposition_executed", "appeal_upheld", "appeal_amended", "residence_approved", "residence_started", "residence_returned",
             "sentence_waiting", "sentence_completed", "sentence_amended", "sentence_pardoned", "chat_message",
             "social_warned_post", "social_warned_comment", "social_warned_user",

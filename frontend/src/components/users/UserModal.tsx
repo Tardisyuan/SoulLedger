@@ -13,6 +13,8 @@ import { BaseModal } from "@/src/components/ui/Modal";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { roleLabel, tenantLabel } from "@/src/lib/domainNames";
 import { showToast } from "@/src/components/ui/Toast";
+import { problemFieldCodes, problemFieldErrors, responseCode } from "@soulledger/core/api/client";
+import { OfficerHandoverDialog } from "./OfficerHandoverDialog";
 import { toastRefusal, useSecondFactor } from "./SecondFactorPrompt";
 import { Button } from "@/src/components/ui/Button";
 import { SelectField, TextField } from "@/src/components/ui/Field";
@@ -85,24 +87,30 @@ function UserForm({ isOpen, onClose, user }: UserModalProps) {
       showToast(t("users.create_success") || "用户创建成功", "success");
       onClose();
     },
-    onError: () => {
-      showToast(t("users.create_error") || "用户创建失败", "error");
+    onError: (error) => {
+      // 重名(含只差大小写的)挂在字段上;停用的殿不收新人。
+      if (problemFieldErrors(error).username) setFieldErrors({ username: t("officerInvite.error.username_taken") });
+      else if (problemFieldCodes(error).tenant?.includes("hall_inactive")) showToast(t("users.refusal.hall_inactive"), "error");
+      else toastRefusal(t, error, t("users.create_error"));
     },
   });
 
   // Editing another administrator needs the caller's own code (decision 8): an email change followed by an
   // email reset would be a takeover, so every field counts.
   const secondFactor = useSecondFactor(user?.username ?? "");
+  /** 换的角色办不了他手上的事(409 `officer_has_open_work`):留着这次要存的,交接对话框选了接手人再存一次。 */
+  const [heldUpdate, setHeldUpdate] = useState<UpdateUserInput | null>(null);
+  const update = (id: string, data: UpdateUserInput) => secondFactor.run((proof) => usersApi.update(id, data, proof));
   const updateMutation = useMutation({
-    mutationFn: ({ id, data }: { id: string; data: UpdateUserInput }) =>
-      secondFactor.run((proof) => usersApi.update(id, data, proof)),
+    mutationFn: ({ id, data }: { id: string; data: UpdateUserInput }) => update(id, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: userKeys.all });
       showToast(t("users.update_success") || "用户更新成功", "success");
       onClose();
     },
-    onError: (error) => {
-      toastRefusal(t, error, t("users.update_error"));
+    onError: (error, { data }) => {
+      if (responseCode(error) === "officer_has_open_work") setHeldUpdate(data);
+      else toastRefusal(t, error, t("users.update_error"));
     },
   });
 
@@ -273,6 +281,19 @@ function UserForm({ isOpen, onClose, user }: UserModalProps) {
       </Button>
     </div>
   );
+
+  if (heldUpdate && user) {
+    return (
+      <>
+        <OfficerHandoverDialog
+          from={user}
+          changeRole={(to) => update(String(user.id), { ...heldUpdate, handover_to: to })}
+          onClose={onClose}
+        />
+        {secondFactor.prompt}
+      </>
+    );
+  }
 
   return (
     <BaseModal

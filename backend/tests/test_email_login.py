@@ -1,7 +1,7 @@
 """邮箱登录(O4,2026-11-15 用户决定:官员与灵魂都开)。
 
 只认**已验证**的邮箱;认不出(未验证、没有、共用)时答的与输错用户名 / 编号逐字相同。
-规则在 `apps/authentication/serializers.py::login_username` 与 `apps/soul_accounts/services.py::soul_code_for_email`。
+规则在 `apps/authentication/login_identity.py::login_account` 与 `apps/soul_accounts/services.py::soul_code_for_email`。
 """
 import pytest
 from rest_framework.test import APIClient

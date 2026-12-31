@@ -313,7 +313,7 @@ def admin_reset(user, *, actor, reason, request=None):
     with transaction.atomic():
         OfficerMfa.objects.filter(user=user).delete()
         MfaRememberedDevice.objects.filter(user=user).delete()
-        end_sessions(user)
+        end_sessions(user, reason="signed_out")
     audit(
         AuditAction.EXECUTE, user, f"管理员重置两步验证:{reason}", actor=actor, request=request,
         changes={"mfa_enabled": [was_enabled, False], "reason": reason, "sessions_revoked": True},

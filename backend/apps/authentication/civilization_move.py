@@ -197,7 +197,7 @@ def migrate(user, *, civilization, hall=None, organization=None, reason, actor, 
             fields = ["tenant", "organization", "civilization", "actor"]
         with explicit_audit_for(user):
             user.save(update_fields=fields)
-        end_sessions(user)
+        end_sessions(user, reason="signed_out")
         end_push_registrations(user)
         close_user_sockets(user.pk)
         new = {"civilization": civilization, "tenant": hall.code if hall is not None else None,

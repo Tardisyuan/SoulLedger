@@ -276,14 +276,18 @@ it("opened, the latest round is named once (on the toggle), an earlier round kee
   expect(screen.getAllByText(/第 1 次申诉/)).toHaveLength(1);
 });
 
-it("withdrawing the first of two says one is left; the second says none is", () => {
-  const first = wrap(<AppealLine row={row({ rounds_used: 1 })} rounds={[round()]} focused onChanged={() => {}} />);
+it("withdrawing before anyone claims it does not count; after that the first leaves one, the second none", () => {
+  const free = wrap(<AppealLine row={row({ rounds_used: 1 })} rounds={[round()]} focused onChanged={() => {}} />);
   fireEvent.press(screen.getByTestId("appeal-withdraw-a1"));
-  expect(screen.getByTestId("appeal-withdraw-body").props.children).toBe("撤回也算一次。撤回后，这件审判还能申诉 1 次。");
+  expect(screen.getByTestId("appeal-withdraw-body").props.children).toBe("还没有人认领，撤回不计次数。撤回后，这件审判还能申诉 2 次。");
+  free.unmount();
+  const first = wrap(<AppealLine row={row({ rounds_used: 1 })} rounds={[round({ status: "IN_REVIEW" })]} focused onChanged={() => {}} />);
+  fireEvent.press(screen.getByTestId("appeal-withdraw-a1"));
+  expect(screen.getByTestId("appeal-withdraw-body").props.children).toBe("已有人认领，撤回算一次。撤回后，这件审判还能申诉 1 次。");
   first.unmount();
-  wrap(<AppealLine row={row({ rounds_used: 2 })} rounds={[round({ id: "a2", round: 2 })]} focused onChanged={() => {}} />);
+  wrap(<AppealLine row={row({ rounds_used: 2 })} rounds={[round({ id: "a2", round: 2, status: "IN_REVIEW" })]} focused onChanged={() => {}} />);
   fireEvent.press(screen.getByTestId("appeal-withdraw-a2"));
-  expect(screen.getByTestId("appeal-withdraw-body").props.children).toBe("撤回也算一次。这是第二次，撤回后这件审判不能再申诉。");
+  expect(screen.getByTestId("appeal-withdraw-body").props.children).toBe("已有人认领，撤回算一次。这是第二次，撤回后这件审判不能再申诉。");
 });
 
 it("a refused withdrawal (already decided / in the appeal flow) is said in words, not as the generic unknown-code line", async () => {

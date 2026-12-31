@@ -41,6 +41,8 @@ MESSAGES = {
             "title": "暂居回归被拦下",
             "body": "灵魂「{{soul}}」的暂居回归被未结案审判拦下，共 {{count}} 件；结案或撤案后才能回归。",
         },
+        "judgment_flow_ended_for_you": {"title": "审批流程被结束", "body": "{{by}} 结束了你落印的案件 {{soul}} 的审批流程，处置暂停执行。理由：{{reason}}"},
+        "judgment_case_reopened_for_you": {"title": "案件已重开", "body": "{{by}} 重开了你落印的案件 {{soul}}，原结论作废，新案等待审理。"},
         "judgment_reassigned_away": {"title": "案件已改派", "body": "{{by}} 把你手上的案件 {{soul}} 改派给了 {{to}}。理由：{{reason}}"},
         "judgment_released_for_you": {"title": "案件已被放回", "body": "{{by}} 替你放回了案件 {{soul}}，它回到了待认领。理由：{{reason}}"},
         "judgment_deferred_for_you": {"title": "案件已放进待定", "body": "{{by}} 把你手上的案件 {{soul}} 放进了待定。理由：{{reason}}"},
@@ -125,6 +127,13 @@ MESSAGES = {
         "city_god_case_returned": {"title": "城隍退回补正", "body": "{{city_god}}退回了灵魂「{{soul}}」的案子，需要补正资料。经办：{{by}}。批语：{{reason}}"},
         "push_device_claimed": {"title": "推送设备已被另一个账号登记", "body": "这个推送设备已被另一个账号登记，这部手机不再收到待办推送。如果不是本人换的手机，请联系管理员。"},
         "wangsi_grievance_filed": {"title": "枉死城有新申诉", "body": "灵魂「{{soul}}」提出了冤情申诉，等待审核。"},
+        "account_role_changed": {"title": "你的角色变了", "body": "{{by}} 改了你的角色，现在是：{{role}}。你能用的功能随之变化。有疑问请联系本殿管理员。"},
+        "account_organization_changed": {"title": "你的机构变了", "body": "{{by}} 把你调到了机构「{{organization}}」。你看得到的案件和人随之变化。"},
+        "account_hall_moved": {"title": "你被调到了另一个殿", "body": "{{by}} 把你的账号调到了「{{tenant}}」。请重新登录，之后看到的是那一殿的案件。"},
+        "account_mfa_reset": {"title": "你的两步验证被重置了", "body": "{{by}} 重置了你的两步验证，所有设备已退出。请重新登录并再次开启。如果你没有请人重置，请马上联系管理员。"},
+        "account_mfa_required": {"title": "现在要求你开启两步验证", "body": "{{by}} 设置了你的角色必须使用两步验证，已经生效。开启之前不能使用其他功能，请现在就到个人中心开启。"},
+        "account_reactivated": {"title": "你的账号重新启用了", "body": "{{by}} 重新启用了你的账号，你可以照常登录。"},
+        "officer_invite_expired": {"title": "邀请已过期", "body": "你邀请的 {{email}} 没有在期限内设置密码，邀请链接已经失效。需要的话，到用户管理里重新发送。"},
     },
     "en": {
         "sentence_plan_cancelled": {"title": "Placement plan cancelled", "body": "The placement plan of soul {{soul}} was cancelled. The remaining stops are waived and the plan counts as complete.", "title_by_civ": {"cn": "Sentence plan cancelled"}, "body_by_civ": {"cn": "The sentence plan of soul {{soul}} was cancelled. The rest of the sentence is waived and the plan counts as complete."}},
@@ -161,6 +170,8 @@ MESSAGES = {
                 "It returns once they are concluded or withdrawn."
             ),
         },
+        "judgment_flow_ended_for_you": {"title": "Approval flow ended", "body": "{{by}} ended the approval flow of {{soul}}, a case you sealed; its disposition is on hold. Reason: {{reason}}"},
+        "judgment_case_reopened_for_you": {"title": "Case reopened", "body": "{{by}} reopened the case of {{soul}} that you sealed; the earlier verdict is void and a new case is open."},
         "judgment_reassigned_away": {"title": "Case reassigned", "body": "{{by}} reassigned your case of {{soul}} to {{to}}. Reason: {{reason}}"},
         "judgment_released_for_you": {"title": "Case released", "body": "{{by}} released your case of {{soul}}; it is unclaimed again. Reason: {{reason}}"},
         "judgment_deferred_for_you": {"title": "Case deferred", "body": "{{by}} deferred your case of {{soul}}. Reason: {{reason}}"},
@@ -245,6 +256,13 @@ MESSAGES = {
         "city_god_case_returned": {"title": "Case returned for correction", "body": "{{city_god}} returned the case of {{soul}}: the record needs correcting. By {{by}}. Note: {{reason}}"},
         "push_device_claimed": {"title": "Your push device was registered by another account", "body": "This push device was registered by another account and no longer gets to-do pushes. If the phone was not changed by its owner, contact an administrator."},
         "wangsi_grievance_filed": {"title": "New grievance in the City of Wrongful Death", "body": "{{soul}} has filed a grievance, waiting for review."},
+        "account_role_changed": {"title": "Your role changed", "body": "{{by}} changed your role. It is now: {{role}}. What you can do changes with it. If this looks wrong, contact your hall administrator."},
+        "account_organization_changed": {"title": "Your organization changed", "body": "{{by}} moved you to the organization {{organization}}. The cases and people you can see change with it."},
+        "account_hall_moved": {"title": "You were moved to another hall", "body": "{{by}} moved your account to {{tenant}}. Sign in again; you now see that hall’s cases."},
+        "account_mfa_reset": {"title": "Your two-step verification was reset", "body": "{{by}} reset your two-step verification and signed out every device. Sign in and turn it on again. If you did not ask for this, contact an administrator now."},
+        "account_mfa_required": {"title": "Two-step verification is now required for you", "body": "{{by}} made two-step verification mandatory for your role, effective now. Nothing else is available until you turn it on in your profile."},
+        "account_reactivated": {"title": "Your account is active again", "body": "{{by}} reactivated your account. You can sign in as before."},
+        "officer_invite_expired": {"title": "Invitation expired", "body": "{{email}} did not set a password in time and the invitation link no longer works. Resend it from User Management if it is still needed."},
     },
     "egy": {
         "password_help_requested": {"title": "Dbh · Wehem Sekhem", "body": "Wa Dbh Wehem Sekhem En Aq «{{username}}» Em Aq. Maa Tepy; Er Khet: Wehem Sekhem Em Iri Remetj."},
@@ -335,6 +353,8 @@ KIND_BY_TYPE = {
     "SOUL_INBOX_ASSIGNED": "soul_inbox_assigned",
     "JUDGMENT_REASSIGN_REQUESTED": "judgment_reassign_requested",
     "IMPERSONATION_STARTED": "impersonation_started",
+    # 管理员改了账号(`apps/authentication/account_notices.py`),其余几种在 VARIANTS。
+    "ACCOUNT_CHANGED": "account_role_changed",
     "DEATH_SYNC_RETRY_FAILED": "death_sync_retry_failed",
     "WORKFLOW_ASSIGNED": "workflow_assigned",
     "JUDGMENT_CONCLUDED": "cross_judgment_concluded",
@@ -371,6 +391,8 @@ SYSTEM_KINDS = {
     "rebirth_seat_given", "rebirth_seat_overdue",
     # 改道(`apps/soul_accounts/rebirth.py::propose_path`):给灵魂,官员提请;给官员,灵魂的答复。
     "rebirth_path_proposed", "rebirth_path_accepted", "rebirth_path_declined",
+    # 给邀请人:邀请信过期了还没人接受(`apps/authentication/tasks.py::notify_expired_invites`)。
+    "officer_invite_expired",
     # 每日汇总、审判超期、灵魂失踪(`apps/notifications/reminders.py`)。
     "hall_daily_digest", "judgment_overdue", "soul_missing",
 }
@@ -390,6 +412,9 @@ VARIANTS = {
     # 系统没能发起调拨(`_dispatch_not_started`):没有哪个殿拒绝过,不能说「被拒」。
     "sentence_node_refused": {"sentence_node_not_dispatched"},
     "password_help_requested": {"password_help_requested_moderator"},
+    # 管理员改了账号的哪一样,一样一句(`apps/authentication/account_notices.py`)。
+    "account_role_changed": {"account_organization_changed", "account_hall_moved", "account_mfa_reset",
+                             "account_mfa_required", "account_reactivated"},
     # 驳回没写理由时用无理由的句子(没有「理由：」后面空着的一行);批准后又撤回的不说「驳回」。
     "dispatch_rejected": {"dispatch_rejected_bare", "dispatch_approval_withdrawn"},
     # 暂居地结修正审判时要的计划变更,计划那时不收(已有待决请求等):原属殿判官收这一句(apps/dispatch/transfer.py)。
@@ -409,7 +434,7 @@ VARIANTS = {
     # 受邀入席、开庭:告诉席上的殿。
     "cross_judgment_joined": {"cross_judgment_seated", "cross_judgment_convened"},
     "cross_judgment_concluded": {"cross_judgment_concluded_fail", "cross_judgment_cancelled"},
-    # 替别人做的四件事共用一个类型(JUDGMENT_CLAIM_CHANGED),各自一句(apps/judgment/claims.py::_tell_holder)。
+    # 替别人做的四件事共用一个类型(JUDGMENT_CLAIM_CHANGED),各自一句(apps/judgment/claims.py::tell_holder)。
     "judgment_reassigned_away": {"judgment_released_for_you", "judgment_deferred_for_you", "judgment_undeferred_for_you",
                                  # 改派 / 派案的接手人:一件一句,一次多件一条汇总。
                                  "judgment_reassigned_to_you", "judgment_batch_assigned_to_you",
@@ -418,6 +443,8 @@ VARIANTS = {
                                  "officer_handover_received",
                                  # 提前结束暂居后自动重开的案子(apps/dispatch/services.py::_tell_reopened)。
                                  "judgment_reopened_on_return",
+                                 # 落印判官:管理员结束了流程、重开了被结束的案(2027-01-01)。
+                                 "judgment_flow_ended_for_you", "judgment_case_reopened_for_you",
                                  # 原属殿强制召回,超期的案子作废(同上文件::_tell_recalled)。
                                  "judgment_voided_by_recall"},
     "city_god_case_received": {"city_god_case_corrected"},

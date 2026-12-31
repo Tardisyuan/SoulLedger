@@ -38,8 +38,17 @@ const name = (u: { display_name?: string; username?: string }) => u.display_name
  *
  * `deactivate`:从「停用」进来(手上有事的官员,后端不带接手人就 409)。交出人锁定,提交走
  * `usersApi.deactivate(from, to)` —— 交接与停用在后端同一个事务里;成功后关掉对话框并提示一句。
+ *
+ * `changeRole`:从改角色进来(新角色办不了手上的事,后端同样 409),提交是「带接手人再改一次」,也是一个事务。
  */
-export function OfficerHandoverDialog({ from, onClose, deactivate = false }: { from?: User; onClose: () => void; deactivate?: boolean }) {
+export function OfficerHandoverDialog({ from, onClose, deactivate = false, changeRole }: {
+  from?: User;
+  onClose: () => void;
+  deactivate?: boolean;
+  changeRole?: (handoverTo: number) => Promise<unknown>;
+}) {
+  // 「移交 + 另一件事」的两种:文案各一套,别的都一样。
+  const also = changeRole ? "role" : deactivate ? "deactivate" : null;
   const { t } = useI18n();
   const queryClient = useQueryClient();
   const [fromId, setFromId] = useState<number | null>(from?.id ?? null);
@@ -72,13 +81,13 @@ export function OfficerHandoverDialog({ from, onClose, deactivate = false }: { f
 
   const commit = useMutation({
     mutationFn: async () =>
-      deactivate
-        ? (await usersApi.deactivate(String(fromId), toId as number), null)
+      also
+        ? (await (changeRole ? changeRole(toId as number) : usersApi.deactivate(String(fromId), toId as number)), null)
         : (await handoverApi.commit(fromId as number, toId as number)).data,
     onSuccess: (done) => {
       void queryClient.invalidateQueries({ queryKey: userKeys.all });
       if (done === null) {
-        showToast(t("officerHandover.deactivated_toast", { name: source ? name(source) : "" }), "success");
+        showToast(t(also === "role" ? "officerHandover.role_toast" : "officerHandover.deactivated_toast", { name: source ? name(source) : "" }), "success");
         onClose();
         return;
       }
@@ -115,7 +124,7 @@ export function OfficerHandoverDialog({ from, onClose, deactivate = false }: { f
 
   const errorKey = errorCode ?? previewCode;
   const errorText = errorKey
-    ? ["same_officer", "invalid_target", "not_found"].includes(errorKey)
+    ? ["same_officer", "invalid_target", "not_found", "last_hall_admin"].includes(errorKey)
       ? t(`officerHandover.error.${errorKey}`)
       : t("common.error")
     : previewQuery.isError
@@ -162,8 +171,8 @@ export function OfficerHandoverDialog({ from, onClose, deactivate = false }: { f
     );
   }
 
-  // 停用时 0 件也能提交(预览之后都办完了,就只是停用)。
-  const canSubmit = preview !== undefined && (total > 0 || deactivate) && problems.length === 0 && !commit.isPending;
+  // 停用 / 改角色时 0 件也能提交(预览之后都办完了,就只是停用 / 改角色)。
+  const canSubmit = preview !== undefined && (total > 0 || also !== null) && problems.length === 0 && !commit.isPending;
 
   return (
     <BaseModal
@@ -186,23 +195,23 @@ export function OfficerHandoverDialog({ from, onClose, deactivate = false }: { f
           >
             {commit.isPending
               ? t("officerHandover.submitting")
-              : t(deactivate ? "officerHandover.submit_and_deactivate_n" : "officerHandover.submit_n", { n: String(total) })}
+              : t(also === "role" ? "officerHandover.submit_and_role_n" : also ? "officerHandover.submit_and_deactivate_n" : "officerHandover.submit_n", { n: String(total) })}
           </Button>
         </div>
       }
     >
       <div className="flex flex-col gap-4">
-        {deactivate && (
-          <p role="alert" className="text-sm text-[oklch(var(--color-ink))]" data-testid="handover-deactivate-prompt">
+        {also && (
+          <p role="alert" className="text-sm text-[oklch(var(--color-ink))]" data-testid={`handover-${also}-prompt`}>
             <span aria-hidden="true">! </span>
-            {t("officerHandover.deactivate_prompt", { name: source ? name(source) : "" })}
+            {t(also === "role" ? "officerHandover.role_prompt" : "officerHandover.deactivate_prompt", { name: source ? name(source) : "" })}
           </p>
         )}
         <p className="text-sm text-[oklch(var(--color-ink-muted))]">{t("officerHandover.intro")}</p>
         <SelectField
           label={t("officerHandover.from")}
           value={fromId === null ? "" : String(fromId)}
-          disabled={deactivate}
+          disabled={also !== null}
           onChange={pick(setFromId)}
           options={[
             ...(from && !officers.some((u) => u.id === from.id) ? [{ value: String(from.id), label: name(from) }] : []),

@@ -28,7 +28,7 @@ from rest_framework.exceptions import APIException
 
 from apps.core.dates import hall_today, per_hall_q
 from apps.core.problems import Refusal
-from apps.judgment.models import AT_CITY_GOD, DUAT_BARRED, DuatStage, Judgment, JudgmentKind
+from apps.judgment.models import AT_CITY_GOD, DUAT_BARRED, OPEN_Q, DuatStage, Judgment, JudgmentKind
 from apps.souls import acheron
 from apps.workflow.models import TERMINAL_WORKFLOW_STATUSES, ApprovalWorkflow, CaseType
 from apps.workflow.templates import VALID_CASE_TYPES_BY_CIVILIZATION
@@ -333,6 +333,19 @@ def _assert_claimable(judgment: Judgment, user) -> None:
         raise ClaimRefusedError(
             "This judgment is already claimed by another officer.", "already_claimed", **_holder(judgment)
         )
+    _assert_room_in_hand(judgment, user)
+
+
+def _assert_room_in_hand(judgment: Judgment, user) -> None:
+    """每人在手最多几件(用户 2027-01-01;默认 5,殿可调:`Tenant.claim_limit`),与改派弹层的 `in_hand` 同一个数法:
+    本殿未结案、自己认领着的,待定的也算。只拦自己认领;管理员改派、撤回或再审自动归还的不拦。
+    ponytail: 数在案子的行锁下、不在人的锁下,同一人同时认领两件会多出一件;要严格就锁这个人。"""
+    if judgment.claimed_by_id == user.pk or judgment.tenant_id is None:
+        return
+    limit = judgment.tenant.claim_limit
+    if Judgment.all_objects.filter(OPEN_Q, tenant_id=judgment.tenant_id, claimed_by=user).count() >= limit:
+        raise ClaimRefusedError(f"You already hold {limit} open cases; conclude or put one back first.",
+                                "claim_limit", limit=limit)
 
 
 def _apply_claim(judgment: Judgment, user) -> None:
@@ -369,6 +382,7 @@ def _apply_reassign(judgment: Judgment, target) -> None:
 
 def _apply_defer(judgment: Judgment, user, reason: str, may_override: bool) -> None:
     _assert_pending(judgment)
+    _assert_not_held(judgment)  # 押着的案子本来就没人能办,放进待定只会在队列里写两遍
     if judgment.deferred_at is not None:
         raise ClaimRefusedError("This judgment is already deferred.", "already_deferred")
     _assert_may_act_on(judgment, user, may_override)
@@ -408,7 +422,7 @@ def release(pk, user, *, may_override: bool, reason: str = "") -> Judgment:
         judgment = _lock(pk)
         holder = judgment.claimed_by_id
         _apply_release(judgment, user, may_override)
-        _tell_holder(judgment, holder, user, "judgment_released_for_you", reason)
+        tell_holder(judgment, holder, user, "judgment_released_for_you", reason)
     return judgment
 
 
@@ -419,9 +433,9 @@ def reassign(pk, target, *, actor=None, reason: str = "") -> Judgment:
         holder = judgment.claimed_by_id
         _apply_reassign(judgment, target)
         if holder != target.pk:
-            _tell_holder(judgment, holder, actor, "judgment_reassigned_away", reason,
+            tell_holder(judgment, holder, actor, "judgment_reassigned_away", reason,
                          to=target.display_name or target.username)
-            _tell_holder(judgment, target.pk, actor, "judgment_reassigned_to_you", reason)
+            tell_holder(judgment, target.pk, actor, "judgment_reassigned_to_you", reason)
     return judgment
 
 
@@ -429,7 +443,7 @@ def defer(pk, user, reason: str, *, may_override: bool) -> Judgment:
     with transaction.atomic():
         judgment = _lock(pk)
         _apply_defer(judgment, user, reason, may_override)
-        _tell_holder(judgment, judgment.claimed_by_id, user, "judgment_deferred_for_you", reason)
+        tell_holder(judgment, judgment.claimed_by_id, user, "judgment_deferred_for_you", reason)
     return judgment
 
 
@@ -437,11 +451,11 @@ def undefer(pk, user, *, may_override: bool, reason: str = "") -> Judgment:
     with transaction.atomic():
         judgment = _lock(pk)
         _apply_undefer(judgment, user, may_override)
-        _tell_holder(judgment, judgment.claimed_by_id, user, "judgment_undeferred_for_you", reason)
+        tell_holder(judgment, judgment.claimed_by_id, user, "judgment_undeferred_for_you", reason)
     return judgment
 
 
-def _tell_holder(judgment: Judgment, holder_id, actor, kind: str, reason: str = "", **extra) -> None:
+def tell_holder(judgment: Judgment, holder_id, actor, kind: str, reason: str = "", **extra) -> None:
     """替别人放回 / 改派 / 暂缓 / 取消暂缓(Design 第四十批 O-a):原经办人收到一条站内通知,带理由。
     改派 / 派案时接手人也收一条(`judgment_reassigned_to_you`)。自己对自己手上的案子做的不发;没有经办人的也不发。**提交之后才发**(通知失败不回滚动作)。
     理由手机端必填;网页的改派 / 放回不带理由,通知里写「—」。"""
@@ -510,12 +524,12 @@ def batch(pks, operation: str, user, *, target=None, reason: str = "", may_overr
                 exc.extra["id"] = str(judgment.pk)
                 raise
         if len(handed) == 1:
-            _tell_holder(handed[0], target.pk, user, "judgment_reassigned_to_you", reason)
+            tell_holder(handed[0], target.pk, user, "judgment_reassigned_to_you", reason)
         elif handed:  # 一次派多件只发一条汇总,不是每件一条
-            _tell_holder(handed[0], target.pk, user, "judgment_batch_assigned_to_you", reason, count=len(handed))
+            tell_holder(handed[0], target.pk, user, "judgment_batch_assigned_to_you", reason, count=len(handed))
         for holder, cases in taken.items():  # 原经办人也各收一条(用户 2026-12-30)
             many = len(cases) > 1
-            _tell_holder(cases[0], holder, user, "judgment_batch_reassigned_away" if many else "judgment_reassigned_away",
+            tell_holder(cases[0], holder, user, "judgment_batch_reassigned_away" if many else "judgment_reassigned_away",
                          reason, to=target.display_name or target.username, **({"count": len(cases)} if many else {}))
     return judgments
 

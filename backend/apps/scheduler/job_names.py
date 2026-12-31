@@ -34,6 +34,7 @@ JOB_NAMES = {
         "audit_prune_retained_data": "清理过期的运行数据(投递记录、已读通知、停用设备等)",
         "workflow_pick_reminders_for_tenant": "提醒外域选站",
         "reincarnation_rebirth_seats_for_tenant": "按等候先后发转生名额",
+        "authentication_notify_expired_invites": "提醒邀请已过期",
         "notifications_daily_digest_for_tenant": "每日到期汇总",
     },
     "en": {
@@ -68,6 +69,7 @@ JOB_NAMES = {
         "audit_prune_retained_data": "Prune expired operational data (delivery logs, read notices, inactive devices)",
         "workflow_pick_reminders_for_tenant": "Remind realms to pick stations",
         "reincarnation_rebirth_seats_for_tenant": "Give rebirth places by waiting order",
+        "authentication_notify_expired_invites": "Tell inviters about expired invitations",
         "notifications_daily_digest_for_tenant": "Daily summary of what is due",
     },
     "egy": {

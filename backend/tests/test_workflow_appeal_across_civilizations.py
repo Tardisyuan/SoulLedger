@@ -82,11 +82,11 @@ from apps.workflow.services import VALID_CASE_TYPES_BY_CIVILIZATION, WorkflowSer
 #: member — it has its own tenant (`GR_HADES`) and therefore its own souls, so
 #: an appeal on that side is a real path and not a hypothetical one.
 #: GREEK LEFT AGAIN (user 2026-10-27): Minos's judgment is final, so a Greek APPEAL is refused with
-#: `no_appeal_above_minos` at both doors — `test_a_greek_appeal_is_refused_at_both_doors` below.
+#: `no_appeal_above_minos` at both doors — `test_an_appeal_is_refused_where_the_judgment_is_the_last_word` below.
+#: EGYPTIAN LEFT TOO (user 2027-01-01), with `no_appeal_in_two_truths`: the scale gives the verdict.
 CIVILIZATIONS = (
     Civilization.CHINESE,
     Civilization.EUROPEAN,
-    Civilization.EGYPTIAN,
 )
 
 
@@ -126,7 +126,7 @@ def _judgment(civilization, tenant, name):
 # ── the table itself ──────────────────────────────────────────────────
 
 
-def test_appeal_is_valid_in_every_civilization():
+def test_appeal_is_valid_in_every_civilization_that_hears_appeals():
     """The smallest place the defect is visible; no database needed.
 
     Stated over every civilization rather than over "European and Egyptian" so
@@ -147,6 +147,8 @@ def test_appeal_is_valid_in_every_civilization():
         f"builds one for the same soul. Widen the set or explain, in the "
         f"comment above it, which of the two doors is now wrong."
     )
+    for civilization in (Civilization.GREEK, Civilization.EGYPTIAN):
+        assert CaseType.APPEAL not in VALID_CASE_TYPES_BY_CIVILIZATION[civilization], civilization
     # Absence: nothing else was swept in while widening. The three sets are
     # still the ones the presets and templates are filed under, not CaseType
     # in full.
@@ -198,21 +200,26 @@ def test_the_endpoint_still_refuses_a_case_type_the_civilization_has_not(seeded)
 
 
 @pytest.mark.django_db
-def test_a_greek_appeal_is_refused_at_both_doors(seeded):
-    """No appeal above Minos (docs/02_希腊冥府审判与人物详解.md §5.2): a clean 400 with a code, not a built flow."""
-    from apps.workflow.services import NoAppealAboveMinosError
+@pytest.mark.parametrize(("civilization", "code"), [
+    (Civilization.GREEK, "no_appeal_above_minos"),
+    (Civilization.EGYPTIAN, "no_appeal_in_two_truths"),
+])
+def test_an_appeal_is_refused_where_the_judgment_is_the_last_word(seeded, civilization, code):
+    """No appeal above Minos (docs/02_希腊冥府审判与人物详解.md §5.2), none in the Two Truths (user 2027-01-01): a
+    clean 400 with a code, not a built flow."""
+    from apps.workflow.services import NoAppealError
 
-    tenant = _tenant(Civilization.GREEK)
-    client = APIClient(**_bearer(_admin(tenant, "appeal_greek_admin")))
-    judgment = _judgment(Civilization.GREEK, tenant, "希腊申诉魂")
+    tenant = _tenant(civilization)
+    client = APIClient(**_bearer(_admin(tenant, f"appeal_last_word_{civilization}")))
+    judgment = _judgment(civilization, tenant, "终裁申诉魂")
     response = client.post("/api/v1/workflows/create_from_judgment/",
                            {"judgment_id": str(judgment.id), "is_appeal": True}, format="json")
     assert response.status_code == 400 and response.data["code"] == "appeal_not_from_judgment", response.data
-    with pytest.raises(NoAppealAboveMinosError):
+    with pytest.raises(NoAppealError):
         WorkflowService.create_from_judgment(judgment, is_appeal=True)
     response = client.post("/api/v1/workflows/start/",
                            {"soul": str(judgment.soul_id), "case_type": CaseType.APPEAL, "reason": "申诉"}, format="json")
-    assert response.status_code == 400 and response.data["code"] == "no_appeal_above_minos", response.data
+    assert response.status_code == 400 and response.data["code"] == code, response.data
     assert ApprovalWorkflow.all_objects.filter(soul=judgment.soul, case_type=CaseType.APPEAL).count() == 0
 
 
