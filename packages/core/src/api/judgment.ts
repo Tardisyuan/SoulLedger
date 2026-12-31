@@ -184,6 +184,8 @@ export interface Judgment extends ArchiveFields {
   grievance_decided_at?: string | null;
   /** 替亡魂提这一次申诉的官员:他自己不能判属实(403 `own_grievance`)。亡魂自己在 App 提的是 null。 */
   grievance_filed_by?: number | null;
+  /** 判不属实之后哪一天起可以再提申诉;没判过不属实是 null。 */
+  grievance_refile_on?: string | null;
   /** 所属机构(数据范围):id 与名字;持 `judgment.assign` 可改(`PATCH owner_org`,目标在自己的范围内)。 */
   owner_org?: number | null;
   owner_org_name?: string | null;
@@ -1001,6 +1003,7 @@ export const wangsiApi = {
 export const WANGSI_ERROR_CODES = [
   "not_in_wangsi",
   "grievance_open",
+  "grievance_too_soon",
   "no_grievance_filed",
   "grievance_not_major",
   "own_grievance",

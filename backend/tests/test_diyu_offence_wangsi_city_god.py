@@ -11,6 +11,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
+from django.utils import timezone
 
 from apps.authentication.models import User
 from apps.core.problems import field_errors
@@ -152,7 +153,47 @@ def test_a_minor_grievance_cannot_release_and_a_rejected_one_stays_held(cn_admin
     with pytest.raises(ClaimRefusedError) as still:
         claims.claim(held.pk, judge_user)
     assert still.value.code == "held_until_fated_date"
-    wangsi.file_grievance(held.pk, None, "补了证据再提")  # 不属实之后可以再提
+
+
+@pytest.mark.django_db
+def test_a_rejected_grievance_waits_the_halls_days_then_may_be_filed_again(cn_tenant, cn_admin_user, held):
+    """用户 2027-01-01:隔 7 天,次数不限,殿可改天数。"""
+    from tests.soul_account_support import officer_client
+
+    def reject(days_ago):
+        wangsi.file_grievance(held.pk, None, "冤")
+        wangsi.decide_grievance(held.pk, cn_admin_user, upheld=False, note="不属实")
+        Judgment.all_objects.filter(pk=held.pk).update(
+            grievance_decided_at=timezone.now() - timedelta(days=days_ago))
+
+    reject(6)
+    with pytest.raises(wangsi.WangsiRefusedError) as soon:
+        wangsi.file_grievance(held.pk, None, "再提")
+    assert soon.value.code == "grievance_too_soon" and soon.value.extra["refile_on"]
+    client = officer_client(cn_admin_user)
+    assert client.get(f"/api/v1/judgment/{held.pk}/").data["grievance_refile_on"]
+    url = f"/api/v1/tenants/{cn_tenant.code}/settings/"
+    assert client.patch(url, {"wangsi_refile_days": 6}, format="json").status_code == 200
+    reject(7)  # 第二次,仍可以
+    assert client.patch(url, {"wangsi_refile_days": None}, format="json").status_code == 200
+    wangsi.file_grievance(held.pk, None, "第三次")
+
+
+@pytest.mark.django_db
+def test_the_level_is_set_by_whoever_may_review_and_not_by_the_filer(cn_tenant, cn_admin_user, judge_user, held):
+    """走查 2 中 4:任何判官都改得了冤情等级,代录的人自己定「极重」就能放人。"""
+    from tests.soul_account_support import officer_client
+
+    url = f"/api/v1/judgment/{held.pk}/"
+    judge = officer_client(judge_user)
+    res = judge.patch(url, {"grievance_level": "SEVERE"}, format="json")
+    assert (res.status_code, res.data["code"]) == (403, "not_city_god_officer")
+    assert judge.patch(url, {"grievance_level": "", "wrongful_death_cause": "VICTIM"}, format="json").status_code == 200
+    wangsi.file_grievance(held.pk, cn_admin_user, "冤")
+    res = officer_client(cn_admin_user).patch(url, {"grievance_level": "SEVERE"}, format="json")
+    assert (res.status_code, res.data["code"]) == (403, "own_grievance")
+    held.refresh_from_db()
+    assert held.grievance_level == ""
 
 
 @pytest.mark.django_db

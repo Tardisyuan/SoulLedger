@@ -2785,11 +2785,12 @@
         "not_in_wangsi": "这位亡魂已不在枉死城。",
         "grievance_open": "这件案子已有申诉。",
         "no_grievance_filed": "没有待审的申诉。",
-        "own_grievance": "这次申诉是你替亡魂提的，判「属实」要由另一名官员来。",
+        "own_grievance": "这次申诉是你替亡魂提的，定冤情等级、判「属实」要由另一名官员来。",
         "grievance_not_major": "冤情等级须为「重」或「极重」才能提前释放。",
         "not_city_god_officer": "只有这位城隍名下的官员或殿管理员能审核。",
         "not_pending": "这件案子已结案。",
-        "deliver_needs_upheld": "只有属实的申诉才能超度。"
+        "deliver_needs_upheld": "只有属实的申诉才能超度。",
+        "grievance_too_soon": "上一次申诉判了不属实，还没到能再提的日子。"
       },
       "release_title": "提前释放{{name}}？",
       "release_body": "属实：{{name}}离开枉死城，这桩审判现在就可以认领，不再候到 {{date}}。",
@@ -2816,7 +2817,8 @@
       "decided_at": "审结时间",
       "not_filed": "未申诉",
       "filed_at": "申诉时间",
-      "release_body_at_city_god": "属实：{{name}}离开枉死城，不再候到 {{date}}。案子还在城隍处，解送之后才能认领。"
+      "release_body_at_city_god": "属实：{{name}}离开枉死城，不再候到 {{date}}。案子还在城隍处，解送之后才能认领。",
+      "refile_on": "判不属实之后隔几天才能再提，{{date}} 起可以。"
     },
     "confessions": {
       "title": "四十二条否定告白",
@@ -4915,7 +4917,9 @@
       "dispatch_enabled": "可接收调拨(暂居)",
       "saved": "设置已保存",
       "save_failed": "没能保存设置",
-      "security": "安全"
+      "security": "安全",
+      "wangsi_refile_days": "枉死申诉再提间隔（天）",
+      "wangsi_refile_hint": "申诉判不属实之后，隔这么多天才能再提；0 到 365，留空用默认 7 天"
     }
   },
   "table": {
@@ -6569,7 +6573,7 @@
       "unresolved": "还是没解决",
       "group_terms": "名词解释",
       "q_appeals": "三种申诉有什么不同",
-      "a_appeals": "审判申诉：对已结案审判的结果不服，在截止日前提出，每件审判最多两次，撤回也算一次。转生申诉：转生申请被驳回后，每份申请可以申诉一次。冤情申诉：押在枉死城、认为自己冤死时向城隍提出；查明不属实，之后可以再提。",
+      "a_appeals": "审判申诉：对已结案审判的结果不服，在截止日前提出，每件审判最多两次，撤回也算一次。转生申诉：转生申请被驳回后，每份申请可以申诉一次。冤情申诉：押在枉死城、认为自己冤死时向城隍提出；查明不属实，隔几天可以再提。",
       "q_merit": "功与过",
       "a_merit": "功过记录是这一世的账：做的好事记功，过错记过。两者相减，就是「本世账目」上面那个数。",
       "q_disposition": "处置",
@@ -6643,15 +6647,17 @@
       "note_label": "城隍批语",
       "plea_label": "冤情",
       "plea_required": "写下你的冤情",
-      "file_body": "城隍会调查核实。冤情重大且属实的，提前出枉死城受审；不属实就照旧押到阳寿那一天，之后可以再提。",
+      "file_body": "城隍会调查核实。冤情重大且属实的，提前出枉死城受审；不属实就照旧押到阳寿那一天，隔几天可以再提。",
       "submit": "提交冤情申诉",
       "submitted_toast": "冤情申诉已提交",
       "errors": {
         "not_found": "找不到这件案子",
         "not_pending": "这件案子已经不在审了",
         "not_in_wangsi": "你已不在枉死城，不用申诉",
-        "grievance_open": "这件案子已经申诉过，等城隍核实"
-      }
+        "grievance_open": "这件案子已经申诉过，等城隍核实",
+        "grievance_too_soon": "上一次申诉不属实，要隔几天才能再提"
+      },
+      "refile_on": "{{date}} 起可以再提"
     },
     "accounts": {
       "title": "选一个编号",

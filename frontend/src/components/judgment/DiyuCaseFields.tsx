@@ -11,7 +11,7 @@ import {
   WRONGFUL_DEATH_CAUSES,
   offenceCourt,
 } from "@soulledger/core/domain/diyuCase";
-import { formatIsoDay, isHeldUntilFatedDate } from "@soulledger/core/domain/dates";
+import { formatIsoDay, isHeldUntilFatedDate, localDateString } from "@soulledger/core/domain/dates";
 import type { Locale } from "@soulledger/core/config/locale";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { useToast } from "@/src/contexts/ToastContext";
@@ -138,7 +138,6 @@ export function OffenceField({ judgment, editable }: { judgment: Judgment; edita
 
 export function WangsiPanel({ judgment, editable, viewerId }: { judgment: Judgment; editable: boolean; viewerId?: number }) {
   const { t, locale, formatDate, formatDateTime } = useI18n();
-  const { showToast } = useToast();
   const refresh = useRefresh();
   const causeId = useId();
   const [plea, setPlea] = useState("");
@@ -164,7 +163,7 @@ export function WangsiPanel({ judgment, editable, viewerId }: { judgment: Judgme
   const patch = useMutation({
     mutationFn: (data: Parameters<typeof judgmentApi.update>[1]) => judgmentApi.update(judgment.id, data),
     onSuccess: refresh,
-    onError: () => showToast(t("common.error"), "error"),
+    onError: onRefused,
   });
   const file = useMutation({
     mutationFn: () => wangsiApi.fileGrievance(judgment.id, plea.trim()),
@@ -190,7 +189,10 @@ export function WangsiPanel({ judgment, editable, viewerId }: { judgment: Judgme
       {judgment.grievance_note && <p className="mt-1 whitespace-pre-wrap text-[oklch(var(--color-ink-muted))]">{judgment.grievance_note}</p>}
     </div>
   );
-  const canFile = editable && held && (status === "" || status === "REJECTED");
+  // 判不属实之后隔几天才能再提(天数在殿设置,服务端 409 `grievance_too_soon`)。
+  const refileOn = status === "REJECTED" ? judgment.grievance_refile_on : null;
+  const tooSoon = !!refileOn && refileOn > localDateString();
+  const canFile = editable && held && (status === "" || (status === "REJECTED" && !tooSoon));
 
   return (
     <section className="mt-6" data-testid="desk-wangsi" aria-label={t("judgment.wangsi.title")}>
@@ -229,7 +231,7 @@ export function WangsiPanel({ judgment, editable, viewerId }: { judgment: Judgme
               value={level}
               options={GRIEVANCE_LEVELS.map((m) => ({ value: m, label: t(`judgment.grievance_levels.${m}`) }))}
               onChange={(v) => patch.mutate({ grievance_level: v as Judgment["grievance_level"] })}
-              disabled={patch.isPending}
+              disabled={patch.isPending || mine}
               fill
               className="mt-1"
               data-testid="wangsi-level"
@@ -245,6 +247,9 @@ export function WangsiPanel({ judgment, editable, viewerId }: { judgment: Judgme
       <div className="mt-3">
         <p className={LABEL}>{t("judgment.wangsi.grievance")}</p>
         {!canFile && lastRecord}
+        {editable && held && tooSoon && (
+          <p className={HINT} data-testid="wangsi-refile-on">{t("judgment.wangsi.refile_on", { date: formatIsoDay(refileOn, locale) })}</p>
+        )}
         {canFile && (
           <div className="mt-2 space-y-2">
             <textarea

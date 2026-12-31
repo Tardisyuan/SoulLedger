@@ -102,6 +102,12 @@ it("no grievance: the line follows the server's refusal_code — a case no longe
   expect(screen.getByTestId(`wangsi-status-${J}`).props.children).toBe("已出枉死城");
 });
 
+it("a rejected grievance says from which day it may be filed again, and offers no button before it", () => {
+  wrap(<WangsiLine row={row({ grievance_status: "REJECTED", can_file: false, refusal_code: "grievance_too_soon", refile_on: "2027-02-08" })} />);
+  expect(screen.getByTestId(`wangsi-refile-${J}`).props.children).toBe("2027年2月8日 起可以再提");
+  expect(screen.queryByTestId(`wangsi-file-${J}`)).toBeNull();
+});
+
 it("no row, no line", () => {
   wrap(<WangsiLine row={undefined} />);
   expect(screen.queryByTestId(`wangsi-line-${J}`)).toBeNull();

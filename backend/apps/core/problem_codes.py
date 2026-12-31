@@ -159,6 +159,7 @@ class ProblemCode(StrEnum):
     GREEK_MARK_NOT_APPLICABLE = "greek_mark_not_applicable"
     GRIEVANCE_NOT_MAJOR = "grievance_not_major"
     GRIEVANCE_OPEN = "grievance_open"
+    GRIEVANCE_TOO_SOON = "grievance_too_soon"
     HALL_INACTIVE = "hall_inactive"
     HALL_REQUIRED = "hall_required"
     HANDOVER_BLOCKED = "handover_blocked"

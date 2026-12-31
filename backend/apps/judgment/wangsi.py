@@ -4,7 +4,8 @@
 流程
 * 只对**还押在枉死城**的案子:枉死(`untimely`)、未结案、`held_until` 还没到。
 * 提出(FILED):官员替亡魂记下申诉的内容(必填),或亡魂自己在灵魂 App 里提(`/me/wangsi/`,只能是自己本世的案子,
-  别人的一律 404 `not_found`)。两条路同一个函数、同一套规则。不属实之后可以再提;已提、已属实的不能再提。
+  别人的一律 404 `not_found`)。两条路同一个函数、同一套规则。不属实之后隔 `Tenant.wangsi_refile_days` 天(默认 7,
+  殿可改,用户 2027-01-01)可以再提,次数不限,没到日子 409 `grievance_too_soon`;已提、已属实的不能再提。
 * 审核:这件案子城隍名下的官员,或持 `judgment.assign` 的人(没交城隍的案子只有后者)——
   docs/10 §4.2「向城隍申诉 · 地方层面调查核实」。
   - 属实(UPHELD):只在冤情等级为「重」「极重」时可以(§4.2「若确属冤死且冤情重大 → 可提前释放」),
@@ -17,7 +18,8 @@
     用户 2026-10-29),再超度 —— 此前是 409 `at_city_god` 要官员先去解送。
   - 不属实(REJECTED):照旧押到阳寿那一天。
   - 替亡魂提这一次申诉的官员不能自己判属实(含超度与期满后的属实),403 `own_grievance`(用户 2026-12-31):
-    不然一个人就能代提、定级、放人。判不属实不拦。本殿只有他一名官员时由管理员判。
+    不然一个人就能代提、定级、放人。判不属实不拦。冤情等级同一条规则(`assert_may_set_level`,用户 2027-01-01):
+    能审这件申诉的人才能定,替亡魂提的那位不能定。本殿只有他一名官员时由管理员判。
 * 阳寿到了(或案子已结)而申诉还是 FILED(2026-10-29 审查):仍可审核,只记结论 —— 已经出城,没有什么可提前释放,
   也不能再超度(409 `not_in_wangsi`)。属实记成 UPHELD_LATE(「属实 · 期满出城」),不看冤情等级:等级只决定
   放不放人,这里不放人。不这样,FILED 会永远挂着:审核要求还押,而 `filing_refusal` 又不许再提。
@@ -28,6 +30,8 @@ payload:judgment_id、status、冤情等级;提出另带 via(officer / soul)。�
 推送与通知(2026-10-29 用户决定):四种结论推给灵魂 App(`soul_push.services.WANGSI_STATUS_KINDS`,事件总线接);
 提出时通知城隍名下官员(`_notify_filed`)。两者都在提交之后发。
 """
+import datetime
+
 from django.db import transaction
 from django.utils import timezone
 
@@ -61,7 +65,29 @@ def filing_refusal(judgment: Judgment) -> WangsiRefusedError | None:
     if judgment.grievance_status in (GrievanceStatus.FILED, GrievanceStatus.UPHELD):
         return WangsiRefusedError("A grievance is already filed for this case.", "grievance_open",
                                   grievance_status=judgment.grievance_status)
+    again = refile_on(judgment)
+    if again is not None and hall_today(judgment.tenant) < again:
+        return WangsiRefusedError(f"This grievance was not upheld; another may be filed from {again}.",
+                                  "grievance_too_soon", refile_on=again.isoformat())
     return None
+
+
+def refile_on(judgment: Judgment) -> datetime.date | None:
+    """判不属实之后哪一天起可以再提(殿的日期);没有判过不属实的是 None。"""
+    if judgment.grievance_status != GrievanceStatus.REJECTED or judgment.grievance_decided_at is None:
+        return None
+    return hall_today(judgment.tenant, judgment.grievance_decided_at) + datetime.timedelta(
+        days=judgment.tenant.wangsi_refile_days)
+
+
+def assert_may_set_level(user, judgment: Judgment) -> None:
+    """冤情等级决定放不放人,所以与审核同一个门槛,替亡魂提的那位除外(用户 2027-01-01)。"""
+    if not may_decide(user, judgment):
+        raise WangsiRefusedError("Only the city god's officers, or a hall administrator, set the grievance level.",
+                                 "not_city_god_officer", status=403)
+    if judgment.grievance_filed_by_id is not None and judgment.grievance_filed_by_id == user.pk:
+        raise WangsiRefusedError("You filed this grievance for the soul; another officer sets its level.",
+                                 "own_grievance", status=403)
 
 
 def may_decide(user, judgment: Judgment) -> bool:

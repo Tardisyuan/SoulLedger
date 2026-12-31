@@ -2785,11 +2785,12 @@
         "not_in_wangsi": "This soul is no longer held in the City of Wrongful Death.",
         "grievance_open": "This case already has a grievance.",
         "no_grievance_filed": "No grievance is awaiting review.",
-        "own_grievance": "You filed this grievance for the soul, so only another officer can uphold it.",
+        "own_grievance": "You filed this grievance for the soul, so another officer sets its level and decides whether to uphold it.",
         "grievance_not_major": "Only a major or severe grievance releases the soul early.",
         "not_city_god_officer": "Only this City God’s officers or a hall administrator can review it.",
         "not_pending": "This case is concluded.",
-        "deliver_needs_upheld": "Only an upheld grievance can deliver the soul."
+        "deliver_needs_upheld": "Only an upheld grievance can deliver the soul.",
+        "grievance_too_soon": "The last grievance was not upheld, and the waiting days are not over yet."
       },
       "release_title": "Release {{name}} early?",
       "release_body": "Upheld: {{name}} leaves the City of Wrongful Death, and the judgment can be claimed now instead of on {{date}}.",
@@ -2816,7 +2817,8 @@
       "decided_at": "Decided",
       "not_filed": "Not filed",
       "filed_at": "Filed",
-      "release_body_at_city_god": "Upheld: {{name}} leaves the City of Wrongful Death and is no longer held until {{date}}. The case is still with the City God and can be claimed once sent on."
+      "release_body_at_city_god": "Upheld: {{name}} leaves the City of Wrongful Death and is no longer held until {{date}}. The case is still with the City God and can be claimed once sent on.",
+      "refile_on": "Not upheld: another grievance can be filed from {{date}}."
     },
     "confessions": {
       "title": "The forty-two denials",
@@ -4915,7 +4917,9 @@
       "dispatch_enabled": "Can receive transfers (residence)",
       "saved": "Settings saved",
       "save_failed": "Could not save the settings",
-      "security": "Security"
+      "security": "Security",
+      "wangsi_refile_days": "Days before a grievance may be filed again",
+      "wangsi_refile_hint": "After a grievance is not upheld, the soul waits this many days; 0 to 365, empty uses the default of 7"
     }
   },
   "table": {
@@ -6569,7 +6573,7 @@
       "unresolved": "Still need help",
       "group_terms": "Terms",
       "q_appeals": "The three kinds of appeal",
-      "a_appeals": "Judgment appeal: you dispute a concluded judgment; file it before its deadline, at most twice per judgment, and a withdrawal counts. Rebirth appeal: a rejected rebirth application can be appealed once. Grievance: held in the City of Wrongful Death and believing your death unjust, you petition the City God; if it is found untrue you may file again later.",
+      "a_appeals": "Judgment appeal: you dispute a concluded judgment; file it before its deadline, at most twice per judgment, and a withdrawal counts. Rebirth appeal: a rejected rebirth application can be appealed once. Grievance: held in the City of Wrongful Death and believing your death unjust, you petition the City God; if it is found untrue you may file again after a few days.",
       "q_merit": "Merit and demerit",
       "a_merit": "Your records are this life’s account: good deeds are merit, wrongs are demerit. Merit minus demerit is the number above “This life’s ledger”.",
       "q_disposition": "Disposition",
@@ -6643,15 +6647,17 @@
       "note_label": "The City God’s note",
       "plea_label": "Your grievance",
       "plea_required": "Write down your grievance",
-      "file_body": "The City God will look into it. A grave grievance that proves true releases you early to be judged; if it is not upheld you stay until your fated day, and may file again.",
+      "file_body": "The City God will look into it. A grave grievance that proves true releases you early to be judged; if it is not upheld you stay until your fated day, and may file again after a few days.",
       "submit": "Submit grievance",
       "submitted_toast": "Grievance filed",
       "errors": {
         "not_found": "This case could not be found",
         "not_pending": "This case is no longer pending",
         "not_in_wangsi": "You are no longer held in the City of Wrongful Death",
-        "grievance_open": "A grievance on this case is already awaiting the City God"
-      }
+        "grievance_open": "A grievance on this case is already awaiting the City God",
+        "grievance_too_soon": "Your last grievance was not upheld. Wait a few days before filing again."
+      },
+      "refile_on": "You may file again from {{date}}"
     },
     "accounts": {
       "title": "Choose a number",

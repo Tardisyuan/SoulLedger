@@ -9,6 +9,7 @@ from apps.tenants.models import (
     SELF_SERVICE_SETTING,
     TIMEZONE_SETTING,
     VISIT_SETTINGS,
+    WANGSI_REFILE_SETTING,
     Tenant,
     valid_timezone,
 )
@@ -110,6 +111,8 @@ class TenantSettingsSerializer(serializers.ModelSerializer):
         child=serializers.IntegerField(min_value=0, max_value=100000, allow_null=True), required=False)
     # 审判期限天数(v4 D10,系统自设):1–365;给 null 删掉这个键,回到本文明的默认值(地府 / 希腊 / 欧洲 7,埃及 12)。
     judgment_deadline_days = serializers.IntegerField(min_value=1, max_value=365, required=False, allow_null=True)
+    # 枉死申诉判不属实之后隔几天才能再提(用户 2027-01-01):0–365;给 null 删掉这个键,回到 7 天。
+    wangsi_refile_days = serializers.IntegerField(min_value=0, max_value=365, required=False, allow_null=True)
     # 殿的时区(IANA 名,v4 D12):文书时辰按它写死、概览按它分周。空串删掉这个键,回到本文明的默认值。
     timezone = serializers.CharField(max_length=64, required=False, allow_blank=True)
 
@@ -117,7 +120,7 @@ class TenantSettingsSerializer(serializers.ModelSerializer):
         model = Tenant
         fields = ["display_name_en", "description", "description_en", "dispatch_enabled", "hall_name", "hall_name_en", "hall_name_egy",
                   "soul_rebirth_cooldown_days", "mfa_required_roles", *VISIT_SETTINGS, SELF_SERVICE_SETTING,
-                  "rebirth_monthly_quota", "judgment_deadline_days", "timezone"]
+                  "rebirth_monthly_quota", "judgment_deadline_days", "wangsi_refile_days", "timezone"]
 
     def validate_timezone(self, value):
         value = value.strip()
@@ -168,7 +171,8 @@ class TenantSettingsSerializer(serializers.ModelSerializer):
             instance.settings = merged
         if SELF_SERVICE_SETTING in validated_data:
             instance.settings = {**(instance.settings or {}), SELF_SERVICE_SETTING: validated_data.pop(SELF_SERVICE_SETTING)}
-        for field, key in (("judgment_deadline_days", DEADLINE_SETTING), ("timezone", TIMEZONE_SETTING)):
+        for field, key in (("judgment_deadline_days", DEADLINE_SETTING), ("wangsi_refile_days", WANGSI_REFILE_SETTING),
+                           ("timezone", TIMEZONE_SETTING)):
             if field in validated_data:
                 value = validated_data.pop(field)
                 merged = {k: v for k, v in (instance.settings or {}).items() if k != key}
