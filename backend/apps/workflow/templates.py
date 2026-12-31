@@ -457,9 +457,9 @@ def _designates_nobody(node_name: str) -> bool:
 
 # Valid case types per civilization.
 #
-# EVERY CIVILIZATION ALLOWS `APPEAL`, AND THIS TABLE IS THE THING THAT
-# CHANGED. Until now only the Chinese set carried it, which made *every*
-# European and Egyptian appeal a `ValueError`: `create_from_judgment` sets
+# China and Europe allow `APPEAL`; Greece (2026-10-27) and Egypt (2027-01-01) do not.
+# How Europe got it: only the Chinese set used to carry it, which made *every*
+# European appeal a `ValueError`: `create_from_judgment` sets
 # `case_type = CaseType.APPEAL` unconditionally when `is_appeal=True` and no
 # explicit case type is passed (the default path — `views.create_from_judgment`
 # forwards `request.data.get("case_type")`, i.e. `None`, for a request that only
@@ -469,12 +469,9 @@ def _designates_nobody(node_name: str) -> bool:
 # one that was behind. `create_appeal_workflow` a few hundred lines below writes
 # `case_type=CaseType.APPEAL` for a soul of any civilization and validated
 # nothing at all, so an appeal raised through *that* entry point has always been
-# legal for all three. Two presets say the same: `EUROPEAN_APPEAL` and
-# `EGYPTIAN_APPEAL` in `packages/core/src/config/workflow-templates.ts` are complete
-# flows (Christ · 私审判 …, Isis · 受理 → Nephthys · 复核 → Osiris · 终审) that a
-# user can save and that no judgment could ever be routed to. Two entry points
-# and two presets against one set: the set was widened rather than the other
-# four narrowed.
+# legal there. A preset said the same: `EUROPEAN_APPEAL` in
+# `packages/core/src/config/workflow-templates.ts` is a complete flow (Christ · 私审判 …) that a
+# user could save and that no judgment could ever be routed to. So the set was widened.
 #
 # Both entry points now run this check — see `create_appeal_workflow`, which
 # validates through `validate_civilization_case_type` for the same reason. The

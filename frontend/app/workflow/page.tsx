@@ -49,6 +49,7 @@ const ROW_IDLE = "bg-[oklch(var(--color-surface-1))] border-[oklch(var(--color-l
 const RETIRED_PRESETS: ReadonlySet<TemplateKey> = new Set([
   "CHINESE_ABYSS", "CHINESE_REINCARNATION", "CHINESE_EMERGENCY", "EUROPEAN_HELL_CIRCLE", "EUROPEAN_EMERGENCY",
   "EGYPTIAN_TRIALS", "EGYPTIAN_EMERGENCY",
+  "EGYPTIAN_APPEAL", // 两真之殿的判决不能申诉(2027-01-01)
 ]);
 
 export default function WorkflowPage() {

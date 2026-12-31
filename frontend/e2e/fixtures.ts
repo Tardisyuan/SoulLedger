@@ -1961,7 +1961,7 @@ export class ApiMock {
     const offered: Record<string, string[]> = {
       CHINESE: ["ROUTINE", "APPEAL", "CROSS_REALM", "SPECIAL"],
       EUROPEAN: ["ROUTINE", "APPEAL", "CANONIZATION", "PURGATORY_REVIEW", "HERESY_TRIAL"],
-      EGYPTIAN: ["ROUTINE", "APPEAL", "HEART_WEIGHING", "DIVINE_TRIAL"],
+      EGYPTIAN: ["ROUTINE", "HEART_WEIGHING", "DIVINE_TRIAL"],
       GREEK: ["ROUTINE"],
     };
     this.on("GET", "/workflows/case-types/", (call) => ({
