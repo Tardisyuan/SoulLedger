@@ -256,7 +256,7 @@ describe("CaseDesk", () => {
   describe("on a phone, opening a case is a navigation (?case=)", () => {
     const realMatchMedia = window.matchMedia;
     const phone = (matches: boolean) => {
-      window.matchMedia = ((q: string) => ({ matches: matches && q === "(max-width: 768px)", media: q })) as unknown as typeof window.matchMedia;
+      window.matchMedia = ((q: string) => ({ matches: q === (matches ? "(max-width: 768px)" : "(min-width: 769px)"), media: q, addEventListener: () => {}, removeEventListener: () => {} })) as unknown as typeof window.matchMedia;
     };
     afterEach(() => {
       window.matchMedia = realMatchMedia;
@@ -272,6 +272,18 @@ describe("CaseDesk", () => {
       // with the address unchanged (the mock did not navigate) the desk is still the stack.
       expect(mockReplace).not.toHaveBeenCalled();
       expect(desk()).not.toHaveAttribute("data-open");
+    });
+
+    it("the stack's name is the page's level-one heading on a phone only: the dossier with the <h1> is not drawn there", async () => {
+      for (const narrow of [true, false]) {
+        phone(narrow);
+        const view = renderWithProviders(<CaseDesk />);
+        await screen.findByTestId("desk-row-3");
+        const title = document.getElementById("desk-title");
+        expect(title?.getAttribute("role")).toBe(narrow ? "heading" : null);
+        expect(title?.getAttribute("aria-level")).toBe(narrow ? "1" : null);
+        view.unmount();
+      }
     });
 
     it("leaves the address alone on a desktop click", async () => {
@@ -379,7 +391,7 @@ describe("CaseDesk", () => {
 
     it("opening and closing a case on a phone keeps ?source=", async () => {
       const realMatchMedia = window.matchMedia;
-      window.matchMedia = ((q: string) => ({ matches: q === "(max-width: 768px)", media: q })) as unknown as typeof window.matchMedia;
+      window.matchMedia = ((q: string) => ({ matches: q === "(max-width: 768px)", media: q, addEventListener: () => {}, removeEventListener: () => {} })) as unknown as typeof window.matchMedia;
       try {
         mockSearch = "source=cross";
         window.history.replaceState(null, "", "/desk?source=cross");
@@ -508,7 +520,7 @@ describe("CaseDesk", () => {
     const shown = () => document.querySelector('[data-desk-row][aria-current="true"]')?.getAttribute("data-testid");
 
     it("fades the dossier in on a click, not on J / K or the first paint", async () => {
-      window.matchMedia = ((q: string) => ({ matches: false, media: q })) as unknown as typeof window.matchMedia;
+      window.matchMedia = ((q: string) => ({ matches: false, media: q, addEventListener: () => {}, removeEventListener: () => {} })) as unknown as typeof window.matchMedia;
       renderWithProviders(<CaseDesk />);
       await screen.findByTestId("desk-row-2");
       expect(animate).not.toHaveBeenCalled();
@@ -524,7 +536,7 @@ describe("CaseDesk", () => {
     });
 
     it("does not animate when the system asks for reduced motion", async () => {
-      window.matchMedia = ((q: string) => ({ matches: q.includes("reduce"), media: q })) as unknown as typeof window.matchMedia;
+      window.matchMedia = ((q: string) => ({ matches: q.includes("reduce"), media: q, addEventListener: () => {}, removeEventListener: () => {} })) as unknown as typeof window.matchMedia;
       renderWithProviders(<CaseDesk />);
       await screen.findByTestId("desk-row-2");
       fireEvent.click(screen.getByTestId("desk-row-2"));

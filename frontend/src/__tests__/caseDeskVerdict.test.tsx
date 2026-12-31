@@ -373,7 +373,7 @@ describe("案卷台就地判", () => {
       window.matchMedia = realMatchMedia;
     });
     it("1 and ⌘⏎ do nothing", async () => {
-      window.matchMedia = ((q: string) => ({ matches: q === "(max-width: 768px)", media: q })) as unknown as typeof window.matchMedia;
+      window.matchMedia = ((q: string) => ({ matches: q === "(max-width: 768px)", media: q, addEventListener: () => {}, removeEventListener: () => {} })) as unknown as typeof window.matchMedia;
       await judging();
       await press({ key: "1" });
       await press({ key: "Enter", metaKey: true });
@@ -389,7 +389,7 @@ describe("案卷台就地判", () => {
       window.matchMedia = realMatchMedia;
     });
     it("the row fades out in 120 ms and leaves at once after that", async () => {
-      window.matchMedia = ((q: string) => ({ matches: q === "(prefers-reduced-motion: reduce)", media: q })) as unknown as typeof window.matchMedia;
+      window.matchMedia = ((q: string) => ({ matches: q === "(prefers-reduced-motion: reduce)", media: q, addEventListener: () => {}, removeEventListener: () => {} })) as unknown as typeof window.matchMedia;
       await judging();
       await press({ key: "1" });
       await press({ key: "Enter", metaKey: true });

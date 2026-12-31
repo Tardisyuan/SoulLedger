@@ -118,7 +118,7 @@ it("groups by local day, keeps every step (no ×N), and links each entry to its 
   renderRoute();
   await screen.findAllByTestId("timeline-entry");
   expect(lastParams()).toEqual({ limit: 50 });
-  expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["day(17)", "day(15)"]);
+  expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["day(17)", "day(15)"]);
   // Two identical updates on the 17th stay two entries.
   expect(screen.getAllByTestId("timeline-entry")).toHaveLength(3);
   const links = screen.getAllByRole("link", { name: tZh("audit.timeline.details") });
