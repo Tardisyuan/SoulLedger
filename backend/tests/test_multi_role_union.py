@@ -264,14 +264,18 @@ def test_batch_deactivate_and_activate_are_audited_and_skip_admins_and_self(worl
     AuditLog.objects.all().delete()
     ids = [a.pk, b.pk, other_admin.pk, world["admin"].pk]
     res = world["client"].post("/api/v1/users/batch_deactivate/", {"user_ids": ids}, format="json")
-    assert res.status_code == 200 and res.json() == {"updated": 2, "held": []}
+    skipped = [
+        {"id": str(other_admin.pk), "username": "b_admin2", "reason": "admin_account"},
+        {"id": str(world["admin"].pk), "username": world["admin"].username, "reason": "self"},
+    ]
+    assert res.status_code == 200 and res.json() == {"updated": 2, "held": [], "skipped": skipped}
     assert not User.objects.get(pk=a.pk).is_active and not User.objects.get(pk=b.pk).is_active
     assert User.objects.get(pk=other_admin.pk).is_active
     row = AuditLog.objects.get(action=AuditAction.BATCH_UPDATE)
     assert row.changes["details"] == {"is_active": False} and row.changes["resource_count"] == 2
 
     res = world["client"].post("/api/v1/users/batch_activate/", {"user_ids": ids}, format="json")
-    assert res.json() == {"updated": 2}
+    assert res.json() == {"updated": 2, "skipped": skipped}
     assert User.objects.get(pk=a.pk).is_active
     assert AuditLog.objects.filter(action=AuditAction.BATCH_UPDATE).count() == 2
 

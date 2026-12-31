@@ -5,6 +5,7 @@
  * words as the desk's 个人中心 (`profile.devices.*`).
  */
 import { sessionsApi, type SignInSession } from "@soulledger/core/api/auth";
+import { deviceName } from "@soulledger/core/domain/signInLabels";
 import { useCallback, useRef, useState } from "react";
 import { type ScrollView, View } from "react-native";
 
@@ -62,7 +63,7 @@ export function DevicesScreen({ onBack }: { onBack: () => void }) {
           testID={`device-${s.id}`}
           minHeight={64}
           strong={s.current}
-          title={s.current ? `${s.label} · ${t("profile.devices.this")}` : s.label}
+          title={s.current ? `${deviceName(t, s.label)} · ${t("profile.devices.this")}` : deviceName(t, s.label)}
           lines={[{ one: s.current ? t("profile.devices.in_use") : formatWhen(s.last_seen_at) }]}
           right={
             s.current ? undefined : (

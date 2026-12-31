@@ -137,10 +137,24 @@ def end(record, how, *, request=None):
     return True
 
 
+def end_received(target):
+    """被看的人的会话全部作废了(停用、删除、改密码……):代看令牌也跟着作废,所以还开着的代看当场结束并写审计
+    (走查 5-小15;否则那一行要等到下一次有人开始代看才补上)。`passwords.end_sessions` 调。"""
+    for record in Impersonation.objects.filter(target=target, hall__isnull=True, ended_at__isnull=True):
+        end(record, "target_ended")
+
+
 def close_expired():
     """到点却没人来结束的(标签页关了):补上结束行。惰性执行 —— 下一次开始 / 结束 / 被拒的请求时。"""
     for record in Impersonation.objects.filter(ended_at__isnull=True, expires_at__lte=timezone.now()):
         end(record, "expired")
+
+
+def refuse_ended(token):
+    """认证层在找被看的人之前问:这次代看已经结束就答 403 `impersonation_ended`,让客户端退出代看 ——
+    被看的人停用后,往下走只会是笼统的 401,客户端会把管理员自己的登录当成失效。"""
+    if Impersonation.objects.filter(pk=token.get(IMP_ID), ended_at__isnull=False).exists():
+        raise refuse("impersonation_ended", "代看已结束。")
 
 
 def enforce(request, user, token):

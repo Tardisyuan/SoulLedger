@@ -190,6 +190,25 @@ describe("RecycleBinPage columns", () => {
     expect(top).not.toHaveTextContent("null");
   });
 
+  it.each(["email_taken", "role_invalid"])("an officer who can't come back: says why (%s)", async (code) => {
+    mockUser = { role: "ADMIN", permissions: READ_RESTORE };
+    (recycleBinApi.list as jest.Mock).mockResolvedValue({ data: { count: 1, results: [row({ entity_type: "user", label: "lu_pan" })] } });
+    (recycleBinApi.restore as jest.Mock).mockRejectedValue({ response: { status: 400, data: { detail: "x", code } } });
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "recycle_bin.restore" }));
+    await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith(`recycle_bin.restore_refused.${code}`, "error"));
+    expect(mockShowToast).not.toHaveBeenCalledWith("recycle_bin.restore_error", "error");
+  });
+
+  it("a restored officer is still deactivated, and the toast says so", async () => {
+    mockUser = { role: "ADMIN", permissions: READ_RESTORE };
+    (recycleBinApi.list as jest.Mock).mockResolvedValue({ data: { count: 1, results: [row({ entity_type: "user", label: "lu_pan" })] } });
+    (recycleBinApi.restore as jest.Mock).mockResolvedValue({ data: {} });
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "recycle_bin.restore" }));
+    await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith("recycle_bin.restore_success_user", "success"));
+  });
+
   it("names the missing roles when a template's restore is refused (template_role_missing)", async () => {
     mockUser = { role: "JUDGE", permissions: READ_RESTORE };
     (recycleBinApi.restore as jest.Mock).mockRejectedValue({

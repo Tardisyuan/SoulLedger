@@ -19,6 +19,7 @@ jest.mock("@soulledger/core/api", () => ({
   authApi: {
     requestOfficerReset: jest.fn(),
     confirmOfficerReset: jest.fn(),
+    checkOfficerLink: jest.fn(),
     verifyEmail: jest.fn(),
     sendEmailVerification: jest.fn(),
   },
@@ -40,11 +41,13 @@ jest.mock("@/src/contexts/I18nContext", () => ({
 
 const request = authApi.requestOfficerReset as jest.Mock;
 const confirm = authApi.confirmOfficerReset as jest.Mock;
+const check = authApi.checkOfficerLink as jest.Mock;
 const verify = authApi.verifyEmail as jest.Mock;
 const sendVerification = authApi.sendEmailVerification as jest.Mock;
 
 beforeEach(() => {
   jest.clearAllMocks();
+  check.mockResolvedValue({ data: { state: "ok" } });
   window.history.pushState({}, "", "/");
 });
 
@@ -143,6 +146,20 @@ describe("/reset-password", () => {
       await screen.findByTestId("officer-reset-done");
       expect(screen.queryByTestId("officer-reset-open-app")).not.toBeInTheDocument();
     });
+  });
+
+  it("asks about the link first: a dead one never shows the form", async () => {
+    check.mockResolvedValue({ data: { state: "invalid" } });
+    open("?uid=MQ&token=t");
+    expect(await screen.findByTestId("officer-reset-invalid")).toBeInTheDocument();
+    expect(check).toHaveBeenCalledWith({ kind: "reset", uid: "MQ", token: "t" });
+    expect(screen.queryByTestId("officer-reset-password-form")).not.toBeInTheDocument();
+  });
+
+  it("when the question itself fails, the form is there and the submit decides", async () => {
+    check.mockRejectedValue({ response: { status: 429 } });
+    open("?uid=MQ&token=t");
+    expect(await screen.findByTestId("officer-reset-password-form")).toBeInTheDocument();
   });
 
   it("without a token it is the invalid-link state, not a form", async () => {

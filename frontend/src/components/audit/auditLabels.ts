@@ -12,8 +12,8 @@ export function auditResourceLabel(t: T, resource: string): string {
 }
 
 /**
- * 权限变更时间线默认看的六类资源，与 `AuditLogViewSet.timeline` 的 `permission_resources` 同一份
- * (小写，同 `_meta.label_lower`)。
+ * 权限变更时间线默认看的资源，与 `AuditLogViewSet.timeline` 同一份(小写，同 `_meta.label_lower`)。
+ * `user` 只含官员的角色、兼任、机构变更(5-U7),不含改名、改邮箱。
  */
 export const PERMISSION_RESOURCES = [
   "role",
@@ -22,6 +22,7 @@ export const PERMISSION_RESOURCES = [
   "menubutton",
   "fieldpermission",
   "permission",
+  "user",
 ] as const;
 
 /**

@@ -260,6 +260,7 @@ EDGES = {
     'judgment.JudgmentComment.author->authentication.User': ('user-other', 'BARE', 'global identity: who wrote the comment'),
     'dispatch.CrossTenantJudgment.ended_by->authentication.User': ('user-other', 'BARE', 'global identity: who ended or cancelled the joint bench'),
     'audit.AuditLog.user->authentication.User': ('user-other', 'BARE', 'global identity: the owning account'),
+    'authentication.User.invited_by->authentication.User': ('user-other', 'DB', 'global identity: who sent the last invitation'),
     'authentication.LoginLog.user->authentication.User': ('user-other', 'DB', 'global identity: the owning account'),
     'authentication.MfaRememberedDevice.user->authentication.User': ('user-other', 'DB', 'global identity: the owning account'),
     'authentication.SignInSession.user->authentication.User': ('user-other', 'DB', 'global identity: the owning account (one row per signed-in device; read and ended only through request.user)'),

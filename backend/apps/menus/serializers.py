@@ -1,12 +1,17 @@
 """
 Menu serializers — tree structure with button resources.
 """
+import re
+
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from apps.core.tenant import ADMIN_ROLES
 
 from .models import Menu, MenuButton
+
+#: `/users`, `/audit?tab=logins`: one leading slash (two is another host), no spaces, backslashes or control characters.
+_SITE_PATH = re.compile(r"/(?![/\\])[^\s\\\x00-\x1f]*")
 
 
 class MenuButtonSerializer(serializers.ModelSerializer):
@@ -199,6 +204,30 @@ class MenuCreateUpdateSerializer(serializers.ModelSerializer):
             "visible": {"required": False},
             "cache": {"required": False},
         }
+
+    def validate_parent(self, parent):
+        """Not itself and nothing below it: the web's list hides those, the API did not, and a loop drops the whole
+        branch out of every sidebar (5-小4)."""
+        above, seen = parent, set()
+        while self.instance is not None and above is not None and above.pk not in seen:
+            if above.pk == self.instance.pk:
+                raise serializers.ValidationError(
+                    "A menu cannot sit under itself or one of its own sub-menus.", code="menu_loop")
+            seen.add(above.pk)
+            above = above.parent
+        return parent
+
+    def validate_path(self, path):
+        """A page of this site, and one menu per page (5-小5): `javascript:` and other sites' addresses end up in
+        the sidebar's links. A menu keeps the path it already has, so an old row can still be renamed."""
+        if not path or (self.instance is not None and path == self.instance.path):
+            return path
+        if not _SITE_PATH.fullmatch(path):
+            raise serializers.ValidationError(
+                "The path must be a page of this site, starting with a single /.", code="path_invalid")
+        if Menu.objects.filter(path=path).exists():
+            raise serializers.ValidationError("Another menu already opens this page.", code="path_taken")
+        return path
 
 
 class MenuButtonCreateUpdateSerializer(serializers.ModelSerializer):

@@ -4,7 +4,8 @@ GET  /perm/roles/<id>/members/  持这个角色的人(主角色与兼任都算),
 POST /perm/roles/<id>/members/  一批人授为主角色或兼任,或移除兼任。
 
 规则不在这里另写一份:每个人都过 `assign_roles` 那一套(`role_assignment_refusal`:角色存在、ADMIN 不兼任、
-不授高于自己的、绑殿 ADMIN 不任命 ADMIN)。批里有另一位 ADMIN 时,先过 `_admin_target_refusal`(只许无殿 ADMIN 且带
+不授高于自己的、绑殿 ADMIN 不任命 ADMIN;换了角色就办不下去的在途的事要先到用户页移交、最后一名在任殿管理员不能降级,
+这两样整批 409)。被改的人收到通知。批里有另一位 ADMIN 时,先过 `_admin_target_refusal`(只许无殿 ADMIN 且带
 自己的两步验证码,与 `assign_roles` 同一条;审计 2026-11-11 P-01),被拒整批不动。人从 `scope_to_tenant` 后的用户里找,所以绑殿 ADMIN 只碰得到本殿,
 别殿的 id 与不存在的一样答 `not_found`。任何一人被拒,整批不动 —— 拒绝清单逐人列出。
 审计:每个被改的人一条通用 UPDATE 行(User 的 post_save 信号,事务提交时写,带 role / extra_roles 的前后值),
@@ -18,7 +19,14 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from apps.authentication.serializers import UserManagementSerializer
+from apps.authentication.account_notices import tell_roles
+from apps.authentication.serializers import OpenWorkSerializer, UserManagementSerializer
+from apps.authentication.user_admin import (
+    _admin_target_refusal,
+    _is_last_hall_admin,
+    _work_lost_by_role,
+    role_assignment_refusal,
+)
 from apps.core.pagination import TotalOrderPagination
 from apps.core.permissions import IsAdminPermission
 from apps.core.problems import ProblemSerializer, problem
@@ -45,6 +53,8 @@ class RoleMemberRefusalSerializer(serializers.Serializer):
     username = serializers.CharField(allow_blank=True)
     code = serializers.CharField()
     detail = serializers.CharField()
+    #: 只随 `officer_has_open_work`:新角色办不了的在途件数。
+    open_work = OpenWorkSerializer(required=False)
 
 
 class RoleMembersChangeResultSerializer(serializers.Serializer):
@@ -121,13 +131,12 @@ def _change(user, name, action, kind):
         400: RoleMembersRefusedSerializer,
         403: RoleMembersRefusedSerializer,
         404: ProblemSerializer,
+        409: RoleMembersRefusedSerializer,
     },
 )
 @api_view(["GET", "POST"])
 @permission_classes([IsAuthenticated, IsAdminPermission])
 def role_members(request, pk):
-    from apps.authentication.user_admin import _admin_target_refusal, role_assignment_refusal
-
     role = Role.objects.filter(pk=pk).first()
     if role is None:
         return problem(status.HTTP_404_NOT_FOUND, None, "Role not found")
@@ -172,6 +181,15 @@ def role_members(request, pk):
                                  "code": "forbidden" if refusal[1] == status.HTTP_403_FORBIDDEN else "invalid",
                                  "detail": refusal[0]})
                 continue
+            lost = _work_lost_by_role(user, new_role, extras)
+            if lost or (new_role != "ADMIN" and _is_last_hall_admin(user)):
+                http = status.HTTP_409_CONFLICT
+                refusals.append({"user_id": uid, "username": user.username,
+                                 "code": "officer_has_open_work" if lost else "last_hall_admin",
+                                 "detail": "Hand over the open work on the users page first" if lost
+                                 else "The hall would have no administrator in service",
+                                 **({"open_work": lost} if lost else {})})
+                continue
             plans.append((user, new_role, extras))
         if refusals:
             return problem(http, "refused", refusals=refusals)
@@ -183,5 +201,6 @@ def role_members(request, pk):
             user.save(update_fields=["role", "extra_roles"])  # audit: the generic UPDATE row, on commit
             # Their open sockets re-resolve after commit (decision 10); the HTTP checks change at once.
             push_permission_refresh(user.pk)
+            tell_roles(user, actor=request.user)
             changed += 1
     return Response({"changed": changed, "unchanged": len(plans) - changed})

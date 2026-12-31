@@ -18,7 +18,7 @@ import { UserDeleteDialog } from "@/src/components/users/UserDeleteDialog";
 import { UserRolesDialog } from "@/src/components/users/UserRolesDialog";
 import { UserRoleChips } from "@/src/components/users/UserRoleChips";
 import { UserOrgFilter, UserOrgFilterChip } from "@/src/components/users/UserOrgFilter";
-import { UserBatchBar, useUserSelection, type HeldOfficer } from "@/src/components/users/UserBatchBar";
+import { UserBatchBar, useUserSelection, type HeldOfficer, type SkippedOfficer } from "@/src/components/users/UserBatchBar";
 import { MfaResetDialog } from "@/src/components/users/MfaResetDialog";
 import { PasswordResetDialog } from "@/src/components/users/PasswordResetDialog";
 import { ExportCsvButton } from "@/src/components/ExportCsvButton";
@@ -117,6 +117,7 @@ function UsersRoute() {
   const [deactivateWith, setDeactivateWith] = useState<User | null>(null);
   const [confirmDeactivate, setConfirmDeactivate] = useState<User | null>(null);
   const [held, setHeld] = useState<HeldOfficer[]>([]);
+  const [skipped, setSkipped] = useState<SkippedOfficer[]>([]);
   const [editingUser, setEditingUser] = useState<User | null>(null);
   const [deleteUser, setDeleteUser] = useState<User | null>(null);
   const [rolesUser, setRolesUser] = useState<User | null>(null);
@@ -213,7 +214,7 @@ function UsersRoute() {
       queryClient.invalidateQueries({ queryKey: userKeys.all });
       showToast(t(res.status === 200 ? "officerInvite.resent_toast" : "officerInvite.sent_toast", { email: user.email }), "success");
     },
-    onError: () => showToast(t("users.create_error"), "error"),
+    onError: (error) => toastRefusal(t, error, t("officerInvite.resend_failed")),
   });
 
   /**
@@ -406,7 +407,8 @@ function UsersRoute() {
                 (user.username === located || user.id === justMoved) && LOCATED_BG
               )}
             >
-              {user.username}
+              {/* 用户名最长 150 字(邀请时取邮箱前缀):截断,全名在提示里,不把后面几列挤出表格(5-小3)。 */}
+              <span title={user.username} className="block max-w-44 truncate">{user.username}</span>
             </td>
             {show("email") && <td title={user.email || undefined} className={cn(WIDE_ONLY, "max-w-44 truncate px-3 py-3 text-[oklch(var(--color-ink-muted))]", (user.username === located || user.id === justMoved) && LOCATED_BG)}>
               {user.email}
@@ -435,7 +437,27 @@ function UsersRoute() {
               {user.is_eval_identity && <EvalIdentityTag />}
               {user.invite_pending ? (
                 <span className={cn("inline-flex items-center gap-1 whitespace-nowrap", !user.is_active && "ml-2")} data-testid="invite-pending">
-                  <Badge tone="neutral" glyph="✉">{t("officerInvite.pending_badge")}</Badge>
+                  {user.invite_expired ? (
+                    <Badge tone="warning" glyph="!" data-testid="invite-expired">{t("officerInvite.expired_badge")}</Badge>
+                  ) : (
+                    <Badge tone="neutral" glyph="✉">{t("officerInvite.pending_badge")}</Badge>
+                  )}
+                </span>
+              ) : null}
+              {/* 过期的邀请在格里就能重发(5-U4),放在徽章下面一行,不加宽这一列。 */}
+              {canManage && user.invite_expired ? (
+                <button
+                  type="button"
+                  className="tap mt-1 block text-xs text-[oklch(var(--color-accent-ink))] underline underline-offset-2"
+                  disabled={resendMutation.isPending}
+                  onClick={() => resendMutation.mutate(user)}
+                >
+                  {t("officerInvite.resend")}
+                </button>
+              ) : null}
+              {user.password_reset_pending ? (
+                <span className="mt-1 block text-xs text-[oklch(var(--color-ink-muted))]" data-testid="password-reset-pending">
+                  {t("users.password_reset_pending")}
                 </span>
               ) : null}
             </td>}
@@ -452,7 +474,7 @@ function UsersRoute() {
                 menuLabel={t("users.row_menu", { name: user.username })}
                 primary={canManage ? { label: t("common.edit"), onSelect: () => setEditingUser(user) } : undefined}
                 items={[
-                  // 「重发邀请」在菜单里:放在状态格里会把 1440 的八列撑出表格,「编辑」被切在屏外。
+                  // 还没过期的邀请只在菜单里重发;过期的在状态格里另有一颗(换行放,不撑宽 1440 的八列)。
                   ...(canManage && user.invite_pending ? [{ key: "resend", label: t("officerInvite.resend"), onSelect: () => resendMutation.mutate(user) }] : []),
                   ...(canManage && user.mfa?.enabled ? [{ key: "mfa", label: t("mfa.admin.reset"), onSelect: () => setResetMfaUser(user) }] : []),
                   // 以此人身份查看(W6):只给管理员(ADMIN / SYSTEM_ADMIN);另一位管理员、自己、停用与灵魂账号的行不出现。
@@ -515,7 +537,16 @@ function UsersRoute() {
       </div>
       </div>
 
-      {canManage && <UserBatchBar selection={selection} onHeld={setHeld} />}
+      {canManage && <UserBatchBar selection={selection} onHeld={setHeld} onSkipped={setSkipped} />}
+      {canManage && skipped.length > 0 && (
+        <ul aria-label={t("users.batch.skipped_region")} className="mt-2 divide-y divide-[oklch(var(--color-block))] border border-[oklch(var(--color-block))]">
+          {skipped.map((s) => (
+            <li key={s.id} className="px-4 py-2 text-sm">
+              {t("users.batch.skipped_row", { name: s.username || `#${s.id}`, reason: t(`users.batch.skipped_reason.${s.reason}`) })}
+            </li>
+          ))}
+        </ul>
+      )}
       {canManage && held.length > 0 && (
         <ul aria-label={t("users.batch.held_region")} className="mt-2 divide-y divide-[oklch(var(--color-block))] border border-[oklch(var(--color-block))]">
           {held.map((h) => {

@@ -1,8 +1,8 @@
 """官员 App 的指纹登录凭据(模型见 `OfficerDeviceLogin`;灵魂端的同形在 `apps/soul_accounts/device_login.py`)。
 
-**吊销时机**:改密码 / 邮箱重置 / 管理员重置 / 停用 / 管理员强退这个人 → `signin_sessions.revoke_all`
-(全部经 `passwords.end_sessions`;改密码的这台带着 `keep` 留下)标 `password_changed`;「退出其他全部」与退出某一台
-(本人或管理员)→ `signed_out`;这部手机自己关 → `turned_off`。本人在这部手机上按「退出登录」**不**作废
+**吊销时机**:改密码 / 邮箱重置 / 管理员重置密码 → `signin_sessions.revoke_all`(全部经 `passwords.end_sessions`;
+改密码的这台带着 `keep` 留下)标 `password_changed`;停用、删除 → `deactivated`;重置两步验证、迁殿、管理员强退这个人、
+「退出其他全部」与退出某一台(本人或管理员)→ `signed_out`;这部手机自己关 → `turned_off`。本人在这部手机上按「退出登录」**不**作废
 (便捷度研究 §1 原则 2:生物登录凭据退出时留着,「换一个账号」时清并吊销)。调用方负责事务。
 """
 import secrets
@@ -32,7 +32,7 @@ def find(username, raw) -> OfficerDeviceLogin | None:
     """凭据哈希对上、且属于叫 `username` 的那个账号的一行(吊销的也返回,好说原因)。别人的凭据配别人的用户名 → None。"""
     digest = _hash_device(raw or "")  # 哈希先算:用户名存不存在,耗时一样
     return OfficerDeviceLogin.objects.select_related("user", "user__tenant").filter(
-        credential_hash=digest, user__username=username).first()
+        credential_hash=digest, user__username__iexact=username).first()
 
 
 def bind(row, session) -> None:

@@ -3,21 +3,25 @@ Auth serializers: register, login, user profile.
 """
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.utils import timezone
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
-from rest_framework.exceptions import APIException
+from rest_framework.exceptions import APIException, AuthenticationFailed
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from rest_framework_simplejwt.serializers import TokenRefreshSerializer as SimpleJWTTokenRefreshSerializer
 from rest_framework_simplejwt.settings import api_settings as simplejwt_settings
 
 from apps.core.problems import ProblemSerializer
+from apps.core.request_local import set_current_user
 from apps.core.tenant import is_admin, is_civilization_admin, is_hall_less_admin, is_tenant_exempt, reaches_hall
 from apps.org.models import Organization
 from apps.souls.models import Civilization
 from apps.tenants.models import Tenant
 
 from . import signin_sessions
-from .models import OfficerMfa
+from .login_identity import login_account, username_taken
+from .models import OfficerMfa, UserRole
+from .officer_invite import awaits_reset, expires_at, is_pending
 from .passwords import RoleMinimumLengthValidator, password_change_required, weak_password_reasons
 from .tokens import RefreshToken
 
@@ -307,7 +311,8 @@ class MfaRequiredResponseSerializer(serializers.Serializer):
 
 
 class LoginFailedResponseSerializer(ProblemSerializer):
-    """Doc-only: the 401 body of `LoginView` for wrong credentials.
+    """Doc-only: the 401 body of `LoginView` for wrong credentials (`code` `authentication_failed`), and for the
+    right password of a deactivated officer account (`account_disabled`).
 
     `remaining_attempts` is how many more failures this client IP may make
     before the next request is refused with 429 (0 means the next one is).
@@ -330,28 +335,6 @@ class HallChoiceResponseSerializer(ProblemSerializer):
     """Doc-only: the 409 body of the officer login (`code` is `hall_required`)."""
 
     halls = LoginHallSerializer(many=True)
-
-
-def login_username(identifier):
-    """The login identifier → the username to authenticate (O4, 2026-11-15 user decision).
-
-    Contains `@` and no account is literally named that → the username of the one live, active
-    officer whose **verified** email it is. Otherwise the identifier unchanged — so an unknown,
-    unverified or soul address goes on to `authenticate()` as a username that does not exist,
-    and the backend runs its usual dummy hash and answers the same `no_active_account` as a wrong
-    password: no account-existence leak, comparable timing. Live-row emails are unique
-    (`unique_user_email_among_live_rows`), so at most one row matches; `[:2]` is belt and braces.
-    The throttle in `LoginView` keys on the raw identifier lower-cased — for an email, the address.
-    """
-    if "@" not in identifier or User.objects.filter(username=identifier).exists():
-        return identifier
-    email = identifier.strip()
-    found = list(
-        User.objects.filter(email__iexact=email, email_verified_address__iexact=email,
-                            is_active=True, is_deleted=False)
-        .exclude(role="SOUL").values_list("username", flat=True)[:2]
-    )
-    return found[0] if len(found) == 1 else identifier
 
 
 class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
@@ -381,8 +364,6 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
         # validate 之后:密码已校验通过,但令牌与 last_login 都还没写。
         # 答的是与「密码错」同一句话 —— 这个端点不替人确认某个灵魂账号的密码是对的。
         if getattr(user, "role", None) == "SOUL":
-            from rest_framework.exceptions import AuthenticationFailed
-
             raise AuthenticationFailed(
                 cls.default_error_messages["no_active_account"], "no_active_account"
             )
@@ -396,9 +377,26 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
         # TokenObtainPairSerializer.validate, restated so the token can be
         # marked *before* it is serialised: `super().validate` would hand back
         # strings already carrying the default expiry.
-        attrs[self.username_field] = login_username(attrs[self.username_field])
-        super(TokenObtainPairSerializer, self).validate(attrs)
+        self._check_password(login_account(attrs[self.username_field]), attrs)
         return self._finish(attrs)
+
+    def _check_password(self, account, attrs):
+        """密码对就设好 `self.user`,否则 401 `no_active_account`(拦在这里的都不写令牌与 last_login)。
+
+        停用的官员账号:**密码对**才答 `account_disabled`(5-U3)。密码错、账号不存在、已删除、灵魂账号都是同一句,
+        而且每条路都恰好算一次密码哈希,从答话和耗时都看不出这个名字有没有账号。限流在 `LoginView`,这一种也照样计一次失败。"""
+        if account is not None and not account.is_active and account.role != "SOUL":
+            if account.check_password(attrs["password"]):
+                raise AuthenticationFailed("This account is deactivated.", "account_disabled")
+            raise self._refused()
+        if account is not None:
+            attrs[self.username_field] = account.username
+        super(TokenObtainPairSerializer, self).validate(attrs)  # authenticates → self.user
+        if self.user.is_deleted:  # Django 按 `_default_manager` 找人,那是连删除的一起看的 `all_objects`
+            raise self._refused()
+
+    def _refused(self):
+        return AuthenticationFailed(self.default_error_messages["no_active_account"], "no_active_account")
 
     def _finish(self, attrs, *, device_login=None):
         """Password settled for `self.user`: a second step if they have 2FA, else tokens.
@@ -431,6 +429,8 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
 def issue_tokens(user, *, remember: bool, officer_app: bool = False, session=None) -> dict:
     """登录成功的那份响应:access / refresh / user。密码登录与两步验证第二步共用。
     `session`(`SignInSession`)的 `sid` 写进刷新令牌,这台设备整条轮换血统共用它。"""
+    # 这一刻起请求就是本人的:下面写 `last_login` 的那条审计记在本人名下,不是 System。请求结束时中间件清掉。
+    set_current_user(user)
     refresh = CustomTokenObtainPairSerializer.get_token(user)
     if session is not None:
         signin_sessions.attach(refresh, session)
@@ -481,7 +481,8 @@ class OfficerTokenObtainPairSerializer(CustomTokenObtainPairSerializer):
     that stops being true (and is what `tenant_code` answers). The password is
     verified BEFORE any hall is revealed, and every failure is the same
     `no_active_account` — a wrong password, an unknown name, a soul account and a
-    hall hint that does not match are indistinguishable from outside.
+    hall hint that does not match are indistinguishable from outside. A deactivated officer
+    with the right password is told so (`account_disabled`, `_check_password`).
     """
 
     tenant_code = serializers.CharField(required=False, allow_blank=True, write_only=True)
@@ -492,12 +493,10 @@ class OfficerTokenObtainPairSerializer(CustomTokenObtainPairSerializer):
         return list(User.objects.filter(username=username).select_related("tenant"))
 
     def validate(self, attrs):
-        from rest_framework.exceptions import AuthenticationFailed
-
-        refused = AuthenticationFailed(self.default_error_messages["no_active_account"], "no_active_account")
+        refused = self._refused()
         hint = (attrs.get("tenant_code") or "").strip()
-        attrs["username"] = login_username(attrs["username"])
-        accounts = self.accounts_named(attrs["username"])
+        account = login_account(attrs["username"])
+        accounts = self.accounts_named(account.username if account is not None else attrs["username"])
         if len(accounts) > 1:
             matches = [u for u in accounts
                        if u.is_active and u.role != "SOUL" and u.check_password(attrs["password"])]
@@ -512,7 +511,7 @@ class OfficerTokenObtainPairSerializer(CustomTokenObtainPairSerializer):
                 ])
             self.user = matches[0]
         else:
-            super(TokenObtainPairSerializer, self).validate(attrs)  # authenticates → self.user
+            self._check_password(account, attrs)
             if hint and not (self.user.tenant_id and self.user.tenant.code == hint):
                 raise refused
         if self.user.role == "SOUL":
@@ -552,7 +551,7 @@ class UserSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ["id", "username", "email", "email_verified", "role", "tenant", "civilization", "first_name", "last_name", "is_active", "display_name", "organization", "position", "mfa_enabled", "mfa_required", "password_change_required", "mfa_setup_required", "permissions"]
+        fields = ["id", "username", "email", "email_verified", "role", "tenant", "civilization", "first_name", "last_name", "is_active", "display_name", "organization", "position", "mfa_enabled", "mfa_required", "password_change_required", "mfa_setup_required", "permissions", "sole_system_admin"]
         read_only_fields = ["id", "is_active", "username", "role", "civilization", "organization", "position"]
 
     #: Same list as the login payload's `user.permissions` (`UserWithTenantSerializer.get_permissions`):
@@ -564,6 +563,14 @@ class UserSerializer(serializers.ModelSerializer):
         from apps.perm.services import get_role_permission_codenames
 
         return get_role_permission_codenames(obj.role, obj.extra_roles, user=obj)
+
+    #: 平台上只剩这一位系统管理员(DECISIONS 5-U9):个人中心据此提醒再开一位。别的角色恒为 false。
+    sole_system_admin = serializers.SerializerMethodField()
+
+    def get_sole_system_admin(self, obj) -> bool:
+        if obj.role != UserRole.SYSTEM_ADMIN:
+            return False
+        return not User.objects.filter(role=UserRole.SYSTEM_ADMIN, is_active=True).exclude(pk=obj.pk).exists()
 
     #: 邮箱已验证(官员邮箱重置密码的前提);改邮箱即变回 false。见 `User.email_verified`。
     email_verified = serializers.BooleanField(read_only=True)
@@ -712,7 +719,7 @@ class UserManagementSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ['id', 'username', 'email', 'first_name', 'last_name', 'role', 'tenant', 'civilization', 'organization', 'position', 'actor', 'is_active', 'create_time', 'avatar', 'is_eval_identity', 'extra_roles', 'mfa', 'invite_pending']
+        fields = ['id', 'username', 'email', 'first_name', 'last_name', 'role', 'tenant', 'civilization', 'organization', 'position', 'actor', 'is_active', 'create_time', 'avatar', 'is_eval_identity', 'extra_roles', 'mfa', 'invite_pending', 'invite_expired', 'password_reset_pending']
         read_only_fields = ['id', 'create_time', 'extra_roles', 'civilization']
 
     # 担任神祇:审批流程的站点指名神祇,这里说这个账号是哪一位(`ApprovalNode.can_approve`)。
@@ -747,11 +754,19 @@ class UserManagementSerializer(serializers.ModelSerializer):
     # 邀请了、还没设密码(第五十四批,用户 2026-10-26 定):列表打「待接受邀请」,同一邮箱再邀请一次即重发。
     # 评测官员同样没有可用密码,但不是被邀请的人,除外。
     invite_pending = serializers.SerializerMethodField()
+    #: 邀请过了 7 天还没接受(5-U4):列表标「已过期」,给一键重发。
+    invite_expired = serializers.SerializerMethodField()
+    #: 登录过的人,密码被管理员重置了、还没重设(5-小13):不是「待接受邀请」。
+    password_reset_pending = serializers.SerializerMethodField()
 
     def get_invite_pending(self, obj) -> bool:
-        from apps.authentication.officer_invite import is_pending
+        return is_pending(obj) and not awaits_reset(obj) and not self.get_is_eval_identity(obj)
 
-        return is_pending(obj) and not self.get_is_eval_identity(obj)
+    def get_invite_expired(self, obj) -> bool:
+        return self.get_invite_pending(obj) and expires_at(obj) <= timezone.now()
+
+    def get_password_reset_pending(self, obj) -> bool:
+        return awaits_reset(obj)
 
     def get_is_eval_identity(self, obj) -> bool:
         from apps.soul_assist.eval_identities import tagged_ids
@@ -819,6 +834,12 @@ class UserCreateSerializer(serializers.ModelSerializer):
         """See `validate_email_is_unclaimed` (BP-04)."""
         return validate_email_is_unclaimed(value, self.instance)
 
+    def validate_username(self, value):
+        """登录不分大小写,所以只差大小写的用户名不能并存。一字不差的撞名由字段自带的唯一校验答。"""
+        if username_taken(value):
+            raise serializers.ValidationError("A user with that username already exists.", code="unique")
+        return value
+
     def validate(self, attrs):
         request = self.context.get('request')
         caller = getattr(request, 'user', None) if request is not None else None
@@ -867,6 +888,11 @@ class UserCreateSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(
                 {'tenant': 'An administrator needs a hall, or a civilization to administer.'})
 
+        # 停用的殿不收新的人(5-U1);邀请与 CSV 导入同一条,在视图里。
+        if attrs.get('tenant') is not None and not attrs['tenant'].is_active:
+            raise serializers.ValidationError(
+                {'tenant': serializers.ErrorDetail('This hall is closed and takes no new officers.', code='hall_inactive')})
+
         organization = attrs.get('organization')
         if organization is not None:
             tenant = attrs.get('tenant')
@@ -904,7 +930,10 @@ class UserUpdateSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ['email', 'first_name', 'last_name', 'role', 'is_active', 'organization', 'position', 'actor']
+        fields = ['email', 'first_name', 'last_name', 'role', 'is_active', 'organization', 'position', 'actor', 'handover_to']
+
+    #: 换角色时把手上在途的事一并交给谁(`UserViewSet.update` 读原始请求;这里只为写进接口文档)。
+    handover_to = serializers.IntegerField(write_only=True, required=False, allow_null=True)
 
     def validate_email(self, value):
         """See `validate_email_is_unclaimed` (BP-04). `self.instance` is the
@@ -981,6 +1010,7 @@ class UserUpdateSerializer(serializers.ModelSerializer):
         return value
 
     def update(self, instance, validated_data):
+        validated_data.pop('handover_to', None)
         # The new main role is no longer an additional one too (`assign_roles` drops it the same way).
         role = validated_data.get('role')
         if role and role in (instance.extra_roles or []):
@@ -1116,16 +1146,25 @@ class UserBatchRequestSerializer(serializers.Serializer):
     user_ids = serializers.ListField(child=serializers.IntegerField(min_value=1), min_length=1, max_length=200)
 
 
+class SkippedOfficerSerializer(serializers.Serializer):
+    """One selected account a batch toggle left alone, and why (5-小14). `username` is blank for `not_found`: an id
+    outside the caller's reach says nothing about whose it is."""
+
+    id = serializers.CharField()
+    username = serializers.CharField(allow_blank=True)
+    reason = serializers.ChoiceField(choices=["not_found", "self", "admin_account", "target_outranks_caller",
+                                              "already_active", "already_inactive"])
+
+
 class UserBatchUpdateResultSerializer(serializers.Serializer):
     """`{"updated": N}` — what `batch_activate` and `batch_deactivate` return.
 
-    Schema-only, never instantiated. `updated` is the row count from a single
-    `QuerySet.update()`, so it counts rows the tenant filter actually reached,
-    not the ids the caller sent — a caller passing ids from another tenant gets
-    a smaller number, not an error.
+    Schema-only, never instantiated. `updated` counts the accounts whose state actually changed; everyone else in
+    the selection is in `skipped` with the reason (or in `held`, see below), so the numbers add up.
     """
 
     updated = serializers.IntegerField()
+    skipped = SkippedOfficerSerializer(many=True)
 
 
 class HeldOfficerSerializer(serializers.Serializer):
@@ -1187,6 +1226,8 @@ class AssignRolesSerializer(SecondFactorProofSerializer):
 
     role = serializers.CharField(required=False)
     extra_roles = serializers.ListField(child=serializers.CharField(), required=False)
+    #: 新角色办不了手上在途的事时,交给本殿哪位官员(同 `deactivate`);不带则 409 `officer_has_open_work`。
+    handover_to = serializers.IntegerField(required=False, allow_null=True)
 
 
 class PasswordResetResultSerializer(serializers.Serializer):

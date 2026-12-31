@@ -296,7 +296,8 @@ export const webPlatform: PlatformAdapter = {
     if (window.location.pathname === "/login" || window.location.pathname.startsWith("/login/")) return;
     // Back here after signing in again (W1); `returnTo.ts` refuses anything that is not a same-origin path.
     rememberReturnTo(window.location.pathname + window.location.search);
-    window.location.href = "/login";
+    // `expired`: the sign-in page says why the operator is there (walk 2, 6-小22).
+    window.location.href = "/login?expired=1";
   },
 };
 

@@ -18,9 +18,8 @@ interface UserDeleteDialogProps {
 }
 
 /**
- * 删除用户。User 是软删(AuditUserFields),但**不进回收站**(apps/core/recycle_bin.py 没有
- * 登记它),界面上拿不回来 —— 不可撤回,所以按规则走「输入名称以确认」:输入用户名,
- * 危险按钮在名字对上之前禁用。此前是一对手搓按钮,确认键是 10% 红底。
+ * 删除用户:进回收站,能恢复(DECISIONS 5-U8),恢复的账号是停用的,要再启用。人仍立即下线、登录不了,
+ * 所以照旧「输入名称以确认」:输入用户名,危险按钮在名字对上之前禁用。
  */
 export function UserDeleteDialog({ user, isOpen, onClose, onConfirm }: UserDeleteDialogProps) {
   const { t } = useI18n();
@@ -54,6 +53,7 @@ export function UserDeleteDialog({ user, isOpen, onClose, onConfirm }: UserDelet
       message={
         <div className="space-y-4">
           <p>{t("users.delete_confirm")}</p>
+          <p className="text-[oklch(var(--color-ink-muted))]">{t("users.delete_note")}</p>
           {user && (
             <div className="border border-[oklch(var(--color-line))] p-3 space-y-1">
               <p className="font-medium">

@@ -46,7 +46,8 @@ class OfficerDeviceLoginCredentialSerializer(serializers.Serializer):
 
 
 class OfficerDeviceLoginRefusalSerializer(ProblemSerializer):
-    """`code`:device_login_revoked(401,带 `reason`:password_changed / signed_out / turned_off)、
+    """`code`:device_login_revoked(401,带 `reason`:password_changed / signed_out / turned_off / deactivated)、
+    account_disabled(401,凭据对但账号已停用)、
     device_login_invalid(401)、login_locked(429,见 `LoginLockedResponseSerializer`)。"""
 
     reason = serializers.CharField(required=False)
@@ -54,7 +55,7 @@ class OfficerDeviceLoginRefusalSerializer(ProblemSerializer):
 
 class OfficerDeviceTokenSerializer(OfficerTokenObtainPairSerializer):
     """`OfficerTokenObtainPairSerializer` 的第一步换成凭据:用户名 + 凭据 → 同一个 `_finish`(两步验证照常)。
-    别人的凭据配这个用户名、停用的账号、灵魂账号 → 与「不认识」同一句 `device_login_invalid`。"""
+    别人的凭据配这个用户名、删除的账号、灵魂账号 → 与「不认识」同一句 `device_login_invalid`。"""
 
     credential = serializers.CharField(max_length=128, write_only=True)
 
@@ -66,7 +67,10 @@ class OfficerDeviceTokenSerializer(OfficerTokenObtainPairSerializer):
     def validate(self, attrs):
         row = device_login.find(attrs[self.username_field], attrs["credential"])
         user = row.user if row is not None else None
-        if user is None or not user.is_active or user.role == "SOUL":
+        if user is not None and not user.is_active and not user.is_deleted and user.role != "SOUL":
+            # 凭据对上了 = 本人的手机,与密码对同一条规则(`_check_password`):说清是停用。
+            raise Problem(status.HTTP_401_UNAUTHORIZED, "account_disabled", "账号已停用,请联系管理员。")
+        if user is None or user.is_deleted or user.role == "SOUL":
             raise Problem(status.HTTP_401_UNAUTHORIZED, "device_login_invalid", "用户名或凭据错误。")
         if row.revoked_at is not None:
             raise Problem(status.HTTP_401_UNAUTHORIZED, "device_login_revoked", "这部手机的指纹登录已失效。",

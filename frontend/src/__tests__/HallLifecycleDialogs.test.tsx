@@ -1,6 +1,6 @@
 /**
  * 建殿 / 停用(第五十四批 K-2、K-3):文明没有默认值、选好之前不能提交;种子殿代号配错文明的错误挂在文明下;
- * 停用确认写两条后果和「殿不能删除」,确认按钮不是危险色。
+ * 停用确认写三条后果、手上还有多少件(5-U1)和「殿不能删除」,确认按钮不是危险色。
  */
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { tenantsApi, type Tenant } from "@soulledger/core/api";
@@ -9,7 +9,7 @@ import { renderWithProviders } from "./support/render";
 
 jest.mock("@soulledger/core/api", () => ({
   ...jest.requireActual("@soulledger/core/api"),
-  tenantsApi: { create: jest.fn(), deactivate: jest.fn(), activate: jest.fn() },
+  tenantsApi: { create: jest.fn(), deactivate: jest.fn(), activate: jest.fn(), overview: jest.fn() },
 }));
 jest.mock("@/src/contexts/ToastContext", () => require("./support/mocks").toastMock());
 jest.mock("@/src/contexts/I18nContext", () => require("./support/mocks").i18nMock({ params: "paren", locale: "zh-Hans", hydrated: true }));
@@ -21,7 +21,10 @@ function wrap(ui: React.ReactElement) {
   return renderWithProviders(ui, { i18n: false });
 }
 
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => {
+  jest.clearAllMocks();
+  (tenantsApi.overview as jest.Mock).mockResolvedValue({ data: [] });
+});
 
 describe("hallCreateErrors", () => {
   it("文明配错挂在文明下,用翻译后的文明名", () => {
@@ -64,13 +67,14 @@ describe("新建殿", () => {
 describe("停用确认", () => {
   const hall = { id: 3, code: "DIYU_3", display_name: "第三殿", is_active: true } as Tenant;
 
-  it("两条后果分行写、说明殿不能删除;确认按钮是主色不是危险色;确认后停用", async () => {
+  it("三条后果分行写、说明殿不能删除;确认按钮是主色不是危险色;确认后停用", async () => {
     (tenantsApi.deactivate as jest.Mock).mockResolvedValue({ data: { ...hall, is_active: false } });
     const onClose = jest.fn();
     wrap(<DeactivateHallDialog tenant={hall} onClose={onClose} />);
     expect(screen.getAllByRole("listitem").map((li) => li.textContent)).toEqual([
       "halls.deactivate_no_souls",
       "halls.deactivate_no_deaths",
+      "halls.deactivate_no_officers",
     ]);
     expect(screen.getByText("halls.deactivate_reversible")).toBeInTheDocument();
     const confirm = screen.getByTestId("hall-deactivate-confirm");
@@ -79,5 +83,27 @@ describe("停用确认", () => {
     await waitFor(() => expect(tenantsApi.deactivate).toHaveBeenCalledWith("DIYU_3"));
     expect(tenantsApi.activate).not.toHaveBeenCalled();
     await waitFor(() => expect(onClose).toHaveBeenCalled());
+  });
+
+  it("列出这一殿手上还有多少件,别殿的不算,0 件的不列;读不到时说读不到,照样能停用", async () => {
+    const row = (code: string, n: number) => ({
+      code, is_active: true, open_appeals: 0,
+      todo: { approvals: n, dispatch_proposals: 0, cooldowns: 0, letters_awaiting: 0, total: n },
+      judgments: { at_city_god: n, held: 0, claimed: n, unclaimed: 1 },
+    });
+    (tenantsApi.overview as jest.Mock).mockResolvedValue({ data: [row("OTHER", 50), row("DIYU_3", 2)] });
+    const hall = { code: "DIYU_3", display_name: "第三殿" } as Tenant;
+    const view = wrap(<DeactivateHallDialog tenant={hall} onClose={jest.fn()} />);
+    const box = screen.getByTestId("hall-in-hand");
+    await waitFor(() => expect(box).toHaveTextContent("halls.in_hand_judgments(5)"));
+    expect(box).toHaveTextContent("halls.in_hand_todo(2)");
+    expect(box).not.toHaveTextContent("halls.in_hand_appeals");
+    expect(box).not.toHaveTextContent("50");
+    view.unmount();
+
+    (tenantsApi.overview as jest.Mock).mockRejectedValue(bad({}));
+    wrap(<DeactivateHallDialog tenant={hall} onClose={jest.fn()} />);
+    expect(await screen.findByText("halls.in_hand_unknown")).toBeInTheDocument();
+    expect(screen.getByTestId("hall-deactivate-confirm")).not.toBeDisabled();
   });
 });

@@ -134,7 +134,10 @@ class TestSignIn:
         _, credential = _on(officer)
         type(officer).objects.filter(pk=officer.pk).update(is_active=False)
         res = _device_login(credential)
-        assert res.status_code == 401 and res.data["code"] == "device_login_invalid"
+        # The right credential was sent, so the person may be told why (DECISIONS 5-U3); a guess may not.
+        assert res.status_code == 401 and res.data["code"] == "account_disabled"
+        guessed = _device_login("not-a-credential")
+        assert guessed.status_code == 401 and guessed.data["code"] == "device_login_invalid"
 
     def test_wrong_credentials_spend_the_password_login_budget(self, officer):
         client = APIClient(REMOTE_ADDR="198.51.100.250")
@@ -183,7 +186,7 @@ class TestInvalidation:
         _, credential = _on(officer)
         res = officer_client(admin_user).patch(f"/api/v1/users/{officer.pk}/", {"is_active": False}, format="json")
         assert res.status_code == 200, res.content
-        assert OfficerDeviceLogin.objects.get().revoked_reason == "password_changed"
+        assert OfficerDeviceLogin.objects.get().revoked_reason == "deactivated"
 
     def test_signing_that_device_out_ends_it_and_only_it(self, officer):
         tokens, credential = _on(officer)

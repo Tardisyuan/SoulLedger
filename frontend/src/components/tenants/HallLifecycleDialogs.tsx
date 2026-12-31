@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { tenantsApi, type Tenant, type TenantCreateBody } from "@soulledger/core/api";
 import { problemFieldCodes, problemFieldErrors, responseStatus } from "@soulledger/core/api/client";
 import { tenantKeys } from "@soulledger/core/query_keys";
@@ -147,11 +147,24 @@ export function CreateHallDialog({ onClose, onCreated }: { onClose: () => void; 
 }
 
 /**
- * 停用确认(K-3):不用危险色 —— 可逆、不删数据。两条后果分行写,第二条点明「重试也一样」;末句「殿不能删除」。
+ * 停用确认(K-3):不用危险色 —— 可逆、不删数据。后果分行写;末句「殿不能删除」。
+ * 停用只停收新的,在办的照常办完(5-U1),所以先列出手上还有多少件;读不到就说读不到,不挡停用。
  */
 export function DeactivateHallDialog({ tenant, onClose }: { tenant: Tenant; onClose: () => void }) {
   const { t, locale } = useI18n();
   const deactivate = useHallActiveMutation(onClose);
+  const overview = useQuery({
+    queryKey: tenantKeys.overview,
+    queryFn: () => tenantsApi.overview().then((r) => r.data),
+  });
+  const row = overview.data?.find((h) => h.code === tenant.code);
+  const inHand = row
+    ? [
+        ["halls.in_hand_judgments", row.judgments.at_city_god + row.judgments.held + row.judgments.claimed + row.judgments.unclaimed] as const,
+        ["halls.in_hand_todo", row.todo.total] as const,
+        ["halls.in_hand_appeals", row.open_appeals] as const,
+      ].filter(([, n]) => n > 0)
+    : [];
   return (
     <BaseModal
       isOpen
@@ -179,7 +192,26 @@ export function DeactivateHallDialog({ tenant, onClose }: { tenant: Tenant; onCl
         <ul className="m-0 list-disc pl-6">
           <li>{t("halls.deactivate_no_souls")}</li>
           <li>{t("halls.deactivate_no_deaths")}</li>
+          <li>{t("halls.deactivate_no_officers")}</li>
         </ul>
+        <div data-testid="hall-in-hand" aria-live="polite">
+          {overview.isLoading ? (
+            <p className="m-0 text-[oklch(var(--color-ink-muted))]">{t("common.loading")}</p>
+          ) : !row ? (
+            <p className="m-0 text-[oklch(var(--color-ink-muted))]">{t("halls.in_hand_unknown")}</p>
+          ) : inHand.length === 0 ? (
+            <p className="m-0">{t("halls.in_hand_none")}</p>
+          ) : (
+            <>
+              <p className="m-0">{t("halls.in_hand_intro")}</p>
+              <ul className="m-0 list-disc pl-6">
+                {inHand.map(([key, n]) => (
+                  <li key={key}>{t(key, { n: String(n) })}</li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
         <p className="m-0 text-[oklch(var(--color-ink-muted))]">{t("halls.deactivate_reversible")}</p>
       </div>
     </BaseModal>

@@ -193,6 +193,7 @@ export default function NotificationsPage() {
       case "KARMIC_UPDATE":
         return TrendingUp;
       case "ROLE_ASSIGNED":
+      case "ACCOUNT_CHANGED":
         return User;
       case "DISPATCH_PROPOSED":
       case "DISPATCH_APPROVED":

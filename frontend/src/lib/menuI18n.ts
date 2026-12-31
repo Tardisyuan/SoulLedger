@@ -131,11 +131,29 @@ export function menuGlossParts(
   // The row's own English first: a menu an administrator added has no key below.
   if (locale === "en" && node.name_en) return { primary: node.name_en };
   const key = menuTranslationKey(node);
-  if (!key) return { primary: node.name };
+  // No word for it: English for a Kemet reader, never the Chinese (5-小10).
+  if (!key) return { primary: node.name_en || node.name };
   const translated = t(key);
-  if (translated === key) return { primary: node.name };
+  if (translated === key) return { primary: node.name_en || node.name };
   // English reads as English. Kemet keeps the original beside it: its words are not ones a reader can place.
   return locale === "en" ? { primary: translated } : { primary: translated, gloss: node.name };
+}
+
+/**
+ * 一条 path 在这种语言里叫什么。菜单树里没有它(看的人没有这一项,5-小9)时读语言包,语言包也没有才写 path 本身。
+ */
+export function menuNameOfPath(
+  nodes: SidebarMenu[],
+  path: string,
+  locale: Locale,
+  t: (key: string) => string,
+  civilization?: string | null
+): string {
+  const node = findMenuByPath(nodes, path);
+  if (node) return menuGlossParts(node, locale, t, civilization).primary;
+  const key = LEAF_KEYS[path];
+  const name = key ? t(key) : "";
+  return name && name !== key ? name : path;
 }
 
 /** 按 path 精确查找菜单树节点（用于页面 H1 旁边的中文原名对照）。 */

@@ -69,6 +69,15 @@ it("shows the user with their own hall, the before → after table and the trace
   expect(link?.getAttribute("href")).toBe("/audit?trace=abc%20123");
 });
 
+it("says a known fixed-language description in the reader's language, not as stored (5-小11)", async () => {
+  mockedGet.mockResolvedValue({
+    data: { id: 7, action: "UPDATE", resource: "user", resource_id: "9", description: "hall moved CN_W5 -> CN_DIYU: 人手不够", timestamp: "2026-01-01T00:00:00Z", changes: null },
+  });
+  renderPage();
+  await screen.findByText(/audit\.descriptions\.hall_moved/);
+  expect(screen.queryByText(/hall moved/)).toBeNull();
+});
+
 it("does not fetch without audit.read", async () => {
   mockPermissions = [];
   renderPage();

@@ -82,7 +82,7 @@ for (const role of ["admin", "moderator"] as Role[]) {
 test("signing out says farewell in Greece's words, then comes back to the four cards", async ({ page }) => {
   await enter(page, "judge_gr");
   await page.getByTestId("user-menu").click();
-  await page.getByRole("button", { name: "登出", exact: true }).click();
+  await page.getByRole("button", { name: "退出登录", exact: true }).click();
   await page.getByRole("alertdialog").or(page.getByRole("dialog")).getByRole("button").last().click();
   // /goodbye first (AppLayout's handleLogout): named, the Greek line; it goes home by itself after six seconds.
   await expect(page).toHaveURL(/\/goodbye$/);

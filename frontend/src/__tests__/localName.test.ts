@@ -17,8 +17,13 @@ describe("localName", () => {
     expect(localName({ name: "旧响应" }, "en")).toBe("旧响应");
   });
 
+  it("reads English for a Kemet reader too: there is no Kemet column, and Chinese is not the fallback", () => {
+    expect(localName({ name: "查看角色", name_en: "View roles" }, "egy")).toBe("View roles");
+    expect(localName({ name: "新机构", name_en: "" }, "egy")).toBe("新机构");
+  });
+
   it("gives every other language the source, not the English", () => {
-    for (const locale of ["zh-Hans", "egy", undefined]) {
+    for (const locale of ["zh-Hans", undefined]) {
       expect(localName({ name: "第一殿", name_en: "First Court" }, locale)).toBe("第一殿");
     }
   });
