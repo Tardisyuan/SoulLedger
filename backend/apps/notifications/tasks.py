@@ -20,6 +20,7 @@
 from datetime import timedelta
 
 from celery import shared_task
+from django.conf import settings
 from django.utils import timezone
 
 from apps.notifications.categories import EMAILED_TYPES
@@ -28,8 +29,8 @@ from apps.scheduler.registry import time_limits
 WINDOW = timedelta(hours=24)
 
 MESSAGES = {
-    "zh-Hans": {"subject": "SoulLedger {{title}}", "act": "这件事待你处理。打开 SoulLedger，在「通知」里查看。"},
-    "en": {"subject": "SoulLedger {{title}}", "act": "This needs your action. Open SoulLedger and see it under Notifications."},
+    "zh-Hans": {"subject": "SoulLedger {{title}}", "act": "这件事待你处理。打开 SoulLedger，在「通知」里查看。", "link": "通知"},
+    "en": {"subject": "SoulLedger {{title}}", "act": "This needs your action. Open SoulLedger and see it under Notifications.", "link": "Notifications"},
 }
 
 
@@ -51,7 +52,11 @@ def render_email(notification, locale):
         title, body = notification.title, notification.message
     pack = MESSAGES[locale]
     subject = pack["subject"].replace("{{title}}", title)
-    return subject, f"{body}\n{pack['act']}", title, body
+    return subject, f"{body}\n{pack['act']}\n{notifications_url()}", title, body
+
+
+def notifications_url():
+    return f"{settings.DESK_URL}/notifications"
 
 
 def _opted_since(user, category):
@@ -90,7 +95,7 @@ def _email_pending(users):
         subject, text, title, body = render_email(notification, locale)
         try:
             send_neutral_mail(
-                subject, text, heading=title, rows=[], notes=[body, MESSAGES[locale]["act"]],
+                subject, text, heading=title, rows=[(MESSAGES[locale]["link"], notifications_url())], notes=[body, MESSAGES[locale]["act"]],
                 to=[user.email], locale=locale,
             )
         except Exception as exc:  # noqa: BLE001 — 一封失败不拦下一封;原因记在行上

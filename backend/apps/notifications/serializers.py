@@ -70,9 +70,7 @@ class UserNotificationSerializer(_LocalizedMixin, serializers.ModelSerializer):
             "created_at",
             "request_context",
         ]
-        # `user` stays read-only from the client's perspective: it is always
-        # forced to request.user by NotificationViewSet.perform_create, never
-        # taken from the payload. See that method for why self-notify only.
+        # `user` is set by whatever raised the notification, never by a payload.
         read_only_fields = [
             "id",
             "user",

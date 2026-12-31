@@ -255,6 +255,8 @@ def test_a_participants_sentence_is_told_to_the_initiators_judges(cn, eg, people
     with django_capture_on_commit_callbacks(execute=True):
         plan.planned(cn, [(eg, plan.stop_realm(eg), 5)])
     assert _told("CROSS_SENTENCE_SUBMITTED") == HOME_JUDGES
+    note = UserNotification.objects.filter(notification_type="CROSS_SENTENCE_SUBMITTED").first()
+    assert eg.hall_names["zh-Hans"] in note.message  # not its code
 
 
 def test_the_blocked_return_inside_a_plan_keeps_the_notify_judges_rule(cn, eg, eu, django_capture_on_commit_callbacks):

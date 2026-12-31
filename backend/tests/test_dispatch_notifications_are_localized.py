@@ -29,7 +29,7 @@ class Hall:
 def hall(db):
     w = Hall()
     tenants = [
-        Tenant.objects.get_or_create(code=code, defaults={"display_name": code, "dispatch_enabled": True})[0]
+        Tenant.objects.get_or_create(code=code, defaults={"display_name": f"{code[-1]}殿", "dispatch_enabled": True})[0]
         for code in ("NT_A", "NT_B", "NT_C")
     ]
     w.a, w.b, w.c = tenants
@@ -64,7 +64,8 @@ def _read(user, lang):
 def test_a_proposal_tells_the_target_hall_only(hall, django_capture_on_commit_callbacks):
     _propose(hall, django_capture_on_commit_callbacks)
     [note] = _mine(hall.ub, "DISPATCH_PROPOSED")
-    assert note.params == {"soul": "孟婆之魂", "source": "NT_A"}
+    assert note.params["soul"] == "孟婆之魂" and note.params["source"] == hall.a.hall_names["zh-Hans"] != "NT_A"
+    assert note.params["source"] in note.message and "NT_A" not in note.message
     assert note.related_resource == "DispatchRecord" and note.title == "收到调拨提案"
     assert not _mine(hall.ua).exists() and not _mine(hall.uc).exists()
     [row] = _read(hall.ub, "en")
@@ -76,7 +77,8 @@ def test_an_approval_tells_the_sending_hall_only(hall, django_capture_on_commit_
     with django_capture_on_commit_callbacks(execute=True):
         DispatchService.approve(DispatchRecord.objects.get(pk=record.pk), hall.ub)
     [note] = _mine(hall.ua, "DISPATCH_APPROVED")
-    assert note.params == {"soul": "孟婆之魂", "target": "NT_B"} and note.related_id == str(record.pk)
+    assert note.params["target"] == hall.b.hall_names["zh-Hans"] != "NT_B" and note.related_id == str(record.pk)
+    assert note.params["target"] in note.message and "NT_B" not in note.message
     assert not _mine(hall.uc).exists()
     assert not _mine(hall.ub, "DISPATCH_APPROVED").exists()
     [row] = _read(hall.ua, "en")
@@ -106,7 +108,8 @@ def test_a_cancellation_tells_the_target_hall_only_and_names_soul_and_reason(hal
     with django_capture_on_commit_callbacks(execute=True):
         DispatchService.cancel_proposed(DispatchRecord.objects.get(pk=record.pk), hall.ua, "改派别处")
     [note] = _mine(hall.ub, "DISPATCH_CANCELLED")
-    assert note.params == {"soul": "孟婆之魂", "source": "NT_A", "reason": "改派别处"}
+    assert note.params["soul"] == "孟婆之魂" and note.params["source"] == hall.a.hall_names["zh-Hans"]
+    assert note.params["reason"] == "改派别处"
     assert note.related_resource == "DispatchRecord" and note.related_id == str(record.pk)
     assert not _mine(hall.ua, "DISPATCH_CANCELLED").exists() and not _mine(hall.uc).exists()
     [row] = [r for r in _read(hall.ub, "en") if r["notification_type"] == "DISPATCH_CANCELLED"]
