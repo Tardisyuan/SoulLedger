@@ -121,10 +121,11 @@ class RecycleBinRestoreRefusalSerializer(ProblemSerializer):
     """400 body of restore. `code` / `missing_roles` come with a refusal from a
     registered restore check (`template_role_missing`: a workflow template in
     the cascade names roles that no longer exist) or `system_void` (the system voided the rows, e.g. a
-    refused Egyptian weighing; they never come back through the bin); the other 400s carry
+    refused Egyptian weighing; they never come back through the bin), or a deleted officer whose email another
+    account has taken since (`email_taken`) or whose role is gone (`role_invalid`); the other 400s carry
     `error` alone."""
 
-    code = serializers.ChoiceField(choices=["template_role_missing", "system_void"], required=False)
+    code = serializers.ChoiceField(choices=["template_role_missing", "system_void", "email_taken", "role_invalid"], required=False)
     missing_roles = serializers.ListField(child=serializers.CharField(), required=False)
 
 

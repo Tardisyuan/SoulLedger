@@ -5059,7 +5059,8 @@
       "soul_accounts_prune_data_exports": "清理过期的资料导出",
       "audit_prune_retained_data": "清理过期的运行数据(投递记录、已读通知、停用设备等)",
       "workflow_pick_reminders_for_tenant": "提醒外域选站",
-      "reincarnation_rebirth_seats_for_tenant": "按等候先后发转生名额"
+      "reincarnation_rebirth_seats_for_tenant": "按等候先后发转生名额",
+      "authentication_notify_expired_invites": "提醒邀请已过期"
     },
     "status": {
       "PENDING": "排队中",
@@ -7347,6 +7348,34 @@
     "workflow_finished_rejected": {
       "title": "你发起的审批被驳回",
       "body": "你为灵魂「{{soul}}」发起的审批流「{{workflow}}」最终被驳回。"
+    },
+    "account_role_changed": {
+      "title": "你的角色变了",
+      "body": "{{by}} 改了你的角色，现在是：{{role}}。你能用的功能随之变化。有疑问请联系本殿管理员。"
+    },
+    "account_organization_changed": {
+      "title": "你的机构变了",
+      "body": "{{by}} 把你调到了机构「{{organization}}」。你看得到的案件和人随之变化。"
+    },
+    "account_hall_moved": {
+      "title": "你被调到了另一个殿",
+      "body": "{{by}} 把你的账号调到了「{{tenant}}」。请重新登录，之后看到的是那一殿的案件。"
+    },
+    "account_mfa_reset": {
+      "title": "你的两步验证被重置了",
+      "body": "{{by}} 重置了你的两步验证，所有设备已退出。请重新登录并再次开启。如果你没有请人重置，请马上联系管理员。"
+    },
+    "account_mfa_required": {
+      "title": "现在要求你开启两步验证",
+      "body": "{{by}} 设置了你的角色必须使用两步验证，已经生效。开启之前不能使用其他功能，请现在就到个人中心开启。"
+    },
+    "account_reactivated": {
+      "title": "你的账号重新启用了",
+      "body": "{{by}} 重新启用了你的账号，你可以照常登录。"
+    },
+    "officer_invite_expired": {
+      "title": "邀请已过期",
+      "body": "你邀请的 {{email}} 没有在期限内设置密码，邀请链接已经失效。需要的话，到用户管理里重新发送。"
     }
   },
   "social_moderation": {

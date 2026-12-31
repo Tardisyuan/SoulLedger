@@ -5059,7 +5059,8 @@
       "soul_accounts_prune_data_exports": "Delete expired data exports",
       "audit_prune_retained_data": "Prune expired operational data (delivery logs, read notices, inactive devices)",
       "workflow_pick_reminders_for_tenant": "Remind realms to pick stations",
-      "reincarnation_rebirth_seats_for_tenant": "Give rebirth places by waiting order"
+      "reincarnation_rebirth_seats_for_tenant": "Give rebirth places by waiting order",
+      "authentication_notify_expired_invites": "Tell inviters about expired invitations"
     },
     "status": {
       "PENDING": "Queued",
@@ -7347,6 +7348,34 @@
     "workflow_finished_rejected": {
       "title": "The flow you started was refused",
       "body": "The approval flow {{workflow}} you started for soul {{soul}} was refused."
+    },
+    "account_role_changed": {
+      "title": "Your role changed",
+      "body": "{{by}} changed your role. It is now: {{role}}. What you can do changes with it. If this looks wrong, contact your hall administrator."
+    },
+    "account_organization_changed": {
+      "title": "Your organization changed",
+      "body": "{{by}} moved you to the organization {{organization}}. The cases and people you can see change with it."
+    },
+    "account_hall_moved": {
+      "title": "You were moved to another hall",
+      "body": "{{by}} moved your account to {{tenant}}. Sign in again; you now see that hall’s cases."
+    },
+    "account_mfa_reset": {
+      "title": "Your two-step verification was reset",
+      "body": "{{by}} reset your two-step verification and signed out every device. Sign in and turn it on again. If you did not ask for this, contact an administrator now."
+    },
+    "account_mfa_required": {
+      "title": "Two-step verification is now required for you",
+      "body": "{{by}} made two-step verification mandatory for your role, effective now. Nothing else is available until you turn it on in your profile."
+    },
+    "account_reactivated": {
+      "title": "Your account is active again",
+      "body": "{{by}} reactivated your account. You can sign in as before."
+    },
+    "officer_invite_expired": {
+      "title": "Invitation expired",
+      "body": "{{email}} did not set a password in time and the invitation link no longer works. Resend it from User Management if it is still needed."
     }
   },
   "social_moderation": {

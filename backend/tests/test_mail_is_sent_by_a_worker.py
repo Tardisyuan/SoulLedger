@@ -135,7 +135,7 @@ def test_a_mail_that_never_leaves_fails_without_the_address_or_the_code(api_clie
 def test_a_retried_officer_reset_does_not_spend_the_hourly_budget_again(django_user_model, cn_tenant):
     from apps.authentication import officer_reset
 
-    with mock.patch.object(officer_reset, "find_officer"), mock.patch.object(officer_reset, "can_receive_reset", return_value=True), \
+    with mock.patch.object(officer_reset, "login_account"), mock.patch.object(officer_reset, "can_receive_reset", return_value=True), \
             mock.patch.object(officer_reset, "_audit"), mock.patch.object(officer_reset, "_link", return_value="l"), \
             mock.patch.object(officer_reset, "_send", side_effect=[OSError, None]), \
             mock.patch.object(officer_reset, "_take", return_value=True) as take:

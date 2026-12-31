@@ -17,6 +17,8 @@ class UnknownProblemCode(UserWarning):
 
 
 class ProblemCode(StrEnum):
+    ACCOUNT_DISABLED = "account_disabled"  # right password, deactivated officer account
+    LAST_HALL_ADMIN = "last_hall_admin"
     ACCOUNT_DEVOURED = "account_devoured"
     ACCOUNT_RETIRED = "account_retired"
     ADMIN_ONLY = "admin_only"

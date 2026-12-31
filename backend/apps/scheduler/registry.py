@@ -132,6 +132,8 @@ REGISTRY: tuple[JobSpec, ...] = (
     JobSpec("notifications.email_action_needed_for_tenant", TENANT, "*/5 * * * *", max_runtime=240),
     # 同一条通道给 `tenant=None` 的全局管理员:他们没有租户,按租户那一行扫不到。GLOBAL,同样每 5 分钟。
     JobSpec("notifications.email_action_needed_global", GLOBAL, "*/5 * * * *", max_runtime=240),
+    # 官员邀请过期(apps/authentication/tasks.py,5-U4):告诉发邀请的人。每小时第 20 分;每次邀请只说一次,漏跑由下一次补上。
+    JobSpec("authentication.notify_expired_invites", GLOBAL, "20 * * * *", max_runtime=600),
     # 审计 / 登录日志留存(apps/audit/retention.py)。保留天数来自 AUDIT_LOG_RETENTION_DAYS /
     # LOGIN_LOG_RETENTION_DAYS,默认 365 / 180 天,设 0 = 不清理(任务只记一行日志)。每天一次,分批删除。
     JobSpec("audit.prune_logs_for_tenant", TENANT, "20 4 * * *", max_runtime=3600),
