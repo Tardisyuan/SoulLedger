@@ -1,7 +1,7 @@
 /**
  * 全局搜索(规范 v3 A8,docs/design-handoff/v3-pages/A8-search.md,在 archive/docs 分支)。
  *
- * - 四类顺序写死:案件 → 灵魂 → 律条 → 页面;
+ * - 五类顺序写死:案件 → 灵魂 → 律条 → 官员(只给能管用户的人)→ 页面;
  * - 某类 403 整类不出现、也不提示;其它失败只这一类显示「! 加载失败 · 其余几类不受影响 · 重试」,别的照常;
  * - 完整案号那一条排第一、标「案号完全一致」并默认选中 —— 不自动跳;
  * - ↑↓ 跨类连续移动、到头不循环;↵ 打开,⌘↵ 新标签页;Esc 关闭、焦点回到入口;
@@ -22,8 +22,9 @@ import { tZh } from "./support/zhBundle";
 jest.mock("@soulledger/core/api", () => ({
   judgmentApi: { list: jest.fn(), statutes: jest.fn() },
   soulsApi: { list: jest.fn() },
+  usersApi: { list: jest.fn() },
 }));
-const { judgmentApi, soulsApi } = jest.requireMock("@soulledger/core/api") as Record<string, Record<string, jest.Mock>>;
+const { judgmentApi, soulsApi, usersApi } = jest.requireMock("@soulledger/core/api") as Record<string, Record<string, jest.Mock>>;
 
 const mockPush = jest.fn();
 jest.mock("next/navigation", () => ({ useRouter: () => ({ push: mockPush }) }));
@@ -84,6 +85,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   window.localStorage.clear();
   mockUser = { id: 7, role: "ADMIN" };
+  usersApi.list.mockImplementation(async () => page([]));
   judgmentApi.list.mockImplementation(async () => page([judgment("j1", "CN-2026-0001", "沈魂")]));
   soulsApi.list.mockImplementation(async () => page([soul("s1", "沈魂")]));
   judgmentApi.statutes.mockImplementation(async () => page([statute("t1", "魂之律", "凡魂过奈何桥者,先饮孟婆汤。")]));
@@ -105,6 +107,30 @@ describe("全局搜索", () => {
     expect(pages).toContain("灵魂管理 · /souls");
     expect(pages).not.toContain("灵魂业务");
     expect(pages).not.toContain("/audit");
+  });
+
+  it("能管用户的人搜得到官员,打开落在用户页那一行;不能管用户的人不发这个请求", async () => {
+    usersApi.list.mockImplementation(async () => page([{ id: 9, username: "lu_pan", role: "JUDGE", tenant: null }]));
+    const view = renderSearch();
+    await open();
+    await search("lu");
+    const hit = await waitFor(() => {
+      const el = options().find((o) => o.getAttribute("data-option-key") === "user:9");
+      if (!el) throw new Error("no officer yet");
+      return el;
+    });
+    expect(hit.textContent).toContain(tZh("users.roles.JUDGE"));
+    fireEvent.click(hit);
+    expect(mockPush).toHaveBeenCalledWith("/users?username=lu_pan");
+    view.unmount();
+
+    usersApi.list.mockClear();
+    mockUser = { id: 8, role: "JUDGE", permissions: ["judgment.read", "soul.read"] };
+    renderSearch();
+    await open();
+    await search("lu");
+    await waitFor(() => expect(soulsApi.list).toHaveBeenLastCalledWith({ search: "lu" }));
+    expect(usersApi.list).not.toHaveBeenCalled();
   });
 
   it("某类 403:整类不出现,也没有失败行", async () => {
@@ -306,7 +332,7 @@ describe("全局搜索", () => {
     const empty = await screen.findByTestId("search-no-results");
     expect(within(empty).getByText(tZh("search.no_results_title", { q: "无此人" })).className).toContain("font-title");
     expect(screen.getByRole("status").textContent).toBe(
-      ["search.group_judgments", "search.group_souls", "search.group_statutes", "search.group_pages"]
+      ["search.group_judgments", "search.group_souls", "search.group_statutes", "search.group_users", "search.group_pages"]
         .map((g) => tZh("search.announce_group", { group: tZh(g), n: "0" }))
         .join(" · ")
     );

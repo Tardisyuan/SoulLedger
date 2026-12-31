@@ -19,6 +19,7 @@ import { TextField, fieldControl } from "@/src/components/ui/Field";
 import { PasswordRuleFields, usePasswordRules } from "@/src/components/auth/PasswordRules";
 import { MfaSection } from "@/src/components/profile/MfaSection";
 import { DevicesSection } from "@/src/components/profile/DevicesSection";
+import { RecentLogins } from "@/src/components/profile/RecentLogins";
 import { NotificationPreferences, NOTIFICATION_PREFS_ANCHOR } from "@/src/components/profile/NotificationPreferences";
 import { EmailVerificationRow } from "@/src/components/profile/EmailVerificationRow";
 import { MissingValue } from "@/src/components/ui/DomainValue";
@@ -179,6 +180,13 @@ export default function ProfilePage() {
         <p role="alert" data-testid="mfa-must-setup" className="mb-6 border-b border-t-2 border-b-[oklch(var(--color-line))] border-t-[oklch(var(--color-warning))] bg-[oklch(var(--color-warning-tint))] px-4 py-3 text-sm text-[oklch(var(--color-warning))]">
           <span aria-hidden="true">! </span>
           {t("profile.mfa_must_setup")}
+        </p>
+      ) : null}
+
+      {profile?.sole_system_admin ? (
+        <p role="note" data-testid="sole-system-admin" className="mb-6 border-b border-t-2 border-b-[oklch(var(--color-line))] border-t-[oklch(var(--color-warning))] bg-[oklch(var(--color-warning-tint))] px-4 py-3 text-sm text-[oklch(var(--color-warning))]">
+          <span aria-hidden="true">! </span>
+          {t("profile.sole_system_admin")}
         </p>
       ) : null}
 
@@ -363,6 +371,7 @@ export default function ProfilePage() {
         <DevicesSection
           onChangePassword={() => setShowPasswordForm(true)}
         />
+        <RecentLogins />
       </section>
 
       {/* 单字母快捷键总开关(WCAG 2.1.4):全局 `?` 列表里也有同一个开关;状态只在本浏览器。 */}

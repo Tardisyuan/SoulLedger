@@ -32,6 +32,9 @@ jest.mock("@soulledger/core/api", () => ({
     batchDeactivate: jest.fn(),
   },
   permApi: { roles: { list: jest.fn() } },
+  handoverApi: { officers: jest.fn().mockResolvedValue({ data: [] }), preview: jest.fn(), commit: jest.fn() },
+  officerRefusalOf: () => null,
+  handoverProblemsOf: () => null,
   PAGE_SIZE: 20,
   openWorkOf: (e: { response?: { status?: number; data?: { code?: string; open_work?: object } } }) =>
     e?.response?.status === 409 && e.response.data?.code === "officer_has_open_work" ? e.response.data.open_work : null,
@@ -246,6 +249,14 @@ describe("the roles dialog", () => {
     expect(mockAssign).toHaveBeenCalledWith("1", { role: "ADMIN", extra_roles: [] });
   });
 
+  it("open work the new role can't handle: asks for a hand-over instead of failing (33)", async () => {
+    mockAssign.mockRejectedValue({ response: { status: 409, data: { code: "officer_has_open_work", open_work: { "2": { judgments: 1 } } } } });
+    const dialog = await openFor("multi1");
+    await within(dialog).findByRole("checkbox", { name: "书记" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "common.save" }));
+    expect(await screen.findByTestId("handover-role-prompt")).toBeInTheDocument();
+  });
+
   it("a refused save says so and keeps the dialog open", async () => {
     mockAssign.mockRejectedValue(new Error("403"));
     const dialog = await openFor("single1");
@@ -254,6 +265,26 @@ describe("the roles dialog", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "common.save" }));
     await waitFor(() => expect(mockToast).toHaveBeenCalledWith("users.roles_dialog.error", "error"));
     expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+});
+
+describe("status of an account that is not in use yet", () => {
+  it("an expired invite says so and can be sent again from the row; an admin-reset password is not an invite", async () => {
+    mockUsers.mockResolvedValue({
+      data: {
+        count: 2, next: null, previous: null,
+        results: [
+          user({ id: 5, username: "late1", role: "JUDGE", invite_pending: true, invite_expired: true }),
+          user({ id: 6, username: "veteran1", role: "JUDGE", invite_pending: false, password_reset_pending: true }),
+        ],
+      },
+    });
+    renderPage();
+    await screen.findByText("late1");
+    expect(within(rowOf("late1")).getByTestId("invite-expired")).toBeInTheDocument();
+    expect(within(rowOf("late1")).getByRole("button", { name: "officerInvite.resend" })).toBeInTheDocument();
+    expect(within(rowOf("veteran1")).getByTestId("password-reset-pending")).toBeInTheDocument();
+    expect(within(rowOf("veteran1")).queryByTestId("invite-pending")).toBeNull();
   });
 });
 
@@ -282,6 +313,19 @@ describe("batch activate / deactivate", () => {
     fireEvent.click(screen.getByRole("button", { name: "users.batch.deactivate" }));
     await waitFor(() => expect(mockBatchDeactivate).toHaveBeenCalledWith(["2", "3"]));
     expect(mockBatchActivate).not.toHaveBeenCalled();
+  });
+
+  it("whoever was left alone is listed with the reason (5-小14)", async () => {
+    mockBatchDeactivate.mockResolvedValue({
+      data: { updated: 1, held: [], skipped: [{ id: "1", username: "yama", reason: "admin_account" }, { id: "77", username: "", reason: "not_found" }] },
+    });
+    await tick();
+    fireEvent.click(screen.getByRole("button", { name: "users.batch.deactivate" }));
+    await waitFor(() => expect(mockToast).toHaveBeenCalledWith("users.batch.done_partial:1,2", "info"));
+    expect(within(screen.getByRole("list", { name: "users.batch.skipped_region" })).getAllByRole("listitem").map((r) => r.textContent)).toEqual([
+      "users.batch.skipped_row:yama,users.batch.skipped_reason.admin_account",
+      "users.batch.skipped_row:#77,users.batch.skipped_reason.not_found",
+    ]);
   });
 
   it("a failed batch toasts, and keeps the selection", async () => {

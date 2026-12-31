@@ -43,7 +43,11 @@ export default function ResetPasswordPage() {
     const token = params.get("token");
     if (uid && token) {
       setCredential({ uid, token });
-      setPhase("form");
+      // 先问链接还能不能用(走查 5-小1);问不到(断网、限流)就照样给表单,提交时再说。
+      authApi
+        .checkOfficerLink({ kind: "reset", uid, token })
+        .then((res) => setPhase(res.data.state === "ok" ? "form" : "invalid"))
+        .catch(() => setPhase("form"));
       window.history.replaceState(null, "", window.location.pathname);
     } else {
       setPhase("invalid");
@@ -82,7 +86,9 @@ export default function ResetPasswordPage() {
 
   return (
     <LoginShell narrowStatute={false} back={{ href: "/login", label: t("auth.back_to_login") }}>
-      {phase === "reading" ? null : phase === "invalid" ? (
+      {phase === "reading" ? (
+        <p role="status" className="text-sm text-[oklch(var(--color-ink-muted))]">{t("auth.link_checking")}</p>
+      ) : phase === "invalid" ? (
         <div className="flex flex-col gap-4" data-testid="officer-reset-invalid">
           <h1 className="font-title text-xl font-semibold text-[oklch(var(--color-ink))]">{t("auth.reset_title")}</h1>
           <div role="alert" className={box}>

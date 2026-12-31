@@ -20,6 +20,7 @@ from .views import (
     change_password,
     civilizations_view,
     logout_view,
+    my_logins_view,
     password_help_request,
     preferences_view,
     profile_view,
@@ -40,6 +41,7 @@ urlpatterns = [
     path("refresh/", RefreshView.as_view(), name="token_refresh"),
     path("logout/", logout_view, name="logout"),
     path("profile/", profile_view, name="profile"),
+    path("profile/logins/", my_logins_view, name="profile_logins"),
     path("profile/preferences/", preferences_view, name="preferences"),
     path("civilizations/", civilizations_view, name="civilizations"),
     path("password-help/", password_help_request, name="password-help"),
@@ -51,6 +53,7 @@ urlpatterns = [
     path("officer-reset/confirm/", officer_reset_views.officer_reset_confirm, name="officer-reset-confirm"),
     path("email/send-verification/", officer_reset_views.email_send_verification, name="email-send-verification"),
     path("email/verify/", officer_reset_views.email_verify, name="email-verify"),
+    path("officer-link/check/", officer_reset_views.officer_link_check, name="officer-link-check"),
     # 邮件邀请官员(2026-10-25):点链接自己设密码。见 officer_invite.py。
     path("officer-invite/accept/", officer_reset_views.officer_invite_accept, name="officer-invite-accept"),
     # 两步验证(A12)。见 mfa_views.py 的模块注释。

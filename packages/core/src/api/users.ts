@@ -11,7 +11,13 @@ type Schemas = components["schemas"];
  * default reads as optional, yet a ModelSerializer sends every field it lists. `extra_roles` is a JSONField, which
  * the schema can only call `unknown`; the model stores role names only.
  */
-export type User = Required<Omit<Schemas["UserManagement"], "extra_roles">> & { readonly extra_roles: string[] };
+export type User = Required<Omit<Schemas["UserManagement"], "extra_roles">> & {
+  readonly extra_roles: string[];
+  /** 邀请发出 7 天还没接受,链接已失效;`invite_pending` 仍为 true。 */
+  readonly invite_expired?: boolean;
+  /** 登录过的人,密码被管理员重置了还没重设(不是待接受邀请)。 */
+  readonly password_reset_pending?: boolean;
+};
 export type UserMfaRef = Schemas["UserMfaRef"];
 /** 201 of POST /users/ (UserCreateSerializer): `tenant` / `organization` are ids here, not the read refs. */
 export type CreatedUser = Required<Omit<Schemas["UserCreate"], "password">>;
@@ -20,16 +26,28 @@ export type UpdatedUser = Required<Schemas["UserUpdate"]>;
 
 export type CreateUserInput = Omit<Schemas["UserCreate"], "id">;
 /** `organization: null` clears it. Must be in the edited user's own tenant (400 otherwise). */
-export type UpdateUserInput = Schemas["PatchedUserUpdate"];
+export type UpdateUserInput = Schemas["PatchedUserUpdate"] & HandoverTo;
+
+/** 换角色时手上有办不下去的在途的事:带上接手人,移交与改角色同一个事务;不带是 409 `officer_has_open_work`。 */
+export interface HandoverTo {
+  handover_to?: number;
+}
 
 /** POST /users/{id}/assign_roles/ —— 至少给一项。`extra_roles` 整表替换(`[]` 清空);不含 ADMIN / SOUL。 */
-export type AssignRolesInput = Omit<Schemas["AssignRoles"], keyof Schemas["SecondFactorProof"]>;
+export type AssignRolesInput = Omit<Schemas["AssignRoles"], keyof Schemas["SecondFactorProof"]> & HandoverTo;
 
-/** 200 body of POST /users/batch_activate/ and /batch_deactivate/. 管理员账号与自己不在批量范围内。 */
-export type UserBatchUpdateResult = Schemas["UserBatchUpdateResult"];
+/** 选中了而批量没动的一个人与原因。别殿的、不存在的只有编号,`username` 为空。 */
+export interface SkippedOfficer {
+  id: string;
+  username: string;
+  reason: "not_found" | "self" | "admin_account" | "target_outranks_caller" | "already_active" | "already_inactive";
+}
+
+/** 200 body of POST /users/batch_activate/ and /batch_deactivate/. `updated` 只数真改了的;没动的人在 `skipped`。 */
+export type UserBatchUpdateResult = Schemas["UserBatchUpdateResult"] & { skipped?: SkippedOfficer[] };
 
 /** 200 body of POST /users/batch_deactivate/ (2026-10-27): 手上没事的人停用(`updated`);还有在途的事的官员不停,列在 `held`。 */
-export type UserBatchDeactivateResult = Schemas["UserBatchDeactivateResult"];
+export type UserBatchDeactivateResult = Schemas["UserBatchDeactivateResult"] & { skipped?: SkippedOfficer[] };
 
 export interface UserFilters {
   page?: number;
@@ -116,7 +134,7 @@ export function handoverProblemsOf(error: unknown): HandoverPreview["problems"] 
   return Array.isArray(data?.problems) ? data.problems : null;
 }
 
-/** 409 `officer_has_open_work` of deactivate: the handover-preview counts, keyed by user id. */
+/** 409 `officer_has_open_work` of deactivate, delete and a role change: the handover-preview counts, keyed by user id. */
 export function openWorkOf(error: unknown): Schemas["OfficerHasOpenWork"]["open_work"] | null {
   if (!axios.isAxiosError(error) || error.response?.status !== 409) return null;
   const data = error.response.data as Partial<Schemas["OfficerHasOpenWork"]> | undefined;
@@ -161,7 +179,7 @@ export const usersApi = {
   create: (data: CreateUserInput) => api.post<CreatedUser>("/users/", data),
   update: (id: string, data: UpdateUserInput, proof?: SecondFactorProof) =>
     api.patch<UpdatedUser>(`/users/${id}/`, { ...data, ...proof }),
-  /** Soft delete; same closing as deactivate (signed out everywhere). 400 `cannot_delete_self`, 409 `officer_has_open_work`. */
+  /** Into the recycle bin; same closing as deactivate (signed out everywhere). 400 `cannot_delete_self`, 409 `officer_has_open_work`. */
   delete: (id: string, proof?: SecondFactorProof) => api.delete<void>(`/users/${id}/`, proof ? { data: proof } : undefined),
   activate: (id: string) => api.post<User>(`/users/${id}/activate/`),
   /** An officer still holding open work is a 409 `officer_has_open_work` (`openWorkOf`) unless `handoverTo` names an

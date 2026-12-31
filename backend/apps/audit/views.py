@@ -30,9 +30,11 @@ from .serializers import (
     AuditLogDetailSerializer,
     AuditLogSerializer,
     AuditStatsSerializer,
+    AuditTimelineSerializer,
     NlFilterErrorSerializer,
     NlFilterRequestSerializer,
     NlFilterResponseSerializer,
+    resource_names,
 )
 
 
@@ -341,7 +343,7 @@ class AuditLogViewSet(CodenameViewSetMixin, viewsets.ReadOnlyModelViewSet):
             "total_logs": qs.count(),
         })
 
-    @extend_schema(responses=AuditLogSerializer(many=True))
+    @extend_schema(responses=AuditTimelineSerializer(many=True))
     @action(detail=False, methods=["get"], url_path="timeline", pagination_class=None)
     def timeline(self, request):
         """
@@ -349,7 +351,8 @@ class AuditLogViewSet(CodenameViewSetMixin, viewsets.ReadOnlyModelViewSet):
         权限变更时间线 — 查询权限相关操作的审计日志。
 
         Query params:
-            resource: 资源类型,精确匹配(小写,如 role、rolepermission、menu、menubutton);不传时取 6 类权限资源
+            resource: 资源类型,精确匹配(小写,如 role、rolepermission、menu、menubutton);不传时取 6 类权限资源,
+                加上官员的角色、兼任、机构变更(resource=user 只回这些,不回改名、改邮箱)
             action: 操作类型过滤 (CREATE, UPDATE, DELETE, PERMISSION_CHANGE)
             start_date: 开始日期 (YYYY-MM-DD)
             end_date: 结束日期 (YYYY-MM-DD)
@@ -371,12 +374,17 @@ class AuditLogViewSet(CodenameViewSetMixin, viewsets.ReadOnlyModelViewSet):
         # `rolepermission` row and `menu` every `menubutton` row, so the page had to
         # re-filter what it got and its 「显示更多」 / 500-row cap counted rows it hid.
         # The docstring above is left as is: it is copied into the committed OpenAPI schema.
+        # What an officer may do also follows from their role, extra roles and unit (DECISIONS 5-U7). A `user` row
+        # about anything else (a display name, an e-mail) is not a permission change.
+        officer_grants = Q(resource="user", changes__has_any_keys=["role", "extra_roles", "organization"])
         resource_filter = request.query_params.get('resource')
-        if resource_filter:
+        if resource_filter == "user":
+            qs = qs.filter(officer_grants)
+        elif resource_filter:
             qs = qs.filter(resource=resource_filter)
         else:
             # Default: only permission-related resources
-            qs = qs.filter(resource__in=permission_resources)
+            qs = qs.filter(Q(resource__in=permission_resources) | officer_grants)
 
         action_filter = request.query_params.get('action')
         if action_filter:
@@ -385,10 +393,8 @@ class AuditLogViewSet(CodenameViewSetMixin, viewsets.ReadOnlyModelViewSet):
         qs = qs.filter(date_range_q(request.query_params, 'timestamp', caller_hall_tz(request)))
 
         limit = _parse_limit(request.query_params)
-        qs = qs.order_by('-timestamp')[:limit]
-
-        serializer = AuditLogSerializer(qs, many=True)
-        return Response(serializer.data)
+        rows = list(qs.order_by('-timestamp')[:limit])
+        return Response(AuditTimelineSerializer(rows, many=True, context={"names": resource_names(rows)}).data)
 
     @extend_schema(responses=AuditLogSerializer(many=True))
     @action(

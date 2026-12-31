@@ -7,6 +7,8 @@ from django.utils import timezone
 
 from apps.authentication.mail import MAIL_RETRY, MailNotSentError
 from apps.core.tenant import ADMIN_ROLES
+from apps.notifications.messages import DEFAULT_LOCALE, render
+from apps.notifications.models import NotificationType, UserNotification, notify_user
 from apps.scheduler.registry import time_limits
 
 
@@ -105,17 +107,12 @@ def notify_password_help(username, ip_address=None, user_agent=""):
 
     from apps.audit.models import AuditAction, AuditLog
     from apps.audit.signals import write_audit_row
-    from apps.notifications.messages import DEFAULT_LOCALE, render
-    from apps.notifications.models import NotificationType, notify_user
+
+    from .login_identity import login_account
 
     User = get_user_model()
-    user = (
-        User.objects.filter(username=username, is_active=True)
-        .exclude(role="SOUL")
-        .select_related("tenant")
-        .first()
-    )
-    if user is None:
+    user = login_account(username)
+    if user is None or not user.is_active or user.role == "SOUL":
         return 0
 
     from apps.perm.checker import holders
@@ -189,6 +186,55 @@ def send_officer_reset_mail(self, identifier, ip_address=None, user_agent=""):
     from .officer_reset import send_reset_mail_if_eligible
 
     return send_reset_mail_if_eligible(identifier, ip=ip_address, ua=user_agent, retrying=self.request.retries > 0)
+
+
+@shared_task(name="authentication.send_account_letter", bind=True, **MAIL_RETRY)
+def send_account_letter(self, user_id, kind):
+    """停用、删除、管理员重置密码:本人登录不了,站内看不到,发一封邮件(`account_notices.letter`)。删除的也要发,所以 `all_objects`。"""
+    import logging
+
+    from .models import User
+    from .officer_reset import _send
+
+    user = User.all_objects.filter(pk=user_id).exclude(email="").first()
+    if user is None:
+        return False
+    try:
+        _send(user, kind)
+    except Exception:
+        logging.getLogger(__name__).error("account letter could not be sent", exc_info=False)
+        raise MailNotSentError(f"account letter {kind}") from None
+    return True
+
+
+#: 只回看这么久:更早过期的已经说过(那条通知可能已被清理),不再说第二遍。
+EXPIRED_INVITE_LOOKBACK = timedelta(days=3)
+
+
+@shared_task(name="authentication.notify_expired_invites", **time_limits("authentication.notify_expired_invites"))
+def notify_expired_invites():
+    """邀请过期了还没人接受 → 告诉发邀请的人(5-U4)。每小时一次,所以是过期当天;每次邀请(含重发)只说一次。
+    邀请人停用或删除了就不说:用户列表照样标「已过期」。"""
+
+    from .models import User
+    from .officer_invite import INVITE_TIMEOUT, expires_at, is_pending
+
+    now = timezone.now()
+    due = now - timedelta(seconds=INVITE_TIMEOUT)
+    told = 0
+    for user in User.objects.filter(invited_at__lte=due, invited_at__gt=due - EXPIRED_INVITE_LOOKBACK,
+                                    last_login__isnull=True, invited_by__is_active=True,
+                                    invited_by__is_deleted=False).select_related("invited_by"):
+        if not is_pending(user) or UserNotification.objects.filter(
+                user=user.invited_by, related_resource="officer_invite", related_id=str(user.pk),
+                created_at__gte=expires_at(user)).exists():
+            continue
+        params = {"kind": "officer_invite_expired", "email": user.email}
+        title, body = render(DEFAULT_LOCALE, "officer_invite_expired", params)
+        notify_user(user.invited_by, title=title, message=body, notification_type=NotificationType.SYSTEM,
+                    related_resource="officer_invite", related_id=str(user.pk), params=params)
+        told += 1
+    return {"notified": told}
 
 
 #: A soul's forgot-password mail waits here under a random token until its task runs (perf-audit A4, 2026-10-30).

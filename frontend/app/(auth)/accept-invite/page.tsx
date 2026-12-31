@@ -13,11 +13,12 @@ import { responseCode, responseData, responseStatus } from "@soulledger/core/api
 /**
  * 接受邀请(第五十四批 V-3):邮件里的链接落在这里,`?uid=…&token=…`,与 `/reset-password` 同一个外壳。
  *
- * 与重置不同:失效页**不区分**是哪一种失效(过期 / 用过 / 被重发顶掉),也**不给「再要一个链接」**——
- * 邀请只能由管理员重发。令牌读出后立刻从地址栏抹掉(一次性凭据)。
+ * 打开就先问服务器链接还能不能用(走查 5-小1),过期的说过期,其余(用过 / 被重发顶掉 / 不完整)是同一页;
+ * 都**不给「再要一个链接」**—— 邀请只能由管理员重发,所以页面说找谁。问不到(断网、限流)就照样给表单,提交时再说。
+ * 令牌读出后立刻从地址栏抹掉(一次性凭据)。
  * `weak_password` 的原因逐条列出;429 时按钮置灰并倒数 `retry_after` 秒。
  */
-type Phase = "reading" | "form" | "invalid" | "done";
+type Phase = "reading" | "form" | "expired" | "invalid" | "done";
 
 export default function AcceptInvitePage() {
   const { t } = useI18n();
@@ -42,7 +43,10 @@ export default function AcceptInvitePage() {
     setReset(params.get("kind") === "reset");
     if (uid && token) {
       setCredential({ uid, token });
-      setPhase("form");
+      authApi
+        .checkOfficerLink({ kind: "invite", uid, token })
+        .then((res) => setPhase(res.data.state === "ok" ? "form" : res.data.state))
+        .catch(() => setPhase("form"));
       window.history.replaceState(null, "", window.location.pathname);
     } else {
       setPhase("invalid");
@@ -88,11 +92,13 @@ export default function AcceptInvitePage() {
 
   return (
     <LoginShell narrowStatute={false} back={{ href: "/login", label: t("auth.back_to_login") }}>
-      {phase === "reading" ? null : phase === "invalid" ? (
+      {phase === "reading" ? (
+        <p role="status" className="text-sm text-[oklch(var(--color-ink-muted))]">{t("auth.link_checking")}</p>
+      ) : phase === "invalid" || phase === "expired" ? (
         <div className="flex flex-col gap-4" data-testid="accept-invite-invalid">
-          <h1 className="font-title text-xl font-semibold text-[oklch(var(--color-ink))]">{t(reset ? "acceptInvite.reset_invalid_title" : "acceptInvite.invalid_title")}</h1>
+          <h1 className="font-title text-xl font-semibold text-[oklch(var(--color-ink))]">{t(phase === "expired" ? "acceptInvite.expired_title" : reset ? "acceptInvite.reset_invalid_title" : "acceptInvite.invalid_title")}</h1>
           <div role="alert" className={box}>
-            <p className="text-[oklch(var(--color-ink-muted))]">{t(reset ? "acceptInvite.reset_invalid_body" : "acceptInvite.invalid_body")}</p>
+            <p className="text-[oklch(var(--color-ink-muted))]">{t(phase === "expired" ? (reset ? "acceptInvite.reset_expired_body" : "acceptInvite.expired_body") : reset ? "acceptInvite.reset_invalid_body" : "acceptInvite.invalid_body")}</p>
           </div>
           {note}
         </div>

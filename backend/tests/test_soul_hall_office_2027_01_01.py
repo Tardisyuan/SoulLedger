@@ -71,6 +71,14 @@ def test_a_civilization_admin_never_stands_in_for_the_hall(cn_tenant):
     assert (refused.status_code, refused.data["code"]) == (403, "not_home_hall")
 
 
+def test_an_admin_still_invited_does_not_count_as_the_halls_admin(cn_tenant, cn_admin_user, admin_user):
+    account, _ = provision_with_password(dead_soul(cn_tenant))
+    credential = InitialCredential.objects.get(account=account)
+    cn_admin_user.set_unusable_password()
+    cn_admin_user.save()
+    assert officer_client(admin_user).post(f"{CREDENTIALS}{credential.pk}/reveal/").status_code == 200
+
+
 def test_the_halls_own_admin_is_not_marked_as_standing_in(cn_tenant, cn_admin_user):
     account, _ = provision_with_password(dead_soul(cn_tenant))
     credential = InitialCredential.objects.get(account=account)

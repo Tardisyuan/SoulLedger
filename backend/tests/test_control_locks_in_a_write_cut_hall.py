@@ -70,7 +70,7 @@ INDIRECT = {
 #: Control-lock sites driven below through their entry point in one hall's context.
 DRIVEN = {
     ("apps/authentication/views.py", "User.objects.select_for_update().get(pk=user.pk"): "deactivate",
-    ("apps/authentication/views.py", "self._batch_targets(user_ids).select_for_update"): "batch_deactivate",
+    ("apps/authentication/views.py", "allowed.filter(is_active=True).select_for_update"): "batch_deactivate",
     ("apps/authentication/officer_invite.py", "User.objects.select_for_update().get(pk=existing.pk)"): "invite, again",
     ("apps/perm/members.py", "_users(request).select_for_update"): "role_members",
     ("apps/soul_accounts/services.py", "locked = SoulAccount.objects.select_for_update"):
@@ -85,6 +85,8 @@ DRIVEN = {
 MASTER_ONLY = {
     ("apps/authentication/officer_reset.py", "User.objects.select_for_update(of=(\"self\",))"):
         "a one-time link (reset, invitation, address check): anonymous (MASTER)",
+    ("apps/authentication/user_admin.py", "User.objects.select_for_update().filter(tenant_id=user.tenant_id, role='ADMIN'"):
+        "the last hall administrator: only a hall-less ADMIN / SYSTEM_ADMIN acts on an administrator",
     ("apps/perm/matrix.py", "Role.objects.select_for_update"): "the permission matrix: hall-less ADMIN / SYSTEM_ADMIN",
     ("apps/perm/views.py", "Role.objects.select_for_update"): "role permissions: hall-less ADMIN / SYSTEM_ADMIN",
     ("apps/social/moderation.py", "SoulAccount.objects.select_for_update"): "a soul's report: soul account (MASTER)",
@@ -282,7 +284,7 @@ def test_deactivating_an_officer_locks_the_user_and_rolls_back_with_the_shard(wo
 @sharded
 @pytest.mark.django_db(databases="__all__", transaction=True)
 def test_deactivating_officers_in_a_batch_locks_them_and_rolls_back_with_the_shard(world, locks):
-    """`POST /users/batch_deactivate/` (`self._batch_targets(...).select_for_update()`)."""
+    """`POST /users/batch_deactivate/` (`allowed.filter(is_active=True).select_for_update()`)."""
     from django.urls import reverse
 
     from apps.authentication.models import User

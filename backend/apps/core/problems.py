@@ -20,15 +20,19 @@ and the client carried a reader per shape. `tests/test_problem_envelope.py` fail
 view that builds its own error dict again.
 """
 import http
+import logging
 import re
 import warnings
 
+from django.db import IntegrityError
 from rest_framework import exceptions, serializers
 from rest_framework.response import Response
 from rest_framework.views import exception_handler as drf_exception_handler
 
 from apps.core.problem_codes import DEFAULT_CODE_BY_STATUS, PROBLEM_CODE_CHOICES, PROBLEM_CODES, UnknownProblemCode
 from apps.core.trace import get_trace_id
+
+logger = logging.getLogger(__name__)
 
 CONTENT_TYPE = "application/problem+json"
 #: Members RFC 9457 defines, plus the two this API adds. An extension may not reuse them.
@@ -112,10 +116,14 @@ def exception_handler(exc, context):
         # The state cache (`default`: lockouts, one-time markers, idempotency keys, locks) is unreachable. It fails
         # CLOSED -- answering without the lockout counter would let a password be guessed -- but as 503 with a code,
         # not a bare 500 (apps/core/cache.py). The pure cache (`data`) and the default throttles never get here.
-        import logging
-
-        logging.getLogger(__name__).error("state cache unavailable: %s: %s", type(exc).__name__, exc)
+        logger.error("state cache unavailable: %s: %s", type(exc).__name__, exc)
         exc = Problem(503, "unavailable", "A required service is temporarily unavailable; try again shortly.")
+    elif _is_unique_violation(exc):
+        # Two requests creating the same name at once: both pass the serializer's lookup, the second loses on the
+        # UNIQUE index. That is the same refusal a moment later, not a server error (5-小6). Logged, so a unique
+        # index hit by something other than such a race is still seen.
+        logger.warning("unique constraint refused a write: %s", exc)
+        exc = Problem(409, "duplicate", "Something with the same name or code already exists.")
     elif _is_write_elsewhere(exc):
         # The row is mastered on a database this request's transaction does not hold -- a soul residing in another
         # civilization, saved from its home hall. Refused before the write, the whole transaction rolled back; the
@@ -128,6 +136,16 @@ def exception_handler(exc, context):
     response.data = from_exception(exc, response.status_code, response.data)
     response.content_type = CONTENT_TYPE
     return response
+
+
+def _is_unique_violation(exc) -> bool:
+    """A UNIQUE index (or `global_codes.claim`, its cross-database stand-in) refused the row. Every other
+    IntegrityError -- a missing foreign key, a CHECK, NOT NULL -- is a defect of ours and stays a 500."""
+    if not isinstance(exc, IntegrityError):
+        return False
+    text = str(exc)
+    return (getattr(exc.__cause__, "sqlstate", None) == "23505"  # PostgreSQL unique_violation
+            or "UNIQUE constraint failed" in text or "already taken" in text)
 
 
 def _is_write_elsewhere(exc) -> bool:

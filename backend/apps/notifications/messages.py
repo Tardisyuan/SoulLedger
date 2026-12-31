@@ -124,6 +124,13 @@ MESSAGES = {
         "city_god_case_returned": {"title": "城隍退回补正", "body": "{{city_god}}退回了灵魂「{{soul}}」的案子，需要补正资料。经办：{{by}}。批语：{{reason}}"},
         "push_device_claimed": {"title": "推送设备已被另一个账号登记", "body": "这个推送设备已被另一个账号登记，这部手机不再收到待办推送。如果不是本人换的手机，请联系管理员。"},
         "wangsi_grievance_filed": {"title": "枉死城有新申诉", "body": "灵魂「{{soul}}」提出了冤情申诉，等待审核。"},
+        "account_role_changed": {"title": "你的角色变了", "body": "{{by}} 改了你的角色，现在是：{{role}}。你能用的功能随之变化。有疑问请联系本殿管理员。"},
+        "account_organization_changed": {"title": "你的机构变了", "body": "{{by}} 把你调到了机构「{{organization}}」。你看得到的案件和人随之变化。"},
+        "account_hall_moved": {"title": "你被调到了另一个殿", "body": "{{by}} 把你的账号调到了「{{tenant}}」。请重新登录，之后看到的是那一殿的案件。"},
+        "account_mfa_reset": {"title": "你的两步验证被重置了", "body": "{{by}} 重置了你的两步验证，所有设备已退出。请重新登录并再次开启。如果你没有请人重置，请马上联系管理员。"},
+        "account_mfa_required": {"title": "现在要求你开启两步验证", "body": "{{by}} 设置了你的角色必须使用两步验证，已经生效。开启之前不能使用其他功能，请现在就到个人中心开启。"},
+        "account_reactivated": {"title": "你的账号重新启用了", "body": "{{by}} 重新启用了你的账号，你可以照常登录。"},
+        "officer_invite_expired": {"title": "邀请已过期", "body": "你邀请的 {{email}} 没有在期限内设置密码，邀请链接已经失效。需要的话，到用户管理里重新发送。"},
     },
     "en": {
         "sentence_plan_cancelled": {"title": "Placement plan cancelled", "body": "The placement plan of soul {{soul}} was cancelled. The remaining stops are waived and the plan counts as complete.", "title_by_civ": {"cn": "Sentence plan cancelled"}, "body_by_civ": {"cn": "The sentence plan of soul {{soul}} was cancelled. The rest of the sentence is waived and the plan counts as complete."}},
@@ -243,6 +250,13 @@ MESSAGES = {
         "city_god_case_returned": {"title": "Case returned for correction", "body": "{{city_god}} returned the case of {{soul}}: the record needs correcting. By {{by}}. Note: {{reason}}"},
         "push_device_claimed": {"title": "Your push device was registered by another account", "body": "This push device was registered by another account and no longer gets to-do pushes. If the phone was not changed by its owner, contact an administrator."},
         "wangsi_grievance_filed": {"title": "New grievance in the City of Wrongful Death", "body": "{{soul}} has filed a grievance, waiting for review."},
+        "account_role_changed": {"title": "Your role changed", "body": "{{by}} changed your role. It is now: {{role}}. What you can do changes with it. If this looks wrong, contact your hall administrator."},
+        "account_organization_changed": {"title": "Your organization changed", "body": "{{by}} moved you to the organization {{organization}}. The cases and people you can see change with it."},
+        "account_hall_moved": {"title": "You were moved to another hall", "body": "{{by}} moved your account to {{tenant}}. Sign in again; you now see that hall’s cases."},
+        "account_mfa_reset": {"title": "Your two-step verification was reset", "body": "{{by}} reset your two-step verification and signed out every device. Sign in and turn it on again. If you did not ask for this, contact an administrator now."},
+        "account_mfa_required": {"title": "Two-step verification is now required for you", "body": "{{by}} made two-step verification mandatory for your role, effective now. Nothing else is available until you turn it on in your profile."},
+        "account_reactivated": {"title": "Your account is active again", "body": "{{by}} reactivated your account. You can sign in as before."},
+        "officer_invite_expired": {"title": "Invitation expired", "body": "{{email}} did not set a password in time and the invitation link no longer works. Resend it from User Management if it is still needed."},
     },
     "egy": {
         "password_help_requested": {"title": "Dbh · Wehem Sekhem", "body": "Wa Dbh Wehem Sekhem En Aq «{{username}}» Em Aq. Maa Tepy; Er Khet: Wehem Sekhem Em Iri Remetj."},
@@ -333,6 +347,8 @@ KIND_BY_TYPE = {
     "SOUL_INBOX_ASSIGNED": "soul_inbox_assigned",
     "JUDGMENT_REASSIGN_REQUESTED": "judgment_reassign_requested",
     "IMPERSONATION_STARTED": "impersonation_started",
+    # 管理员改了账号(`apps/authentication/account_notices.py`),其余几种在 VARIANTS。
+    "ACCOUNT_CHANGED": "account_role_changed",
     "DEATH_SYNC_RETRY_FAILED": "death_sync_retry_failed",
     "WORKFLOW_ASSIGNED": "workflow_assigned",
     "JUDGMENT_CONCLUDED": "cross_judgment_concluded",
@@ -367,6 +383,8 @@ SYSTEM_KINDS = {
     "rebirth_ready", "soul_reborn_here",
     # 转世名额(`apps/reincarnation/seats.py`):给灵魂,按等候先后得到名额;给官员,占着的名额满 7 天没办。
     "rebirth_seat_given", "rebirth_seat_overdue",
+    # 给邀请人:邀请信过期了还没人接受(`apps/authentication/tasks.py::notify_expired_invites`)。
+    "officer_invite_expired",
     # 每日汇总、审判超期、灵魂失踪(`apps/notifications/reminders.py`)。
     "hall_daily_digest", "judgment_overdue", "soul_missing",
 }
@@ -386,6 +404,9 @@ VARIANTS = {
     # 系统没能发起调拨(`_dispatch_not_started`):没有哪个殿拒绝过,不能说「被拒」。
     "sentence_node_refused": {"sentence_node_not_dispatched"},
     "password_help_requested": {"password_help_requested_moderator"},
+    # 管理员改了账号的哪一样,一样一句(`apps/authentication/account_notices.py`)。
+    "account_role_changed": {"account_organization_changed", "account_hall_moved", "account_mfa_reset",
+                             "account_mfa_required", "account_reactivated"},
     # 驳回没写理由时用无理由的句子(没有「理由：」后面空着的一行);批准后又撤回的不说「驳回」。
     "dispatch_rejected": {"dispatch_rejected_bare", "dispatch_approval_withdrawn"},
     # 暂居地结修正审判时要的计划变更,计划那时不收(已有待决请求等):原属殿判官收这一句(apps/dispatch/transfer.py)。

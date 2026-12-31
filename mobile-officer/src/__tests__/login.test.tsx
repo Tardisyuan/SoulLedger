@@ -172,6 +172,17 @@ it("a timed-out sign-in goes back to the password; a stale code stays on the cod
   expect(screen.getByTestId("login-username")).toBeTruthy();
 });
 
+it("says the account is deactivated, not that the password is wrong", async () => {
+  mockOfficerLogin.mockRejectedValue(httpError(401, { code: "account_disabled", detail: "This account is deactivated." }));
+  renderLogin();
+  fill();
+  await act(async () => {
+    fireEvent.press(screen.getByTestId("login-submit"));
+  });
+  expect(await screen.findByText("这个账号已停用，请联系本殿管理员")).toBeTruthy();
+  expect(screen.queryByText("用户名或密码不对")).toBeNull();
+});
+
 it("says the password was wrong and stays on the form", async () => {
   mockOfficerLogin.mockRejectedValue(httpError(401, { code: "invalid" }));
   renderLogin();

@@ -69,3 +69,6 @@ export function collectDescendantIds(id: number, all: MenuItemFull[]): Set<numbe
   }
   return result;
 }
+
+/** 服务端对父级与地址两格的拒绝,画在那一格下面。 */
+export type MenuFieldErrors = Partial<Record<"parent" | "path", string>>;

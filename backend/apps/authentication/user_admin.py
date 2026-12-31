@@ -8,8 +8,11 @@ from rest_framework import status
 from apps.core.problems import problem
 from apps.core.tenant import is_admin, is_civilization_admin, is_tenant_exempt, reaches_hall
 from apps.events.realtime import close_user_sockets
+from apps.judgment import handover
+from apps.perm.checker import check_permission
+from apps.perm.services import RoleHolder
 
-from .models import is_assignable_role
+from .models import User, is_assignable_role
 from .passwords import end_push_registrations, end_sessions
 from .serializers import may_assign_role, may_manage_user
 
@@ -29,8 +32,6 @@ RESET_REQUEST_WINDOW_SECONDS = 300
 
 def _open_work(user):
     """交接预览(不带接手人)的件数;一件都没有、或不是某个殿的官员,返回 None。"""
-    from apps.judgment import handover
-
     if user.role == 'SOUL' or user.tenant_id is None or not user.is_active:
         return None
     counts = handover.preview(user, None, user.tenant_id)
@@ -42,6 +43,60 @@ def _open_work(user):
 def _open_work_refusal(open_work):
     return problem(status.HTTP_409_CONFLICT, 'officer_has_open_work',
                    'The officer still holds open work; hand it over first.', open_work=open_work)
+
+
+#: 每一类在途的事要哪把权限码才办得下去(与交接时接手人要持的相同;城隍名下的官员见 `city_god_views`)。
+_WORK_NEEDS = {
+    'judgments': 'judgment.execute', 'appeals': 'judgment.execute', 'appeals_returned_to_pool': 'judgment.execute',
+    'city_gods': 'city_god.execute', 'letters': handover.LETTER_PERMISSION,
+}
+
+
+def _work_lost_by_role(user, new_role, extras):
+    """改角色会让哪些在途的事没人办得了(5-M1):原角色办得了、新角色办不了的那几类的件数;没有 → None。"""
+    before, after = RoleHolder(user.role, user.extra_roles or (), user), RoleHolder(new_role, extras, user)
+    lost = {code for code in set(_WORK_NEEDS.values())
+            if check_permission(before, code) and not check_permission(after, code)}
+    work = _open_work(user) if lost else None
+    if work is None:
+        return None
+    counts = {kind: n if _WORK_NEEDS[kind] in lost else ([] if isinstance(n, list) else 0) for kind, n in work.items()}
+    return counts if any(counts.values()) else None
+
+
+def _role_change_refusal(request, user, new_role, extras, handover_to=None):
+    """给一个人换角色之前的两道门,在事务里调(`assign_roles`、`PATCH /users/{id}/`):最后一名在任殿管理员不能降级;
+    换了角色就办不下去的在途的事要先交接 —— 带 `handover_to` 就在同一个事务里把手上的事全部移交给他,否则 409。"""
+    if new_role != 'ADMIN':
+        refused = _last_hall_admin_refusal(user)
+        if refused:
+            return refused
+    lost = _work_lost_by_role(user, new_role, extras)
+    if lost is None:
+        return None
+    if handover_to is None:
+        return _open_work_refusal({str(user.pk): lost})
+    handover.commit(user, User.objects.filter(pk=handover_to, tenant_id=user.tenant_id).first(), user.tenant_id,
+                    actor=request.user, request=request)
+    return None
+
+
+def _is_last_hall_admin(user) -> bool:
+    """停用 / 降级 / 删除 / 移走这位之后,他那一殿就没有在任的殿管理员了(4-D4)。在事务里调:锁住本殿全部在任管理员的行
+    (按 pk),两位管理员同时互相停用也只成一个。还没接受邀请的不算在任,撤掉他们不拦;密码被重置、还没重设的不能顶替别人。"""
+    if user.role != 'ADMIN' or user.tenant_id is None or not user.is_active:
+        return False
+    if not user.has_usable_password() and user.last_login is None:
+        return False
+    admins = User.objects.select_for_update().filter(tenant_id=user.tenant_id, role='ADMIN', is_active=True).order_by('pk')
+    return not any(u.pk != user.pk and u.has_usable_password() for u in admins)
+
+
+def _last_hall_admin_refusal(user):
+    if not _is_last_hall_admin(user):
+        return None
+    return problem(status.HTTP_409_CONFLICT, 'last_hall_admin',
+                   'This is the last administrator in service of the hall; appoint another one first.')
 
 
 def _admin_target_refusal(request, target):
@@ -95,7 +150,7 @@ def _self_refusal(code, message):
 def _end_everything(user):
     """停用 = 退出全部设备(第 9 条):刷新令牌拉黑、登录设备退出、`session_version` +1(已签发的 access 立刻失效)、
     推送登记删掉、已开的实时连接全关。单个停用、批量停用、`PATCH is_active=false`、DELETE 都走这里。调用方负责事务。"""
-    end_sessions(user)
+    end_sessions(user, reason='deactivated')
     end_push_registrations(user)
     close_user_sockets(user.pk)
 
@@ -146,3 +201,13 @@ def role_assignment_refusal(caller, user, new_role, extra_roles):
     if any(not may_assign_role(caller, r) for r in [new_role, *extras] if r != user.role):
         return extras, ('Cannot assign a role more privileged than your own', status.HTTP_403_FORBIDDEN)
     return extras, None
+
+
+def officer_restore_refusal(cascade_id):
+    """回收站恢复官员前的两问(5-U8):邮箱这段时间没有被别的账号用掉,角色还在。"""
+    for user in User.all_objects.filter(delete_cascade_id=cascade_id, is_deleted=True).exclude(role='SOUL'):
+        if user.email and User.objects.filter(email__iexact=user.email).exists():
+            return {'code': 'email_taken', 'detail': f'{user.email} now belongs to another account; change that one first.'}
+        if user.role != 'SYSTEM_ADMIN' and not is_assignable_role(user.role):
+            return {'code': 'role_invalid', 'detail': f'The role {user.role} no longer exists; restore it first.'}
+    return None

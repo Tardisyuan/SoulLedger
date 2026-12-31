@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { menusApi, permApi, PAGE_SIZE, type Permission } from "@soulledger/core/api";
 import { menuKeys } from "@soulledger/core/query_keys";
+import { problemFieldCodes } from "@soulledger/core/api/client";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { menuGlossParts } from "@/src/lib/menuI18n";
 import { usePlaque } from "@/src/components/plaque/Plaque";
@@ -16,7 +17,7 @@ import { DataTable } from "@/components/ui/data-table";
 import { MenuGloss } from "@/src/components/layout/MenuGloss";
 import { PageShell } from "@/src/components/ui/PageShell";
 import { Button, buttonVariants } from "@/src/components/ui/Button";
-import type { MenuFormState, MenuItemFull, MenuTypeOption } from "@/src/components/menus/menuTypes";
+import type { MenuFieldErrors, MenuFormState, MenuItemFull, MenuTypeOption } from "@/src/components/menus/menuTypes";
 import { MenuGatesReference } from "@/src/components/menus/MenuGatesReference";
 import { MenuRowCells } from "@/src/components/menus/MenuRowCells";
 import { MenuFormModal } from "@/src/components/menus/MenuFormModal";
@@ -116,10 +117,22 @@ function MenusPageContent() {
     [allPermissions]
   );
 
+  // 父级成环、地址不是站内页面、地址已有别的菜单(5-小4、小5):说在那一格下面,弹层不关。
+  const [fieldErrors, setFieldErrors] = useState<MenuFieldErrors>({});
+  const menuRefused = (error: unknown, fallback: string) => {
+    const codes = problemFieldCodes(error);
+    const known: MenuFieldErrors = {};
+    if (codes.parent?.includes("menu_loop")) known.parent = t("menus.error.menu_loop");
+    const path = (["path_invalid", "path_taken"] as const).find((c) => codes.path?.includes(c));
+    if (path) known.path = t(`menus.error.${path}`);
+    setFieldErrors(known);
+    if (!Object.keys(known).length) showToast(t(fallback), "error");
+  };
+
   const createMutation = useMutation({
     mutationFn: (data: Partial<MenuItemFull>) => menusApi.create(data),
     onSuccess: () => invalidateMenus(),
-    onError: () => showToast(t("menus.create_error") || "Failed to create menu", "error"),
+    onError: (error) => menuRefused(error, "menus.create_error"),
   });
 
   // The edit path had no mutation at all: `await menusApi.update(...)` inline,
@@ -133,7 +146,7 @@ function MenusPageContent() {
       invalidateMenus();
       setEditingMenu(null);
     },
-    onError: () => showToast(t("menus.update_error"), "error"),
+    onError: (error) => menuRefused(error, "menus.update_error"),
   });
 
   const deleteMutation = useMutation({
@@ -173,6 +186,7 @@ function MenusPageContent() {
       menu_type: "MENU", parent: null,
     });
     setIconError(false);
+    setFieldErrors({});
     setIsCreateModalOpen(true);
   };
 
@@ -192,6 +206,7 @@ function MenusPageContent() {
       parent: menu.parent,
     });
     setIconError(false);
+    setFieldErrors({});
     setEditingMenu(menu);
   };
 
@@ -204,6 +219,7 @@ function MenusPageContent() {
       setIconError(true);
       return;
     }
+    setFieldErrors({});
     // `mutate`, not `await mutateAsync`. Both mutations report failure through
     // their own `onError`; awaiting the async form here re-raised the same
     // rejection into this handler, where nothing caught it — so a failed
@@ -291,6 +307,7 @@ function MenusPageContent() {
         form={form}
         setForm={setForm}
         iconError={iconError}
+        fieldErrors={fieldErrors}
         setIconError={setIconError}
         onSubmit={handleSubmit}
         // Only create had a pending state; the edit branch could be submitted

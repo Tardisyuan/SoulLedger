@@ -30,6 +30,7 @@ CATEGORY_BY_TYPE = {
     "JUDGMENT_REASSIGN_REQUESTED": "reassign",
     "PASSWORD_HELP_REQUESTED": "password_help",
     "IMPERSONATION_STARTED": "account_security",
+    "ACCOUNT_CHANGED": "account_security",
     "DISPATCH_PROPOSED": "dispatch",
     "DISPATCH_APPROVED": "dispatch",
     "DISPATCH_REJECTED": "dispatch",
@@ -69,7 +70,8 @@ CATEGORY_BY_TYPE = {
 OVERRIDES = {"WORKFLOW_ASSIGNED": {"approval_timeout"}}
 
 #: 会再发一封邮件的通知类型(`tasks.py` 只扫这几种)。
-EMAILED_TYPES = ("WORKFLOW_ASSIGNED", "JUDGMENT_REASSIGN_REQUESTED", "PASSWORD_HELP_REQUESTED", "IMPERSONATION_STARTED")
+EMAILED_TYPES = ("WORKFLOW_ASSIGNED", "JUDGMENT_REASSIGN_REQUESTED", "PASSWORD_HELP_REQUESTED", "IMPERSONATION_STARTED",
+                 "ACCOUNT_CHANGED")
 #: 有邮件可开的类别,由上面推出。其余(调拨、书信交接、城隍初审)的邮件格恒为关:读到的是 False,打开是 400;
 #: 早先存成开的值留在库里,不读也不报错。
 MAILED = frozenset(c for t in EMAILED_TYPES for c in (CATEGORY_BY_TYPE[t], *OVERRIDES.get(t, ())))

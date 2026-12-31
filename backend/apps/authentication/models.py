@@ -199,6 +199,9 @@ class User(AuditUserFields, AbstractUser):
     # 迁移给存量用户填迁移那一刻,上线时没有人因 `OFFICER_PASSWORD_MAX_AGE_DAYS` 而过期。
     password_changed_at = models.DateTimeField(default=timezone.now)
     must_change_password = models.BooleanField(default=False)
+    # 邮件邀请(5-U4):最近一次发邀请信的时间与邀请人。7 天有效期从这里算,过期当天告诉邀请人;不是邀请来的为空。
+    invited_at = models.DateTimeField(null=True, blank=True)
+    invited_by = models.ForeignKey("self", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
 
     # Declared first so it becomes _base_manager (used by refresh_from_db(),
     # etc) — keeps create_user/create_superuser and stays unfiltered so
@@ -223,6 +226,8 @@ class User(AuditUserFields, AbstractUser):
                 name="unique_user_email_among_live_rows",
             ),
         ]
+        # 登录按用户名认人不分大小写(`login_identity.login_account`)。
+        indexes = [models.Index(Lower("username"), name="user_username_lower_idx")]
 
     @property
     def email_verified(self) -> bool:
@@ -377,6 +382,7 @@ class SignInSession(models.Model):
 class OfficerDeviceLoginRevokeReason(models.TextChoices):
     PASSWORD_CHANGED = "password_changed", "密码已修改或被重置"
     SIGNED_OUT = "signed_out", "这台设备被退出"
+    DEACTIVATED = "deactivated", "账号曾被停用"
     TURNED_OFF = "turned_off", "在这部手机上关闭"
 
 
