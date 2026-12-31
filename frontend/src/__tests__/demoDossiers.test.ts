@@ -4,7 +4,8 @@
  * recording, so it must say what those endpoints say — the desk and the queue page must not disagree in the demo.
  */
 import { derived } from "@/demo/flows";
-import { type DemoRole, type Recording, recording, resetOverlay } from "@/demo/store";
+import { type DemoRole, type Recording, recording, resetOverlay, rowsNow } from "@/demo/store";
+import { write } from "@/demo/writes";
 
 type Row = Record<string, unknown>;
 const ask = (rec: Recording, path: string, query: Record<string, string> = {}) => derived(rec, path, new URLSearchParams(query))!;
@@ -36,6 +37,20 @@ describe.each<DemoRole>(["judge", "judge_eu"])("%s", (role) => {
       expect(g.rows.map((r) => r.id)).toEqual(list.results.map((r) => r.id));
     }
     expect(desk.groups.flatMap((g) => g.rows).length).toBeGreaterThan(0);
+  });
+
+  it("a verdict moves the month's share, as the server counts it", () => {
+    type Hall = { pending: number; concluded_this_month: number; month_done_pct: number };
+    const stats = () => ask(rec, "/judgment/hall-stats/").data as Hall;
+    const before = stats();
+    const desk = ask(rec, "/dossiers/desk/").data as { groups: { rows: Row[] }[] };
+    const queue = new Set(desk.groups.flatMap((g) => g.rows).map((r) => r.id));
+    const open = rowsNow(rec, "/judgment/").find((j) => queue.has(j.id) && !j.is_final && j.verdict == null && !j.ferry_barred)!;
+    expect(write(rec, "POST", `/judgment/${open.id}/conclude/`, new URLSearchParams(), { verdict: "FAILED", notes: "" }).status).toBe(200);
+    const after = stats();
+    expect([after.pending, after.concluded_this_month]).toEqual([before.pending - 1, before.concluded_this_month + 1]);
+    expect(after.month_done_pct).toBe(Math.round((100 * after.concluded_this_month) / (after.concluded_this_month + after.pending)));
+    expect((ask(rec, "/dossiers/desk/").data as Row).month_done_pct).toBe(after.month_done_pct);
   });
 
   it("a source narrows the groups and leaves the counts", () => {
