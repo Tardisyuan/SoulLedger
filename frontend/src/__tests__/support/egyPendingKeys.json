@@ -96,6 +96,7 @@
   "souls.detail.reincarnate_confirm",
   "souls.detail.reincarnate_success_across",
   "souls.events.FERRY_PASSAGE_CHANGED",
+  "souls.events.REBIRTH_ARRIVED",
   "souls.form.create_anyway",
   "souls.form.death_date_fixed",
   "souls.form.duplicate",

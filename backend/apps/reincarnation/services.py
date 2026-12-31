@@ -683,12 +683,13 @@ class ReincarnationService:
                     # 两个文明写在两个库(分库第 4 阶段):灵魂经 saga 迁到目标库(`apps/dispatch/transfer.py`)。
                     from apps.dispatch import transfer
 
-                    transfer.migrate(moved, target_hall)
+                    transfer.migrate(moved, target_hall, str(reincarnation.id))
                     return reincarnation
                 moved.tenant = target_hall
                 moved.home_tenant = target_hall
                 moved.owner_org = tenant_root(target_hall)
                 moved.save(update_fields=["tenant", "home_tenant", "owner_org"])
+                EventService.log_rebirth_arrived(moved, str(reincarnation.id), origin.code)
                 soul = moved
 
         return reincarnation

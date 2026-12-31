@@ -7546,6 +7546,7 @@ paths:
           - REACTION_ADDED
           - REACTION_REMOVED
           - REBIRTH_APPLICATION_SUBMITTED
+          - REBIRTH_ARRIVED
           - REBIRTH_CROSS_CIV_DECIDED
           - REBIRTH_STATUS_CHANGED
           - RECORD_ADDED
@@ -7643,6 +7644,7 @@ paths:
           * `OFFICER_HANDOVER` - Officer Handover
           * `DUAT_PASSAGE_CHANGED` - Duat Passage Changed
           * `FERRY_PASSAGE_CHANGED` - Ferry Passage Changed
+          * `REBIRTH_ARRIVED` - Rebirth Arrived
           * `DIYU_STATION_CHANGED` - Diyu Station Changed
           * `CAPTURE_WARRANT_ISSUED` - Capture Warrant Issued
           * `SOUL_CAPTURED` - Soul Captured
@@ -7800,6 +7802,7 @@ paths:
           - REACTION_ADDED
           - REACTION_REMOVED
           - REBIRTH_APPLICATION_SUBMITTED
+          - REBIRTH_ARRIVED
           - REBIRTH_CROSS_CIV_DECIDED
           - REBIRTH_STATUS_CHANGED
           - RECORD_ADDED
@@ -7897,6 +7900,7 @@ paths:
           * `OFFICER_HANDOVER` - Officer Handover
           * `DUAT_PASSAGE_CHANGED` - Duat Passage Changed
           * `FERRY_PASSAGE_CHANGED` - Ferry Passage Changed
+          * `REBIRTH_ARRIVED` - Rebirth Arrived
           * `DIYU_STATION_CHANGED` - Diyu Station Changed
           * `CAPTURE_WARRANT_ISSUED` - Capture Warrant Issued
           * `SOUL_CAPTURED` - Soul Captured
@@ -31072,6 +31076,7 @@ components:
       - OFFICER_HANDOVER
       - DUAT_PASSAGE_CHANGED
       - FERRY_PASSAGE_CHANGED
+      - REBIRTH_ARRIVED
       - DIYU_STATION_CHANGED
       - CAPTURE_WARRANT_ISSUED
       - SOUL_CAPTURED
@@ -31147,6 +31152,7 @@ components:
         * `OFFICER_HANDOVER` - Officer Handover
         * `DUAT_PASSAGE_CHANGED` - Duat Passage Changed
         * `FERRY_PASSAGE_CHANGED` - Ferry Passage Changed
+        * `REBIRTH_ARRIVED` - Rebirth Arrived
         * `DIYU_STATION_CHANGED` - Diyu Station Changed
         * `CAPTURE_WARRANT_ISSUED` - Capture Warrant Issued
         * `SOUL_CAPTURED` - Soul Captured

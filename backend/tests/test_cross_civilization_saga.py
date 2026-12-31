@@ -553,6 +553,7 @@ def test_an_origin_side_write_to_a_residing_soul_is_a_message_to_its_master(worl
 @pytest.mark.parametrize("world", [5], indirect=True)
 def test_a_cross_civilization_rebirth_moves_the_primary_and_retires_the_origin_row(world):
     from apps.dispatch import transfer
+    from apps.events.models import SoulEvent
     from apps.souls.models import Soul
     from apps.tenants.shard_saga import master_of, relay_until_quiet
 
@@ -561,8 +562,13 @@ def test_a_cross_civilization_rebirth_moves_the_primary_and_retires_the_origin_r
     with _in_hall(src):
         soul = Soul.objects.create(name="迁籍", tenant=src, current_state="REINCARNATING")
         with transaction.atomic():
-            transfer.migrate(Soul.lock(soul.pk), tgt)
+            transfer.migrate(Soul.lock(soul.pk), tgt, "life-1")
     relay_until_quiet()
+    relay_until_quiet()
+    # Told once, by the receiving hall, on its own master.
+    arrived = SoulEvent._base_manager.using(master_of(tgt)).get(soul_id=soul.pk, event_type="REBIRTH_ARRIVED")
+    assert arrived.tenant_id == tgt.pk
+    assert (arrived.payload["reincarnation_id"], arrived.payload["from_tenant"]) == ("life-1", src.code)
     moved = Soul._base_manager.using(master_of(tgt)).get(pk=soul.pk)
     assert (moved.tenant_id, moved.home_tenant_id) == (tgt.pk, tgt.pk)
     if master_of(src) != "default":

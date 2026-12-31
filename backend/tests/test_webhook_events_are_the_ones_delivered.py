@@ -90,5 +90,5 @@ def test_the_webhook_handler_listens_where_the_test_looks():
 
     assert all(hears("X", d) for d in WEBHOOK_DOMAINS)
     assert not any(hears("X", d) for d in ("soul", "notification", "scheduler"))
-    assert WEBHOOK_TYPES == ("SCHEDULER_RUN_FAILED", "REINCARNATION_TRIGGERED", "REINCARNATION_COMPLETED")
+    assert WEBHOOK_TYPES == ("SCHEDULER_RUN_FAILED", "REINCARNATION_TRIGGERED", "REINCARNATION_COMPLETED", "REBIRTH_ARRIVED")
     assert {e for e in EventType.values if hears(e, "scheduler")} == set(WEBHOOK_TYPES)

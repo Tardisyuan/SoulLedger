@@ -139,6 +139,8 @@ class EventType(models.TextChoices):
     # 希腊的同一件事(2026-12-30;Soul.follow_ferry_passage):死后改了 `ferry_passage`(未葬 / 无渡资 / 已可渡),
     # 有未结的原审时写,与那次编辑同一事务。payload 同上。
     FERRY_PASSAGE_CHANGED = "FERRY_PASSAGE_CHANGED"
+    # Told by the hall that receives a soul reborn into its civilization (the origin hall tells REINCARNATION_COMPLETED).
+    REBIRTH_ARRIVED = "REBIRTH_ARRIVED"
 
     # 地府十三站与勾魂(2026-10-28,只在地府)。都记在灵魂自己的时间线上,与那一笔写入同一事务,不推送给灵魂。
     # DIYU_STATION_CHANGED(apps/souls/stations.py):换了一站。payload:from / to / via(death / court / soup / officer)。

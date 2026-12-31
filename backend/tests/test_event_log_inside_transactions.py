@@ -25,6 +25,7 @@ row's failure is logged, counted in the result and does not stop the batch) and 
 """
 import datetime
 from dataclasses import dataclass
+from unittest import mock
 
 import pytest
 from django.db import OperationalError, connection, transaction
@@ -235,6 +236,18 @@ def _rebirth(event_type):
         return (lambda: ReincarnationService.complete_rebirth(Soul.all_objects.get(pk=soul.pk), new_identity="来生"),
                 lambda: Soul.all_objects.get(pk=soul.pk).current_state == SoulState.ALIVE, event_type)
     return path
+
+
+def _rebirth_arrives_in_another_civilization():
+    """The receiving hall's REBIRTH_ARRIVED is in the rebirth's own transaction (one database for both halls)."""
+    account, _client = rebirth_ready_soul(_cn())
+    pk, greek = account.soul.pk, plan.tenant("GR_HADES")
+
+    def run():
+        with mock.patch("apps.soul_accounts.rebirth.approved_rebirth_target", return_value=greek):
+            return ReincarnationService.complete_rebirth(Soul.all_objects.get(pk=pk), new_identity="来生")
+
+    return run, lambda: Soul.all_objects.get(pk=pk).tenant_id == greek.pk, "REBIRTH_ARRIVED"
 
 
 def _rebirth_submit():
@@ -880,6 +893,7 @@ PATHS = {
     "correct_settlement/SETTLEMENT_CORRECTED": _correct_settlement,
     "reincarnation_execute/REINCARNATION_TRIGGERED": _reincarnation_trigger,
     "complete_rebirth/REINCARNATION_COMPLETED": _rebirth("REINCARNATION_COMPLETED"),
+    "complete_rebirth/REBIRTH_ARRIVED": _rebirth_arrives_in_another_civilization,
     "complete_rebirth/STATE_CHANGED": _rebirth("STATE_CHANGED"),
     "complete_rebirth/SOUL_ACCOUNT_RETIRED": _rebirth("SOUL_ACCOUNT_RETIRED"),
     "rebirth_submit/REBIRTH_APPLICATION_SUBMITTED": _rebirth_submit,

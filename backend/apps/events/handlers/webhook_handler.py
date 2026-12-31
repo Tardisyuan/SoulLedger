@@ -16,8 +16,9 @@ logger = logging.getLogger(__name__)
 #: The bus domains whose events go to tenant webhooks (`event_bus.configure_default_handlers`).
 WEBHOOK_DOMAINS = ("workflow", "dispatch", "sentence_plan", "deathsync", "social")
 
-#: Events delivered by type, whatever their domain. Rebirth: both steps, on every path (user 2026-12-31).
-WEBHOOK_TYPES = ("SCHEDULER_RUN_FAILED", "REINCARNATION_TRIGGERED", "REINCARNATION_COMPLETED")
+#: Events delivered by type, whatever their domain. Rebirth: both steps, on every path,
+#: and the arrival, told by the hall that receives a soul from another civilization (user 2026-12-31).
+WEBHOOK_TYPES = ("SCHEDULER_RUN_FAILED", "REINCARNATION_TRIGGERED", "REINCARNATION_COMPLETED", "REBIRTH_ARRIVED")
 
 #: Payload keys that stay on the timeline and never leave: the next life's name, the officer's own words.
 WITHHELD = {"REINCARNATION_COMPLETED": ("new_identity", "rebirth_form_reason")}

@@ -53,6 +53,7 @@ from apps.disposition.expiry import serving
 from apps.disposition.models import Disposition
 from apps.disposition.services import DispositionService
 from apps.events.models import EventType
+from apps.events.services import EventService
 from apps.org.models import Organization
 from apps.org.ownership import tenant_root
 from apps.realms.models import SoulPathEntry
@@ -752,13 +753,14 @@ def _amendment_request(payload):
 
 # ---- a cross-civilization rebirth (迁籍) ----------------------------------------------------------------------
 
-def migrate(soul, target_hall):
+def migrate(soul, target_hall, reincarnation_id=None):
     """`complete_rebirth` across masters: the next life belongs to the target civilization. Step 1 is the caller's
     transaction (it holds the soul's lock on the origin's master); the soul arrives on the target's master in step 2
     (with that hall's root unit, made there) and the origin's row is retired in step 3. The caller's soul is left
     as the single-database save leaves it, except `owner_org`, which is the target's to make."""
     origin = _hall(soul.tenant_id)
-    saga.send(MIGRATE, origin, target_hall, {"soul": soul_values(soul), "target": target_hall.pk},
+    saga.send(MIGRATE, origin, target_hall, {"soul": soul_values(soul), "target": target_hall.pk,
+                                            "reincarnation_id": reincarnation_id},
               subject=f"soul:{soul.pk}")
     soul.tenant_id = soul.home_tenant_id = target_hall.pk
     soul.owner_org_id = None
@@ -766,9 +768,11 @@ def migrate(soul, target_hall):
 
 
 def _migrate_arrive(payload):
-    target = _hall(payload["target"])
-    _upsert_primary(payload["soul"], saga.master_of(target), tenant_id=target.pk, home_tenant_id=target.pk,
-                    owner_org_id=tenant_root(target).pk)
+    target, values = _hall(payload["target"]), payload["soul"]
+    soul = _upsert_primary(values, saga.master_of(target), tenant_id=target.pk, home_tenant_id=target.pk,
+                           owner_org_id=tenant_root(target).pk)
+    # `get`: a message sent before 2026-12-31 has no record id.
+    EventService.log_rebirth_arrived(soul, payload.get("reincarnation_id"), _hall(values["tenant_id"]).code)
 
 
 def _migrate_leave(payload):

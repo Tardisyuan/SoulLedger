@@ -98,6 +98,11 @@ class EventService:
         }, actor)
 
     @staticmethod
+    def log_rebirth_arrived(soul: Soul, reincarnation_id: str | None, from_tenant: str) -> None:
+        """The hall that receives a soul reborn into its civilization; call once the soul is that hall's."""
+        EventService.log(soul, "REBIRTH_ARRIVED", {"reincarnation_id": reincarnation_id, "from_tenant": from_tenant})
+
+    @staticmethod
     def log_karma_recalculated(
         soul,
         old_score: int,

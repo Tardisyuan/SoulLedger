@@ -346,6 +346,7 @@
       "DISPOSITION_EXPIRED": "Disposition expired",
       "REINCARNATION_TRIGGERED": "Reincarnation triggered",
       "REINCARNATION_COMPLETED": "Reincarnation completed",
+      "REBIRTH_ARRIVED": "Arrived by rebirth",
       "KARMA_RECALCULATED": "Ledger recalculated",
       "WORKFLOW_CREATED": "Workflow created",
       "WORKFLOW_ASSIGNED": "Workflow assigned",
