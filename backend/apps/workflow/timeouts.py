@@ -165,12 +165,13 @@ def _fire(workflow_pk, now) -> str | None:
         escalate_to = node.timeout_role
         node.timed_out_at = now
         entry = {"event": "timeout", "action": action, "at": now.isoformat()}
-        if (action == TimeoutAction.AUTO_REJECT and workflow.decides_judgment
-                and workflow.case_type != CaseType.APPEAL):
+        if (action == TimeoutAction.AUTO_REJECT and workflow.case_type != CaseType.APPEAL
+                and (workflow.decides_judgment or workflow.case_type == CaseType.HERESY_TRIAL)):
             # Only a person refusing withdraws a conclusion (`_finish`; user 2026-11-12, flow walk F-JUDG-14): a
             # clock running out on a flow that decides a judgment refused it, and the refusal withdrew the
             # conclusion and opened the case again. The step goes up instead — to the node's `timeout_role` when
             # the template names one, else the hall's ADMIN — and they are told, as an ESCALATE timeout is.
+            # A heresy trial's refusal clears a fact on the soul (`subjects`), so it too waits for a person.
             # An appeal ladder's refusal withdraws nothing (it closes upheld), so it keeps its AUTO_REJECT.
             action = TimeoutAction.ESCALATE
             escalate_to = node.timeout_role or "ADMIN"

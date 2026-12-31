@@ -116,6 +116,77 @@ def test_a_judge_takes_a_soul_from_registration_to_an_executed_sentence(seeded, 
     assert judge("get", f"souls/{soul_id}/")["current_state"] != "JUDGING"
 
 
+def _sentenced(admin, judge, name, verdict, **fields):
+    """A European soul judged, its flow passed and its sentence executed. Returns its id."""
+    soul_id = _registered_and_dead(admin, name, **fields)
+    case_id = _case_of(judge, soul_id)
+    judge("post", f"judgment/{case_id}/claim/")
+    judge("post", f"judgment/{case_id}/conclude/", {"notes": "判词", "create_workflow": True, "verdict": verdict})
+    _walk_flow(case_id, admin, judge)
+    [sentence] = [d for d in _rows(admin("get", f"disposition/?soul={soul_id}")) if str(d["soul"]) == soul_id]
+    if not sentence["is_executed"]:
+        admin("post", f"disposition/{sentence['id']}/execute/")
+    return soul_id
+
+
+def _offered(admin, soul_id):
+    return {row["value"] for row in admin("get", f"workflows/case-types/?soul={soul_id}")}
+
+
+def _timeline(officer, soul_id, event_type):
+    return [e["payload"] for e in _rows(officer("get", f"events/?soul={soul_id}&event_type={event_type}"))]
+
+
+def test_a_purgatory_review_sends_a_serving_soul_up_to_heaven(seeded):
+    eu = _hall("EU_HEAVEN_HELL")
+    judge, admin = Officer("JUDGE", eu), Officer("ADMIN", eu)
+    soul_id = _sentenced(admin, judge, "炼狱魂", "PURGATORY")
+    assert "PURGATORY_REVIEW" in _offered(admin, soul_id) and "CANONIZATION" not in _offered(admin, soul_id)
+
+    flow = admin("post", "workflows/start/", {"soul": soul_id, "case_type": "PURGATORY_REVIEW", "reason": "涤罪已毕"})
+    _decide_every_stop(flow["id"], admin, judge)
+    [ascent] = _timeline(admin, soul_id, "PURGATORY_ASCENDED")
+    assert (ascent["via"], ascent["realm"]) == ("PURGATORY_REVIEW", "EU_HEAVEN")
+    # Up there it is no longer a subject for a review, and it is one for canonization.
+    assert "PURGATORY_REVIEW" not in _offered(admin, soul_id) and "CANONIZATION" in _offered(admin, soul_id)
+
+
+def test_a_soul_in_heaven_is_canonized_once(seeded):
+    eu = _hall("EU_HEAVEN_HELL")
+    judge, admin = Officer("JUDGE", eu), Officer("ADMIN", eu)
+    soul_id = _sentenced(admin, judge, "天国魂", "PASSED")
+    assert judge("get", f"souls/{soul_id}/")["canonized_at"] is None
+
+    ask = {"soul": soul_id, "case_type": "CANONIZATION", "reason": "德行昭著"}
+    flow = admin("post", "workflows/start/", ask)
+    _decide_every_stop(flow["id"], admin, judge)
+    assert judge("get", f"souls/{soul_id}/")["canonized_at"]
+    assert len(_timeline(judge, soul_id, "SOUL_CANONIZED")) == 1
+    assert admin("post", "workflows/start/", ask, expect=(409,))["code"] == "already_canonized"
+
+
+def test_a_heresy_trial_holds_the_seal_and_its_ruling_opens_the_sixth_circle(seeded):
+    eu = _hall("EU_HEAVEN_HELL")
+    judge, admin = Officer("JUDGE", eu), Officer("ADMIN", eu)
+    soul_id = _registered_and_dead(admin, "异端魂")
+    case_id = _case_of(judge, soul_id)
+    judge("post", f"judgment/{case_id}/claim/")
+    flow = admin("post", "workflows/start/", {"soul": soul_id, "case_type": "HERESY_TRIAL", "reason": "生前言灵魂随身而灭"})
+
+    seal = {"notes": "判词", "create_workflow": True, "verdict": "FAILED", "fail_reasons": ["DENIED_IMMORTALITY"]}
+    assert judge("get", f"judgment/{case_id}/")["conclude_refusal"] == "heresy_trial_open"
+    assert judge("post", f"judgment/{case_id}/conclude/", seal, expect=(409,))["code"] == "heresy_trial_open"
+    _decide_every_stop(flow["id"], admin, judge)
+
+    assert judge("get", f"souls/{soul_id}/")["denied_immortality"] is True
+    [ruling] = _timeline(judge, soul_id, "HERESY_TRIAL_DECIDED")
+    assert (ruling["denied_immortality"], ruling["applied"]) == (True, True)
+    assert judge("get", f"judgment/{case_id}/")["conclude_refusal"] == ""
+    judge("post", f"judgment/{case_id}/conclude/", seal)
+    [sentence] = _rows(admin("get", f"disposition/?soul={soul_id}"))
+    assert "6" in str(sentence["realm_code"]), sentence
+
+
 def test_a_dispatch_clerk_sends_a_soul_to_another_hall_which_takes_it_and_sends_it_home(seeded):
     cn, eg = _hall("CN_DIYU"), _hall("EG_DUAT")
     home, away = Officer("ADMIN", cn), Officer("ADMIN", eg)

@@ -43,6 +43,7 @@ from apps.workflow.models import (
     WorkflowTemplate,
 )
 from apps.workflow.services import WorkflowService
+from tests.test_european_soul_flows import _standing_in
 
 User = get_user_model()
 
@@ -113,16 +114,14 @@ class TestWorkflowServiceCivilizations:
         assert wf.nodes.count() == 4
 
     def test_european_canonization_workflow(self, eu_tenant_obj):
-        soul = self._make_soul(eu_tenant_obj, "EU Soul")
-        j = self._make_judgment(soul, eu_tenant_obj)
-        wf = WorkflowService.create_from_judgment(j, case_type=CaseType.CANONIZATION)
+        soul = _standing_in(eu_tenant_obj, "EU_HEAVEN", "BLISS")
+        wf = WorkflowService.start_workflow(soul, case_type=CaseType.CANONIZATION, tenant=eu_tenant_obj)
         assert wf.workflow_name == "封圣审查流程"
         assert wf.nodes.count() == 3
 
     def test_european_purgatory_review_workflow(self, eu_tenant_obj):
-        soul = self._make_soul(eu_tenant_obj, "Purgatory Soul")
-        j = self._make_judgment(soul, eu_tenant_obj)
-        wf = WorkflowService.create_from_judgment(j, case_type=CaseType.PURGATORY_REVIEW)
+        soul = _standing_in(eu_tenant_obj, "EU_PURGATORY", "PURGATORY")
+        wf = WorkflowService.start_workflow(soul, case_type=CaseType.PURGATORY_REVIEW, tenant=eu_tenant_obj)
         assert wf.workflow_name == "炼狱复核流程"
         assert wf.nodes.count() == 3
 

@@ -225,7 +225,7 @@
  "apps/workflow/cosign.py": 3,
  "apps/workflow/decision_codes.py": 2,
  "apps/workflow/filters.py": 1,
- "apps/workflow/models.py": 20,
+ "apps/workflow/models.py": 17,
  "apps/workflow/preview.py": 2,
  "apps/workflow/segments.py": 32,
  "apps/workflow/serializers.py": 18,

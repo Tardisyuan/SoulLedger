@@ -124,6 +124,7 @@ deliberately not kept here.
 Soul fields added 2026-10-28 (`backend/apps/souls/models.py`, `serializers.py`):
 `diyu_station` (read-only; written only by `apps/souls/stations.py` and the station action),
 `birth_continent` (四大部洲, 地府 only, officer-recorded; rewritten by a human rebirth),
+`canonized_at` (read-only, European; set when a 封圣审查 flow is approved, `apps/workflow/subjects.py`; added 2026-12-31),
 `neutral_in_life` (European only, Inferno III; null = unrecorded; 400 on any other civilization),
 `ferry_passage` (Greek: `UNBURIED` / `NO_FARE`, blank = may cross) with read-only `ferry_century_passed`
 (an unburied soul dead a hundred years may cross, `apps/souls/acheron.py`).

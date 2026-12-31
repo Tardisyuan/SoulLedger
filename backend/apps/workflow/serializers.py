@@ -21,7 +21,6 @@ from apps.workflow.models import (
 )
 from apps.workflow.node_shape import normalize_template_node
 from apps.workflow.segments import PHASES
-from apps.workflow.templates import SUSPENDED_CASE_TYPES
 
 
 class TemplateSignerSerializer(serializers.Serializer):
@@ -167,8 +166,6 @@ def template_pair_refusal(civilization, case_type) -> dict | None:
     from apps.workflow.services import WorkflowService
 
     code, message = CASE_TYPE_NOT_FOR_CIVILIZATION, WorkflowService.validate_civilization_case_type(civilization, case_type)
-    if message is None and case_type in SUSPENDED_CASE_TYPES:  # off the shelf: nothing would use it (user 2026-12-30)
-        code, message = "case_type_suspended", f"Case type {case_type} is not offered at present"
     if message is None:
         return None
     return {"code": code, "detail": message,

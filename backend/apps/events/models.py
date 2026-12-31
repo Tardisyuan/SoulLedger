@@ -128,6 +128,12 @@ class EventType(models.TextChoices):
     # 通过,灵魂从炼狱进天堂,与那一笔同一事务。payload:原处置、从哪一层、到哪、`via`(TERM_SERVED / PURGATORY_REVIEW)。
     PURGATORY_ASCENDED = "PURGATORY_ASCENDED"
 
+    # 封圣审查走完 / 异端审判有了裁定(2026-12-31,只在欧洲;apps/workflow/subjects.py),与那次审批决定同一事务。
+    # SOUL_CANONIZED payload:workflow_id、canonized_at。HERESY_TRIAL_DECIDED payload:workflow_id、
+    # denied_immortality(裁定)、applied(登记有没有跟着改;原审已结案时不改)。
+    SOUL_CANONIZED = "SOUL_CANONIZED"
+    HERESY_TRIAL_DECIDED = "HERESY_TRIAL_DECIDED"
+
     # 官员交接(2026-10-27,apps/judgment/handover.py::commit):一位官员手上的审判 / 申诉 / 书信交给另一位,
     # 每个受影响的灵魂一条,与交接同一事务。payload:交出人、接手人(用户名)与这个灵魂被移交的各件 id。
     OFFICER_HANDOVER = "OFFICER_HANDOVER"

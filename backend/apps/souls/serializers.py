@@ -865,7 +865,7 @@ class SoulSerializer(ArchiveSerializerMixin, FieldPermissionMixin, serializers.M
             "home_tenant", "home_civilization", "is_residing",
             "birth_date", "death_date", "fated_death_date", "origin_location", "origin_region", "duat_passage", "birth_name",
             "diyu_station", "birth_continent",
-            "baptism", "denied_immortality", "neutral_in_life", "ferry_passage", "ferry_century_passed",
+            "baptism", "denied_immortality", "neutral_in_life", "canonized_at", "ferry_passage", "ferry_century_passed",
             "description", "merit_score", "demerit_score",
             "karmic_balance", "create_time", "update_time", "records",
             "date_problems", "life_index", "inherited_merit", "inherited_demerit", "is_eval_identity",
@@ -874,7 +874,7 @@ class SoulSerializer(ArchiveSerializerMixin, FieldPermissionMixin, serializers.M
         ]
         read_only_fields = [
             *ARCHIVE_FIELDS, "id", "current_state", "merit_score", "demerit_score", "create_time", "update_time",
-            "inherited_merit", "inherited_demerit", "soup_taken_at",
+            "inherited_merit", "inherited_demerit", "soup_taken_at", "canonized_at",
         ]
 
     def validate(self, attrs):
