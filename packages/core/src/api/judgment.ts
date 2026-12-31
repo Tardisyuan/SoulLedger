@@ -555,6 +555,8 @@ export interface ConcludeJudgmentPayload {
   destination_realm_id?: string | null;
   /** Positive whole years. Not together with `eternal: true`. */
   term_years?: number | null;
+  /** Required over ten times the destination's default term (400 `long_term_reason_required`). */
+  term_reason?: string;
   /** Only where the destination `is_eternal`. */
   eternal?: boolean | null;
   /**
@@ -1054,6 +1056,8 @@ export const PLACEMENT_REFUSALS = [
   "retry_has_no_destination",
   // 地府判无罪不发落,结案后直接候转世(同上)。
   "passed_has_no_destination",
+  // 刑期超过界域默认的十倍要写理由(2027-01-01);加减项审判的加站也答这一个。
+  "long_term_reason_required",
 ] as const;
 
 /** 埃及称心的结案拒绝(apps/judgment/weighing.py),各有一句译文 `judgment.weighing.errors.*`。

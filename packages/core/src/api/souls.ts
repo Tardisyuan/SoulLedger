@@ -159,10 +159,12 @@ export interface Soul extends SoulBase, ArchiveFields {
   owner_org_name_en?: string | null;
   /** 本世已批准的转生申请里灵魂选的道;办转世时默认选它,改道要写原因(2026-10-29)。没有为 null。 */
   desired_rebirth_form?: string | null;
+  /** 没有申请时的默认:系统按功过建议的道,改了也要写原因(2027-01-01)。null = 没有建议,由官员定。 */
+  suggested_rebirth_form?: string | null;
+  /** 已提请、等灵魂在 App 里答复的改道;没有为 null。 */
+  proposed_rebirth_form?: string | null;
   /** The last day of the rebirth place this soul holds for `desired_rebirth_form`; null = none held. */
   rebirth_seat_held_until?: string | null;
-  /** The hall of another civilization its approved rebirth goes to, while it awaits rebirth; null = its own. */
-  rebirth_target_hall?: { code: string; display_name: string } | null;
   /** The date of death can no longer be corrected: a case has opened on it. */
   death_date_locked?: boolean;
   /** 本世饮孟婆汤的时刻(只在中国/地府);没饮是 null。转世完成时清空。 */
