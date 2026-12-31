@@ -181,6 +181,9 @@ def test_gotenberg_renders_the_real_print_page(live_server, judge_user, cn_tenan
     # 地府的存疑不是终判,网页同样不出;欧洲的炼狱是去处,照出。
     ("CHINESE", "PURGATORY", False),
     ("EUROPEAN", "PURGATORY", True),
+    # 埃及的天平摇摆也不是终判(2027-01-01)。
+    ("EGYPTIAN", "PURGATORY", False),
+    ("EGYPTIAN", "FAILED", True),
 ])
 def test_the_pdf_is_refused_exactly_where_the_web_page_renders_no_document(civ, verdict, expected):
     from types import SimpleNamespace

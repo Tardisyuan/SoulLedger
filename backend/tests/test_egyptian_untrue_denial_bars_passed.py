@@ -16,6 +16,7 @@ from apps.judgment.services import JudgmentConclusionService
 from apps.sentence_plan.requests import PlanChangeRefusedError, amend_for_appeal
 from apps.souls.models import Soul, SoulState
 from apps.tenants.models import Tenant
+from tests import sentence_plan_support as sp
 from tests.soul_account_support import officer_client
 
 pytestmark = pytest.mark.django_db
@@ -63,7 +64,7 @@ def test_true_or_unrecorded_denials_do_not_bar_passed(case, rows):
 
 def test_conclude_refuses_and_writes_nothing(case, admin_user):
     """A light heart (no deeds): the scale gives PASSED, and the untrue denial refuses it."""
-    _heard(case, 12, False)
+    sp.hear_denials(case, 12)
     res = officer_client(admin_user).post(f"/api/v1/judgment/{case.pk}/conclude/", {"verdict": "PASSED", "notes": "判词"},
                                           format="json")
     assert res.status_code == 400, res.data

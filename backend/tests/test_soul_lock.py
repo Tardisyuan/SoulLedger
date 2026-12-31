@@ -56,7 +56,8 @@ def test_correct_settlement_locks_through_soul_lock(cn_tenant):
     soul = _soul(cn_tenant, current_state=SoulState.SETTLED)
     with mock.patch.object(Soul, "lock", wraps=Soul.lock) as lock:
         soul.correct_settlement(user=None, reason="录错了")
-    lock.assert_called_once_with(soul.pk)
+    # First of all; opening the reopened case (`requests.reopen_settled`) locks the same row again.
+    assert lock.call_args_list[0] == mock.call(soul.pk)
 
 
 @pytest.mark.django_db
