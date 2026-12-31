@@ -95,7 +95,7 @@ class RealmViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUserViewSet
         serializer.is_valid(raise_exception=True)
         serializer.save()
         realm.held = realm_held(realm.pk)
-        realm.is_full = realm.capacity is not None and realm.held >= realm.capacity
+        realm.is_full = realm.shown_capacity is not None and realm.held >= realm.shown_capacity
         return Response(RealmCapacityResultSerializer(realm, context=self.get_serializer_context()).data)
 
     def get_serializer_context(self):

@@ -377,7 +377,8 @@ def _attach_capacity(rows) -> None:
     for row in rows:
         realm = realms.get(row.pop("realm_id"))
         row["held"] = realm.held if realm is not None else 0
-        row["capacity"] = realm.capacity if realm is not None else None
+        row["capacity"] = realm.shown_capacity if realm is not None else None
+        row["is_eternal"] = realm.is_eternal if realm is not None else False
 
 
 class LedgerOverviewStatsView(APIView):

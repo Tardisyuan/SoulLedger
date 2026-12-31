@@ -829,6 +829,7 @@ class JudgmentDestinationOptionSerializer(serializers.ModelSerializer):
     """One realm the 「戊 · 发落」 picker may offer for a candidate verdict."""
     name = serializers.SerializerMethodField()
     occupancy = serializers.IntegerField(read_only=True)
+    capacity = serializers.IntegerField(source="shown_capacity", read_only=True, allow_null=True)
     # 判官不写刑期时这扇门填的默认年数(2026-10-29,`disposition.default_terms`);永久或没有默认为 null。
     default_term_years = serializers.SerializerMethodField()
     # 裁决去得了、但灵魂的登记够不上的门缺哪一项(`disposition.destination.unmet_fact`);其余为空。
