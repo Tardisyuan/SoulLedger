@@ -11,15 +11,15 @@ from apps.actors.models import Actor
 from apps.core.problems import Refusal
 from apps.core.request_local import get_current_user
 from apps.core.shard_reads import write_alias_of
-from apps.core.tenant import ADMIN_ROLES, reaches_hall
+from apps.core.tenant import ADMIN_ROLES, is_hall_less_admin, reaches_hall
 from apps.dispatch import capture
 from apps.disposition.destination import DestinationRefusedError
 from apps.disposition.services import DispositionService
 from apps.events.services import EventService
-from apps.judgment import city_gods, snapshot, weighing
+from apps.judgment import city_gods, claims, snapshot, weighing
 from apps.judgment import fail_reasons as reasons_rule
 from apps.judgment.claims import ClaimRefusedError, _lock, assert_concludable, lock_for_conclude
-from apps.judgment.confessions import refuse_passed_if_untruthful
+from apps.judgment.confessions import refuse_passed_if_untruthful, refuse_unheard
 from apps.judgment.models import (
     NOT_CONCLUDED_Q,
     OFFENCE_COURT,
@@ -255,6 +255,7 @@ class JudgmentConclusionService:
         greek_curability="",
         require_fail_reason=False,
         require_notes=False,
+        require_all_heard=False,
     ) -> bool:
         """
         Execute the full judgment conclusion saga.
@@ -286,6 +287,7 @@ class JudgmentConclusionService:
         of a FAILED verdict and the Greek stamp, checked and written by `apps/judgment/fail_reasons.py`. Required
         only when the caller says so (`require_fail_reason`, which only the `conclude/` view sets) on an original
         case; in-process conclusions (appeals, flows, seeders, helpers) are not asked even when they name `by`.
+        `require_notes` (判词) and `require_all_heard` (the 42 denials) are likewise the view's alone.
         Refused when given and they do not fit, before anything is written. A Greek INCURABLE goes to Tartarus for ever (Grg. 525b-c, 526b-c; Rep. 615c-616a).
         """
         with transaction.atomic():
@@ -328,6 +330,10 @@ class JudgmentConclusionService:
             else:
                 cross = SentencePlanService.check_cross_judgment(judgment)
 
+            # 42 条否定告白没听完不落印(用户 2027-01-01),只问结案接口:判了不过就是被吞噬,没有申诉。
+            if require_all_heard:
+                refuse_unheard(judgment)
+
             # Step -¾ (埃及): the scale gives the verdict (docs/02 §5; apps/judgment/weighing.py). Before the
             # placement: a wavering scale sends the soul nowhere, so a destination with it is refused.
 
@@ -368,6 +374,10 @@ class JudgmentConclusionService:
                     "A cross-realm judgment is open on this case; conclude it before hearing the case again",
                     "retry_with_open_cross", status=409)
 
+            # 再审几次(用户 2027-01-01):埃及的天平只能摇摆一次,别的文明第三次起要殿管理员落这一印。
+            if wavering or retry:
+                weighing.refuse_rehearing(judgment, by)
+
             # 欧洲 大罪 / 小罪(2026-10-28,docs/01 §1.2-1.3、03 §二):未悔的大罪下地狱,小罪与已告解的大罪进炼狱。
             # 与已采信的证据不符的裁决拒绝(400 `mortal_sin_unrepented` / `no_mortal_sin`),什么都没写。
             # 读的文明与这件案子的路由同一个(2026-10-29 审查):原审按管辖文明路由(`DispositionService._route_to_realm`
@@ -396,6 +406,19 @@ class JudgmentConclusionService:
                         "An incurable soul is cast into Tartarus for ever; no other door or term",
                         "incurable_is_eternal_in_tartarus")
                 destination_realm_id = term_years = eternal = None  # 自动路由:塔尔塔罗斯,永久(create_from_judgment)
+
+            # 「否认灵魂不灭」这条理由只有一个去处:第六圈(用户 2027-01-01;Inf. X.13-15)。自动路由会让引用过的更深一圈
+            # 胜出,判官也可能另选一扇门;灵魂没有这项登记的,理由在下面的 `check` 里拒。
+            if (verdict == Verdict.FAILED and "DENIED_IMMORTALITY" in fail_reasons and judgment.soul.denied_immortality
+                    and judgment.kind == JudgmentKind.ORIGINAL):
+                sixth = realm_by_code(DispositionService.EU_HELL_CIRCLES[DispositionService.EU_HERESY_CIRCLE],
+                                      tenant_id=judgment.tenant_id)
+                if sixth is not None:
+                    if destination_realm_id is not None and str(destination_realm_id) != str(sixth.pk):
+                        raise DestinationRefusedError(
+                            "A soul condemned for denying immortality goes to the sixth circle; no other door",
+                            "heresy_goes_to_sixth_circle")
+                    destination_realm_id = sixth.pk
 
             # 原审一律走审批流程(用户 2026-10-29,四文明):处置等流程 COMPLETED 才执行
             # (`weighing.unfinished_flow`),流程驳回就撤回处置、重开一案(`weighing.reweigh_after_rejection`)。
@@ -463,6 +486,8 @@ class JudgmentConclusionService:
             # 落判的人:申诉复核排除他(apps/judgment/appeals.py)。进程内调用(by=None)不记。
             if getattr(by, "pk", None) is not None:
                 judgment.concluded_by = by
+                # 没有殿的管理员(系统管理员、文明管理员)落的印注明「代办」(用户 2027-01-01),按落印那一刻的身份写死。
+                judgment.sealed_on_behalf = is_hall_less_admin(by)
             # 草稿随结案作废:裁决与发落已经写进结案本身。判词草稿就是 `notes`,
             # 上面已被定稿覆盖;`draft_saved_at` / `draft_version` 是历史,不清。
             judgment.draft_verdict = None
@@ -482,9 +507,15 @@ class JudgmentConclusionService:
             # 新的一件案子回到队列(用户 2026-10-27:不自动发落,不能落成 SETTLED 而不在任何一站)。
             if wavering or retry:
                 if wavering:
-                    weighing.open_retrial(judgment)
+                    retrial = weighing.open_retrial(judgment)
                 else:
-                    weighing.open_retrial(judgment, reason=str(verdict), method=judgment.judgment_method)
+                    retrial = weighing.open_retrial(judgment, reason=str(verdict), method=judgment.judgment_method)
+                # 新案自动归原判官(用户 2027-01-01):认领着的那位,没人认领就是落印的这位;不能再办案的留在队列里。
+                officer = next((u for u in (judgment.claimed_by, by) if u is not None
+                                and claims.is_assignable(u, judgment.tenant_id)), None)
+                if officer is not None:
+                    weighing._claim_for(retrial, officer)
+                _seat(judgment, by, None)  # 开新案之后:新案不带上一件的法庭
                 EventService.log_judgment_concluded(judgment, actor=str(by) if getattr(by, "pk", None) is not None else "system")
                 return True
 
@@ -660,7 +691,7 @@ class EvidenceAdmissionService:
             result["weighing"] = {
                 "heart_weight": reading["heart_weight"], "counterweight": reading["counterweight"],
                 "heavier_than_feather": reading["heavier_than_feather"],
-                "weighed_verdict": weighing.weighed_verdict(reading),
+                "weighed_verdict": weighing.weighed_verdict(judgment, reading),
             }
         return result
 
@@ -760,13 +791,20 @@ def _gravity_applies(judgment, civilization) -> bool:
     return judgment.kind != JudgmentKind.AMENDMENT and routed_by == Civilization.EUROPEAN
 
 
-def verdicts_barred_by_gravity(judgment) -> dict:
-    """`{verdict: code}` — the verdicts `conclude` would refuse this open European case on its admitted sins. The desk
-    greys them out beforehand (walk 2026-12-30, 3-15); the same check still runs at conclusion."""
-    if judgment.verdict is not None or not _gravity_applies(judgment, case_civilization(judgment)):
+def barred_verdicts(judgment, user=None) -> dict:
+    """`{verdict: code}` — the verdicts `conclude` would refuse this open case from `user`: on a European soul's admitted
+    sins, and, everywhere, another rehearing that may not be had (`weighing.rehearing_refusal`). The desk greys them
+    out beforehand (walk 2026-12-30, 3-15); the same checks still run at conclusion."""
+    if judgment.verdict is not None or judgment.kind == JudgmentKind.AMENDMENT:
         return {}
-    excluded = EvidenceAdmissionService.not_admitted_ids(judgment)
+    civilization = case_civilization(judgment)
     barred = {}
+    if (code := weighing.rehearing_refusal(judgment, user)) is not None:
+        barred = {verdict.value: code for verdict in (Verdict.PURGATORY, Verdict.RETRY)
+                  if hears_again(civilization, verdict)}
+    if not _gravity_applies(judgment, civilization):
+        return barred
+    excluded = EvidenceAdmissionService.not_admitted_ids(judgment)
     for verdict in (Verdict.PASSED, Verdict.PURGATORY, Verdict.FAILED):
         try:
             DispositionService.refuse_against_gravity(judgment.soul, verdict, excluded=excluded)
@@ -781,21 +819,25 @@ COURT_OF_HALL = {"EUROPEAN": "天堂", "EGYPTIAN": "两真之殿", "GREEK": "岔
 
 def _seat(judgment, by, disposition) -> None:
     """The court and the deity a concluded original case is signed with, where nobody wrote them (flow walk S2: the
-    printed verdict read 「尚未记录」 for both). Diyu: the court the offence belongs to, the Tenth for who goes on to
+    printed verdict read 「尚未记录」 for both); a case sent back for another hearing is signed too. Diyu: the court the offence belongs to, the Tenth for who goes on to
     rebirth, else the court of the sentence; its king signs. Elsewhere the hall's one court, and the deity the
     concluding officer acts as. The caller holds the transaction."""
-    if judgment.court:
+    if judgment.court and judgment.judge_id is not None:
         return
     if judgment.civilization in COURT_OF_HALL:
-        judgment.court = COURT_OF_HALL[judgment.civilization]
+        judgment.court = judgment.court or COURT_OF_HALL[judgment.civilization]
         judgment.judge = judgment.judge or getattr(by, "actor", None)
     else:
-        realm = disposition.destination_realm if disposition is not None else None
-        number = (10 if judgment.verdict == Verdict.PASSED else OFFENCE_COURT.get(judgment.offence)
-                  or (realm.tier if realm is not None and realm.realm_code.startswith("DY_COURT_") else None))
-        if not number:
+        stations = WORKFLOW_TEMPLATES[(Civilization.CHINESE, CaseType.ROUTINE)]["nodes"]
+        if judgment.court:  # a court somebody wrote, or the withdrawn case's: its own king signs
+            station = next((s for s in stations if s.get("court") == judgment.court), None)
+        else:
+            realm = disposition.destination_realm if disposition is not None else None
+            number = (10 if judgment.verdict == Verdict.PASSED else OFFENCE_COURT.get(judgment.offence)
+                      or (realm.tier if realm is not None and realm.realm_code.startswith("DY_COURT_") else None))
+            station = stations[number - 1] if number else None
+        if station is None:
             return
-        station = WORKFLOW_TEMPLATES[(Civilization.CHINESE, CaseType.ROUTINE)]["nodes"][number - 1]
         judgment.court = station["court"]
         king = Actor.objects.filter(tenant_id=judgment.tenant_id, name=station["actor"], is_deleted=False).first()
         judgment.judge = judgment.judge or king

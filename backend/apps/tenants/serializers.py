@@ -4,6 +4,7 @@ from rest_framework import serializers
 
 from apps.core.civilization import Civilization
 from apps.tenants.models import (
+    CLAIM_LIMIT_SETTING,
     DEADLINE_SETTING,
     REBIRTH_COOLDOWN_SETTING,
     SELF_SERVICE_SETTING,
@@ -54,6 +55,7 @@ class TenantSerializer(serializers.ModelSerializer):
     letters_on = serializers.SerializerMethodField(help_text="书信是否开着(服务器级 `MATRIX_ENABLED`)。")
     # 生效值(设置里的,否则本文明的默认值;v4 D10 / D12,系统自设)。设置里的原值在 `settings` 里。
     judgment_deadline_days = serializers.IntegerField(read_only=True, allow_null=True)
+    judgment_claim_limit = serializers.IntegerField(source="claim_limit", read_only=True)
     hall_timezone = serializers.CharField(read_only=True)
 
     def get_letters_on(self, obj) -> bool:
@@ -81,6 +83,7 @@ class TenantSerializer(serializers.ModelSerializer):
             "hall_name_egy",
             "letters_on",
             "judgment_deadline_days",
+            "judgment_claim_limit",
             "hall_timezone",
             "created_at",
         ]
@@ -110,6 +113,8 @@ class TenantSettingsSerializer(serializers.ModelSerializer):
         child=serializers.IntegerField(min_value=0, max_value=100000, allow_null=True), required=False)
     # 审判期限天数(v4 D10,系统自设):1–365;给 null 删掉这个键,回到本文明的默认值(地府 / 希腊 / 欧洲 7,埃及 12)。
     judgment_deadline_days = serializers.IntegerField(min_value=1, max_value=365, required=False, allow_null=True)
+    # 每位官员在手最多几件未结案的案子(用户 2027-01-01):1–100;给 null 删掉这个键,回到默认 5。
+    judgment_claim_limit = serializers.IntegerField(min_value=1, max_value=100, required=False, allow_null=True)
     # 殿的时区(IANA 名,v4 D12):文书时辰按它写死、概览按它分周。空串删掉这个键,回到本文明的默认值。
     timezone = serializers.CharField(max_length=64, required=False, allow_blank=True)
 
@@ -117,7 +122,7 @@ class TenantSettingsSerializer(serializers.ModelSerializer):
         model = Tenant
         fields = ["display_name_en", "description", "description_en", "dispatch_enabled", "hall_name", "hall_name_en", "hall_name_egy",
                   "soul_rebirth_cooldown_days", "mfa_required_roles", *VISIT_SETTINGS, SELF_SERVICE_SETTING,
-                  "rebirth_monthly_quota", "judgment_deadline_days", "timezone"]
+                  "rebirth_monthly_quota", "judgment_deadline_days", "judgment_claim_limit", "timezone"]
 
     def validate_timezone(self, value):
         value = value.strip()
@@ -168,7 +173,8 @@ class TenantSettingsSerializer(serializers.ModelSerializer):
             instance.settings = merged
         if SELF_SERVICE_SETTING in validated_data:
             instance.settings = {**(instance.settings or {}), SELF_SERVICE_SETTING: validated_data.pop(SELF_SERVICE_SETTING)}
-        for field, key in (("judgment_deadline_days", DEADLINE_SETTING), ("timezone", TIMEZONE_SETTING)):
+        for field, key in (("judgment_deadline_days", DEADLINE_SETTING), ("judgment_claim_limit", CLAIM_LIMIT_SETTING),
+                           ("timezone", TIMEZONE_SETTING)):
             if field in validated_data:
                 value = validated_data.pop(field)
                 merged = {k: v for k, v in (instance.settings or {}).items() if k != key}

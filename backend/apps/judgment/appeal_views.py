@@ -274,7 +274,7 @@ class MeJudgmentAppealsView(SoulAPIView):
             rows.append({
                 "judgment_id": judgment.pk, "case_number": judgment.case_number, "verdict": judgment.verdict,
                 "concluded_at": judgment.concluded_at, "deadline": appeals.deadline(judgment),
-                "rounds_used": judgment.appeals.filter(is_deleted=False).count(),
+                "rounds_used": appeals.rounds_used(judgment).count(),
                 "can_appeal": refusal is None, "refusal_code": refusal.code if refusal else None,
                 "can_escalate": can_escalate,
                 "escalation_stations": [source for source, _ in stations],

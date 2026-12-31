@@ -17,7 +17,21 @@ from django.utils import timezone
 
 from apps.core.problems import Refusal
 from apps.judgment import claims
-from apps.judgment.models import DuatStage, Judgment, JudgmentKind, JudgmentMethod, Verdict, WeighingResult
+from apps.judgment.models import (
+    DuatStage,
+    EvidenceAdmission,
+    Judgment,
+    JudgmentCitation,
+    JudgmentKind,
+    JudgmentMethod,
+    NegativeConfession,
+    Verdict,
+    WeighingResult,
+    case_civilization,
+    hears_again,
+)
+from apps.perm.checker import check_permission
+from apps.realms.cosmology import COSMOLOGY
 
 WAVERING_VERDICTS = (Verdict.PURGATORY, Verdict.RETRY)
 
@@ -42,8 +56,57 @@ def scale(judgment) -> dict:
         judgment.soul, judgment.cycle, EvidenceAdmissionService.not_admitted_ids(judgment))
 
 
-def weighed_verdict(reading: dict) -> str:
-    return Verdict.FAILED if reading["heavier_than_feather"] else Verdict.PASSED
+def weighed_verdict(judgment, reading: dict) -> str:
+    """What the scale gives: heavier fails, not heavier passes. One exception, so a case can always end: a light heart
+    with a denial recorded untrue may not pass (`confessions.refuse_passed_if_untruthful`), and its way on was
+    WAVERING. Once the case has wavered the one time it may (`rehearing_refusal`), the untrue denial decides it, FAILED."""
+    if reading["heavier_than_feather"]:
+        return Verdict.FAILED
+    if (NegativeConfession.all_objects.filter(judgment=judgment, is_deleted=False, truthful=False).exists()
+            and rehearing_refusal(judgment) is not None):
+        return Verdict.FAILED
+    return Verdict.PASSED
+
+
+def rehearings_before(judgment) -> int:
+    """How many cases before this one, along `retrial_of`, ended in "hear it again" (a wavering scale, RETRY). A case
+    withdrawn or refused in approval and heard again is not one of them: nobody asked for another hearing there."""
+    count, at = 0, judgment.retrial_of_id
+    while at is not None:
+        row = Judgment.all_objects.filter(pk=at).select_related("tenant").first()
+        if row is None:
+            break
+        count += row.verdict is not None and hears_again(case_civilization(row), row.verdict)
+        at = row.retrial_of_id
+    return count
+
+
+#: From the third rehearing on, sealing one takes the hall lead (`judgment.assign`; user 2027-01-01).
+REHEARINGS_WITHOUT_THE_LEAD = 2
+
+
+def rehearing_refusal(judgment, user=None) -> str | None:
+    """Why this case may not be sent back for another hearing, or None (user 2027-01-01). Egypt's scale may waver
+    once: `wavering_used`. Elsewhere the third rehearing and later need the hall lead: `retry_needs_lead`, asked only
+    when a caller is named."""
+    before = rehearings_before(judgment)
+    policy = COSMOLOGY.get(case_civilization(judgment))
+    if policy is not None and policy.rehearings is not None:
+        return "wavering_used" if before >= policy.rehearings else None
+    if user is not None and before >= REHEARINGS_WITHOUT_THE_LEAD and not check_permission(user, "judgment.assign"):
+        return "retry_needs_lead"
+    return None
+
+
+def refuse_rehearing(judgment, user=None) -> None:
+    code = rehearing_refusal(judgment, user)
+    if code == "wavering_used":
+        raise WeighingRefusedError("The scale has wavered once on this case already; it must judge now.", code,
+                                   status=409)
+    if code is not None:
+        raise WeighingRefusedError(
+            f"This case has been heard again {REHEARINGS_WITHOUT_THE_LEAD} times; another rehearing needs the hall "
+            "lead.", code, status=403)
 
 
 def weigh(judgment, verdict) -> tuple[str, int]:
@@ -51,7 +114,7 @@ def weigh(judgment, verdict) -> tuple[str, int]:
     reading = scale(judgment)
     if verdict in WAVERING_VERDICTS:
         return WeighingResult.WAVERING, reading["heart_weight"]
-    expected = weighed_verdict(reading)
+    expected = weighed_verdict(judgment, reading)
     if verdict != expected:
         raise WeighingRefusedError(
             f"The heart weighs {reading['heart_weight']} against a feather of {reading['counterweight']}; "
@@ -59,15 +122,16 @@ def weigh(judgment, verdict) -> tuple[str, int]:
             "verdict_contradicts_weighing", weighed_verdict=expected,
             heart_weight=reading["heart_weight"], counterweight=reading["counterweight"],
         )
-    return (WeighingResult.HEAVIER if expected == Verdict.FAILED else WeighingResult.LIGHTER,
+    return (WeighingResult.HEAVIER if reading["heavier_than_feather"] else WeighingResult.LIGHTER,
             reading["heart_weight"])
 
 
 #: What a retrial carries over from the case it hears again (2026-10-29): the case's facts as registered — the
 #: offence the court routes by (地府 罪目) and the 枉死城 columns (横死, held until the fated date, the cause, the
-#: grievance and its decision). Not the evidence admitted (`EvidenceAdmission`), not the soul's confession
-#: (`confession`), and not the 42 denials heard nor how they were taken (`NegativeConfession`): the new hearing
-#: rules on them afresh (user 2026-10-29, review E / I; `tests/test_flow_decisions_2026_10_29.py`).
+#: grievance and its decision). Not the soul's confession (`confession`), and not the 42 denials heard nor how they
+#: were taken (`NegativeConfession`): the new hearing hears them afresh (user 2026-10-29, review E / I;
+#: `tests/test_flow_decisions_2026_10_29.py`). The verdict text, the articles cited and the rulings on the evidence do
+#: come along since 2027-01-01 (`_carry_the_work`), as an open case's own, to change like any other.
 RETRIAL_CARRIES = (
     "offence", "untimely", "held_until", "wrongful_death_cause",
     "grievance_level", "grievance_status", "grievance_plea", "grievance_note", "grievance_decided_at",
@@ -97,7 +161,22 @@ def open_retrial(judgment, reason=WeighingResult.WAVERING.value, method=Judgment
         "judgment_id": str(retrial.pk), "retrial_of": str(judgment.pk),
         "reason": reason,
     })
+    _carry_the_work(judgment, retrial)
     return retrial
+
+
+def _carry_the_work(judgment, retrial) -> None:
+    """The officer's own work on the case heard again: the verdict text becomes the new case's draft (`notes`), the
+    articles cited and the evidence rulings are copied. A retired article is left behind: it can no longer be cited."""
+    if judgment.notes:
+        retrial.notes = judgment.notes
+        retrial.save(update_fields=["notes"])
+    for row in JudgmentCitation.all_objects.filter(judgment=judgment, is_deleted=False, statute__is_deleted=False):
+        JudgmentCitation.objects.create(judgment=retrial, statute_id=row.statute_id, note=row.note,
+                                        tenant_id=row.tenant_id)
+    for row in EvidenceAdmission.objects.filter(judgment=judgment):
+        EvidenceAdmission.objects.create(judgment=retrial, record_id=row.record_id, admitted=row.admitted,
+                                         reason=row.reason, tenant_id=row.tenant_id)
 
 
 def _claim_for(retrial, officer) -> None:
@@ -111,12 +190,16 @@ def voided(judgment) -> dict | None:
 
     ending: WITHDRAWN (the judge took the seal back), REJECTED (a station refused it), CANCELLED (its merged
     cross-realm bench was cancelled). Its conclusion does not stand, so it has no verdict document (user 2026-12-29);
-    `retrial` is the case that hears it again, None when none was opened (`reweigh_after_rejection`)."""
+    `retrial` is the case that hears it again, None when none was opened (`reweigh_after_rejection`). An early death
+    has no flow; the lead who took its mark back (`withdraw_conclusion`) left a retrial, and that says it."""
     from apps.workflow.models import (  # registry: workflow.models reaches this module back through its hooks
         END_REASON_WITHDRAWN,
         ApprovalWorkflowStatus,
     )
 
+    if judgment.duat_stage == DuatStage.EARLY_DEATH and judgment.is_final:
+        retrial = Judgment.objects.filter(retrial_of_id=judgment.pk).order_by("-created_at").first()
+        return {"ending": "WITHDRAWN", "retrial": retrial} if retrial is not None else None
     flow = getattr(judgment, "approval_workflow", None)
     if (flow is None or flow.is_deleted or judgment.kind != JudgmentKind.ORIGINAL or not judgment.is_final
             or not flow.decides_judgment
@@ -173,7 +256,12 @@ def reweigh_after_rejection(flow, because: str = "REJECTED") -> Judgment | None:
     is held at `approval_cancelled` for good.
     """
     judgment = flow.judgment
-    if judgment is None or judgment.kind != JudgmentKind.ORIGINAL or not judgment.is_final:
+    return None if judgment is None else _hear_again(judgment, because)
+
+
+def _hear_again(judgment, because) -> Judgment | None:
+    """`reweigh_after_rejection` on the judgment itself: the void, the way back to JUDGING and the new case."""
+    if judgment.kind != JudgmentKind.ORIGINAL or not judgment.is_final:
         return None
     # Once (flow walk 2026-11-12 F-JUDG-02): a case already heard again is not withdrawn a second time. A CANCELLED
     # flow stays CANCELLED, so without this `reopen-cancelled` reopened it again after the retrial concluded —
@@ -228,8 +316,9 @@ def reweigh_after_rejection(flow, because: str = "REJECTED") -> Judgment | None:
         raise WeighingRefusedError(f"Soul {soul.pk} could not go back to JUDGING after its approval flow was "
                                    f"rejected", "soul_cannot_reopen", status=409)
     retrial = open_retrial(judgment, reason=because, method=judgment.judgment_method)
-    # Refused in approval: the case goes back to the officer who sealed it, unless they left or may no longer judge.
-    if because == "REJECTED" and claims.is_assignable(judgment.concluded_by, judgment.tenant_id):
+    # The case goes back to the officer who sealed it, unless they left or may no longer judge. A seal withdrawn is
+    # settled by `withdraw_conclusion`.
+    if because != "WITHDRAWN" and claims.is_assignable(judgment.concluded_by, judgment.tenant_id):
         _claim_for(retrial, judgment.concluded_by)
     return retrial
 
@@ -243,13 +332,23 @@ def withdrawal_refusal(judgment, user=None) -> str | None:
     happened to the soul yet. "Acted" is anything a person did on the flow after the seal: a decision, a 会签 signature,
     a 加签, a return (退回), a station skipped mid-way (`SkipKind.LATER`) — or an escalation, even a timer's.
     Not withdrawable, and why: a case concluded without a flow (a wavering scale / RETRY opens a new case at once and
-    places nobody; early death and 枉死城超度 are not an officer's seal; REOPEN / AMENDMENT change a plan through their
+    places nobody; 枉死城超度 is not an officer's seal; REOPEN / AMENDMENT change a plan through their
     own request), and a flow that merged a cross-realm judgment (other halls sit on it; cancel that bench instead).
+
+    An early death (user 2027-01-01) is nobody's seal either: it was concluded by its mark. A mark made in error is
+    taken back by the hall lead (`judgment.assign`) while the soul has not been sent on (its disposition not executed).
     """
     from apps.workflow.models import ApprovalWorkflowStatus, NodeStatus, SkipKind
 
     if judgment.kind != JudgmentKind.ORIGINAL or not judgment.is_final:
         return "not_withdrawable"
+    if judgment.duat_stage == DuatStage.EARLY_DEATH:
+        if user is not None and not check_permission(user, "judgment.assign"):
+            return "not_your_seal"
+        if has_retrial(judgment):
+            return "not_withdrawable"
+        disposition = getattr(judgment, "disposition", None)
+        return "cannot_withdraw" if disposition is None or disposition.is_executed else None
     if user is not None and judgment.concluded_by_id != user.pk:
         return "not_your_seal"
     flow = getattr(judgment, "approval_workflow", None)
@@ -284,14 +383,17 @@ def _refuse_withdrawal(code):
     raise WeighingRefusedError(_WITHDRAWAL_MESSAGES[code], code, status=_WITHDRAWAL_STATUS.get(code, 409))
 
 
-def withdraw_conclusion(judgment, by=None) -> Judgment:
+def withdraw_conclusion(judgment, by=None, reason: str = "") -> Judgment:
     """The judge takes back their seal on an original case before any approver acted (user 2026-11-14).
 
     The same withdrawal a refused flow makes (`reweigh_after_rejection`): the flow ends CANCELLED
     (`END_REASON_WITHDRAWN`, its waiting stations skipped), the disposition and plan are voided, the soul goes back to
     JUDGING, and a new case (`retrial_of`) is opened — claimed by the judge who withdrew, so the case is back on their
     desk. The sealed judgment stays as it was: its verdict, citations and JUDGMENT_CONCLUDED event are the record of
-    what was sealed and then withdrawn (JUDGMENT_CONCLUSION_WITHDRAWN), not rewritten.
+    what was sealed and then withdrawn (JUDGMENT_CONCLUSION_WITHDRAWN, with the `reason` given), not rewritten.
+
+    An early death marked in error goes the same way (`withdrawal_refusal`): the mark is cleared, and the new case sets
+    out as the death would have without it — embalming, then the hall. It waits in the queue, claimed by nobody.
 
     One transaction, the event inside it. The judgment row and then the flow row are locked and the window re-checked
     under the locks, so a withdrawal racing an approver's decision either lands first (the decision then finds the flow
@@ -312,15 +414,19 @@ def withdraw_conclusion(judgment, by=None) -> Judgment:
         code = withdrawal_refusal(locked, by)
         if code is not None:
             _refuse_withdrawal(code)
-        flow.terminate(user=by, reason="seal withdrawn", end_reason=END_REASON_WITHDRAWN)
-        retrial = reweigh_after_rejection(flow, because="WITHDRAWN")
+        early_death = locked.duat_stage == DuatStage.EARLY_DEATH
+        if not early_death:
+            flow.terminate(user=by, reason=reason or "seal withdrawn", end_reason=END_REASON_WITHDRAWN)
+        retrial = _hear_again(locked, "WITHDRAWN")
         if retrial is None:
             _refuse_withdrawal("cannot_withdraw")
-        if by is not None:
+        if early_death:
+            retrial.soul.unmark_early_death(retrial)
+        elif by is not None:
             _claim_for(retrial, by)
         EventService.log(locked.soul, EventType.JUDGMENT_CONCLUSION_WITHDRAWN, {
-            "judgment_id": str(locked.pk), "verdict": locked.verdict, "workflow_id": str(flow.pk),
-            "retrial_id": str(retrial.pk),
+            "judgment_id": str(locked.pk), "verdict": locked.verdict, "workflow_id": str(flow.pk) if flow else None,
+            "retrial_id": str(retrial.pk), "reason": reason,
         }, getattr(by, "username", None) or "system")
     return retrial
 

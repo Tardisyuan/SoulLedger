@@ -2,14 +2,18 @@
 
 规则
 * 希腊不能申诉:米诺斯之上无可上诉(docs/02_希腊冥府审判与人物详解.md §5.2,用户 2026-10-27),拒绝码
-  `no_appeal_above_minos`。
+  `no_appeal_above_minos`。埃及也不能(用户 2027-01-01):天平给的就是结论,不过即吞噬,不等申诉期,拒绝码
+  `no_appeal_in_two_truths`;申诉流程模板只留给此前的旧案。两条都登记在 `cosmology.COSMOLOGY` 的 `no_appeal`。
+* 判「通过」的案子不能申诉(用户 2027-01-01):没有更轻的可改,拒绝码 `passed_not_appealable`。
 * 被阿米特吞噬(第二次死亡,docs/02_奥西里斯审判详解.md「不复存在」)之后不能申诉,拒绝码 `soul_devoured`;
   吞噬执行时还开着的申诉(连同它的申诉流程)当场作废(`VOID`,无补偿、不改判),见 `void_for_devoured`。
 * 原审的审批流程还在走(PENDING / IN_PROGRESS)时不能申诉、也不能上诉,拒绝码 `origin_flow_open`(用户 2026-10-29);
   官员端手动发起的 APPEAL 流程同一个码(`WorkflowService.start_workflow`)。
 * 灵魂只能对**自己本世**、**已结案**的**原审判**(ORIGINAL)申诉;结案后 30 天内;每件审判至多 2 次
-  (撤回的也算一次);同一时刻至多一份没有结论的。
-* 复核人不能是作出原判的官员:结案人(`Judgment.concluded_by`)或认领人(`claimed_by`)。
+  (有人认领之后撤回的算一次,没人认领时撤回的不算;用户 2027-01-01);同一时刻至多一份没有结论的。
+  结案时初始密码还没交到灵魂手里的,30 天从交付那天算(`deadline`)。
+* 复核人不能是作出原判的官员:结案人(`Judgment.concluded_by`)或认领人(`claimed_by`);上诉的申诉流程里同样,
+  任何一站都不由他们决定(`workflow/stand_in.py::recused_ids`)。
 * 结论:维持(UPHELD)或改判(AMENDED)。改判时受刑计划未执行的部分改按新裁决
   (`apps/sentence_plan/requests.amend_for_appeal`),已执行的每一站记一笔补偿功德(`COMPENSATION`)——
   只在改轻时、且灵魂还在那一世时(review 2026-11-01 #9)。埃及的改判同样要天平同意(`weighing.weigh`)。
@@ -40,24 +44,49 @@ from apps.judgment.models import (
     Judgment,
     JudgmentAppeal,
     JudgmentKind,
+    Verdict,
 )
 from apps.perm.checker import check_permission, holders_or_hall_less_admins
-from apps.souls.models import Civilization, Soul
+from apps.realms.cosmology import no_appeal_code
+from apps.soul_accounts.models import InitialCredential, SoulAccount
+from apps.souls.models import Soul
 
 
 class AppealRefusedError(ClaimRefusedError):
     """申诉此刻不接受这个动作。与认领同一形状(`code`、`status`、`as_payload`)。"""
 
 
+def _handed_over_at(judgment):
+    """When the soul first had a password to read the verdict with: the initial credential sent or handed over. None
+    while it still waits. A soul that has set its own password has had one, whatever the officers recorded; that,
+    and a soul with no account, count as "before the conclusion"."""
+    account = SoulAccount.objects.filter(soul_id=judgment.soul_id, cycle=judgment.cycle).first()
+    if account is None:
+        return judgment.concluded_at
+    times = [at for row in InitialCredential.objects.filter(account_id=account.pk).values_list("delivered_at", "sent_at")
+             for at in row if at is not None]
+    if times:
+        return min(times)
+    return None if account.must_change_password else judgment.concluded_at
+
+
 def deadline(judgment):
     """30 days from the judgment's conclusion — or, for a second appeal, from the first appeal's decision
-    (2026-10-24 user decision: a slow review must not eat the second chance)."""
+    (2026-10-24 user decision: a slow review must not eat the second chance). A soul whose initial password was not
+    yet handed over at the conclusion counts from the handing over (user 2027-01-01); until then the days do not run."""
     if not judgment.concluded_at:
         return None
     last = (JudgmentAppeal.all_objects.filter(judgment_id=judgment.pk, is_deleted=False, decided_at__isnull=False)
             .exclude(status=AppealStatus.WITHDRAWN)  # nobody decided a withdrawn one: it does not move the window
             .order_by("-decided_at").values_list("decided_at", flat=True).first())
-    return max(judgment.concluded_at, last or judgment.concluded_at) + timedelta(days=APPEAL_WINDOW_DAYS)
+    start = max(judgment.concluded_at, last or judgment.concluded_at, _handed_over_at(judgment) or timezone.now())
+    return start + timedelta(days=APPEAL_WINDOW_DAYS)
+
+
+def rounds_used(judgment):
+    """The appeals that count towards `APPEAL_MAX_ROUNDS`: all but the ones withdrawn before anybody claimed them."""
+    return JudgmentAppeal.all_objects.filter(judgment_id=judgment.pk, is_deleted=False).exclude(
+        status=AppealStatus.WITHDRAWN, claimed_at__isnull=True)
 
 
 def original_officers(judgment):
@@ -144,9 +173,8 @@ def appeal_refusal(judgment, account):
     灵魂端列表用它算 `can_appeal`,`file` 在锁下再问一遍。"""
     if judgment.cycle != account.cycle:
         return AppealRefusedError("A previous life's judgment is read only.", "past_life_read_only", status=403)
-    if judgment.civilization == Civilization.GREEK:
-        # Minos's judgment is the last word: nothing above it to appeal to (docs/02 希腊 §5.2; user 2026-10-27).
-        return AppealRefusedError("Minos's judgment cannot be appealed.", "no_appeal_above_minos")
+    if code := no_appeal_code(judgment.civilization):
+        return AppealRefusedError("This hall's judgment is the last word; it cannot be appealed.", code)
     if devoured(judgment.soul_id):
         return AppealRefusedError("A soul devoured by Ammit no longer exists to appeal.", "soul_devoured")
     if judgment.verdict is None or not judgment.is_final or judgment.is_deleted:
@@ -166,7 +194,9 @@ def appeal_refusal(judgment, account):
     if weighing.origin_flow_open(judgment=judgment):
         # 原审的审批流程没走完,结论还不算定(用户 2026-10-29,审查 B):申诉与上诉都等它走完。
         return AppealRefusedError("The judgment's approval flow has not finished.", "origin_flow_open")
-    rounds = JudgmentAppeal.all_objects.filter(judgment_id=judgment.pk, is_deleted=False)
+    if judgment.verdict == Verdict.PASSED:
+        return AppealRefusedError("A PASSED judgment has nothing lighter to appeal for.", "passed_not_appealable")
+    rounds = rounds_used(judgment)
     if rounds.filter(status__in=OPEN_APPEAL_STATUSES).exists():
         return AppealRefusedError("An appeal on this judgment is already open.", "appeal_open")
     if rounds.count() >= APPEAL_MAX_ROUNDS:
@@ -216,7 +246,9 @@ def file(account, judgment_id, *, reason, evidence="", escalate=False):
         refusal = (escalation_refusal if escalate else appeal_refusal)(judgment, account)
         if refusal is not None:
             raise refusal
-        round_ = JudgmentAppeal.all_objects.filter(judgment_id=judgment.pk, is_deleted=False).count() + 1
+        # 最小的空号:以前没人认领就撤回的占过号,现在让出来。
+        taken = set(rounds_used(judgment).values_list("round", flat=True))
+        round_ = next(n for n in range(1, APPEAL_MAX_ROUNDS + 1) if n not in taken)
         try:
             with transaction.atomic():
                 appeal = JudgmentAppeal.objects.create(

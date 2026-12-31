@@ -21,6 +21,10 @@ REBIRTH_QUOTA_SETTING = "rebirth_monthly_quota"
 DEADLINE_SETTING = "judgment_deadline_days"
 DEFAULT_DEADLINE_DAYS = {"CHINESE": 7, "GREEK": 7, "EGYPTIAN": 12, "EUROPEAN": 7}
 
+#: `Tenant.settings` 里每位官员在手最多几件未结案的案子(用户 2027-01-01;`apps/judgment/claims.py`)。缺键 = 5。
+CLAIM_LIMIT_SETTING = "judgment_claim_limit"
+DEFAULT_CLAIM_LIMIT = 5
+
 #: `Tenant.settings` 里殿的时区(IANA 名)。判决文书的时辰按落印那一刻、所在殿的时区写死(v4 D12,
 #: `Judgment.concluded_tz`);周统计也按它分周。缺键 = 本文明的默认值。系统自设,非出典。
 TIMEZONE_SETTING = "timezone"
@@ -134,6 +138,12 @@ class Tenant(AuditUserFields, models.Model):
         if isinstance(days, int) and not isinstance(days, bool) and days > 0:
             return days
         return DEFAULT_DEADLINE_DAYS.get(self.known_civilization)
+
+    @property
+    def claim_limit(self) -> int:
+        """本殿每位官员在手最多几件:设置里的正整数,否则默认值。"""
+        limit = (self.settings or {}).get(CLAIM_LIMIT_SETTING)
+        return limit if isinstance(limit, int) and not isinstance(limit, bool) and limit > 0 else DEFAULT_CLAIM_LIMIT
 
     @property
     def hall_timezone(self) -> str:
