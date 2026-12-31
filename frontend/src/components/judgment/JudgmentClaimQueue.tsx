@@ -42,7 +42,7 @@ import { StaleBadge } from "@/src/components/ui/StatusBadge";
 import { QueryError } from "@/src/components/ui/PageError";
 import { DeferDialog, ReassignDialog, ReleaseForDialog, claimRefusalMessage } from "@/src/components/judgment/JudgmentClaimDialogs";
 import { OfficerHandoverDialog } from "@/src/components/users/OfficerHandoverDialog";
-import { formatIsoDay, formatListDate, isDuatBarred, isHeldUntilFatedDate } from "@soulledger/core/domain/dates";
+import { formatIsoDay, formatListDate, isDuatBarred, isHeldUntilFatedDate, duatStageNow } from "@soulledger/core/domain/dates";
 import { Badge } from "@/src/components/ui/Badge";
 import { BATCH_BAR, ROW_HOVER, ROW_LINK, ROW_SELECTED } from "@/components/ui/data-table";
 import { ActionsMenu } from "@/components/ui/data-grid/ActionsMenu";
@@ -780,7 +780,7 @@ export function JudgmentClaimQueue({
                       </span>
                     )}
                     {/* 埃及入殿前(review P2-9):木乃伊 70 天、早夭、无名、葬仪不当 —— 与枉死同一种方框徽标。 */}
-                    {j.duat_stage && (
+                    {duatStageNow(j) && (
                       <span className="mt-0.5 flex items-center gap-2 whitespace-nowrap text-2xs text-[oklch(var(--color-ink-muted))]" data-testid="duat-mark">
                         <Badge tone="ink"><DomainEnum namespace="judgment.duat_stage" value={j.duat_stage} /></Badge>
                         {held && !waiting && <span className="font-mono tabular-nums">{t("judgment.held_until", { date: formatIsoDay(j.held_until, locale) })}</span>}

@@ -59,6 +59,8 @@ export interface Disposition extends ArchiveFields {
   section?: DispositionSection;
   /** 产生这份处置的判决;没有本地审判时为 null。 */
   verdict?: Schemas["Disposition"]["verdict"];
+  /** 那份判决的文明:裁决叫什么看它(欧洲的 PURGATORY 叫炼狱)。 */
+  judgment_civilization?: Schemas["Disposition"]["judgment_civilization"];
   /** 灵魂**现在**的状态。 */
   soul_state?: Schemas["CurrentStateEnum"];
   /** 这份处置所属的那一世之后,灵魂是否已经转世。 */

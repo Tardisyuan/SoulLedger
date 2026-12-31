@@ -270,7 +270,7 @@ function DispositionPageContent() {
         {pending.map((d) => (
           <Row key={d.id} archived={d.is_archived} testId="disposition-pending-row" cols="md:grid-cols-[1.3fr_6rem_1.1fr_7rem_5rem_9rem] lg:grid-cols-[1.3fr_7rem_1.3fr_8rem_6rem_9rem]">
             {soulLink(d)}
-            <VerdictBadge verdict={d.verdict} civilization={user?.tenant?.civilization} />
+            <VerdictBadge verdict={d.verdict} civilization={d.judgment_civilization} />
             {realm(d)}
             <span className="text-[oklch(var(--color-ink-muted))]">
               {termLabel(termState(d, now), t)}

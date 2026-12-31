@@ -67,7 +67,7 @@ import { useHotkeys, useShortcutHelp } from "@/src/lib/hotkeys";
 import { FROM_PARAM, sourceFrom, withFrom } from "@/src/lib/backSource";
 import { verdictGlyph } from "@/src/lib/verdictGlyph";
 import type { SentenceRequestChanges } from "@soulledger/core/api/sentence-plans";
-import { formatHistoricalDate, formatIsoDay, isHeldUntilFatedDate } from "@soulledger/core/domain/dates";
+import { formatHistoricalDate, formatIsoDay, isHeldUntilFatedDate, duatStageNow } from "@soulledger/core/domain/dates";
 import { useTenant } from "@/src/contexts/TenantContext";
 import { useRecordOpened } from "@/src/lib/recentOpened";
 import { usePermissions } from "@/src/hooks/usePermissions";
@@ -302,6 +302,8 @@ export default function JudgmentDetailPage({ params }: PageProps) {
       : (confessionsHeard?.tally?.untruthful ?? 0) > 0
         ? "judgment.detail.passed_barred_untruthful"
         : null;
+  /* 欧洲:按已采信的罪落不了的裁决(未悔的大罪去不了天堂与炼狱……),服务端按结案那一条规则算好。 */
+  const barredByGravity = judgment?.barred_verdicts;
   const weighingForced = weighedCase && (judgment?.kind ?? "ORIGINAL") === "ORIGINAL";
   /* 原审一律走审批流程(用户 2026-10-29,四文明):流程走完才执行处置,驳回就重开一案。服务端同样拒收不带流程的原审结案
      (400 `approval_flow_required`)。重开、申诉改判、加减项不是原审,照旧可选。 */
@@ -419,8 +421,12 @@ export default function JudgmentDetailPage({ params }: PageProps) {
 
   /* 「通过」被拒收时不停在它上面(草稿或天平预选的,或告白合计晚一步到):退回预选的「待定」。 */
   useEffect(() => {
-    if (!judgment?.verdict && selectedVerdict === "PASSED" && passedBarredBy) setSelectedVerdict(DEFAULT_VERDICT);
-  }, [judgment?.verdict, selectedVerdict, passedBarredBy]);
+    if (judgment?.verdict || !selectedVerdict) return;
+    if (selectedVerdict === "PASSED" && passedBarredBy) setSelectedVerdict(DEFAULT_VERDICT);
+    else if (barredByGravity?.[selectedVerdict]) {
+      setSelectedVerdict(([DEFAULT_VERDICT, "PASSED", "FAILED"] as const).find((v) => !barredByGravity[v]) ?? "");
+    }
+  }, [judgment?.verdict, selectedVerdict, passedBarredBy, barredByGravity]);
 
   const isAmendment = judgment?.kind === "AMENDMENT" && !!judgment?.amends_plan_id;
   const isOriginal = (judgment?.kind ?? "ORIGINAL") === "ORIGINAL";
@@ -455,6 +461,7 @@ export default function JudgmentDetailPage({ params }: PageProps) {
   /** Why this verdict cannot be chosen, as an i18n key, or null. */
   function barredBy(member: string): string | null {
     if (member === "PASSED" && passedBarredBy) return passedBarredBy;
+    if (barredByGravity?.[member]) return `sentence_plan.errors.${barredByGravity[member]}`;
     return contradictsScale(member) ? "judgment.weighing.contradicts" : null;
   }
 
@@ -786,7 +793,7 @@ export default function JudgmentDetailPage({ params }: PageProps) {
         </span>
       )}
       {/* 埃及入殿前(review P2-9):木乃伊 70 天期间带「候至 日期」,到期后只留阶段名。 */}
-      {judgment.duat_stage && (
+      {duatStageNow(judgment) && (
         <span data-testid="desk-duat" className="basis-full text-[oklch(var(--color-ink))]">
           <DomainEnum namespace="judgment.duat_stage" value={judgment.duat_stage} />
           {isHeldUntilFatedDate(judgment) && ` · ${t("judgment.held_until", { date: formatIsoDay(judgment.held_until, locale) })}`}
@@ -1290,6 +1297,11 @@ export default function JudgmentDetailPage({ params }: PageProps) {
                   {t(passedBarredBy)}
                 </p>
               )}
+              {[...new Set(Object.values(barredByGravity ?? {}))].map((code) => (
+                <p key={code} data-testid="verdict-gravity-barred" className="text-xs text-[oklch(var(--color-ink-subtle))]">
+                  {t(`sentence_plan.errors.${code}`)}
+                </p>
+              ))}
               {/* 埃及:天平此刻的读数(按本案采信的证据)。 */}
               {weighing && (
                 <p data-testid="weighing-scale" className="text-xs text-[oklch(var(--color-ink-subtle))]">

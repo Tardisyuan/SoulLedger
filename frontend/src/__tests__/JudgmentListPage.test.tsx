@@ -991,7 +991,7 @@ describe("埃及入殿前 (review P2-9)", () => {
     GROUP_ROWS.unclaimed = [
       row("emb", "Ka", { duat_stage: "EMBALMING", held_until: "2999-03-01" }),
       row("nn", "Ren", { duat_stage: "NAMELESS", held_until: null }),
-      row("ok", "海瑞"),
+      row("ok", "海瑞", { duat_stage: "EMBALMING", held_until: "2000-01-01" }),
     ];
   });
   afterEach(() => {

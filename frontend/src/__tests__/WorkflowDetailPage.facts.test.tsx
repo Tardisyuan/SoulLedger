@@ -52,6 +52,16 @@ beforeEach(() => {
   officerAppApi.todo.mockResolvedValue({ data: {} });
 });
 
+it("names the case's verdict in its own civilization's word: purgatory is 炼狱 in Europe, not 存疑", async () => {
+  const wf = workflow();
+  workflowApi.get.mockResolvedValue({ data: { ...wf.data, judgment: "j1", judgment_verdict: "PURGATORY", judgment_civilization: "EUROPEAN" } });
+  officerAppApi.item.mockRejectedValue(new Error("403"));
+  renderPage();
+  const label = await screen.findByText(tZh("workflow.detail.judgment_verdict"));
+  expect(label.nextElementSibling).toHaveTextContent("炼狱");
+  expect(label.nextElementSibling).not.toHaveTextContent("存疑");
+});
+
 describe("who started it", () => {
   it("names the requester and the hall from the item's facts", async () => {
     workflowApi.get.mockResolvedValue(workflow());
