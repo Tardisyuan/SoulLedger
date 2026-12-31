@@ -84,7 +84,7 @@ export function isMfaRequired(outcome: SoulLoginOutcome): outcome is SoulMfaRequ
  * type: `home_tenant`, `home_civilization` and `is_residing` are always present,
  * and `is_residing` is the server's word on whether the soul is away from home.
  */
-export type MeProfile = Schemas["MeProfile"];
+export type MeProfile = Schemas["MeProfile"] & { before_the_hall?: "EMBALMING" | "NAMELESS" | "IMPROPER_BURIAL" | null };
 /** What an undecided case waits for (`MeWaitingSerializer`); an unknown step is not said. Hand-written until the
  *  schema is regenerated, as is `waiting` below. */
 export type MeWaitingStep =

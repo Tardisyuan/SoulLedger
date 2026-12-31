@@ -26,6 +26,7 @@ PROFILE_KEYS = {
     "origin_location", "origin_region", "diyu_station", "birth_continent",
     "merit_score", "demerit_score", "account", "welcomed_civilizations", "assistant_enabled",
     "capture_warrant", "greek_ferry", "european_vestibule", "negative_confession", "wangsi_delivered_at",
+    "before_the_hall",
 }
 ACCOUNT_KEYS = {"cycle", "must_change_password", "initial_password_expires_at", "created_at"}
 LIFE_KEYS = {"cycle", "records", "judgments", "dispositions", "rebirth_applications", "reincarnation"}
