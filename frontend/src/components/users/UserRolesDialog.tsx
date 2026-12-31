@@ -10,6 +10,9 @@ import { showToast } from "@/src/components/ui/Toast";
 import { Button } from "@/src/components/ui/Button";
 import { SelectField } from "@/src/components/ui/Field";
 import { SYSTEM_ADMIN_ROLE_NAME, isAdminRole } from "@soulledger/core/api/perm";
+import { responseCode } from "@soulledger/core/api/client";
+import { OfficerHandoverDialog } from "./OfficerHandoverDialog";
+import { toastRefusal, useSecondFactor } from "./SecondFactorPrompt";
 
 /**
  * 设置一个人的主角色与兼任角色。权限是它们的并集,并集在服务端算
@@ -48,21 +51,43 @@ function UserRolesForm({ user, onClose }: { user: User; onClose: () => void }) {
   const toggle = (name: string, on: boolean) =>
     setExtras((cur) => (on ? [...cur.filter((r) => r !== name), name] : cur.filter((r) => r !== name)));
 
-  const save = (e: React.FormEvent) => {
+  // Another administrator: the caller's own code first (decision 8).
+  const secondFactor = useSecondFactor(user.username);
+  /** 新角色办不了他手上的事(409 `officer_has_open_work`):改由交接对话框选接手人,同一个事务里改(5-M1)。 */
+  const [handingOver, setHandingOver] = useState(false);
+  const change = (handover?: { handover_to: number }) =>
+    secondFactor.run((proof) =>
+      assign.mutateAsync({
+        id: String(user.id),
+        role: primary,
+        extra_roles: adminLocked ? [] : extras.filter((r) => r !== primary),
+        ...handover,
+        ...(proof ? { proof } : {}),
+      }));
+
+  const save = async (e: React.FormEvent) => {
     e.preventDefault();
-    assign.mutate(
-      { id: String(user.id), role: primary, extra_roles: adminLocked ? [] : extras.filter((r) => r !== primary) },
-      {
-        onSuccess: () => {
-          showToast(t("users.roles_dialog.saved"), "success");
-          onClose();
-        },
-        onError: () => showToast(t("users.roles_dialog.error"), "error"),
-      }
-    );
+    try {
+      await change();
+      showToast(t("users.roles_dialog.saved"), "success");
+      onClose();
+    } catch (error) {
+      if (responseCode(error) === "officer_has_open_work") setHandingOver(true);
+      else toastRefusal(t, error, t("users.roles_dialog.error"));
+    }
   };
 
+  if (handingOver) {
+    return (
+      <>
+        <OfficerHandoverDialog from={user} changeRole={(to) => change({ handover_to: to })} onClose={onClose} />
+        {secondFactor.prompt}
+      </>
+    );
+  }
+
   return (
+    <>
     <BaseModal
       isOpen
       onClose={onClose}
@@ -113,5 +138,7 @@ function UserRolesForm({ user, onClose }: { user: User; onClose: () => void }) {
         </fieldset>
       </form>
     </BaseModal>
+    {secondFactor.prompt}
+    </>
   );
 }
