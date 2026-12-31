@@ -114,7 +114,9 @@ def test_every_way_of_opening_a_diyu_case_is_refused_without_a_city_god(hall, cn
     tudi_soul = alive("土地")
     tudi = TudiGod.objects.create(tenant=cn_tenant, name="石桥村土地", regions=["石桥"])
     record = DeathSyncService.register_by_tudi(tudi, {"soul_lookup": {"soul_id": str(tudi_soul.pk)},
-                                                      "death_date": "2026-10-01"})
+                                                      "death_date": "2026-10-01", "death_location": "石桥村",
+                                                      "cause_of_death": "", "contact_email": ""})
+    assert "{" not in record.error_message  # a sentence, not the repr of the problem body
     assert (record.status, record.error_code, record.judgment_id) == ("FAILED", "NO_CITY_GOD", None)
     assert untouched(tudi_soul)
 
@@ -210,8 +212,8 @@ def test_a_named_officer_without_judgment_execute_cannot_act(assigned, cn_tenant
     assert city_gods.may_act(assigned["lead"], judgment) is True
 
 
-def test_return_needs_a_note_tells_the_admins_and_can_still_be_sent_on(assigned, cn_tenant,
-                                                                      django_capture_on_commit_callbacks):
+def test_return_needs_a_note_tells_the_admins_and_waits_for_the_correction(assigned, cn_tenant,
+                                                                          django_capture_on_commit_callbacks):
     judgment = _dead(cn_tenant, "杭州")
     clerk = officer_client(assigned["clerk"])
     assert clerk.post(f"{CASES}{judgment.pk}/return/", {}, format="json").status_code == 400
@@ -223,6 +225,12 @@ def test_return_needs_a_note_tells_the_admins_and_can_still_be_sent_on(assigned,
     assert clerk.post(f"{CASES}{judgment.pk}/return/", {"note": "再退"}, format="json").status_code == 409
     with pytest.raises(ClaimRefusedError):
         claims.claim(judgment.pk, assigned["judge"])
+    # 没补好送回之前不能解送(走查 2 第 1 组小 17);送回之后可以,管理员那条「需要补正」也不再是未读。
+    early = clerk.post(f"{CASES}{judgment.pk}/send_on/", {}, format="json")
+    assert early.status_code == 409 and early.data["code"] == "correction_pending"
+    with django_capture_on_commit_callbacks(execute=True):
+        assert officer_client(assigned["lead"]).post(f"{CASES}{judgment.pk}/resubmit/").status_code == 200
+    assert UserNotification.objects.get(user=assigned["lead"], notification_type="CITY_GOD_CASE_RETURNED").is_read
     assert clerk.post(f"{CASES}{judgment.pk}/send_on/", {}, format="json").status_code == 200
 
 

@@ -23,6 +23,7 @@ import { tudiGodListQuery } from "@soulledger/core/hooks/sharedQueries";
  * 只多一个「土地公所报」。两处入口:灵魂详情「更多操作」(灵魂已定,选土地公)与土地公列表的行菜单(土地公已定,选灵魂)。
  * 标题下写出土地公与上级城隍;提示写「登记后发给某城隍初审」。
  * 「土地公所报」落在登记的 `cause_of_death`(≤ 500 字,加密存放)—— 后端没有专门的字段,登记接口只收这几项。
+ * 灵魂的出身地与死亡地点都不在这位土地公管辖地内的,后端 409 `tudi_outside_jurisdiction`;弹层里先写出他管哪几处。
  * 回来的登记是 FAILED 时(灵魂已不在世等)弹层不关,写出 `death_sync.error.<码>` 那句话(认不出的码写通用句)。
  */
 
@@ -101,9 +102,10 @@ export function TudiRegisterDeathDialog({ soul, tudi, onClose }: Props) {
       }),
     onSuccess: ({ data }) => settle(data),
     onError: (err) => {
-      // 同一把幂等键再发一次(连点、超时后重试):后端 409 `registration_exists` 带上已有的那条登记 —— 那是同一次登记,按它的结果收尾。
+      // 回来带着登记的两种:没登记成(400,那条是 FAILED);同一把幂等键再发一次(连点、超时后重试,409
+      // `registration_exists`)—— 那是同一次登记。都按那条的结果收尾。
       const existing = responseData<{ registration: RegisterResult }>(err)?.registration;
-      if (responseCode(err) === "registration_exists" && existing?.id) return settle(existing);
+      if (existing?.id) return settle(existing);
       setRefusal(tudiRefusalMessage(err, t));
     },
   });
@@ -195,6 +197,11 @@ export function TudiRegisterDeathDialog({ soul, tudi, onClose }: Props) {
           value={report}
           onChange={(e) => setReport(e.target.value)}
         />
+        {chosen && (
+          <p className="text-xs text-[oklch(var(--color-ink-muted))]" data-testid="tudi-register-scope">
+            {chosen.regions?.length ? t("earthGods.register_scope", { regions: chosen.regions.join("、") }) : t("earthGods.register_no_scope")}
+          </p>
+        )}
         {chosen?.city_god_name && (
           <p className="text-xs text-[oklch(var(--color-ink-muted))]">{t("earthGods.register_hint", { city_god: chosen.city_god_name })}</p>
         )}

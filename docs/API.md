@@ -151,7 +151,7 @@ and the soul's `baptism` is `UNBAPTISED` / `BEFORE_CHRIST`, 2026-11-13).
 | POST | /judgment/{id}/reopen-cancelled/ | Reopen a case held by a cancelled approval flow (`judgment.assign`) |
 | POST | /judgment/wangsi/{id}/grievance/ | 枉死城: file a grievance (`{"plea": ""}`, `wangsi.execute`). 409 `not_pending` / `not_in_wangsi` / `grievance_open` |
 | POST | /judgment/wangsi/{id}/decide/ | Review it (`{"upheld": bool, "note": ""}`, `wangsi.execute`, and a 城隍 officer of the case or `wangsi.manage`, else 403 `not_city_god_officer`). 409 `no_grievance_filed` / `grievance_not_major`; upheld on a major/severe grievance clears `held_until` |
-| GET/POST/PATCH/DELETE | /judgment/city-gods/ | The hall's 城隍 (`city_god.read`; writes and `officer-choices/` `city_god.manage`). Fields include `rank` (`PROVINCE` / `PREFECTURE` / `DEPARTMENT` / `COUNTY`) and `bureaus` (subset of the 二十四司 `CityGodBureau`); a 城隍 with 土地公 under it cannot leave `COUNTY` (400 `city_god_has_tudi_gods`) |
+| GET/POST/PATCH/DELETE | /judgment/city-gods/ | The hall's 城隍 (`city_god.read`; writes and `officer-choices/` `city_god.manage`). Fields include `rank` (`PROVINCE` / `PREFECTURE` / `DEPARTMENT` / `COUNTY`) and `bureaus` (subset of the 二十四司 `CityGodBureau`); a 城隍 with 土地公 under it cannot leave `COUNTY` (400 `city_god_has_tudi_gods`). Setting `is_default` takes it over from the current default; it cannot be switched off (400 `default_required`). Delete is soft (recycle bin): 409 `city_god_has_open_cases` / `city_god_has_tudi_gods` / `city_god_is_default` |
 
 `/judgment/wangsi/` (read: `wangsi.read`) only sees this hall's untimely (`untimely=True`) cases; others are 404
 (`backend/apps/judgment/wangsi_views.py`, rules in `wangsi.py`). Both answer the whole judgment.
@@ -249,7 +249,7 @@ The soul's own `GET /me/` carries `capture_warrant` `{status, issued_at}` (地�
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | GET/POST/PATCH/DELETE | /death-sync/tudi-gods/ | The hall's 土地公 (`tudi.read`; writes `tudi.manage`; delete is soft). 400 `tudi_gods_diyu_only`; `city_god` must be this hall's and, if ranked, `COUNTY` (`tudi_city_god_not_county`) |
-| POST | /death-sync/tudi-gods/{id}/register-death/ | Register a death in this 土地公's name (`tudi.register`, and his officer or `tudi.manage`, else 403 `not_tudi_officer`). Same body as an external registration, `soul_lookup.soul_id` required, optional `idempotency_key` (a repeat is 409 with the existing row). Answers a registration |
+| POST | /death-sync/tudi-gods/{id}/register-death/ | Register a death in this 土地公's name (`tudi.register`, and his officer or `tudi.manage`, else 403 `not_tudi_officer`). Same body as an external registration, `soul_lookup.soul_id` required, optional `idempotency_key` (a repeat is 409 with the existing row). The soul's place of origin or the place of death must name one of his `regions`, else 409 `tudi_outside_jurisdiction` and nothing is recorded. 201 with the registration; one that could not be processed is 400 with its error code and the FAILED row in `registration` |
 
 ### Me: 枉死城 (soul token)
 

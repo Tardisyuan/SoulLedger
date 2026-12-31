@@ -1015,6 +1015,7 @@ export const WANGSI_ERROR_CODES = [
 /** 初审动作被拒时有文案的 `code`(`cityGodCases.error.<code>`)。 */
 export const CITY_GOD_CASE_ERROR_CODES = [
   "not_at_city_god",
+  "correction_pending",
   "not_city_god_officer",
   "invalid_city_god",
   "not_pending",

@@ -50,7 +50,7 @@
  "apps/core/ws_tenant.py": 3,
  "apps/death_sync/authentication.py": 2,
  "apps/death_sync/serializers.py": 1,
- "apps/death_sync/services.py": 7,
+ "apps/death_sync/services.py": 6,
  "apps/death_sync/tasks.py": 3,
  "apps/death_sync/tudi_views.py": 4,
  "apps/death_sync/views.py": 17,

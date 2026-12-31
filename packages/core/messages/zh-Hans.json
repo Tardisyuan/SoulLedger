@@ -4369,7 +4369,8 @@
       "INTERNAL_ERROR": "系统内部错误",
       "VALIDATION_ERROR": "登记内容不合格式",
       "NO_CITY_GOD": "本殿没有可收案的城隍",
-      "HALL_INACTIVE": "本殿已停用，不收新的登记"
+      "HALL_INACTIVE": "本殿已停用，不收新的登记",
+      "MAX_RETRIES": "重试次数已用完"
     },
     "retry": {
       "action": "重试",
@@ -4399,6 +4400,19 @@
       "link_roster": "去灵魂名册",
       "link_soul": "看这个灵魂",
       "link_city_gods": "去城隍页"
+    },
+    "detail": {
+      "fields": "有问题的项：{{fields}}",
+      "original": "原文：{{text}}",
+      "field": {
+        "soul_lookup": "灵魂",
+        "death_date": "死亡日期",
+        "death_location": "死亡地点",
+        "cause_of_death": "死因",
+        "source_reference": "来源编号",
+        "contact_email": "联系邮箱",
+        "contact_phone": "联系电话"
+      }
     }
   },
   "soul_accounts": {
@@ -9497,7 +9511,7 @@
     "return": "退回补正",
     "return_note": "补正什么",
     "return_note_required": "请写明要补正什么",
-    "return_hint": "会通知本殿管理员。补好之后点「已补正」送回待初审，或由同一位城隍直接解送。",
+    "return_hint": "会通知本殿管理员。补好之后由管理员点「已补正」送回待初审，再解送。",
     "returned_toast": "已退回，本殿管理员会收到通知",
     "resubmit": "已补正",
     "resubmitted_toast": "已送回待初审，名下城隍官员会收到通知",
@@ -9512,7 +9526,8 @@
       "not_at_city_god": "这件案子已经不在城隍处",
       "not_city_god_officer": "你不在这位城隍名下，不能办",
       "invalid_city_god": "请选本殿的另一位城隍",
-      "not_pending": "这件案子刚有人处理过，已刷新"
+      "not_pending": "这件案子刚有人处理过，已刷新",
+      "correction_pending": "这件案子退回补正中，等管理员补好送回，才能解送"
     },
     "tab_open": "在初审",
     "registered_at": "登记时间",
@@ -9723,9 +9738,12 @@
       "invalid_city_god": "上级城隍须是本殿的城隍",
       "invalid_officer": "有官员不能办这类案子",
       "not_tudi_officer": "只有这位土地公的名下官员或殿管理员能登记",
-      "tudi_gods_diyu_only": "只有地府的殿能设土地公"
+      "tudi_gods_diyu_only": "只有地府的殿能设土地公",
+      "tudi_outside_jurisdiction": "这个灵魂的出身地和死亡地点都不在这位土地公的管辖地内，不能由他登记"
     },
-    "register_submit": "登记死亡"
+    "register_submit": "登记死亡",
+    "register_scope": "只能登记出身地或死亡地点在他管辖地内的：{{regions}}",
+    "register_no_scope": "这位土地公还没有写管辖地，不能登记；先在「编辑」里补上"
   },
   "captureDue": {
     "title": "待发勾魂牒",

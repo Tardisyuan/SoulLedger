@@ -187,7 +187,7 @@ def decide_grievance(pk, user, *, upheld: bool, note: str, deliver: bool = False
             # 所以此前的 409 `at_city_god` 不会再出现,已删。矩阵把两族分开授时,`send_on` 自己的 403 照样拦。
             from apps.judgment import city_gods
 
-            judgment = city_gods.send_on(judgment.pk, user, note="超度时一并解送(docs/10 §4.3)")
+            judgment = city_gods.send_on(judgment.pk, user, note="超度时一并解送(docs/10 §4.3)", delivering=True)
         if not upheld:
             judgment.grievance_status = GrievanceStatus.REJECTED
         elif deliver:

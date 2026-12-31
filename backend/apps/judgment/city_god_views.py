@@ -348,7 +348,7 @@ class CityGodCaseViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUserV
     @extend_schema(request=CityGodSendOnSerializer, responses={200: CityGodCaseSerializer, **_REFUSALS})
     @action(detail=True, methods=["post"])
     def send_on(self, request, pk=None):
-        """解送十殿。`note` 可空。不在城隍处 → 409 `not_at_city_god`;不是名下官员 → 403 `not_city_god_officer`。"""
+        """解送十殿。`note` 可空。不在城隍处 → 409 `not_at_city_god`;退回补正还没送回 → 409 `correction_pending`;不是名下官员 → 403 `not_city_god_officer`。"""
         body = CityGodSendOnSerializer(data=request.data)
         body.is_valid(raise_exception=True)
         return self._answer(lambda pk: city_gods.send_on(pk, request.user, body.validated_data["note"]))
@@ -356,7 +356,7 @@ class CityGodCaseViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUserV
     @extend_schema(request=CityGodReturnSerializer, responses={200: CityGodCaseSerializer, **_REFUSALS})
     @action(detail=True, methods=["post"], url_path="return")
     def return_case(self, request, pk=None):
-        """退回补正(缺资料)。`note` 必填。只有 PENDING 的能退回;补好之后 `resubmit/` 送回待初审,或直接 `send_on/` 解送。"""
+        """退回补正(缺资料)。`note` 必填。只有 PENDING 的能退回;补好之后 `resubmit/` 送回待初审,才能解送。"""
         body = CityGodReturnSerializer(data=request.data)
         body.is_valid(raise_exception=True)
         return self._answer(lambda pk: city_gods.return_case(pk, request.user, body.validated_data["note"]))
