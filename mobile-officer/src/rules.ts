@@ -198,6 +198,8 @@ export function loginFailureKey(error: unknown, step: "login" | "mfa", recovery 
   if (step === "mfa" && code === "pending_invalid") return MFA_TIMED_OUT;
   const wrong = recovery ? "mfa.verify.error_recovery_wrong" : "officer_app.mfa.reasons.wrong";
   if (step === "mfa" && (code === "wrong" || code === "expired")) return wrong;
+  // Only sent with the right password (DECISIONS 5-U3), so it names no account to a guesser.
+  if (step === "login" && code === "account_disabled") return "officer_app.login.reasons.account_disabled";
   if (status === 401 || status === 400) return step === "login" ? "officer_app.login.reasons.bad_credentials" : wrong;
   return `officer_app.${step}.reasons.other`;
 }

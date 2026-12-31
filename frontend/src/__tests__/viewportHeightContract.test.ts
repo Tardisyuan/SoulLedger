@@ -53,8 +53,6 @@ const CONTAINS_APP_LAYOUT: Record<string, string> = {
  *   - 一个 `page.tsx`,它的路由不在外壳里 → 豁免;
  *   - `app/` 之下(不含根)的一个 `layout.tsx`,它管的页面里有一个不在外壳里 → 豁免
  *     (`(auth)/layout.tsx` 包着 `/login`)。根 `app/layout.tsx` 不走这条,见上面那张表。
- * 已知的天花板:`(auth)/layout.tsx` 同时包着 `/forgot-password` 等走外壳的页面,
- * 它的豁免对那几页偏宽 —— 与此前手写表一样宽,不是这次放开的。
  */
 function outsideAppLayout(): Record<string, string[]> {
   const lists = shellFreeLists();
