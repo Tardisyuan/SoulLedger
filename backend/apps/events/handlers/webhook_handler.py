@@ -5,6 +5,7 @@ Reads webhook URLs from Tenant.webhook_configs.
 Only handles events for tenants that have webhooks configured.
 """
 import logging
+from contextlib import nullcontext
 
 from django.db import transaction
 
@@ -15,19 +16,24 @@ logger = logging.getLogger(__name__)
 #: The bus domains whose events go to tenant webhooks (`event_bus.configure_default_handlers`).
 WEBHOOK_DOMAINS = ("workflow", "dispatch", "sentence_plan", "deathsync", "social")
 
-#: The `EventType` members a webhook can receive: what is published in `WEBHOOK_DOMAINS`, and SCHEDULER_RUN_FAILED
-#: (registered by type). The subscription checklist offers these and no others: an event that only goes on a soul's
+#: Events delivered by type, whatever their domain. Rebirth: both steps, on every path (user 2026-12-31).
+WEBHOOK_TYPES = ("SCHEDULER_RUN_FAILED", "REINCARNATION_TRIGGERED", "REINCARNATION_COMPLETED")
+
+#: Payload keys that stay on the timeline and never leave: the next life's name, the officer's own words.
+WITHHELD = {"REINCARNATION_COMPLETED": ("new_identity", "rebirth_form_reason")}
+
+#: The `EventType` members a webhook can receive: what is published in `WEBHOOK_DOMAINS`, and `WEBHOOK_TYPES`. The subscription checklist offers these and no others: an event that only goes on a soul's
 #: timeline (domain "soul") is never delivered. `tests/test_webhook_events_are_the_ones_delivered.py` reads the
 #: publish sites and compares. Every dispatch event travels as STATE_CHANGED, the step in `payload.action`.
 WEBHOOK_EVENTS = (
     "STATE_CHANGED",
     "SENTENCE_PLAN_CREATED", "SENTENCE_NODE_ACTIVATED", "SENTENCE_NODE_WAITING", "SENTENCE_NODE_COMPLETED",
     "SENTENCE_NODE_REFUSED", "SENTENCE_NODE_REDISPATCHED", "SENTENCE_PLAN_AMENDED", "SENTENCE_REQUEST_CREATED",
-    "SENTENCE_REQUEST_DECIDED", "SENTENCE_PLAN_COMPLETED", "SENTENCE_PLAN_CANCELLED", "REINCARNATION_TRIGGERED",
+    "SENTENCE_REQUEST_DECIDED", "SENTENCE_PLAN_COMPLETED", "SENTENCE_PLAN_CANCELLED",
     "DEATH_SYNC_PROCESSED",
     "POST_CREATED", "POST_UPDATED", "POST_DELETED", "COMMENT_CREATED", "COMMENT_DELETED",
     "USER_FOLLOWED", "USER_UNFOLLOWED",
-    "SCHEDULER_RUN_FAILED",
+    *WEBHOOK_TYPES,
 )
 
 
@@ -85,7 +91,10 @@ class WebhookHandler(DomainEventHandler):
         """
         delivery_ids: list[str] = []
         try:
-            delivery_ids = self._record_deliveries(envelope)
+            # A savepoint: a failed insert would otherwise abort the publisher's whole transaction on PostgreSQL
+            # while this method swallows it -- the rebirth lost, the caller told 201 (as SoulPushHandler).
+            with self._savepoint():
+                delivery_ids = self._record_deliveries(envelope)
         except Exception:
             logger.exception(
                 "WebhookHandler: 记录投递失败 %s", envelope.event_type
@@ -112,6 +121,11 @@ class WebhookHandler(DomainEventHandler):
         else:
             _dispatch()
 
+    @staticmethod
+    def _savepoint():
+        # Only inside a transaction: publishing without a database at all must keep working (see `_dispatch` below).
+        return transaction.atomic() if transaction.get_connection().in_atomic_block else nullcontext()
+
     def _record_deliveries(self, envelope: EventEnvelope) -> list[str]:
         """把该发的投递**记下来**,返回它们的 id。不发。
 
@@ -130,6 +144,8 @@ class WebhookHandler(DomainEventHandler):
             return []
 
         payload = envelope.to_dict()
+        if withheld := WITHHELD.get(envelope.event_type):
+            payload["payload"] = {k: v for k, v in envelope.payload.items() if k not in withheld}
         ids = []
         for webhook in webhooks.filter(is_active=True):
             # `WebhookConfig.events` is documented as "event types to subscribe

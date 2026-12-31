@@ -282,7 +282,7 @@ def configure_default_handlers() -> None:
     from apps.events.handlers.audit_handler import AuditHandler
     from apps.events.handlers.notification_handler import NotificationHandler
     from apps.events.handlers.registry import handler_registry
-    from apps.events.handlers.webhook_handler import WEBHOOK_DOMAINS, WebhookHandler
+    from apps.events.handlers.webhook_handler import WEBHOOK_DOMAINS, WEBHOOK_TYPES, WebhookHandler
     from apps.events.handlers.websocket_handler import WebSocketHandler
 
     counts = handler_registry.handler_count()
@@ -332,11 +332,11 @@ def configure_default_handlers() -> None:
     for domain in WEBHOOK_DOMAINS:
         handler_registry.register_domain(domain, WebhookHandler())
 
-    # Scheduler: by event type, not by domain. Of the scheduler events only a
-    # tenant run's failure is a business fact an integration subscribes to
-    # (see the "scheduler" note above and apps/scheduler/realtime.py).
-    from apps.events.models import EventType
-
-    handler_registry.register(EventType.SCHEDULER_RUN_FAILED.value, WebhookHandler())
+    # By event type, not by domain. Of the scheduler events only a tenant run's failure is a business fact an
+    # integration subscribes to (see the "scheduler" note above and apps/scheduler/realtime.py); of the timeline
+    # events only the two steps of a rebirth. Nothing dedupes type against domain: such an event must not also be
+    # published in a `WEBHOOK_DOMAINS` domain, or it is delivered twice.
+    for event_type in WEBHOOK_TYPES:
+        handler_registry.register(event_type, WebhookHandler())
 
     logger.info("EventBus: default handlers configured (%s)", handler_registry.handler_count())

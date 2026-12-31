@@ -789,8 +789,9 @@ class SentencePlanService:
             moved = soul.transition_to(SoulState.REINCARNATING, f"Sentence plan {plan.pk} completed")
             if moved:
                 # No disposition to execute (地府判无罪, or an acquittal took the home stop off): the timeline still
-                # records that the soul now awaits rebirth, as `ReincarnationService.execute` does (2026-10-29).
-                record_event(soul, EventType.REINCARNATION_TRIGGERED, {"disposition_id": None, "destination_realm": None})
+                # records that the soul now awaits rebirth, as `ReincarnationService.execute` does (2026-10-29), and in
+                # its domain: the webhook hears this event by type, a second domain would deliver it twice.
+                EventService.log(soul, EventType.REINCARNATION_TRIGGERED, {"disposition_id": None, "destination_realm": None})
         else:
             moved = soul.transition_to(
                 SoulState.SETTLED, f"Sentence plan {plan.pk} completed; this cosmology has no next life",

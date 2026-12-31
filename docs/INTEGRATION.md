@@ -112,8 +112,10 @@
 - 管理员在后台「死亡同步 › Webhook」里填地址;或用开了 `can_manage_webhooks` 的 Key 调
   `death-sync/webhooks/`。签名密钥只在创建时显示一次(201 响应里的 `_signing_secret`;列表、详情、修改都不再返回),
   请交给接收方保存。
-- `events` 填要订阅的事件类型,**留空 = 全部**。发事件的域:soul、workflow、notification、dispatch、
-  deathsync、social,以及单独登记的 `SCHEDULER_RUN_FAILED`(某个殿的定时任务运行失败)。
+- `events` 填要订阅的事件类型,**留空 = 全部**。发事件的域:workflow、dispatch、sentence_plan、
+  deathsync、social,以及按类型单独登记的 `SCHEDULER_RUN_FAILED`(某个殿的定时任务运行失败)、
+  `REINCARNATION_TRIGGERED`(进入候转世)、`REINCARNATION_COMPLETED`(已转世)。
+- 转世事件发给办理转世的那座殿,不带新一世的名字与官员写的改道原因;用 `reincarnation_id` 与灵魂 id 对账。
 - 每个请求 POST 一段 JSON:
 
 ```json

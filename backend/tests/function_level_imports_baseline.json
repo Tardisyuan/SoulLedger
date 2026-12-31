@@ -67,7 +67,7 @@
  "apps/disposition/tasks.py": 3,
  "apps/disposition/views.py": 10,
  "apps/events/apps.py": 1,
- "apps/events/event_bus.py": 9,
+ "apps/events/event_bus.py": 8,
  "apps/events/handlers/audit_handler.py": 3,
  "apps/events/handlers/notification_handler.py": 4,
  "apps/events/handlers/webhook_handler.py": 4,

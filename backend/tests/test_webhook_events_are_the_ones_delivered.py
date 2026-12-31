@@ -11,7 +11,7 @@ from pathlib import Path
 
 from apps.events.event_bus import configure_default_handlers
 from apps.events.handlers.registry import handler_registry
-from apps.events.handlers.webhook_handler import WEBHOOK_DOMAINS, WEBHOOK_EVENTS, WebhookHandler
+from apps.events.handlers.webhook_handler import WEBHOOK_DOMAINS, WEBHOOK_EVENTS, WEBHOOK_TYPES, WebhookHandler
 from apps.events.models import EventType
 
 APPS = Path(__file__).resolve().parents[1] / "apps"
@@ -74,8 +74,10 @@ def _read():
 def test_the_checklist_is_what_the_code_publishes():
     found, unread = _read()
     assert unread == [], "publishes into a webhook domain in a way this test cannot read; see PUBLISHERS"
-    by_type = {EventType.SCHEDULER_RUN_FAILED.value}  # registered by type, not by domain
-    assert set(WEBHOOK_EVENTS) == (found & set(EventType.values)) | by_type
+    # Registered by type. None of them may also be published in a webhook domain: it would be delivered twice.
+    assert not found & set(WEBHOOK_TYPES)
+    assert set(WEBHOOK_TYPES) <= set(EventType.values)
+    assert set(WEBHOOK_EVENTS) == (found & set(EventType.values)) | set(WEBHOOK_TYPES)
     assert len(WEBHOOK_EVENTS) == len(set(WEBHOOK_EVENTS))
     assert not {"SOUL_CREATED", "DISPATCH_CREATED"} & found
 
@@ -88,4 +90,5 @@ def test_the_webhook_handler_listens_where_the_test_looks():
 
     assert all(hears("X", d) for d in WEBHOOK_DOMAINS)
     assert not any(hears("X", d) for d in ("soul", "notification", "scheduler"))
-    assert {e for e in EventType.values if hears(e, "scheduler")} == {"SCHEDULER_RUN_FAILED"}
+    assert WEBHOOK_TYPES == ("SCHEDULER_RUN_FAILED", "REINCARNATION_TRIGGERED", "REINCARNATION_COMPLETED")
+    assert {e for e in EventType.values if hears(e, "scheduler")} == set(WEBHOOK_TYPES)
