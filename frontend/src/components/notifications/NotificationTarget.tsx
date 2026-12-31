@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { type Notification } from "@soulledger/core/api";
+import { useRouter, useSearchParams } from "next/navigation";
+import { notificationsApi, type Notification } from "@soulledger/core/api";
 import { sentencePlansApi } from "@soulledger/core/api/sentence-plans";
 import { civKey } from "@soulledger/core/domain/sentenceNodeStates";
 import { useHallCivilization } from "@/src/components/plaque/useHall";
@@ -58,7 +58,10 @@ export const NAVIGABLE: Record<string, (n: NotificationRef, id: string) => Notif
   soul_inbox: (_n, id) =>
     id ? { kind: "href", href: `/soul-inbox?c=${encodeURIComponent(id)}`, label: "notifications.open_letter" } : null,
   death_sync: () => ({ kind: "href", href: "/death-sync", label: "notifications.open_death_sync" }),
-  scheduler: () => ({ kind: "href", href: "/scheduler", label: "notifications.open_scheduler" }),
+  scheduler: (_n, id) => ({
+    kind: "href", href: id ? `/scheduler?job=${encodeURIComponent(id)}` : "/scheduler", label: "notifications.open_scheduler",
+  }),
+  webhook: () => ({ kind: "href", href: "/death-sync/webhooks", label: "notifications.open_webhooks" }),
   assistant_config: () => ({ kind: "href", href: "/admin/assistant", label: "notifications.open_assistant" }),
   // 转生申请的审批流程(`WorkflowService.notice_target`)把通知挂在申请上,收件人是审批官员;灵魂那一份(`rebirth.py`)不上 Web。
   // 2026-10-23 前它在 NOT_NAVIGABLE 里,理由「只发给灵魂」—— 官员在 Web 上收到审批通知却没有按钮。
@@ -71,6 +74,8 @@ export const NOT_NAVIGABLE: Record<string, string> = {
   user: "password help has its own request_context row; impersonation points at the actor",
   // 只发给灵魂本人的账号(`apps/soul_accounts/`),灵魂不用 Web。`notificationTarget.test` 核对它真的只从那里发。
   cooldown_shortening: "sent to the soul's own account only; souls do not use the Web",
+  // 系统发信失败:要去看的是邮件服务,站内没有它的页。
+  mail: "outgoing mail has no page of its own",
   // 推送设备被另一个账号登记(审计 2026-11-11 A2-04):只是告知,没有可去的页;id 是设备行。
   officer_push_device: "a notice that another account registered this device; nothing to open",
 };
@@ -96,6 +101,39 @@ export function NotificationTargetLink({ notification }: { notification: Notific
       {label}
     </Link>
   );
+}
+
+/** 邮件里的链接是 `/notifications?n=<id>`:一进来就去那条通知指向的页;没有可去的页或打不开,留在列表。放在 `<Suspense>` 里。 */
+export function OpenLinkedNotification() {
+  const id = useSearchParams()?.get("n");
+  return id ? <OpenOnce key={id} id={id} /> : null;
+}
+
+function OpenOnce({ id }: { id: string }) {
+  const { t } = useI18n();
+  const { showToast } = useToast();
+  const router = useRouter();
+  useEffect(() => {
+    let current = true;
+    const go = (href: string) => current && router.replace(href);
+    void (async () => {
+      try {
+        const target = notificationTarget((await notificationsApi.get(id)).data);
+        if (!target) go("/notifications");
+        else if (target.kind === "href") go(target.href);
+        else go(`/souls/${(await sentencePlansApi.get(target.planId)).data.soul}`);
+      } catch {
+        if (current) showToast(t("notifications.open_failed"), "error");
+        go("/notifications");
+      }
+    })();
+    return () => {
+      current = false;
+    };
+    // 每个 id 只去一次:`key={id}` 换了才重来。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
+  return null;
 }
 
 function SentencePlanLink({ planId, label }: { planId: string; label: string }) {

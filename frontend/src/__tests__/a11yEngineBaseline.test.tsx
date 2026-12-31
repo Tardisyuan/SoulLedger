@@ -787,6 +787,7 @@ const rendered: Record<string, number> = {};
 beforeAll(async () => {
   (notificationsApi.list as jest.Mock).mockResolvedValue({
     data: {
+      count: 2,
       results: [
         {
           id: 1,

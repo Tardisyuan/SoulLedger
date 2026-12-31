@@ -1,14 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   Bell, FileText, Scale, Settings, AlertCircle, ArrowRightLeft, RefreshCw, TrendingUp, User,
   type LucideIcon
 } from "lucide-react";
 import { notificationKeys } from "@soulledger/core/query_keys";
+import { responseStatus } from "@soulledger/core/api/client";
 import { localDateString } from "@soulledger/core/domain/dates";
-import { notificationsApi, type Notification } from "@soulledger/core/api";
+import { notificationsApi, PAGE_SIZE, type Notification } from "@soulledger/core/api";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { useToast } from "@/src/contexts/ToastContext";
 import { useWebSocket } from "@/src/contexts/WebSocketContext";
@@ -19,6 +20,7 @@ import { Button, buttonVariants } from "@/src/components/ui/Button";
 import { DomainEnum } from "@/src/components/ui/DomainValue";
 import { usePermissions } from "@/src/hooks/usePermissions";
 import Link from "next/link";
+import { Pagination } from "@/src/components/ui/Pagination";
 import { EmptyState } from "@/src/components/ui/EmptyState";
 import { QueryError } from "@/src/components/ui/PageError";
 import { TAB_BASE, TAB_ON, TAB_OFF } from "@/src/lib/tabClasses";
@@ -26,9 +28,10 @@ import { cn } from "@/lib/utils";
 import { useRememberedFilters } from "@/src/lib/rememberedFilters";
 import { ROW_HOVER } from "@/components/ui/data-table";
 import { NotificationBatchBar, NOTIFICATION_BATCH_MAX } from "@/src/components/notifications/NotificationBatchBar";
-import { NotificationTargetLink } from "@/src/components/notifications/NotificationTarget";
+import { OpenLinkedNotification, NotificationTargetLink } from "@/src/components/notifications/NotificationTarget";
 
 type FilterType = "all" | "unread";
+type NotificationPage = { count: number; results: Notification[] };
 
 /** 「只看未读」记在本浏览器;回到「全部」就把记的删掉。 */
 const NOTIFICATIONS_FILTERS_KEY = "soulledger.notifications.filters";
@@ -76,15 +79,21 @@ export default function NotificationsPage() {
   const { hasPermission } = usePermissions();
   // User management is ADMIN only (`user.manage`); a realm lead's notice says to ask one instead.
   const canManageUsers = hasPermission("user.manage");
-  const [filter, setFilter] = useState<FilterType>("all");
+  const [filter, setFilterState] = useState<FilterType>("all");
+  const [page, setPage] = useState(1);
+  const setFilter = (next: FilterType) => {
+    setFilterState(next);
+    setPage(1);
+  };
   useRememberedFilters(NOTIFICATIONS_FILTERS_KEY, ["filter"] as const, { filter: filter === "all" ? "" : filter }, (saved) => {
     if (saved.filter === "unread") setFilter("unread");
   });
-  // 勾选属于一次查询:和筛选一起存,筛选换了就当场读成空(同 `useSoulSelection`,不靠 effect)。
-  const [selection, setSelection] = useState<{ key: FilterType; ids: Set<string> }>({ key: "all", ids: new Set() });
-  if (selection.key !== filter) setSelection({ key: filter, ids: new Set() });
-  const selectedIds = selection.key === filter ? selection.ids : new Set<string>();
-  const select = (ids: Set<string>) => setSelection({ key: filter, ids });
+  // 勾选属于一次查询:和筛选、页码一起存,换了就当场读成空(同 `useSoulSelection`,不靠 effect)。
+  const view = `${filter}:${page}`;
+  const [selection, setSelection] = useState<{ key: string; ids: Set<string> }>({ key: view, ids: new Set() });
+  if (selection.key !== view) setSelection({ key: view, ids: new Set() });
+  const selectedIds = selection.key === view ? selection.ids : new Set<string>();
+  const select = (ids: Set<string>) => setSelection({ key: view, ids });
   const toggleOne = (id: string, checked: boolean) => {
     const next = new Set(selectedIds);
     if (!checked) next.delete(id);
@@ -92,7 +101,11 @@ export default function NotificationsPage() {
     select(next);
   };
 
-  const { data: notifications = [], isLoading, isError, error: listError, refetch } = useQuery({
+  const params: Record<string, string> | undefined =
+    filter === "all" && page === 1
+      ? undefined
+      : { ...(filter === "unread" ? { is_read: "false" } : {}), ...(page > 1 ? { page: String(page) } : {}) };
+  const { data, isLoading, isError, error: listError, refetch } = useQuery({
     // `notificationKeys.list(...)`, not a hand-written `["notifications", filter]`.
     // The literal happened to prefix-match what eventHandlers.ts invalidates
     // (`notificationKeys.all` === `["notifications"]`), so pushes did reach this
@@ -101,16 +114,32 @@ export default function NotificationsPage() {
     // `notificationKeys.list()` gets invalidated, and nothing read that entry:
     // the row was green and vacuous, the same shape the `soul detail` row had
     // before fa81139.
-    queryKey: notificationKeys.list(filter === "unread" ? { is_read: "false" } : undefined),
-    queryFn: async () => {
-      const params: Record<string, string> | undefined = filter === "unread" ? { is_read: "false" } : undefined;
+    queryKey: notificationKeys.list(params),
+    queryFn: async (): Promise<NotificationPage> => {
       const res = await notificationsApi.list(params);
-      return res.data.results;
+      return { count: res.data.count, results: res.data.results };
     },
     refetchInterval: pushed ? false : 30000,
     // Polled and pushed; the global 30s default would skip the refetch on mount.
     staleTime: 0,
   });
+
+  const notifications = data?.results ?? [];
+  const total = data?.count ?? 0;
+  const totalPages = Math.ceil(total / PAGE_SIZE);
+  // 删掉最后一页的最后几条之后,这一页不在了(接口答 404):回到前一页。
+  if (isError && page > 1 && responseStatus(listError) === 404) setPage(page - 1);
+
+  // 未读总数:和右上角铃铛同一份缓存、同一个 `count`(此前从这一页的 20 条里数)。
+  const { data: unread } = useQuery({
+    queryKey: notificationKeys.unreadCount,
+    queryFn: async () => {
+      const res = await notificationsApi.list({ is_read: "false" });
+      return { count: res.data.count, results: res.data.results };
+    },
+    staleTime: 30000,
+  });
+  const unreadCount = unread?.count ?? 0;
 
   // Both mutations below invalidate `unreadCount` explicitly, and that is not a
   // redundant line: `unreadCount` sits OUTSIDE `notificationKeys.all` on purpose
@@ -135,16 +164,19 @@ export default function NotificationsPage() {
     mutationFn: (id: string) => notificationsApi.markRead(id),
     onMutate: async (id: string) => {
       await queryClient.cancelQueries({ queryKey: notificationKeys.all });
-      const before = queryClient.getQueriesData<Notification[]>({ queryKey: notificationKeys.all });
-      for (const [key, rows] of before) {
-        if (Array.isArray(rows)) {
-          queryClient.setQueryData(key, rows.map((n) => (String(n.id) === id ? { ...n, is_read: true } : n)));
+      const before = queryClient.getQueriesData<NotificationPage>({ queryKey: notificationKeys.all });
+      for (const [key, old] of before) {
+        if (Array.isArray(old?.results)) {
+          queryClient.setQueryData(key, {
+            ...old,
+            results: old.results.map((n) => (String(n.id) === id ? { ...n, is_read: true } : n)),
+          });
         }
       }
       return { before };
     },
     onError: (_error, _id, ctx) => {
-      for (const [key, rows] of ctx?.before ?? []) queryClient.setQueryData(key, rows);
+      for (const [key, old] of ctx?.before ?? []) queryClient.setQueryData(key, old);
       showToast(t("notifications.mark_read_error") || "Failed to mark as read", "error");
     },
     onSettled: () => {
@@ -154,14 +186,8 @@ export default function NotificationsPage() {
 
   const markAllReadMutation = useMutation({
     mutationFn: () => notificationsApi.markAllRead(),
-    // The count comes from the response, not from `unreadCount` below.
-    //
-    // `unreadCount` is computed from the rows this page happens to be holding,
-    // so under the `all` filter it counts only the unread ones in the current
-    // page of results while the request marks every unread notification the
-    // user has. Reporting the client-side number would be a sentence about the
-    // screen dressed up as a sentence about what happened. The server returns
-    // `{ marked_read: N }` for exactly this.
+    // The count comes from the response, not from `unreadCount`: that one is a cached reading and may be
+    // behind; the server returns `{ marked_read: N }` for exactly this.
     onSuccess: (res) => {
       invalidateNotifications();
       showToast(
@@ -207,12 +233,15 @@ export default function NotificationsPage() {
   // 日期写在组头上,行里只写时分。
   const formatTime = (value: string) => formatDateTime(value, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
-  const unreadCount = notifications.filter((n) => !n.is_read).length;
   const allSelected = notifications.length > 0 && notifications.every((n) => selectedIds.has(String(n.id)));
   const toggleAll = (checked: boolean) =>
     select(new Set(checked ? notifications.slice(0, NOTIFICATION_BATCH_MAX).map((n) => String(n.id)) : []));
 
   return (
+    <>
+    <Suspense fallback={null}>
+      <OpenLinkedNotification />
+    </Suspense>
     <PageShell
       variant="prose"
       /* 只有字:v3 的页面 <h1> 不带图标(其余各页都是)。原先这里是一枚铃铛加右上角的未读数角标
@@ -392,7 +421,7 @@ export default function NotificationsPage() {
                 <div className="flex items-start justify-between gap-2">
                   <h2
                     className={cn(
-                      "text-sm font-medium",
+                      "min-w-0 break-words text-sm font-medium",
                       notification.is_read
                         ? "text-[oklch(var(--color-ink-muted))]"
                         : "font-semibold text-[oklch(var(--color-ink))]"
@@ -405,7 +434,7 @@ export default function NotificationsPage() {
                   </span>
                 </div>
                 <p
-                  className={`mt-1 text-sm ${
+                  className={`mt-1 break-words text-sm ${
                     notification.is_read ? "text-[oklch(var(--color-ink-subtle))]" : "text-[oklch(var(--color-ink-muted))]"
                   }`}
                 >
@@ -478,6 +507,8 @@ export default function NotificationsPage() {
         </section>
       ))}
       <NotificationBatchBar ids={[...selectedIds]} onClear={() => select(new Set())} onDone={invalidateNotifications} />
+      {totalPages > 1 && <Pagination page={page} totalPages={totalPages} count={total} onPageChange={setPage} />}
     </PageShell>
+    </>
   );
 }
