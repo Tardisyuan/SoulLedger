@@ -377,6 +377,7 @@ class ProblemCode(StrEnum):
     SELF_ROUTE = "self_route"
     SENTENCE_PLAN_ACTIVE = "sentence_plan_active"
     SESSION_REVOKED = "session_revoked"
+    REPLACES_ACTIVE = "replaces_active"
     SIGNED_ELSEWHERE = "signed_elsewhere"
     SHARED_SOURCE_ONLY = "shared_source_only"
     SHORTENING_PENDING = "shortening_pending"

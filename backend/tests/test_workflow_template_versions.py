@@ -68,7 +68,7 @@ def _login(api_client, user):
 
 
 @pytest.fixture
-def client(api_client, cn_admin_user):
+def client(api_client, cn_admin_user, judge_user):  # a judge: the stations are a judge's, and somebody must hold them
     return _login(api_client, cn_admin_user)
 
 
@@ -96,7 +96,7 @@ def test_a_saved_template_is_a_draft_and_no_workflow_runs_on_it(client, cn_tenan
 def test_publish_makes_the_draft_live(client, cn_tenant):
     template, _ = _template(client, _nodes("甲", "乙"))
 
-    res = client.post(f"{TEMPLATES}/{template.id}/publish/")
+    res = client.post(f"{TEMPLATES}/{template.id}/publish/", {"confirm": True}, format="json")
     assert res.status_code == 200, res.data
     assert res.data["published_version"] == 1
     assert res.data["draft_version"] is None
@@ -115,7 +115,7 @@ def test_publish_makes_the_draft_live(client, cn_tenant):
 @pytest.mark.django_db
 def test_editing_the_published_version_creates_a_new_draft(client, cn_tenant):
     template, _ = _template(client, _nodes("甲"))
-    client.post(f"{TEMPLATES}/{template.id}/publish/")
+    client.post(f"{TEMPLATES}/{template.id}/publish/", {"confirm": True}, format="json")
 
     res = client.patch(f"{TEMPLATES}/{template.id}/", {"nodes": _nodes("甲改")}, format="json")
     assert res.status_code == 200
@@ -130,7 +130,7 @@ def test_editing_the_published_version_creates_a_new_draft(client, cn_tenant):
     client.patch(f"{TEMPLATES}/{template.id}/", {"nodes": _nodes("甲再改")}, format="json")
     assert template.versions.count() == 2
 
-    client.post(f"{TEMPLATES}/{template.id}/publish/")
+    client.post(f"{TEMPLATES}/{template.id}/publish/", {"confirm": True}, format="json")
     statuses = dict(template.versions.values_list("number", "status"))
     assert statuses == {1: TemplateVersionStatus.SUPERSEDED, 2: TemplateVersionStatus.PUBLISHED}
 
@@ -138,7 +138,7 @@ def test_editing_the_published_version_creates_a_new_draft(client, cn_tenant):
 @pytest.mark.django_db
 def test_metadata_edits_without_nodes_do_not_make_a_draft(client):
     template, _ = _template(client, _nodes("甲"))
-    client.post(f"{TEMPLATES}/{template.id}/publish/")
+    client.post(f"{TEMPLATES}/{template.id}/publish/", {"confirm": True}, format="json")
     res = client.patch(f"{TEMPLATES}/{template.id}/", {"name": "改名"}, format="json")
     assert res.status_code == 200
     assert res.data["draft_version"] is None
@@ -152,7 +152,7 @@ def test_metadata_edits_without_nodes_do_not_make_a_draft(client):
 def test_in_flight_workflow_finishes_on_its_own_version(client, cn_tenant):
     """Publish v2 while a v1 workflow is mid-flight; v1 finishes on v1's nodes."""
     template, _ = _template(client, _nodes("一审", "二审", "三审"))
-    client.post(f"{TEMPLATES}/{template.id}/publish/")
+    client.post(f"{TEMPLATES}/{template.id}/publish/", {"confirm": True}, format="json")
     v1 = WorkflowTemplate._base_manager.get(pk=template.pk).published_version
 
     running = WorkflowService.create_from_judgment(_judgment(cn_tenant, "先来的"))
@@ -161,7 +161,7 @@ def test_in_flight_workflow_finishes_on_its_own_version(client, cn_tenant):
 
     # v2: different names, different length.
     client.patch(f"{TEMPLATES}/{template.id}/", {"nodes": _nodes("新一", "新二")}, format="json")
-    assert client.post(f"{TEMPLATES}/{template.id}/publish/").status_code == 200
+    assert client.post(f"{TEMPLATES}/{template.id}/publish/", {"confirm": True}, format="json").status_code == 200
 
     running.refresh_from_db()
     for order in (2, 3):
@@ -186,8 +186,8 @@ def test_in_flight_workflow_finishes_on_its_own_version(client, cn_tenant):
 @pytest.mark.django_db
 def test_publish_without_a_draft_is_refused(client):
     template, _ = _template(client, _nodes("甲"))
-    client.post(f"{TEMPLATES}/{template.id}/publish/")
-    res = client.post(f"{TEMPLATES}/{template.id}/publish/")
+    client.post(f"{TEMPLATES}/{template.id}/publish/", {"confirm": True}, format="json")
+    res = client.post(f"{TEMPLATES}/{template.id}/publish/", {"confirm": True}, format="json")
     assert res.status_code == 400
     assert res.data["code"] == "no_draft"
 
@@ -195,12 +195,12 @@ def test_publish_without_a_draft_is_refused(client):
 @pytest.mark.django_db
 def test_an_invalid_draft_is_not_published_and_nothing_changes(client):
     template, _ = _template(client, _nodes("甲"))
-    client.post(f"{TEMPLATES}/{template.id}/publish/")
+    client.post(f"{TEMPLATES}/{template.id}/publish/", {"confirm": True}, format="json")
     bad = _nodes("好", "坏")
     bad[1]["on_pass"] = "n2"  # routes to itself
     client.patch(f"{TEMPLATES}/{template.id}/", {"nodes": bad}, format="json")
 
-    res = client.post(f"{TEMPLATES}/{template.id}/publish/")
+    res = client.post(f"{TEMPLATES}/{template.id}/publish/", {"confirm": True}, format="json")
     assert res.status_code == 400
     assert res.data["code"] == "invalid_draft"
     assert {"node": "n2", "code": "self_route", "field": "on_pass"} in res.data["issues"]
@@ -215,7 +215,7 @@ def test_an_invalid_draft_is_not_published_and_nothing_changes(client):
 def test_a_viewer_cannot_publish(api_client, cn_admin_user, viewer_user):
     template, _ = _template(_login(api_client, cn_admin_user), _nodes("甲"))
     _login(api_client, viewer_user)
-    assert api_client.post(f"{TEMPLATES}/{template.id}/publish/").status_code == 403
+    assert api_client.post(f"{TEMPLATES}/{template.id}/publish/", {"confirm": True}, format="json").status_code == 403
     template.refresh_from_db()
     assert template.published_version_id is None
 
@@ -226,7 +226,7 @@ def test_a_viewer_cannot_publish(api_client, cn_admin_user, viewer_user):
 @pytest.mark.django_db
 def test_version_history_is_listed_newest_first_and_is_read_only(client):
     template, _ = _template(client, _nodes("甲"))
-    client.post(f"{TEMPLATES}/{template.id}/publish/")
+    client.post(f"{TEMPLATES}/{template.id}/publish/", {"confirm": True}, format="json")
     client.patch(f"{TEMPLATES}/{template.id}/", {"nodes": _nodes("乙")}, format="json")
 
     res = client.get(f"{TEMPLATES}/{template.id}/versions/")
@@ -336,7 +336,7 @@ def test_workflow_0019_round_trip(migration_round_trip):
 @pytest.mark.django_db
 def test_users_are_named_not_numbered_in_history(client, cn_admin_user):
     template, _ = _template(client, _nodes("甲"))
-    client.post(f"{TEMPLATES}/{template.id}/publish/")
+    client.post(f"{TEMPLATES}/{template.id}/publish/", {"confirm": True}, format="json")
     row = client.get(f"{TEMPLATES}/{template.id}/versions/").data[0]
     assert row["published_by_name"] in {cn_admin_user.display_name, cn_admin_user.username}
 

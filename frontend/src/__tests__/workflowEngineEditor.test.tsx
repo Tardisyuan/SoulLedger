@@ -306,9 +306,22 @@ describe("WorkflowEditor — versions and the engine fields", () => {
     renderEditor();
     await waitFor(() => expect(screen.getByRole("button", { name: "workflow.editor.publish v4" })).toBeEnabled());
     fireEvent.click(screen.getByRole("button", { name: "workflow.editor.publish v4" }));
-    await waitFor(() => expect(api().publish).toHaveBeenCalledWith("t1"));
+    await waitFor(() => expect(api().publish).toHaveBeenCalledWith("t1", false));
     expect(api().update).toHaveBeenCalledTimes(1);
     expect(api().update.mock.invocationCallOrder[0]).toBeLessThan(api().publish.mock.invocationCallOrder[0]);
+  });
+
+  it("发布 that would replace another flow names it, and goes through only once confirmed", async () => {
+    api().publish.mockRejectedValueOnce({
+      response: { status: 409, data: { code: "replaces_active", replaces: [{ id: null, name: "十殿审判流程", name_en: "Ten Courts" }] } },
+    });
+    renderEditor();
+    await waitFor(() => expect(screen.getByRole("button", { name: "workflow.editor.publish v4" })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: "workflow.editor.publish v4" }));
+    expect(await screen.findByText("workflow.editor.replace_built_in(十殿审判流程)")).toBeInTheDocument();
+    expect(api().publish).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "workflow.editor.replace_confirm" }));
+    await waitFor(() => expect(api().publish).toHaveBeenLastCalledWith("t1", true));
   });
 
   it("a publish-blocking issue disables 发布 and leaves 存草稿 enabled", async () => {

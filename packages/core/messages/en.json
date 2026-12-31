@@ -1678,7 +1678,12 @@
         "unconnected_exit": "□ Open end = exit not connected · drag from it to a node to connect · or pick a target on the right"
       },
       "hall_select_label": "Hall",
-      "hall_required": "Choose which hall this template is for, then save."
+      "hall_required": "Choose which hall this template is for, then save.",
+      "publish_unstaffed": "Cannot publish: nobody can decide {{nodes}}. Choose another approver, or add an officer with that role to this hall first",
+      "replace_title": "Publishing replaces the current workflow",
+      "replace_built_in": "New approvals of this type will use this template instead of the built-in “{{name}}”. Approvals already running are not affected.",
+      "replace_template": "“{{name}}”, in use now, will be turned off and new approvals of this type will use this template. Approvals already running are not affected.",
+      "replace_confirm": "Replace and publish"
     },
     "templates": "Workflow Templates",
     "select_template": "Select a template to edit",

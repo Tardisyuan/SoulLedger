@@ -1678,7 +1678,12 @@
         "unconnected_exit": "□ 端点 = 出口未连 · 从端点拖到节点即连上 · 也可在右侧下拉里选"
       },
       "hall_select_label": "所属殿",
-      "hall_required": "先选这个模板用在哪座殿，再保存。"
+      "hall_required": "先选这个模板用在哪座殿，再保存。",
+      "publish_unstaffed": "不能发布：{{nodes}} 没有人能审。请换审批人，或先给本殿配上这个角色的官员",
+      "replace_title": "发布后会换掉现在的流程",
+      "replace_built_in": "新开的这类审批会改用这个模板，不再用内置的「{{name}}」。已经在走的审批不受影响。",
+      "replace_template": "现在启用的「{{name}}」会停用，新开的这类审批改用这个模板。已经在走的审批不受影响。",
+      "replace_confirm": "换掉并发布"
     },
     "templates": "流程模板",
     "select_template": "选择模板进行编辑",

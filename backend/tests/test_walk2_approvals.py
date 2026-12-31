@@ -1,14 +1,20 @@
 """What the second walk (2026-12-31) found in the approval flows, each held where it broke."""
 import datetime
+from importlib import import_module
 
 import pytest
+from django.apps import apps as django_apps
+from django.utils import timezone
 
 from apps.audit.models import AuditLog
 from apps.disposition.expiry import has_served_a_tenth
+from apps.judgment.models import Judgment
 from apps.souls.models import Soul
-from apps.workflow.models import ApprovalNode, ApprovalWorkflow
+from apps.workflow import timeouts
+from apps.workflow.models import ApprovalNode, ApprovalWorkflow, WorkflowTemplate
 from apps.workflow.services import WorkflowService
 from tests import sentence_plan_support as sp
+from tests.migration_schema_editor import SCHEMA_EDITOR
 from tests.soul_account_support import officer_client
 
 pytestmark = pytest.mark.django_db
@@ -130,3 +136,116 @@ def test_other_flows_may_still_be_walked_by_one_judge():
 ])
 def test_a_tenth_of_the_term(start, years, today, lost, served):
     assert has_served_a_tenth(start, years, datetime.date(*today), lost) is served
+
+
+# ── one template in service per case type, and every station with somebody in it (2-R13) ──
+
+TEMPLATES = "/api/v1/workflow/templates/"
+
+
+def _draft(client, name, *nodes, **extra):
+    body = {"name": name, "civilization": "EUROPEAN", "case_type": "ROUTINE", "nodes": [
+        {"id": f"n{i}", "node_name": f"第{i}站", "node_type": "TRIAL", "node_order": i, "approver_type": "ROLE",
+         "approver_role": "JUDGE", **node} for i, node in enumerate(nodes, 1)], **extra}
+    res = client.post(TEMPLATES, body, format="json")
+    assert res.status_code == 201, res.data
+    return res.data["id"]
+
+
+def _publish(client, pk, **body):
+    return client.post(f"{TEMPLATES}{pk}/publish/", body, format="json")
+
+
+def _live(hall):
+    return list(WorkflowTemplate.objects.filter(tenant=hall, is_active=True).exclude(nodes_json=[])
+                .values_list("name", flat=True))
+
+
+def test_publishing_names_what_it_replaces_and_waits_for_a_yes():
+    hall = sp.tenant("EU_HEAVEN_HELL")
+    sp.officer("w2_judge", "JUDGE", hall)
+    client = officer_client(sp.officer("w2_admin", "ADMIN", hall))
+    first, second = _draft(client, "甲流程", {}), _draft(client, "乙流程", {})
+
+    asked = _publish(client, first)
+    assert (asked.status_code, asked.data["code"]) == (409, "replaces_active")
+    assert [r["id"] for r in asked.data["replaces"]] == [None] and asked.data["replaces"][0]["name"]  # the built-in one
+    assert _live(hall) == []
+    assert _publish(client, first, confirm=True).status_code == 200
+
+    asked = _publish(client, second)
+    assert [r["name"] for r in asked.data["replaces"]] == ["甲流程"]
+    assert _live(hall) == ["甲流程"]
+    assert _publish(client, second, confirm=True).status_code == 200
+    assert _live(hall) == ["乙流程"]
+
+    # A new version of the one already in use replaces nobody else's flow: no question.
+    client.patch(f"{TEMPLATES}{second}/", {"nodes": [{"id": "n1", "node_name": "改过", "node_type": "TRIAL",
+                                                      "node_order": 1, "approver_type": "ROLE",
+                                                      "approver_role": "JUDGE"}]}, format="json")
+    assert _publish(client, second).status_code == 200
+
+    # Switching the first back on is the same change by another door.
+    assert client.patch(f"{TEMPLATES}{first}/", {"is_active": True}, format="json").data["code"] == "replaces_active"
+    assert _live(hall) == ["乙流程"]
+    assert client.patch(f"{TEMPLATES}{first}/", {"is_active": True, "confirm": True}, format="json").status_code == 200
+    assert _live(hall) == ["甲流程"]
+
+
+@pytest.mark.parametrize("node", [
+    {"approver_role": ""},                                                        # names nobody
+    {"approver_role": "GUARDIAN"},                                                # a role that may not approve
+    {"approver_role": "MODERATOR"},                                               # nobody of the hall has it
+    {"kind": "COUNTERSIGN", "signers": [{"role": "JUDGE"}]},                      # misspelt: stored as nobody
+    {"kind": "COUNTERSIGN", "threshold": 2, "signers": [
+        {"label": "甲", "approver_type": "ROLE", "approver_role": "JUDGE"},
+        {"label": "乙", "approver_type": "ROLE", "approver_role": "MODERATOR"}]},  # one short of its threshold
+])
+def test_a_station_nobody_can_decide_is_not_published(node):
+    hall = sp.tenant("EU_HEAVEN_HELL")
+    sp.officer("w2_judge", "JUDGE", hall), sp.officer("w2_guard", "GUARDIAN", hall)
+    client = officer_client(sp.officer("w2_admin", "ADMIN", hall))
+    res = _publish(client, _draft(client, "缺人流程", {}, node), confirm=True)
+    assert (res.status_code, res.data["code"]) == (400, "invalid_draft")
+    assert res.data["issues"] == [{"node": "n2", "code": "nobody_can_act", "name": "第2站"}]
+    assert _live(hall) == []
+
+
+def test_a_station_of_the_administrator_is_published_in_a_hall_without_one():
+    """The administrator above the hall decides it (4-D4), so it is not a station without anybody."""
+    hall = sp.tenant("EU_HEAVEN_HELL")
+    system = officer_client(sp.officer("w2_system", "SYSTEM_ADMIN", None))
+    pk = _draft(system, "终审流程", {"approver_role": "ADMIN"}, tenant=hall.pk)
+    assert _publish(system, pk, confirm=True).status_code == 200
+
+
+def test_the_migration_keeps_the_template_the_engine_was_using():
+    hall = sp.tenant("EU_HEAVEN_HELL")
+    node = [{"id": "n1", "node_name": "一站", "node_order": 1}]
+    for name, nodes in (("丙", node), ("乙", node), ("甲", [])):
+        WorkflowTemplate.objects.create(name=name, civilization="EUROPEAN", case_type="ROUTINE", tenant=hall,
+                                        nodes_json=nodes)
+    used, _priority = WorkflowService._resolve_template("EUROPEAN", "ROUTINE", hall)
+    import_module("apps.workflow.migrations.0038_one_template_in_service").forwards(django_apps, SCHEMA_EDITOR)
+    assert _live(hall) == [used["name"]]
+
+
+# ── what a timeout really does (中14) ────────────────────────────────────────
+
+
+@pytest.mark.parametrize("case_type,with_judgment,effect", [
+    ("ROUTINE", True, "ESCALATE"), ("HERESY_TRIAL", False, "ESCALATE"),
+    ("ROUTINE", False, "AUTO_REJECT"), ("APPEAL", True, "AUTO_REJECT"),
+])
+def test_a_stop_says_what_its_clock_will_do(case_type, with_judgment, effect):
+    hall = sp.tenant("EU_HEAVEN_HELL")
+    judge = sp.officer("w2_judge", "JUDGE", hall)
+    flow, [stop] = _flow(hall, "JUDGE", case_type=case_type)
+    if with_judgment:
+        flow.judgment = Judgment.objects.create(soul=flow.soul, civilization="EUROPEAN", court="—", tenant=hall)
+        flow.save(update_fields=["judgment"])
+    ApprovalNode.objects.filter(pk=stop.pk).update(
+        timeout_hours=1, timeout_action="AUTO_REJECT", activated_at=timezone.now() - datetime.timedelta(hours=2))
+    shown = officer_client(judge).get(f"/api/v1/workflows/{flow.pk}/").data["current_node_detail"]
+    assert (shown["timeout_action"], shown["timeout_effect"]) == ("AUTO_REJECT", effect)
+    assert timeouts.process_due(tenant_id=hall.pk)[effect] == 1  # and that is what it does

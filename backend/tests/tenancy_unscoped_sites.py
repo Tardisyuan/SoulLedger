@@ -381,6 +381,7 @@ SITES = [
     ('apps/workflow/timeouts.py', 'ApprovalWorkflow._base_manager', 1, 'FILTERED', 'CONTEXT', 'optional tenant_id filter; None means every tenant, used by the all-tenant management command only'),
     ('apps/workflow/versioning.py', 'WorkflowTemplate._base_manager', 1, 'PK', 'CONTEXT', 'updates one template by pk'),
     ('apps/workflow/versioning.py', 'WorkflowTemplate._base_manager', 2, 'LOCK', 'WRITE', 're-reads or locks one row by pk that the caller already reached through a scoped path; all_objects only skips the soft-delete filter'),
+    ('apps/workflow/versioning.py', 'WorkflowTemplate._base_manager', 1, 'FILTERED', 'WRITE', "take_service: the hall's own templates of one civilization and case type (tenant_id of the template being put into service), locked"),
     ('apps/workflow/views.py', 'ApprovalNode._base_manager', 1, 'FILTERED', 'CONTEXT', "scope_to_tenant(field='workflow__tenant')"),
     ('apps/workflow/views.py', 'ApprovalWorkflow._base_manager', 1, 'FILTERED', 'CONTEXT', 'unfiltered base manager, then tenant filtering for non-ADMIN callers; for retrieve / approve_node / pick / adjust OR the workflows this tenant runs a segment of (segments.foreign_workflows, 第四十三批)'),
     ('apps/workflow/views.py', 'Tenant.objects', 1, 'FANOUT', 'CONTROL', 'resolves a Tenant by its globally unique code or id (Tenant has no tenant column; the lookup names exactly one row)'),

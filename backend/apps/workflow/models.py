@@ -1629,6 +1629,15 @@ class ApprovalNode(AuditUserFields, models.Model):
         return f"{self.workflow.soul.name} - {self.node_name} ({self.status})"
 
     @property
+    def timeout_effect(self) -> str:
+        """What this stop's timeout does when it fires: its `timeout_action`, except that a clock never refuses a flow
+        that decides a judgment (`timeouts._fire` says why) -- there AUTO_REJECT goes up instead."""
+        if (self.timeout_action == TimeoutAction.AUTO_REJECT and self.workflow.case_type != CaseType.APPEAL
+                and (self.workflow.decides_judgment or self.workflow.case_type == CaseType.HERESY_TRIAL)):
+            return TimeoutAction.ESCALATE.value
+        return self.timeout_action or ""
+
+    @property
     def designates_approver(self) -> bool:
         """True when this node names *who* must decide it.
 

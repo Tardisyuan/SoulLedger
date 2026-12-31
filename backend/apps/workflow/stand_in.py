@@ -70,6 +70,15 @@ def _vacant(node, actor_id, role) -> bool:
         node, role).exists()
 
 
+def can_be_filled(hall, case_type, *, actor_id=None, role=None) -> bool:
+    """Whether a template's stop (or 会签 slot) naming this deity or role has anybody to decide it in `hall`, asked
+    before it is published. A deity's always has, and an administrator's: somebody above the hall stands in."""
+    if actor_id is not None or role == ADMIN_ROLE or (role and case_type in DISTINCT_CASE_TYPES):
+        return True
+    return bool(role) and any(check_permission(u, "workflow.approve")
+                              for u in User.objects.filter(role=role, tenant=hall, is_active=True))
+
+
 def may_stand_in(node, user, *, actor_id=None, role=None) -> bool:
     if (actor_id is None and not role) or not is_admin(user):
         return False
