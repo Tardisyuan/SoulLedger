@@ -494,7 +494,7 @@ def carry_out(soul, tenant, fate, judges, stats):
     sent_on(case)
     judge = judges[tenant.code]
     if fate == "queue":
-        # Unclaimed, anyone may cite (`claims.assert_may_edit`): the grounds already on the docket when a judge claims it.
+        # The grounds already on the docket when a judge claims it (the API asks for a claim first; this is the service).
         cite_grounds(case, soul, None)
         return
     claims.claim(case.pk, judge)
@@ -747,7 +747,8 @@ def seed_soul_logins():
 
 def seed_appeals():
     made = {}
-    for case in Judgment.all_objects.filter(verdict__isnull=False, is_final=True).exclude(civilization="GREEK"):
+    for case in Judgment.all_objects.filter(verdict__in=["FAILED", "PURGATORY"], is_final=True).exclude(
+            civilization__in=["GREEK", "EGYPTIAN"]):  # nobody appeals a pass, Minos or the Hall of Two Truths
         account = accounts.current_account_of(case.soul)
         if account is None or made.get(case.tenant_id, 0) >= 2 or case.soul.name in KEEP_IN_FLOW:
             continue
