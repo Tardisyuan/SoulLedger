@@ -34,6 +34,17 @@ class ExternalApiKeySerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ['key_prefix', 'last_used_at', 'usage_count']
 
+    def validate_name(self, value):
+        """同一殿里在用的密钥不重名:撤销时分不清该撤哪一把。撤销过的名字可以再用。"""
+        request = self.context.get("request")
+        tenant = self.instance.tenant if self.instance else getattr(request, "tenant", None)
+        same = ExternalApiKey.objects.filter(tenant=tenant, name=value, is_active=True)
+        if self.instance:
+            same = same.exclude(pk=self.instance.pk)
+        if same.exists():
+            raise serializers.ValidationError(f"An active key named {value!r} already exists in this hall.", code="name_taken")
+        return value
+
     def validate_allowed_sources(self, value):
         for source in value:
             reason = source_identifier_problem(source)

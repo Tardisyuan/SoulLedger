@@ -15,6 +15,7 @@ from io import StringIO
 
 import pytest
 from django.core.management import call_command
+from django.core.management.base import CommandError
 
 from apps.death_sync.models import ExternalApiKey
 
@@ -47,9 +48,17 @@ def test_create_api_key_creates_a_key_scoped_to_the_tenant_and_prints_it_once(cn
 
 @pytest.mark.django_db
 def test_create_api_key_refuses_an_unknown_tenant_without_creating_a_row():
-    out, err = StringIO(), StringIO()
-    call_command("create_api_key", "Ghost System", "--tenant", "NO_SUCH_TENANT", stdout=out, stderr=err)
+    # CommandError, not a line on stderr: the exit code has to say it failed.
+    with pytest.raises(CommandError, match="not found"):
+        call_command("create_api_key", "Ghost System", "--tenant", "NO_SUCH_TENANT", stdout=StringIO())
 
     # Absence check: the failure path must not leave a half-created key behind.
     assert ExternalApiKey.objects.count() == 0
-    assert "not found" in err.getvalue()
+
+
+@pytest.mark.django_db
+def test_create_api_key_refuses_a_name_an_active_key_already_has(cn_tenant):
+    call_command("create_api_key", "Municipal Hospital", "--tenant", cn_tenant.code, stdout=StringIO())
+    with pytest.raises(CommandError, match="already exists"):
+        call_command("create_api_key", "Municipal Hospital", "--tenant", cn_tenant.code, stdout=StringIO())
+    assert ExternalApiKey.objects.count() == 1

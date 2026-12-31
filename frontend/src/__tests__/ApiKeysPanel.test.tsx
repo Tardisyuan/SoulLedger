@@ -162,6 +162,19 @@ describe("create: the key is shown once", () => {
     expect(deathSyncApi.apiKeys.mock.calls.length).toBeGreaterThanOrEqual(2);
   });
 
+  it("a name another active key has is said so", async () => {
+    deathSyncApi.createApiKey.mockRejectedValue({
+      response: { status: 400, data: { code: "invalid", errors: [{ field: "name", code: "name_taken", detail: "x" }] } },
+    });
+    renderRoute();
+    await screen.findByText("市立医院");
+    fireEvent.click(screen.getByRole("button", { name: tZh("death_sync.api_keys.create") }));
+    const form = await screen.findByRole("dialog");
+    fireEvent.change(within(form).getByLabelText(new RegExp(tZh("death_sync.api_keys.name"))), { target: { value: "x" } });
+    fireEvent.click(within(form).getByRole("button", { name: tZh("common.create") }));
+    await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith(tZh("death_sync.api_keys.create_name_taken"), "error"));
+  });
+
   it("a refused create stays in the form and shows no key", async () => {
     deathSyncApi.createApiKey.mockRejectedValue(new Error("HTTP 400"));
     renderRoute();

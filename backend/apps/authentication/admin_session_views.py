@@ -113,7 +113,7 @@ def admin_sessions_view(request):
         "id": s.pk, "user_id": s.user_id, "username": s.user.username,
         "display_name": s.user.display_name or "",
         "tenant_code": s.user.tenant.code if s.user.tenant_id else None,
-        "label": s.label, "method": s.method, "ip_address": s.ip_address,
+        "label": signin_sessions.shown_label(s.label, request), "method": s.method, "ip_address": s.ip_address,
         "created_at": s.created_at, "last_seen_at": s.last_seen_at,
         "current": current is not None and s.pk == current.pk,
     } for s in page], many=True).data)

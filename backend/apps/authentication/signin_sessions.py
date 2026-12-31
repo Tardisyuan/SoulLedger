@@ -18,6 +18,8 @@ from django.core.exceptions import ValidationError
 from django.db.models import Q
 from django.utils import timezone
 
+from apps.core.locale import locale_from_request
+
 from .models import MfaRememberedDevice, SignInSession
 
 SID_CLAIM = "sid"
@@ -57,6 +59,13 @@ def label_for(user_agent: str, *, officer_app: bool = False, explicit: str = "")
     if browser:
         return f"{os_name} · {browser}" if os_name else browser
     return os_name or "未知设备"
+
+
+def shown_label(label: str, request) -> str:
+    """存着的标签按读的人的语言:标签里只有「未知设备」与「官员 App」两处是话,其余是系统与浏览器的名字。"""
+    if locale_from_request(request).lower().startswith("zh"):
+        return label or "未知设备"
+    return (label or "未知设备").replace("未知设备", "Unknown device").replace("官员 App", "Officer app")
 
 
 def request_label(request, *, officer_app: bool = False) -> str:
@@ -273,7 +282,7 @@ class SessionAwareRefreshMixin:
 # ── 列表(官员与灵魂共用) ───────────────────────────────────────────────
 
 
-def listing(user, current) -> list[dict]:
+def listing(user, current, request) -> list[dict]:
     """这个用户的登录设备:这台在前,其余按上次活动倒序。`current` 是 `SignInSession` 或 None。
     「免两步验证至」从会话记着的设备令牌哈希查到期日,过期的不显示。"""
     from apps.soul_accounts.models import SoulMfaDevice
@@ -287,6 +296,6 @@ def listing(user, current) -> list[dict]:
                      .values_list("token_hash", "expires_at"))
     rows.sort(key=lambda r: (r.pk != getattr(current, "pk", None), -r.last_seen_at.timestamp()))
     return [{
-        "id": r.pk, "label": r.label, "method": r.method, "last_seen_at": r.last_seen_at,
+        "id": r.pk, "label": shown_label(r.label, request), "method": r.method, "last_seen_at": r.last_seen_at,
         "current": r.pk == getattr(current, "pk", None), "trusted_until": until.get(r.trust_hash),
     } for r in rows]

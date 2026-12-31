@@ -41,8 +41,9 @@ class Command(BaseCommand):
         try:
             tenant = Tenant.objects.get(code=tenant_code)
         except Tenant.DoesNotExist:
-            self.stderr.write(self.style.ERROR(f"Tenant '{tenant_code}' not found"))
-            return
+            raise CommandError(f"Tenant '{tenant_code}' not found") from None
+        if ExternalApiKey.objects.filter(tenant=tenant, name=name, is_active=True).exists():
+            raise CommandError(f"An active key named {name!r} already exists for {tenant_code}")
 
         # Generate key
         raw_key, key_hash, key_prefix = ExternalApiKey.generate_key()

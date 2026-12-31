@@ -67,7 +67,7 @@ def revoke_others(user, auth):
 @permission_classes([IsAuthenticated])
 def sessions_view(request):
     current = signin_sessions.session_of(request.auth)
-    return Response(signin_sessions.listing(request.user, current))
+    return Response(signin_sessions.listing(request.user, current, request))
 
 
 @extend_schema(request=None, responses={204: None, 400: SessionRefusalSerializer, 404: SessionRefusalSerializer})
