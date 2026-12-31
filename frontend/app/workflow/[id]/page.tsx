@@ -123,6 +123,7 @@ type Verdict = NodeDecisionBody["verdict"];
 
 const CODED_REFUSALS = [
   "escalate_past_final", "five_heinous_must_fail", "no_successor", "final_review_required", "own_sealed_case",
+  "signed_elsewhere", "no_approver",
 ] as const;
 
 function codedRefusal(err: unknown, t: (key: string) => string): string | null {

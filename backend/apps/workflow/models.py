@@ -1683,8 +1683,8 @@ class ApprovalNode(AuditUserFields, models.Model):
         tenant-exemption (``apps/core/tenant.py``) is about which rows a user
         may *see*, and approving in another actor's name is an authorization
         decision, not a visibility one. ONE EXCEPTION (user 2026-12-30): a deity
-        nobody acts as is decided by an administrator who reaches the hall
-        (``stand_in.py``) — a FINAL stop can be neither advanced nor escalated,
+        nobody acts as, or a stop of ADMIN in a hall that has none, is decided
+        by an administrator who reaches the hall (``stand_in.py``) — a FINAL stop can be neither advanced nor escalated,
         so without it no original case ever finished.
 
         **A node that designates nobody answers False, and that is now a
@@ -1734,6 +1734,9 @@ class ApprovalNode(AuditUserFields, models.Model):
 
             if cosign.is_pending_cosigner(self, user):
                 return True
+        # 炼狱复核 / 封圣审查: a different person at every stop (2-R10).
+        if user.pk in stand_in.signed_elsewhere(self):
+            return False
         # 会签: the user must hold a slot that has not signed yet. The node's
         # own approver columns are not consulted — the signers are the
         # designation.
@@ -1747,12 +1750,13 @@ class ApprovalNode(AuditUserFields, models.Model):
                 return False  # designates nobody — nobody satisfies it
             if getattr(user, "actor_id", None) == self.approver_actor_id:
                 return True
-            return stand_in.may_stand_in(self, self.approver_actor_id, user)
+            return stand_in.may_stand_in(self, user, actor_id=self.approver_actor_id)
 
         if self.approver_type == "ROLE":
             if not self.approver_role:
                 return False
-            return getattr(user, "role", None) == self.approver_role
+            return (getattr(user, "role", None) == self.approver_role
+                    or stand_in.may_stand_in(self, user, role=self.approver_role))
 
         # SYSTEM, and any approver_type added later without a branch here.
         return False

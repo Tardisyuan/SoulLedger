@@ -89,6 +89,25 @@ def term_has_ended(term_start, sentence_years, today: datetime.date, lost_days=0
     return (today.year, today.month, today.day) >= (end_year, end_month, end_day)
 
 
+def _ordinal(year, month, day) -> int:
+    """日序。年份可以是公元前(-1 = 1 BCE,没有 0 年)或超过 9999:按 400 年一周折进 `date` 能表示的范围。
+    缺月取 12 月 31 日,缺日取那个月最后一天,与 `term_has_ended` 相同。"""
+    cycles, rest = divmod((year + 1 if year < 0 else year) - 1, 400)
+    if month is None:
+        month, day = 12, 31
+    last = calendar.monthrange(rest + 1, month)[1]
+    return datetime.date(rest + 1, month, min(day or last, last)).toordinal() + 146_097 * cycles
+
+
+def has_served_a_tenth(term_start, sentence_years, today: datetime.date, lost_days=0) -> bool:
+    """`today` 这一天已经服满刑期的十分之一(炼狱复核的门槛,用户 2027-01-01)。没记刑期或算不出起算日:没有可量的刑期,不拦。"""
+    end = term_end(term_start, sentence_years)
+    if end is None:
+        return True
+    start = _ordinal(*term_start)
+    return (_ordinal(today.year, today.month, today.day) - start - (lost_days or 0)) * 10 >= _ordinal(*end) - start
+
+
 #: `term_end_sort_key` 给「没有期满日」的行的值:永久刑、没记刑期、没有起算日。
 #: 比任何真实的期满日都大,所以升序时排最后、降序时排最前 —— 「永不期满」就是最远的那一天。
 NO_TERM_END = 2**62

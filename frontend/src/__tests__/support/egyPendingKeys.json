@@ -34,7 +34,9 @@
   "disposition.after_term.OPEN_JUDGMENT",
   "disposition.after_term.REQUEST_PENDING",
   "disposition.after_term.SETTLED",
+  "halls.gaps.admin",
   "halls.gaps.city_god",
+  "halls.gaps.hint.admin",
   "halls.gaps.hint.city_god",
   "halls.gaps.hint.judge",
   "halls.gaps.hint.soul",
@@ -65,6 +67,7 @@
   "judgment.wangsi.tab_reviewed",
   "ledger.book.form.err.category_side",
   "notifications.open_appeal",
+  "officer_app.confirm.reasons.signed_elsewhere",
   "officer_app.seal.done_retry",
   "officer_app.seal.hold_note_retry",
   "official_notify.appeal_awaiting_claim.body",
@@ -208,7 +211,9 @@
   "workflow.detail.decision.reason_required",
   "workflow.detail.decision.reopens",
   "workflow.detail.decision.returns",
+  "workflow.detail.refusals.no_approver",
   "workflow.detail.refusals.own_sealed_case",
+  "workflow.detail.refusals.signed_elsewhere",
   "workflow.detail.whose_stop",
   "workflow.draft_only",
   "workflow.editor.hall_required",
@@ -218,5 +223,6 @@
   "workflow.start.errors.already_canonized",
   "workflow.start.errors.canonization_not_in_heaven",
   "workflow.start.errors.heresy_trial_no_open_case",
-  "workflow.start.errors.purgatory_review_not_serving"
+  "workflow.start.errors.purgatory_review_not_serving",
+  "workflow.start.errors.purgatory_review_too_early"
 ]

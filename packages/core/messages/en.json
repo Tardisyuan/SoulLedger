@@ -1754,7 +1754,9 @@
         "five_heinous_must_fail": "This judgment is passed on one of the five heinous crimes: it cannot be approved.",
         "no_successor": "There is no stop after this one, so the workflow cannot advance.",
         "final_review_required": "Advancing cannot pass the final review: it has to be decided by its approver.",
-        "own_sealed_case": "You sealed the verdict in this case, so someone else has to advance or escalate it."
+        "own_sealed_case": "You sealed the verdict in this case, so someone else has to advance or escalate it.",
+        "signed_elsewhere": "You already decided another stop of this workflow: each stop needs a different person.",
+        "no_approver": "This stop names no approver, so nobody can decide it. Escalate to move the workflow on, and set an approver for this stop in the template."
       },
       "not_your_stop": "This stop is not yours to decide; you can only view it.",
       "end_stop": "The workflow has reached its end node; there is nothing to decide here.",
@@ -1890,7 +1892,8 @@
         "purgatory_review_not_serving": "This soul is not serving a term in purgatory now, so it cannot have a purgatory review",
         "canonization_not_in_heaven": "Only a soul of this hall that is already in heaven can have a canonization review",
         "already_canonized": "This soul has already been canonized",
-        "heresy_trial_no_open_case": "This soul has no open original case, so it cannot have a heresy trial"
+        "heresy_trial_no_open_case": "This soul has no open original case, so it cannot have a heresy trial",
+        "purgatory_review_too_early": "This soul has not yet served a tenth of its term in purgatory, so a review cannot start yet"
       }
     },
     "filter": {
@@ -8688,7 +8691,8 @@
         "deadline_passed": "The deadline has passed",
         "permission_changed": "Your permissions changed",
         "network": "Network error",
-        "other": "The server didn’t accept it"
+        "other": "The server didn’t accept it",
+        "signed_elsewhere": "You already decided another stop of this workflow, so someone else must decide this one"
       },
       "requester": "the requester",
       "approve_body": {
@@ -9682,8 +9686,10 @@
       "hint": {
         "city_god": "Without a default one, a soul from a place no City God covers cannot have a case",
         "judge": "Invite a judge to hear cases",
-        "soul": "Register the first soul"
-      }
+        "soul": "Register the first soul",
+        "admin": "With no hall administrator, a system administrator decides the final review of rebirths and appeals"
+      },
+      "admin": "Hall administrator"
     }
   },
   "earthGods": {

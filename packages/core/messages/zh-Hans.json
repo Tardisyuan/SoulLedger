@@ -1754,7 +1754,9 @@
         "five_heinous_must_fail": "这件审判犯五逆却判了通过：不能批准。",
         "no_successor": "这一站后面没有可去的站，流程不能再推进。",
         "final_review_required": "推进不能越过终审：终审要由审批人判。",
-        "own_sealed_case": "这件案子的判决是你落印的，推进与越级要由别人来做。"
+        "own_sealed_case": "这件案子的判决是你落印的，推进与越级要由别人来做。",
+        "signed_elsewhere": "你已经审过这条流程的另一站：每一站要由不同的人来审。",
+        "no_approver": "这一站没有指定审批人，谁都不能审。请用「越级推进」把流程推到下一站，并在模板里给这一站配上审批人。"
       },
       "not_your_stop": "这一站不由你裁决，这里只能查看。",
       "end_stop": "流程已到结束节点，这里没有裁决。",
@@ -1890,7 +1892,8 @@
         "purgatory_review_not_serving": "这个灵魂此刻不在炼狱服刑，不能发起炼狱复核",
         "canonization_not_in_heaven": "只有已在天国、归本殿管的灵魂才能发起封圣审查",
         "already_canonized": "这个灵魂已经封圣",
-        "heresy_trial_no_open_case": "这个灵魂没有未结的原审，不能发起异端审判"
+        "heresy_trial_no_open_case": "这个灵魂没有未结的原审，不能发起异端审判",
+        "purgatory_review_too_early": "这个灵魂还没服满炼狱刑期的十分之一，暂时不能发起炼狱复核"
       }
     },
     "filter": {
@@ -8688,7 +8691,8 @@
         "deadline_passed": "时限已过",
         "permission_changed": "权限已变",
         "network": "网络错误",
-        "other": "服务器没有接受"
+        "other": "服务器没有接受",
+        "signed_elsewhere": "你已经审过这条流程的另一站，这一站要由别人来审"
       },
       "requester": "发起人",
       "approve_body": {
@@ -9682,8 +9686,10 @@
       "hint": {
         "city_god": "没有兜底城隍，出身地对不上的亡者开不了案",
         "judge": "邀请一位判官来办案",
-        "soul": "登记第一名亡者"
-      }
+        "soul": "登记第一名亡者",
+        "admin": "还没有殿管理员，转生和申诉的终审先由系统管理员代办"
+      },
+      "admin": "殿管理员"
     }
   },
   "earthGods": {
