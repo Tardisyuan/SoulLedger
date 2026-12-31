@@ -53,6 +53,10 @@ export interface VerdictDocumentProps {
     | "concluded_at_local"
     | "cited_deadly_sins"
     | "judge"
+    | "duat_stage"
+    | "weighing_result"
+    | "concluded_by_name"
+    | "sealed_on_behalf"
     | "final_review_by"
     | "disposition"
     | "voided"
@@ -189,7 +193,8 @@ export function useVerdictDoc({ judgment, soul }: VerdictDocumentProps): Verdict
           concludedAtLocal: judgment.concluded_at_local,
           han: locale === "zh-Hans",
           court: judgment.court,
-          judgeName: localName(judgment, locale, "judge_name"),
+          // 判官没有关联神祇就落官员的名字;代办的另起一行注明。
+          judgeName: localName(judgment, locale, "judge_name") || (judgment.sealed_on_behalf ? null : judgment.concluded_by_name),
           // 裁决依据的是采信后的功过,不是灵魂总账;往世的案子没有这两个数,退回总账。
           merit: judgment.admitted_balance?.merit ?? judgment.merit_score,
           demerit: judgment.admitted_balance?.demerit ?? judgment.demerit_score,
@@ -205,6 +210,9 @@ export function useVerdictDoc({ judgment, soul }: VerdictDocumentProps): Verdict
           citedDeadlySins: judgment.cited_deadly_sins,
           judgeId: judgment.judge,
           finalReviewBy: judgment.final_review_by,
+          earlyDeath: judgment.duat_stage === "EARLY_DEATH",
+          weighingResult: judgment.weighing_result,
+          onBehalfBy: judgment.sealed_on_behalf ? judgment.concluded_by_name : null,
         },
         t
       )

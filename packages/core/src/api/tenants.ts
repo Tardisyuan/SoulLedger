@@ -35,6 +35,8 @@ export const SOUL_EMAIL_SELF_SERVICE_SETTING = "soul_contact_email_self_service"
 export const VISIT_SETTING_LIMITS = { visit_address: 80, visit_hours: 40, visit_phone: 40 } as const;
 /** `settings` 里转世月配额的键名({道: 每月上限},缺这一道 = 不限)—— 与 `apps/tenants/models.py::REBIRTH_QUOTA_SETTING` 同一个字符串。 */
 export const REBIRTH_QUOTA_SETTING = "rebirth_monthly_quota";
+/** `settings` 里每位官员在手件数上限的键名(缺省 5)—— 与 `apps/tenants/models.py::CLAIM_LIMIT_SETTING` 同一个字符串。 */
+export const CLAIM_LIMIT_SETTING = "judgment_claim_limit";
 /** `settings` 里「要求开启两步验证的角色」的键名 —— 与 `apps/authentication/mfa.py::MFA_REQUIRED_ROLES_SETTING` 同一个字符串。 */
 export const MFA_REQUIRED_ROLES_SETTING = "mfa_required_roles";
 
@@ -64,6 +66,8 @@ export interface TenantSettingsPatch {
   soul_contact_email_self_service?: boolean;
   /** 转世月配额 {道: 上限}:`null` = 去掉那一道的上限(不限),0 = 本月不办这一道。后端按道合并,没列的道不动。 */
   rebirth_monthly_quota?: Record<string, number | null>;
+  /** 每位官员在手最多几件未结案的案子,1–100;`null` = 回到默认 5。 */
+  judgment_claim_limit?: number | null;
 }
 
 /** `POST /tenants/`(全局管理员建殿)的请求体。code 建后不能改;文明必填,没有默认值。 */

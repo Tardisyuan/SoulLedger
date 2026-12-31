@@ -12,7 +12,9 @@
  *   否认灵魂不灭落第 6 圈(第六批第 7 条)。七宗罪**只在入炼狱时写**,取本案引用的七宗罪条文
  *   (`cited_deadly_sins`,D9);没引用就没有那一行。七宗罪对应炼狱七台(docs/03),不对应地狱九圈,
  *   所以下地狱的文书不列(用户 2026-11-07;此前只在下地狱时列)。
- * - 埃及:跟天平,通过 / 不过两句。
+ * - 埃及:跟天平,通过 / 不过两句;心轻而告白不实、摇摆过一次的另有一句(`verdict.untruthful`)。早夭不受审也不称心,
+ *   文书照写,不落托特(2027-01-01)。不过的两句都写明不能申诉。
+ * - 没有殿的管理员落的印,落款多一行「某某 代办」(`onBehalfBy`)。
  * - 希腊:按官员落印时选的文书(`greek_account`,D8)—— 《高尔吉亚》用 `gr.*`,《理想国》用 `gr_er.*`,
  *   两篇不合并。不过时按可医 / 不可医(`greek_curability`,D7)。一审落款只写判官名(第六批第 4 条)。
  *   《高尔吉亚》的「米诺斯 终裁」只在米诺斯实际终裁时落(`final_review_by`,GR-5):艾亚哥斯、拉达曼迪斯
@@ -21,7 +23,7 @@
  * 日期与时辰读 `concluded_at_local`(带偏移、按落印殿的时区写死,D12):直接取串里的年月日与钟点,
  * **不经过 `Date`** —— `Date` 会换成观看者的时区,同一份文书给两个时区的人看就成了两个时辰。
  *
- * 待定、重审(`RETRY`)、未结案没有文书,返回 null。
+ * 待定(地府的存疑、埃及的天平摇摆:另开一案再审)、重审(`RETRY`)、未结案没有文书,返回 null。
  */
 import { civilHourAt, type HourCiv } from "./civilHours";
 import { courtLabel, courtSlug } from "./courts";
@@ -62,6 +64,12 @@ export interface VerdictDocumentInput {
   judgeId?: string | null;
   /** 实际终裁的 Actor id(`final_review_by`):有值才落「米诺斯 终裁」(GR-5)。 */
   finalReviewBy?: string | null;
+  /** 埃及早夭(`duat_stage` = EARLY_DEATH):没有称心,文书不写天平与托特。 */
+  earlyDeath?: boolean;
+  /** 埃及称心的结果(`Judgment.weighing_result`):判不过而心不重于羽,是告白不实定的案。 */
+  weighingResult?: string | null;
+  /** 代办落印的官员名(`sealed_on_behalf` 时的 `concluded_by_name`);不是代办就不给。 */
+  onBehalfBy?: string | null;
 }
 
 export interface VerdictDocumentText {
@@ -153,8 +161,8 @@ const HERESY_CIRCLE = 6;
 export function verdictDocument(input: VerdictDocumentInput, t: T): VerdictDocumentText | null {
   const civ = CIV[input.civilization];
   if (!civ || !input.verdict || !FINAL.has(input.verdict)) return null;
-  // 地府的「存疑」不是终判:灵魂发回待审所候再审(`_route_chinese`),没有解送哪一殿,不出文书。
-  if (civ === "cn" && input.verdict === "PURGATORY") return null;
+  // 地府的「存疑」、埃及的「天平摇摆」都不是终判:另开一案再审,不出文书。
+  if ((civ === "cn" || civ === "eg") && input.verdict === "PURGATORY") return null;
   const passed = input.verdict === "PASSED";
   const unrecorded = t("common.value.unrecorded");
   const han = input.han && civ === "cn";
@@ -181,6 +189,7 @@ export function verdictDocument(input: VerdictDocumentInput, t: T): VerdictDocum
 
   const soul = input.soulName || unrecorded;
   const reasons = input.failReasons ?? [];
+  const onBehalf = input.onBehalfBy ? [t("verdict_doc.on_behalf", { name: input.onBehalfBy })] : [];
 
   switch (civ) {
     case "cn": {
@@ -213,7 +222,7 @@ export function verdictDocument(input: VerdictDocumentInput, t: T): VerdictDocum
         body: t(k("body"), { soul, born: year(input.bornYear), died: year(input.diedYear), merit: num(input.merit), demerit: num(input.demerit) }),
         ruling: verdict,
         date,
-        signs: [n == null ? input.judgeName || courtName : t(k("sign"), { n: num(n), king: input.judgeName || unrecorded })],
+        signs: [n == null ? input.judgeName || courtName : t(k("sign"), { n: num(n), king: input.judgeName || unrecorded }), ...onBehalf],
         seal: t(k("seal"), { court: courtName }),
       };
     }
@@ -221,7 +230,8 @@ export function verdictDocument(input: VerdictDocumentInput, t: T): VerdictDocum
       let verdict: string;
       let sins: string | undefined;
       const cited = input.citedDeadlySins ?? [];
-      if (passed) verdict = t(k("verdict.heaven"));
+      // 未受洗而判通过,去处是林勃,不是天国(docs/01)。
+      if (passed) verdict = t(k(input.realmCode === "EU_HELL_1ST" ? "verdict.limbo" : "verdict.heaven"));
       else if (input.verdict === "PURGATORY") {
         // 层数只认处置的界域;没落到具体一层(整座炼狱山、没有处置)就不写层数,不从引用的罪去猜(2026-12-29)。
         const n = realmNumber(input.realmCode, /^EU_PURGATORY_T(\d+)_/);
@@ -241,14 +251,18 @@ export function verdictDocument(input: VerdictDocumentInput, t: T): VerdictDocum
       }
       return {
         civ, account, vertical: false, deco: t(k("deco")), title: t(k("title")), body: t(k("body"), { soul }),
-        ruling: verdict, sins, date, signs: [t(k("sign"))], seal: t(k("seal")),
+        ruling: verdict, sins, date, signs: [t(k("sign")), ...onBehalf], seal: t(k("seal")),
       };
     }
-    case "eg":
+    case "eg": {
+      const early = !!input.earlyDeath;
+      const failed = input.weighingResult === "LIGHTER" ? "verdict.untruthful" : "verdict.fail";
       return {
-        civ, account, vertical: false, title: t(k("title")), body: t(k("body"), { soul }),
-        ruling: t(k(passed ? "verdict.pass" : "verdict.fail")), date, signs: [t(k("sign"))], seal: t(k("seal")),
+        civ, account, vertical: false, title: t(k("title")), body: t(k(early ? "body_early_death" : "body"), { soul }),
+        ruling: t(k(early ? "verdict.early_death" : passed ? "verdict.pass" : failed)), date,
+        signs: [...(early ? [] : [t(k("sign"))]), ...onBehalf], seal: t(k("seal")),
       };
+    }
     case "gr": {
       const incurable = input.greekCurability === "INCURABLE";
       // 希腊的「普通」去阿斯福得草原(docs/04 §四):两套文书同一句(第三十四批)。此前没有这句时不出文书(GR-1),
@@ -266,6 +280,7 @@ export function verdictDocument(input: VerdictDocumentInput, t: T): VerdictDocum
               : []),
             ...(input.finalReviewBy ? [t(k("sign_final"))] : []),
           ];
+      signs.push(...onBehalf);
       return {
         civ, account, vertical: false, deco: t("verdict_doc.gr.deco"), title: t(k("title")), name: soul, body: t(k("body")),
         ruling: verdict, date, signs, seal: t(k("seal")),
