@@ -204,6 +204,20 @@ describe("QueryError · 403", () => {
     expect(firstError({ error: null }, undefined)).toBeNull();
   });
 
+  it("a 404 says it is not there and offers no retry; a 429 says to wait, with the seconds when known", () => {
+    const { rerender } = render(<QueryError onRetry={() => {}} error={{ response: { status: 404 } }} />);
+    expect(screen.getByText("error.not_found")).toBeInTheDocument();
+    expect(screen.queryByText("Server Error")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    rerender(<QueryError onRetry={() => {}} error={{ response: { status: 429, headers: { "retry-after": "30" } } }} />);
+    expect(screen.getByText("error.throttled")).toBeInTheDocument();
+    expect(screen.getByText(/^error\.throttled_wait/)).toBeInTheDocument();
+    expect(screen.queryByText("Server Error")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
+    rerender(<QueryError onRetry={() => {}} error={{ response: { status: 429 } }} />);
+    expect(screen.getByText("error.throttled_body")).toBeInTheDocument();
+  });
+
   it("any other failure stays the query error", () => {
     render(<QueryError onRetry={() => {}} error={{ response: { status: 500 } }} />);
     expect(document.querySelector("[data-query-error]")).not.toBeNull();

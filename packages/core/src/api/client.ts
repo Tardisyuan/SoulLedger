@@ -264,6 +264,24 @@ export function onMfaSetupRequired(listener: (() => void) | null): void {
   mfaSetupListener = listener;
 }
 
+let throttledListener: ((seconds: number | null) => void) | null = null;
+
+/**
+ * The host's answer to a write refused by the general rate limit (429 `throttled`): one place says "too often, wait N
+ * seconds", instead of each button reporting a plain failure. Reads are left to the screen that shows them
+ * (`QueryError`), and refusals with a code of their own (`login_locked`, `rate_limited` …) to their callers.
+ */
+export function onThrottled(listener: ((seconds: number | null) => void) | null): void {
+  throttledListener = listener;
+}
+
+/** Seconds until a refused request may be sent again: the body's `retry_after`, else the `Retry-After` header. */
+export function retryAfterSeconds(error: unknown): number | null {
+  const headers = (error as { response?: { headers?: Record<string, unknown> } } | null)?.response?.headers;
+  const seconds = Number(responseData<{ retry_after: unknown }>(error)?.retry_after ?? headers?.["retry-after"]);
+  return Number.isFinite(seconds) && seconds > 0 ? Math.ceil(seconds) : null;
+}
+
 // Handle 401 → redirect to login (skip for auth endpoints which handle their own errors)
 api.interceptors.response.use(
   (res) => res,
@@ -273,6 +291,9 @@ api.interceptors.response.use(
     }
     if (error.response?.status === 403 && error.response.data?.code === "mfa_setup_required") {
       mfaSetupListener?.();
+    }
+    if (error.response?.status === 429 && error.response.data?.code === "throttled" && error.config?.method !== "get") {
+      throttledListener?.(retryAfterSeconds(error));
     }
     if (error.response?.status === 401 && !error.config._retry) {
       if (isAuthEndpoint(error.config.url)) {

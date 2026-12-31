@@ -156,6 +156,17 @@ describe("LoginPage · failure states (A9 §二「状态」)", () => {
     expect(mockedLogin).toHaveBeenLastCalledWith({ username: "nobody", password: "wrong-password", remember: false });
   });
 
+  it("a 429 without the lock is 「too often」: what was typed stays, no 「账号或密码不对」", async () => {
+    mockedLogin.mockRejectedValue({ response: { status: 429, data: { code: "throttled" } } });
+    render(<LoginPage />);
+    fillAndSubmit();
+    const alert = await screen.findByTestId("login-error");
+    expect(alert).toHaveAttribute("data-kind", "throttled");
+    expect(alert).toHaveTextContent("auth.rate_limited");
+    expect(alert).not.toHaveTextContent("auth.error_credentials");
+    expect(password().value).toBe("wrong-password");
+  });
+
   it("a 5xx is the network state too, not 「账号或密码不对」", async () => {
     mockedLogin.mockRejectedValue({ response: { status: 502, data: {} } });
     render(<LoginPage />);
