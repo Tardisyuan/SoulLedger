@@ -28,8 +28,11 @@ if [ "${FORCE:-0}" != 1 ] && [ "$(cat "$STAMP" 2>/dev/null)" = "$HASH" ]; then
     exit 0
 fi
 
+# The same settings file demo-remote.sh reads (a checkout's own first), so both talk to the same host.
 # shellcheck disable=SC1091
-. "$(git rev-parse --path-format=absolute --git-common-dir)/../.prepush.env"
+. scripts/remote-common.sh
+# shellcheck disable=SC1090
+. "$(prepush_env)"
 scripts/demo-remote.sh scripts/demo-record-inner.sh || exit $?
 RWORK="${GATES_REMOTE_DIR:-/srv/appdata/sl-gates}/work/demo-$(pwd | tr -d '\n' | shasum | cut -c1-8)"
 mkdir -p frontend/demo/data
