@@ -276,6 +276,7 @@ def test_anthropic_status_errors_carry_the_status():
 # ── SSE:ASGI 下的异步迭代器 ───────────────────────────────────────────────
 
 
+@pytest.mark.django_db  # each step gives the worker thread's connection back: an earlier test may have left one there
 def test_the_async_body_notices_a_disconnect_and_closes_the_sync_generator():
     """Django 在客户端断开时取消任务:取消落在「同步线程正等着供应商」的那一步上。之后不能再发,
     而同步生成器必须在它自己的线程里被关掉(GeneratorExit → 存下已发出的部分、关掉供应商的流)。
@@ -316,6 +317,7 @@ def test_the_async_body_notices_a_disconnect_and_closes_the_sync_generator():
     assert b"".join(got).decode().count("event: delta") == 1
 
 
+@pytest.mark.django_db  # as above
 def test_asgi_gets_an_async_body_and_wsgi_a_sync_one():
     def events():
         yield {"event": "meta"}

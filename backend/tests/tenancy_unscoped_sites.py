@@ -416,7 +416,6 @@ BY_ID_SITES = [
     ('apps/judgment/handover_views.py', 'User', 1, "handover._assert_people requires an active officer of the source's hall"),
     ('apps/judgment/views.py', 'User', 1, 'claims.assert_assignable refuses a user of another hall (400, same answer as not found)'),
     ('apps/officer_app/views.py', 'User', 1, "cosign.add refuses a candidate whose tenant_id differs from the adder's"),
-    ('apps/sentence_plan/views.py', 'Disposition', 1, "_ordered_children: OuterRef of a node of an already scoped plan; only whether its disposition is still unexecuted is read"),
     ('apps/social/media_views.py', 'User', 1, 'viewer id comes from a signed URL token; access re-checked against the post'),
     ('apps/social/soul_views.py', 'Comment', 1, "also filtered by author=request.user (the caller's own comment)"),
     ('apps/social/soul_views.py', 'Post', 2, "MeSocialFeedView._one: re-reads a post already returned to this caller, to annotate it ‖ MeSocialFeedView.post: also filtered by author=request.user (the caller's own post)"),

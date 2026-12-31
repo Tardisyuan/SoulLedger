@@ -31,6 +31,11 @@ const PAGE = 10;
 const SUBTLE = "text-[oklch(var(--color-ink-subtle))]";
 
 type Tab = "pending" | "held" | "reviewed";
+const HINTS: Record<Tab, string> = {
+  pending: "judgment.wangsi.queue_hint",
+  held: "judgment.wangsi.held_hint",
+  reviewed: "judgment.wangsi.reviewed_hint",
+};
 
 function WangsiContent() {
   const { t } = useI18n();
@@ -41,7 +46,7 @@ function WangsiContent() {
   const tabs: Tab[] = hasPermission("judgment.read") ? ["pending", "held", "reviewed"] : ["pending"];
 
   return (
-    <PageShell variant="full" title={t("judgment.wangsi.queue_title")} subtitle={t(`judgment.wangsi.${tab === "pending" ? "queue_hint" : `${tab}_hint`}`)}>
+    <PageShell variant="full" title={t("judgment.wangsi.queue_title")} subtitle={t(HINTS[tab])}>
       {tabs.length > 1 && (
         <Segmented
           label={t("judgment.wangsi.queue_title")}
