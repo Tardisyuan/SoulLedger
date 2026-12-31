@@ -476,6 +476,14 @@ describe("the conversation's eight states", () => {
     expect(hallOf(hall({ hall: "第五殿", hall_names: null }), "en")).toBe("第五殿");
   });
 
+  it("marked lost (2027-01-01): the hall's letters stay, there is no composer, and the reason is said", () => {
+    openConversation(hall({ refusal: "soul_lost" }));
+    expect(screen.getByTestId("conversation-lost")).toBeTruthy();
+    expect(screen.getByTestId("lost-reason")).toHaveTextContent("你的记录处于「失踪」状态，暂不能写信；殿司召回后恢复。");
+    expect(screen.queryByTestId("go-current-hall")).toBeNull();
+    composerGone();
+  });
+
   it("a sealed hall has no composer, only the way to the current hall", () => {
     openConversation(hall({ refusal: "not_current_hall" }), [msg("s1", ME, "旧信", NOW - 60_000)]);
     expect(screen.getByTestId("conversation-hall_sealed")).toBeTruthy();

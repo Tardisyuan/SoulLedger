@@ -239,6 +239,10 @@ amend and approval alike); advisor seats of a cross-realm judgment get no approv
 A 地府 death registered any other way (death sync, 土地公, officer state change) hands every open warrant
 over in the same transaction, or issues one already handed over when the soul had none (city god matched by
 origin, may be null); `capture.py::close_on_death`, user decision 2026-10-30. Other civilizations get no warrant.
+A soul marked lost (`current_state: LOST`) can only read (2027-01-01): applying, appealing, posting and writing letters
+under `/me/` answer 403 `soul_lost` until it is recalled; its password, sessions, notifications, reports and blocks stay
+open. Marking it lost tells the hall's administrators and the original judge.
+
 The soul's own `GET /me/` carries `capture_warrant` `{status, issued_at}` (地府, else null): while alive only an
 `ISSUED` / `CAPTURED` one; after death the latest warrant that was not cancelled, so `HANDED_OVER` too.
 

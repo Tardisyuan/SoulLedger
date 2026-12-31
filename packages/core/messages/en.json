@@ -5092,7 +5092,8 @@
       "soul_accounts_prune_data_exports": "Delete expired data exports",
       "audit_prune_retained_data": "Prune expired operational data (delivery logs, read notices, inactive devices)",
       "workflow_pick_reminders_for_tenant": "Remind realms to pick stations",
-      "reincarnation_rebirth_seats_for_tenant": "Give rebirth places by waiting order"
+      "reincarnation_rebirth_seats_for_tenant": "Give rebirth places by waiting order",
+      "notifications_daily_digest_for_tenant": "Daily summary of what is due"
     },
     "status": {
       "PENDING": "Queued",
@@ -5515,7 +5516,7 @@
         "ALIVE": "You are still alive. You can apply for rebirth once this life has ended and its judgment and disposition are complete.",
         "JUDGING": "Your judgment is not over yet. You can apply for rebirth once it is concluded and its disposition carried out.",
         "DISPOSED": "Your disposition has been carried out, but you have not entered the cycle of rebirth yet. You can apply once the hall moves you into it.",
-        "LOST": "Your record is marked lost, so you cannot apply for now. Please write to the hall.",
+        "LOST": "Your record is marked lost, so you cannot apply for now; this ends when the hall recalls you.",
         "SETTLED": "This life is settled; no new rebirth application can be made."
       },
       "state_note": {
@@ -5605,7 +5606,8 @@
       "rebirth_grab_full": "This month’s open places are all taken",
       "rebirth_seat_held": "You already hold a place",
       "rebirth_path_unlimited": "This path has no limit this month; no place is needed",
-      "rebirth_not_approved": "Your rebirth application is not approved yet"
+      "rebirth_not_approved": "Your rebirth application is not approved yet",
+      "soul_lost": "Your record is marked lost, so you can only read for now; this ends when the hall recalls you"
     },
     "lexicon": {
       "eg": {
@@ -5879,7 +5881,8 @@
         "declined": "They did not accept this request.",
         "peer_blocked": "You blocked this soul.",
         "undeliverable": "Cannot be delivered.",
-        "not_a_request": "This is no longer an unanswered request."
+        "not_a_request": "This is no longer an unanswered request.",
+        "soul_lost": "Your record is marked lost, so you cannot write letters for now."
       },
       "image": {
         "failed": "Could not send",
@@ -5895,7 +5898,8 @@
       "state": {
         "awaiting_hall": "Sent · waiting for the hall",
         "awaiting_me": "The hall has replied"
-      }
+      },
+      "lost": "Your record is marked lost, so you cannot write letters; this ends when the hall recalls you."
     },
     "circle": {
       "tab": "Circle",
@@ -6055,7 +6059,8 @@
           "too_many_pixels": "The image dimensions are too large",
           "too_many_pending": "Too many unposted images: post or remove some first"
         }
-      }
+      },
+      "lost": "Your record is marked lost, so you cannot post or comment; this ends when the hall recalls you."
     },
     "sentence": {
       "section_title": "My sentence",
@@ -7382,6 +7387,28 @@
     "workflow_finished_rejected": {
       "title": "The flow you started was refused",
       "body": "The approval flow {{workflow}} you started for soul {{soul}} was refused."
+    },
+    "soul_missing": {
+      "title": "Soul marked lost",
+      "body": "{{soul}} was marked lost. Once found, recall the soul from its page."
+    },
+    "judgment_overdue": {
+      "title": "Judgment past its deadline",
+      "body": "The judgment of {{soul}} that you claimed is past its deadline. Please handle it soon."
+    },
+    "hall_daily_digest": {
+      "title": "Today’s summary of what is due",
+      "body": "{{tenant}}: {{lines}}.",
+      "lines": {
+        "warrants_due": "Lifespan over, no capture warrant yet: {{n}}",
+        "captured": "Captured, not handed over yet: {{n}}",
+        "overdue": "Judgments past their deadline: {{n}}",
+        "stale": "Judgments with no progress for a long time: {{n}}",
+        "wangsi_ripe": "Untimely-death cases whose wait is over, ready to claim: {{n}}",
+        "missing": "Souls missing for over 30 days: {{n}}",
+        "api_keys": "Access keys expiring within 7 days: {{n}}",
+        "initial_passwords": "Souls’ initial passwords expiring within a day: {{n}}"
+      }
     }
   },
   "social_moderation": {
@@ -9293,7 +9320,8 @@
       "not_escalatable": "You can escalate only after a review has upheld the verdict",
       "appeal_closed": "This appeal has already been decided or withdrawn.",
       "ladder_running": "This appeal is in the appeal flow; it cannot be withdrawn until the flow is done.",
-      "origin_flow_open": "This judgment’s approval workflow has not finished; you can appeal once it has"
+      "origin_flow_open": "This judgment’s approval workflow has not finished; you can appeal once it has",
+      "soul_lost": "Your record is marked lost; you can appeal once the hall recalls you"
     },
     "file": "Judgment appeal",
     "file_title": "Appeal this judgment",

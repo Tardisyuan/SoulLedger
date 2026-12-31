@@ -416,6 +416,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
 
+/** The soul is marked lost: the app is read-only until the hall recalls it (the server refuses writes with `soul_lost`). */
+export function useIsLost(): boolean {
+  const session = useContext(SessionContext);
+  return session?.state.status === "signedIn" && session.state.profile.current_state === "LOST";
+}
+
 export function useSession(): Session {
   const value = useContext(SessionContext);
   if (!value) throw new Error("useSession outside SessionProvider");

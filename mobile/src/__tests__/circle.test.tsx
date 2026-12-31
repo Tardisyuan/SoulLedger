@@ -17,6 +17,7 @@ import { clearGone } from "../gone";
 import { ToastProvider } from "@soulledger/mobile-ui/src/feedback";
 import { installMobilePlatform } from "@soulledger/mobile-ui/src/platform";
 import { CircleScreen, ComposePostScreen, MutedLock, PostScreen } from "../screens/circle";
+import { SessionContext } from "../session";
 import { mutedReasonOf } from "../socialStatus";
 import { usePaged } from "../paged";
 import { themeFor, type ColorScheme } from "@soulledger/mobile-ui/src/theme";
@@ -326,6 +327,19 @@ describe("reactions", () => {
     await act(async () => {});
     expect(screen.queryByTestId("reactions")).toBeNull();
     expect(screen.queryByTestId("comment-composer")).toBeNull();
+  });
+});
+
+describe("a soul marked lost (2027-01-01)", () => {
+  it("is told it is lost, not that it is muted", () => {
+    const session = { state: { status: "signedIn", profile: { current_state: "LOST" } } };
+    wrap(
+      <SessionContext.Provider value={session as never}>
+        <MutedLock until={null} />
+      </SessionContext.Provider>
+    );
+    expect(screen.getByText("你的记录处于「失踪」状态，暂不能发帖和评论；殿司召回后恢复。")).toBeTruthy();
+    expect(screen.queryByText(/禁言/)).toBeNull();
   });
 });
 

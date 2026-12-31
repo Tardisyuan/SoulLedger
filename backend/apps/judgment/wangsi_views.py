@@ -126,6 +126,7 @@ class MeWangsiFileSerializer(serializers.Serializer):
 
 
 class MeWangsiView(SoulAPIView):
+    closed_while_lost = True
     #: Stage 4 (apps/core/shard_reads.py::soul_read_context): every leg for a soul with rows abroad --
     reads_soul_rows_abroad = (
         "the untimely judgments, a residence court's among them")

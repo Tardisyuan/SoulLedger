@@ -1,4 +1,4 @@
-"""聊天跟着别处的事实变:转世停用、禁言 / 解禁、调拨与回归(只影响殿司收件箱)。
+"""聊天跟着别处的事实变:转世停用、禁言 / 解禁、失踪与召回、调拨与回归(只影响殿司收件箱)。
 
 **转世停用账号时,把它的 Matrix 用户也停掉。**
 
@@ -39,9 +39,15 @@ def _payload(instance):
 
 @receiver(post_save, sender=SoulEvent, dispatch_uid="chat_soul_moved")
 def _soul_moved(sender, instance, created, **kwargs):
-    if created and _payload(instance).get("action") in TENANT_MOVES:
+    if not created:
+        return
+    payload = _payload(instance)
+    if payload.get("action") in TENANT_MOVES:
         soul = instance.soul
         transaction.on_commit(lambda: _sync_inboxes_now(soul))
+    elif instance.event_type == "STATE_CHANGED" and "LOST" in (payload.get("old_state"), payload.get("new_state")):
+        moved = instance.soul
+        transaction.on_commit(lambda: _sync(moved))  # 失踪期间不能写信,召回后恢复(用户 2027-01-01)
 
 
 def _sync_inboxes_now(soul):

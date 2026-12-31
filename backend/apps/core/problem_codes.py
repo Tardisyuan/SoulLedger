@@ -396,6 +396,7 @@ class ProblemCode(StrEnum):
     SOUL_HAS_PENDING_JUDGMENT = "soul_has_pending_judgment"
     SOUL_IN_TRANSIT = "soul_in_transit"
     SOUL_IS_HERE = "soul_is_here"
+    SOUL_LOST = "soul_lost"
     SOUL_NOT_FOUND = "soul_not_found"
     SOUL_NOT_IN_UNDERWORLD = "soul_not_in_underworld"
     SOUL_OR_JUDGMENT = "soul_or_judgment"

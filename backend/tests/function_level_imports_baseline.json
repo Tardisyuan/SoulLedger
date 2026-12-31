@@ -113,7 +113,7 @@
  "apps/menus/serializers.py": 3,
  "apps/notifications/consumers.py": 6,
  "apps/notifications/models.py": 1,
- "apps/notifications/tasks.py": 9,
+ "apps/notifications/tasks.py": 8,
  "apps/officer_app/facts.py": 3,
  "apps/officer_app/push.py": 7,
  "apps/officer_app/todo.py": 10,

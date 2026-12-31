@@ -135,6 +135,9 @@ REGISTRY: tuple[JobSpec, ...] = (
     JobSpec("notifications.email_action_needed_for_tenant", TENANT, "*/5 * * * *", max_runtime=240),
     # 同一条通道给 `tenant=None` 的全局管理员:他们没有租户,按租户那一行扫不到。GLOBAL,同样每 5 分钟。
     JobSpec("notifications.email_action_needed_global", GLOBAL, "*/5 * * * *", max_runtime=240),
+    # 每日到期汇总(用户 2027-01-01,apps/notifications/reminders.py):殿的时区每天 08:00 给殿管理员一条,没有到期的不发;
+    # 超期审判另外告诉认领的判官。幂等,重跑不重发。
+    JobSpec("notifications.daily_digest_for_tenant", TENANT, "0 8 * * *", max_runtime=600, hall_time=True),
     # 审计 / 登录日志留存(apps/audit/retention.py)。保留天数来自 AUDIT_LOG_RETENTION_DAYS /
     # LOGIN_LOG_RETENTION_DAYS,默认 365 / 180 天,设 0 = 不清理(任务只记一行日志)。每天一次,分批删除。
     JobSpec("audit.prune_logs_for_tenant", TENANT, "20 4 * * *", max_runtime=3600),

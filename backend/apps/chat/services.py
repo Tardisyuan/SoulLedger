@@ -56,6 +56,7 @@ from apps.core.problems import Refusal
 from apps.core.shard_reads import with_fanout
 from apps.social import soul_circle as circle
 from apps.social.models import Follow
+from apps.souls.models import SoulState
 
 logger = logging.getLogger(__name__)
 
@@ -280,6 +281,8 @@ def refusal(conversation, account, peer_account=None):
         return ChatError("这次书信申请未被接受。", "declined", status=409)
     if conversation.closed_at is not None:
         return ChatError("会话已关闭。", "closed", status=409)
+    if account.soul.current_state == SoulState.LOST:
+        return ChatError("你的记录处于「失踪」状态,暂不能写信。", "soul_lost", status=403)
     if conversation.kind == ConversationKind.OFFICER_INBOX:
         if account.soul.tenant_id != conversation.tenant_id:
             return ChatError("你已不在这个殿司,只能给当前所在的殿司写信。", "not_current_hall", status=403)

@@ -20,6 +20,8 @@ export type ChatMode =
   | { kind: "outgoing_locked"; nextAt: string; rejected: boolean }
   /** ⑤ I am muted: no composer; the hall button under the reason. */
   | { kind: "muted" }
+  /** I am marked lost: every letter is read-only, the hall's too, until the hall recalls me (2027-01-01). */
+  | { kind: "lost" }
   /**
    * ⑥ Read-only: the other soul was reborn (`closed`) or its account is closed; or (2026-11-01) they declined
    * my request (`declined`), I blocked them (`peer_blocked`), or they blocked me -- told only `undeliverable`.
@@ -49,6 +51,7 @@ export function chatMode(c: SoulConversation, facts: ChatFacts): ChatMode {
   const refused = facts.refused?.retryAt && Date.parse(facts.refused.retryAt) <= facts.now ? null : facts.refused;
   const refusal = refused?.code ?? c.refusal;
   if (isClosedReason(refusal)) return { kind: "closed", reason: refusal };
+  if (refusal === "soul_lost") return { kind: "lost" };
   if (c.kind === "OFFICER_INBOX") return refusal === "not_current_hall" ? { kind: "hall_sealed" } : { kind: "hall" };
   if (refusal === "muted") return { kind: "muted" };
   if (c.throttled && c.initiated_by_me && !facts.peerHasSpoken) {

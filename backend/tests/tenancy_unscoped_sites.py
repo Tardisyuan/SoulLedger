@@ -269,7 +269,7 @@ SITES = [
     ('apps/ledger/tasks.py', 'Tenant.objects', 3, 'FANOUT', 'CONTROL', 'per-tenant subtask: loads its own tenant by the id it was handed, then filters every query by that tenant_id'),
     ('apps/ledger/views.py', 'Realm.all_objects', 1, 'PK', 'CONTEXT', 'adds occupancy to rows already scoped by the caller, by their realm pks'),
     ('apps/menus/views.py', 'Menu.all_objects', 1, 'GLOBAL', 'CONTROL', 'Menu has no tenant column; ADMIN may include soft-deleted rows'),
-    ('apps/notifications/tasks.py', 'Tenant.objects', 1, 'FANOUT', 'CONTROL', 'per-tenant subtask: loads its own tenant by the id it was handed, then filters every query by that tenant_id'),
+    ('apps/notifications/tasks.py', 'Tenant.objects', 2, 'FANOUT', 'CONTROL', 'per-tenant subtask: loads its own tenant by the id it was handed, then filters every query by that tenant_id'),
     ('apps/officer_app/todo.py', 'DispatchRecord._base_manager', 1, 'FILTERED', 'CONTEXT', 'explicit target_tenant=tenant (none() without a tenant)'),
     ('apps/officer_app/todo.py', 'ApprovalWorkflow._base_manager', 1, 'FILTERED', 'CONTEXT', 'scope_to_tenant on the same line'),
     ('apps/perm/filters.py', 'Soul._base_manager', 1, 'PK', 'FANOUT', "_through_soul_by_id (2026-11-21): the souls of the caller's already hall-scoped rows, by those ids, from every leg, to run the soul's data scope on them"),

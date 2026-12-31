@@ -5092,7 +5092,8 @@
       "soul_accounts_prune_data_exports": "清理过期的资料导出",
       "audit_prune_retained_data": "清理过期的运行数据(投递记录、已读通知、停用设备等)",
       "workflow_pick_reminders_for_tenant": "提醒外域选站",
-      "reincarnation_rebirth_seats_for_tenant": "按等候先后发转生名额"
+      "reincarnation_rebirth_seats_for_tenant": "按等候先后发转生名额",
+      "notifications_daily_digest_for_tenant": "每日到期汇总"
     },
     "status": {
       "PENDING": "排队中",
@@ -5515,7 +5516,7 @@
         "ALIVE": "你还在世。本世结束、审判与处置都完成后，才能申请转生。",
         "JUDGING": "审判还没结束。结案、处置执行完之后，才能申请转生。",
         "DISPOSED": "处置已执行，但你还没进入轮回。殿司把你转入轮回之后，才能申请转生。",
-        "LOST": "你的记录处于「失踪」状态，暂不能申请。请写信给殿司。",
+        "LOST": "你的记录处于「失踪」状态，暂不能申请；殿司召回后恢复。",
         "SETTLED": "本世已结算，不再受理新的转生申请。"
       },
       "state_note": {
@@ -5605,7 +5606,8 @@
       "rebirth_grab_full": "本月可以抢的名额已经抢完",
       "rebirth_seat_held": "你已经有名额了",
       "rebirth_path_unlimited": "这一道本月不限名额，不用抢",
-      "rebirth_not_approved": "转生申请还没获批，不能抢名额"
+      "rebirth_not_approved": "转生申请还没获批，不能抢名额",
+      "soul_lost": "你的记录处于「失踪」状态，现在只能查看；殿司召回后恢复"
     },
     "lexicon": {
       "eg": {
@@ -5879,7 +5881,8 @@
         "declined": "对方没有接受这次申请。",
         "peer_blocked": "你已拉黑对方。",
         "undeliverable": "无法送达。",
-        "not_a_request": "这封已不是待回的申请。"
+        "not_a_request": "这封已不是待回的申请。",
+        "soul_lost": "你的记录处于「失踪」状态，暂不能写信。"
       },
       "image": {
         "failed": "没能发出",
@@ -5895,7 +5898,8 @@
       "state": {
         "awaiting_hall": "已寄出 · 等殿司回",
         "awaiting_me": "殿司回信了"
-      }
+      },
+      "lost": "你的记录处于「失踪」状态，暂不能写信；殿司召回后恢复。"
     },
     "circle": {
       "tab": "朋友圈",
@@ -6055,7 +6059,8 @@
           "too_many_pixels": "图片尺寸太大",
           "too_many_pending": "未发出的图片太多，先发帖或移除一些"
         }
-      }
+      },
+      "lost": "你的记录处于「失踪」状态，暂不能发帖和评论；殿司召回后恢复。"
     },
     "sentence": {
       "section_title": "我的受刑",
@@ -7382,6 +7387,28 @@
     "workflow_finished_rejected": {
       "title": "你发起的审批被驳回",
       "body": "你为灵魂「{{soul}}」发起的审批流「{{workflow}}」最终被驳回。"
+    },
+    "soul_missing": {
+      "title": "灵魂失踪",
+      "body": "灵魂「{{soul}}」被标记为失踪。找到后请在灵魂详情页召回。"
+    },
+    "judgment_overdue": {
+      "title": "审判超过期限",
+      "body": "你认领的灵魂「{{soul}}」的审判已超过期限，请尽快办理。"
+    },
+    "hall_daily_digest": {
+      "title": "今日待办汇总",
+      "body": "{{tenant}}：{{lines}}。",
+      "lines": {
+        "warrants_due": "阳寿已到、还没发勾魂牒 {{n}} 位",
+        "captured": "已拘到、还没交接 {{n}} 位",
+        "overdue": "审判超过期限 {{n}} 件",
+        "stale": "审判长期没有进展 {{n}} 件",
+        "wangsi_ripe": "枉死城期满、可以认领 {{n}} 件",
+        "missing": "失踪超过 30 天 {{n}} 位",
+        "api_keys": "7 天内到期的接入密钥 {{n}} 个",
+        "initial_passwords": "一天内过期的灵魂初始密码 {{n}} 份"
+      }
     }
   },
   "social_moderation": {
@@ -9293,7 +9320,8 @@
       "not_escalatable": "上一次复核维持原判之后才能上诉",
       "appeal_closed": "这份申诉已有结论或已撤回，不能再撤回。",
       "ladder_running": "这份申诉已进入申诉流程，流程走完前不能撤回。",
-      "origin_flow_open": "这件审判的审批流程还没走完，走完之后才能申诉或上诉"
+      "origin_flow_open": "这件审判的审批流程还没走完，走完之后才能申诉或上诉",
+      "soul_lost": "你的记录处于「失踪」状态，召回后才能申诉"
     },
     "file": "审判申诉",
     "file_title": "对这件审判申诉",

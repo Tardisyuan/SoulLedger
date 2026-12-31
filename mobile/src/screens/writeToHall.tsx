@@ -24,6 +24,7 @@ import { useI18n } from "@soulledger/mobile-ui/src/i18n";
 import { Button, Input, Notice, Screen, Txt, useLayout, useTheme, Press } from "@soulledger/mobile-ui/src/ui";
 import { radius } from "@soulledger/mobile-ui/src/theme";
 import type { AppStackParams } from "../navTypes";
+import { useIsLost } from "../session";
 import { compressWithSize, pickImages } from "./circleMedia";
 import { useDiscardGuard } from "./discardGuard";
 
@@ -114,6 +115,7 @@ export function FeedbackScreen() {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const [sent, setSent] = useState<string[] | null>(null);
+  const lost = useIsLost();
   const guard = useDiscardGuard(!sent && (!!body.trim() || shots.length > 0), "feedback");
 
   const addShots = async () => {
@@ -270,9 +272,9 @@ export function FeedbackScreen() {
           title={t("soul_app.feedback.send")}
           onPress={() => void send()}
           busy={busy}
-          disabled={!body.trim() || unavailable}
+          disabled={!body.trim() || unavailable || lost}
           // Greyed out, it says why (review 2026-11-01). Not configured is said by the notice at the top.
-          reason={!unavailable && !body.trim() ? t("soul_app.feedback.send_needs_body") : undefined}
+          reason={lost ? t("soul_app.chat.lost") : !unavailable && !body.trim() ? t("soul_app.feedback.send_needs_body") : undefined}
           reasonTestID="feedback-send-reason"
         />
       </View>

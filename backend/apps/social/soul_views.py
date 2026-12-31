@@ -42,6 +42,7 @@ from apps.social.soul_serializers import (
     SoulSocialStatusSerializer,
 )
 from apps.soul_accounts.me_views import SoulAPIView
+from apps.souls.models import SoulState
 
 SEARCH_LIMIT = 20
 
@@ -91,6 +92,8 @@ class SoulSocialView(SoulAPIView):
     聊天代理(feat/soul-chat)也要 import `soul_circle`。于是在边界上翻译一次。
     """
 
+    closed_while_lost = True
+
     # (The docstring is the OpenAPI description of every soul-social operation; kept as it was. The translation is
     # now the global handler's: `SocialError` is an `apps.core.problems.Refusal`.)
 
@@ -114,7 +117,8 @@ class MeSocialStatusView(SoulSocialView):
             SoulSocialStatusSerializer(
                 {
                     "user_id": request.user.pk,
-                    "can_write": mute is None and circle.is_current_soul(request.user),
+                    "can_write": mute is None and circle.is_current_soul(request.user)
+                    and self.account.soul.current_state != SoulState.LOST,
                     "muted_until": mute.until if mute else None,
                     "muted_reason": mute.reason if mute else "",
                     "reports_remaining": mod.reports_remaining(request.user),
@@ -137,6 +141,8 @@ class MeSocialInteractionsView(SoulSocialView):
 
 
 class MeSocialInteractionsReadView(SoulSocialView):
+    closed_while_lost = False  # 标记已读只是看
+
     @extend_schema(operation_id="v1_me_social_interactions_read", request=None, responses={204: None, **ERRORS})
     def post(self, request):
         """全部标已读。禁言期间也可以:读的是自己的收件箱,不写朋友圈。"""
@@ -437,6 +443,8 @@ class MeSocialFollowersView(MeSocialFollowingView):
 
 
 class MeSocialReportView(SoulSocialView):
+    closed_while_lost = False  # 举报是保护自己
+
     @extend_schema(request=SoulReportRequestSerializer, responses={201: SoulReportResultSerializer, **ERRORS})
     def post(self, request):
         body = SoulReportRequestSerializer(data=request.data)
