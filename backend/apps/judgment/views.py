@@ -97,6 +97,7 @@ from apps.judgment.services import (
 )
 from apps.judgment.weighing import WeighingRefusedError
 from apps.ledger.services import LedgerService
+from apps.perm.checker import check_permission
 from apps.realms.models import Realm
 from apps.realms.serializers import RealmLocalizedSerializer
 from apps.reincarnation.serializers import ReincarnationSerializer
@@ -704,8 +705,6 @@ class JudgmentViewSet(JudgmentAIActionsMixin, NegativeConfessionActionsMixin, Ca
         from django.http import HttpResponse
         from django.utils.http import content_disposition_header
 
-        from apps.perm.checker import check_permission
-
         judgment = self.get_object()
         if not judgment.is_final:
             return problem(status.HTTP_409_CONFLICT, "judgment_not_concluded", "The judgment is not concluded.")
@@ -828,8 +827,6 @@ class JudgmentViewSet(JudgmentAIActionsMixin, NegativeConfessionActionsMixin, Ca
 
     def _may_override(self) -> bool:
         """能替别人释放、暂缓、改派 —— 即持有 `judgment.assign`。"""
-        from apps.perm.checker import check_permission
-
         return check_permission(self.request.user, "judgment.assign")
 
     def _claim_response(self, run):
@@ -1559,6 +1556,9 @@ class StatuteViewSet(CodenameViewSetMixin, TenantQuerySetMixin, DataScopeViewSet
     reading the rulebook is part of reading a case, the codename is already
     defined and granted, and inventing `statute.read` would seed an orphan no
     role holds (apps/perm/test_codename_coverage.py catches exactly that).
+
+    Whoever keeps the ledger (`ledger.manage`) reads the articles too: a deed is filed under one, and a guardian who
+    cannot open the book cannot name it (walk 2026-12-31, 中23). The articles only: how often cases cite them is 0.
     """
     permission_classes = [TenantPermission, CodenamePermission]
     permission_codename = "judgment"
@@ -1568,6 +1568,15 @@ class StatuteViewSet(CodenameViewSetMixin, TenantQuerySetMixin, DataScopeViewSet
     filter_backends = [DjangoFilterBackend, StatuteSearchFilter, ShardOrderingFilter]
     search_fields = ["code", "title_zh", "title_en", "text_zh", "text_en"]
     ordering_fields = ["ordinal", "code", "citation_count"]
+
+    def _reads_cases(self) -> bool:
+        return check_permission(self.request.user, "judgment.read")
+
+    def get_required_permissions(self):
+        """Either codename is enough; the list a permission class checks is cumulative, so this names the one held."""
+        if getattr(self, "request", None) is not None and not self._reads_cases():
+            return ["ledger.manage"]
+        return ["judgment.read"]
 
     def get_queryset(self):
         """Scoped articles, each carrying how many times *this tenant* cited it.
@@ -1610,19 +1619,15 @@ class StatuteViewSet(CodenameViewSetMixin, TenantQuerySetMixin, DataScopeViewSet
         the whole feature. Keep this list identical to `Meta.ordering`;
         `tests/test_judgment_statutes.py::TestCitationCount` pins the pair.
         """
+        cited = Count(
+            "citations__judgment",
+            filter=Q(citations__is_deleted=False, citations__judgment__in=visible_judgments(self.request)),
+            distinct=True,
+        ) if self._reads_cases() else Value(0, output_field=IntegerField())
         return (
             super()
             .get_queryset()
-            .annotate(
-                citation_count=Count(
-                    "citations__judgment",
-                    filter=Q(
-                        citations__is_deleted=False,
-                        citations__judgment__in=visible_judgments(self.request),
-                    ),
-                    distinct=True,
-                )
-            )
+            .annotate(citation_count=cited)
             .order_by(*Statute._meta.ordering)
         )
 
