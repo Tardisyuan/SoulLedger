@@ -20,9 +20,13 @@ from django.db.models.functions import Coalesce
 from django.utils import timezone
 
 from apps.core.problems import Problem
+from apps.events.services import EventService
+from apps.notifications import messages
+from apps.reincarnation import services  # seats and services import each other: use both as modules, at call time
 from apps.reincarnation.models import RebirthForm, Reincarnation
 from apps.soul_accounts.models import RebirthApplication, RebirthApplicationStatus, SeatSource
-from apps.souls.models import Civilization, Soul, SoulState
+from apps.souls.models import Soul, SoulState
+from apps.tenants.models import Tenant
 
 GRAB_OPENS_HOUR = 12
 
@@ -45,16 +49,12 @@ class SeatRefused(Problem):
 
 
 def _month() -> datetime.date:
-    from apps.reincarnation.services import month_start
-
-    return month_start().date()
+    return services.month_start().date()
 
 
 def grab_opens_at():
     """This month's opening, past or not."""
-    from apps.reincarnation.services import month_start
-
-    return month_start().replace(hour=GRAB_OPENS_HOUR)
+    return services.month_start().replace(hour=GRAB_OPENS_HOUR)
 
 
 def next_opening():
@@ -66,8 +66,6 @@ def next_opening():
 
 def usage_by_form(hall) -> dict:
     """{form: {"queue": n, "grab": n, "held": n}}: places of this month taken by either half; `held` = not reborn yet."""
-    from apps.reincarnation.services import month_start
-
     month = _month()
     out = {form: {"queue": 0, "grab": 0, "held": 0} for form in RebirthForm.values}
 
@@ -80,7 +78,7 @@ def usage_by_form(hall) -> dict:
     add(RebirthApplication.objects.filter(soul__tenant=hall, seat_month=month).order_by()
         .values_list("desired_form", "seat_source").annotate(n=Count("pk")), True)
     add(Reincarnation.objects.filter(Q(quota_month__isnull=True) | Q(quota_month=month), tenant=hall,
-                                     reincarnated_at__gte=month_start()).order_by()
+                                     reincarnated_at__gte=services.month_start()).order_by()
         .values_list("rebirth_form", "quota_source").annotate(n=Count("pk")), False)
     return out
 
@@ -100,7 +98,7 @@ def waiting(hall, form):
         soul__tenant=hall, desired_form=form, status=RebirthApplicationStatus.APPROVED,
         soul__current_state=SoulState.REINCARNATING, soul__is_deleted=False, seat_source="",
     ).exclude(Exists(Reincarnation.objects.filter(soul=OuterRef("soul"), cycle_count__gt=OuterRef("cycle"))))
-    if hall.civilization == Civilization.CHINESE and getattr(settings, "MENGPO_SOUP_REQUIRED", True):
+    if services.soup_civilization(hall.civilization) and getattr(settings, "MENGPO_SOUP_REQUIRED", True):
         rows = rows.filter(soul__soup_taken_at__isnull=False)
     # An application approved before `decided_at` was kept waits from the day it was filed.
     return rows.annotate(since=Coalesce("decided_at", "created_at")).order_by("since", "pk")
@@ -123,8 +121,6 @@ def application_of(soul):
 
 def _hold(application, soul, source):
     """Under the soul's and the hall's locks."""
-    from apps.events.services import EventService
-
     application.seat_month, application.seat_source, application.seat_held_at = _month(), source, timezone.now()
     application.save(update_fields=["seat_month", "seat_source", "seat_held_at", "updated_at"])
     EventService.log(soul, "REBIRTH_SEAT_TAKEN", {
@@ -134,32 +130,28 @@ def _hold(application, soul, source):
 
 
 def _lock_hall(soul):
-    from apps.tenants.models import Tenant
-
     return Tenant.objects.select_for_update().get(pk=soul.tenant_id)
 
 
 def state_of(soul) -> dict | None:
     """What the soul sees: its held place, or its number in line and what is left to take. None = nothing to show
     (no approved application this life, or the path has no limit this month and no place is held)."""
-    from apps.reincarnation.services import needs_soup, quota_of
-
     application = application_of(soul)
     if application is None or soul.current_state != SoulState.REINCARNATING or soul.tenant_id is None:
         return None
     form = application.desired_form
     if application.seat_month is not None:
         return {"rebirth_form": form, "held": application.seat_source, "held_until": held_until(application),
-                "limit": quota_of(soul.tenant).get(form), "position": None, "queue_left": None, "grab_left": None,
+                "limit": services.quota_of(soul.tenant).get(form), "position": None, "queue_left": None, "grab_left": None,
                 "opens_at": None, "can_grab": False, "reason": None}
-    limit = quota_of(soul.tenant).get(form)
+    limit = services.quota_of(soul.tenant).get(form)
     if limit is None:
         return None
     line, free = waiting(soul.tenant, form), left(soul.tenant, form, limit)
     in_line = line.filter(pk=application.pk).exists()
     reason = None
     if not in_line:
-        reason = "soup_not_taken" if getattr(settings, "MENGPO_SOUP_REQUIRED", True) and needs_soup(soul) and soul.soup_taken_at is None else "not_in_line"
+        reason = "soup_not_taken" if getattr(settings, "MENGPO_SOUP_REQUIRED", True) and services.needs_soup(soul) and soul.soup_taken_at is None else "not_in_line"
     elif timezone.now() < grab_opens_at():
         reason = "rebirth_grab_not_open"
     elif free["grab"] <= 0:
@@ -172,8 +164,6 @@ def state_of(soul) -> dict | None:
 
 def grab(soul_id) -> dict:
     """The soul takes one of this month's open places. First come, first served under the hall's row lock."""
-    from apps.reincarnation.services import SoupNotTaken, assert_may_be_reborn, needs_soup, quota_of
-
     with transaction.atomic():
         soul = Soul.lock(soul_id)
         application = application_of(soul)
@@ -181,11 +171,11 @@ def grab(soul_id) -> dict:
             raise SeatRefused("rebirth_not_approved")
         if application.seat_month is not None:
             raise SeatRefused("rebirth_seat_held")
-        if getattr(settings, "MENGPO_SOUP_REQUIRED", True) and needs_soup(soul) and soul.soup_taken_at is None:
-            raise SoupNotTaken()
-        assert_may_be_reborn(soul)
+        if getattr(settings, "MENGPO_SOUP_REQUIRED", True) and services.needs_soup(soul) and soul.soup_taken_at is None:
+            raise services.SoupNotTaken()
+        services.assert_may_be_reborn(soul)
         hall = _lock_hall(soul)
-        limit = quota_of(hall).get(application.desired_form)
+        limit = services.quota_of(hall).get(application.desired_form)
         if limit is None:
             raise SeatRefused("rebirth_path_unlimited")
         if timezone.now() < grab_opens_at():
@@ -202,19 +192,17 @@ def spend(soul, form):
     A held place for this path is used as it is. Without one: the path must have a place left, and the soul must be
     near enough to the front of the line for the waiting half (or nobody else may be waiting at all). A place held for
     another path goes back to its month."""
-    from apps.reincarnation.services import RebirthQuotaFull, quota_of
-
     hall = _lock_hall(soul)
     application = application_of(soul)
     month, source = _month(), ""
     if application is not None and application.seat_month is not None and application.desired_form == form:
         month, source = application.seat_month, application.seat_source
     else:
-        limit = quota_of(hall).get(form)
+        limit = services.quota_of(hall).get(form)
         if limit is not None:
             free = left(hall, form, limit)
             if free["total"] <= 0:
-                raise RebirthQuotaFull(form, limit, limit - free["total"])
+                raise services.RebirthQuotaFull(form, limit, limit - free["total"])
             line = waiting(hall, form)
             others = line.exclude(soul_id=soul.pk).count()
             mine = application if application is not None and application.desired_form == form else None
@@ -229,20 +217,18 @@ def spend(soul, form):
 
 def allot_for_tenant(hall) -> int:
     """The waiting half, in order: each soul at the front gets a held place while one is free. Idempotent."""
-    from apps.reincarnation.services import assert_may_be_reborn, quota_of
-
     given = 0
-    for form, limit in quota_of(hall).items():
+    for form, limit in services.quota_of(hall).items():
         for application_id, soul_id in list(waiting(hall, form).values_list("pk", "soul_id")):
             if left(hall, form, limit)["queue"] <= 0:
                 break
             try:
                 with transaction.atomic():
                     soul = Soul.lock(soul_id)
-                    assert_may_be_reborn(soul)
+                    services.assert_may_be_reborn(soul)
                     fresh = _lock_hall(soul)
                     application = waiting(fresh, form).filter(pk=application_id).first()
-                    now = quota_of(fresh).get(form)
+                    now = services.quota_of(fresh).get(form)
                     if application is None or now is None or left(fresh, form, now)["queue"] <= 0:
                         continue
                     _hold(application, soul, SeatSource.QUEUE)
@@ -263,7 +249,7 @@ def remind_overdue(hall) -> int:
         # The condition is in the UPDATE, so two runs at once tell the hall once.
         if RebirthApplication.objects.filter(unreminded, pk=application.pk, seat_month__isnull=False).update(
                 seat_reminded_at=timezone.now()):
-            from apps.soul_accounts.rebirth import tell_rebirth_officers
+            from apps.soul_accounts.rebirth import tell_rebirth_officers  # cycle: rebirth -> services -> seats
 
             tell_rebirth_officers(application, "rebirth_seat_overdue")
             told += 1
@@ -271,9 +257,6 @@ def remind_overdue(hall) -> int:
 
 
 def _tell_soul(application):
-    from apps.events.services import EventService
-    from apps.notifications import messages
-
     params = {"kind": "rebirth_seat_given"}
     title, body = messages.render(messages.DEFAULT_LOCALE, params["kind"], params)
     EventService.notify_user(user=application.account.user, title=title, message=body, params=params,

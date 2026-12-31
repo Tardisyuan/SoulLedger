@@ -13,6 +13,7 @@ from apps.events.services import EventService
 from apps.ledger.services import LedgerService
 from apps.notifications import messages
 from apps.perm.checker import holders_or_hall_less_admins
+from apps.reincarnation import seats
 from apps.souls.models import Continent, Soul, SoulState
 
 #: 四大部洲人寿(docs/07 §人道「四大部洲」表,与《俱舍论》一致;南瞻部洲「寿不定,今百岁」)。
@@ -259,9 +260,13 @@ def assert_continent_applies(soul, rebirth_form, continent) -> None:
 
 def needs_soup(soul) -> bool:
     """按**原属**文明(与转世资格 `assert_rebirth_capable` 同一个依据):暂居他乡的地府灵魂照样要饮。"""
+    return soup_civilization(soul.home_civilization)
+
+
+def soup_civilization(civilization) -> bool:
     from apps.souls.models import Civilization
 
-    return soul.home_civilization == Civilization.CHINESE
+    return civilization == Civilization.CHINESE
 
 
 def drink_soup(soul):
@@ -306,8 +311,6 @@ def quota_of(tenant) -> dict:
 def quota_usage(tenant) -> dict:
     """{form: {"limit": int | None, "used": int, "held": int}} for this calendar month, every form listed. `used` counts
     the places held and not reborn yet (`held` of them)."""
-    from apps.reincarnation import seats
-
     limits = quota_of(tenant)
     return {form: {"limit": limits.get(form), "used": taken["queue"] + taken["grab"], "held": taken["held"]}
             for form, taken in seats.usage_by_form(tenant).items()}
@@ -505,8 +508,6 @@ class ReincarnationService:
             # inside, so two rebirths in one hall cannot both take the last place; a refusal leaves the soul waiting.
             quota_month, quota_source = None, ""
             if soul.tenant_id is not None:
-                from apps.reincarnation import seats
-
                 quota_month, quota_source = seats.spend(soul, rebirth_form)
 
             # Read the carry-over BEFORE the Reincarnation row exists. The

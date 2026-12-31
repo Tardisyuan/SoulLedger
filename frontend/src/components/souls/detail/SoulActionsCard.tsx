@@ -11,7 +11,8 @@ import { Button } from "@/src/components/ui/Button";
 import { SelectField, TextField } from "@/src/components/ui/Field";
 import { SoupBlock } from "@/src/components/souls/detail/SoupBlock";
 import { fatedText, lifespanNotYet } from "@/src/components/souls/detail/CapturePanel";
-import { formatHistoricalDate, formatListDate } from "@/lib/utils";
+import { formatListDate } from "@soulledger/core/domain/dates";
+import { formatHistoricalDate } from "@/lib/utils";
 
 /** 四大部洲(docs/07 §人道),`Soul.Continent` 的次序。 */
 const CONTINENTS = ["DONGSHENG", "NANZHAN", "XINIU", "BEIJULU"] as const;

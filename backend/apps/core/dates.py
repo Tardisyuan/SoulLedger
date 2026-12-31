@@ -6,6 +6,7 @@ from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 from django.db.models import Q
+from django.utils import timezone
 
 from apps.core.query_params import parse_date_param  # noqa: F401  re-exported
 from apps.core.tenant import request_tenant
@@ -47,3 +48,13 @@ def date_range_q(params, field, tz) -> Q:
     if end and end < date.max and (upper := _midnight(end + timedelta(days=1), tz)) is not None:
         q &= Q(**{f"{field}__lt": upper})
     return q
+
+
+def hall_zone(tenant) -> ZoneInfo:
+    """The hall's time zone; UTC without a hall."""
+    return ZoneInfo(tenant.hall_timezone if tenant is not None else "UTC")
+
+
+def hall_today(tenant, now=None) -> date:
+    """Today in the hall (user 2027-01-01): every rule that asks "has the day come" asks the hall's calendar, not UTC's."""
+    return (now or timezone.now()).astimezone(hall_zone(tenant)).date()

@@ -17,6 +17,7 @@ from apps.core.tenant import is_civilization_admin, is_hall_less_admin, request_
 from apps.ledger.serializers import StatuteSnapshotField
 from apps.org.ownership import check_owner_org, owner_org_field
 from apps.perm.filters import DataScopeFilter
+from apps.reincarnation import seats
 from apps.soul_accounts.rebirth import approved_cross_application, target_hall_of
 from apps.soul_accounts.serializers import TargetHallSerializer
 from apps.souls import acheron
@@ -842,8 +843,6 @@ class SoulSerializer(ArchiveSerializerMixin, FieldPermissionMixin, serializers.M
         return approved_desired_form(obj)
 
     def get_rebirth_seat_held_until(self, obj) -> datetime.datetime | None:
-        from apps.reincarnation import seats
-
         if obj.current_state != SoulState.REINCARNATING:
             return None
         application = seats.application_of(obj)
