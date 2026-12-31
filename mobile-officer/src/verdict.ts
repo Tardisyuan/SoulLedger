@@ -159,9 +159,10 @@ export function waitedDays(j: { claimable_since?: string | null; created_at: str
   return Number.isNaN(since) ? 0 : Math.max(0, Math.floor((now - since) / (DAY * 1000)));
 }
 
-/** 还在候审:还到不了可认领的那天(枉死城候至阳寿、埃及入殿前、城隍未解送 …),期限还没开始。 */
+/** 还在候审:还到不了可认领的那天(枉死城候至阳寿、埃及入殿前、城隍未解送 …),期限还没开始。
+ * 异端审判未裁(`heresy_trial_open`)只挡落印,不算候审:照样能认领,期限照走。 */
 export function heldBeforeClaim(j: { conclude_refusal?: string | null; held_until?: string | null; duat_stage?: string | null }): boolean {
-  return !!j.conclude_refusal || isHeldUntilFatedDate(j) || isDuatBarred(j);
+  return (!!j.conclude_refusal && j.conclude_refusal !== "heresy_trial_open") || isHeldUntilFatedDate(j) || isDuatBarred(j);
 }
 
 /**

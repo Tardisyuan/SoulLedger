@@ -177,6 +177,7 @@ describe("按住落印", () => {
     expect(verdictFailure(t, refused({ detail: "未受洗的灵魂不入炼狱。", code: "purgatory_unbaptized" }))).toBe("未受洗的灵魂不入炼狱。");
     expect(verdictFailure(t, refused({ detail: "Not allowed." }))).toBe("Not allowed.");
     expect(verdictFailure(t, refused({ detail: "x", code: "fail_reason_required" }))).toBe("judgment.fail_reason_errors.fail_reason_required");
+    expect(verdictFailure(t, refused({ detail: "English.", code: "heresy_trial_open" }))).toBe("judgment.claim.heresy_trial_open");
     expect(verdictFailure(t, new Error("network"))).toBe("officer_app.state.error_title");
   });
 
