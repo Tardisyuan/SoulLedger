@@ -332,6 +332,8 @@ export function Sheet({ open, onClose, edge, closeLabel, children }: { open: boo
   return (
     <BottomSheetModal
       ref={ref}
+      // The library's default makes the whole sheet ONE element on iOS: VoiceOver could not reach a single button in it.
+      accessible={false}
       onDismiss={dismissed}
       animationConfigs={timing}
       gestureEventsHandlersHook={useSheetGestures}

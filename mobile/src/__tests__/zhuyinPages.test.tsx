@@ -65,6 +65,8 @@ describe("the bottom sheet's release (交互与动效 第 2 轮 原型 06)", () 
     );
     await act(async () => {});
     expect(screen.UNSAFE_getByType(BottomSheetModal).props.gestureEventsHandlersHook).toBe(useSheetGestures);
+    // iOS: `accessible` (the library's default) would fold every button of the sheet into one element.
+    expect(screen.UNSAFE_getByType(BottomSheetModal).props.accessible).toBe(false);
     expect(screen.getByText("内容")).toBeTruthy();
   });
 
