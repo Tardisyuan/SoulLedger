@@ -45,3 +45,12 @@ export const CITY_GOD_BUREAU_PRESETS: Readonly<Record<(typeof CITY_GOD_RANKS)[nu
   PREFECTURE: PREFECTURE_BUREAUS,
   PROVINCE: CITY_GOD_BUREAU_GROUPS.flatMap((g) => g.bureaus),
 };
+
+/** 地名输入框里的字并进已有的:「金陵、长安」按顿号、逗号、分号拆开,重复的(不分大小写)不加。 */
+export function mergeRegions(regions: readonly string[], draft: string): string[] {
+  const next = [...regions];
+  for (const value of draft.split(/[、，,；;]/).map((r) => r.trim())) {
+    if (value && !next.some((r) => r.toLowerCase() === value.toLowerCase())) next.push(value);
+  }
+  return next;
+}

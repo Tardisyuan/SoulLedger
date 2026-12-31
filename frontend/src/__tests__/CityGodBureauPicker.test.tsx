@@ -4,7 +4,7 @@
  */
 import { useState } from "react";
 import { render, screen, fireEvent, within } from "@testing-library/react";
-import { CITY_GOD_BUREAU_PRESETS } from "@soulledger/core/domain/cityGods";
+import { CITY_GOD_BUREAU_PRESETS, mergeRegions } from "@soulledger/core/domain/cityGods";
 import { BureauPicker } from "@/src/components/city-gods/CityGodEditor";
 
 jest.mock("@/src/contexts/I18nContext", () => require("./support/mocks").i18nMock({ actual: true, params: "json", locale: "zh-Hans", hydrated: true }));
@@ -48,4 +48,9 @@ it("replacing ticks the officer made asks first", async () => {
 it("no rank, no preset button", () => {
   render(<Harness rank="" initial={[]} />);
   expect(screen.queryByTestId("city-god-bureau-preset")).toBeNull();
+});
+
+it("mergeRegions splits several names typed at once, trims them and adds none twice", () => {
+  expect(mergeRegions(["Lin'an"], " 金陵、长安,金陵；LIN'AN ")).toEqual(["Lin'an", "金陵", "长安"]);
+  expect(mergeRegions(["金陵"], "  ")).toEqual(["金陵"]);
 });
