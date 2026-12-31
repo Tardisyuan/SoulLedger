@@ -170,6 +170,14 @@ class TestCreate:
         assert "url" in field_errors(resp)
         assert WebhookConfig.objects.count() == 0
 
+    @pytest.mark.parametrize("retries", [0, 6, 999])
+    def test_more_retries_than_the_delivery_makes_are_refused(self, users, cn_key, retries):
+        body = {"api_key": str(cn_key[0].id), "url": PUBLIC_URL, "max_retries": retries}
+        resp = users["admin"].post(ADMIN_URL, body, format="json")
+        assert resp.status_code == status.HTTP_400_BAD_REQUEST
+        assert "max_retries" in field_errors(resp)
+        assert WebhookConfig.objects.count() == 0
+
     def test_an_unknown_event_is_refused(self, users, cn_key):
         resp = users["admin"].post(
             ADMIN_URL, {"api_key": str(cn_key[0].id), "url": PUBLIC_URL, "events": ["DEATH_SYNC_PROCESED"]},

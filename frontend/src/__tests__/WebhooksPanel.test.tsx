@@ -37,7 +37,7 @@ jest.mock("@soulledger/core/api", () => ({
 }));
 const { deathSyncApi } = jest.requireMock("@soulledger/core/api") as { deathSyncApi: Record<string, jest.Mock> };
 
-let mockUser: { id: number; username: string; role: string; permissions: string[] } | null = null;
+let mockUser: { id: number; username: string; role: string; permissions: string[]; tenant?: object | null } | null = null;
 jest.mock("@/src/contexts/TenantContext", () => ({ useTenant: () => ({ user: mockUser }) }));
 jest.mock("@/src/contexts/I18nContext", () => require("./support/mocks").i18nMock({ actual: true, zh: "stable", formatDateTime: (v: string) => `dt(${v})`, locale: "zh-Hans", hydrated: true }));
 jest.mock("@/src/contexts/ToastContext", () => require("./support/mocks").toastMock());
@@ -106,7 +106,7 @@ function renderRoute(ui: ReactNode = <WebhooksRoute />) {
 beforeEach(() => {
   jest.clearAllMocks();
   mockPath = "/death-sync/webhooks";
-  mockUser = { id: 1, username: "yama", role: "ADMIN", permissions: [] };
+  mockUser = { id: 1, username: "yama", role: "ADMIN", permissions: [], tenant: { code: "CN_DIYU" } };
   deathSyncApi.webhooks.mockResolvedValue(page([hook(), hook({ id: "w2", url: "https://hooks.example.org/old", is_active: false, events: [] })]));
   deathSyncApi.webhookEventTypes.mockResolvedValue({ data: EVENT_TYPES });
   deathSyncApi.apiKeys.mockResolvedValue(
@@ -160,6 +160,13 @@ describe("access", () => {
     expect(within(disabled).getByRole("button", { name: tZh("death_sync.webhooks.enable") })).toBeInTheDocument();
     expect(deathSyncApi.webhooks).toHaveBeenCalledWith({ page: "1" });
   });
+});
+
+it("an administrator without a hall has no key to hang a webhook on, so no 新建 button", async () => {
+  mockUser = { ...mockUser!, tenant: null };
+  renderRoute();
+  await screen.findByText("https://hooks.example.org/a");
+  expect(screen.queryByRole("button", { name: tZh("death_sync.webhooks.create") })).toBeNull();
 });
 
 describe("create: the checklist comes from the server and the secret is shown once", () => {

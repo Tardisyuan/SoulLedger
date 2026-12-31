@@ -13,6 +13,7 @@ from apps.death_sync.models import (
 )
 from apps.death_sync.services import PROGRESS_STAGES
 from apps.events.models import EventType, EventWebhookDelivery
+from apps.events.tasks import MAX_ATTEMPTS
 
 
 class ExternalApiKeySerializer(serializers.ModelSerializer):
@@ -98,6 +99,10 @@ def validate_webhook_url_field(value):
     return value
 
 
+#: The delivery task stops at MAX_ATTEMPTS whatever the row says; a larger number would be a promise nothing keeps.
+MAX_RETRIES_KWARGS = {"max_retries": {"min_value": 1, "max_value": MAX_ATTEMPTS}}
+
+
 class WebhookConfigSerializer(serializers.ModelSerializer):
     """Serializer for WebhookConfig (the self-service, API-key endpoint).
 
@@ -125,6 +130,7 @@ class WebhookConfigSerializer(serializers.ModelSerializer):
             'timeout_seconds', 'create_time', '_signing_secret',
         ]
         read_only_fields = ['create_time']
+        extra_kwargs = MAX_RETRIES_KWARGS
 
     def validate_url(self, value):
         return validate_webhook_url_field(value)
@@ -236,6 +242,7 @@ class AdminWebhookConfigSerializer(serializers.ModelSerializer):
             "_signing_secret",
         ]
         read_only_fields = ["create_time", "update_time"]
+        extra_kwargs = MAX_RETRIES_KWARGS
 
     def validate_url(self, value):
         return validate_webhook_url_field(value)
