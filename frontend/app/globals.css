@@ -2005,6 +2005,14 @@ html.theme-switching *::after {
       height: 44px;
       transform: translate(-50%, -50%);
     }
+    /* 包着勾选框的标签:扩大层在勾选框下面,直接点到框上时由框自己收。 */
+    label.tap {
+      isolation: isolate;
+    }
+    label.tap > input {
+      position: relative;
+      z-index: 1;
+    }
   }
 
   /* 触屏输入框 16 / 24(设计参照 §8,用户采纳):iOS 对小于 16px 的输入框聚焦时整页放大。只在粗指针下,桌面不变;
