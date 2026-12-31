@@ -538,6 +538,7 @@ def carry_out(soul, tenant, fate, judges, stats):
     if fate in ("reborn", "full"):
         form = "HUMAN" if soul.home_civilization == "CHINESE" else "OTHER"
         ReincarnationService.complete_rebirth(soul=soul, disposition=None, new_identity=f"{soul.name}·来世", rebirth_form=form)
+        PLANNED.pop(soul.pk, None)  # the new life starts from what it inherited, not from the last life's score
         mark(soul.pk, name, "reborn")
     stats[fate] = stats.get(fate, 0) + 1
 
