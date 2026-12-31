@@ -15,6 +15,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import TokenError
 
+from apps.core.cache import count_in_window
 from apps.core.idempotency import idempotent
 from apps.core.problems import ProblemSerializer, problem
 from apps.soul_accounts import mfa as soul_mfa
@@ -82,10 +83,7 @@ def rate_limited(keys) -> bool:
 
 def count_failure(keys) -> int:
     """三层各记一次;→ 这个编号在这台机器上还能再错几次(两层编号预算里小的那个)。"""
-    counts = []
-    for key in keys:
-        counts.append(cache.get(key, 0) + 1)
-        cache.set(key, counts[-1], timeout=LOGIN_WINDOW_SECONDS)
+    counts = [count_in_window(cache, key, LOGIN_WINDOW_SECONDS) for key in keys]
     return max(0, min(CODE_ATTEMPTS - counts[1], CODE_ALL_IPS_ATTEMPTS - counts[2]))
 
 

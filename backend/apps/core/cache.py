@@ -75,3 +75,17 @@ class FailOpenRedisCache(RedisCache):
 
     def touch(self, key, timeout=DEFAULT_TIMEOUT, version=None):
         return self._guard(False, "touch", key, timeout, version)
+
+
+def count_in_window(cache, key, timeout):
+    """One more in a sliding window -> the new count. `add` + `incr`, atomic in Redis: a read, then `set(n + 1)`, let
+    parallel failures all read the same n and spend one try between them."""
+    cache.add(key, 0, timeout=timeout)
+    try:
+        n = cache.incr(key)
+    except ValueError:  # expired between the two calls
+        cache.add(key, 1, timeout=timeout)
+        n = 1
+    # Each one pushes the end of the window back.
+    cache.touch(key, timeout)
+    return n

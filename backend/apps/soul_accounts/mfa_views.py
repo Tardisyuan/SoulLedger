@@ -23,6 +23,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.core.cache import count_in_window
 from apps.core.problems import problem
 from apps.soul_accounts import device_login, mfa
 from apps.soul_accounts import services as svc
@@ -122,14 +123,13 @@ class SoulMfaVerifyView(APIView):
         body.is_valid(raise_exception=True)
         data = body.validated_data
         ip_key = _ip_key(request)
-        ip_failures = cache.get(ip_key, 0)
-        if ip_failures >= IP_ATTEMPTS:
+        if cache.get(ip_key, 0) >= IP_ATTEMPTS:
             return _refuse("rate_limited", status.HTTP_429_TOO_MANY_REQUESTS)
         ip, agent = get_client_ip(request), request.META.get("HTTP_USER_AGENT", "")[:500]
         account = mfa.account_from_pending(data["pending_token"])
         jti = mfa.pending_jti(data["pending_token"]) if account is not None else ""
         if account is None or mfa.core.pending_used(jti):
-            cache.set(ip_key, ip_failures + 1, timeout=LOGIN_WINDOW_SECONDS)
+            count_in_window(cache, ip_key, LOGIN_WINDOW_SECONDS)
             return _refuse("pending_invalid", status.HTTP_401_UNAUTHORIZED)
         username = f"soul:{account.soul.soul_code}"[:150]
         outcome = mfa.verify_second_step(
@@ -138,7 +138,7 @@ class SoulMfaVerifyView(APIView):
         if outcome["code"] != "ok":
             # 过期不计 IP 次数(与账号锁同一规则:慢手或钟差不是猜)。
             if outcome["code"] != "expired":
-                cache.set(ip_key, ip_failures + 1, timeout=LOGIN_WINDOW_SECONDS)
+                count_in_window(cache, ip_key, LOGIN_WINDOW_SECONDS)
             LoginLog.objects.create(user=account.user, username=username, status="FAILED", ip_address=ip,
                                     user_agent=agent, failure_reason=f"mfa_{outcome['code']}")
             return _refuse_outcome(outcome)

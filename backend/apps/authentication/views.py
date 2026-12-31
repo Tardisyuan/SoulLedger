@@ -35,6 +35,7 @@ logger = logging.getLogger(__name__)
 from apps.audit.models import AuditAction
 from apps.audit.signals import create_batch_audit_log
 from apps.authentication.models import UserRole, is_assignable_role
+from apps.core.cache import count_in_window as _count
 from apps.core.csv_safe import csv_safe
 from apps.core.exports import record_export
 from apps.core.permissions import CodenamePermission, IsAdminPermission, IsGlobalAdminPermission, TenantPermission
@@ -902,20 +903,6 @@ def _username_rate_key(username):
     return f"login_rate:user:{digest}"
 
 
-def _count(cache, key, timeout):
-    """`cache.add` + `cache.incr`, atomic in Redis, as `pwd_reset_tries` below. A read, then
-    `set(n + 1)`, let parallel failures all read the same n and spend one try between them."""
-    cache.add(key, 0, timeout=timeout)
-    try:
-        n = cache.incr(key)
-    except ValueError:  # expired between the two calls
-        cache.add(key, 1, timeout=timeout)
-        n = 1
-    # Sliding window, as before the counter went atomic: each failure pushes the end back.
-    cache.touch(key, timeout)
-    return n
-
-
 def _trusted_device(request, username) -> bool:
     """The browser holds a live MFA 「30 天内不再询问」 token for the account this name points at.
 
@@ -1386,7 +1373,7 @@ def reset_password_request(request):
         return _rate_limited(
             max(1, math.ceil(until - time.time())) if until else RESET_REQUEST_WINDOW_SECONDS
         )
-    cache.set(rate_limit_key, attempts + 1, timeout=RESET_REQUEST_WINDOW_SECONDS)
+    _count(cache, rate_limit_key, RESET_REQUEST_WINDOW_SECONDS)
     cache.set(until_key, time.time() + RESET_REQUEST_WINDOW_SECONDS, timeout=RESET_REQUEST_WINDOW_SECONDS)
 
     # Check if user exists (but always return success for security)

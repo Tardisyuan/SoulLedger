@@ -1,0 +1,59 @@
+"""Parallel failures each spend a try. The soul login read the count and wrote back n + 1, so 40 wrong passwords sent at
+once were counted as 9 to 13 and the lock came late (measured 2026-12-31)."""
+import threading
+import time
+from unittest import mock
+
+from django.core.cache import cache
+
+from apps.core.cache import count_in_window
+from apps.soul_accounts import me_views
+
+N = 40
+
+
+class SlowRead:
+    """The real cache, whose `get` answers late: every parallel reader holds the same old count, as over a network."""
+
+    def get(self, *args):
+        value = cache.get(*args)
+        time.sleep(0.05)
+        return value
+
+    def __getattr__(self, name):
+        return getattr(cache, name)
+
+
+def _at_once(fn):
+    gate, errors = threading.Barrier(N), []
+
+    def run():
+        gate.wait()
+        try:
+            fn()
+        except Exception as e:  # noqa: BLE001 -- reported by the assert below
+            errors.append(e)
+
+    threads = [threading.Thread(target=run) for _ in range(N)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert errors == []
+
+
+def test_parallel_soul_login_failures_are_all_counted(monkeypatch):
+    monkeypatch.setattr(me_views, "cache", SlowRead())
+    keys = me_views._rate_keys("203.0.113.7", "ATOMIC0001")
+    cache.delete_many(list(keys))
+    _at_once(lambda: me_views.count_failure(keys))
+    assert [cache.get(k) for k in keys] == [N] * 3
+    assert me_views.rate_limited(keys)
+    cache.delete_many(list(keys))
+
+
+def test_a_key_that_expires_between_the_two_calls_starts_again_and_keeps_an_end():
+    store = mock.Mock()
+    store.incr.side_effect = ValueError
+    assert count_in_window(store, "k", 9) == 1
+    store.touch.assert_called_once_with("k", 9)
