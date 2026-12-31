@@ -368,6 +368,15 @@ describe("the four notices (1f)", () => {
     expect(sessionStorage.getItem("soulledger.officer_assist.off.7")).toBe("1");
   });
 
+  it("①b the month's budget is used up: says until when, not 「没有开通」, and the entry stays", async () => {
+    scripts.push(refuse(503, { detail: "x", code: "assistant_month_used" }));
+    await openAndAsk();
+    expect(await screen.findByText("本月助手已停用，下月 1 日恢复")).toBeInTheDocument();
+    expect(screen.queryByText("本殿还没有开通问一问")).not.toBeInTheDocument();
+    fireEvent.click(within(screen.getByTestId("officer-assist-panel")).getByRole("button", { name: "关闭" }));
+    expect(screen.getByTestId("officer-assist-entry")).toBeInTheDocument();
+  });
+
   it("② rate limited: says when asking opens again, and keeps the question", async () => {
     const at = new Date(2026, 8, 29, 11, 2);
     scripts.push(refuse(429, { detail: "提问太频繁", code: "rate_limited", retry_at: at.toISOString() }));

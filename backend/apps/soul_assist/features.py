@@ -41,7 +41,7 @@ def json_list(text, key):
 
 
 class FeatureUnavailableError(Exception):
-    """`code` 与问一问同一套:assistant_not_configured / assistant_unavailable / assistant_busy。"""
+    """`code` 与问一问同一套:assistant_not_configured / assistant_month_used / assistant_unavailable / assistant_busy。"""
 
     def __init__(self, code, status=503):
         super().__init__(code)
@@ -87,7 +87,7 @@ def complete(feature, request, *, system, prompt, facts="", tools=(), run_tool=N
     tenant = getattr(request, "tenant", None)
     if conn is None and not enabled(request):
         record_usage(feature, tenant, "not_configured")
-        raise FeatureUnavailableError("assistant_not_configured")
+        raise FeatureUnavailableError(service.officer_closed(request).code)
     backup = None
     if conn is None:
         eff = config.effective()

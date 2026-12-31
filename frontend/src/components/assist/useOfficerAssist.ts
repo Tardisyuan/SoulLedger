@@ -42,6 +42,7 @@ const OFF_KEY = (userId: number) => `soulledger.officer_assist.off.${userId}`;
 
 export type OfficerAssistFailure =
   | { kind: "not_configured" }
+  | { kind: "month_used" }
   | { kind: "limited"; retryAt: string | null }
   | { kind: "unanswered"; question: string; at: string; timeout: boolean };
 
@@ -262,6 +263,10 @@ export function useOfficerAssist(wide: boolean) {
           }
           // Every refusal the officer can wait out keeps the question in the box.
           setDraft(question);
+          if (code === "assistant_month_used") {
+            setFailure({ kind: "month_used" });
+            return;
+          }
           if (code === "rate_limited") {
             setFailure({ kind: "limited", retryAt: officerAssistRetryAt(error) });
             return;

@@ -259,6 +259,8 @@ function Chat({ assist, tab, onClose }: { assist: OfficerAssist; tab: TabKey; on
             ? t("officer_assist.limited_later")
             : code === "assistant_not_configured"
               ? t("officer_assist.not_configured_title")
+              : code === "assistant_month_used"
+                ? t("officer_assist.month_used_title")
               : t("officer_assist.unanswered")
         );
       })

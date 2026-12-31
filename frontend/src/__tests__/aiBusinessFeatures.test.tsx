@@ -101,6 +101,7 @@ describe("AuditAskBox", () => {
 
   it.each([
     ["assistant_not_configured", "audit_ask.not_configured"],
+    ["assistant_month_used", "audit_ask.month_used"],
     ["assistant_unavailable", "audit_ask.unavailable"],
     ["assistant_busy", "audit_ask.busy"],
   ])("a %s refusal leaves only a note", async (code, key) => {

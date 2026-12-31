@@ -176,7 +176,7 @@
  "apps/soul_accounts/tasks.py": 5,
  "apps/soul_accounts/views.py": 4,
  "apps/soul_assist/admin_serializers.py": 2,
- "apps/soul_assist/admin_views.py": 7,
+ "apps/soul_assist/admin_views.py": 6,
  "apps/soul_assist/ask_data/executor.py": 2,
  "apps/soul_assist/ask_data/service.py": 3,
  "apps/soul_assist/config.py": 6,

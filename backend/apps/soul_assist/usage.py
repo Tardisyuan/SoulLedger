@@ -87,8 +87,8 @@ def month_spend(prices, month=None):
 ALERT_SHARE = 0.8
 
 #: 月份按 `settings.TIME_ZONE`(UTC)滚动 —— 用户 2026-09-29 定:不改,只说清楚。北京时间比 UTC 早 8 小时,
-#: 所以每月 1 日北京时间 08:00 才换月、才重开。改这句话前先看 `_month_key` 用的时区。
-ROLLOVER_TEXT = "每月 1 日 08:00(北京时间)"
+#: 所以每月 1 日北京时间 08:00 才换月、才重开。写成 UTC:看的人分在四个文明,不都按北京时间。改这句话前先看 `_month_key` 用的时区。
+ROLLOVER_TEXT = "每月 1 日 0 点(UTC)"
 
 
 def _month_key(moment=None):

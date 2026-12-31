@@ -56,7 +56,7 @@ function makeConfig(over: Partial<AssistAdminConfig> = {}): AssistAdminConfig {
     api_key_slot: "custom:llm.example",
     api_keys: { "custom:llm.example": { set: true, last4: "8f3c", set_at: "2026-09-02T00:00:00Z", source: "page" } },
     eval_soul_account: "11111111-1111-1111-1111-111111111111", eval_officer: 9,
-    month_rolls_over_at: "每月 1 日 08:00(北京时间)", overridden: [],
+    month_rolls_over_at: "每月 1 日 0 点(UTC)", overridden: [],
     read_only: { max_concurrent: 8, timeout_seconds: 22, stream_total_seconds: 60, primary_first_token_seconds: 12,
       history_turns: 20, retention_days: 30 },
     ...over,
@@ -268,9 +268,9 @@ describe("the config draft", () => {
     expect(screen.getByText(/部署方已关闭助手/)).toBeInTheDocument();
   });
 
-  it("says when the month rolls over, in Beijing time", async () => {
+  it("says when the month rolls over, in UTC", async () => {
     await renderConfig();
-    expect(screen.getByText(/每月 1 日早上 8 点（北京时间）/)).toBeInTheDocument();
+    expect(screen.getByText(/每月 1 日 0 点（UTC）/)).toBeInTheDocument();
   });
 
   it("lists the read-only settings with their reasons, as a <dl>, not inputs", async () => {

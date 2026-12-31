@@ -46,6 +46,7 @@ class ProblemCode(StrEnum):
     ASSIGNED_TO_OTHER = "assigned_to_other"
     ASSIGNEE_OUT_OF_SCOPE = "assignee_out_of_scope"
     ASSISTANT_BUSY = "assistant_busy"
+    ASSISTANT_MONTH_USED = "assistant_month_used"
     ASSISTANT_NOT_CONFIGURED = "assistant_not_configured"
     ASSISTANT_UNAVAILABLE = "assistant_unavailable"
     AT_CITY_GOD = "at_city_god"

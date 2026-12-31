@@ -147,7 +147,7 @@ class ConfigSerializer(serializers.Serializer):
                                      help_text="每个存过 key 的平台一格(键同 api_key_slot):换到那个平台不必重填 key")
     eval_soul_account = serializers.UUIDField(allow_null=True, help_text="只读;由 POST eval/identities/ 设置")
     eval_officer = serializers.IntegerField(allow_null=True, help_text="只读;由 POST eval/identities/ 设置")
-    month_rolls_over_at = serializers.CharField(help_text="月度上限按 UTC 月份滚动,写成北京时间给管理员看")
+    month_rolls_over_at = serializers.CharField(help_text="月度上限按 UTC 月份滚动")
     overridden = serializers.ListField(child=serializers.CharField(), help_text="页面改过(不再跟 env)的键")
     read_only = ReadOnlySettingsSerializer()
 

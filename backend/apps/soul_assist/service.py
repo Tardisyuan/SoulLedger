@@ -174,15 +174,26 @@ def officer_enabled_for(request) -> bool:
     **没有殿的 ADMIN 只看全局开关** —— ADMIN 是唯一跨殿的角色(`apps/core/tenant.py`),
     令牌里可以不带殿;带了殿的 ADMIN 与别人一样读那个殿的开关。没有殿的非 ADMIN 到不了这里
     (`TenantPermission` 先拒),万一到了也答关。"""
+    usage.maybe_reopen()
+    return config.effective().enabled and _hall_switch(request)
+
+
+def _hall_switch(request) -> bool:
     from apps.core.tenant import is_hall_less_admin
 
-    usage.maybe_reopen()
-    if not config.effective().enabled:
-        return False
     tenant = getattr(request, "tenant", None)
     if tenant is None:
         return is_hall_less_admin(request.user)
     return (tenant.settings or {}).get("assistant_enabled") is True
+
+
+def officer_closed(request) -> AssistError:
+    """为什么答不了官员:殿开着、只是本月花费到了上限,就说本月停用、何时恢复;其余是「没开通」。
+    (上限关的是全局开关,官员以前看到「本殿尚未开通助手」,会去找本殿管理员,而他什么也做不了。)"""
+    cfg = config.effective()
+    if _hall_switch(request) and cfg.env_enabled and not cfg.switch and cfg.cap_closed_for:
+        return AssistError("本月助手已停用,下月 1 日恢复。", "assistant_month_used", 503)
+    return AssistError("本殿尚未开通助手。", "assistant_not_configured", 503)
 
 
 def officer_asker(request, screen, lang):
@@ -198,7 +209,7 @@ def officer_asker(request, screen, lang):
 def officer_answer(request, question, screen, *, locale, conversation_id=None, new=False, stream=False):
     if not officer_enabled_for(request):
         usage.record("officer", getattr(request, "tenant", None), "not_configured")
-        raise AssistError("本殿尚未开通助手。", "assistant_not_configured", 503)
+        raise officer_closed(request)
     if conversation_id is not None:
         # 接着问:上下文(事实头、检索)按这段会话原来的页面算,不按现在所在的页 —— 不然同一段对话
         # 前后换了上下文(第三十九批 O-13 第 5 条)。找不到的会话照旧在 `conversation_for` 里答 404。

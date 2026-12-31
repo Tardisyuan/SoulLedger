@@ -119,9 +119,9 @@ def test_rebirth_cooldown_provisioning_and_assistant_notices_are_localized(judge
          "灵魂「孟婆之魂」已登记死亡,但灵魂账号没有开成。请运行 backfill_soul_accounts 补开。",
          "Soul 孟婆之魂 is registered as dead, but its soul account was not opened. Run backfill_soul_accounts to open it."),
         ("assistant_cap_closed", {"spent": "10.00", "cap": "10.00"}, "助手已自动关闭:本月花费到达上限",
-         "本月估算花费 10.00 已到上限 10.00,助手总开关已自动关闭。次月 1 日早上 8 点(北京时间)会自动重开;也可以到「助手管理」页调高上限后手动打开。",
+         "本月估算花费 10.00 已到上限 10.00,助手总开关已自动关闭。次月 1 日 0 点(UTC)会自动重开;也可以到「助手管理」页调高上限后手动打开。",
          "Estimated spend this month, 10.00, has reached the cap of 10.00, and the assistant master switch is off. "
-         "It switches back on by itself on the 1st at 8:00 Beijing time, or raise the cap on the Assistant admin page "
+         "It switches back on by itself on the 1st at 00:00 UTC, or raise the cap on the Assistant admin page "
          "and switch it on by hand."),
     ]
     for kind, extra, zh_title, zh_body, en_body in cases:

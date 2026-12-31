@@ -246,7 +246,10 @@ def test_the_hall_list_counts_souls_homed_there_and_toggles_with_an_audit(api, c
 
     Soul.objects.create(name="甲", tenant=cn_tenant)
     Soul.objects.create(name="乙", tenant=eu_tenant, home_tenant=cn_tenant)  # 暂居 EU,原属 CN
-    halls = {h["code"]: h for h in api.get(f"{BASE}halls/").data}
+    cn_tenant.hall_name = "第五殿"
+    cn_tenant.save(update_fields=["hall_name"])
+    halls = {h["code"]: h for h in api.get(f"{BASE}halls/", HTTP_ACCEPT_LANGUAGE="zh-Hans").data}
+    assert halls["CN_DIYU"]["display_name"] == "第五殿"  # the hall's own name, not 「Chinese Afterlife」
     assert halls["CN_DIYU"]["souls_homed"] == 2 and halls["EU_HEAVEN_HELL"]["souls_homed"] == 0
     assert halls["CN_DIYU"]["assistant_enabled"] is False
     body = api.patch(f"{BASE}halls/{cn_tenant.pk}/", {"assistant_enabled": True}, format="json").data
@@ -338,13 +341,33 @@ def test_the_admin_is_warned_once_at_80_percent_before_the_cap_closes_it(api, ad
     assert config.effective().enabled is False
     assert titles() == ["助手本月花费已到上限的 80%", "助手已自动关闭:本月花费到达上限"]
     messages = " ".join(UserNotification.objects.filter(user=admin).values_list("message", flat=True))
-    assert messages.count("早上 8 点(北京时间)") == 2  # 提醒与关闭都说清楚何时换月
+    assert messages.count("1 日 0 点(UTC)") == 2  # 提醒与关闭都说清楚何时换月
 
 
 def _close_by_cap(api, soul):
     _patch(api, prices={"env-model": {"input": 1_000_000, "output": 1_000_000}}, monthly_cap=1)
     assert _soul_ask(soul).status_code == 200
     assert config.effective().enabled is False
+
+
+def test_an_officer_is_told_the_month_is_used_up_and_a_hall_that_never_opened_is_not(api, cn_tenant, eu_tenant, judge_user):
+    """The cap closes the global switch: 「本殿尚未开通助手」 sent officers to a hall admin who could do nothing."""
+    _enable(cn_tenant)
+    _, soul = ready_soul(cn_tenant)
+    _close_by_cap(api, soul)
+    ask = {"question": "怎么办案?", "screen": "other"}
+    refused = officer_client(judge_user).post("/api/v1/assist/", ask, format="json")
+    assert (refused.status_code, refused.data["code"]) == (503, "assistant_month_used")
+    cn_tenant.settings = {**cn_tenant.settings, "assistant_enabled": False}
+    cn_tenant.save(update_fields=["settings"])
+    assert officer_client(judge_user).post("/api/v1/assist/", ask, format="json").data["code"] == "assistant_not_configured"
+
+
+def test_switched_off_by_hand_is_not_the_month(api, cn_tenant, judge_user):
+    _enable(cn_tenant)
+    _patch(api, enabled=False)
+    body = officer_client(judge_user).post("/api/v1/assist/", {"question": "怎么办案?", "screen": "other"}, format="json").data
+    assert body["code"] == "assistant_not_configured"
 
 
 def _pretend_it_is_a_later_month():

@@ -214,12 +214,12 @@ function Chat({ assist }: { assist: OfficerAssist }) {
     if (follow) toBottom();
   }, [thread.messages.length, pending, failure, follow]);
 
-  if (failure?.kind === "not_configured") {
+  if (failure?.kind === "not_configured" || failure?.kind === "month_used") {
     return (
       <div className="flex-1 overflow-y-auto overscroll-contain p-4">
         <Notice role="alert">
-          <p className="mb-1 text-sm text-[oklch(var(--color-ink))]">{t("officer_assist.not_configured_title")}</p>
-          <p>{t("officer_assist.not_configured_body")}</p>
+          <p className="mb-1 text-sm text-[oklch(var(--color-ink))]">{t(`officer_assist.${failure.kind}_title`)}</p>
+          <p>{t(`officer_assist.${failure.kind}_body`)}</p>
         </Notice>
       </div>
     );

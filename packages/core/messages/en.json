@@ -4285,6 +4285,7 @@
       "revoked_ok": "Key revoked",
       "revoke_failed": "Could not revoke the key",
       "create_failed": "Could not create the key",
+      "create_name_taken": "This hall already has an active key with that name. Choose another.",
       "create_no_tenant": "Enter a hall first: an API key belongs to one hall",
       "no_keys": "No API keys yet",
       "shown_title": "New key (shown once)",
@@ -8072,6 +8073,8 @@
     "limited_later": "Too many questions this hour. You can ask again later.",
     "not_configured_title": "Ask is not open at this hall yet",
     "not_configured_body": "An administrator turns it on in the system settings. If you have a question, ask the administrator.",
+    "month_used_title": "The assistant is off for the rest of this month and returns on the 1st",
+    "month_used_body": "This month’s usage limit has been reached. To open it sooner, ask a system administrator.",
     "cannot_answer": "For questions like this, ask the administrator.",
     "footnote": "AI-generated · what the page officially shows prevails",
     "retention": "Conversations are deleted automatically after 30 days.",
@@ -8240,7 +8243,7 @@
       "monthly_cap": "Monthly spend cap",
       "monthly_cap_hint": "Empty = no cap. Reaching it turns the master switch off; you’re notified at 80%.",
       "eval_spend_cap": "Spend cap per eval run",
-      "rollover": "The month rolls over at 08:00 Beijing time on the 1st; the cap and the 80% alert start again."
+      "rollover": "The month rolls over at 00:00 UTC on the 1st; the cap and the 80% alert start again."
     },
     "read_only": {
       "max_concurrent": "Global concurrency",
@@ -8408,7 +8411,7 @@
       "spent": "Spent this month / cap",
       "no_cap": "no cap",
       "alert_mark": "80% alert",
-      "cap_note": "You’re notified at 80%; at the cap the master switch turns off and you’re notified. The month rolls over at 08:00 Beijing time on the 1st: the cap and the 80% alert start again, and the switch reopens — only if the cap closed it, never if you did.",
+      "cap_note": "You’re notified at 80%; at the cap the master switch turns off and you’re notified. The month rolls over at 00:00 UTC on the 1st: the cap and the 80% alert start again, and the switch reopens — only if the cap closed it, never if you did.",
       "unpriced": "These models have no price and are missing from spend: {{models}}",
       "quality": "Quality · this month",
       "rate_unavailable": "Unavailable (503)",
@@ -10860,6 +10863,7 @@
     "not_understood": "That sentence was not understood. Use the filters below instead.",
     "unavailable": "AI is unavailable just now. Use the filters below instead.",
     "not_configured": "AI is not switched on for this hall. Use the filters below instead.",
+    "month_used": "AI is off for the rest of this month and returns on the 1st. Please use the filters below.",
     "busy": "AI is busy. Try again shortly, or use the filters below.",
     "model": "Model · {model}",
     "fields": {

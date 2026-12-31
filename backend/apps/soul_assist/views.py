@@ -78,7 +78,9 @@ class _AssistErrors:
         else:
             soul = getattr(getattr(self, "account", None), "soul", None)
             usage.record("soul", soul and (soul.home_tenant or soul.tenant), "rate_limited")
-        error = service.AssistError("提问太频繁,请稍后再问。", "rate_limited", 429)
+        zh = locale_from_request(request).lower().startswith("zh")
+        error = service.AssistError("提问太频繁,请稍后再问。" if zh else "Too many questions. Please try again later.",
+                                    "rate_limited", 429)
         error.retry_at = timezone.now() + timedelta(seconds=math.ceil(wait or 0))
         raise error
 

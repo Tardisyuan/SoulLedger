@@ -69,6 +69,7 @@ export function officerAssistScreen(pathname: string): OfficerAssistScreen {
  */
 export const OFFICER_ASSIST_ERROR_CODES = [
   "assistant_not_configured",
+  "assistant_month_used",
   "assistant_unavailable",
   "rate_limited",
   "assistant_busy",

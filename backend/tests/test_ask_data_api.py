@@ -70,6 +70,7 @@ def test_an_officer_with_no_hall_is_refused_before_the_model(admin_user, cn_tena
     for user in (admin_user, civ_admin):
         response = officer_client(user).post(URL, {"question": "几件案子"}, format="json")
         assert (response.status_code, response.data["code"]) == (403, "no_tenant"), user.username
+        assert response.data["detail"] == "Choose a hall first."  # a sentence, not the code
     assert FakeProvider.calls == [] and ran == []
 
 

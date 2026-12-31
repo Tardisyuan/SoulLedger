@@ -17,6 +17,7 @@ from rest_framework import exceptions, generics, permissions, status, throttling
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.core.locale import locale_from_request
 from apps.core.problems import problem
 from apps.core.tenant import admin_hall_ids, is_admin, is_hall_less_admin, is_tenant_exempt
 from apps.soul_accounts.authentication import OfficerJWTAuthentication
@@ -213,7 +214,7 @@ class ConfigPriceView(AdminView):
         return Response(PriceReferenceSerializer(platforms.reference_price(data["platform"], data["model"])).data)
 
 
-def _halls(only=None):
+def _halls(only=None, *, locale):
     from apps.souls.models import Soul
     from apps.tenants.models import Tenant
 
@@ -221,7 +222,7 @@ def _halls(only=None):
     if only is not None:
         halls = halls.filter(pk__in=only)
     homed = dict(eval_identities.without_eval_soul(Soul.objects.order_by()).values_list("home_tenant").annotate(n=Count("id")))
-    return [{"id": t.pk, "code": t.code, "display_name": t.display_name, "souls_homed": homed.get(t.pk, 0),
+    return [{"id": t.pk, "code": t.code, "display_name": t.hall_name_in(locale), "souls_homed": homed.get(t.pk, 0),
              "assistant_enabled": (t.settings or {}).get("assistant_enabled") is True}
             for t in halls]
 
@@ -233,7 +234,7 @@ class HallListView(AdminView):
 
     @extend_schema(operation_id="assist_admin_halls_list", responses={200: HallSerializer(many=True)})
     def get(self, request):
-        return Response(HallSerializer(_halls(_own_hall_id(request)), many=True).data)
+        return Response(HallSerializer(_halls(_own_hall_id(request), locale=locale_from_request(request)), many=True).data)
 
 
 class HallDetailView(AdminView):
@@ -263,7 +264,7 @@ class HallDetailView(AdminView):
                 tenant.save(update_fields=["settings"])
             config.audit(request.user, f"hall assistant switch {tenant.code}",
                          {"assistant_enabled": [old, on]}, request, resource_id=f"tenant:{tenant.code}")
-        return Response(HallSerializer(next(h for h in _halls() if h["id"] == tenant.pk)).data)
+        return Response(HallSerializer(next(h for h in _halls(locale=locale_from_request(request)) if h["id"] == tenant.pk)).data)
 
 
 class EvalIdentitiesView(AdminView):
@@ -362,8 +363,6 @@ class TryView(AdminView):
                                                                                   TryStreamDoneSerializer),
                               400: AssistErrorSerializer, 429: AssistErrorSerializer, 503: AssistErrorSerializer})
     def post(self, request):
-        from apps.core.locale import locale_from_request
-
         body = TryRequestSerializer(data=request.data)
         body.is_valid(raise_exception=True)
         data = body.validated_data

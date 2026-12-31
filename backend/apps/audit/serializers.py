@@ -149,4 +149,4 @@ class NlFilterResponseSerializer(serializers.Serializer):
 
 
 class NlFilterErrorSerializer(ProblemSerializer):
-    code = serializers.ChoiceField(choices=("assistant_not_configured", "assistant_unavailable", "assistant_busy"))
+    code = serializers.ChoiceField(choices=("assistant_not_configured", "assistant_month_used", "assistant_unavailable", "assistant_busy"))
