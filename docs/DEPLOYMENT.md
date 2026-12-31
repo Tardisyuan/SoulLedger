@@ -428,7 +428,7 @@ DC="docker compose -f docker-compose.yml -f docker-compose.production.yml"
   并把炼狱期满的欧洲灵魂经地上乐园升到天堂(`backend/apps/disposition/expiry.py::ascend_from_purgatory`,
   `via=TERM_SERVED`)。beat 没跑时这两件事都不会自动发生:可在 `/scheduler` 手动运行,或
   `$DC exec backend python manage.py expire_dispositions`;单个欧洲灵魂也可以走「炼狱复核」流程
-  (`CaseType.PURGATORY_REVIEW`,流程批准即视为期满升天,`backend/apps/workflow/subjects.py`)。
+  (`CaseType.PURGATORY_REVIEW`,服满刑期十分之一后才能发起,流程批准即视为期满升天,`backend/apps/workflow/subjects.py`)。
 
 - 调度存在数据库里(`DatabaseScheduler`),清单在 `backend/apps/scheduler/registry.py`。
   backend 的启动命令每次都会跑 `python manage.py setup_scheduled_tasks`:按
