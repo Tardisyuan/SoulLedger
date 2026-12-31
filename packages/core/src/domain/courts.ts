@@ -14,6 +14,7 @@
  */
 
 import { isCivilizationOption } from "../config/civilizations";
+import { offenceCourt } from "./diyuCase";
 
 /** slug → 英文名(测试对 en.json 用)与库里出现过的写法。 */
 const COURTS: Record<string, { en: string; spellings: readonly string[] }> = {
@@ -78,4 +79,18 @@ export function courtLabel(
   const key = `workflow.court.${slug}`;
   const label = t(key);
   return label && label !== key ? label : court ?? "";
+}
+
+/** 地府以外每个文明只有一处法庭(同后端 `COURT_OF_HALL`)。 */
+const COURT_OF_HALL: Record<string, string> = { EUROPEAN: "天堂", EGYPTIAN: "两真之殿", GREEK: "岔路口草地" };
+
+/**
+ * 案子落印后署哪一殿:库里已写就用它;没写时与后端 `_seat` 同一条 —— 地府以外就是那一处法庭,地府看裁决:
+ * 通过归第十殿,不过归罪目那一殿。定不下来是空串(后端落印时才知道去处)。
+ */
+export function signingCourt(j: { court?: string | null; civilization?: string | null; offence?: string | null }, verdict?: string | null): string {
+  if (j.court) return j.court;
+  if (j.civilization !== "CHINESE") return COURT_OF_HALL[j.civilization ?? ""] ?? "";
+  const n = verdict === "PASSED" ? 10 : verdict === "FAILED" ? offenceCourt(j.offence) : null;
+  return n ? COURTS[`court_${n}`].spellings[0] : "";
 }

@@ -230,3 +230,11 @@ describe("which hall sees which button", () => {
     expect(screen.queryByText("dispatch.approve")).not.toBeNull();
   });
 });
+
+it("the receiving hall reads the proposer as the sending hall's name, written as the other hall names are", async () => {
+  mockHall = "EG_DUAT";
+  renderPage("EXECUTED", { dispatched_by_name: null });
+  const proposer = (await screen.findByText("dispatch.proposed_by")).nextElementSibling!;
+  expect(proposer.textContent).toBe(screen.getByText("dispatch.source_tenant").nextElementSibling!.textContent);
+  expect(proposer.querySelector(".font-mono")).toBeNull();
+});

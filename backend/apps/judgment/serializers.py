@@ -31,6 +31,7 @@ from apps.judgment.models import (
     Verdict,
     open_judgments,
 )
+from apps.judgment.services import EvidenceAdmissionService, verdicts_barred_by_gravity
 from apps.ledger.serializers import LedgerSummarySerializer
 from apps.org.ownership import check_owner_org, owner_org_field
 from apps.realms.models import Realm
@@ -561,6 +562,9 @@ class AdmittedBalanceSerializer(serializers.Serializer):
     not_admitted_count = serializers.IntegerField()
     not_admitted_net = serializers.FloatField(allow_null=True)
     reason_code = serializers.CharField(allow_null=True)
+    #: Admitted merit and demerit, each on its own. Null for an earlier life, and for a VIEWER.
+    merit = serializers.IntegerField(allow_null=True)
+    demerit = serializers.IntegerField(allow_null=True)
     #: A concluded case whose `balance` is the conclusion snapshot: today's
     #: admitted figure for the same reading. Null otherwise.
     current_balance = serializers.IntegerField(allow_null=True, required=False)
@@ -635,12 +639,17 @@ class JudgmentDetailSerializer(JudgmentSerializer):
     final_review_by = serializers.SerializerMethodField()
     # 审批被驳回 / 撤回的原审:结论不作数,没有判决文书,页头标出并链到新案;否则 null。
     voided = serializers.SerializerMethodField()
+    # 欧洲:按已采信的罪此刻落不了的裁决 → 拒绝码(`services.verdicts_barred_by_gravity`);没有是空的。
+    barred_verdicts = serializers.SerializerMethodField()
     # 判决文书读的处置(炼狱第几层、第十殿的六道建议);没有处置为 null。
     disposition = serializers.SerializerMethodField()
 
     class Meta(JudgmentSerializer.Meta):
         fields = [*JudgmentSerializer.Meta.fields, "evidence_admissions", "admitted_balance", "cross_judgment_id",
-                  "flow_progress", "cited_deadly_sins", "final_review_by", "voided", "disposition"]
+                  "flow_progress", "cited_deadly_sins", "final_review_by", "voided", "disposition", "barred_verdicts"]
+
+    def get_barred_verdicts(self, obj) -> dict[str, str]:
+        return verdicts_barred_by_gravity(obj)
 
     @extend_schema_field(JudgmentVoidedSerializer(allow_null=True))
     def get_voided(self, obj):
@@ -719,9 +728,10 @@ class JudgmentDetailSerializer(JudgmentSerializer):
 
     @extend_schema_field(AdmittedBalanceSerializer)
     def get_admitted_balance(self, obj):
-        from apps.judgment.services import EvidenceAdmissionService
-
-        return EvidenceAdmissionService.admitted_balance(obj)
+        result = EvidenceAdmissionService.admitted_balance(obj)
+        if is_viewer(self.context):  # the same floor as `merit_score` in `JudgmentSerializer.to_representation`
+            result["merit"] = result["demerit"] = None
+        return result
 
 
 class JudgmentDraftWriteSerializer(serializers.Serializer):

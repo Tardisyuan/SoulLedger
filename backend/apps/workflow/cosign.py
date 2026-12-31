@@ -49,6 +49,11 @@ def _slot(node, user):
     return None
 
 
+def already_signs(node, user) -> bool:
+    """`user` is a co-signer of `node`, or can decide it alone: adding them is `duplicate`."""
+    return _slot(node, user) is not None or node.can_approve(user)
+
+
 def is_pending_cosigner(node, user) -> bool:
     entry = _slot(node, user)
     return entry is not None and not entry.get("signed_at")
@@ -99,7 +104,7 @@ def add(node, adder, candidate) -> dict:
         or not check_permission(candidate, "workflow.approve")
     ):
         raise CosignRefusedError(NOT_ELIGIBLE, "the co-signer must be another active officer of this hall who may approve")
-    if _slot(node, candidate) is not None or node.can_approve(candidate):
+    if already_signs(node, candidate):
         raise CosignRefusedError(DUPLICATE, "already a co-signer, or already able to decide this node")
     entry = {
         "user_id": candidate.pk,

@@ -37,6 +37,13 @@ class AmbiguousSoulError(Exception):
 
 
 
+def _readable(errors) -> str:
+    """Serializer errors as the text the registration list shows, not their Python repr."""
+    if isinstance(errors, dict):
+        return "; ".join(f"{field}: {_readable(value)}" for field, value in errors.items())
+    return " ".join(_readable(e) for e in errors) if isinstance(errors, list) else str(errors)
+
+
 class DeathSyncService:
     """
     Core service for processing inbound death registrations.
@@ -369,7 +376,7 @@ class DeathSyncService:
             if not serializer.is_valid():
                 record.status = DeathRegistrationStatus.FAILED
                 record.error_code = "VALIDATION_ERROR"
-                record.error_message = str(serializer.errors)
+                record.error_message = _readable(serializer.errors)
                 record.save()
                 return record
             # The inner atomic in _process is a savepoint here: a failure
@@ -428,9 +435,7 @@ class DeathSyncService:
                         source_ip=source_ip,
                         status=DeathRegistrationStatus.FAILED,
                         error_code="VALIDATION_ERROR",
-                        error_message="; ".join(
-                            f"{field}: {' '.join(str(m) for m in (msgs if isinstance(msgs, list) else [msgs]))}"
-                            for field, msgs in serializer.errors.items()),
+                        error_message=_readable(serializer.errors),
                     )
                     result.save()
             except IntegrityError:

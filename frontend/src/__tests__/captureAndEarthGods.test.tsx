@@ -11,8 +11,10 @@ const mockDue = jest.fn();
 const mockIssue = jest.fn();
 const mockCancel = jest.fn();
 const mockCapture = jest.fn();
+const mockHandOver = jest.fn();
 const mockTudiList = jest.fn();
 const mockRegister = jest.fn();
+const mockTudiCreate = jest.fn();
 const mockCaseGet = jest.fn();
 const mockSendOn = jest.fn();
 const mockResubmit = jest.fn();
@@ -36,11 +38,12 @@ jest.mock("@soulledger/core/api", () => ({
     issue: (...a: unknown[]) => mockIssue(...a),
     cancel: (...a: unknown[]) => mockCancel(...a),
     capture: (...a: unknown[]) => mockCapture(...a),
-    handOver: jest.fn(),
+    handOver: (...a: unknown[]) => mockHandOver(...a),
   },
   tudiGodsApi: {
     list: (...a: unknown[]) => mockTudiList(...a),
     registerDeath: (...a: unknown[]) => mockRegister(...a),
+    create: (...a: unknown[]) => mockTudiCreate(...a),
   },
   cityGodCasesApi: {
     get: (...a: unknown[]) => mockCaseGet(...a),
@@ -54,7 +57,8 @@ jest.mock("@soulledger/core/api", () => ({
 import { CapturePanel, daysOverdue } from "@/src/components/souls/detail/CapturePanel";
 import { SoulActionsCard } from "@/src/components/souls/detail/SoulActionsCard";
 import { TudiRegisterDeathDialog } from "@/src/components/tudi-gods/TudiRegisterDeathDialog";
-import { mayRegisterUnder } from "@/src/components/tudi-gods/tudiDisplay";
+import { TudiGodEditor } from "@/src/components/tudi-gods/TudiGodEditor";
+import { mayRegisterUnder, tudiForPlace } from "@/src/components/tudi-gods/tudiDisplay";
 import { CityGodCaseDrawer } from "@/src/components/city-gods/CityGodCaseDrawer";
 import { renderWithProviders, createTestQueryClient } from "./support/render";
 
@@ -126,6 +130,18 @@ describe("勾魂卡(S-4)", () => {
     fireEvent.change(screen.getByLabelText(/撤销理由/), { target: { value: "查无此人" } });
     fireEvent.click(screen.getByRole("button", { name: "撤销勾魂牒" }));
     await waitFor(() => expect(mockCancel).toHaveBeenCalledWith("w-CAPTURED", "查无此人"));
+  });
+
+  it("交接先问一句死于何处,确认了才交;日期对不上的拒绝写成中文", async () => {
+    mockList.mockResolvedValue({ data: { results: [warrant("CAPTURED")] } });
+    mockHandOver.mockRejectedValue({ response: { status: 400, data: { code: "invalid_death_date" } } });
+    wrap(<CapturePanel soul={SOUL} canIssue canExecute />);
+    fireEvent.click(await screen.findByRole("button", { name: "交接城隍" }));
+    expect(mockHandOver).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText("死于何处"), { target: { value: "常熟" } });
+    fireEvent.click(screen.getByRole("button", { name: "交接城隍" }));
+    await waitFor(() => expect(mockHandOver).toHaveBeenCalledWith("w-CAPTURED", { location: "常熟" }));
+    await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith("死亡日期与生年对不上，先更正日期再交接。", "error"));
   });
 
   it("已交接:三步都过了,一行「日期 交某城隍 · 去初审 →」,链接按这位城隍筛好", async () => {
@@ -221,6 +237,7 @@ describe("地府阳寿未到不画「标记死亡」(用户 2026-10-29)", () => 
   it("地府、阳寿未到:没有按钮", () => {
     alive({ fated_death_date: { year: nextYear, month: 1, day: 1 } });
     expect(markDead()).toBeNull();
+    expect(screen.getByTestId("soul-lifespan-not-yet")).toHaveTextContent(`阳寿到 ${nextYear}-01-01，未到之前不登记死亡。`);
   });
 
   it.each([
@@ -231,6 +248,7 @@ describe("地府阳寿未到不画「标记死亡」(用户 2026-10-29)", () => 
   ])("%s:照旧有按钮", (_label, over) => {
     alive(over);
     expect(markDead()).toBeInTheDocument();
+    expect(screen.queryByTestId("soul-lifespan-not-yet")).toBeNull();
   });
 });
 
@@ -261,6 +279,15 @@ describe("以土地公名义登记死亡(S-6)", () => {
     expect(typeof body.idempotency_key).toBe("string");
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(mockShowToast).toHaveBeenCalledWith("已登记钱谦益的死亡", "success");
+  });
+
+  it("灵魂有出身地:默认选管那里的土地公;改选了就用改的", async () => {
+    const other = { ...TUDI, id: "t3", name: "金陵土地", regions: ["金陵"] };
+    mockTudiList.mockResolvedValue({ data: { results: [{ ...TUDI, regions: ["虞山"] }, other] } });
+    wrap(<TudiRegisterDeathDialog soul={{ id: "s1", name: "钱谦益", origin_location: "江南金陵" }} onClose={jest.fn()} />);
+    await waitFor(() => expect(screen.getByRole("combobox")).toHaveValue("t3"));
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "t1" } });
+    expect(screen.getByRole("combobox")).toHaveValue("t1");
   });
 
   it("回来的登记是 FAILED:弹层不关,写出那个码的中文,不写码", async () => {
@@ -294,6 +321,21 @@ describe("以土地公名义登记死亡(S-6)", () => {
   });
 });
 
+describe("土地公编辑:管辖地", () => {
+  it("失焦不加标签,没回车的字保存时照样算上;下面写着怎么加", async () => {
+    mockTudiCreate.mockResolvedValue({ data: {} });
+    wrap(<TudiGodEditor god={null} onClose={jest.fn()} />);
+    fireEvent.change(screen.getByLabelText(/^土地公/), { target: { value: "虞山土地" } });
+    const input = screen.getByTestId("tudi-god-region-input");
+    fireEvent.change(input, { target: { value: "虞山、尚湖" } });
+    fireEvent.blur(input);
+    expect(document.querySelectorAll("[data-region-tag]")).toHaveLength(0);
+    expect(screen.getByText(/回车加入/)).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("tudi-god-save"));
+    await waitFor(() => expect(mockTudiCreate).toHaveBeenCalledWith(expect.objectContaining({ regions: ["虞山", "尚湖"] })));
+  });
+});
+
 describe("mayRegisterUnder(土地公登记入口的规则,同 tudi_views.register_death)", () => {
   const god = { officers: [{ id: 1 }] };
   it("名下官员能,别人不能;持 tudi.manage 的谁都能", () => {
@@ -301,6 +343,16 @@ describe("mayRegisterUnder(土地公登记入口的规则,同 tudi_views.registe
     expect(mayRegisterUnder(god, 2, false)).toBe(false);
     expect(mayRegisterUnder(god, undefined, false)).toBe(false);
     expect(mayRegisterUnder(god, 2, true)).toBe(true);
+  });
+});
+
+describe("tudiForPlace(同后端 city_gods._best)", () => {
+  const gods = [{ id: "a", regions: ["江南"] }, { id: "b", regions: ["陵"] }, { id: "c", regions: ["金陵"] }];
+  it("取结束得最靠后的,再取更长的;都不命中没有", () => {
+    expect(tudiForPlace(gods, "江南金陵")?.id).toBe("c");
+    expect(tudiForPlace(gods, "江南")?.id).toBe("a");
+    expect(tudiForPlace(gods, "长安")).toBeUndefined();
+    expect(tudiForPlace(gods, null)).toBeUndefined();
   });
 });
 

@@ -42,6 +42,8 @@ const judgment: VerdictDocumentProps["judgment"] = {
   final_review_by: null,
   disposition: null,
   voided: null,
+  grievance_status: "",
+  admitted_balance: { reading_kind: "BALANCE", balance: 0, not_admitted_count: 0, not_admitted_net: 0, reason_code: null, merit: 30, demerit: 30 },
 };
 
 beforeEach(() => {
@@ -64,6 +66,17 @@ it("renders nothing for a case that is not concluded, or concluded without a fin
   // 审批被驳回 / 撤回:那份结论不作数。
   const voided = render(<VerdictDocument judgment={{ ...judgment, voided: { ending: "WITHDRAWN", retrial: null, retrial_case_number: null } }} />);
   expect(voided.container).toBeEmptyDOMElement();
+  voided.unmount();
+  // 超度:免审结案,没有审出来的判词。
+  const delivered = render(<VerdictDocument judgment={{ ...judgment, grievance_status: "DELIVERED" }} />);
+  expect(delivered.container).toBeEmptyDOMElement();
+});
+
+it("states the admitted merit and demerit, not the soul's ledger total", () => {
+  const admitted = { ...judgment.admitted_balance, merit: 12, demerit: 40 };
+  const { container } = render(<VerdictDocument judgment={{ ...judgment, merit_score: 52, admitted_balance: admitted }} />);
+  expect(container).toHaveTextContent("verdict_doc.cn.verdict.demerit_pardoned");
+  expect(container).not.toHaveTextContent("verdict_doc.cn.verdict.merit");
 });
 
 it("lays the Diyu document out vertically in Chinese only, and offers no way to undo the stamp", () => {

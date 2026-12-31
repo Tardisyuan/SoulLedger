@@ -15,11 +15,11 @@ import { useI18n } from "@/src/contexts/I18nContext";
 import { useToast } from "@/src/contexts/ToastContext";
 import { DomainEnum } from "@/src/components/ui/DomainValue";
 import { Button } from "@/src/components/ui/Button";
-import { SelectField, TextAreaField } from "@/src/components/ui/Field";
+import { SelectField, TextAreaField, TextField } from "@/src/components/ui/Field";
 import { responseCode } from "@soulledger/core/api/client";
 import { pad2 } from "@soulledger/core/domain/dates";
 
-const CAPTURE_CODES = ["not_diyu", "not_alive", "lifespan_not_ended", "warrant_open", "wrong_status", "reason_required", "soul_deleted"];
+const CAPTURE_CODES = ["not_diyu", "not_alive", "lifespan_not_ended", "warrant_open", "wrong_status", "reason_required", "soul_deleted", "invalid_death_date"];
 const ESCORTS: CaptureEscort[] = ["WUCHANG", "NIUTOU_MAMIAN"];
 const LIVE = new Set<CaptureWarrant["status"]>(["ISSUED", "CAPTURED"]);
 
@@ -40,7 +40,7 @@ export function lifespanNotYet(soul: Soul): boolean {
   return !!f && !!f.month && !!f.day && f.year >= 1 && !lifespanEnded(soul);
 }
 
-const fatedText = (soul: Soul) => {
+export const fatedText = (soul: Soul) => {
   const f = soul.fated_death_date;
   return f && f.month && f.day ? `${f.year}-${pad2(f.month)}-${pad2(f.day)}` : "";
 };
@@ -231,6 +231,8 @@ function LiveWarrant({ warrant, soulName, canIssue, canExecute }: { warrant: Cap
   const { t, formatDateTime } = useI18n();
   const feedback = useCaptureFeedback(soulName);
   const [cancelling, setCancelling] = useState(false);
+  const [handing, setHanding] = useState(false);
+  const [location, setLocation] = useState("");
   const [reason, setReason] = useState("");
   const [tried, setTried] = useState(false);
   const capture = useMutation({
@@ -239,7 +241,7 @@ function LiveWarrant({ warrant, soulName, canIssue, canExecute }: { warrant: Cap
     onError: feedback.onError,
   });
   const handOver = useMutation({
-    mutationFn: () => captureWarrantsApi.handOver(warrant.id),
+    mutationFn: () => captureWarrantsApi.handOver(warrant.id, location.trim() ? { location: location.trim() } : {}),
     onSuccess: feedback.done("souls.capture.handed_over_toast"),
     onError: feedback.onError,
   });
@@ -261,10 +263,10 @@ function LiveWarrant({ warrant, soulName, canIssue, canExecute }: { warrant: Cap
     <div data-testid="capture-warrant" data-status={warrant.status}>
       <CaptureSteps at={captured ? 2 : 1} />
       <p className="mt-2 text-xs text-[oklch(var(--color-ink-muted))]">{meta.join(" · ")}</p>
-      {(canIssue || canExecute) && !cancelling && (
+      {(canIssue || canExecute) && !cancelling && !handing && (
         <div className="mt-3 flex flex-wrap gap-2">
           {!canExecute ? null : captured ? (
-            <Button size="sm" variant="primary" disabled={busy} onClick={() => handOver.mutate()}>
+            <Button size="sm" variant="primary" disabled={busy} onClick={() => setHanding(true)}>
               {t("souls.capture.hand_over_city_god")}
             </Button>
           ) : (
@@ -277,6 +279,28 @@ function LiveWarrant({ warrant, soulName, canIssue, canExecute }: { warrant: Cap
               {t("souls.capture.cancel_open")}
             </Button>
           )}
+        </div>
+      )}
+      {/* 交接就是登记死亡,收不回:先问一句死在何处(选填),再交。 */}
+      {handing && (
+        <div className="mt-3 space-y-2" data-testid="capture-hand-over-form">
+          <TextField
+            id={`capture-location-${warrant.id}`}
+            label={t("earthGods.death_location")}
+            maxLength={255}
+            value={location}
+            onChange={(e) => setLocation(e.target.value)}
+            disabled={busy}
+          />
+          <p className="text-xs text-[oklch(var(--color-ink-muted))]">{t("souls.capture.hand_over_hint")}</p>
+          <div className="flex gap-2">
+            <Button size="sm" variant="ghost" disabled={busy} onClick={() => setHanding(false)}>
+              {t("common.cancel")}
+            </Button>
+            <Button size="sm" variant="primary" disabled={busy} onClick={() => handOver.mutate()}>
+              {t("souls.capture.hand_over_city_god")}
+            </Button>
+          </div>
         </div>
       )}
       {cancelling && (

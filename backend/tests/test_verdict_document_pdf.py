@@ -185,4 +185,13 @@ def test_gotenberg_renders_the_real_print_page(live_server, judge_user, cn_tenan
 def test_the_pdf_is_refused_exactly_where_the_web_page_renders_no_document(civ, verdict, expected):
     from types import SimpleNamespace
 
-    assert verdict_pdf.has_document(SimpleNamespace(is_final=True, civilization=civ, verdict=verdict)) is expected
+    assert verdict_pdf.has_document(SimpleNamespace(
+        is_final=True, civilization=civ, verdict=verdict, grievance_status="")) is expected
+
+
+def test_a_delivered_case_has_no_document():
+    """超度免审结案,没有审出来的判词(walk 2026-12-30, 2-2)。"""
+    from types import SimpleNamespace
+
+    assert not verdict_pdf.has_document(SimpleNamespace(
+        is_final=True, civilization="CHINESE", verdict="PASSED", grievance_status="DELIVERED"))

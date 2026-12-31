@@ -502,6 +502,8 @@ describe("CaseDesk", () => {
     renderWithProviders(<CaseDesk />);
     await screen.findByText("还没有人认领");
     expect(screen.queryByTestId("desk-handler-held")).toBeNull();
+    // 70 天过了,行上也不再写「木乃伊制作中」。
+    expect(screen.queryByText(/木乃伊/)).toBeNull();
   });
 
   describe("picking a case with the mouse animates the dossier (J / K do not; batch 66)", () => {

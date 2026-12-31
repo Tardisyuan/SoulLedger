@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { cityGodKeys, cityGodsApi, tudiGodKeys, tudiGodsApi, type TudiGod } from "@soulledger/core/api";
+import { mergeRegions } from "@soulledger/core/domain/cityGods";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { Drawer } from "@/src/components/ui/Drawer";
 import { Button } from "@/src/components/ui/Button";
@@ -46,7 +47,7 @@ export function TudiGodEditor({ god, onClose }: Props) {
 
   const save = useMutation({
     mutationFn: () => {
-      const body = { name: name.trim(), regions, city_god: cityGod || null, officer_ids: officerIds };
+      const body = { name: name.trim(), regions: mergeRegions(regions, draft), city_god: cityGod || null, officer_ids: officerIds };
       return god ? tudiGodsApi.update(god.id, body) : tudiGodsApi.create(body);
     },
     onSuccess: () => {
@@ -67,12 +68,7 @@ export function TudiGodEditor({ god, onClose }: Props) {
   });
 
   const addRegion = () => {
-    // 「金陵、长安」一次写几个:按顿号、逗号、分号拆开,不存成一个地名(走查 2026-12-30)。
-    const next = [...regions];
-    for (const value of draft.split(/[、，,；;]/).map((r) => r.trim())) {
-      if (value && !next.some((r) => r.toLowerCase() === value.toLowerCase())) next.push(value);
-    }
-    if (next.length > regions.length) setRegions(next);
+    setRegions(mergeRegions(regions, draft));
     setDraft("");
   };
   const code = error ? tudiRefusalCode(error) : null;
@@ -142,9 +138,10 @@ export function TudiGodEditor({ god, onClose }: Props) {
                   addRegion();
                 }
               }}
-              onBlur={addRegion}
               className={fieldControl({ size: "md" })}
             />
+            {/* 失焦不加标签(会把下面的控件推走,那一下点空);没回车的,保存时一并算上。 */}
+            <p className={HINT}>{t("cityGods.regions_hint")}</p>
           </div>
 
           <SelectField

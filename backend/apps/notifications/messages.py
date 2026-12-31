@@ -90,6 +90,11 @@ MESSAGES = {
         "judgment_approval_rejected_reopened": {"title": "审批被驳回，已重开新案", "body": "你落印的案件 {{case}}（{{soul}}）审批最终被驳回，已重开新案 {{retrial}}，打开查看。"},
         "appeal_awaiting_decision": {"title": "申诉待你作结论", "body": "灵魂「{{soul}}」对案件 {{case}} 的申诉已走完审批，判定成立，等你作出结论。"},
         "appeal_awaiting_claim": {"title": "申诉待认领作结论", "body": "灵魂「{{soul}}」对案件 {{case}} 的申诉已走完审批，判定成立，但终审官员不能作结论。请认领后作出结论。"},
+        "appeal_filed": {"title": "有新申诉待认领", "body": "灵魂「{{soul}}」对案件 {{case}} 提出了申诉，等待认领复核。"},
+        "appeal_withdrawn": {"title": "你认领的申诉已撤回", "body": "灵魂「{{soul}}」撤回了对案件 {{case}} 的申诉，不必再作结论。"},
+        "workflow_cosigners_signed": {"title": "加签人已签完，等你裁决", "body": "{{by}} 已签灵魂「{{soul}}」的审批流「{{workflow}}」的「{{node}}」，加签人都签完了，等你裁决。"},
+        "workflow_finished_passed": {"title": "你发起的审批已通过", "body": "你为灵魂「{{soul}}」发起的审批流「{{workflow}}」已全部通过。"},
+        "workflow_finished_rejected": {"title": "你发起的审批被驳回", "body": "你为灵魂「{{soul}}」发起的审批流「{{workflow}}」最终被驳回。"},
         "city_god_case_returned": {"title": "城隍退回补正", "body": "{{city_god}}退回了灵魂「{{soul}}」的案子，需要补正资料。经办：{{by}}。批语：{{reason}}"},
         "push_device_claimed": {"title": "推送设备已被另一个账号登记", "body": "这个推送设备已被另一个账号登记，这部手机不再收到待办推送。如果不是本人换的手机，请联系管理员。"},
         "wangsi_grievance_filed": {"title": "枉死城有新申诉", "body": "灵魂「{{soul}}」提出了冤情申诉，等待审核。"},
@@ -178,6 +183,11 @@ MESSAGES = {
         "judgment_approval_rejected_reopened": {"title": "Approval refused, new case opened", "body": "The case you sealed, {{case}} ({{soul}}), was refused in approval. A new case, {{retrial}}, is open."},
         "appeal_awaiting_decision": {"title": "Appeal awaiting your decision", "body": "The appeal of {{soul}} on case {{case}} has passed every station and stands. It awaits your decision."},
         "appeal_awaiting_claim": {"title": "Appeal needs someone to conclude it", "body": "The appeal of {{soul}} on case {{case}} has passed every station and stands, but its final judge cannot conclude it. Claim it and decide."},
+        "appeal_filed": {"title": "New appeal to claim", "body": "{{soul}} has appealed case {{case}}. It is waiting for an officer to claim it."},
+        "appeal_withdrawn": {"title": "An appeal you claimed was withdrawn", "body": "{{soul}} has withdrawn the appeal on case {{case}}. There is nothing left to decide."},
+        "workflow_cosigners_signed": {"title": "Co-signers have signed; it waits on you", "body": "{{by}} has signed {{node}} in the approval flow {{workflow}} of soul {{soul}}. Every co-signer has signed; the decision is yours."},
+        "workflow_finished_passed": {"title": "The flow you started has passed", "body": "The approval flow {{workflow}} you started for soul {{soul}} has passed every station."},
+        "workflow_finished_rejected": {"title": "The flow you started was refused", "body": "The approval flow {{workflow}} you started for soul {{soul}} was refused."},
         "city_god_case_returned": {"title": "Case returned for correction", "body": "{{city_god}} returned the case of {{soul}}: the record needs correcting. By {{by}}. Note: {{reason}}"},
         "push_device_claimed": {"title": "Your push device was registered by another account", "body": "This push device was registered by another account and no longer gets to-do pushes. If the phone was not changed by its owner, contact an administrator."},
         "wangsi_grievance_filed": {"title": "New grievance in the City of Wrongful Death", "body": "{{soul}} has filed a grievance, waiting for review."},
@@ -330,6 +340,8 @@ VARIANTS = {
     # 第四十三批:选站待办、门口等待、逾期、加减站、撤回(apps/workflow/segments.py)也走 WORKFLOW_ASSIGNED。
     "workflow_assigned": {"workflow_node_passed", "workflow_timeout_reminder", "workflow_timeout_escalated",
                           "workflow_timeout_failed",
+                          # 加签人签完(告诉这一站的审批人)、手动发起的流程走完(告诉发起人)。
+                          "workflow_cosigners_signed", "workflow_finished_passed", "workflow_finished_rejected",
                           "workflow_pick_nodes", "workflow_pick_waiting", "workflow_pick_overdue",
                           "workflow_nodes_adjusted", "workflow_pick_withdrawn"},
     # 执行 / 暂居结束告诉另一殿(apps/dispatch/services.py::tell_other_halls):同一次移交的后续,同一个类型。
@@ -348,7 +360,7 @@ VARIANTS = {
                                  "judgment_reopened_on_return"},
     "city_god_case_received": {"city_god_case_corrected"},
     "judgment_approval_passed": {"judgment_approval_rejected", "judgment_approval_rejected_reopened"},
-    "appeal_awaiting_decision": {"appeal_awaiting_claim"},
+    "appeal_awaiting_decision": {"appeal_awaiting_claim", "appeal_filed", "appeal_withdrawn"},
 }
 
 

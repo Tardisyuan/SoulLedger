@@ -695,7 +695,8 @@
         "stage_current": "now",
         "stage_future": "to do",
         "stage_na": "not applicable"
-      }
+      },
+      "lifespan_not_yet": "The fated date is {{date}}; the death is not recorded before then."
     },
     "date_problem_filter": "Problems only",
     "balance_not_applicable": "Not applicable — see soul detail",
@@ -970,7 +971,8 @@
         "warrant_open": "This soul already has an open capture warrant.",
         "soul_deleted": "The soul is in the recycle bin. Restore it before acting on this warrant.",
         "wrong_status": "The warrant can’t do that now; refresh and try again.",
-        "reason_required": "Write a reason to cancel."
+        "reason_required": "Write a reason to cancel.",
+        "invalid_death_date": "The death date contradicts the birth date. Correct the dates, then hand over."
       },
       "escort_hint": "More merit than demerit: {{merit_escort}}. More demerit than merit: {{demerit_escort}}.",
       "revoke_reason_required": "Give a reason for revoking",
@@ -980,7 +982,8 @@
       "cancel_open": "Revoke…",
       "hand_over_city_god": "Hand over to the City God",
       "handed_line": "Handed to {{city_god}} on {{date}}",
-      "cancelled_line": "Revoked · {{reason}}"
+      "cancelled_line": "Revoked · {{reason}}",
+      "hand_over_hint": "Handing over records the death and opens the case. It cannot be undone."
     },
     "timeline": {
       "earthly_paradise": "By way of the Earthly Paradise · drank of Lethe and Eunoë"
@@ -1778,7 +1781,8 @@
         "countersign": " A joint sign-off is settled only once enough signers have signed.",
         "reason": "Reason",
         "reason_required": "Give a reason."
-      }
+      },
+      "whose_stop": "This stop is decided by {{who}}; you can only view it."
     },
     "verdicts": {
       "passed": "Passed",
@@ -2023,7 +2027,8 @@
       "unknown_node": "That station is no longer in this flow; refresh and try again",
       "reason_required": "Please give a reason",
       "moved_on": "The flow has moved on; refresh and try again"
-    }
+    },
+    "draft_only": "Draft only, not published yet"
   },
   "dashboard": {
     "title": "Dashboard",
@@ -2778,7 +2783,8 @@
       "late_hint": "The fated day has passed or the case is concluded, so the soul has already left the city: the review only records a finding.",
       "queue_title": "Wrongful-death grievances",
       "queue_hint": "Only the pending grievances on cases of your City Gods. Open a soul to review it on its judgment page.",
-      "filed_at": "Filed"
+      "filed_at": "Filed",
+      "release_body_at_city_god": "Upheld: {{name}} leaves the City of Wrongful Death and is no longer held until {{date}}. The case is still with the City God and can be claimed once sent on."
     },
     "confessions": {
       "title": "The forty-two denials",
@@ -5119,7 +5125,8 @@
       "show_error": "Show error",
       "hide_error": "Hide error",
       "copy_error": "Copy error",
-      "error_copied": "Error copied"
+      "error_copied": "Error copied",
+      "result": "Result"
     },
     "empty": {
       "no_jobs": "No scheduled jobs are registered",
@@ -7253,6 +7260,26 @@
     "judgment_batch_reassigned_away": {
       "title": "Cases reassigned",
       "body": "{{by}} reassigned {{count}} of your cases to {{to}}, {{soul}} among them. Reason: {{reason}}"
+    },
+    "appeal_filed": {
+      "title": "New appeal to claim",
+      "body": "{{soul}} has appealed case {{case}}. It is waiting for an officer to claim it."
+    },
+    "appeal_withdrawn": {
+      "title": "An appeal you claimed was withdrawn",
+      "body": "{{soul}} has withdrawn the appeal on case {{case}}. There is nothing left to decide."
+    },
+    "workflow_cosigners_signed": {
+      "title": "Co-signers have signed; it waits on you",
+      "body": "{{by}} has signed {{node}} in the approval flow {{workflow}} of soul {{soul}}. Every co-signer has signed; the decision is yours."
+    },
+    "workflow_finished_passed": {
+      "title": "The flow you started has passed",
+      "body": "The approval flow {{workflow}} you started for soul {{soul}} has passed every station."
+    },
+    "workflow_finished_rejected": {
+      "title": "The flow you started was refused",
+      "body": "The approval flow {{workflow}} you started for soul {{soul}} was refused."
     }
   },
   "social_moderation": {

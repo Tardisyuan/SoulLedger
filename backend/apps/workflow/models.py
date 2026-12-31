@@ -535,6 +535,9 @@ class ApprovalWorkflow(AuditUserFields, models.Model):
                         cosign.sign(node, user)
                         node.save(update_fields=["cosigners_json"])
                         self.save(update_fields=["updated_at"])
+                        if not cosign.owes_signatures(node):
+                            # The last co-signature: the station is its approver's again. Nothing else tells them.
+                            transaction.on_commit(lambda: self._tell_approver_signed(node, user))
                         return True
                 elif cosign.blocks_approval(node, user, passed):
                     return False
@@ -835,14 +838,16 @@ class ApprovalWorkflow(AuditUserFields, models.Model):
         if status == ApprovalWorkflowStatus.CANCELLED:
             # Cancelled is neither passed nor refused (review C): no hook below runs for it.
             return
+        from apps.judgment import weighing
+
+        if self.manually_started:
+            weighing.tell_starter(self)
         if self.case_type == CaseType.APPEAL:
             # A soul's appeal taken up this flow gets its outcome here (apps/judgment/appeals.py, user 2026-10-27).
             from apps.judgment import appeals
 
             appeals.on_ladder_finished(self, status, end_reason)
             return
-        from apps.judgment import weighing
-
         retrial = None
         if (status == ApprovalWorkflowStatus.REJECTED and self.decides_judgment
               and end_reason not in SYSTEM_END_REASONS):
@@ -861,6 +866,12 @@ class ApprovalWorkflow(AuditUserFields, models.Model):
             SentencePlanService.on_origin_flow_completed(self.judgment_id)
         if self.decides_judgment:
             weighing.tell_sealer(self, retrial)
+
+    def _tell_approver_signed(self, node, signer) -> None:
+        from apps.workflow.services import WorkflowService  # cycle: services imports this module
+
+        WorkflowService.notify_designated(self, node, kind="workflow_cosigners_signed",
+                                          by=signer.display_name or signer.username)
 
     def _purgatory_review_passed(self, now) -> None:
         """炼狱复核 approved (天堂准入): the soul's purgatory counts as served and it goes up to heaven

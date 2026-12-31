@@ -28,3 +28,19 @@ export function tudiRefusalMessage(err: unknown, t: T): string {
 export function mayRegisterUnder(god: { officers: { id: number }[] }, userId: number | undefined, canAssign: boolean): boolean {
   return canAssign || (userId !== undefined && god.officers.some((o) => o.id === userId));
 }
+
+/** 出身地归哪位土地公:命中的地名在出身地里结束得最靠后的,再取更长的(与后端 `city_gods._best` 同一条)。 */
+export function tudiForPlace<G extends { regions?: readonly string[] }>(gods: readonly G[], place: string | null | undefined): G | undefined {
+  const text = (place ?? "").toLowerCase();
+  let best: { god: G; end: number; length: number } | undefined;
+  for (const god of gods) {
+    for (const region of god.regions ?? []) {
+      const needle = region.trim().toLowerCase();
+      const at = needle ? text.lastIndexOf(needle) : -1;
+      if (at < 0) continue;
+      const end = at + needle.length;
+      if (!best || end > best.end || (end === best.end && needle.length > best.length)) best = { god, end, length: needle.length };
+    }
+  }
+  return best?.god;
+}

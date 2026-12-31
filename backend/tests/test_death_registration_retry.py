@@ -247,6 +247,8 @@ def test_a_retry_whose_payload_no_longer_validates_is_escalated_too(setup, monke
 
     assert resp.status_code == 200
     assert resp.data["error_code"] == "VALIDATION_ERROR"
+    reg.refresh_from_db()
+    assert reg.error_message == "death_date: This field is required."  # readable text, not the Python repr
     assert [n.user_id for n in _escalations()] == [admin.pk]
 
 

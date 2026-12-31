@@ -25,7 +25,7 @@ it("keeps a recorded death date: shows it, offers no date field, and sends no da
   expect(screen.getByTestId("mark-dead-recorded")).toHaveTextContent("公元前 399 年 5 月 7 日");
   expect(screen.queryByLabelText(/souls\.death/)).toBeNull();
   submit();
-  expect(onConfirm).toHaveBeenCalledWith(undefined);
+  expect(onConfirm).toHaveBeenCalledWith(undefined, "");
   // Closed by the caller once the death is recorded: a refusal leaves the dialog and its date (walk 2026-12-30).
   expect(onClose).not.toHaveBeenCalled();
 });
@@ -38,13 +38,14 @@ it("refuses a day before the birth here, in the reader's language", () => {
   expect(onConfirm).not.toHaveBeenCalled();
   fireEvent.change(screen.getByLabelText(/souls\.death/), { target: { value: "1960-05-01" } });
   submit();
-  expect(onConfirm).toHaveBeenCalledWith("1960-05-01");
+  expect(onConfirm).toHaveBeenCalledWith("1960-05-01", "");
 });
 
 it("without a recorded date, sends the date the officer entered, not today", () => {
   const { onConfirm } = renderDialog(null);
   expect(screen.queryByTestId("mark-dead-recorded")).toBeNull();
   fireEvent.change(screen.getByLabelText(/souls\.death/), { target: { value: "1990-05-07" } });
+  fireEvent.change(screen.getByLabelText("earthGods.death_location"), { target: { value: " 金陵 " } });
   submit();
-  expect(onConfirm).toHaveBeenCalledWith("1990-05-07");
+  expect(onConfirm).toHaveBeenCalledWith("1990-05-07", "金陵");
 });

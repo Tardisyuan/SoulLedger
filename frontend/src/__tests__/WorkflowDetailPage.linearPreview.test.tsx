@@ -165,7 +165,28 @@ describe("待我处理 bar", () => {
     expect(screen.queryByRole("button", { name: tZh("workflow.detail.submit_decision") })).toBeNull();
     // 填了没有去处的表单也不画。
     expect(screen.queryByRole("radio")).toBeNull();
-    expect(screen.getByTestId("workflow-no-decision")).toHaveTextContent(tZh("workflow.detail.not_your_stop"));
+    expect(screen.getByTestId("workflow-no-decision")).toHaveTextContent(tZh("workflow.detail.whose_stop", { who: tZh("users.roles.JUDGE") }));
+  });
+
+  // 报告 4 小 6:不归你裁决时说归谁。
+  it.each([
+    ["the deity it names", { approver_type: "ACTOR", approver_role: "", approver_actor_name: "魏征" }, "魏征"],
+    [
+      "the signers still owed",
+      { kind: "COUNTERSIGN", signers_json: [{ label: "崔珏" }, { label: "钟馗" }], signatures_json: [{ signer: 0, user_name: "崔", verdict: "PASSED", passed: true }] },
+      "钟馗",
+    ],
+    ["nobody known", { approver_type: "ACTOR", approver_role: "", approver_actor_name: null }, null],
+  ])("says whose stop it is: %s", async (_name, over, who) => {
+    const base = payload("IN_PROGRESS", "n2");
+    workflowApi.get.mockResolvedValue({
+      data: { ...base.data, can_approve: false, current_node_detail: { ...base.data.current_node_detail, ...over } },
+    });
+    renderPage();
+    await preview();
+    expect(screen.getByTestId("workflow-no-decision").textContent).toBe(
+      who ? tZh("workflow.detail.whose_stop", { who }) : tZh("workflow.detail.not_your_stop")
+    );
   });
 
   it("the designated approver sees the submit button", async () => {

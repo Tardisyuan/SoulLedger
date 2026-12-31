@@ -33,8 +33,8 @@ export function AddCosignerDialog({ target, onClose, onAdded }: { target: Approv
   const [unavailable, setUnavailable] = useState(false);
 
   const candidates = useQuery({
-    queryKey: ["officer-app", "signer-candidates", q.trim()],
-    queryFn: async () => (await officerAppApi.signerCandidates(q.trim() || undefined)).data,
+    queryKey: ["officer-app", "signer-candidates", target.kind, target.id, q.trim()],
+    queryFn: async () => (await officerAppApi.signerCandidates(target, q.trim() || undefined)).data,
     placeholderData: (previous) => previous,
   });
   // 第五十九批 N10: the name on top, 「用户名 · 角色」 underneath -- the officer App's sheet has the same two lines.

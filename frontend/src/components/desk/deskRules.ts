@@ -7,7 +7,7 @@
  */
 import type { DeskRow } from "@soulledger/core/api/dossiers";
 import type { Judgment, JudgmentElsewhereCounts, JudgmentQueueCounts, JudgmentQueueGroup, JudgmentQueueSource } from "@soulledger/core/api/judgment";
-import { isDuatBarred, isHeldUntilFatedDate } from "@soulledger/core/domain/dates";
+import { isDuatBarred, isHeldUntilFatedDate, duatStageNow } from "@soulledger/core/domain/dates";
 import type { BadgeTone } from "@/src/components/ui/Badge";
 import { DOSSIER_TAG } from "@/src/components/ui/StatusBadge";
 import { CIVILIZATION_OPTIONS, civShortCode } from "@soulledger/core/config/civilizations";
@@ -73,7 +73,7 @@ export function rowNotes(t: T, row: DeskRow, group: JudgmentQueueGroup, tagHasDe
     ...(group === "others" && row.claimed_by_name ? [row.claimed_by_name] : []),
     ...(row.stale_since ? [t("judgment.stale.label")] : []),
     ...(row.untimely ? [t("judgment.untimely"), ...held] : []),
-    ...(row.duat_stage ? [t(`judgment.duat_stage.${row.duat_stage}`), ...(row.untimely ? [] : held)] : []),
+    ...(duatStageNow(row) ? [t(`judgment.duat_stage.${row.duat_stage}`), ...(row.untimely ? [] : held)] : []),
   ];
 }
 

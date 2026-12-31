@@ -316,7 +316,7 @@ export default function DispatchDetailPage({ params }: { params: Promise<{ id: s
               {dispatch.dispatched_by_name ? (
                 dispatch.dispatched_by_name
               ) : user?.tenant?.code && user.tenant.code !== dispatch.source_tenant_code ? (
-                <span className="font-mono text-xs">{dispatch.source_tenant_code}</span>
+                hallName(dispatch.source_tenant_code)
               ) : (
                 <MissingValue kind="unrecorded" reason={t("dispatch.proposer_account_removed")} />
               )}

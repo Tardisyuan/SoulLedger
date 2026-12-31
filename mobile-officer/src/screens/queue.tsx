@@ -15,7 +15,7 @@
 import { errorStatus } from "@soulledger/core/api/errors";
 import { judgmentApi, type Judgment, type JudgmentQueueGroup } from "@soulledger/core/api/judgment";
 import { courtLabel } from "@soulledger/core/domain/courts";
-import { formatIsoDay, isDuatBarred, isHeldUntilFatedDate } from "@soulledger/core/domain/dates";
+import { formatIsoDay, isDuatBarred, isHeldUntilFatedDate, duatStageNow } from "@soulledger/core/domain/dates";
 import { Fragment, useCallback, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import Swipeable from "react-native-gesture-handler/Swipeable";
@@ -73,7 +73,7 @@ export function deskTag(
 export function rowNotes(t: (key: string, vars?: Record<string, string>) => string, row: Judgment, group: DeskGroup, tagHasDeadline: boolean, locale?: Parameters<typeof formatIsoDay>[1]): string[] {
   // 第六十一批 二: a held row's day is on its tag (held_from); the second line says why it waits instead.
   if (group === "unclaimed" && waitsBeforeClaim(row)) {
-    const why = isHeldUntilFatedDate(row) && row.untimely ? "judgment.claim.held_reason.wangsi" : row.duat_stage ? `judgment.duat_stage.${row.duat_stage}` : null;
+    const why = isHeldUntilFatedDate(row) && row.untimely ? "judgment.claim.held_reason.wangsi" : duatStageNow(row) ? `judgment.duat_stage.${row.duat_stage}` : null;
     return why ? [t(why)] : [];
   }
   const held = isHeldUntilFatedDate(row) ? [t("judgment.held_until", { date: formatIsoDay(row.held_until, locale) })] : [];
@@ -82,7 +82,7 @@ export function rowNotes(t: (key: string, vars?: Record<string, string>) => stri
     ...(group === "others" && row.claimed_by_name ? [row.claimed_by_name] : []),
     ...(row.stale_since ? [t("judgment.stale.label")] : []),
     ...(row.untimely ? [t("judgment.untimely"), ...held] : []),
-    ...(row.duat_stage ? [t(`judgment.duat_stage.${row.duat_stage}`), ...(row.untimely ? [] : held)] : []),
+    ...(duatStageNow(row) ? [t(`judgment.duat_stage.${row.duat_stage}`), ...(row.untimely ? [] : held)] : []),
   ];
 }
 

@@ -11195,6 +11195,8 @@ export interface components {
             /** Format: double */
             not_admitted_net: number | null;
             reason_code: string | null;
+            merit: number | null;
+            demerit: number | null;
             current_balance?: number | null;
             weighing?: components["schemas"]["Weighing"];
         };
@@ -11341,6 +11343,7 @@ export interface components {
             approver_type?: components["schemas"]["ApprovalNodeApproverTypeEnum"];
             /** Format: uuid */
             approver_actor?: string | null;
+            readonly approver_actor_name: string | null;
             /** @description JUDGE, OVERSEER, etc. */
             approver_role?: string;
             /** @description 第一殿, Hall of Two Truths, etc. */
@@ -11463,6 +11466,7 @@ export interface components {
             /** Format: uuid */
             judgment?: string | null;
             readonly judgment_verdict: string | null;
+            readonly judgment_civilization: string | null;
             readonly judgment_case_number: string | null;
             /** Format: uuid */
             soul: string;
@@ -12375,6 +12379,8 @@ export interface components {
             /** Format: date */
             readonly held_until: string | null;
             /** Format: date-time */
+            readonly stale_since: string | null;
+            /** Format: date-time */
             readonly created_at: string;
             readonly registered_via: components["schemas"]["RegisteredViaEnum"];
             /** Format: date-time */
@@ -13286,6 +13292,7 @@ export interface components {
             } | null;
             readonly section: components["schemas"]["DispositionSectionEnum"];
             readonly verdict: (components["schemas"]["VerdictEnum"] | components["schemas"]["NullEnum"]) | null;
+            readonly judgment_civilization: string | null;
             readonly soul_state: components["schemas"]["CurrentStateEnum"];
             /** @description The soul has been reborn since the life this disposition belongs to. */
             readonly soul_reborn: boolean;
@@ -15180,6 +15187,9 @@ export interface components {
             readonly final_review_by: string | null;
             readonly voided: components["schemas"]["JudgmentVoided"] | null;
             readonly disposition: components["schemas"]["JudgmentDispositionSummary"] | null;
+            readonly barred_verdicts: {
+                [key: string]: string;
+            };
         };
         /** @description What the verdict document reads of the case's disposition. */
         JudgmentDispositionSummary: {
@@ -18366,6 +18376,7 @@ export interface components {
             approver_type?: components["schemas"]["ApprovalNodeApproverTypeEnum"];
             /** Format: uuid */
             approver_actor?: string | null;
+            readonly approver_actor_name?: string | null;
             /** @description JUDGE, OVERSEER, etc. */
             approver_role?: string;
             /** @description 第一殿, Hall of Two Truths, etc. */
@@ -18447,6 +18458,7 @@ export interface components {
             /** Format: uuid */
             judgment?: string | null;
             readonly judgment_verdict?: string | null;
+            readonly judgment_civilization?: string | null;
             readonly judgment_case_number?: string | null;
             /** Format: uuid */
             soul?: string;
@@ -18738,6 +18750,7 @@ export interface components {
             } | null;
             readonly section?: components["schemas"]["DispositionSectionEnum"];
             readonly verdict?: (components["schemas"]["VerdictEnum"] | components["schemas"]["NullEnum"]) | null;
+            readonly judgment_civilization?: string | null;
             readonly soul_state?: components["schemas"]["CurrentStateEnum"];
             /** @description The soul has been reborn since the life this disposition belongs to. */
             readonly soul_reborn?: boolean;
@@ -37708,6 +37721,10 @@ export interface operations {
     officer_app_signer_candidates: {
         parameters: {
             query?: {
+                /** @description 待办的 id:已在加签名单、或本来就能批这一站的人不列 */
+                id?: string;
+                /** @description 给哪一条待办加签(approval / rebirth),与 id 同给 */
+                kind?: string;
                 /** @description 用户名或显示名包含 */
                 q?: string;
             };

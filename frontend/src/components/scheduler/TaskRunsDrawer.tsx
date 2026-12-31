@@ -128,6 +128,13 @@ export function TaskRunItem({
         <dd className="font-mono">{duration ? t(duration.key, { value: duration.value }) : <MissingValue kind="unrecorded" />}</dd>
         <dt className="text-[oklch(var(--color-ink-subtle))]">{t("scheduler.runs.worker")}</dt>
         <dd className="font-mono break-all">{run.worker_hostname || <MissingValue kind="unrecorded" />}</dd>
+        {/* 任务自己报的数(例如标滞留盖了几件)。 */}
+        {run.result && (
+          <>
+            <dt className="text-[oklch(var(--color-ink-subtle))]">{t("scheduler.runs.result")}</dt>
+            <dd className="font-mono break-all">{run.result}</dd>
+          </>
+        )}
       </dl>
       {run.error && (
         <div>

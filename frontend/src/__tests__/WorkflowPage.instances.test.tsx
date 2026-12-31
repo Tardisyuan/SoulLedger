@@ -346,6 +346,17 @@ describe("WorkflowPage editor tab", () => {
     expect(screen.getByTestId("editor")).toHaveTextContent("7");
   });
 
+  it("stays in the editor after a save (it used to jump back to the list)", async () => {
+    mockedTemplates.mockResolvedValue({ data: [backendTemplate] });
+    renderPage();
+
+    fireEvent.click(await screen.findByText("Custom Tribunal"));
+    fireEvent.click(screen.getByText("common.edit"));
+    fireEvent.click(screen.getByText("editor-saved"));
+
+    expect(screen.getByTestId("editor")).toHaveTextContent("7");
+  });
+
   it("hands the preset's own priority to the editor", async () => {
     // 紧急审判流程 (CHINESE_EMERGENCY) carries `priority: 1`. Dropping it here
     // would make the editor open at 0 and POST 0, so `WorkflowTemplate.priority`

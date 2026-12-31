@@ -476,11 +476,6 @@ function WorkflowPageContent() {
                 setEditingTemplateId(null);
                 setEditingTemplateData(null);
               }}
-              onSave={() => {
-                setTab("existing");
-                setEditingTemplateId(null);
-                setEditingTemplateData(null);
-              }}
             />
           </div>
         ) : (

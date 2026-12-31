@@ -32,10 +32,11 @@ export function MarkDeadDialog({
   isOpen: boolean;
   onClose: () => void;
   /** 登记成功由调用方关;被拒时留着,填的日期还在。官员填的日期(YYYY-MM-DD);沿用已录的时为 undefined。 */
-  onConfirm: (deathDate: string | undefined) => void;
+  onConfirm: (deathDate: string | undefined, location: string) => void;
 }) {
   const { t } = useI18n();
   const [deathDate, setDeathDate] = useState(() => localDateString());
+  const [location, setLocation] = useState("");
   const beforeBirth = !recordedDeath && /^\d{4}-\d\d-\d\d$/.test(bornOn ?? "") && !!deathDate && deathDate < bornOn!;
   return (
     <BaseModal
@@ -53,7 +54,7 @@ export function MarkDeadDialog({
             data-testid="mark-dead-submit"
             disabled={(!recordedDeath && !deathDate) || beforeBirth}
             loading={busy}
-            onClick={() => onConfirm(recordedDeath ? undefined : deathDate)}
+            onClick={() => onConfirm(recordedDeath ? undefined : deathDate, location.trim())}
           >
             {t("common.confirm")}
           </Button>
@@ -79,6 +80,13 @@ export function MarkDeadDialog({
             error={beforeBirth ? t("souls.detail.date_problems.codes.death_before_birth") : null}
           />
         )}
+        <TextField
+          id="mark-dead-location"
+          label={t("earthGods.death_location")}
+          maxLength={255}
+          value={location}
+          onChange={(e) => setLocation(e.target.value)}
+        />
       </div>
     </BaseModal>
   );

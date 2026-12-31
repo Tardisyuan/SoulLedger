@@ -256,6 +256,8 @@ class TestAdmittedBalance:
             "not_admitted_count": 0,
             "not_admitted_net": 0.0,
             "reason_code": None,
+            "merit": 30,
+            "demerit": 20,
             "current_balance": None,
         }
         assert result["balance"] == 10  # 30 merit − 20 demerit, undecayed at age 0
@@ -265,6 +267,7 @@ class TestAdmittedBalance:
         EvidenceAdmissionService.rule(judgment, demerit.pk, admitted=False, reason="不采信")
         result = EvidenceAdmissionService.admitted_balance(judgment)
         assert result["balance"] == 30
+        assert (result["merit"], result["demerit"]) == (30, 0)  # what the printed verdict states
         assert result["not_admitted_count"] == 1
         assert result["not_admitted_net"] == -20.0
 
@@ -318,6 +321,8 @@ class TestAdmittedBalance:
             "not_admitted_count": 1,
             "not_admitted_net": None,
             "reason_code": "BALANCE_NOT_APPLICABLE",
+            "merit": 30,
+            "demerit": 0,
             "current_balance": None,
         }
 
@@ -336,6 +341,7 @@ class TestAdmittedBalance:
         result = EvidenceAdmissionService.admitted_balance(judgment)
         assert result["balance"] is None
         assert result["reason_code"] == "NOT_CURRENT_LIFE"
+        assert result["merit"] is None and result["demerit"] is None
 
     def test_detail_returns_it_and_the_list_does_not(self, judge_client, cn_case):
         judgment, _, demerit = cn_case

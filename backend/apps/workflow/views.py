@@ -229,7 +229,7 @@ class WorkflowTemplateViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, Tenan
 def _nodes_with_approver():
     """The nested node serializer reads `approver.username` / `.display_name`;
     a bare `prefetch_related("nodes")` would pay one query per decided node."""
-    return Prefetch("nodes", queryset=ApprovalNode.objects.select_related("approver", "segment"))
+    return Prefetch("nodes", queryset=ApprovalNode.objects.select_related("approver", "approver_actor", "segment"))
 
 
 class WorkflowPartyPermission(TenantPermission):
@@ -318,7 +318,8 @@ class ApprovalWorkflowViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, Tenan
         'export': ['workflow.export'],
     }
     queryset = ApprovalWorkflow.objects.select_related(
-        "soul", "soul__tenant", "tenant", "judgment", "current_node", "current_node__approver", "coordinating_realm", "template_version"
+        "soul", "soul__tenant", "tenant", "judgment", "current_node", "current_node__approver",
+            "current_node__approver_actor", "coordinating_realm", "template_version"
     ).prefetch_related(_nodes_with_approver()).all()
     filterset_class = WorkflowFilter
     search_fields = WorkflowFilter.search_fields
@@ -329,7 +330,8 @@ class ApprovalWorkflowViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, Tenan
         """Fresh queryset to avoid stale TenantManager contextvar filters.
         Applies tenant filtering for non-ADMIN users."""
         qs = ApprovalWorkflow._base_manager.select_related(
-            "soul", "soul__tenant", "tenant", "judgment", "current_node", "current_node__approver", "coordinating_realm", "template_version"
+            "soul", "soul__tenant", "tenant", "judgment", "current_node", "current_node__approver",
+            "current_node__approver_actor", "coordinating_realm", "template_version"
         ).prefetch_related(_nodes_with_approver()).all()
         own = DataScopeFilter.filter_queryset(self.request, scope_to_tenant(qs, self.request), ApprovalWorkflow)
         if self.action not in segments.FOREIGN_ACTIONS:

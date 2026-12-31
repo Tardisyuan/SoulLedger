@@ -437,7 +437,8 @@ export const soulsApi = {
   get: (id: string) => api.get<Soul>(`/souls/${id}/`),
   create: (data: object) => api.post<Soul>("/souls/", data),
   update: (id: string, data: Partial<SoulInput>) => api.patch<Soul>(`/souls/${id}/`, data),
-  delete: (id: string) => api.delete<void>(`/souls/${id}/`),
+  /** 移入回收站;理由选填,写进审计日志与回收站那一行。 */
+  delete: (id: string, reason?: string) => api.delete<void>(`/souls/${id}/`, reason ? { data: { reason } } : undefined),
   /** 归档(`soul.delete`):只收有结案判决的灵魂;理由选填,记入审计日志。 */
   archive: (id: string, reason = "") => api.post<Soul>(`/souls/${id}/archive/`, { reason }),
   unarchive: (id: string) => api.post<Soul>(`/souls/${id}/unarchive/`),

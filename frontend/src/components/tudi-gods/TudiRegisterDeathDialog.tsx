@@ -13,7 +13,7 @@ import { Button } from "@/src/components/ui/Button";
 import { SelectField, TextAreaField, TextField, type SelectOption } from "@/src/components/ui/Field";
 import { SearchSelectField } from "@/src/components/ui/SearchSelectField";
 import { showToast } from "@/src/components/ui/Toast";
-import { mayRegisterUnder, tudiRefusalMessage } from "./tudiDisplay";
+import { mayRegisterUnder, tudiForPlace, tudiRefusalMessage } from "./tudiDisplay";
 import { useTenant } from "@/src/contexts/TenantContext";
 import { usePermissions } from "@/src/hooks/usePermissions";
 import { tudiGodListQuery } from "@soulledger/core/hooks/sharedQueries";
@@ -32,7 +32,7 @@ type RegisterResult = Awaited<ReturnType<typeof tudiGodsApi.registerDeath>>["dat
 
 interface Props {
   /** 从灵魂详情来:灵魂已定。 */
-  soul?: { id: string; name: string };
+  soul?: { id: string; name: string; origin_location?: string | null };
   /** 从土地公列表来:土地公已定。 */
   tudi?: TudiGod;
   onClose: () => void;
@@ -41,7 +41,7 @@ interface Props {
 export function TudiRegisterDeathDialog({ soul, tudi, onClose }: Props) {
   const { t } = useI18n();
   const qc = useQueryClient();
-  const [tudiId, setTudiId] = useState(tudi?.id ?? "");
+  const [picked, setPicked] = useState<string | null>(tudi?.id ?? null);
   const [soulId, setSoulId] = useState(soul?.id ?? "");
   const [searchInput, setSearchInput] = useState("");
   const search = useDebouncedValue(searchInput);
@@ -70,6 +70,8 @@ export function TudiRegisterDeathDialog({ soul, tudi, onClose }: Props) {
   const { user } = useTenant();
   const canAssign = usePermissions().hasPermission("tudi.manage");
   const registrable = (gods.data ?? []).filter((g) => mayRegisterUnder(g, user?.id, canAssign));
+  // 没动过下拉就默认出身地归的那位,归不到谁就不预选。
+  const tudiId = picked ?? tudiForPlace(registrable, soul?.origin_location)?.id ?? "";
   const chosen = tudi ?? gods.data?.find((g) => g.id === tudiId);
   const soulName = soul?.name ?? souls.data?.results.find((s) => s.id === soulId)?.name ?? "";
 
@@ -141,7 +143,7 @@ export function TudiRegisterDeathDialog({ soul, tudi, onClose }: Props) {
             label={t("earthGods.title")}
             required
             value={tudiId}
-            onChange={(e) => setTudiId(e.target.value)}
+            onChange={(e) => setPicked(e.target.value)}
             options={[{ value: "", label: t("dispatch.flow.target_unchosen") }, ...registrable.map((g) => ({ value: g.id, label: g.name }))]}
           />
         )}

@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { cityGodKeys, cityGodsApi, type CityGod, type CityGodWrite } from "@soulledger/core/api";
-import { CITY_GOD_BUREAU_GROUPS, CITY_GOD_BUREAU_PRESETS, CITY_GOD_RANKS } from "@soulledger/core/domain/cityGods";
+import { CITY_GOD_BUREAU_GROUPS, CITY_GOD_BUREAU_PRESETS, CITY_GOD_RANKS, mergeRegions } from "@soulledger/core/domain/cityGods";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { cn } from "@/lib/utils";
 import { Drawer } from "@/src/components/ui/Drawer";
@@ -142,7 +142,7 @@ export function CityGodEditor({ god, gods, onClose }: Props) {
   const save = useMutation({
     mutationFn: () => {
       const body = {
-        name: name.trim(), regions, is_default: isDefault, officer_ids: officerIds,
+        name: name.trim(), regions: mergeRegions(regions, draft), is_default: isDefault, officer_ids: officerIds,
         rank: rank as CityGodWrite["rank"], bureaus: bureaus as CityGodWrite["bureaus"],
       };
       return god ? cityGodsApi.update(god.id, body) : cityGodsApi.create(body);
@@ -169,8 +169,7 @@ export function CityGodEditor({ god, gods, onClose }: Props) {
   });
 
   const addRegion = () => {
-    const value = draft.trim();
-    if (value && !regions.some((r) => r.toLowerCase() === value.toLowerCase())) setRegions([...regions, value]);
+    setRegions(mergeRegions(regions, draft));
     setDraft("");
   };
   const taken = new Set((refusal?.code === "region_taken" ? refusal.regions ?? [refusal.region ?? ""] : []).map((r) => r.toLowerCase()));
@@ -274,7 +273,6 @@ export function CityGodEditor({ god, gods, onClose }: Props) {
                   addRegion();
                 }
               }}
-              onBlur={addRegion}
               className={fieldControl({ size: "md", invalid: refusal?.code === "region_taken" })}
             />
             {refusal?.code === "region_taken" && <p role="alert" className="text-xs text-[oklch(var(--color-danger))]">{message}</p>}

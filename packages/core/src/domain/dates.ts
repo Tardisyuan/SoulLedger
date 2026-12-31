@@ -195,6 +195,11 @@ export function isDuatBarred(j: { duat_stage?: string | null }): boolean {
   return j.duat_stage === "NAMELESS" || j.duat_stage === "IMPROPER_BURIAL";
 }
 
+/** 此刻该写的入殿前情形:木乃伊 70 天过了就不再写(库里的 EMBALMING 没有到期任务去清);没有是空串。 */
+export function duatStageNow<S extends string>(j: { duat_stage?: S | null; held_until?: string | null }): S | "" {
+  return j.duat_stage === "EMBALMING" && !isHeldUntilFatedDate(j) ? "" : (j.duat_stage ?? "");
+}
+
 /** `YYYY-MM-DD` in the user's own time zone (`toISOString` would give the UTC day). */
 export function localDateString(d: Date = new Date()): string {
   return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;

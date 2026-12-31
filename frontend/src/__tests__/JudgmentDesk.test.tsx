@@ -1543,6 +1543,20 @@ describe("PASSED barred before the server has to refuse it", () => {
     expect(screen.queryByTestId("verdict-passed-barred")).toBeNull();
   });
 
+  it("欧洲:已采信的罪落不了的裁决禁选并说明,预选落在能判的那个上", async () => {
+    judgmentApi.get.mockResolvedValue({
+      data: judgment({ civilization: "EUROPEAN", barred_verdicts: { PASSED: "mortal_sin_unrepented", PURGATORY: "mortal_sin_unrepented" } }),
+    });
+    renderPage();
+    await screen.findAllByRole("radio");
+    for (const v of ["PASSED", "PURGATORY"]) expect(radio(v).disabled).toBe(true);
+    for (const v of ["FAILED", "RETRY"]) expect(radio(v).disabled).toBe(false);
+    await waitFor(() => expect(radio("FAILED").checked).toBe(true));
+    const why = screen.getAllByTestId("verdict-gravity-barred");
+    expect(why).toHaveLength(1);
+    expect(why[0]).toHaveTextContent(tZh("sentence_plan.errors.mortal_sin_unrepented"));
+  });
+
   const light = () =>
     judgment({
       civilization: "EGYPTIAN", judgment_method: "HEART_WEIGHING", citations: [],

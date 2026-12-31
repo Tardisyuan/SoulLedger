@@ -259,6 +259,8 @@ export interface JudgmentDetail extends Judgment {
   voided?: Schemas["JudgmentVoided"] | null;
   /** 判决文书读的处置(炼狱第几层、六道建议);没有处置为 null。 */
   disposition?: Schemas["JudgmentDispositionSummary"] | null;
+  /** 欧洲:按已采信的罪此刻落不了的裁决 → 拒绝码(`sentence_plan.errors.*`);没有是空的。 */
+  barred_verdicts?: Schemas["JudgmentDetail"]["barred_verdicts"];
 }
 
 export interface EvidenceRulingPayload {

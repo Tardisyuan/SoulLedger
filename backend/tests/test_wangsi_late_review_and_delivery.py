@@ -8,6 +8,7 @@ from apps.disposition.models import Disposition
 from apps.events.models import SoulEvent
 from apps.judgment import wangsi
 from apps.judgment.models import CityGod, GrievanceLevel, GrievanceStatus, Judgment
+from apps.notifications.models import UserNotification
 from apps.souls.models import Soul, SoulState
 from tests.soul_account_support import officer_client
 
@@ -86,9 +87,13 @@ def test_an_archived_case_takes_no_grievance(cn_tenant, admin_user):
 # ── 超度 ────────────────────────────────────────────────────────────────
 
 
-def test_delivery_takes_the_soul_to_the_lotus_terrace_and_concludes_without_a_hearing(cn_tenant, admin_user):
+def test_delivery_takes_the_soul_to_the_lotus_terrace_and_concludes_without_a_hearing(
+        cn_tenant, admin_user, django_capture_on_commit_callbacks):
     soul, case = _filed(cn_tenant, admin_user)
-    wangsi.decide_grievance(case.pk, admin_user, upheld=True, note="属实", deliver=True)
+    with django_capture_on_commit_callbacks(execute=True):
+        wangsi.decide_grievance(case.pk, admin_user, upheld=True, note="属实", deliver=True)
+    # No stop was served, so nobody is told a sentence plan was completed.
+    assert not UserNotification.objects.filter(notification_type="SENTENCE_PLAN_COMPLETED").exists()
     case = Judgment.all_objects.get(pk=case.pk)
     soul = Soul.objects.get(pk=soul.pk)
     assert case.grievance_status == GrievanceStatus.DELIVERED and case.held_until is None

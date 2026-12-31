@@ -5,7 +5,7 @@
  */
 import type { SoulEvent } from "@soulledger/core/api/events";
 import { appealsLeftAfterWithdraw, finalStationName } from "@soulledger/core/domain/appeals";
-import { APPEAL_IN_DIALOG_CODES, appealRefusalMessage, appealRefusalOf } from "@/src/components/judgment/appealDisplay";
+import { appealRefusalMessage, appealRefusalOf } from "@/src/components/judgment/appealDisplay";
 import { describeSystemEvent, makeSystemEventLabels } from "@/src/components/souls/soulLifecycleRows";
 import { tZh } from "./support/zhBundle";
 
@@ -26,8 +26,8 @@ describe("refusals", () => {
     });
   });
 
-  it("keeps exactly the two plan refusals inside the dialog", () => {
-    expect(APPEAL_IN_DIALOG_CODES).toEqual(["plan_in_transit", "plan_busy"]);
+  it("says a refusal in the hall's own words where the bundle has them", () => {
+    expect(appealRefusalMessage(refused({ code: "plan_busy" }), tZh, "CHINESE")).toBe(tZh("appeals.error.plan_busy_by_civ.cn"));
   });
 });
 

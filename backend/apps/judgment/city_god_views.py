@@ -233,7 +233,7 @@ class CityGodCaseSerializer(serializers.ModelSerializer):
         model = Judgment
         fields = ("id", "case_number", "soul", "soul_name", "origin_location", "matched_region", "city_god",
                   "city_god_name", "city_god_rank", "city_god_status", "city_god_note", "sent_on_at", "sent_on_by", "sent_on_by_name",
-                  "untimely", "held_until", "created_at", "registered_via", "returned_at", "soul_birth_year", "soul_death_year",
+                  "untimely", "held_until", "stale_since", "created_at", "registered_via", "returned_at", "soul_birth_year", "soul_death_year",
                   "soul_fated_death_year",
                   "can_act")
         read_only_fields = fields

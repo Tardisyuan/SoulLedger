@@ -164,6 +164,7 @@ class TestDieActionDateEnforcement:
         resp = self._die(soul, death_date={"year": 1943})
         assert resp.status_code == status.HTTP_400_BAD_REQUEST
         assert "cannot die before it is born" in str(resp.data)
+        assert resp.data["code"] == "death_before_birth"  # the page words the refusal by it
         soul.refresh_from_db()
         # The state machine must not have moved either — a refused death is
         # not a death, and a soul left in JUDGING with no death date would be

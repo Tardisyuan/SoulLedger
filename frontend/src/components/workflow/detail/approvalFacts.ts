@@ -1,4 +1,5 @@
 import type { ApprovalNode } from "@soulledger/core/api";
+import { resolveEnumDisplay } from "@/src/lib/domainDisplay";
 
 /** 通知 / 结束 are passed through by the engine: nobody decides them, so they are not a step (`AUTOMATIC_KINDS`). */
 const AUTOMATIC = new Set(["NOTIFY", "END"]);
@@ -18,6 +19,26 @@ export function decisionStepPosition(
     .sort((a, b) => a.node_order - b.node_order);
   const at = steps.findIndex((node) => node.id === currentId);
   return { k: at >= 0 ? at + 1 : steps.length, n: steps.length };
+}
+
+type Named = { approver_type?: string; approver_role?: string };
+
+/**
+ * Whose decision this stop is, for someone it is not: the deity it names, the role, or the 会签 signers still owed.
+ * "" when it names nobody (or another realm's officer, which the server blanks).
+ */
+export function stopOwnerName(
+  node: Pick<ApprovalNode, "kind" | "approver_type" | "approver_role" | "approver_actor_name" | "signers_json" | "signatures_json"> | null | undefined,
+  t: (key: string) => string
+): string {
+  if (!node) return "";
+  const role = (n: Named) => (n.approver_type === "ROLE" && n.approver_role ? (resolveEnumDisplay(t, "users.roles", n.approver_role).label ?? "") : "");
+  if (node.kind === "COUNTERSIGN") {
+    const signed = new Set((node.signatures_json ?? []).map((s) => s.signer));
+    const owed = (node.signers_json ?? []).filter((_, i) => !signed.has(i)).map((s) => s.label || role(s));
+    return [...new Set(owed.filter(Boolean))].join(" · ");
+  }
+  return (node.approver_type === "ACTOR" && node.approver_actor_name) || role(node);
 }
 
 /** When the current node's time runs out: `activated_at + timeout_hours` (`officer_app/facts.py::_deadline`). */
