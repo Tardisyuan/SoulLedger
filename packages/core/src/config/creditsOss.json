@@ -66,11 +66,6 @@
       "url": "https://pypi.org/project/drf-spectacular/"
     },
     {
-      "name": "factory-boy",
-      "licence": "MIT",
-      "url": "https://pypi.org/project/factory-boy/"
-    },
-    {
       "name": "httpcore2",
       "licence": "BSD-3-Clause",
       "url": "https://pypi.org/project/httpcore2/"
@@ -79,11 +74,6 @@
       "name": "httpx2",
       "licence": "BSD-3-Clause",
       "url": "https://pypi.org/project/httpx2/"
-    },
-    {
-      "name": "ipython",
-      "licence": "BSD-3-Clause",
-      "url": "https://pypi.org/project/ipython/"
     },
     {
       "name": "openai",
@@ -109,26 +99,6 @@
       "name": "psycopg2-binary",
       "licence": "LGPL with exceptions",
       "url": "https://pypi.org/project/psycopg2-binary/"
-    },
-    {
-      "name": "pytest",
-      "licence": "MIT",
-      "url": "https://pypi.org/project/pytest/"
-    },
-    {
-      "name": "pytest-asyncio",
-      "licence": "Apache-2.0",
-      "url": "https://pypi.org/project/pytest-asyncio/"
-    },
-    {
-      "name": "pytest-cov",
-      "licence": "MIT",
-      "url": "https://pypi.org/project/pytest-cov/"
-    },
-    {
-      "name": "pytest-django",
-      "licence": "BSD License",
-      "url": "https://pypi.org/project/pytest-django/"
     },
     {
       "name": "python-dotenv",
@@ -221,11 +191,6 @@
       "name": "lucide-react",
       "licence": "ISC",
       "url": "https://www.npmjs.com/package/lucide-react"
-    },
-    {
-      "name": "motion",
-      "licence": "MIT",
-      "url": "https://www.npmjs.com/package/motion"
     },
     {
       "name": "next",

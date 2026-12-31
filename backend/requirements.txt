@@ -28,13 +28,6 @@ pillow-heif>=1.8.0
 python-dotenv>=1.0
 sentry-sdk>=2.0
 
-# Testing
-pytest>=7.4
-pytest-django>=4.7
-pytest-cov>=4.1
-pytest-asyncio>=0.21
-factory-boy>=3.3
-
 # LLM providers (apps/soul_assist; docs/ARCHITECTURE-soul-assist.md §3)
 anthropic>=1.8,<2
 openai>=3.19,<4
@@ -54,6 +47,3 @@ sqlglot>=30.29,<31
 
 # API Docs
 drf-spectacular>=0.27
-
-# Dev
-ipython

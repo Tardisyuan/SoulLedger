@@ -38,10 +38,10 @@ export function prefersReducedMotion(): boolean {
 }
 
 /**
- * 规范 v2 动效令牌的 JS 镜像,给 motion(`motion/react`)用 —— 它的 transition 吃秒数与
- * 贝塞尔数组,读不了 CSS 变量。与 `app/globals.css` @theme 里的
+ * 规范 v2 动效令牌的 JS 镜像,给用 JS 动的地方(`Element.animate`、`cubicBezier`)—— 那里要数字,
+ * 读不了 CSS 变量。与 `app/globals.css` @theme 里的
  * `--transition-duration-*` / `--ease-*` 是同一张表,`motionTokens.test.ts` 逐项对账。
- * 取用走 `src/hooks/useReducedMotionDurations.ts`,那里处理减少动态效果。
+ * 减少动态效果由取用的一方问 `prefersReducedMotion`。
  */
 /* 值按规范 v3 的四档走,名字仍是 v2 的 —— 对应关系与不进 v3 表的 instant(0ms「不动画」)
  * 写在 globals.css 那段注释里。 */
@@ -62,7 +62,7 @@ export const MOTION_EASINGS = {
 } as const;
 
 /** The web's `--transition-duration-stagger`: the step between one row's start and the next one's (seconds). Not in
- * MOTION_DURATIONS: that is the four spec tiers, and `useReducedMotionDurations` zeroes them as one set. */
+ * MOTION_DURATIONS: that is the four spec tiers. */
 export const MOTION_STAGGER = 0.04;
 
 /** CSS `cubic-bezier(x1, y1, x2, y2)` as a function of progress: solve x(t) = p by bisection, return y(t). */

@@ -74,12 +74,13 @@
 # 2026-12-27 security: pip-audit reported sqlparse 0.6.0 (CVE-2026-112307) and ujson 5.13.0 (CVE-2026-145573,
 # pulled in by autobahn, which needs >=4.0.2); raised to 0.6.1 and 6.0.0. Same command; no other line moved.
 # pillow 13.0.0 CVE-2026-137940 (ImageMath) has no fixed release yet; accepted in the audit, see ci.yml.
+# 2026-12-31 tidy: factory-boy and ipython (nothing imports them) and what only they needed dropped; the pytest group
+# moved to requirements-dev.txt, so the image no longer carries it. No other line moved.
 amqp==5.3.1
 annotated-types==0.8.0
 anthropic==1.8.0
 anyio==4.14.2
 asgiref==3.12.1
-asttokens==3.0.1
 async-timeout==5.0.1
 attrs==26.1.0
 autobahn==26.10.1
@@ -97,7 +98,6 @@ click-didyoumean==0.3.1
 click-plugins==1.1.1.2
 click-repl==0.3.0
 constantly==23.10.4
-coverage==7.15.2
 cron-descriptor==1.4.5
 cryptography==50.0.1
 daphne==4.2.3
@@ -111,9 +111,6 @@ djangorestframework==3.18.2
 djangorestframework-simplejwt==5.5.1
 docstring-parser==0.18.0
 drf-spectacular==0.30.0
-executing==2.2.1
-factory-boy==3.3.3
-faker==40.36.0
 h11==0.16.0
 httpcore2==2.13.1
 httpx2==2.13.1
@@ -121,40 +118,24 @@ hyperlink==21.0.0
 idna==3.20
 incremental==24.11.0
 inflection==0.5.1
-iniconfig==2.3.0
-ipython==9.17.1
-ipython-pygments-lexers==1.1.1
-jedi==0.19.2
 jiter==0.17.0
 jsonschema==4.26.0
 jsonschema-specifications==2025.9.1
 kombu==5.6.2
-matplotlib-inline==0.2.1
 msgpack==1.2.3
 numpy==2.4.6
 openai==3.19.2
 packaging==26.0
-parso==0.8.6
-pexpect==4.9.0
 pgvector==0.4.2
 pillow==13.0.0
 pillow-heif==1.8.0
-pluggy==1.6.0
 prompt-toolkit==3.0.52
-psutil==7.2.2
 psycopg2-binary==2.9.13
-ptyprocess==0.7.0
-pure-eval==0.2.3
 pycparser==3.0
 pydantic==2.13.5
 pydantic-core==2.46.5
-pygments==2.20.0
 pyjwt==2.15.1
 pyopenssl==26.4.0
-pytest==9.1.1
-pytest-asyncio==1.4.0
-pytest-cov==7.1.0
-pytest-django==4.14.0
 python-crontab==3.3.0
 python-dateutil==2.9.0.post0
 python-dotenv==1.2.2
@@ -169,9 +150,7 @@ six==1.17.0
 sniffio==1.3.1
 sqlglot==30.29.0
 sqlparse==0.6.1
-stack-data==0.6.3
 tomli==2.4.1
-traitlets==5.14.3
 truststore==0.10.4
 twisted==26.10.0
 txaio==26.6.1

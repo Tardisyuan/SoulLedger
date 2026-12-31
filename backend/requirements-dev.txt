@@ -9,3 +9,12 @@ ruff==0.16.9
 # permission-cache and channel-layer prefix.
 pytest-xdist==3.8.0
 execnet==2.1.2
+# The test runner. In requirements.lock, and so in the production image, until 2026-12-31.
+coverage==7.15.2
+iniconfig==2.3.0
+pluggy==1.6.0
+pygments==2.20.0
+pytest==9.1.1
+pytest-asyncio==1.4.0
+pytest-cov==7.1.0
+pytest-django==4.14.0

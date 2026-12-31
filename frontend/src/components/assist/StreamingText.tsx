@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { useReducedMotion } from "motion/react";
 import { assistBlocks, assistShownText, type AssistStreamFetch } from "@soulledger/core/api/assist-stream";
+import { prefersReducedMotion } from "@/lib/motion";
 
 /**
  * The streamed answer on the web (canvas「问一问 · 流式输出」A2–A3, A11), shared by the officer
@@ -12,8 +12,7 @@ import { assistBlocks, assistShownText, type AssistStreamFetch } from "@soulledg
  *
  * Reduced motion: no fade, no cursor, and text arrives a paragraph at a time (`assistShownText`).
  * The global `prefers-reduced-motion` rule in globals.css already collapses the CSS animations;
- * the paragraph gate and the cursor need to know in JS, hence `motion/react`'s `useReducedMotion` (null on the
- * server and the first frame, read as not reduced).
+ * the paragraph gate and the cursor need to know in JS, hence `prefersReducedMotion`, asked on every render.
  */
 
 /** The browser's `fetch`, in the shape `streamAssist` takes (the DOM's init wants a DOM `AbortSignal`). */
@@ -35,7 +34,7 @@ export function WaitingDots() {
 }
 
 export function StreamingText({ text, streaming, className = "" }: { text: string; streaming: boolean; className?: string }) {
-  const reduced = useReducedMotion() === true;
+  const reduced = prefersReducedMotion();
   const shown = assistShownText(text, streaming, reduced);
   const blocks = assistBlocks(shown, streaming);
   // The fragment that arrived since the last render fades in; keyed by length so each new one restarts.
