@@ -129,7 +129,8 @@ def test_only_officers_who_can_read_dispatches_are_notified(
     db, django_user_model, cn_tenant, target_tenant, proposer, target_operator, soul,
     django_capture_on_commit_callbacks,
 ):
-    """RBAC 严查 2026-10-29 M1:提案通知只给目标殿持 `dispatch.read` 的在职官员。
+    """RBAC 严查 2026-10-29 M1:提案通知(「等你批准」)只给目标殿**批得了**的在职官员(持 `dispatch.approve`,
+    走查 2 小 2;此前按 `dispatch.read`,守卫也收到,打开却没有批准按钮)。
 
     此前发给目标殿全部 is_active User:每个灵魂账号一行,JUDGE / VIEWER(调拨视图对
     他们 403)也从通知里拿到灵魂名与来源殿。"""
@@ -139,6 +140,7 @@ def test_only_officers_who_can_read_dispatches_are_notified(
 
     moderator = make("duat_moderator", "ADMIN")  # the hall's ADMIN holds dispatch.read
     circle = make("duat_circle", "MODERATOR")  # 朋友圈审核员:2026-11-07 起不持 dispatch.read
+    guardian = make("duat_guardian", "GUARDIAN")  # holds dispatch.read, not dispatch.approve
     judge = make("duat_judge", "JUDGE")
     viewer = make("duat_viewer", "VIEWER")
     soul_account = make("duat_soul", "SOUL")
@@ -153,7 +155,7 @@ def test_only_officers_who_can_read_dispatches_are_notified(
     got = set(UserNotification.objects.filter(
         notification_type=NotificationType.DISPATCH_PROPOSED).values_list("user_id", flat=True))
     assert {target_operator.pk, moderator.pk} <= got
-    assert not got & {judge.pk, viewer.pk, soul_account.pk, retired.pk, circle.pk}, got
+    assert not got & {guardian.pk, judge.pk, viewer.pk, soul_account.pk, retired.pk, circle.pk}, got
 
 
 def test_cross_judgment_notices_go_to_cross_judgment_readers_only(

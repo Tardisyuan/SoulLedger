@@ -96,7 +96,7 @@ describe("ending a residence", () => {
     fireEvent.change(screen.getByLabelText("dispatch.return_home_reason"), { target: { value: "  刑满,提前送回  " } });
     fireEvent.click(confirm);
 
-    await waitFor(() => expect(mockedReturn).toHaveBeenCalledWith("d1", "刑满,提前送回"));
+    await waitFor(() => expect(mockedReturn).toHaveBeenCalledWith("d1", "刑满,提前送回", false));
     await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith("dispatch.return_home_success", "success"));
   });
 
@@ -110,6 +110,22 @@ describe("ending a residence", () => {
     await waitFor(() =>
       expect(mockShowToast).toHaveBeenCalledWith("dispatch.return_home_blocked_open_judgment", "error"));
     expect(mockShowToast).not.toHaveBeenCalledWith("dispatch.return_home_error", "error");
+  });
+
+  it("offers a forced recall once the judgment there is past its deadline, and only then sends force", async () => {
+    mockedReturn.mockRejectedValueOnce({ response: { status: 409, data: { code: "open_judgment", can_force: true } } });
+    renderPage("EXECUTED");
+    fireEvent.click(await screen.findByRole("button", { name: "dispatch.return_home" }));
+    expect(screen.queryByText("dispatch.return_home_can_force")).toBeNull();
+    fireEvent.change(screen.getByLabelText("dispatch.return_home_reason"), { target: { value: "等不下去" } });
+    const buttons = screen.getAllByRole("button", { name: "dispatch.return_home" });
+    fireEvent.click(buttons[buttons.length - 1]);
+
+    expect(await screen.findByText("dispatch.return_home_can_force")).toBeInTheDocument();
+    expect(mockedReturn).toHaveBeenLastCalledWith("d1", "等不下去", false);
+    expect(mockShowToast).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "dispatch.return_home_force" }));
+    await waitFor(() => expect(mockedReturn).toHaveBeenLastCalledWith("d1", "等不下去", true));
   });
 
   it("keeps the generic message for any other failure", async () => {

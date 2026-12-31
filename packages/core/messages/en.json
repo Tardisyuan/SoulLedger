@@ -1697,7 +1697,12 @@
         "unconnected_exit": "□ Open end = exit not connected · drag from it to a node to connect · or pick a target on the right"
       },
       "hall_select_label": "Hall",
-      "hall_required": "Choose which hall this template is for, then save."
+      "hall_required": "Choose which hall this template is for, then save.",
+      "publish_unstaffed": "Cannot publish: nobody can decide {{nodes}}. Choose another approver, or add an officer with that role to this hall first",
+      "replace_title": "Publishing replaces the current workflow",
+      "replace_built_in": "New approvals of this type will use this template instead of the built-in “{{name}}”. Approvals already running are not affected.",
+      "replace_template": "“{{name}}”, in use now, will be turned off and new approvals of this type will use this template. Approvals already running are not affected.",
+      "replace_confirm": "Replace and publish"
     },
     "templates": "Workflow Templates",
     "select_template": "Select a template to edit",
@@ -1773,7 +1778,9 @@
         "five_heinous_must_fail": "This judgment is passed on one of the five heinous crimes: it cannot be approved.",
         "no_successor": "There is no stop after this one, so the workflow cannot advance.",
         "final_review_required": "Advancing cannot pass the final review: it has to be decided by its approver.",
-        "own_sealed_case": "You sealed the verdict in this case, so someone else has to advance or escalate it."
+        "own_sealed_case": "You sealed the verdict in this case, so someone else has to advance or escalate it.",
+        "signed_elsewhere": "You already decided another stop of this workflow: each stop needs a different person.",
+        "no_approver": "This stop names no approver, so nobody can decide it. Escalate to move the workflow on, and set an approver for this stop in the template."
       },
       "not_your_stop": "This stop is not yours to decide; you can only view it.",
       "end_stop": "The workflow has reached its end node; there is nothing to decide here.",
@@ -1909,7 +1916,8 @@
         "purgatory_review_not_serving": "This soul is not serving a term in purgatory now, so it cannot have a purgatory review",
         "canonization_not_in_heaven": "Only a soul of this hall that is already in heaven can have a canonization review",
         "already_canonized": "This soul has already been canonized",
-        "heresy_trial_no_open_case": "This soul has no open original case, so it cannot have a heresy trial"
+        "heresy_trial_no_open_case": "This soul has no open original case, so it cannot have a heresy trial",
+        "purgatory_review_too_early": "This soul has not yet served a tenth of its term in purgatory, so a review cannot start yet"
       }
     },
     "filter": {
@@ -3664,7 +3672,10 @@
     "soul_on_sentence_plan_by_civ": {
       "cn": "This soul has a sentence plan in progress; its dispatches follow the plan"
     },
-    "propose_needs_hall": "A dispatch is proposed by the hall the soul is in. Your account belongs to no hall; ask an officer of that hall."
+    "propose_needs_hall": "A dispatch is proposed by the hall the soul is in. Your account belongs to no hall; ask an officer of that hall.",
+    "return_home_can_force": "The judgment there is past its deadline and still open. You can recall the soul by force: the case there is voided and the soul comes home at once.",
+    "return_home_force": "Recall by force",
+    "soul_has_pending_judgment": "The sending hall is already handling this soul’s case; it has to be concluded or withdrawn before the dispatch"
   },
   "crossJudgments": {
     "title": "Cross-Realm Judgment",
@@ -7181,11 +7192,11 @@
     },
     "cross_judgment_concluded": {
       "title": "Cross-realm judgment concluded",
-      "body": "The cross-realm judgment {{title}} has concluded: passed."
+      "body": "The cross-realm judgment {{title}} has ended; the bench passed it. Where the soul goes is decided by the original judgment."
     },
     "cross_judgment_concluded_fail": {
       "title": "Cross-realm judgment concluded",
-      "body": "The cross-realm judgment {{title}} failed."
+      "body": "The cross-realm judgment {{title}} has ended; the bench did not pass it."
     },
     "cross_judgment_cancelled": {
       "title": "Cross-realm judgment cancelled",
@@ -7390,6 +7401,18 @@
     "workflow_finished_rejected": {
       "title": "The flow you started was refused",
       "body": "The approval flow {{workflow}} you started for soul {{soul}} was refused."
+    },
+    "dispatch_approval_withdrawn": {
+      "title": "Dispatch approval withdrawn",
+      "body": "{{target}} withdrew its approval to receive soul {{soul}}. The dispatch is void and the soul stays in your hall. Reason: {{reason}}"
+    },
+    "dispatch_arrived_for_judgment": {
+      "title": "A soul has arrived for judgment",
+      "body": "Soul {{soul}} has been handed over to your hall and has not been judged. Open a case from the soul’s page."
+    },
+    "judgment_voided_by_recall": {
+      "title": "Case voided: the soul was recalled",
+      "body": "The judgment of soul {{soul}} was past its deadline, so {{tenant}} has recalled the soul and your case is void. Reason: {{reason}}"
     }
   },
   "social_moderation": {
@@ -8716,7 +8739,8 @@
         "deadline_passed": "The deadline has passed",
         "permission_changed": "Your permissions changed",
         "network": "Network error",
-        "other": "The server didn’t accept it"
+        "other": "The server didn’t accept it",
+        "signed_elsewhere": "You already decided another stop of this workflow, so someone else must decide this one"
       },
       "requester": "the requester",
       "approve_body": {
@@ -9710,8 +9734,10 @@
       "hint": {
         "city_god": "Without a default one, a soul from a place no City God covers cannot have a case",
         "judge": "Invite a judge to hear cases",
-        "soul": "Register the first soul"
-      }
+        "soul": "Register the first soul",
+        "admin": "With no hall administrator, a system administrator decides the final review of rebirths and appeals"
+      },
+      "admin": "Hall administrator"
     }
   },
   "earthGods": {

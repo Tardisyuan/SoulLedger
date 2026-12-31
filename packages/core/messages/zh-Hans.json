@@ -1697,7 +1697,12 @@
         "unconnected_exit": "□ 端点 = 出口未连 · 从端点拖到节点即连上 · 也可在右侧下拉里选"
       },
       "hall_select_label": "所属殿",
-      "hall_required": "先选这个模板用在哪座殿，再保存。"
+      "hall_required": "先选这个模板用在哪座殿，再保存。",
+      "publish_unstaffed": "不能发布：{{nodes}} 没有人能审。请换审批人，或先给本殿配上这个角色的官员",
+      "replace_title": "发布后会换掉现在的流程",
+      "replace_built_in": "新开的这类审批会改用这个模板，不再用内置的「{{name}}」。已经在走的审批不受影响。",
+      "replace_template": "现在启用的「{{name}}」会停用，新开的这类审批改用这个模板。已经在走的审批不受影响。",
+      "replace_confirm": "换掉并发布"
     },
     "templates": "流程模板",
     "select_template": "选择模板进行编辑",
@@ -1773,7 +1778,9 @@
         "five_heinous_must_fail": "这件审判犯五逆却判了通过：不能批准。",
         "no_successor": "这一站后面没有可去的站，流程不能再推进。",
         "final_review_required": "推进不能越过终审：终审要由审批人判。",
-        "own_sealed_case": "这件案子的判决是你落印的，推进与越级要由别人来做。"
+        "own_sealed_case": "这件案子的判决是你落印的，推进与越级要由别人来做。",
+        "signed_elsewhere": "你已经审过这条流程的另一站：每一站要由不同的人来审。",
+        "no_approver": "这一站没有指定审批人，谁都不能审。请用「越级推进」把流程推到下一站，并在模板里给这一站配上审批人。"
       },
       "not_your_stop": "这一站不由你裁决，这里只能查看。",
       "end_stop": "流程已到结束节点，这里没有裁决。",
@@ -1909,7 +1916,8 @@
         "purgatory_review_not_serving": "这个灵魂此刻不在炼狱服刑，不能发起炼狱复核",
         "canonization_not_in_heaven": "只有已在天国、归本殿管的灵魂才能发起封圣审查",
         "already_canonized": "这个灵魂已经封圣",
-        "heresy_trial_no_open_case": "这个灵魂没有未结的原审，不能发起异端审判"
+        "heresy_trial_no_open_case": "这个灵魂没有未结的原审，不能发起异端审判",
+        "purgatory_review_too_early": "这个灵魂还没服满炼狱刑期的十分之一，暂时不能发起炼狱复核"
       }
     },
     "filter": {
@@ -3664,7 +3672,10 @@
     "soul_on_sentence_plan_by_civ": {
       "cn": "这个灵魂的受刑计划正在进行，调拨按计划走"
     },
-    "propose_needs_hall": "调拨由灵魂所在的殿提出。你的账号不属于任何殿，请让那座殿的官员发起。"
+    "propose_needs_hall": "调拨由灵魂所在的殿提出。你的账号不属于任何殿，请让那座殿的官员发起。",
+    "return_home_can_force": "灵魂在那边的审判已经超过期限，仍未结案。可以强制召回：那边的案件作废，灵魂立即回到原属殿。",
+    "return_home_force": "强制召回",
+    "soul_has_pending_judgment": "来源殿正在审理这个灵魂的案子，要先结案或撤案才能调拨"
   },
   "crossJudgments": {
     "title": "跨域审判",
@@ -7181,11 +7192,11 @@
     },
     "cross_judgment_concluded": {
       "title": "跨域审判已结案",
-      "body": "跨域审判「{{title}}」已结案，结论：通过。"
+      "body": "跨域审判「{{title}}」已结束，会审结论：通过。灵魂的去处以原审判的判决为准。"
     },
     "cross_judgment_concluded_fail": {
       "title": "跨域审判已结案",
-      "body": "跨域审判「{{title}}」已结案，结论：不过。"
+      "body": "跨域审判「{{title}}」已结束，会审结论：不过。"
     },
     "cross_judgment_cancelled": {
       "title": "跨域审判已取消",
@@ -7390,6 +7401,18 @@
     "workflow_finished_rejected": {
       "title": "你发起的审批被驳回",
       "body": "你为灵魂「{{soul}}」发起的审批流「{{workflow}}」最终被驳回。"
+    },
+    "dispatch_approval_withdrawn": {
+      "title": "调拨的批准已撤回",
+      "body": "{{target}} 撤回了对调拨灵魂「{{soul}}」的批准，这次调拨作废，灵魂仍在本殿。理由：{{reason}}"
+    },
+    "dispatch_arrived_for_judgment": {
+      "title": "有灵魂移交到本殿待审",
+      "body": "灵魂「{{soul}}」已移交到本殿，尚未受审。请在灵魂详情页开案。"
+    },
+    "judgment_voided_by_recall": {
+      "title": "案件因灵魂被召回而作废",
+      "body": "灵魂「{{soul}}」的审判超过期限仍未结案，{{tenant}}已强制召回灵魂，你手上的案件作废。理由：{{reason}}"
     }
   },
   "social_moderation": {
@@ -8716,7 +8739,8 @@
         "deadline_passed": "时限已过",
         "permission_changed": "权限已变",
         "network": "网络错误",
-        "other": "服务器没有接受"
+        "other": "服务器没有接受",
+        "signed_elsewhere": "你已经审过这条流程的另一站，这一站要由别人来审"
       },
       "requester": "发起人",
       "approve_body": {
@@ -9710,8 +9734,10 @@
       "hint": {
         "city_god": "没有兜底城隍，出身地对不上的亡者开不了案",
         "judge": "邀请一位判官来办案",
-        "soul": "登记第一名亡者"
-      }
+        "soul": "登记第一名亡者",
+        "admin": "还没有殿管理员，转生和申诉的终审先由系统管理员代办"
+      },
+      "admin": "殿管理员"
     }
   },
   "earthGods": {

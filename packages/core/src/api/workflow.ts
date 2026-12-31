@@ -102,6 +102,8 @@ export type ApprovalNode = Omit<
   evidence_json: Record<string, unknown> | null;
   readonly decision_history: Record<string, unknown>[];
   readonly branches_json: TemplateBranch[];
+  /** What the timeout does on this flow: `timeout_action`, but ESCALATE where only a person may refuse. Old servers omit it. */
+  readonly timeout_effect?: string;
 };
 
 /** What a node does (`NodeKind`, backend/apps/workflow/models.py). Absent reads as APPROVAL. */
@@ -199,6 +201,13 @@ export interface TemplateValidationIssue {
   node: string;
   code: string;
   [detail: string]: unknown;
+}
+
+/** What a publish would take out of service (409 `replaces_active`). `id` null: the built-in flow. */
+export interface ReplacedTemplate {
+  id: string | null;
+  name: string;
+  name_en: string;
 }
 
 /** `CaseType.REBIRTH_APPLICATION` — a soul's rebirth application (backend/apps/soul_accounts/rebirth.py). */
@@ -309,9 +318,10 @@ export const workflowApi = {
     delete: (id: string) => api.delete<void>(`/workflow/templates/${id}/`),
     /**
      * Put the draft into service. 400 problem `no_draft` or
-     * `invalid_draft` with `issues: TemplateValidationIssue[]`.
+     * `invalid_draft` with `issues: TemplateValidationIssue[]`. 409 `replaces_active` with
+     * `replaces: ReplacedTemplate[]` until `confirm` is true: one flow per case type is in service.
      */
-    publish: (id: string) => api.post<WorkflowTemplate>(`/workflow/templates/${id}/publish/`),
+    publish: (id: string, confirm = false) => api.post<WorkflowTemplate>(`/workflow/templates/${id}/publish/`, { confirm }),
     versions: (id: string) => api.get<WorkflowTemplateVersion[]>(`/workflow/templates/${id}/versions/`),
     /** Read-only: who `_resolve_approver` would assign, for a node of the working copy. */
     approverPreview: (id: string, params: { node: string; civilization?: string; tenant?: string }) =>

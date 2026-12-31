@@ -35,7 +35,7 @@ interface Refusal {
 type Translate = (key: string, params?: Record<string, string>) => string;
 
 /** 这个灵魂此刻不是这类审批的对象(409,backend/apps/workflow/subjects.py)。下拉里本就不列,这里兜并发。 */
-const SUBJECT_REFUSALS = ["purgatory_review_not_serving", "canonization_not_in_heaven", "already_canonized", "heresy_trial_no_open_case"];
+const SUBJECT_REFUSALS = ["purgatory_review_not_serving", "purgatory_review_too_early", "canonization_not_in_heaven", "already_canonized", "heresy_trial_no_open_case"];
 
 /** 后端的拒绝 → 提示条(W-11c)。只有 409 `workflow_in_progress` 带「去看那条」。 */
 export function startWorkflowRefusal(error: unknown, t: Translate, civilization?: string): Refusal {

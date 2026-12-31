@@ -28,6 +28,7 @@ import {
   mockT,
   renderPage,
 } from "./support/workflowPageHarness";
+import { WORKFLOW_TEMPLATES } from "@soulledger/core/config/workflow-templates";
 
 installWorkflowPageHarness();
 
@@ -358,16 +359,16 @@ describe("WorkflowPage editor tab", () => {
   });
 
   it("hands the preset's own priority to the editor", async () => {
-    // 紧急审判流程 (CHINESE_EMERGENCY) carries `priority: 1`. Dropping it here
-    // would make the editor open at 0 and POST 0, so `WorkflowTemplate.priority`
-    // would exist and no preset could ever set it.
+    // The presets written with `priority: 1` are all retired from the list, so one of the listed ones is given it
+    // here. Dropping it on the way would make the editor open at 0 and POST 0.
+    const priority = jest.replaceProperty(WORKFLOW_TEMPLATES.CHINESE_ROUTINE, "priority", 1);
     renderPage();
 
     await screen.findByText("workflow.predefined_templates");
-    fireEvent.click(screen.getAllByText("Urgent judgment flow")[0]);
     fireEvent.click(screen.getByText("common.edit"));
 
     expect(screen.getByTestId("editor-priority")).toHaveTextContent("1");
+    priority.restore();
   });
 
   it("hands an ordinary preset's priority through as 0, not as undefined", async () => {

@@ -469,6 +469,34 @@ def test_a_refusing_target_compensates_back_to_approved_and_the_start_state(worl
 
 
 @sharded
+@pytest.mark.parametrize("world", [5], indirect=True)
+def test_a_refusing_target_gives_the_source_its_withdrawn_case_back(world):
+    """Step 1 withdraws the untouched case; the compensation opens it again (走查 2 严重 1)."""
+    from apps.dispatch.models import DispatchRecord
+    from apps.dispatch.services import DispatchService
+    from apps.judgment.models import Judgment, open_judgments
+    from apps.souls.models import Soul
+    from apps.tenants.models import Tenant
+    from apps.tenants.shard_saga import master_of, relay_until_quiet
+
+    w, halls = world
+    soul, record = _approved(w, halls)
+    src = halls[w["src"]]
+    alias = master_of(src)
+    with _in_hall(src):
+        Soul._base_manager.using(alias).filter(pk=soul.pk).update(current_state="JUDGING")
+        case = Judgment.objects.create(soul_id=soul.pk, tenant=src, civilization=src.civilization)
+    DispatchService.execute(DispatchRecord.all_objects.get(pk=record.pk), "executor")
+    assert Judgment.all_objects.using(alias).get(pk=case.pk).is_deleted
+    for a in settings.DATABASES:
+        Tenant._base_manager.using(a).filter(pk=halls[w["tgt"]].pk).update(dispatch_enabled=False)
+    relay_until_quiet()
+    with _in_hall(src):
+        [again] = open_judgments(Soul.all_objects.get(pk=soul.pk))
+    assert again.tenant_id == src.pk and again.claimed_by_id is None
+
+
+@sharded
 @pytest.mark.parametrize("world", [{"seed": "greek-to-egypt", "src": "GREEK", "tgt": "EGYPTIAN",
                                     "cut": ["EGYPTIAN", "GREEK"], "realm": False}], indirect=True)
 def test_deleting_the_source_side_replica_leaves_the_control_soul_account(world):

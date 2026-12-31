@@ -21,6 +21,7 @@ class TodoItemSerializer(serializers.Serializer):
     node_name = serializers.CharField(required=False, help_text="仅审批节点:轮到的节点名。")
     node_name_en = serializers.CharField(required=False, allow_blank=True)
     title_en = serializers.CharField(required=False, allow_blank=True, help_text="仅审批节点:`title` 的英文;空 = 用 `title`。")
+    soul_name = serializers.CharField(required=False, help_text="仅审批节点:这条流程是哪个灵魂的(`title` 是流程名)。")
     soul_code = serializers.CharField(required=False, help_text="仅转生申请:此时 `title` 是灵魂名,灵魂码作副行。")
     is_appeal = serializers.BooleanField(required=False, help_text="仅转生申请:是否申诉(客户端据此选标题措辞)。")
     request_kind = serializers.CharField(required=False, help_text="仅受刑计划变更:AMEND / REOPEN(`sentence_plan.request_kinds.*`)。")
@@ -150,7 +151,7 @@ class HandledBySerializer(serializers.Serializer):
 
 
 class TodoItemDetailSerializer(serializers.Serializer):
-    """`state`:actionable / already_handled / deadline_passed / permission_changed
+    """`state`:actionable / already_handled / deadline_passed / permission_changed / signed_elsewhere
     (与决定失败的 `code` 同一组词)。`handled_by` 在调拨上恒为 null(调拨记录不存决定人)。"""
 
     kind = serializers.CharField(help_text="approval / reassignment / cooldown / rebirth")

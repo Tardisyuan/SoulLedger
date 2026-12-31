@@ -22,11 +22,15 @@ from django.db import transaction
 from django.db.models import Max
 from django.utils import timezone
 
+from apps.core.problems import Refusal
 from apps.workflow.models import (
     TemplateVersionStatus,
     WorkflowTemplate,
     WorkflowTemplateVersion,
 )
+from apps.workflow.preview import unstaffed_nodes
+from apps.workflow.templates import formal_template
+from apps.workflow.validation import validate_template_nodes
 
 
 class PublishRejectedError(Exception):
@@ -39,6 +43,13 @@ class PublishRejectedError(Exception):
 
 class NothingToPublishError(Exception):
     """The template has no draft. Publishing is always of a draft."""
+
+
+class ReplacesActiveError(Refusal):
+    """The hall already runs another flow for this case type and nobody confirmed the change; nothing was written.
+    `replaces`: what would stop being used -- templates, or the built-in flow (`id` null)."""
+
+    code, status = "replaces_active", 409
 
 
 def _versions(template: WorkflowTemplate):
@@ -104,16 +115,43 @@ def save_draft(template: WorkflowTemplate, nodes: list, user=None) -> WorkflowTe
     return draft
 
 
-def publish(template: WorkflowTemplate, user=None) -> WorkflowTemplateVersion:
-    """Make the draft the active version, or refuse and change nothing."""
-    from apps.workflow.validation import validate_template_nodes
+def in_service(template: WorkflowTemplate) -> bool:
+    return template.is_active and bool(template.nodes_json)
 
+
+def take_service(template: WorkflowTemplate, *, was_in_service: bool, confirmed: bool) -> None:
+    """One template in service per hall, civilization and case type (user 2027-01-01): the others are switched off,
+    once whoever does it has seen which. Inside the caller's transaction, after `template` was written."""
+    if not in_service(template) or template.tenant_id is None:
+        return
+    rows = WorkflowTemplate._base_manager.select_for_update().filter(
+        tenant_id=template.tenant_id, civilization=template.civilization, case_type=template.case_type,
+        is_active=True, is_deleted=False).order_by("pk")
+    others = [t for t in rows if t.pk != template.pk and t.nodes_json]
+    replaces = [{"id": str(t.pk), "name": t.name, "name_en": t.name_en} for t in others]
+    if not others and not was_in_service and (built_in := formal_template(template.civilization, template.case_type)):
+        replaces = [{"id": None, "name": built_in["name"], "name_en": built_in["name_en"]}]
+    if replaces and not confirmed:
+        raise ReplacesActiveError("New cases of this type would stop using: " + ", ".join(r["name"] for r in replaces),
+                                  replaces=replaces)
+    for other in others:
+        other.is_active = False
+        other.save(update_fields=["is_active", "updated_at"])
+
+
+def publish(template: WorkflowTemplate, user=None, *, confirmed: bool = False) -> WorkflowTemplateVersion:
+    """Make the draft the active version, or refuse and change nothing.
+
+    With a `user` (the API) every station needs somebody in the hall who can decide it, and replacing another flow
+    needs `confirmed`. Without one (`seed_workflow_templates`, before a hall has any officer) neither is asked."""
     with transaction.atomic():
         locked = WorkflowTemplate._base_manager.select_for_update().get(pk=template.pk)
         draft = draft_of(locked)
         if draft is None:
             raise NothingToPublishError()
         issues = validate_template_nodes(draft.nodes_json)
+        if not issues and user is not None and locked.tenant_id is not None:
+            issues = unstaffed_nodes(draft.nodes_json, locked.civilization, locked.case_type, locked.tenant)
         if issues:
             raise PublishRejectedError(issues)
 
@@ -126,9 +164,12 @@ def publish(template: WorkflowTemplate, user=None) -> WorkflowTemplateVersion:
             draft.published_by = user
         draft.save()
 
+        was_in_service = in_service(locked)
         locked.nodes_json = draft.nodes_json
         locked.published_version = draft
         locked.save(update_fields=["nodes_json", "published_version", "updated_at"])
+        if user is not None:
+            take_service(locked, was_in_service=was_in_service, confirmed=confirmed)
 
     template.refresh_from_db()
     return draft
