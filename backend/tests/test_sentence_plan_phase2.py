@@ -114,7 +114,7 @@ def test_an_unfinished_bench_refuses_a_conclusion_without_a_workflow_and_writes_
     judge = plan.officer("cn_judge", "JUDGE", cn)
 
     response = officer_client(judge).post(f"/api/v1/judgment/{case.pk}/conclude/",
-                                          {"verdict": "PASSED", "create_workflow": False}, format="json")
+                                          {"verdict": "PASSED", "notes": "判词", "create_workflow": False}, format="json")
 
     assert response.status_code == 400, response.data
     assert response.data["code"] == "workflow_required"
@@ -134,7 +134,7 @@ def test_a_bench_whose_realm_went_away_refuses_the_conclusion(cn, eg):
     plan.bench(case, [(eg, plan.stop_realm(eg), 5)])
     Realm.all_objects.filter(realm_code="EG_DUAT_TEST_HALL").update(civilization="EUROPEAN")
     response = officer_client(plan.officer("cn_judge", "JUDGE", cn)).post(
-        f"/api/v1/judgment/{case.pk}/conclude/", {"verdict": "PASSED"}, format="json")
+        f"/api/v1/judgment/{case.pk}/conclude/", {"verdict": "PASSED", "notes": "判词"}, format="json")
     assert response.status_code == 409 and response.data["code"] == "cross_judgment_invalid"
     assert not SentencePlan.all_objects.filter(soul=soul).exists()
 
@@ -176,7 +176,7 @@ def test_an_eternal_home_sentence_with_stops_after_it_refuses_the_conclusion(cn,
     plan.bench(case, [(eg, plan.stop_realm(eg), 5)])
 
     response = officer_client(plan.officer("cn_judge", "JUDGE", cn)).post(
-        f"/api/v1/judgment/{case.pk}/conclude/", {"verdict": "FAILED", "fail_reasons": ["OTHER"], "fail_reason_note": "测"}, format="json")
+        f"/api/v1/judgment/{case.pk}/conclude/", {"verdict": "FAILED", "notes": "判词", "fail_reasons": ["OTHER"], "fail_reason_note": "测"}, format="json")
 
     assert response.status_code == 409 and response.data["code"] == "eternal_not_last", response.data
     case.refresh_from_db()

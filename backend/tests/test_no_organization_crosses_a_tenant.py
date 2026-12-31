@@ -44,6 +44,7 @@ def test_the_check_runs_against_a_non_trivial_tree(db):
 
     from django.core.management import call_command
 
+    call_command("seed_tenants", stdout=StringIO())
     call_command("init_organizations", stdout=StringIO())
     with_parent = Organization.objects.filter(parent__isnull=False).count()
     assert with_parent > 5, f"只有 {with_parent} 个带 parent 的组织,上面那条查不到东西"

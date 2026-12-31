@@ -594,7 +594,8 @@ def test_mute_executors_and_the_soul_picker_stay_in_the_civilization(
     mod.mute_user(soul(cn_tenant, "地府的")[0].user, cn_tenant, 3, actor=cn_moderator)
     eu_soul, _ = soul(eu_tenant, "天堂的灵魂")
     visitor, _ = soul(cn_tenant, "暂居天堂的", home_tenant=cn_tenant)
-    type(visitor.soul).all_objects.filter(pk=visitor.soul_id).update(tenant=eu_tenant)
+    visitor.soul.tenant, visitor.soul.owner_org = eu_tenant, None
+    visitor.soul.save(update_fields=["tenant", "owner_org"])  # 走 save:账号上的 `soul_tenant` 由它的信号跟着改
 
     eu = officer_client(eu_moderator)
     assert eu.get(f"{MODERATION}/mutes/executors/").json() == []

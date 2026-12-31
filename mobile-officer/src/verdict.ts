@@ -95,13 +95,16 @@ export interface SealChoice {
   account: "" | GreekAccount;
   /** 判不过的理由。 */
   reject: RejectChoice;
-  /** 判词(`notes`),可空。 */
+  /** 判词(`notes`),必填:空着服务端答 400 `note_required`(用户 2026-12-31)。 */
   notes: string;
 }
+/** 判词最长几个字。 */
+export const NOTES_MAX = 2000;
 export const NO_SEAL: SealChoice = { verdict: null, account: "", reject: NO_CHOICE, notes: "" };
 
 /** 「按住落印」可按了吗。 */
 export function sealReady(civ: string, c: SealChoice): boolean {
+  if (!c.notes.trim()) return false;
   if (c.verdict === "PASSED") return civ !== "GREEK" || !!c.account;
   if (c.verdict === "FAILED") return rejectReady(civ, c.reject);
   return c.verdict !== null;
@@ -115,12 +118,11 @@ export function passBarredBy(j: { offence?: string | null }): string | null {
   return j.offence === "FIVE_HEINOUS" ? "judgment.detail.passed_barred_five_heinous" : null;
 }
 
-/** 发给 `conclude/` 的:各判决自己的那一份,判词写了才带 `notes`。 */
+/** 发给 `conclude/` 的:各判决自己的那一份,加判词。 */
 export function sealPayload(civ: string, c: SealChoice): ConcludeJudgmentPayload {
   const base =
     c.verdict === "FAILED" ? failPayload(civ, c.reject) : c.verdict === "PASSED" ? passPayload(civ, c.account) : { verdict: c.verdict ?? "" };
-  const notes = c.notes.trim();
-  return notes ? { ...base, notes } : base;
+  return { ...base, notes: c.notes.trim() };
 }
 
 const HAN = ["〇", "一", "二", "三", "四", "五", "六", "七", "八", "九", "十"];

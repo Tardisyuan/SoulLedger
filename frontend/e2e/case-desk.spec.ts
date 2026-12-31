@@ -102,13 +102,16 @@ test.describe("案卷台接过分诊", () => {
     await expect(page.getByTestId("desk-rail")).toHaveAttribute("data-state", "judge");
     await expect(page.getByTestId("desk-progress")).toHaveText("第 1 / 2 件");
     await page.keyboard.press("1");
+    // The verdict needs its words (2026-12-31); Ctrl+Enter works from inside the box.
+    await expect(page.getByTestId("desk-rail-seal")).toBeDisabled();
+    await page.locator("#desk-verdict-notes").fill("功过相抵");
     await page.keyboard.press("Control+Enter");
     await expect(page.getByRole("heading", { level: 1, name: "哪吒" })).toBeVisible();
     await expect(page.getByTestId("desk-undo")).toBeVisible();
     expect(api.countOf("POST", "/judgment/:id/conclude/")).toBe(0);
     await expect.poll(() => api.countOf("POST", "/judgment/:id/conclude/"), { timeout: 10_000 }).toBe(1);
     // No `create_workflow` at all (batch 43): the server decides, and an explicit false would be refused.
-    expect(api.lastCall("POST", "/judgment/:id/conclude/")?.body).toEqual({ verdict: "PASSED", notes: "" });
+    expect(api.lastCall("POST", "/judgment/:id/conclude/")?.body).toEqual({ verdict: "PASSED", notes: "功过相抵" });
   });
 
   test("S asks for a reason and holds the case; the realms, past lives and ledger open on demand", async ({ page, isMobile }) => {

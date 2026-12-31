@@ -20,7 +20,7 @@ import contextvars
 import json
 
 from asgiref.sync import sync_to_async
-from django.db import close_old_connections
+from django.db import close_old_connections, connection
 from django.http import StreamingHttpResponse
 from rest_framework.utils.encoders import JSONEncoder
 
@@ -35,7 +35,8 @@ def frame(data: dict) -> bytes:
 
 def _pull(events, render):
     event = next(events, _END)
-    close_old_connections()  # back to the pool: the next step may wait a minute on the provider
+    if not connection.in_atomic_block:  # inside one (a test's), closing would throw the transaction away
+        close_old_connections()  # back to the pool: the next step may wait a minute on the provider
     return _END if event is _END else frame(render(event))
 
 

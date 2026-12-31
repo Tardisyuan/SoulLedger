@@ -37,12 +37,11 @@ export const CREDENTIAL_FILTERS = ["PENDING", "REVEALED", "DELIVERED", "VOID", "
 /** 缩短冷却申请的筛选签:待决定在前(默认),「全部」殿后。 */
 export const COOLDOWN_FILTERS = ["PENDING", "APPROVED", "REJECTED", ""] as const;
 
-/** 按流程先后(Design 第六十一批 四):全部 · 审批中 · 复议中 · 异常处理中 · 申诉中 · 已批准 · 已驳回 · 申诉被驳回 · 已终止。 */
+/** 按流程先后(Design 第六十一批 四):全部 · 审批中 · 申诉中 · 已批准 · 已驳回 · 申诉被驳回 · 已终止。
+ *  「复议中」「异常处理中」没有代码会写入,那两个筛选永远是空的,已去掉(用户 2026-12-31);标签与颜色留着。 */
 export const REBIRTH_FILTERS = [
   "",
   "UNDER_REVIEW",
-  "RECONSIDERING",
-  "EXCEPTION",
   "APPEALING",
   "APPROVED",
   "REJECTED",

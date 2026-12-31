@@ -129,6 +129,18 @@ class TestJudgmentAPI:
     # POST /api/v1/judgment/{id}/conclude/ - Conclude judgment
     # -------------------------------------------------------------------------
 
+    @pytest.mark.parametrize("notes", [None, "", "  \n"])
+    def test_a_verdict_without_words_is_refused_and_nothing_is_written(self, authenticated_client, soul, cn_tenant, notes):
+        """判词必填(用户 2026-12-31)。变异:视图不传 `require_notes` → 200,红。"""
+        Soul.objects.filter(pk=soul.pk).update(current_state=SoulState.JUDGING)
+        judgment = Judgment.objects.create(soul=soul, civilization=soul.civilization, court="第一殿", tenant=cn_tenant)
+        response = authenticated_client.post(
+            f"/api/v1/judgment/{judgment.id}/conclude/",
+            {"verdict": Verdict.PASSED, **({} if notes is None else {"notes": notes})}, format="json")
+        assert response.status_code == 400 and response.data["code"] == "note_required", response.data
+        judgment.refresh_from_db()
+        assert judgment.verdict is None and not judgment.is_final
+
     def test_conclude_judgment_passed(self, authenticated_client, soul, cn_tenant):
         """POST /api/v1/judgment/{id}/conclude/ with PASSED verdict."""
         # 灵魂必须先在 JUDGING —— 这是 `conclude` 的真实前置条件

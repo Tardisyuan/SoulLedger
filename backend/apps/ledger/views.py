@@ -42,6 +42,7 @@ from apps.ledger.snapshots import previous_month_average
 from apps.perm.filters import DataScopeFilter
 from apps.realms.models import Realm, resolve_localized_name
 from apps.realms.path import held_now
+from apps.soul_assist.eval_identities import without_eval_soul
 from apps.souls.models import Soul, SoulState
 from apps.souls.serializers import (
     SOUL_EXPORT_COLUMNS,
@@ -406,6 +407,7 @@ class LedgerOverviewStatsView(APIView):
         soul_qs = DataScopeFilter.filter_queryset(request, hall_souls, Soul)
         # `filter_queryset` hands back the same object when the scope does not narrow (apps/perm/filters.py).
         narrowed = soul_qs is not hall_souls
+        soul_qs = without_eval_soul(soul_qs)
 
         # State distribution, with each state's mean balance (账本页「状态细分」的平均余额列)。
         # 余额 = merit_score - demerit_score,与 Soul.karmic_balance 同一个式子;没有灵魂的状态是 null。
@@ -688,7 +690,7 @@ class LedgerExportStatsView(APIView):
     def get(self, request):
         tenant = request_tenant(request)
         # Narrowed by the data scope as well (refactor audit 2026-11-08 1.1): the same souls `_scoped_souls` opens.
-        qs = _scoped_souls(request, tenant).select_related("tenant") if tenant else Soul.objects.none()
+        qs = without_eval_soul(_scoped_souls(request, tenant)).select_related("tenant") if tenant else Soul.objects.none()
         qs = total_order(qs)
         refuse_if_too_many(qs)
 

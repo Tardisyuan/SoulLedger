@@ -254,11 +254,10 @@ def test_the_home_hall_cancels_the_plan_of_a_soul_serving_abroad(world, mode):
         assert x["stop2"].status == SentenceNodeStatus.ABORTED, f"{where}: stop 2 {x['stop2'].status}"
         _soul_home(x, where, SoulState.REINCARNATING)
         after = _residence_disposition(x)
-        assert after is not None and not after.is_deleted, f"{where}: the stop's disposition was voided"
-        if disposition_before.is_executed:  # pardoned: the term ends now, rebirth is not held by it
-            assert after.expired_at is not None, f"{where}: the served term was not pardoned"
-        else:
-            assert after.expired_at is None and not after.is_executed, f"{where}: {after.expired_at}"
+        assert after is not None, f"{where}: the stop's disposition is gone"
+        # Pardoned: a term being served ends now; one not yet executed is voided (walk 2026-12-30).
+        assert after.is_deleted == (not disposition_before.is_executed), f"{where}: voided {after.is_deleted}"
+        assert (after.expired_at is not None) == disposition_before.is_executed, f"{where}: {after.expired_at}"
         _audited(where, resource="sentence_plan", resource_id=str(x["plan"].pk))
         _return_audited(x, where, "PLAN_CANCELLED")
 

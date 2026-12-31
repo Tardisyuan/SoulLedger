@@ -26,6 +26,7 @@ from apps.core.viewsets import AuditUserViewSetMixin, CodenameViewSetMixin, Data
 from apps.ledger.serializers import LedgerSummarySerializer
 from apps.ledger.services import LedgerService
 from apps.realms.serializers import SoulPathEntrySerializer
+from apps.soul_assist.eval_identities import without_eval_soul
 from apps.souls import importer, region_update
 from apps.souls.dates import check_record_date, date_warning_fingerprint
 from apps.souls.filters import SoulFilter
@@ -198,6 +199,8 @@ class SoulViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUserViewSetM
             from apps.perm.filters import DataScopeFilter
             qs = DataScopeFilter.filter_queryset(self.request, qs, Soul)
         qs = qs.exclude_orphaned()
+        if getattr(self, "action", None) in ("list", "export"):
+            qs = without_eval_soul(qs)
 
         # Karma ordering (applied here since DRF ordering runs after get_queryset)
         ordering = self.request.query_params.get('ordering', '').strip()

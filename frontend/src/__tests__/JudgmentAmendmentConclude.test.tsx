@@ -66,7 +66,7 @@ const as = (tenant: string, ...permissions: string[]) =>
 
 const judgment = (over: Record<string, unknown> = {}) => ({
   id: ID, soul: "s-1", soul_name: "李四", civilization: "EGYPTIAN", judge: null, judge_name: null,
-  court: "", evidence_json: {}, confession: "", verdict: null, notes: "", citations: [], is_final: false,
+  court: "", evidence_json: {}, confession: "", verdict: null, notes: "判词", citations: [], is_final: false,
   created_at: "2026-09-12T00:00:00Z", concluded_at: null, kind: "ORIGINAL", amends_plan_id: null, ...over,
 });
 const node = (order: number, tenant_code: string, status: string) => ({
@@ -129,7 +129,7 @@ describe("加减项审判结案带改动(情况 1)", () => {
     expect(await conclude()).toEqual([
       ID,
       {
-        verdict: "PASSED", notes: "", create_workflow: false,
+        verdict: "PASSED", notes: "判词", create_workflow: false,
         plan_changes: { add: [{ realm_code: "EG_AARU", sentence_years: 3, reason: "" }], remove: ["n3"] },
       },
     ]);
@@ -138,7 +138,7 @@ describe("加减项审判结案带改动(情况 1)", () => {
   it("没有改动:不发 plan_changes(不生成请求)", async () => {
     renderPage();
     await screen.findByTestId("amendment-plan-changes");
-    expect(await conclude()).toEqual([ID, { verdict: "PASSED", notes: "", create_workflow: false }]);
+    expect(await conclude()).toEqual([ID, { verdict: "PASSED", notes: "判词", create_workflow: false }]);
   });
 
   it("改动里有一行没选界域:不进确认层、不结案,说明原因", async () => {
@@ -180,7 +180,7 @@ describe("原审判", () => {
     expect(await screen.findByRole("button", { name: tZh("sentence_plan.cross.open") })).toBeInTheDocument();
     expect(screen.queryByTestId("amendment-plan-changes")).toBeNull();
     expect(planApi.get).not.toHaveBeenCalled();
-    expect(await conclude("judgment.detail.conclude_with_workflow")).toEqual([ID, { verdict: "PASSED", notes: "", create_workflow: true }]);
+    expect(await conclude("judgment.detail.conclude_with_workflow")).toEqual([ID, { verdict: "PASSED", notes: "判词", create_workflow: true }]);
   });
 
   it("别的文明、没有 cross_judgment.create、已结案:都没有「开联审」", async () => {

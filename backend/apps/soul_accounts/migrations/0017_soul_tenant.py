@@ -10,7 +10,7 @@ from apps.core.migration_ops import placed_here
 def backfill(apps, schema_editor):
     """The hall each account's soul is in, from control (its own souls and the mirror of a shard's). Where the shards
     hold souls, `manage.py note_soul_whereabouts` then sets it from them."""
-    if not placed_here(schema_editor, apps, "soul_accounts.SoulAccount"):
+    if not placed_here(schema_editor, apps, "soul_accounts.SoulAccount", "souls.Soul"):
         return
     alias = schema_editor.connection.alias
     souls = apps.get_model("souls", "Soul")._base_manager.using(alias).filter(pk=OuterRef("soul_id"))

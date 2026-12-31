@@ -134,6 +134,22 @@ describe("枉死申诉 review", () => {
     await settleSheet();
   });
 
+  it("the filer may not uphold their own filing, but may reject it (2026-12-31)", async () => {
+    judge({ grievance_filed_by: OFFICER.id });
+    const own = review();
+    fireEvent.changeText(await screen.findByTestId("wangsi-note"), "查实");
+    expect(screen.getByTestId("wangsi-own")).toHaveTextContent("这次申诉是你替亡魂提的，属实与否要由另一名官员来判。");
+    expect(disabled("wangsi-uphold")).toBe(true);
+    expect(disabled("wangsi-deliver")).toBe(true);
+    expect(disabled("wangsi-reject")).toBe(false);
+    own.unmount();
+    judge({ grievance_filed_by: OFFICER.id + 1 });
+    review();
+    fireEvent.changeText(await screen.findByTestId("wangsi-note"), "查实");
+    expect(screen.queryByTestId("wangsi-own")).toBeNull();
+    expect(disabled("wangsi-uphold")).toBe(false);
+  });
+
   it("超度 confirms with the 'still at the city god' line and sends deliver", async () => {
     judge({ city_god_status: "PENDING" });
     mockDecide.mockResolvedValue({ data: {} });

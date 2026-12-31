@@ -190,6 +190,8 @@ class LoginTenantRefSerializer(serializers.Serializer):
     seal_glyphs = serializers.ListField(child=serializers.CharField())
     # `Tenant.hall_names` (blank egy falls back to zh there; the Web's head mark shows English instead).
     hall_names = serializers.DictField(child=serializers.CharField(), read_only=True)
+    #: False: the hall is deactivated and takes no new souls; the Web shell says so for as long as it is.
+    is_active = serializers.BooleanField(read_only=True)
 
 
 def user_tenant_ref(user):

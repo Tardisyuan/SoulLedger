@@ -69,7 +69,9 @@ export default function VerdictRail({
   // refetching on mount (caseDeskRequests: one cold open = two requests).
   const { data, isPending } = useQuery({ queryKey: judgmentKeys.dossier(row.id), queryFn: async () => (await dossiersApi.get(row.id)).data, staleTime: 30_000 });
   const [selected, setSelected] = useState<VerdictCode | null>(draft?.verdict ?? null);
-  const [notes, setNotes] = useState(draft?.notes ?? "");
+  // 没动过就是卷宗整页存下的草稿;落印必须有判词(服务端 400 `note_required`)。
+  const [typed, setNotes] = useState<string | null>(draft?.notes ?? null);
+  const notes = typed ?? data?.judgment.notes ?? "";
   const [createWorkflow, setCreateWorkflow] = useState(draft?.createWorkflow ?? false);
   const civ = spineCivOf(row.civilization);
   const readback = useSealReadback();
@@ -83,6 +85,10 @@ export default function VerdictRail({
     if (!judging || !selected) return;
     if (needsReason(selected)) {
       onOpen();
+      return;
+    }
+    if (!notes.trim()) {
+      document.getElementById("desk-verdict-notes")?.focus();
       return;
     }
     // 原审不说(服务端一律按全部站生成审批流),别的案由照勾选(W)。
@@ -229,13 +235,13 @@ export default function VerdictRail({
                 所以这一栏从不画落下的实印。 */}
             <div className={s.railSeal}>
               <DossierSeal civ={civ} hall={hallOf(row.court)} size={64} pending />
-              <p>{t(readback ? "caseDesk.verdict.hint_readback" : "caseDesk.verdict.hint")}</p>
+              <p>{t(selected && !notes.trim() ? "judgment.fail_reason_errors.note_required" : readback ? "caseDesk.verdict.hint_readback" : "caseDesk.verdict.hint")}</p>
             </div>
             <Button
               variant="primary"
               size="lg"
               className="w-full gap-2"
-              disabled={!selected}
+              disabled={!selected || !notes.trim()}
               onClick={seal}
               aria-keyshortcuts="Meta+Enter Control+Enter"
               data-testid="desk-rail-seal"

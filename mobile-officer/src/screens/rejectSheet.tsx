@@ -22,6 +22,8 @@ import {
   chooseAccount,
   courtNumeral,
   failPayload,
+  NOTES_MAX,
+  passPayload,
   previewOf,
   rejectReady,
   toggleReason,
@@ -99,7 +101,8 @@ export function RejectSheet({
   const theme = useTheme();
   const civ = judgment.civilization;
   const [choice, setChoice] = useState<RejectChoice>(NO_CHOICE);
-  const ready = rejectReady(civ, choice);
+  const [notes, setNotes] = useState(judgment.notes ?? "");
+  const ready = rejectReady(civ, choice) && notes.trim() !== "";
   const scope =
     civ === "EUROPEAN" ? t("reject.sheet.eu_scope") : civ === "EGYPTIAN" ? t("reject.sheet.eg_auto") : civ === "GREEK" && choice.account === "REPUBLIC" ? t("map.greece.thousand_year_cycle") : civ === "GREEK" ? t("reject.sheet.gr_scars") : null;
 
@@ -113,9 +116,10 @@ export function RejectSheet({
         </Txt>
 
         <RejectFields open={open} judgment={judgment} choice={choice} onChange={setChoice} />
+        <VerdictWords value={notes} onChange={setNotes} />
         <View style={{ flexDirection: "row", gap: space[3] }}>
           <ActionButton testID="reject-cancel" kind="outline" title={t("reject.sheet.cancel")} onPress={onCancel} />
-          <ActionButton testID="reject-confirm" kind="ink" busy={busy} disabled={!ready} title={t("reject.sheet.confirm")} onPress={() => onConfirm(failPayload(civ, choice))} style={{ flex: 1 }} />
+          <ActionButton testID="reject-confirm" kind="ink" busy={busy} disabled={!ready} title={t("reject.sheet.confirm")} onPress={() => onConfirm({ ...failPayload(civ, choice), notes: notes.trim() })} style={{ flex: 1 }} />
         </View>
       </View>
     </Sheet>
@@ -289,23 +293,49 @@ function greekReasonKey(code: string): string {
   }
 }
 
+/** 判词,必填(用户 2026-12-31;空着服务端答 400 `note_required`)。没写时框下一句为什么落印是灰的。 */
+function VerdictWords({ value, onChange }: { value: string; onChange: (next: string) => void }) {
+  const { t } = useI18n();
+  return (
+    <>
+      <Input testID="swipe-notes" label={t("officer_app.seal.verdict_label")} multiline maxLength={NOTES_MAX} value={value} onChangeText={onChange} />
+      {value.trim() ? null : <Txt variant="caption" tone="muted" testID="swipe-note-required">{t("judgment.fail_reason_errors.note_required")}</Txt>}
+    </>
+  );
+}
+
 /**
- * 希腊判通过:只问一件 —— 判决写进哪一篇(D8;Design 第十一批第 3 条)。右滑过线后不落印,先弹这一页:
+ * 判通过:写判词(必填),希腊多问一件 —— 判决写进哪一篇(D8;Design 第十一批第 3 条)。右滑过线后不落印,先弹这一页:
  * 两个选项各带一行去处(`judgment.greek_account.*_pass`),一句为什么要选(`.why`),下面是判语预览(第五批定稿)。
  * 刚打开时两项都不选,「通过 · 落印」是灰的 —— 不替官员猜。「放回」或下滑关掉,卡片回原位。
  */
-export function AccountSheet({ open, busy, onCancel, onConfirm }: { open: boolean; busy: boolean; onCancel: () => void; onConfirm: (account: GreekAccount) => void }) {
+export function PassSheet({
+  open,
+  judgment,
+  busy,
+  onCancel,
+  onConfirm,
+}: {
+  open: boolean;
+  judgment: JudgmentDetail;
+  busy: boolean;
+  onCancel: () => void;
+  onConfirm: (payload: ConcludeJudgmentPayload) => void;
+}) {
   const { t } = useI18n();
   const theme = useTheme();
+  const greek = judgment.civilization === "GREEK";
   const [account, setAccount] = useState<GreekAccount | null>(null);
+  const [notes, setNotes] = useState(judgment.notes ?? "");
+  const ready = (!greek || !!account) && notes.trim() !== "";
   const preview = account === "GORGIAS" ? t("verdict_doc.gr.verdict.isles") : account === "REPUBLIC" ? t("verdict_doc.gr_er.verdict.just") : null;
   return (
     <Sheet open={open} onClose={onCancel} edge={theme.hair} closeLabel={t("reject.sheet.cancel")}>
       <View testID="swipe-pass-sheet" style={{ padding: space[5], gap: space[3] }}>
         <Txt variant="label" tone="pos">{t("judgment.verdicts.passed")}</Txt>
-        <Txt variant="title">{t("judgment.greek_account_label")}</Txt>
-        <Txt variant="body" tone="muted">{t("judgment.greek_account.why")}</Txt>
-        {GR_ACCOUNTS.map((a) => (
+        <Txt variant="title">{greek ? t("judgment.greek_account_label") : t("officer_app.seal.title", { name: judgment.soul_name })}</Txt>
+        {greek ? <Txt variant="body" tone="muted">{t("judgment.greek_account.why")}</Txt> : null}
+        {(greek ? GR_ACCOUNTS : []).map((a) => (
           <Choice
             key={a}
             testID={`pass-account-${a}`}
@@ -320,9 +350,10 @@ export function AccountSheet({ open, busy, onCancel, onConfirm }: { open: boolea
             {`${t("reject.sheet.preview_label")} · ${preview}`}
           </Txt>
         ) : null}
+        <VerdictWords value={notes} onChange={setNotes} />
         <View style={{ flexDirection: "row", gap: space[3] }}>
           <ActionButton testID="pass-cancel" kind="outline" title={t("reject.sheet.cancel")} onPress={onCancel} />
-          <ActionButton testID="pass-confirm" kind="primary" busy={busy} disabled={!account} title={t("judgment.greek_account.confirm_pass")} onPress={() => account && onConfirm(account)} style={{ flex: 1 }} />
+          <ActionButton testID="pass-confirm" kind="primary" busy={busy} disabled={!ready} title={t("judgment.greek_account.confirm_pass")} onPress={() => onConfirm({ ...passPayload(judgment.civilization, account ?? ""), notes: notes.trim() })} style={{ flex: 1 }} />
         </View>
       </View>
     </Sheet>

@@ -26,9 +26,9 @@ import { submitVerdict } from "../decisions";
 import { DECISION_TOAST, confirmedDecision, decisionFailureKind, notConfirmedKey } from "../deviceCheck";
 import { ActionButton } from "../kit";
 import { EASE, Icon, Txt, motion, radius, space, useI18n, useOnline, useReducedMotion, useReducedMotionDurations, useRemote, useTheme, useToast, useDismissToast, Press } from "../shared";
-import { BLOCKED_DRAG, SWIPE_FRACTION, blockedSide, deadlineText, passPayload, waitedDays, type Side } from "../verdict";
+import { BLOCKED_DRAG, SWIPE_FRACTION, blockedSide, deadlineText, waitedDays, type Side } from "../verdict";
 import { ReasonSheet } from "./judgmentActions";
-import { AccountSheet, RejectSheet, SealReadbackSheet } from "./rejectSheet";
+import { PassSheet, RejectSheet, SealReadbackSheet } from "./rejectSheet";
 import { sealReadbackWished } from "../prefs";
 
 /** A verdict's haptic, the seal sheet's and the swipe's alike. The system's haptics setting turns it off; a phone without
@@ -264,10 +264,8 @@ export function SwipeScreen({ onBack }: { onBack: () => void }) {
   const pass = () => {
     if (!current) return;
     if (blocked === "right") return flashBlocked();
-    if (current.civilization === "GREEK") {
-      Animated.timing(pan, { toValue: threshold, duration: durations.sheetIn, easing: EASE.enter, useNativeDriver: false }).start();
-      setOverlay("pass");
-    } else sealOrAsk(passPayload(current.civilization));
+    Animated.timing(pan, { toValue: threshold, duration: durations.sheetIn, easing: EASE.enter, useNativeDriver: false }).start();
+    setOverlay("pass");
   };
   const fail = () => {
     if (!current) return;
@@ -492,7 +490,7 @@ export function SwipeScreen({ onBack }: { onBack: () => void }) {
       {current ? (
         <>
           <RejectSheet key={`reject-${current.id}`} open={overlay === "reject"} judgment={current} busy={busy} onCancel={putBack} onConfirm={send} />
-          <AccountSheet key={`pass-${current.id}`} open={overlay === "pass"} busy={busy} onCancel={putBack} onConfirm={(account) => sealOrAsk(passPayload("GREEK", account))} />
+          <PassSheet key={`pass-${current.id}`} open={overlay === "pass"} judgment={current} busy={busy} onCancel={putBack} onConfirm={sealOrAsk} />
           <SealReadbackSheet
             key={`readback-${current.id}`}
             open={overlay === "readback"}

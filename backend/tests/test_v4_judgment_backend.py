@@ -128,7 +128,7 @@ def _case(tenant, name="四版之魂", **fields):
 def test_a_failed_conclusion_without_a_reason_is_refused_and_writes_nothing(cn_judge, cn_tenant):
     """变异:views.py 不再传 `require_fail_reason=True` → 200,红。"""
     case = _case(cn_tenant)
-    response = cn_judge.post(f"{BASE}{case.pk}/conclude/", {"verdict": "FAILED"}, format="json")
+    response = cn_judge.post(f"{BASE}{case.pk}/conclude/", {"verdict": "FAILED", "notes": "判词"}, format="json")
     assert response.status_code == 400, response.data
     assert response.data["code"] == "fail_reason_required"
     assert "TRADE_FRAUD" in response.data["choices"]
@@ -142,7 +142,7 @@ def test_the_reason_is_stored_written_back_as_the_offence_and_carried_by_the_eve
     services.py 不写 concluded_tz → 时区那条红(D12:按殿的时区写死,地府默认 Asia/Shanghai)。"""
     case = _case(cn_tenant)
     response = cn_judge.post(f"{BASE}{case.pk}/conclude/",
-                             {"verdict": "FAILED", "fail_reasons": ["TRADE_FRAUD"]}, format="json")
+                             {"verdict": "FAILED", "notes": "判词", "fail_reasons": ["TRADE_FRAUD"]}, format="json")
     assert response.status_code == 200, response.data
     case.refresh_from_db()
     assert case.fail_reasons == ["TRADE_FRAUD"]
@@ -157,7 +157,7 @@ def test_the_reason_is_stored_written_back_as_the_offence_and_carried_by_the_eve
 def test_the_document_hour_does_not_move_when_the_hall_changes_its_time_zone(cn_judge, cn_tenant):
     """D12 写死:改殿的时区之后,已结的案子仍按落印时的时区。变异:serializer 改读 `tenant.hall_timezone` → 红。"""
     case = _case(cn_tenant)
-    cn_judge.post(f"{BASE}{case.pk}/conclude/", {"verdict": "FAILED", "fail_reasons": ["MURDER"]}, format="json")
+    cn_judge.post(f"{BASE}{case.pk}/conclude/", {"verdict": "FAILED", "notes": "判词", "fail_reasons": ["MURDER"]}, format="json")
     cn_tenant.settings = {**(cn_tenant.settings or {}), TIMEZONE_SETTING: "Europe/London"}
     cn_tenant.save(update_fields=["settings"])
     detail = cn_judge.get(f"{BASE}{case.pk}/").data

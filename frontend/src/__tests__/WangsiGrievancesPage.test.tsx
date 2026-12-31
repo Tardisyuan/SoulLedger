@@ -10,6 +10,11 @@ jest.mock("@soulledger/core/api/officer-app", () => ({
   ...jest.requireActual("@soulledger/core/api/officer-app"),
   officerAppApi: { todoGroup: (...a: unknown[]) => mockTodoGroup(...a) },
 }));
+const mockJudgments = jest.fn();
+jest.mock("@soulledger/core/api/judgment", () => ({
+  ...jest.requireActual("@soulledger/core/api/judgment"),
+  judgmentApi: { list: (...a: unknown[]) => mockJudgments(...a) },
+}));
 jest.mock("@/src/contexts/I18nContext", () =>
   require("./support/mocks").i18nMock({ actual: true, locale: "zh-Hans", hydrated: true, formatDateTime: (v: string) => `@${v}` })
 );
@@ -59,6 +64,30 @@ describe("枉死申诉 page", () => {
     mockTodoGroup.mockResolvedValue({ data: { count: 0, items: [] } });
     renderWithProviders(<WangsiGrievancesPage />);
     expect(await screen.findByText("judgment.wangsi.error.no_grievance_filed")).toBeInTheDocument();
+  });
+
+  it("在押名册 and 已审记录 read the judgment list, each its own table; without judgment.read there are no tabs", async () => {
+    mockTodoGroup.mockResolvedValue({ data: { count: 1, items: [row("1")] } });
+    const { unmount } = renderWithProviders(<WangsiGrievancesPage />);
+    await screen.findByTestId("wangsi-row-1");
+    expect(screen.queryByTestId("wangsi-tabs")).toBeNull();
+    unmount();
+
+    mockUser.permissions = ["wangsi.execute", "judgment.read"];
+    const j = { id: "j9", soul_name: "窦娥", city_god_name: "常熟县城隍", grievance_level: "MAJOR", held_until: "2999-11-03" };
+    mockJudgments.mockImplementation((p: { wangsi: string }) =>
+      Promise.resolve({ data: { count: 21, results: [p.wangsi === "held" ? { ...j, grievance_status: "" } : { ...j, grievance_status: "REJECTED", grievance_decided_at: "2026-11-09T08:00:00Z" }] } })
+    );
+    renderWithProviders(<WangsiGrievancesPage />);
+    fireEvent.click(await screen.findByText("judgment.wangsi.tab_held"));
+    expect(await screen.findByTestId("wangsi-row-j9")).toHaveAttribute("href", "/judgment/j9");
+    expect(mockJudgments).toHaveBeenLastCalledWith({ wangsi: "held", page: "1" });
+    expect(screen.getByText("judgment.wangsi.not_filed")).toBeInTheDocument();
+    expect(screen.queryByTestId("wangsi-row-1")).toBeNull();
+    fireEvent.click(screen.getByText("judgment.wangsi.tab_reviewed"));
+    expect(await screen.findByText(formatListDate("2026-11-09T08:00:00Z", "zh-Hans")!)).toBeInTheDocument();
+    expect(mockJudgments).toHaveBeenLastCalledWith({ wangsi: "reviewed", page: "1" });
+    expect(screen.queryByText("judgment.wangsi.not_filed")).toBeNull();
   });
 
   it("refuses without wangsi.execute, and reads nothing", async () => {

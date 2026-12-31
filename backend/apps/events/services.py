@@ -80,6 +80,24 @@ class EventService:
         }, actor)
 
     @staticmethod
+    def log_disposition_executed(disposition, actor: str = "system") -> None:
+        EventService.log(disposition.soul, "DISPOSITION_EXECUTED", {
+            "disposition_id": str(disposition.id),
+            "realm": disposition.destination_realm.realm_code if disposition.destination_realm else None,
+            "is_eternal": disposition.is_eternal,
+            "sentence_years": disposition.sentence_years,
+        }, actor)
+
+    @staticmethod
+    def log_cross_judgment(cross, event_type: str, actor: str = "system", **payload) -> None:
+        """A joint hearing opened or ended, on the soul of the case it was called for (none: nothing to write on)."""
+        if cross.judgment_id is None:
+            return
+        EventService.log(cross.judgment.soul, event_type, {
+            "cross_judgment_id": str(cross.pk), "judgment_id": str(cross.judgment_id), **payload,
+        }, actor)
+
+    @staticmethod
     def log_judgment_concluded(judgment, actor: str = "system") -> None:
         court_code = None
         if hasattr(judgment, "court") and judgment.court:

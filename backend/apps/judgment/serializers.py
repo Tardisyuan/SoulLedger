@@ -260,7 +260,7 @@ class JudgmentSerializer(ArchiveSerializerMixin, FieldPermissionMixin, SoulField
             # 罪目(地府,自动选殿按它)与枉死城(docs/10)。罪目、死因、冤情等级可由 PATCH 写(`validate` 守规则);
             # 申诉那几列只读,只经 `/judgment/wangsi/{id}/grievance|decide/` 写(apps/judgment/wangsi.py)。
             "offence", "wrongful_death_cause", "grievance_level",
-            "grievance_status", "grievance_plea", "grievance_note", "grievance_decided_at",
+            "grievance_status", "grievance_plea", "grievance_note", "grievance_decided_at", "grievance_filed_by",
             "owner_org", "owner_org_name", "owner_org_name_en",
             # v4:「不过」的理由与希腊落印的两样(只由 `conclude/` 写)、文书时辰的时区(D12)、审判期限(D10)。
             "fail_reasons", "fail_reason_note", "greek_account", "greek_curability",
@@ -281,7 +281,7 @@ class JudgmentSerializer(ArchiveSerializerMixin, FieldPermissionMixin, SoulField
             "stale_since",
             "cycle", "judgment_method", "weighing_result", "heart_weight", "retrial_of",
             "city_god", "city_god_status", "city_god_note", "sent_on_at",
-            "grievance_status", "grievance_plea", "grievance_note", "grievance_decided_at",
+            "grievance_status", "grievance_plea", "grievance_note", "grievance_decided_at", "grievance_filed_by",
             "fail_reasons", "fail_reason_note", "greek_account", "greek_curability", "concluded_tz",
             "claimable_since",
         ]
@@ -781,13 +781,8 @@ class JudgmentCitationWriteSerializer(serializers.Serializer):
 
 class JudgmentConcludeSerializer(serializers.Serializer):
     verdict = serializers.ChoiceField(choices=["PASSED", "FAILED", "PURGATORY", "RETRY"])
-    # allow_blank, because a verdict with no note is the ordinary case and
-    # Judgment.notes is blank=True. Without it, DRF's CharField rejected an
-    # explicit "" while accepting an omitted key — and both clients send the
-    # key: app/judgment/[id]/page.tsx posts `notes` from a controlled textarea
-    # that starts empty, and the triage queue does the same. So every verdict
-    # filed without typing a note came back 400 "This field may not be blank",
-    # from an endpoint whose own default for the field is "".
+    # 判词必填(用户 2026-12-31),但空的在结案事务里答 400 `note_required`(`services.py`),不在这里:
+    # 这里拒的是没有 `code` 的字段错误,而且会抢在「已结案」「别人认领了」这些更要紧的拒绝前面。
     notes = serializers.CharField(required=False, allow_blank=True, default="")
     # Absent = no workflow, except while a cross-realm judgment is open on the case (第四十三批): then the
     # conclusion generates one and the bench is merged into it; an explicit false is refused (400

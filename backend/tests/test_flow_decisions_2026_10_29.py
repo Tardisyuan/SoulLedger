@@ -171,7 +171,7 @@ def test_five_heinous_refuses_passed_at_conclusion_and_writes_nothing():
     Judgment.all_objects.filter(pk=case.pk).update(offence=ChineseOffence.FIVE_HEINOUS)
     case.refresh_from_db()
     admin = officer_client(sp.officer("j_admin", "ADMIN", tenant))
-    res = admin.post(f"/api/v1/judgment/{case.pk}/conclude/", {"verdict": "PASSED"}, format="json")
+    res = admin.post(f"/api/v1/judgment/{case.pk}/conclude/", {"verdict": "PASSED", "notes": "判词"}, format="json")
     assert (res.status_code, res.data["code"]) == (400, "five_heinous_must_fail"), res.data
     case.refresh_from_db()
     assert case.verdict is None and not case.is_final

@@ -153,7 +153,7 @@
   (数据范围、审计同评测;会话与用量标 `is_eval`,不计用量与月度上限;不查开关)。候选配置同连通测试的 key 规则;
   只回工具名、不回工具结果;缺身份 400 `no_eval_soul` / `no_eval_officer`;按管理员每小时 60 次(`TryThrottle`,429 `rate_limited`)。
   测试 `backend/tests/test_assist_admin_try.py`。
-- **评测身份在列表里显示**(用户 2026-09-29 定):灵魂列表 / 详情与用户管理的 `is_eval_identity`,每请求一次连表查询;
+- **评测灵魂不进列表、导出与统计,评测官员照旧列出**(用户 2026-12-31,改了 2026-09-29 的「都显示」):灵魂列表 / 导出、总簿与每日快照都去掉它(`eval_identities.without_eval_soul`);灵魂详情与用户管理的 `is_eval_identity`,每请求一次连表查询;
   Web 上是虚线中性色标签「评测专用 · 不能登录」,跟在行的状态标签之后。侧边栏入口:menus 迁移 `0020`(「系统设置」下,只给 ADMIN,无权限码)。
 - **每殿开关的审计**也写 `resource="assistant_config"`,`resource_id="tenant:<殿代码>"`。
 

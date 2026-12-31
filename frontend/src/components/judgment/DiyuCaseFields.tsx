@@ -136,7 +136,7 @@ export function OffenceField({ judgment, editable }: { judgment: Judgment; edita
   );
 }
 
-export function WangsiPanel({ judgment, editable }: { judgment: Judgment; editable: boolean }) {
+export function WangsiPanel({ judgment, editable, viewerId }: { judgment: Judgment; editable: boolean; viewerId?: number }) {
   const { t, locale, formatDate, formatDateTime } = useI18n();
   const { showToast } = useToast();
   const refresh = useRefresh();
@@ -151,6 +151,11 @@ export function WangsiPanel({ judgment, editable }: { judgment: Judgment; editab
   const atCityGod = judgment.city_god_status === "PENDING" || judgment.city_god_status === "RETURNED";
   const level = judgment.grievance_level ?? "";
   const canRelease = GRIEVANCE_RELEASE_LEVELS.includes(level);
+  // 自己替亡魂提的这一次,不能自己判属实(服务端 403 `own_grievance`);判不属实照旧。
+  const mine = viewerId != null && judgment.grievance_filed_by === viewerId;
+  const ownNote = mine && (
+    <p className={HINT} data-testid="wangsi-own">{t("judgment.wangsi.error.own_grievance")}</p>
+  );
 
   const onRefused = (err: unknown) => {
     const code = responseCode(err);
@@ -270,13 +275,14 @@ export function WangsiPanel({ judgment, editable }: { judgment: Judgment; editab
             />
             <p className={HINT} data-testid="wangsi-late-hint">{t("judgment.wangsi.late_hint")}</p>
             <div className="flex flex-wrap gap-2">
-              <Button type="button" size="sm" variant="secondary" data-testid="wangsi-uphold-late" disabled={!note.trim()} loading={decide.isPending && decide.variables?.upheld === true} onClick={() => decide.mutate({ upheld: true })}>
+              <Button type="button" size="sm" variant="secondary" data-testid="wangsi-uphold-late" disabled={!note.trim() || mine} loading={decide.isPending && decide.variables?.upheld === true} onClick={() => decide.mutate({ upheld: true })}>
                 {t("judgment.wangsi.uphold_late")}
               </Button>
               <Button type="button" size="sm" variant="secondary" data-testid="wangsi-reject" disabled={!note.trim()} loading={decide.isPending && decide.variables?.upheld === false} onClick={() => decide.mutate({ upheld: false })}>
                 {t("judgment.wangsi.reject")}
               </Button>
             </div>
+            {ownNote}
           </div>
         )}
         {editable && held && status === "FILED" && (
@@ -295,7 +301,7 @@ export function WangsiPanel({ judgment, editable }: { judgment: Judgment; editab
                 size="sm"
                 variant="primary"
                 data-testid="wangsi-uphold"
-                disabled={!note.trim() || !canRelease}
+                disabled={!note.trim() || mine || !canRelease}
                 onClick={() => setConfirming("release")}
               >
                 {`${t("judgment.wangsi.uphold")}…`}
@@ -305,7 +311,7 @@ export function WangsiPanel({ judgment, editable }: { judgment: Judgment; editab
                 size="sm"
                 variant="secondary"
                 data-testid="wangsi-deliver"
-                disabled={!note.trim() || !canRelease}
+                disabled={!note.trim() || mine || !canRelease}
                 onClick={() => setConfirming("deliver")}
               >
                 {`${t("judgment.wangsi.deliver")}…`}
@@ -314,6 +320,7 @@ export function WangsiPanel({ judgment, editable }: { judgment: Judgment; editab
                 {t("judgment.wangsi.reject")}
               </Button>
             </div>
+            {ownNote}
             {/* 冤情不到「重」:原因写在按钮下面,不藏在 tooltip 里。 */}
             {!canRelease && (
               <p className={HINT} data-testid="wangsi-release-gate">

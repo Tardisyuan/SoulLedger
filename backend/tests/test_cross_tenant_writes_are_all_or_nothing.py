@@ -234,7 +234,9 @@ def test_the_automatic_return_when_a_stop_is_served_is_all_or_nothing(cn, eg, dj
 #: with the business write (`apps/audit/signals.py::_write_row`), so the loop below injects a failure at them too and
 #: asserts the whole path rolled back. Before, they were on_commit callbacks -- never a write step here.
 _AUDIT = {"audit_auditlog"}
-_EXEC = {"dispatch_dispatchrecord", "events_soulevent", "realms_soulpathentry", "souls_soul"} | _AUDIT
+#: `soul_accounts_soulaccount`: the account's `soul_tenant` follows the soul (`soul_directory.accounts_follow`).
+_EXEC = {"dispatch_dispatchrecord", "events_soulevent", "realms_soulpathentry", "soul_accounts_soulaccount",
+         "souls_soul"} | _AUDIT
 _PLAN = {"sentence_plan_sentencenode"}
 TABLES = {
     "execute": _EXEC,
@@ -243,8 +245,8 @@ TABLES = {
     "return_auto": _EXEC | _PLAN | {"sentence_plan_sentenceplan", "disposition_disposition"},
     "joint_add": {"dispatch_crosstenantjudgmentparticipant"} | _AUDIT,
     "joint_submit": {"dispatch_crosstenantjudgmentparticipant"} | _AUDIT,
-    "joint_activate": {"dispatch_crosstenantjudgment"} | _AUDIT,
-    "joint_conclude": {"dispatch_crosstenantjudgment"} | _AUDIT,
+    "joint_activate": {"dispatch_crosstenantjudgment", "events_soulevent"} | _AUDIT,
+    "joint_conclude": {"dispatch_crosstenantjudgment", "events_soulevent"} | _AUDIT,
     "reopen_decide": {"events_soulevent", "judgment_judgment", "judgment_judgmentcasecounter",
                       "sentence_plan_sentenceplan",
                       "sentence_plan_sentenceplanrequest"} | _AUDIT,

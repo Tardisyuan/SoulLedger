@@ -16,7 +16,7 @@ import { View } from "react-native";
 import { confirmedDecision, notConfirmedKey, useBioWord } from "../deviceCheck";
 import { ActionButton, Segmented, StateView, detailStateOf } from "../kit";
 import { useKeptText } from "../keptText";
-import { useCan } from "../session";
+import { useCan, useSession } from "../session";
 import { Input, Notice, Screen, SectionLabel, Sheet, Txt, family, space, useI18n, useOnline, useRemote, useTheme } from "../shared";
 
 type T = (key: string, vars?: Record<string, string>) => string;
@@ -60,6 +60,7 @@ export function WangsiReview({ id, onSettled, onDone }: { id: string; onSettled:
   const theme = useTheme();
   const bio = useBioWord();
   const canAct = useCan("wangsi.execute");
+  const { state: session } = useSession();
   // 没网时不审(同审判台的认领 / 改派):这期间案卷可能已经变了。
   const { offline } = useOnline();
   const load = useCallback(() => judgmentApi.get(id).then((r) => r.data), [id]);
@@ -78,6 +79,8 @@ export function WangsiReview({ id, onSettled, onDone }: { id: string; onSettled:
   const level = j.grievance_level ?? "";
   const canRelease = GRIEVANCE_RELEASE_LEVELS.includes(level);
   const noteMissing = note.trim() === "";
+  // 自己替亡魂提的这一次,不能自己判属实(服务端 403 `own_grievance`);判不属实照旧。
+  const mine = session.status === "signedIn" && j.grievance_filed_by === session.user.id;
   // 申诉审核不开案,服务端不会答 409 `no_city_god`(用户 2026-10-29 删了那条分支):拒绝一律写在行内。
   const refused = (e: unknown) => setFailure(wangsiRefusalText(e, t));
   const setLevel = (next: string) => {
@@ -164,16 +167,17 @@ export function WangsiReview({ id, onSettled, onDone }: { id: string; onSettled:
             {/* 意见没写时三个按钮都灰;原因写在按钮上方,不让人猜(华为真机 10-29 第二轮)。 */}
             {noteMissing && canAct ? <Txt variant="caption" tone="muted" testID="wangsi-note-required">{t("officer_app.wangsi.note_required")}</Txt> : null}
             {mode === "late" ? <Txt variant="body" tone="muted" testID="wangsi-late-hint">{t("judgment.wangsi.late_hint")}</Txt> : null}
+            {mine && canAct ? <Txt variant="caption" tone="muted" testID="wangsi-own">{t("judgment.wangsi.error.own_grievance")}</Txt> : null}
             {offline && canAct ? <Txt variant="caption" tone="muted" testID="wangsi-offline">{t("officer_app.offline.no_decide")}</Txt> : null}
             <ActionButton testID="wangsi-reject" kind="ink-outline" disabled={locked || noteMissing} title={`${t("judgment.wangsi.reject")}…`} onPress={() => setConfirming("reject")} style={{ minHeight: 48 }} />
             {mode === "late" ? (
-              <ActionButton testID="wangsi-uphold-late" kind="primary" disabled={locked || noteMissing} title={`${t("judgment.wangsi.uphold_late")}…`} onPress={() => setConfirming("late")} style={{ minHeight: 48 }} />
+              <ActionButton testID="wangsi-uphold-late" kind="primary" disabled={locked || noteMissing || mine} title={`${t("judgment.wangsi.uphold_late")}…`} onPress={() => setConfirming("late")} style={{ minHeight: 48 }} />
             ) : (
               <>
                 <ActionButton
                   testID="wangsi-uphold"
                   kind="primary"
-                  disabled={locked || noteMissing || !canRelease}
+                  disabled={locked || noteMissing || mine || !canRelease}
                   accessibilityHint={canRelease ? undefined : t("judgment.wangsi.uphold_hint")}
                   title={`${t("judgment.wangsi.uphold")}…`}
                   onPress={() => setConfirming("release")}
@@ -184,7 +188,7 @@ export function WangsiReview({ id, onSettled, onDone }: { id: string; onSettled:
                 <ActionButton
                   testID="wangsi-deliver"
                   kind="outline"
-                  disabled={locked || noteMissing || !canRelease}
+                  disabled={locked || noteMissing || mine || !canRelease}
                   accessibilityHint={canRelease ? undefined : t("judgment.wangsi.uphold_hint")}
                   title={`${t("judgment.wangsi.deliver")}…`}
                   onPress={() => setConfirming("deliver")}

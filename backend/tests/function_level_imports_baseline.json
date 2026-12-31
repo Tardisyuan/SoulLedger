@@ -157,7 +157,7 @@
  "apps/social/moderation_serializers.py": 1,
  "apps/social/moderation_views.py": 11,
  "apps/social/serializers.py": 2,
- "apps/social/soul_circle.py": 8,
+ "apps/social/soul_circle.py": 7,
  "apps/social/soul_views.py": 1,
  "apps/social/tasks.py": 1,
  "apps/social/views.py": 4,

@@ -8,7 +8,7 @@
 * `POST /{id}/nodes/{node_id}/retry-dispatch/` 调拨被拒 / 取消后,原属判官对这一站重新发起调拨
 * `POST /{id}/cancel/`                       撤销整份计划(`sentence_plan.cancel`,原属租户)
 """
-from django.db.models import Exists, OuterRef, Prefetch
+from django.db.models import Prefetch
 from django_filters import rest_framework as filters
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
@@ -28,7 +28,6 @@ from apps.core.tenant import (
     scope_to_tenant,
 )
 from apps.core.viewsets import AuditUserViewSetMixin, CodenameViewSetMixin
-from apps.disposition.models import Disposition
 from apps.perm.filters import DataScopeFilter
 from apps.sentence_plan import requests as plan_requests
 from apps.sentence_plan.models import SentenceNode, SentencePlan, SentencePlanRequest, SentenceRequestStatus
@@ -73,9 +72,7 @@ def _civ_codes(request):
 
 def _ordered_children():
     return (
-        # 站到了(ACTIVE)而处置还没执行:页面写「待执行」,不写「受刑中」。外地站的处置在另一个主库时查不到,照旧按状态写。
-        Prefetch("nodes", queryset=SentenceNode.objects.annotate(awaiting_execution=Exists(
-            Disposition.objects.filter(pk=OuterRef("disposition_id"), is_executed=False))).order_by("order")),
+        Prefetch("nodes", queryset=SentenceNode.objects.order_by("order")),
         Prefetch("requests", queryset=SentencePlanRequest.objects.order_by("-create_time")),
     )
 

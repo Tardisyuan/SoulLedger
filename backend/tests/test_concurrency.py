@@ -935,7 +935,7 @@ class TestConcludeRechecksUnderTheLock:
             try:
                 if label == "b":
                     assert a_inside.wait(timeout=10), "A never took the lock"
-                response = clients[label].post(f"/api/v1/judgment/{case.id}/conclude/", {"verdict": "FAILED"},
+                response = clients[label].post(f"/api/v1/judgment/{case.id}/conclude/", {"verdict": "FAILED", "notes": "判词"},
                                                format="json")
                 results[label] = response.status_code
                 codes[label] = response.data.get("code")

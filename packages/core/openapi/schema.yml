@@ -7403,6 +7403,16 @@ paths:
         name: verdict_null
         schema:
           type: boolean
+      - in: query
+        name: wangsi
+        schema:
+          type: string
+          enum:
+          - held
+          - reviewed
+        description: |-
+          * `held` - held
+          * `reviewed` - reviewed
       tags:
       - v1
       security:
@@ -7517,6 +7527,8 @@ paths:
           - COMMENT_DELETED
           - COOLDOWN_SHORTENING_DECIDED
           - COOLDOWN_SHORTENING_REQUESTED
+          - CROSS_JUDGMENT_CONVENED
+          - CROSS_JUDGMENT_ENDED
           - DEATH_SYNC_PROCESSED
           - DEATH_SYNC_RECEIVED
           - DISPATCH_APPROVED
@@ -7525,6 +7537,7 @@ paths:
           - DISPATCH_REJECTED
           - DISPATCH_STATUS_CHANGED
           - DISPOSITION_CREATED
+          - DISPOSITION_EXECUTED
           - DISPOSITION_EXPIRED
           - DIYU_STATION_CHANGED
           - DUAT_PASSAGE_CHANGED
@@ -7651,6 +7664,9 @@ paths:
           * `DUAT_PASSAGE_CHANGED` - Duat Passage Changed
           * `FERRY_PASSAGE_CHANGED` - Ferry Passage Changed
           * `REBIRTH_ARRIVED` - Rebirth Arrived
+          * `DISPOSITION_EXECUTED` - Disposition Executed
+          * `CROSS_JUDGMENT_CONVENED` - Cross Judgment Convened
+          * `CROSS_JUDGMENT_ENDED` - Cross Judgment Ended
           * `DIYU_STATION_CHANGED` - Diyu Station Changed
           * `CAPTURE_WARRANT_ISSUED` - Capture Warrant Issued
           * `SOUL_CAPTURED` - Soul Captured
@@ -7779,6 +7795,8 @@ paths:
           - COMMENT_DELETED
           - COOLDOWN_SHORTENING_DECIDED
           - COOLDOWN_SHORTENING_REQUESTED
+          - CROSS_JUDGMENT_CONVENED
+          - CROSS_JUDGMENT_ENDED
           - DEATH_SYNC_PROCESSED
           - DEATH_SYNC_RECEIVED
           - DISPATCH_APPROVED
@@ -7787,6 +7805,7 @@ paths:
           - DISPATCH_REJECTED
           - DISPATCH_STATUS_CHANGED
           - DISPOSITION_CREATED
+          - DISPOSITION_EXECUTED
           - DISPOSITION_EXPIRED
           - DIYU_STATION_CHANGED
           - DUAT_PASSAGE_CHANGED
@@ -7913,6 +7932,9 @@ paths:
           * `DUAT_PASSAGE_CHANGED` - Duat Passage Changed
           * `FERRY_PASSAGE_CHANGED` - Ferry Passage Changed
           * `REBIRTH_ARRIVED` - Rebirth Arrived
+          * `DISPOSITION_EXECUTED` - Disposition Executed
+          * `CROSS_JUDGMENT_CONVENED` - Cross Judgment Convened
+          * `CROSS_JUDGMENT_ENDED` - Cross Judgment Ended
           * `DIYU_STATION_CHANGED` - Diyu Station Changed
           * `CAPTURE_WARRANT_ISSUED` - Capture Warrant Issued
           * `SOUL_CAPTURED` - Soul Captured
@@ -8117,6 +8139,16 @@ paths:
         name: verdict_null
         schema:
           type: boolean
+      - in: query
+        name: wangsi
+        schema:
+          type: string
+          enum:
+          - held
+          - reviewed
+        description: |-
+          * `held` - held
+          * `reviewed` - reviewed
       tags:
       - v1
       security:
@@ -8574,6 +8606,16 @@ paths:
         name: verdict_null
         schema:
           type: boolean
+      - in: query
+        name: wangsi
+        schema:
+          type: string
+          enum:
+          - held
+          - reviewed
+        description: |-
+          * `held` - held
+          * `reviewed` - reviewed
       tags:
       - v1
       security:
@@ -8816,6 +8858,16 @@ paths:
         name: verdict_null
         schema:
           type: boolean
+      - in: query
+        name: wangsi
+        schema:
+          type: string
+          enum:
+          - held
+          - reviewed
+        description: |-
+          * `held` - held
+          * `reviewed` - reviewed
       tags:
       - v1
       security:
@@ -8890,6 +8942,8 @@ paths:
         `greek_curability` (CURABLE / INCURABLE, D7); INCURABLE is Tartarus for
         ever, and a different door, a term or `eternal: false` is refused
         (`incurable_is_eternal_in_tartarus`). All refusals 400 with a `code`.
+
+        `notes` (判词) may not be blank: 400 `note_required`, after every other refusal.
       parameters:
       - in: path
         name: id
@@ -10987,6 +11041,7 @@ paths:
         审核:`upheld=true` 属实即提前释放(冤情等级须为重 / 极重,否则 409 `grievance_not_major`);
         再带 `deliver=true` 是超度:出城到莲花台、免审结案(案子还在城隍处 409 `at_city_god`)。
         阳寿已到或案子已结后仍可审,只记结论(属实记 UPHELD_LATE;此时超度 409 `not_in_wangsi`)。
+        替亡魂提这一次申诉的人自己判属实 → 403 `own_grievance`。
         没有待审的申诉 → 409 `no_grievance_filed`;不是城隍名下官员也没有 `judgment.assign` → 403。
       parameters:
       - in: path
@@ -31110,6 +31165,9 @@ components:
       - DUAT_PASSAGE_CHANGED
       - FERRY_PASSAGE_CHANGED
       - REBIRTH_ARRIVED
+      - DISPOSITION_EXECUTED
+      - CROSS_JUDGMENT_CONVENED
+      - CROSS_JUDGMENT_ENDED
       - DIYU_STATION_CHANGED
       - CAPTURE_WARRANT_ISSUED
       - SOUL_CAPTURED
@@ -31189,6 +31247,9 @@ components:
         * `DUAT_PASSAGE_CHANGED` - Duat Passage Changed
         * `FERRY_PASSAGE_CHANGED` - Ferry Passage Changed
         * `REBIRTH_ARRIVED` - Rebirth Arrived
+        * `DISPOSITION_EXECUTED` - Disposition Executed
+        * `CROSS_JUDGMENT_CONVENED` - Cross Judgment Convened
+        * `CROSS_JUDGMENT_ENDED` - Cross Judgment Ended
         * `DIYU_STATION_CHANGED` - Diyu Station Changed
         * `CAPTURE_WARRANT_ISSUED` - Capture Warrant Issued
         * `SOUL_CAPTURED` - Soul Captured
@@ -32977,6 +33038,10 @@ components:
           format: date-time
           readOnly: true
           nullable: true
+        grievance_filed_by:
+          type: integer
+          readOnly: true
+          nullable: true
         owner_org:
           type: integer
         owner_org_name:
@@ -33092,6 +33157,7 @@ components:
       - greek_account
       - greek_curability
       - grievance_decided_at
+      - grievance_filed_by
       - grievance_note
       - grievance_plea
       - grievance_status
@@ -34112,6 +34178,10 @@ components:
           format: date-time
           readOnly: true
           nullable: true
+        grievance_filed_by:
+          type: integer
+          readOnly: true
+          nullable: true
         owner_org:
           type: integer
         owner_org_name:
@@ -34279,6 +34349,7 @@ components:
       - greek_account
       - greek_curability
       - grievance_decided_at
+      - grievance_filed_by
       - grievance_note
       - grievance_plea
       - grievance_status
@@ -34814,6 +34885,10 @@ components:
           format: date-time
           readOnly: true
           nullable: true
+        grievance_filed_by:
+          type: integer
+          readOnly: true
+          nullable: true
         owner_org:
           type: integer
         owner_org_name:
@@ -34927,6 +35002,7 @@ components:
       - greek_account
       - greek_curability
       - grievance_decided_at
+      - grievance_filed_by
       - grievance_note
       - grievance_plea
       - grievance_status
@@ -35999,11 +36075,15 @@ components:
           additionalProperties:
             type: string
           readOnly: true
+        is_active:
+          type: boolean
+          readOnly: true
       required:
       - civilization
       - code
       - display_name
       - hall_names
+      - is_active
       - seal_glyphs
     LogoutRequest:
       type: object
@@ -42405,6 +42485,10 @@ components:
           format: date-time
           readOnly: true
           nullable: true
+        grievance_filed_by:
+          type: integer
+          readOnly: true
+          nullable: true
         owner_org:
           type: integer
         owner_org_name:
@@ -44642,6 +44726,7 @@ components:
       - origin_refused
       - original_judge
       - overwrite_disabled
+      - own_grievance
       - own_request
       - own_sealed_case
       - parent_not_found
@@ -45183,6 +45268,7 @@ components:
         * `origin_refused` - origin_refused
         * `original_judge` - original_judge
         * `overwrite_disabled` - overwrite_disabled
+        * `own_grievance` - own_grievance
         * `own_request` - own_request
         * `own_sealed_case` - own_sealed_case
         * `parent_not_found` - parent_not_found

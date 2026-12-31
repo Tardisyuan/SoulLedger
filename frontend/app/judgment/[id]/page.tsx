@@ -522,6 +522,12 @@ export default function JudgmentDetailPage({ params }: PageProps) {
       showToast(t("judgment.detail.select_verdict"), "error");
       return;
     }
+    // 判词必填(服务端同一条,400 `note_required`)。
+    if (!notes.trim()) {
+      showToast(t("judgment.fail_reason_errors.note_required"), "error");
+      document.getElementById(notesId)?.focus();
+      return;
+    }
     // 改动不完整就不进层:先在 戊 改好,再走盖印。
     if (amendmentChanges() === null) return;
     concludeMutation.reset(); // 每次进层从头来:上一次的结果(含被拒)不属于这一次
@@ -1070,7 +1076,7 @@ export default function JudgmentDetailPage({ params }: PageProps) {
               </JuanRow>
             </dl>
             {/* 枉死城(第五十七批 D-2):只在枉死的案子上,放在身份这一组下面。未结案且持 judgment.execute 才可改。 */}
-            {judgment.untimely && <WangsiPanel judgment={judgment} editable={!isFinal && canWangsi} />}
+            {judgment.untimely && <WangsiPanel judgment={judgment} editable={!isFinal && canWangsi} viewerId={user?.id} />}
 
             {/* 功过:记号 + 带号的数(第 3 步第 4 条),下面是 `/souls/{id}/karma/` 的 reading —— 与灵魂账页同一个面板,
                 功过格是收 / 支 / 结三列压双线,别的文明各按自己的读法。 */}
@@ -1444,7 +1450,7 @@ export default function JudgmentDetailPage({ params }: PageProps) {
                     size="lg"
                     className="w-full gap-2"
                     onClick={openConfirm}
-                    disabled={!selectedVerdict || crossBlocked || atCityGod || concludeHeld || !canEditCase}
+                    disabled={!selectedVerdict || !notes.trim() || crossBlocked || atCityGod || concludeHeld || !canEditCase}
                   >
                     {t("caseDesk.dossier.judge.seal")}
                     <Kbd>⌘⏎</Kbd>

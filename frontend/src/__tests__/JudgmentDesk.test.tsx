@@ -103,7 +103,7 @@ const CITED = statute("st-1", "口業 · 三");
 
 const judgment = (over: Record<string, unknown> = {}) => ({
   id: ID, soul: "s-1", soul_name: "沈青梧", civilization: "CHINESE", judge: null, judge_name: null,
-  court: "第五殿", evidence_json: {}, confession: "", verdict: null, notes: "", is_final: false,
+  court: "第五殿", evidence_json: {}, confession: "", verdict: null, notes: "判词", is_final: false,
   citations: [{ id: "c-1", statute: CITED, note: "", created_at: "2026-09-12T00:00:00Z" }],
   created_at: "2026-09-12T00:00:00Z", concluded_at: null, kind: "ORIGINAL", amends_plan_id: null,
   case_number: "CN-2026-0042", ...over,
@@ -191,7 +191,7 @@ beforeEach(() => {
   reincarnationApi.list.mockResolvedValue({
     data: { count: 1, next: null, previous: null, results: [{
       id: "r-1", soul: "s-1", disposition: null, target_realm: "", rebirth_form: "HUMAN", cycle_count: 1,
-      previous_realm: "", new_identity: "陆氏", notes: "", reincarnated_at: "1931-01-01T00:00:00Z",
+      previous_realm: "", new_identity: "陆氏", notes: "判词", reincarnated_at: "1931-01-01T00:00:00Z",
     }] },
   });
 });
@@ -695,7 +695,7 @@ const NO_PLACEMENT = { draft_destination_realm_id: null, draft_term_years: null,
 describe("丁 · 判词自动保存", () => {
   beforeEach(() => {
     fakeClock();
-    judgmentApi.get.mockResolvedValue({ data: judgment({ notes: "", draft_version: 4, draft_saved_at: null, draft_verdict: null }) });
+    judgmentApi.get.mockResolvedValue({ data: judgment({ notes: "判词", draft_version: 4, draft_saved_at: null, draft_verdict: null }) });
   });
 
   it("不动不存;动过之后停手才存,带版本号与所选裁决,并显示服务端的保存时间", async () => {
@@ -734,7 +734,7 @@ describe("丁 · 判词自动保存", () => {
   };
 
   it("409:停下、摆出对方的版本;不覆盖我正在写的字,之后的改动也不再自动存", async () => {
-    judgmentApi.get.mockResolvedValue({ data: judgment({ notes: "", draft_version: 4, draft_saved_at: "2026-09-25T10:00:00Z", draft_verdict: null }) });
+    judgmentApi.get.mockResolvedValue({ data: judgment({ notes: "判词", draft_version: 4, draft_saved_at: "2026-09-25T10:00:00Z", draft_verdict: null }) });
     judgmentApi.saveDraft.mockRejectedValue(CONFLICT);
     renderPage();
     await screen.findAllByRole("radio");
@@ -928,7 +928,7 @@ describe("戊 · 发落", () => {
     await screen.findByLabelText(tZh("judgment.placement.destination"));
     await conclude();
     await waitFor(() => expect(judgmentApi.conclude).toHaveBeenCalledTimes(1));
-    expect(judgmentApi.conclude.mock.calls[0][1]).toEqual({ verdict: "FAILED", notes: "", create_workflow: true, fail_reasons: ["TRADE_FRAUD"] });
+    expect(judgmentApi.conclude.mock.calls[0][1]).toEqual({ verdict: "FAILED", notes: "判词", create_workflow: true, fail_reasons: ["TRADE_FRAUD"] });
     // 落定后确认层翻成「已写入记录」;「完成」关层,回到页面上。
     fireEvent.click(await screen.findByRole("button", { name: tZh("judgment.desk.done") }));
 
@@ -938,7 +938,7 @@ describe("戊 · 发落", () => {
     await conclude();
     await waitFor(() => expect(judgmentApi.conclude).toHaveBeenCalledTimes(2));
     expect(judgmentApi.conclude.mock.calls[1][1]).toEqual({
-      verdict: "FAILED", notes: "", create_workflow: true, destination_realm_id: "r-9", term_years: 12, fail_reasons: ["TRADE_FRAUD"],
+      verdict: "FAILED", notes: "判词", create_workflow: true, destination_realm_id: "r-9", term_years: 12, fail_reasons: ["TRADE_FRAUD"],
     });
   });
 
@@ -970,7 +970,7 @@ describe("戊 · 发落", () => {
     await conclude();
     await waitFor(() => expect(judgmentApi.conclude).toHaveBeenCalledTimes(1));
     expect(judgmentApi.conclude.mock.calls[0][1]).toEqual({
-      verdict: "FAILED", notes: "", create_workflow: true, destination_realm_id: "r-a", eternal: true, fail_reasons: ["TRADE_FRAUD"],
+      verdict: "FAILED", notes: "判词", create_workflow: true, destination_realm_id: "r-a", eternal: true, fail_reasons: ["TRADE_FRAUD"],
     });
   });
 
@@ -992,10 +992,10 @@ describe("戊 · 发落", () => {
   });
 
   it("发落随判词草稿自动保存:同一个请求、同一个版本号;标题行写「已自动保存 HH:MM」", async () => {
-    judgmentApi.get.mockResolvedValue({ data: judgment({ notes: "", draft_version: 4, draft_saved_at: null, draft_verdict: null }) });
+    judgmentApi.get.mockResolvedValue({ data: judgment({ notes: "判词", draft_version: 4, draft_saved_at: null, draft_verdict: null }) });
     judgmentApi.saveDraft.mockResolvedValue({
       data: {
-        notes: "", draft_verdict: "FAILED", draft_destination_realm_id: "r-9", draft_term_years: 12, draft_eternal: false,
+        notes: "判词", draft_verdict: "FAILED", draft_destination_realm_id: "r-9", draft_term_years: 12, draft_eternal: false,
         draft_version: 5, draft_saved_at: "2026-09-25T14:02:00Z",
       },
     });
@@ -1007,7 +1007,7 @@ describe("戊 · 发落", () => {
     fireEvent.change(termBox(), { target: { value: "12" } });
     await waitFor(() => expect(judgmentApi.saveDraft).toHaveBeenCalled(), WAIT);
     expect(judgmentApi.saveDraft).toHaveBeenLastCalledWith(ID, {
-      version: 4, notes: "", draft_verdict: "FAILED", draft_destination_realm_id: "r-9", draft_term_years: 12, draft_eternal: false,
+      version: 4, notes: "判词", draft_verdict: "FAILED", draft_destination_realm_id: "r-9", draft_term_years: 12, draft_eternal: false,
     });
     expect(await within(screen.getByTestId("placement")).findByTestId("placement-saved")).toHaveTextContent(
       tZh("judgment.draft.saved_at", { time: "2026-09-25T14:02:00Z" })
@@ -1034,7 +1034,7 @@ describe("戊 · 发落", () => {
 
   it("发落的 409 与判词一样:停下、冲突条;「改用对方的」连发落一起换成对方的", async () => {
     fakeClock();
-    judgmentApi.get.mockResolvedValue({ data: judgment({ notes: "", draft_version: 4, draft_verdict: null }) });
+    judgmentApi.get.mockResolvedValue({ data: judgment({ notes: "判词", draft_version: 4, draft_verdict: null }) });
     judgmentApi.saveDraft.mockRejectedValue({
       response: {
         status: 409,

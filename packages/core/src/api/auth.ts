@@ -56,6 +56,8 @@ export interface LoginUser {
     seal_glyphs?: string[];
     /** The hall's own name per UI language (`Tenant.hall_names`; the officer app's 地府 head mark). A cached profile from before it has none. */
     hall_names?: Record<string, string>;
+    /** False: the hall is deactivated (no new souls). Absent in a cached profile from before it. */
+    is_active?: boolean;
   } | null;
   display_name: string;
   /** The civilization a hall-less ADMIN administers (`User.civilization`, read-only); null for everyone else. */

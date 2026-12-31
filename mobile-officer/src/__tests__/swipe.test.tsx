@@ -74,6 +74,30 @@ const PENDING = "已通过 · 3 秒后落印。判下一件、离开或切到后
 const tick = (ms: number) => act(async () => void jest.advanceTimersByTime(ms));
 const enabled = (id: string) => waitFor(() => expect(screen.getByTestId(id).props.accessibilityState.disabled).toBe(false));
 
+/** 右滑 / 右边圆钮:先弹出写判词的底页(2026-12-31 起必填),写了才落印。 */
+async function pass() {
+  await act(async () => fireEvent.press(screen.getByTestId("swipe-pass")));
+  await act(async () => fireEvent.changeText(screen.getByTestId("swipe-notes"), "判词"));
+  await act(async () => fireEvent.press(screen.getByTestId("pass-confirm")));
+}
+
+it("判词没写:「通过 · 落印」是灰的,说明原因;写了才可点", async () => {
+  serve();
+  renderOfficer(<SwipeScreen onBack={() => {}} />);
+  await enabled("swipe-pass");
+  await act(async () => fireEvent.press(screen.getByTestId("swipe-pass")));
+  expect(screen.getByTestId("pass-confirm").props.accessibilityState.disabled).toBe(true);
+  expect(screen.getByTestId("swipe-note-required")).toHaveTextContent("先写判词，再落印。");
+  await act(async () => fireEvent.press(screen.getByTestId("pass-confirm")));
+  expect(mockConclude).not.toHaveBeenCalled();
+  await act(async () => fireEvent.changeText(screen.getByTestId("swipe-notes"), "判词"));
+  expect(screen.getByTestId("pass-confirm").props.accessibilityState.disabled).toBe(false);
+  expect(screen.queryByTestId("swipe-note-required")).toBeNull();
+  // Close the sheet and let the card settle back before the test ends.
+  await act(async () => fireEvent.press(screen.getByTestId("pass-cancel")));
+  await act(async () => void (await new Promise((r) => setTimeout(r, 600))));
+});
+
 describe("通过:3 秒撤回,到点才发(用户 2026-11-14)", () => {
   beforeEach(() => jest.useFakeTimers());
   afterEach(() => {
@@ -88,13 +112,13 @@ describe("通过:3 秒撤回,到点才发(用户 2026-11-14)", () => {
     renderOfficer(<SwipeScreen onBack={() => {}} />);
     expect(await screen.findByText("42/18")).toBeTruthy();
     await enabled("swipe-pass");
-    await act(async () => fireEvent.press(screen.getByTestId("swipe-pass")));
+    await pass();
     expect(await screen.findByTestId("swipe-pass-undo")).toHaveTextContent(PENDING, { exact: false });
     expect(announce).toHaveBeenCalledWith(PENDING);
     await tick(PASS_UNDO_MS - 100);
     expect(mockConclude).not.toHaveBeenCalled();
     await tick(100);
-    expect(mockConclude).toHaveBeenCalledWith("j-1", { verdict: "PASSED" });
+    expect(mockConclude).toHaveBeenCalledWith("j-1", { verdict: "PASSED", notes: "判词" });
     await settled();
     expect(screen.queryByTestId("swipe-pass-undo")).toBeNull();
   });
@@ -103,7 +127,7 @@ describe("通过:3 秒撤回,到点才发(用户 2026-11-14)", () => {
     serve();
     renderOfficer(<SwipeScreen onBack={() => {}} />);
     await enabled("swipe-pass");
-    await act(async () => fireEvent.press(screen.getByTestId("swipe-pass")));
+    await pass();
     await tick(1000);
     const button = screen.getByTestId("swipe-pass-undo-button");
     expect(button.props.accessibilityRole ?? button.props.role).toBe("button");
@@ -123,16 +147,16 @@ describe("通过:3 秒撤回,到点才发(用户 2026-11-14)", () => {
     mockConclude.mockResolvedValue({ data: {} });
     renderOfficer(<SwipeScreen onBack={() => {}} />);
     await enabled("swipe-pass");
-    await act(async () => fireEvent.press(screen.getByTestId("swipe-pass")));
+    await pass();
     await tick(500); // 飞完,下一张顶上来
     expect(await screen.findByTestId("swipe-card-j-2")).toBeTruthy();
     await enabled("swipe-pass");
     expect(mockConclude).not.toHaveBeenCalled();
-    await act(async () => fireEvent.press(screen.getByTestId("swipe-pass")));
-    expect(mockConclude).toHaveBeenCalledWith("j-1", { verdict: "PASSED" });
+    await pass();
+    expect(mockConclude).toHaveBeenCalledWith("j-1", { verdict: "PASSED", notes: "判词" });
     expect(mockConclude).toHaveBeenCalledTimes(1);
     await tick(PASS_UNDO_MS);
-    expect(mockConclude).toHaveBeenLastCalledWith("j-2", { verdict: "PASSED" });
+    expect(mockConclude).toHaveBeenLastCalledWith("j-2", { verdict: "PASSED", notes: "判词" });
     await tick(500);
   });
 
@@ -140,24 +164,24 @@ describe("通过:3 秒撤回,到点才发(用户 2026-11-14)", () => {
     serve();
     const view = renderOfficer(<SwipeScreen onBack={() => {}} />);
     await enabled("swipe-pass");
-    await act(async () => fireEvent.press(screen.getByTestId("swipe-pass")));
+    await pass();
     await tick(500);
     view.unmount();
     await act(async () => {});
-    expect(mockConclude).toHaveBeenCalledWith("j-1", { verdict: "PASSED" });
+    expect(mockConclude).toHaveBeenCalledWith("j-1", { verdict: "PASSED", notes: "判词" });
 
     mockConclude.mockClear();
     // 只记下调用,照常订阅(不换实现:它若本身是 jest.fn,换掉的实现会留到后面的测试)。
     const subscribe = jest.spyOn(AppState, "addEventListener");
     renderOfficer(<SwipeScreen onBack={() => {}} />);
     await enabled("swipe-pass");
-    await act(async () => fireEvent.press(screen.getByTestId("swipe-pass")));
+    await pass();
     await tick(500);
     expect(mockConclude).not.toHaveBeenCalled();
     const listeners = subscribe.mock.calls.filter(([type]) => type === "change").map(([, fn]) => fn as (s: AppStateStatus) => void);
     expect(listeners.length).toBeGreaterThan(0);
     await act(async () => listeners.forEach((fn) => fn("background")));
-    expect(mockConclude).toHaveBeenCalledWith("j-1", { verdict: "PASSED" });
+    expect(mockConclude).toHaveBeenCalledWith("j-1", { verdict: "PASSED", notes: "判词" });
     await settled();
   });
 
@@ -170,12 +194,12 @@ describe("通过:3 秒撤回,到点才发(用户 2026-11-14)", () => {
       </ToastProvider>
     );
     await enabled("swipe-pass");
-    await act(async () => fireEvent.press(screen.getByTestId("swipe-pass")));
+    await pass();
     await tick(PASS_UNDO_MS);
     expect(await screen.findByTestId("toast")).toBeTruthy();
     await tick(2000); // 弹回
     await enabled("swipe-pass");
-    await act(async () => fireEvent.press(screen.getByTestId("swipe-pass")));
+    await pass();
     await tick(PASS_UNDO_MS);
     expect(mockConclude).toHaveBeenCalledTimes(2);
     await waitFor(() => expect(screen.queryByTestId("toast")).toBeNull());
@@ -191,9 +215,11 @@ it("左边圆钮:先选理由;没选时「不过 · 落印」是灰的,选了才
   expect(screen.getByTestId("reject-confirm").props.accessibilityState.disabled).toBe(true);
   fireEvent.press(screen.getByTestId("reject-TRADE_FRAUD"));
   expect(screen.getByTestId("reject-preview")).toBeTruthy();
+  expect(screen.getByTestId("reject-confirm").props.accessibilityState.disabled).toBe(true); // 还没写判词
+  fireEvent.changeText(screen.getByTestId("swipe-notes"), "判词");
   await act(async () => fireEvent.press(screen.getByTestId("reject-confirm")));
   await waitFor(() =>
-    expect(mockConclude).toHaveBeenCalledWith("j-1", { verdict: "FAILED", fail_reasons: ["TRADE_FRAUD"], fail_reason_note: "" })
+    expect(mockConclude).toHaveBeenCalledWith("j-1", { verdict: "FAILED", fail_reasons: ["TRADE_FRAUD"], fail_reason_note: "", notes: "判词" })
   );
   await settled();
   // The seal sheet's success buzz for the same verdict (ux-motion-mobile S3); no error buzz beside it.
@@ -253,7 +279,7 @@ describe("落印失败时卡片回原位", () => {
     mockConclude.mockRejectedValue(new Error("offline"));
     renderOfficer(<SwipeScreen onBack={() => {}} />);
     await waitFor(() => expect(screen.getByTestId("swipe-pass").props.accessibilityState.disabled).toBe(false));
-    await act(async () => fireEvent.press(screen.getByTestId("swipe-pass")));
+    await pass();
     // 通过要等 3 秒撤回窗口才发。
     await act(async () => void (await new Promise((r) => setTimeout(r, PASS_UNDO_MS))));
     await waitFor(() => expect(mockConclude).toHaveBeenCalled());
@@ -297,7 +323,7 @@ describe("落印前先确认(用户 2026-11-14,WCAG 2.2.1 的「可关」):通�
     serve();
     renderOfficer(<SwipeScreen onBack={() => {}} />);
     await enabled("swipe-pass");
-    await act(async () => fireEvent.press(screen.getByTestId("swipe-pass")));
+    await pass();
     expect(await screen.findByTestId("swipe-readback-sheet")).toBeTruthy();
     expect(screen.getByTestId("readback-name")).toHaveTextContent("李青竹");
     expect(screen.getByTestId("readback-case")).toHaveTextContent("DY-2026-0412");
@@ -307,7 +333,7 @@ describe("落印前先确认(用户 2026-11-14,WCAG 2.2.1 的「可关」):通�
     expect(mockConclude).not.toHaveBeenCalled();
     expect(screen.queryByTestId("swipe-pass-undo")).toBeNull();
     await act(async () => fireEvent.press(screen.getByTestId("readback-confirm")));
-    await waitFor(() => expect(mockConclude).toHaveBeenCalledWith("j-1", { verdict: "PASSED" }));
+    await waitFor(() => expect(mockConclude).toHaveBeenCalledWith("j-1", { verdict: "PASSED", notes: "判词" }));
     // Absence: 落印之后也没有 3 秒窗口。
     expect(screen.queryByTestId("swipe-pass-undo")).toBeNull();
     await settled();
@@ -317,7 +343,7 @@ describe("落印前先确认(用户 2026-11-14,WCAG 2.2.1 的「可关」):通�
     serve();
     renderOfficer(<SwipeScreen onBack={() => {}} />);
     await enabled("swipe-pass");
-    await act(async () => fireEvent.press(screen.getByTestId("swipe-pass")));
+    await pass();
     await screen.findByTestId("swipe-readback-sheet");
     const flat = (id: string) => StyleSheet.flatten(screen.getByTestId(id).props.style);
     // 第五十四批 H3:三行落在 4px 格上,判决仍最大 —— 人名 20/28、案号 16/24、判决 24/32(网页 --readback-* 同值)。
@@ -342,7 +368,7 @@ describe("落印前先确认(用户 2026-11-14,WCAG 2.2.1 的「可关」):通�
     serve();
     renderOfficer(<SwipeScreen onBack={() => {}} />);
     await enabled("swipe-pass");
-    await act(async () => fireEvent.press(screen.getByTestId("swipe-pass")));
+    await pass();
     await act(async () => fireEvent.press(await screen.findByTestId("readback-cancel")));
     await tick(PASS_UNDO_MS * 3);
     expect(mockConclude).not.toHaveBeenCalled();

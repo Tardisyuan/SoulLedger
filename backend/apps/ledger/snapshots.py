@@ -10,6 +10,7 @@ from django.utils import timezone
 
 from apps.disposition.models import Disposition
 from apps.ledger.models import BalanceSnapshot, SoulCensusSnapshot
+from apps.soul_assist.eval_identities import without_eval_soul
 from apps.souls.models import Soul
 
 
@@ -24,7 +25,7 @@ def previous_month(day: date) -> date:
 def snapshot_tenant(tenant, *, today: date | None = None) -> BalanceSnapshot:
     """覆盖 `tenant` 当月那一行。余额式子与 `LedgerOverviewStatsView` 的平均余额同一个。"""
     today = today or timezone.now().date()
-    agg = Soul.objects.filter(tenant=tenant).aggregate(
+    agg = without_eval_soul(Soul.objects.filter(tenant=tenant)).aggregate(
         n=Count("id"), total=Sum(F("merit_score") - F("demerit_score")),
     )
     row, _ = BalanceSnapshot.objects.update_or_create(
@@ -58,7 +59,7 @@ def census_tenant(tenant, *, today: date | None = None) -> SoulCensusSnapshot:
     today = today or timezone.now().date()
     by_state = {
         r["current_state"]: r["n"]
-        for r in Soul.objects.filter(tenant=tenant).values("current_state").annotate(n=Count("id"))
+        for r in without_eval_soul(Soul.objects.filter(tenant=tenant)).values("current_state").annotate(n=Count("id"))
     }
     total = sum(by_state.values())
     by_realm = {

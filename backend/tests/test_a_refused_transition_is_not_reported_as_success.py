@@ -64,7 +64,7 @@ def test_the_api_says_400_rather_than_200(admin, tenant):
     judgment = _judgment(tenant, SoulState.ALIVE)
     response = admin.post(
         f"/api/v1/judgment/{judgment.id}/conclude/",
-        {"verdict": Verdict.PASSED, "notes": ""},
+        {"verdict": Verdict.PASSED, "notes": "判词"},
         format="json",
     )
     assert response.status_code == 400, (
@@ -82,7 +82,7 @@ def test_a_case_on_a_soul_under_judgment_still_concludes(admin, tenant):
     response = admin.post(
         f"/api/v1/judgment/{judgment.id}/conclude/",
         # FAILED:地府判无罪结案后直接候转世(2026-10-29),这里断的是「走到 DISPOSED」。
-        {"verdict": Verdict.FAILED, "notes": "", "fail_reasons": ["OTHER"], "fail_reason_note": "测"},
+        {"verdict": Verdict.FAILED, "notes": "判词", "fail_reasons": ["OTHER"], "fail_reason_note": "测"},
         format="json",
     )
     assert response.status_code == 200, (response.status_code, response.data)

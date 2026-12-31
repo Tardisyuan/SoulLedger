@@ -522,7 +522,10 @@ def test_a_same_civilization_dispatch_sends_nothing_and_writes_what_one_database
             writes = _writes_during(lambda: DispatchService.execute(DispatchRecord.all_objects.get(pk=record.pk),
                                                                      "executor"))
             runs[tuple(civs)] = [t for _, t in writes]
-            assert {a for a, _ in writes} == {"default" if not civs else "civ_greek"}, writes
+            # The soul's account is a control row in both forms: `soul_tenant` follows the soul (0017).
+            assert {a for a, t in writes if t != "soul_accounts_soulaccount"} == {
+                "default" if not civs else "civ_greek"}, writes
+            assert {a for a, t in writes if t == "soul_accounts_soulaccount"} == {"default"}, writes
             assert not any(ShardOutbox._base_manager.using(a).exists() for a in settings.DATABASES)
         _rollback(points)
     assert runs[()] == runs[("GREEK",)]

@@ -62,6 +62,7 @@ INDIRECT = {
     ("apps/social/moderation.py", "model.objects.select_for_update"): "SHARD",
     ("apps/souls/models.py", "cls.all_objects.select_for_update"): "SHARD",
     ("apps/souls/models.py", "cls.all_objects.db_manager(using).select_for_update"): "SHARD",
+    ("apps/workflow/subjects.py", "_open_original(soul).select_for_update"): "SHARD",
     ("apps/workflow/segments.py", "segment.nodes.select_for_update"): "SHARD",
     ("apps/workflow/segments.py", "workflow.segments.select_for_update"): "SHARD",
 }
@@ -70,6 +71,7 @@ INDIRECT = {
 DRIVEN = {
     ("apps/authentication/views.py", "User.objects.select_for_update().get(pk=user.pk"): "deactivate",
     ("apps/authentication/views.py", "self._batch_targets(user_ids).select_for_update"): "batch_deactivate",
+    ("apps/authentication/officer_invite.py", "User.objects.select_for_update().get(pk=existing.pk)"): "invite, again",
     ("apps/perm/members.py", "_users(request).select_for_update"): "role_members",
     ("apps/soul_accounts/services.py", "locked = SoulAccount.objects.select_for_update"):
         "reset_credential and rebirth_submit (`_locked_account`)",
@@ -81,6 +83,8 @@ DRIVEN = {
 #: Control-lock sites that never run in one civilization's context: there `atomic()` was always control's
 #: (MASTER: a soul account, SYSTEM_ADMIN, a global task) -- or the role tables, which only a hall-less ADMIN edits.
 MASTER_ONLY = {
+    ("apps/authentication/officer_reset.py", "User.objects.select_for_update(of=(\"self\",))"):
+        "a one-time link (reset, invitation, address check): anonymous (MASTER)",
     ("apps/perm/matrix.py", "Role.objects.select_for_update"): "the permission matrix: hall-less ADMIN / SYSTEM_ADMIN",
     ("apps/perm/views.py", "Role.objects.select_for_update"): "role permissions: hall-less ADMIN / SYSTEM_ADMIN",
     ("apps/social/moderation.py", "SoulAccount.objects.select_for_update"): "a soul's report: soul account (MASTER)",
@@ -298,6 +302,32 @@ def test_deactivating_officers_in_a_batch_locks_them_and_rolls_back_with_the_sha
     assert r.status_code == 200, r.content
     _locked_inside(locks, "authentication.User")
     assert not User.objects.filter(pk__in=[t.pk for t in targets], is_active=True).exists()
+
+
+@sharded
+@pytest.mark.django_db(databases="__all__", transaction=True)
+def test_inviting_an_officer_again_locks_the_account_and_rolls_back_with_the_shard(world, locks):
+    """`POST /users/invite/` for somebody who has not accepted (`officer_invite.invite`): the last role counts."""
+    from django.urls import reverse
+
+    from apps.authentication.models import User
+    from apps.authentication.views import UserViewSet
+
+    admin = _admin(world["GREEK"], "lk_admin")
+    url = reverse(_route(UserViewSet, "invite"))
+    body = {"email": "lk_invitee@example.com", "role": "JUDGE"}
+    r = _client(admin).post(url, body, format="json")
+    assert r.status_code == 201, r.content
+    again = {**body, "role": "VIEWER"}
+    with _ShardCommitFails(GREEK) as fails:
+        r = _client(admin, raising=False).post(url, again, format="json")
+    fails.failed(r)
+    assert User.objects.get(email=body["email"]).role == "JUDGE", "control's write outlived the shard's failed commit"
+    locks.clear()
+    r = _client(admin).post(url, again, format="json")
+    assert r.status_code == 200, r.content
+    _locked_inside(locks, "authentication.User")
+    assert User.objects.get(email=body["email"]).role == "VIEWER"
 
 
 @sharded

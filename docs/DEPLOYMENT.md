@@ -207,7 +207,7 @@ DC="docker compose -f docker-compose.yml -f docker-compose.production.yml"
 | `seed_field_permissions` | 文件头写的是「seed **example** FieldPermission rules」,按 `ADMIN/JUDGE/GUARDIAN/VIEWER` 建角色。这是示例数据,会不会和运维在权限矩阵里的配置打架:**未核实**。生产不跑,除非先读完它 |
 | `seed_workflow_templates` | 2026-10-19 起按殿建正式模板(带退回规则),默认只建缺的;已有且不同的行要 `--update` 才发布成新版本(旧版留在历史里),有未发布草稿的行不动 |
 | `seed_tenants` | `get_or_create`,幂等;但与 `seed_mythology` 里建租户重复(`actors/mythology/seeding.py:175`)。二选一即可,用 `seed_mythology` |
-| `init_organizations` | 组织架构初始数据。是否幂等:**未核实** |
+| `init_organizations` | 组织架构初始数据,建在四个种子殿名下(先有殿)。幂等:已有的行只补殿与上级 |
 | `backfill_soul_accounts` | 回填命令,针对已有历史数据;全新库不需要。**别在生产盲跑**(其余一次性修复命令 `fix_actor_civilization`、`consolidate_eu_pantheon`、`migrate_actors_to_users`、`backfill_sentence_plans`、`backfill_soul_entry_path`,以及分库过渡期的 `backfill_disposition_halls`、`purge_cut_over_tenant_rows`、`shadow_read_diff` 已于 2026-11-21 删除,见 git 历史) |
 
 ### 7. celery-beat 只能起一个

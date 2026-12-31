@@ -15,14 +15,14 @@ from tests.soul_account_support import officer_client
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("diyu_has_a_city_god")]
 
 
-def _filed(tenant, admin, *, level=GrievanceLevel.SEVERE, fated_in=400):
+def _filed(tenant, *, level=GrievanceLevel.SEVERE, fated_in=400):
     fated = date.today() + timedelta(days=fated_in)
     soul = Soul.objects.create(name="枉死", tenant=tenant, fated_death_year=fated.year,
                                fated_death_month=fated.month, fated_death_day=fated.day)
     case = soul.die(death_date=date.today())
     assert case.untimely
     Judgment.all_objects.filter(pk=case.pk).update(grievance_level=level)
-    wangsi.file_grievance(case.pk, admin, "为人所害")
+    wangsi.file_grievance(case.pk, None, "为人所害")
     return soul, case
 
 
@@ -38,7 +38,7 @@ def _events(soul, event_type):
 
 
 def test_a_grievance_still_filed_when_the_fated_day_comes_can_still_be_decided(cn_tenant, admin_user):
-    soul, case = _filed(cn_tenant, admin_user, level=GrievanceLevel.MINOR)  # 等级不够提前释放,也可以记属实
+    soul, case = _filed(cn_tenant, level=GrievanceLevel.MINOR)  # 等级不够提前释放,也可以记属实
     _expire(case)
     wangsi.decide_grievance(case.pk, admin_user, upheld=True, note="查实")
     case = Judgment.all_objects.get(pk=case.pk)
@@ -48,14 +48,14 @@ def test_a_grievance_still_filed_when_the_fated_day_comes_can_still_be_decided(c
 
 
 def test_a_late_rejection_is_recorded_too(cn_tenant, admin_user):
-    _soul, case = _filed(cn_tenant, admin_user)
+    _soul, case = _filed(cn_tenant)
     _expire(case)
     wangsi.decide_grievance(case.pk, admin_user, upheld=False, note="不属实")
     assert Judgment.all_objects.get(pk=case.pk).grievance_status == GrievanceStatus.REJECTED
 
 
 def test_a_concluded_case_can_still_be_decided_but_not_delivered(cn_tenant, admin_user):
-    _soul, case = _filed(cn_tenant, admin_user)
+    _soul, case = _filed(cn_tenant)
     _expire(case)
     Judgment.all_objects.filter(pk=case.pk).update(verdict="PASSED", is_final=True)
     with pytest.raises(wangsi.WangsiRefusedError) as refused:
@@ -66,7 +66,7 @@ def test_a_concluded_case_can_still_be_decided_but_not_delivered(cn_tenant, admi
 
 
 def test_still_held_the_level_rule_stands(cn_tenant, admin_user):
-    _soul, case = _filed(cn_tenant, admin_user, level=GrievanceLevel.MINOR)
+    _soul, case = _filed(cn_tenant, level=GrievanceLevel.MINOR)
     for deliver in (False, True):
         with pytest.raises(wangsi.WangsiRefusedError) as refused:
             wangsi.decide_grievance(case.pk, admin_user, upheld=True, note="查实", deliver=deliver)
@@ -89,7 +89,7 @@ def test_an_archived_case_takes_no_grievance(cn_tenant, admin_user):
 
 def test_delivery_takes_the_soul_to_the_lotus_terrace_and_concludes_without_a_hearing(
         cn_tenant, admin_user, django_capture_on_commit_callbacks):
-    soul, case = _filed(cn_tenant, admin_user)
+    soul, case = _filed(cn_tenant)
     with django_capture_on_commit_callbacks(execute=True):
         wangsi.decide_grievance(case.pk, admin_user, upheld=True, note="属实", deliver=True)
     # No stop was served, so nobody is told a sentence plan was completed.
@@ -107,7 +107,7 @@ def test_delivery_takes_the_soul_to_the_lotus_terrace_and_concludes_without_a_he
 
 
 def test_delivery_needs_upheld(cn_tenant, admin_user):
-    _soul, case = _filed(cn_tenant, admin_user)
+    _soul, case = _filed(cn_tenant)
     with pytest.raises(wangsi.WangsiRefusedError) as refused:
         wangsi.decide_grievance(case.pk, admin_user, upheld=False, note="x", deliver=True)
     assert (refused.value.code, refused.value.status) == ("deliver_needs_upheld", 400)
@@ -117,7 +117,7 @@ def test_delivery_needs_upheld(cn_tenant, admin_user):
 def test_delivery_sends_a_case_still_with_the_city_god_on_first(cn_tenant, admin_user, at_city_god):
     """用户 2026-10-29:城隍初审中的案子,超度时同一事务里先解送(CITY_GOD_SENT_ON 照记),再超度。
     此前是 409 `at_city_god`。"""
-    soul, case = _filed(cn_tenant, admin_user)
+    soul, case = _filed(cn_tenant)
     god = CityGod.objects.create(tenant=cn_tenant, name="杭州府城隍", regions=["杭州"])
     Judgment.all_objects.filter(pk=case.pk).update(city_god=god, city_god_status=at_city_god)
     wangsi.decide_grievance(case.pk, admin_user, upheld=True, note="属实", deliver=True)
@@ -129,7 +129,7 @@ def test_delivery_sends_a_case_still_with_the_city_god_on_first(cn_tenant, admin
 
 def test_a_refused_delivery_does_not_send_the_case_on(cn_tenant, admin_user):
     """超度被拒(等级不够)时什么都没写,解送也没有。"""
-    _soul, case = _filed(cn_tenant, admin_user, level=GrievanceLevel.MINOR)
+    _soul, case = _filed(cn_tenant, level=GrievanceLevel.MINOR)
     god = CityGod.objects.create(tenant=cn_tenant, name="杭州府城隍", regions=["杭州"])
     Judgment.all_objects.filter(pk=case.pk).update(city_god=god, city_god_status="PENDING")
     with pytest.raises(wangsi.WangsiRefusedError):
@@ -138,7 +138,7 @@ def test_a_refused_delivery_does_not_send_the_case_on(cn_tenant, admin_user):
 
 
 def test_the_decide_endpoint_takes_deliver(cn_tenant, admin_user):
-    _soul, case = _filed(cn_tenant, admin_user)
+    _soul, case = _filed(cn_tenant)
     res = officer_client(admin_user).post(f"/api/v1/judgment/wangsi/{case.pk}/decide/",
                                           {"upheld": True, "note": "属实", "deliver": True}, format="json")
     assert res.status_code == 200, res.data
@@ -150,7 +150,7 @@ def test_delivering_a_five_heinous_case_is_refused_not_a_500(cn_tenant, admin_us
     现在 400 `five_heinous_must_fail`,什么都没写。"""
     from apps.judgment.models import ChineseOffence
 
-    soul, case = _filed(cn_tenant, admin_user)
+    soul, case = _filed(cn_tenant)
     Judgment.all_objects.filter(pk=case.pk).update(offence=ChineseOffence.FIVE_HEINOUS)
     res = officer_client(admin_user).post(f"/api/v1/judgment/wangsi/{case.pk}/decide/",
                                           {"upheld": True, "note": "属实", "deliver": True}, format="json")
@@ -168,7 +168,7 @@ def test_a_patch_loaded_before_a_decision_does_not_undo_it(cn_tenant, admin_user
     """PATCH 只写它带的列:请求开始时读到的旧行不再把 grievance_status / held_until 写回去。"""
     from apps.judgment.serializers import JudgmentSerializer
 
-    _soul, case = _filed(cn_tenant, admin_user)
+    _soul, case = _filed(cn_tenant)
     stale = Judgment.all_objects.get(pk=case.pk)  # PATCH 先读了这一行
     wangsi.decide_grievance(case.pk, admin_user, upheld=True, note="属实")  # 期间审核落定
     serializer = JudgmentSerializer(stale, data={"wrongful_death_cause": "VICTIM"}, partial=True)

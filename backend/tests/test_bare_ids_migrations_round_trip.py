@@ -39,6 +39,12 @@ def _bare_columns():
     return out
 
 
+def _columns():
+    with connection.cursor() as cursor:
+        return {(table, c.name) for table in connection.introspection.table_names(cursor)
+                for c in connection.introspection.get_table_description(cursor, table)}
+
+
 def _constrained():
     """(table, column) that carry a foreign-key constraint, as the database reports it."""
     out = set()
@@ -76,11 +82,14 @@ def test_the_stage_drops_exactly_the_bare_constraints_and_its_reverse_restores_t
 
     migrate_to(before)
     reversed_ = _constrained()
-    assert bare <= reversed_, f"the reverse did not restore: {sorted(bare - reversed_)[:10]}"
+    # A bare id added after the stage (its column is gone here) never had a constraint to restore.
+    restorable = bare & _columns()
+    assert len(restorable) > len(bare) // 2, (len(restorable), len(bare))
+    assert restorable <= reversed_, f"the reverse did not restore: {sorted(restorable - reversed_)[:10]}"
     # and touched no other constraint -- of the tables that exist there too: a later migration's new table (the
     # stage-4 saga's ShardOutbox) is dropped with its constraints when the app migrates back past it.
     there = set(connection.introspection.table_names())
-    assert reversed_ - bare == {c for c in at_latest if c[0] in there}
+    assert reversed_ - bare == {c for c in at_latest if c[0] in there and c in _columns()}
     assert stored() == user.pk
 
     migrate_to_latest()

@@ -5,8 +5,10 @@ from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from apps.core.field_permissions import SoulFieldRulesMixin
+from apps.core.shard_reads import with_fanout
 from apps.core.tenant import request_tenant
 from apps.core.viewer import sees, viewer_tenant_id
+from apps.disposition.models import Disposition
 from apps.sentence_plan.models import (
     SentenceNode,
     SentenceNodeStatus,
@@ -50,11 +52,22 @@ class SentenceLastRefusalSerializer(serializers.Serializer):
 class SentenceNodeSerializer(serializers.ModelSerializer):
     #: 非空 = 这一站的调拨被拒或取消过、现在退回了 PENDING,官员可以重新发起(不含灵魂端:soul_view 是白名单)。
     last_refusal = serializers.SerializerMethodField()
-    #: 站到了、处置还没执行(`views._ordered_children` 注解)。
+    #: 站到了(ACTIVE)而处置还没执行:页面写「待执行」,不写「受刑中」。
     awaiting_execution = serializers.SerializerMethodField()
 
     def get_awaiting_execution(self, obj) -> bool:
-        return obj.status == SentenceNodeStatus.ACTIVE and getattr(obj, "awaiting_execution", False)
+        return obj.status == SentenceNodeStatus.ACTIVE and obj.disposition_id in self._unexecuted()
+
+    def _unexecuted(self):
+        """这一次响应里各站的未执行处置,一次查完。外地站的处置在另一个主库,所以每个库都问(`with_fanout`)。"""
+        if "unexecuted_dispositions" not in self.context:
+            shown = self.root.instance
+            plans = shown if isinstance(shown, (list, tuple)) else [shown]
+            ids = {n.disposition_id for p in plans for n in p.nodes.all()
+                   if n.status == SentenceNodeStatus.ACTIVE and n.disposition_id}
+            self.context["unexecuted_dispositions"] = set(with_fanout(
+                Disposition.objects.filter(pk__in=ids, is_executed=False)).values_list("pk", flat=True)) if ids else set()
+        return self.context["unexecuted_dispositions"]
 
     @extend_schema_field(SentenceLastRefusalSerializer(allow_null=True))
     def get_last_refusal(self, obj):

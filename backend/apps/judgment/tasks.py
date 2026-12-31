@@ -63,6 +63,8 @@ def auto_conclude_stale_judgments_for_tenant(tenant_id: str, days_threshold: int
         # 或到不了两真之殿(`DUAT_BARRED`)—— 没人能认领、也没人能结(`claims._assert_not_held`),
         # 「无进展」是规则使然,不是没人办。
         ).exclude(held_until__gt=timezone.localdate()).exclude(duat_stage__in=DUAT_BARRED
+        # 待定的案子不计期限(判官写了理由放在一边),也不盖(用户 2026-12-31)。
+        ).filter(deferred_at__isnull=True
         # `tenant_id` 必须一起取:批审计行按被改那一行的殿记(`audit.signals._row_tenant_id`),
         # 只取 id/stale_since 时它是延迟字段,每行多一条 SELECT(真 PG 实测 3 行 4 → 7 条)。
         ).only("id", "stale_since", "tenant_id")

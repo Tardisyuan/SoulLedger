@@ -69,12 +69,14 @@ describe("the four verdicts", () => {
 
   it("rules: what is ready and what is sent", () => {
     expect(sealReady("CHINESE", NO_SEAL)).toBe(false);
-    expect(sealReady("CHINESE", { ...NO_SEAL, verdict: "PURGATORY" })).toBe(true);
-    expect(sealReady("GREEK", { ...NO_SEAL, verdict: "PASSED" })).toBe(false); // the account first
-    expect(sealReady("GREEK", { ...NO_SEAL, verdict: "PASSED", account: "GORGIAS" })).toBe(true);
-    expect(sealReady("CHINESE", { ...NO_SEAL, verdict: "FAILED" })).toBe(false); // a reason first
+    expect(sealReady("CHINESE", { ...NO_SEAL, notes: "判词", verdict: "PURGATORY" })).toBe(true);
+    expect(sealReady("GREEK", { ...NO_SEAL, notes: "判词", verdict: "PASSED" })).toBe(false); // the account first
+    expect(sealReady("GREEK", { ...NO_SEAL, notes: "判词", verdict: "PASSED", account: "GORGIAS" })).toBe(true);
+    expect(sealReady("CHINESE", { ...NO_SEAL, notes: "判词", verdict: "FAILED" })).toBe(false); // a reason first
+    // The verdict's words are required (2026-12-31): blank ones leave the seal grey.
+    expect(sealReady("CHINESE", { ...NO_SEAL, verdict: "PURGATORY", notes: "  " })).toBe(false);
     // 存疑 / 重审 carry no account or reasons (backend fail_reasons.check refuses reasons on them).
-    expect(sealPayload("GREEK", { ...NO_SEAL, verdict: "RETRY", account: "GORGIAS" })).toEqual({ verdict: "RETRY" });
+    expect(sealPayload("GREEK", { ...NO_SEAL, notes: "判词", verdict: "RETRY", account: "GORGIAS" })).toEqual({ verdict: "RETRY", notes: "判词" });
     expect(sealPayload("CHINESE", { ...NO_SEAL, verdict: "PURGATORY", notes: "  待查  " })).toEqual({ verdict: "PURGATORY", notes: "待查" });
     expect(passBarredBy({ offence: "FIVE_HEINOUS" })).toBe("judgment.detail.passed_barred_five_heinous");
     expect(passBarredBy({ offence: "MURDER" })).toBeNull();
@@ -87,7 +89,11 @@ describe("按住落印", () => {
     const sealed = open();
     expect(screen.getByTestId("seal-hold").props.accessibilityState.disabled).toBe(true);
     fireEvent.press(screen.getByTestId("seal-option-RETRY"));
+    // Chosen but not written: still grey, and the sheet says why.
+    expect(screen.getByTestId("seal-hold").props.accessibilityState.disabled).toBe(true);
+    expect(screen.getByTestId("seal-note-required")).toHaveTextContent("先写判词，再落印。");
     fireEvent.changeText(screen.getByTestId("seal-notes"), "证词互相矛盾");
+    expect(screen.queryByTestId("seal-note-required")).toBeNull();
     fireEvent(screen.getByTestId("seal-hold"), "pressIn");
     fireEvent(screen.getByTestId("seal-hold"), "pressOut");
     fireEvent.press(screen.getByTestId("seal-hold"));
@@ -102,6 +108,7 @@ describe("按住落印", () => {
     mockConclude.mockResolvedValue({ data: {} });
     open();
     fireEvent.press(screen.getByTestId("seal-option-RETRY"));
+    fireEvent.changeText(screen.getByTestId("seal-notes"), "判词");
     fireEvent(screen.getByTestId("seal-hold"), "pressIn");
     expect(Haptics.impactAsync).toHaveBeenLastCalledWith(Haptics.ImpactFeedbackStyle.Light);
     fireEvent(screen.getByTestId("seal-hold"), "longPress");
@@ -118,6 +125,7 @@ describe("按住落印", () => {
     const scale = () => (StyleSheet.flatten(screen.getByTestId("seal-solid", { includeHiddenElements: true }).props.style).transform as { scale: number }[])[0].scale;
     expect(scale()).toBe(1);
     fireEvent.press(screen.getByTestId("seal-option-RETRY"));
+    fireEvent.changeText(screen.getByTestId("seal-notes"), "判词");
     fireEvent(screen.getByTestId("seal-hold"), "pressIn");
     expect(SEAL_LIFT).toBe(SEAL_MOTION.scaleFrom);
     expect(scale()).toBe(1.18);
@@ -140,6 +148,7 @@ describe("按住落印", () => {
     await act(async () => {});
     const scale = () => (StyleSheet.flatten(screen.getByTestId("seal-solid", { includeHiddenElements: true }).props.style).transform as { scale: number }[])[0].scale;
     fireEvent.press(screen.getByTestId("seal-option-RETRY"));
+    fireEvent.changeText(screen.getByTestId("seal-notes"), "判词");
     fireEvent(screen.getByTestId("seal-hold"), "pressIn");
     expect(scale()).toBe(1);
     const timing = jest.spyOn(Animated, "timing");
@@ -155,6 +164,7 @@ describe("按住落印", () => {
     mockConclude.mockRejectedValue({ response: { status: 400, data: { detail: "不行" } } });
     open();
     fireEvent.press(screen.getByTestId("seal-option-RETRY"));
+    fireEvent.changeText(screen.getByTestId("seal-notes"), "判词");
     fireEvent(screen.getByTestId("seal-hold"), "longPress");
     await waitFor(() => expect(Haptics.notificationAsync).toHaveBeenCalledWith(Haptics.NotificationFeedbackType.Error));
     expect(Haptics.notificationAsync).not.toHaveBeenCalledWith(Haptics.NotificationFeedbackType.Success);
@@ -164,8 +174,9 @@ describe("按住落印", () => {
     mockConclude.mockRejectedValue({ response: { status: 400, data: { detail: "未受洗的灵魂不入炼狱。", code: "purgatory_unbaptized" } } });
     const sealed = open({ civilization: "EUROPEAN" });
     fireEvent.press(screen.getByTestId("seal-option-PURGATORY"));
+    fireEvent.changeText(screen.getByTestId("seal-notes"), "判词");
     fireEvent(screen.getByTestId("seal-hold"), "longPress");
-    await waitFor(() => expect(mockConclude).toHaveBeenCalledWith("j-1", { verdict: "PURGATORY" }));
+    await waitFor(() => expect(mockConclude).toHaveBeenCalledWith("j-1", { verdict: "PURGATORY", notes: "判词" }));
     await act(async () => {});
     expect(sealed).not.toHaveBeenCalled();
     expect(screen.getByTestId("seal-sheet")).toBeTruthy();

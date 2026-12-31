@@ -18,7 +18,7 @@ from tests.soul_account_support import officer_client
 
 pytestmark = pytest.mark.django_db
 
-SEAL = {"verdict": "FAILED", "fail_reasons": ["OTHER"], "fail_reason_note": "测"}
+SEAL = {"verdict": "FAILED", "notes": "判词", "fail_reasons": ["OTHER"], "fail_reason_note": "测"}
 
 
 @pytest.fixture

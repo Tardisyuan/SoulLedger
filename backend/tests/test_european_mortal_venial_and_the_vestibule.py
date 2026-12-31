@@ -123,7 +123,7 @@ def test_conclude_refuses_purgatory_for_the_unbaptised_and_writes_nothing(admin_
     soul = _soul(baptism=Soul.Baptism.UNBAPTISED)
     case = Judgment.objects.create(soul=soul, tenant=soul.tenant, civilization="EUROPEAN", court="—")
     res = officer_client(admin_user).post(f"/api/v1/judgment/{case.pk}/conclude/",
-                                          {"verdict": "PURGATORY", "create_workflow": False}, format="json")
+                                          {"verdict": "PURGATORY", "notes": "判词", "create_workflow": False}, format="json")
     assert res.status_code == 400 and res.data["code"] == "unbaptised_no_purgatory", res.data
     case.refresh_from_db()
     assert case.verdict is None and not case.is_final
@@ -136,7 +136,7 @@ def test_conclude_refuses_and_writes_nothing(admin_user):
     _demerit(soul, SinGravity.MORTAL)
     case = Judgment.objects.create(soul=soul, tenant=soul.tenant, civilization="EUROPEAN", court="—")
     res = officer_client(admin_user).post(f"/api/v1/judgment/{case.pk}/conclude/",
-                                          {"verdict": "PURGATORY", "create_workflow": False}, format="json")
+                                          {"verdict": "PURGATORY", "notes": "判词", "create_workflow": False}, format="json")
     assert res.status_code == 400 and res.data["code"] == "mortal_sin_unrepented", res.data
     case.refresh_from_db()
     assert case.verdict is None and not case.is_final

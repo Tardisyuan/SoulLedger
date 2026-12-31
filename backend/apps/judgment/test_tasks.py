@@ -47,6 +47,13 @@ class TestAutoConcludeStaleForTenantIsolation:
         assert result["flagged"] == 1
         assert result["tenant"] == self.tenant_a.code
 
+    def test_a_deferred_case_is_not_flagged(self):
+        """待定停表(用户 2026-12-31);放回来之后照旧会标。变异:去掉 `deferred_at__isnull` → 红。"""
+        Judgment.objects.filter(pk=self.judgment_a.pk).update(deferred_at=timezone.now())
+        assert auto_conclude_stale_judgments_for_tenant(str(self.tenant_a.id), days_threshold=30)["flagged"] == 0
+        Judgment.objects.filter(pk=self.judgment_a.pk).update(deferred_at=None)
+        assert auto_conclude_stale_judgments_for_tenant(str(self.tenant_a.id), days_threshold=30)["flagged"] == 1
+
 
 @pytest.mark.django_db
 class TestStaleFlagIsWrittenOnce:

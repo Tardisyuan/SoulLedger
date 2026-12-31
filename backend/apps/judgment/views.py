@@ -1479,6 +1479,8 @@ class JudgmentViewSet(JudgmentAIActionsMixin, NegativeConfessionActionsMixin, Ca
         `greek_curability` (CURABLE / INCURABLE, D7); INCURABLE is Tartarus for
         ever, and a different door, a term or `eternal: false` is refused
         (`incurable_is_eternal_in_tartarus`). All refusals 400 with a `code`.
+
+        `notes` (判词) may not be blank: 400 `note_required`, after every other refusal.
         """
         judgment = self.get_object()
         if judgment.is_final:
@@ -1512,6 +1514,7 @@ class JudgmentViewSet(JudgmentAIActionsMixin, NegativeConfessionActionsMixin, Ca
                 greek_account=serializer.validated_data.get("greek_account", ""),
                 greek_curability=serializer.validated_data.get("greek_curability", ""),
                 require_fail_reason=True,  # 只有结案接口要求理由(v4 D6);进程内的服务调用不要求
+                require_notes=True,  # 判词必填(2026-12-31),同上
             )
         except CitationRefusedError as exc:
             if exc.code:  # `statute_retired` (F-JUDG-13): 409 with the retired articles named

@@ -182,6 +182,8 @@ export interface Judgment extends ArchiveFields {
   grievance_plea?: string;
   grievance_note?: string;
   grievance_decided_at?: string | null;
+  /** 替亡魂提这一次申诉的官员:他自己不能判属实(403 `own_grievance`)。亡魂自己在 App 提的是 null。 */
+  grievance_filed_by?: number | null;
   /** 所属机构(数据范围):id 与名字;持 `judgment.assign` 可改(`PATCH owner_org`,目标在自己的范围内)。 */
   owner_org?: number | null;
   owner_org_name?: string | null;
@@ -1001,6 +1003,7 @@ export const WANGSI_ERROR_CODES = [
   "grievance_open",
   "no_grievance_filed",
   "grievance_not_major",
+  "own_grievance",
   "not_city_god_officer",
   "not_pending",
   "deliver_needs_upheld",
@@ -1066,6 +1069,8 @@ export const WEIGHING_REFUSALS = [
  * 归为 `fail_reason`,译文 `judgment.fail_reason_errors.<code>`。
  */
 export const FAIL_REASON_REFUSALS = [
+  // 判词没写(`Judgment.conclude`,用户 2026-12-31):与理由同一处改,同一组译文。
+  "note_required",
   "fail_reason_required", "fail_reason_invalid", "fail_reason_not_selectable", "fail_reason_not_failed",
   "fail_reason_note_required", "fail_reason_note_too_long", "fail_reason_contradicts_record",
   "greek_account_required", "curability_required", "greek_mark_not_applicable", "incurable_is_eternal_in_tartarus",

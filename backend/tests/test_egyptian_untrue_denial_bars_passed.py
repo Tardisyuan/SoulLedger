@@ -64,7 +64,7 @@ def test_true_or_unrecorded_denials_do_not_bar_passed(case, rows):
 def test_conclude_refuses_and_writes_nothing(case, admin_user):
     """A light heart (no deeds): the scale gives PASSED, and the untrue denial refuses it."""
     _heard(case, 12, False)
-    res = officer_client(admin_user).post(f"/api/v1/judgment/{case.pk}/conclude/", {"verdict": "PASSED"},
+    res = officer_client(admin_user).post(f"/api/v1/judgment/{case.pk}/conclude/", {"verdict": "PASSED", "notes": "判词"},
                                           format="json")
     assert res.status_code == 400, res.data
     assert res.data["code"] == "untruthful_confession" and res.data["ordinals"] == [12], res.data

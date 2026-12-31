@@ -309,7 +309,7 @@ class TestJudgmentQueueCursor:
         # JudgmentConcludeSerializer.notes.
         concluded = admin_client.post(
             f"/api/v1/judgment/{first.id}/conclude/",
-            {"verdict": Verdict.PASSED, "notes": ""},
+            {"verdict": Verdict.PASSED, "notes": "判词"},
             format="json",
         )
         assert concluded.status_code == 200

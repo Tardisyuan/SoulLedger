@@ -70,7 +70,7 @@ function row(id: string, over: Partial<Judgment> = {}): Judgment {
     evidence_json: {},
     confession: "",
     verdict: null,
-    notes: "",
+    notes: "判词",
     is_final: false,
     created_at: "2026-11-01T00:00:00Z",
     concluded_at: null,
@@ -100,7 +100,7 @@ beforeEach(() => {
     Promise.resolve({
       data: {
         id, version: 1, phase: MINE.includes(id) ? "HEARING" : "UNCLAIMED", citations: [], soul_redacted: false,
-        judgment: row(id, { kind: "ORIGINAL" } as Partial<Judgment>),
+        judgment: row(id, { kind: "ORIGINAL", notes: "判词" } as Partial<Judgment>),
         soul: { id: `s-${id}`, name: `魂${id}`, current_state: "JUDGING", diyu_station: "", is_residing: false, records: [] },
         whereabouts: { hall: "CN_DIYU", residing: false, realm_code: null, since: null, spine: { civ: "cn", at: "hall", n: 1 } },
         actions: MINE.includes(id)
@@ -116,11 +116,11 @@ afterEach(() => {
 });
 
 /** Every dossier from here on, with these fields changed. */
-const dossierOf = (over: { kind?: string; actions?: object }) => {
+const dossierOf = (over: { kind?: string; notes?: string; actions?: object }) => {
   const base = mockDossier.getMockImplementation()!;
   mockDossier.mockImplementation(async (id: string) => {
     const { data } = await base(id);
-    return { data: { ...data, ...(over.actions ? { actions: over.actions } : {}), judgment: { ...data.judgment, ...(over.kind ? { kind: over.kind } : {}) } } };
+    return { data: { ...data, ...(over.actions ? { actions: over.actions } : {}), judgment: { ...data.judgment, ...(over.kind ? { kind: over.kind } : {}), ...(over.notes !== undefined ? { notes: over.notes } : {}) } } };
   });
 };
 const press = async (init: { key: string; metaKey?: boolean; ctrlKey?: boolean }) => {
@@ -173,8 +173,23 @@ describe("案卷台就地判", () => {
     await run(1);
     expect(mockConclude).toHaveBeenCalledTimes(1);
     // The triage queue's payload: verdict and notes, no create_workflow (unsaid = the server's default flow).
-    expect(mockConclude).toHaveBeenCalledWith("1", { verdict: "PASSED", notes: "" });
+    expect(mockConclude).toHaveBeenCalledWith("1", { verdict: "PASSED", notes: "判词" });
     expect(screen.queryByTestId("desk-undo")).not.toBeInTheDocument();
+  });
+
+  it("no verdict words: the seal is grey and says why, ⌘⏎ goes to the box and seals nothing (2026-12-31)", async () => {
+    dossierOf({ notes: "" });
+    await judging();
+    await press({ key: "1" });
+    expect(screen.getByTestId("desk-rail-seal")).toBeDisabled();
+    expect(screen.getByTestId("desk-rail")).toHaveTextContent("先写判词，再落印。");
+    await press({ key: "Enter", metaKey: true });
+    expect(screen.queryByTestId("desk-undo")).not.toBeInTheDocument();
+    const box = document.getElementById("desk-verdict-notes")!;
+    expect(box).toHaveFocus();
+    fireEvent.change(box, { target: { value: "写了" } });
+    expect(screen.getByTestId("desk-rail-seal")).toBeEnabled();
+    expect(screen.getByTestId("desk-rail")).not.toHaveTextContent("先写判词，再落印。");
   });
 
   it("the row leaves in 400 ms (strike 80, slide 160, collapse 160; batch 60 P5), but the selection moves at once (batch 66)", async () => {
@@ -214,12 +229,12 @@ describe("案卷台就地判", () => {
     expect(screen.getByTestId("desk-undo")).toHaveTextContent("哪吒");
     // Staging the second sends the first (one window at a time); both rows slide out together.
     expect(mockConclude).toHaveBeenCalledTimes(1);
-    expect(mockConclude).toHaveBeenCalledWith("1", { verdict: "PASSED", notes: "" });
+    expect(mockConclude).toHaveBeenCalledWith("1", { verdict: "PASSED", notes: "判词" });
     expect(screen.getByTestId("desk-row-1")).toHaveAttribute("data-leaving");
     expect(screen.getByTestId("desk-row-2")).toHaveAttribute("data-leaving");
     expect(current()).toBe("desk-row-3");
     await run(UNDO_MS);
-    expect(mockConclude).toHaveBeenCalledWith("2", { verdict: "PURGATORY", notes: "" });
+    expect(mockConclude).toHaveBeenCalledWith("2", { verdict: "PURGATORY", notes: "判词" });
   });
 
   // J / K versus a click: caseDesk.test.tsx「picking a case with the mouse animates the dossier」.
@@ -333,7 +348,7 @@ describe("案卷台就地判", () => {
     await press({ key: "1" });
     await press({ key: "Enter", metaKey: true });
     await run(UNDO_MS);
-    expect(mockConclude).toHaveBeenCalledWith("3", { verdict: "PASSED", notes: "" });
+    expect(mockConclude).toHaveBeenCalledWith("3", { verdict: "PASSED", notes: "判词" });
   });
 
   it("an unclaimed case the server would not let be concluded: only 认领 C, and the verdict keys do nothing", async () => {
@@ -437,7 +452,7 @@ describe("案卷台就地判", () => {
       await screen.findByTestId("seal-readback");
       expect(mockConclude).not.toHaveBeenCalled();
       await press({ key: "Enter", metaKey: true });
-      await waitFor(() => expect(mockConclude).toHaveBeenCalledWith("1", { verdict: "PASSED", notes: "" }));
+      await waitFor(() => expect(mockConclude).toHaveBeenCalledWith("1", { verdict: "PASSED", notes: "判词" }));
       expect(mockConclude).toHaveBeenCalledTimes(1);
       expect(screen.queryByTestId("desk-undo")).not.toBeInTheDocument();
     });
@@ -461,7 +476,7 @@ describe("案卷台就地判", () => {
       await press({ key: "1" });
       await press({ key: "Enter", metaKey: true });
       fireEvent.click(await screen.findByTestId("seal-readback-confirm"));
-      await waitFor(() => expect(mockConclude).toHaveBeenCalledWith("1", { verdict: "PASSED", notes: "" }));
+      await waitFor(() => expect(mockConclude).toHaveBeenCalledWith("1", { verdict: "PASSED", notes: "判词" }));
       expect(screen.queryByTestId("desk-undo")).not.toBeInTheDocument();
       expect(current()).toBe("desk-row-2");
     });
@@ -554,7 +569,7 @@ describe("分诊并进来的几样", () => {
     await press({ key: "1" });
     await press({ key: "Enter", metaKey: true });
     await run(UNDO_MS);
-    expect(mockConclude).toHaveBeenCalledWith("1", { verdict: "PASSED", notes: "", create_workflow: true });
+    expect(mockConclude).toHaveBeenCalledWith("1", { verdict: "PASSED", notes: "判词", create_workflow: true });
   });
 
   it("read-only: S is just the next case — no layer, no request; J the same", async () => {

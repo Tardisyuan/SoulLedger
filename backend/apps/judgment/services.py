@@ -254,6 +254,7 @@ class JudgmentConclusionService:
         greek_account="",
         greek_curability="",
         require_fail_reason=False,
+        require_notes=False,
     ) -> bool:
         """
         Execute the full judgment conclusion saga.
@@ -439,6 +440,10 @@ class JudgmentConclusionService:
                 judgment, verdict, civilization, reasons=fail_reasons, note=fail_reason_note,
                 account=greek_account, curability=greek_curability,
                 required=require_fail_reason and judgment.kind == JudgmentKind.ORIGINAL)
+
+            # 判词必填(用户 2026-12-31),只问结案接口;进程内的结案(超度、种子)自带或不需要。
+            if require_notes and not (notes or "").strip():
+                raise reasons_rule.FailReasonRefusedError("Write the verdict before sealing it.", "note_required")
 
             # Step 0: Grounds, before the verdict they explain.
             if statute_ids:

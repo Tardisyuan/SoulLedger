@@ -492,7 +492,7 @@ def _rebirth_appeal(event_type):
     return path
 
 
-def _devour_voids_the_appeal():
+def _devour_voids_the_appeal(event="JUDGMENT_APPEAL_DECIDED"):
     """吞噬执行(EG_ANNIHILATION)把开着的申诉作废,事件写在执行的事务里(P2-10)。业务写 = 处置已执行。"""
     from apps.disposition.services import DispositionService
     from apps.judgment.models import JudgmentAppeal
@@ -508,7 +508,7 @@ def _devour_voids_the_appeal():
     disposition = Disposition.all_objects.create(
         soul=soul, tenant=eg, destination_realm=plan.realm(DispositionService.EG_ANNIHILATION, "EGYPTIAN", eternal=True))
     return (lambda: DispositionService.execute(Disposition.all_objects.get(pk=disposition.pk)),
-            lambda: Disposition.all_objects.get(pk=disposition.pk).is_executed, "JUDGMENT_APPEAL_DECIDED")
+            lambda: Disposition.all_objects.get(pk=disposition.pk).is_executed, event)
 
 
 def _rebirth_sync():
@@ -690,7 +690,7 @@ def _plan_stop(step):
     return path
 
 
-def _cross_conclude_appends_stops():
+def _cross_conclude_appends_stops(event="SENTENCE_PLAN_AMENDED"):
     """第四十三批:并入审批流程的跨域审判以 PASS 结束(原审判已结案),参与方的站追加进受刑计划 ——
     SENTENCE_PLAN_AMENDED 与审判的 CONCLUDED 同一事务(`CrossTenantJudgmentService.conclude` → `append_cross_stops`)。"""
     from apps.dispatch.models import CrossTenantJudgment, JudgmentStatus
@@ -706,7 +706,30 @@ def _cross_conclude_appends_stops():
     return (lambda: CrossTenantJudgmentService.conclude(CrossTenantJudgment.all_objects.get(pk=cj.pk), "PASS", None,
                                                         by_workflow=True),
             lambda: CrossTenantJudgment.all_objects.get(pk=cj.pk).status == JudgmentStatus.CONCLUDED,
-            "SENTENCE_PLAN_AMENDED")
+            event)
+
+
+def _cross_judgment(step):
+    """会审的开庭与取消(2026-12-31):时间线事件与会审的状态同进退;结束(CONCLUDED)在 `_cross_conclude_appends_stops`。"""
+    from apps.dispatch.models import CrossTenantJudgment, JudgmentStatus, ParticipantRole
+    from apps.dispatch.services import CrossTenantJudgmentService
+
+    def path():
+        cn, eg = _cn(), plan.tenant("EG_DUAT")
+        soul = Soul.objects.create(name="会审", tenant=cn, current_state=SoulState.JUDGING)
+        case = Judgment.objects.create(soul=soul, civilization="CHINESE", tenant=cn)
+        cj = CrossTenantJudgmentService.create("会审", "", cn)
+        fresh = lambda: CrossTenantJudgment.all_objects.get(pk=cj.pk)  # noqa: E731
+        CrossTenantJudgment.objects.filter(pk=cj.pk).update(judgment=case)
+        CrossTenantJudgmentService.add_participant(fresh(), eg, None, ParticipantRole.CO_JUDGE, node_order=2)
+        status = lambda: fresh().status  # noqa: E731
+        if step == "activate":
+            return (lambda: CrossTenantJudgmentService.activate(fresh()),
+                    lambda: status() == JudgmentStatus.ACTIVE, "CROSS_JUDGMENT_CONVENED")
+        CrossTenantJudgmentService.activate(fresh())
+        return (lambda: CrossTenantJudgmentService.cancel(fresh(), "撤", None),
+                lambda: status() == JudgmentStatus.CANCELLED, "CROSS_JUDGMENT_ENDED")
+    return path
 
 
 def _station_move():
@@ -761,7 +784,7 @@ def _wangsi(step):
         if step == "file":
             return (lambda: wangsi.file_grievance(judgment.pk, admin, "为人所害"),
                     lambda: status() == GrievanceStatus.FILED, "WANGSI_GRIEVANCE_FILED")
-        wangsi.file_grievance(judgment.pk, admin, "为人所害")
+        wangsi.file_grievance(judgment.pk, None, "为人所害")  # 替亡魂提的人不能自己判属实
         if step == "uphold":
             return (lambda: wangsi.decide_grievance(judgment.pk, admin, upheld=True, note="属实"),
                     lambda: status() == GrievanceStatus.UPHELD, "WANGSI_GRIEVANCE_UPHELD")
@@ -878,6 +901,10 @@ def _seal_withdrawn():
 
 
 PATHS = {
+    "disposition_execute/DISPOSITION_EXECUTED": lambda: _devour_voids_the_appeal("DISPOSITION_EXECUTED"),
+    "cross_activate/CROSS_JUDGMENT_CONVENED": _cross_judgment("activate"),
+    "cross_cancel/CROSS_JUDGMENT_ENDED": _cross_judgment("cancel"),
+    "cross_conclude/CROSS_JUDGMENT_ENDED": lambda: _cross_conclude_appends_stops("CROSS_JUDGMENT_ENDED"),
     "appeal_file/JUDGMENT_APPEAL_FILED": _appeal("file"),
     "appeal_withdraw/JUDGMENT_APPEAL_WITHDRAWN": _appeal("withdraw"),
     "appeal_uphold/JUDGMENT_APPEAL_DECIDED": _appeal("uphold"),

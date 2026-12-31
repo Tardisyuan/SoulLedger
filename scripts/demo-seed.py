@@ -886,8 +886,8 @@ def court_for(case, i):
 
 
 def court_org(tenant, court):
-    """The unit a case of this court belongs to (`default_owner_org`: the hall's unit named after the court). The ten
-    courts and Heaven are `init_organizations` rows with no hall; each hall gets its own copy, under its root."""
+    """The unit a case of this court belongs to (`default_owner_org`: the hall's unit named after the court). `init_organizations`
+    files the four seeded halls' units; any other hall gets its own copy, under its root."""
     if not Organization.objects.filter(tenant=tenant, name__startswith=court).exists():
         entry = next((o for o in INITIAL_ORGANIZATIONS if o["name"].startswith(court)), None)
         if entry is not None:

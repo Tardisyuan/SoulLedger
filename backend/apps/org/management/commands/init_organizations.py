@@ -2,9 +2,12 @@
 初始化组织架构数据
 用法: python manage.py init_organizations
 """
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
 
 from apps.org.models import Organization
+from apps.org.ownership import tenant_root
+from apps.souls.models import CIVILIZATION_TENANT
+from apps.tenants.models import Tenant
 
 # 预定义的组织架构数据
 INITIAL_ORGANIZATIONS = [
@@ -155,7 +158,13 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         self.stdout.write("开始初始化组织架构...")
 
-        # 先建立 code -> instance 的映射
+        # 每一行归它那个文明的种子殿,树接在殿根下。从前建出来的行不带殿,机构选择器里多出一组「未归殿」
+        # (用户 2026-12-31 决定去掉);旧库里留下的,再跑一次就归进殿里。
+        halls = {civ: Tenant.objects.filter(code=code).first() for civ, code in CIVILIZATION_TENANT.items()}
+        missing = sorted({o["category"] for o in INITIAL_ORGANIZATIONS if halls.get(o["category"]) is None})
+        if missing:
+            raise CommandError(f"没有这些文明的殿:{missing}。先跑 seed_tenants。")
+
         org_map = {org.code: org for org in Organization.objects.all()}
 
         created_count = 0
@@ -163,15 +172,17 @@ class Command(BaseCommand):
 
         for org_data in INITIAL_ORGANIZATIONS:
             code = org_data["code"]
-            parent_code = org_data.get("parent_code")
+            hall = halls[org_data["category"]]
+            parent = org_map[org_data["parent_code"]] if org_data.get("parent_code") else tenant_root(hall)
 
-            # 获取或创建组织
             org, created = Organization.objects.get_or_create(
                 code=code,
                 defaults={
                     "name": org_data["name"],
                     "name_en": ORGANIZATION_NAME_EN.get(org_data["name"], ""),
                     "category": org_data["category"],
+                    "tenant": hall,
+                    "parent": parent,
                 }
             )
 
@@ -180,30 +191,14 @@ class Command(BaseCommand):
                 self.stdout.write(f"  创建: {code} - {org_data['name']}")
             else:
                 updated_count += 1
-
-            # 处理父子关系
-            if parent_code and parent_code in org_map:
-                parent = org_map[parent_code]
-                if org.parent != parent:
-                    org.parent = parent
-                    # `level` as well as `parent`. `Organization.save()`
-                    # recomputes `level` from the parent — and then
-                    # `update_fields=["parent"]` left it out of the UPDATE
-                    # statement, so the computed value was discarded every
-                    # time. Measured on the shared box 2026-08-29:
-                    # `select level, count(*) from organizations group by 1`
-                    # returned `0 | 35` — the *whole table*, DIYU_01..10
-                    # included, at depth zero. `help_text` says the column is
-                    # "层级深度（用于权限计算）".
-                    #
-                    # org/tests.py:47 asserts `level == 1` through
-                    # `objects.create(parent=...)` — the one path that did
-                    # work — so the defect had a passing test sitting next to
-                    # it. `_fix_levels` below covers the rest: a child seen
-                    # before its parent computes from a stale parent level,
-                    # and this loop's order is the order of a literal list.
-                    org.save(update_fields=["parent", "level"])
-                    self.stdout.write(f"    更新父组织: {code} -> {parent_code}")
+                if org.tenant_id is None or org.parent_id is None:
+                    org.tenant = org.tenant or hall
+                    # A hall's own root stays the root (org/0011: one live root per hall).
+                    org.parent = parent if parent.pk != org.pk else None
+                    # `level` as well: `save()` recomputes it from the parent, and `update_fields` without it
+                    # left the whole table at depth 0 (115, 2026-08-29; tests/test_organization_level_is_the_real_depth.py).
+                    org.save(update_fields=["tenant", "parent", "level"])
+                    self.stdout.write(f"    归殿: {code} -> {hall.code}")
 
             # 更新 org_map
             org_map[code] = org

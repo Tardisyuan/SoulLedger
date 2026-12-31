@@ -192,7 +192,7 @@ class JudgmentAPITest(TestCase):
         self.client.force_authenticate(user=self.admin_user)
         response = self.client.post(
             f"/api/v1/judgment/{self.concluded_judgment.id}/conclude/",
-            {"verdict": "FAILED"},
+            {"verdict": "FAILED", "notes": "判词"},
             format='json',
         )
         self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)

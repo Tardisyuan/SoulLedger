@@ -72,7 +72,7 @@ def _open_amendment(judge, soul):
 
 
 def _conclude(judge, case, **body):
-    return _c(judge).post(f"/api/v1/judgment/{case.pk}/conclude/", {"verdict": "FAILED", **body}, format="json")
+    return _c(judge).post(f"/api/v1/judgment/{case.pk}/conclude/", {"verdict": "FAILED", "notes": "判词", **body}, format="json")
 
 
 def _nothing_changed(p, shape, *, requests=0):

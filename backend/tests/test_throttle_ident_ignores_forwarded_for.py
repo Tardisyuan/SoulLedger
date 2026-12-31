@@ -17,7 +17,6 @@ DRF 的 `BaseThrottle.get_ident` 在 `NUM_PROXIES` 未设时(本仓库从未设�
 import pytest
 from django.core.cache import cache
 from django.test import RequestFactory
-from rest_framework import throttling as drf_throttling
 from rest_framework.request import Request
 from rest_framework.views import APIView
 
@@ -122,18 +121,17 @@ def test_a_multi_unit_rate_parses():
 
 @pytest.mark.django_db
 def test_rotating_forwarded_for_does_not_reset_the_anonymous_limit(api_client, monkeypatch):
-    """End to end, through a real anonymous endpoint that carries only the
-    default throttle. The rate is lowered on DRF's class, which the project's
-    subclass inherits, so this test means the same thing before and after."""
-    # `raising=False`: SimpleRateThrottle assigns `rate` in __init__, so the
-    # class attribute does not exist until then. Set on DRF's class, which the
-    # project's subclass inherits, so the test means the same thing on both.
-    monkeypatch.setattr(drf_throttling.AnonRateThrottle, "rate", "2/minute", raising=False)
+    """End to end, through a real anonymous endpoint. A refresh token that does
+    not verify is counted by address (`RefreshThrottle`, since 2026-12-31;
+    before that this endpoint carried the default anonymous throttle)."""
+    from apps.authentication.throttles import RefreshThrottle
+
+    monkeypatch.setattr(RefreshThrottle, "THROTTLE_RATES", {"refresh": "2/minute"})
     # DRF strips whitespace from an X-Forwarded-For ident (`''.join(xff.split())`),
     # so that is the key it would have written — and a key with a space in it
     # raises CacheKeyWarning (an error under pytest.ini's filterwarnings).
     idents = [REMOTE] + ["".join(x.split()) for x in ROTATING_XFF if x]
-    stale = [f"throttle_anon_{i}" for i in idents]
+    stale = [f"throttle_refresh_{i}" for i in idents]
     cache.delete_many(stale)
     try:
         statuses = []
@@ -145,4 +143,4 @@ def test_rotating_forwarded_for_does_not_reset_the_anonymous_limit(api_client, m
             statuses.append(res.status_code)
         assert statuses == [401, 401, 429], statuses
     finally:
-        cache.delete_many(stale + [f"throttle_anon_{i}" for i in ("4.4.4.4", "5.5.5.5", "6.6.6.6")])
+        cache.delete_many(stale + [f"throttle_refresh_{i}" for i in ("4.4.4.4", "5.5.5.5", "6.6.6.6")])

@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 
+from apps.authentication.models import User
 from apps.core.problems import field_errors
 from apps.disposition.services import DispositionService
 from apps.judgment import claims, wangsi
@@ -128,9 +129,9 @@ def test_cause_and_level_are_recorded_only_on_an_untimely_case(cn_tenant, cn_adm
 @pytest.mark.django_db
 def test_an_upheld_major_grievance_releases_the_soul_early(cn_admin_user, judge_user, held):
     Judgment.all_objects.filter(pk=held.pk).update(grievance_level=GrievanceLevel.MAJOR)
-    wangsi.file_grievance(held.pk, cn_admin_user, "为人所害")
+    wangsi.file_grievance(held.pk, None, "为人所害")
     with pytest.raises(wangsi.WangsiRefusedError) as again:
-        wangsi.file_grievance(held.pk, cn_admin_user, "再提")
+        wangsi.file_grievance(held.pk, None, "再提")
     assert again.value.code == "grievance_open"
     wangsi.decide_grievance(held.pk, cn_admin_user, upheld=True, note="属实")
     held.refresh_from_db()
@@ -141,7 +142,7 @@ def test_an_upheld_major_grievance_releases_the_soul_early(cn_admin_user, judge_
 @pytest.mark.django_db
 def test_a_minor_grievance_cannot_release_and_a_rejected_one_stays_held(cn_admin_user, judge_user, held):
     Judgment.all_objects.filter(pk=held.pk).update(grievance_level=GrievanceLevel.MINOR)
-    wangsi.file_grievance(held.pk, cn_admin_user, "冤")
+    wangsi.file_grievance(held.pk, None, "冤")
     with pytest.raises(wangsi.WangsiRefusedError) as refused:
         wangsi.decide_grievance(held.pk, cn_admin_user, upheld=True, note="属实")
     assert refused.value.code == "grievance_not_major"
@@ -151,7 +152,7 @@ def test_a_minor_grievance_cannot_release_and_a_rejected_one_stays_held(cn_admin
     with pytest.raises(ClaimRefusedError) as still:
         claims.claim(held.pk, judge_user)
     assert still.value.code == "held_until_fated_date"
-    wangsi.file_grievance(held.pk, cn_admin_user, "补了证据再提")  # 不属实之后可以再提
+    wangsi.file_grievance(held.pk, None, "补了证据再提")  # 不属实之后可以再提
 
 
 @pytest.mark.django_db
@@ -165,7 +166,7 @@ def test_only_a_case_still_held_takes_a_grievance(cn_tenant, cn_admin_user):
 @pytest.mark.django_db
 def test_an_officer_without_assign_cannot_decide_a_case_with_no_city_god(cn_admin_user, judge_user, held):
     Judgment.all_objects.filter(pk=held.pk).update(grievance_level=GrievanceLevel.SEVERE)
-    wangsi.file_grievance(held.pk, cn_admin_user, "冤")
+    wangsi.file_grievance(held.pk, None, "冤")
     with pytest.raises(wangsi.WangsiRefusedError) as refused:
         wangsi.decide_grievance(held.pk, judge_user, upheld=True, note="属实")
     assert refused.value.code == "not_city_god_officer" and refused.value.status == 403
@@ -176,14 +177,57 @@ def test_the_endpoints_answer_the_whole_judgment(cn_admin_user, held):
     from tests.soul_account_support import officer_client
 
     Judgment.all_objects.filter(pk=held.pk).update(grievance_level=GrievanceLevel.SEVERE)
-    client = officer_client(cn_admin_user)
-    res = client.post(f"/api/v1/judgment/wangsi/{held.pk}/grievance/", {"plea": "冤"}, format="json")
+    other = User.objects.create_user(username="cn_admin_2", password="x", role="ADMIN", tenant=cn_admin_user.tenant)
+    res = officer_client(other).post(f"/api/v1/judgment/wangsi/{held.pk}/grievance/", {"plea": "冤"}, format="json")
     assert res.status_code == 200 and res.data["grievance_status"] == "FILED", res.data
+    assert res.data["grievance_filed_by"] == other.pk
+    # 替亡魂提的人不能自己判属实(用户 2026-12-31),换一名官员才行。
+    own = officer_client(other).post(f"/api/v1/judgment/wangsi/{held.pk}/decide/", {"upheld": True, "note": "属实"}, format="json")
+    assert own.status_code == 403 and own.data["code"] == "own_grievance", own.data
+    client = officer_client(cn_admin_user)
     res = client.post(f"/api/v1/judgment/wangsi/{held.pk}/decide/", {"upheld": True, "note": "属实"}, format="json")
     assert res.status_code == 200 and res.data["held_until"] is None, res.data
     res = client.post(f"/api/v1/judgment/wangsi/{held.pk}/decide/", {"upheld": True, "note": "再审"}, format="json")
     # 到期 / 出城后仍可审(0a054805),所以第二次被拒的原因是「没有待审的申诉」,不是「不在枉死城」。
     assert res.status_code == 409 and res.data["code"] == "no_grievance_filed"
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("late", [False, True])
+def test_the_filer_may_not_uphold_their_own_filing_but_may_reject_it(cn_admin_user, held, late):
+    """用户 2026-12-31。变异:去掉 `own_grievance` 那一条 → 红。期满后的「属实(只记结论)」同样拦。"""
+    Judgment.all_objects.filter(pk=held.pk).update(grievance_level=GrievanceLevel.SEVERE)
+    wangsi.file_grievance(held.pk, cn_admin_user, "冤")
+    if late:
+        Judgment.all_objects.filter(pk=held.pk).update(held_until=date.today() - timedelta(days=1))
+    with pytest.raises(wangsi.WangsiRefusedError) as own:
+        wangsi.decide_grievance(held.pk, cn_admin_user, upheld=True, note="属实")
+    assert (own.value.code, own.value.status) == ("own_grievance", 403)
+    held.refresh_from_db()
+    assert held.grievance_status == GrievanceStatus.FILED
+    wangsi.decide_grievance(held.pk, cn_admin_user, upheld=False, note="不属实")
+    held.refresh_from_db()
+    assert held.grievance_status == GrievanceStatus.REJECTED
+
+
+@pytest.mark.django_db
+def test_the_wangsi_tables_list_who_is_held_and_what_was_reviewed(cn_tenant, cn_admin_user, held):
+    """枉死申诉页的「在押名册」「已审记录」(`?wangsi=`)。变异:去掉 PENDING 或 held_until 的条件 → 红。"""
+    from tests.soul_account_support import officer_client
+
+    client = officer_client(cn_admin_user)
+    ids = lambda tab: [r["id"] for r in client.get("/api/v1/judgment/", {"wangsi": tab}).data["results"]]  # noqa: E731
+    sooner = die_and_send_on(_soul(cn_tenant, date.today() + timedelta(days=30)), death_date=date.today())
+    die_and_send_on(_soul(cn_tenant), death_date=date.today())  # 不是枉死,两张表都没有
+    due = die_and_send_on(_soul(cn_tenant, date.today() + timedelta(days=50)), death_date=date.today())
+    Judgment.all_objects.filter(pk=due.pk).update(held_until=date.today())  # 今天到期,已经出城
+    assert ids("held") == [str(sooner.pk), str(held.pk)]
+    assert ids("reviewed") == []
+    wangsi.file_grievance(held.pk, None, "冤")
+    assert ids("reviewed") == []  # 待审的不算
+    wangsi.decide_grievance(held.pk, cn_admin_user, upheld=False, note="不属实")
+    assert ids("reviewed") == [str(held.pk)]
+    assert client.get("/api/v1/judgment/", {"wangsi": "nope"}).status_code == 400
 
 
 # ── C. 城隍四级与诸司 ──────────────────────────────────────────────────

@@ -210,7 +210,7 @@ describe("the wizard", () => {
       await press("mfa-confirm");
       expect(await screen.findByText(text)).toBeTruthy();
     };
-    await attempt(httpError(400, { code: "expired" }), "动态码已过期");
+    await attempt(httpError(400, { code: "expired" }), "动态码已用过或已过期");
     await attempt(httpError(429, { code: "locked", retry_after: 60 }), "尝试次数过多，请稍后再试");
     await attempt(new Error("Network Error"), "网络错误");
     expect(screen.queryByTestId("mfa-recovery-codes")).toBeNull();

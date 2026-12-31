@@ -44,6 +44,8 @@ export interface TenantInfo {
   seal_glyphs?: string[];
   /** 殿名,按界面语言(`Tenant.hall_names`,第四十五批页头的地府记号读它)。旧的缓存信封里没有。 */
   hall_names?: Record<string, string>;
+  /** false = 本殿已停用(`HallInactiveBanner`)。旧的缓存信封里没有,读作在用。 */
+  is_active?: boolean;
 }
 
 // Permissions stored separately in memory only (not localStorage) for security

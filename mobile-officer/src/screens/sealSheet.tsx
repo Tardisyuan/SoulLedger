@@ -19,7 +19,7 @@ import { submitVerdict } from "../decisions";
 import { DECISION_TOAST, confirmedDecision, decisionFailureKind } from "../deviceCheck";
 import { DossierSeal, sealEasing } from "../dossierSeal";
 import { Input, Sheet, Txt, family, radius, space, useI18n, useOnline, useReducedMotion, useTheme, useToast, Press, GONE_OPACITY, PENDING_OPACITY } from "../shared";
-import { GR_ACCOUNTS, NO_SEAL, SEAL_VERDICTS, blockedSide, passBarredBy, sealPayload, sealReady, type SealChoice, type SealVerdict } from "../verdict";
+import { GR_ACCOUNTS, NOTES_MAX, NO_SEAL, SEAL_VERDICTS, blockedSide, passBarredBy, sealPayload, sealReady, type SealChoice, type SealVerdict } from "../verdict";
 import { Choice, RejectFields } from "./rejectSheet";
 import { buzz, verdictFailure } from "./swipe";
 
@@ -28,7 +28,6 @@ export const HOLD_TO_SEAL_MS = 1000;
 
 /* The seal's feel (官员端真机 2026-11-14: it had none): a tick as the hold starts, a firm knock as the seal lands, the
  * system's success / error buzz on the server's answer (`buzz`, shared with the swipe). */
-const NOTES_MAX = 2000;
 
 export function SealSheet({ open, judgment, onClose, onSealed }: { open: boolean; judgment: JudgmentDetail; onClose: () => void; onSealed: () => void }) {
   const { t } = useI18n();
@@ -36,7 +35,7 @@ export function SealSheet({ open, judgment, onClose, onSealed }: { open: boolean
   const toast = useToast();
   const { offline } = useOnline();
   const civ = judgment.civilization;
-  const [c, setC] = useState<SealChoice>(NO_SEAL);
+  const [c, setC] = useState<SealChoice>(() => ({ ...NO_SEAL, notes: judgment.notes ?? "" }));
   const [busy, setBusy] = useState(false);
   const blocked = blockedSide(judgment);
   const ready = sealReady(civ, c) && !offline && !busy;
@@ -127,6 +126,7 @@ export function SealSheet({ open, judgment, onClose, onSealed }: { open: boolean
           value={c.notes}
           onChangeText={(notes) => setC((prev) => ({ ...prev, notes }))}
         />
+        {c.verdict && !c.notes.trim() ? <Txt variant="caption" tone="muted" testID="seal-note-required">{t("judgment.fail_reason_errors.note_required")}</Txt> : null}
 
         <HoldToSeal
           judgment={judgment}

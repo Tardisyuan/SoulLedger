@@ -3,6 +3,7 @@ Disposition service — creates disposition from judgment verdict.
 Routes to the correct realm based on civilization and verdict.
 """
 from apps.disposition.models import Disposition, MemoryResetMechanism
+from apps.events.services import EventService
 from apps.judgment.models import OFFENCE_COURT, GreekCurability, Judgment, JudgmentMethod, Verdict, case_civilization
 from apps.ledger.services import REBIRTH_CAPABLE_CIVILIZATIONS, LedgerService
 from apps.realms.cosmology import COSMOLOGY
@@ -1092,6 +1093,7 @@ class DispositionService:
             disposition.term_start_month = today.month
             disposition.term_start_day = today.day
         disposition.save()
+        EventService.log_disposition_executed(disposition)
         # 被阿米特吞噬:这一世的灵魂账号在同一事务里永久注销,数据保留(用户 2026-10-20)。
         # 三条执行分支都经过这里,所以接在这一处。
         if disposition.destination_realm_id and disposition.destination_realm.realm_code == DispositionService.EG_ANNIHILATION:

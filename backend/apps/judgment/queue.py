@@ -59,9 +59,19 @@ class JudgmentFilter(filters.FilterSet):
     # 网页待办条「改派请求」一格与它链到的队列同一个口径。
     reassign_requested = filters.BooleanFilter(method="filter_reassign_requested")
 
+    # 枉死申诉页的两张表(2026-12-31):`held` 此刻押在枉死城的(`wangsi.is_held`,隐含未结案),先到期的在前;
+    # `reviewed` 申诉已有结论的,新审的在前。待审的在 `/officer-app/todo/?kind=wangsi`。
+    wangsi = filters.ChoiceFilter(choices=[("held", "held"), ("reviewed", "reviewed")], method="filter_wangsi")
+
     class Meta:
         model = Judgment
         fields = ["soul", "civilization", "verdict", "is_final"]
+
+    def filter_wangsi(self, queryset, name, value):
+        untimely = queryset.filter(untimely=True)
+        if value == "held":
+            return untimely.filter(PENDING, held_until__gt=timezone.localdate()).order_by("held_until", "pk")
+        return untimely.filter(grievance_decided_at__isnull=False).order_by("-grievance_decided_at", "pk")
 
     def filter_group(self, queryset, name, value):
         return queryset.filter(PENDING & group_q(value, self.request.user))

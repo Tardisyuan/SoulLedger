@@ -71,6 +71,7 @@ def weigh(judgment, verdict) -> tuple[str, int]:
 RETRIAL_CARRIES = (
     "offence", "untimely", "held_until", "wrongful_death_cause",
     "grievance_level", "grievance_status", "grievance_plea", "grievance_note", "grievance_decided_at",
+    "grievance_filed_by",
 )
 
 

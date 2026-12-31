@@ -94,7 +94,7 @@ def _occupy(realm, tenant, n=1):
 
 
 def _conclude(client, case, **body):
-    body = {"verdict": "FAILED", **body}
+    body = {"verdict": "FAILED", "notes": "判词", **body}
     if body["verdict"] == "FAILED":  # v4 D6:经接口结原审 FAILED 要理由;OTHER 不改罪目,路由不变
         body = {"fail_reasons": ["OTHER"], "fail_reason_note": "测", **body}
     return client.post(f"/api/v1/judgment/{case.id}/conclude/", body, format="json")
@@ -360,7 +360,7 @@ def test_not_applicable_is_the_rest_of_the_tenants_realms_and_conclude_refuses_t
     assert allowed | rest == everything and everything
     refused = cn_judge.post(
         f"/api/v1/judgment/{case.id}/conclude/",
-        {"verdict": "FAILED", "notes": "", "fail_reasons": ["OTHER"], "fail_reason_note": "测",
+        {"verdict": "FAILED", "notes": "判词", "fail_reasons": ["OTHER"], "fail_reason_note": "测",
          "destination_realm_id": str(cn_realms["heaven"].pk)}, format="json",
     )
     assert refused.data["code"] == "realm_not_allowed", refused.data

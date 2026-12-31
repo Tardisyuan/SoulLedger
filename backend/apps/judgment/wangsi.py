@@ -16,6 +16,8 @@
     用户 2026-10-29),所以超度出城即候转世。案子还在城隍处(PENDING / RETURNED)时同一事务里先解送(`city_gods.send_on`,
     用户 2026-10-29),再超度 —— 此前是 409 `at_city_god` 要官员先去解送。
   - 不属实(REJECTED):照旧押到阳寿那一天。
+  - 替亡魂提这一次申诉的官员不能自己判属实(含超度与期满后的属实),403 `own_grievance`(用户 2026-12-31):
+    不然一个人就能代提、定级、放人。判不属实不拦。本殿只有他一名官员时由管理员判。
 * 阳寿到了(或案子已结)而申诉还是 FILED(2026-10-29 审查):仍可审核,只记结论 —— 已经出城,没有什么可提前释放,
   也不能再超度(409 `not_in_wangsi`)。属实记成 UPHELD_LATE(「属实 · 期满出城」),不看冤情等级:等级只决定
   放不放人,这里不放人。不这样,FILED 会永远挂着:审核要求还押,而 `filing_refusal` 又不许再提。
@@ -98,8 +100,9 @@ def file_grievance(pk, user, plea: str, *, account=None) -> Judgment:
         judgment.grievance_note = ""
         judgment.grievance_decided_at = None
         judgment.grievance_filed_at = timezone.now()
+        judgment.grievance_filed_by = None if account is not None else user
         _save(judgment, "grievance_status", "grievance_plea", "grievance_note", "grievance_decided_at",
-              "grievance_filed_at")
+              "grievance_filed_at", "grievance_filed_by")
         _event(judgment, "WANGSI_GRIEVANCE_FILED", via="soul" if account is not None else "officer")
         _notify_filed(judgment)
     return judgment
@@ -136,6 +139,10 @@ def decide_grievance(pk, user, *, upheld: bool, note: str, deliver: bool = False
             raise WangsiRefusedError(
                 "Only the city god's officers, or a hall administrator, can review this grievance.",
                 "not_city_god_officer", status=403)
+        if upheld and judgment.grievance_filed_by_id is not None and judgment.grievance_filed_by_id == user.pk:
+            raise WangsiRefusedError(
+                "You filed this grievance for the soul; another officer decides whether it is upheld.",
+                "own_grievance", status=403)
         held = not judgment.is_concluded and is_held(judgment)
         if deliver and not upheld:
             raise WangsiRefusedError("Only an upheld grievance can deliver the soul.", "deliver_needs_upheld",

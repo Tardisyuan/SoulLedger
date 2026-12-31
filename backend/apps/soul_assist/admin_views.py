@@ -220,7 +220,7 @@ def _halls(only=None):
     halls = Tenant.objects.order_by("code")
     if only is not None:
         halls = halls.filter(pk__in=only)
-    homed = dict(Soul.objects.order_by().values_list("home_tenant").annotate(n=Count("id")))
+    homed = dict(eval_identities.without_eval_soul(Soul.objects.order_by()).values_list("home_tenant").annotate(n=Count("id")))
     return [{"id": t.pk, "code": t.code, "display_name": t.display_name, "souls_homed": homed.get(t.pk, 0),
              "assistant_enabled": (t.settings or {}).get("assistant_enabled") is True}
             for t in halls]

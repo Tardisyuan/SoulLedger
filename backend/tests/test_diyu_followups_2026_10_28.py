@@ -135,11 +135,11 @@ def test_a_soul_cannot_file_for_another_soul_or_a_case_not_held(cn_tenant):
     assert [r["judgment_id"] for r in client.get(WANGSI_ME).data] == [str(released.pk)]
 
 
-def test_the_decision_lands_on_the_timeline(cn_tenant, admin_user):
+def test_the_decision_lands_on_the_timeline(cn_tenant, admin_user, judge_user):
     account, client = ready_soul(cn_tenant)
     case = _held_case(account.soul, cn_tenant)
     Judgment.all_objects.filter(pk=case.pk).update(grievance_level=GrievanceLevel.SEVERE)
-    wangsi.file_grievance(case.pk, admin_user, "冤")
+    wangsi.file_grievance(case.pk, judge_user, "冤")
     wangsi.decide_grievance(case.pk, admin_user, upheld=True, note="属实")
     assert [e.payload for e in _events(account.soul, "WANGSI_GRIEVANCE_UPHELD")] == [{
         "judgment_id": str(case.pk), "status": "UPHELD", "grievance_level": "SEVERE", "soul_id": str(account.soul.id)}]

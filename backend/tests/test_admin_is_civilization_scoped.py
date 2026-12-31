@@ -328,6 +328,15 @@ def test_my_role_permissions_carry_the_civilization_i_administer():
     assert _client(bound, hall).get("/api/v1/perm/role-permissions/").json()["civilization"] is None
 
 
+def test_the_focus_refresh_says_whether_the_hall_is_active(cn_tenant, cn_admin_user):
+    """「本殿已停用」横幅读它(用户 2026-12-31)。变异:序列化器去掉 `is_active` → KeyError。"""
+    client = _client(cn_admin_user, cn_tenant)
+    read = lambda: client.get("/api/v1/perm/role-permissions/").json()["tenant"]["is_active"]  # noqa: E731
+    assert read() is True
+    type(cn_tenant).objects.filter(pk=cn_tenant.pk).update(is_active=False)
+    assert read() is False
+
+
 def test_hall_stop_and_start_reach_only_the_callers_civilization():
     """`POST /tenants/{code}/deactivate/` and `activate/` (`IsHallLessAdminPermission`, the hall through the scoped
     queryset): SYSTEM_ADMIN any hall; a civilization ADMIN its civilization's halls, a hall it made included; another

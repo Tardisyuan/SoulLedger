@@ -41,6 +41,25 @@ function renderIt(ui: ReactElement) {
 
 beforeEach(() => jest.resetAllMocks());
 
+/** 替亡魂提的人不能自己判属实(用户 2026-12-31):两个属实灰、说明原因;不属实照旧可点;别人提的不拦。 */
+it.each([
+  ["held", {}, ["wangsi-uphold", "wangsi-deliver"]],
+  ["late", { held_until: "2000-01-01" }, ["wangsi-uphold-late"]],
+])("the filer may not uphold their own filing (%s)", (_name, over, upholds) => {
+  const j = judgment({ grievance_level: "MAJOR", grievance_status: "FILED", grievance_filed_by: 7, ...over });
+  const view = renderIt(<WangsiPanel judgment={j} editable viewerId={7} />);
+  const note = () => fireEvent.change(screen.getByLabelText("judgment.wangsi.decision_note"), { target: { value: "查" } });
+  note();
+  for (const id of upholds) expect(screen.getByTestId(id)).toBeDisabled();
+  expect(screen.getByTestId("wangsi-reject")).toBeEnabled();
+  expect(screen.getByTestId("wangsi-own")).toHaveTextContent("judgment.wangsi.error.own_grievance");
+  view.unmount();
+  renderIt(<WangsiPanel judgment={j} editable viewerId={8} />);
+  note();
+  for (const id of upholds) expect(screen.getByTestId(id)).toBeEnabled();
+  expect(screen.queryByTestId("wangsi-own")).toBeNull();
+});
+
 describe("罪目 (D-1)", () => {
   it("选了罪目:浅底块写送哪一殿、殿王,狱名小字", () => {
     renderIt(<OffenceField judgment={judgment({ offence: "MURDER" })} editable />);

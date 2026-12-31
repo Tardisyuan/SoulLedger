@@ -29,6 +29,7 @@ from django.conf import settings
 from django.db.models import Q
 
 from apps.core.shard_reads import CONTROL_ALIAS
+from apps.soul_accounts.models import SoulAccount
 
 MOVING = "SOUL_MOVING"
 ROWS_IN = "SOUL_ROWS_IN"
@@ -69,8 +70,6 @@ def _lives_in(soul_pk, hall_pk):
 
 def accounts_follow(soul_pks, hall_pk):
     """`SoulAccount.soul_tenant` of these souls' accounts is the hall they are in now."""
-    from apps.soul_accounts.models import SoulAccount
-
     elsewhere = Q(soul_tenant__isnull=True) if hall_pk is None else Q(soul_tenant=hall_pk)
     (SoulAccount._base_manager.using(CONTROL_ALIAS).filter(soul_id__in=soul_pks).exclude(elsewhere)
      .update(soul_tenant_id=hall_pk))
@@ -142,7 +141,6 @@ def note_from_shards(aliases):
     from apps.core.shard_reads import keys_to_soul
     from apps.core.shard_sync import civilization_of
     from apps.core.tenant import civilization_halls
-    from apps.soul_accounts.models import SoulAccount
     from apps.souls.models import Soul
 
     accounts = list(SoulAccount._base_manager.using(CONTROL_ALIAS).values_list("soul_id", flat=True))

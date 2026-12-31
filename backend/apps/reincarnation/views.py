@@ -21,7 +21,7 @@ from apps.reincarnation.serializers import (
     RebirthRequestSerializer,
     ReincarnationSerializer,
 )
-from apps.soul_accounts.models import RebirthApplication, RebirthApplicationStatus
+from apps.soul_accounts.models import RebirthApplication, RebirthApplicationStatus, SoulAccount
 from apps.souls.models import Soul, SoulState
 
 
@@ -95,10 +95,13 @@ class ReincarnationViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUse
         """Approved applications whose rebirth is still to be done, the longest waiting first, with whether the soup
         was drunk (user 2026-12-30). An account is retired by its rebirth, so a live one is this life's."""
         rows = RebirthApplication.objects.filter(
-            status=RebirthApplicationStatus.APPROVED, account__retired_at__isnull=True,
-            soul__current_state=SoulState.REINCARNATING,
+            status=RebirthApplicationStatus.APPROVED, soul__current_state=SoulState.REINCARNATING,
         ).select_related("soul__home_tenant", "soul__tenant").order_by("decided_at", "pk")
         rows = DataScopeFilter.through_soul(request, scope_to_tenant(rows, request, field="soul__home_tenant"))
+        # Accounts are control rows, the applications a shard's: ids first, no join (ProgrammingError when sharded).
+        accounts = list(rows.order_by().values_list("account_id", flat=True))
+        rows = rows.exclude(account_id__in=list(SoulAccount.objects.filter(
+            pk__in=accounts, retired_at__isnull=False).values_list("pk", flat=True)))
         page = self.paginate_queryset(rows)
         return self.get_paginated_response(self.get_serializer(page, many=True).data)
 

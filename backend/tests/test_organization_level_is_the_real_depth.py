@@ -20,6 +20,7 @@ from apps.org.models import Organization
 @pytest.fixture
 def initialised(db):
     out = io.StringIO()
+    call_command("seed_tenants", stdout=out)
     call_command("init_organizations", stdout=out, stderr=out)
     return out.getvalue()
 
@@ -71,3 +72,16 @@ def test_running_it_twice_does_not_disturb_the_depths(initialised):
         if org.level != _real_depth(org)
     ]
     assert wrong == [], wrong
+
+
+@pytest.mark.django_db
+def test_every_unit_belongs_to_its_civilizations_hall_even_one_filed_nowhere_before(initialised):
+    """没有「未归殿」的机构(用户 2026-12-31):新建的归殿,从前不带殿的再跑一次也归殿。"""
+    assert not Organization.objects.filter(tenant__isnull=True).exists()
+    Organization.objects.filter(code__in=["DIYU", "DIYU_01"]).update(tenant=None)
+    Organization.objects.filter(code="DIYU").update(parent=None, level=0)
+    call_command("init_organizations", stdout=io.StringIO())
+    assert not Organization.objects.filter(tenant__isnull=True).exists()
+    filed = dict(Organization.objects.filter(code__in=["DIYU", "DIYU_01"], tenant__code="CN_DIYU")
+                 .values_list("code", "parent__code"))
+    assert filed == {"DIYU": "ROOT_CN_DIYU", "DIYU_01": "DIYU"}

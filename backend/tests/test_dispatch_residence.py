@@ -849,7 +849,7 @@ def test_the_home_tenant_cannot_withdraw_a_pending_residence_case(cn, eg):
     case = _open_judgment(soul, eg)
     home = officer_client(_officer("cn_mod", "ADMIN", cn))
     assert home.delete(f"/api/v1/judgment/{case.pk}/").status_code == 404
-    assert home.post(f"/api/v1/judgment/{case.pk}/conclude/", {"verdict": "PASSED"}, format="json").status_code == 404
+    assert home.post(f"/api/v1/judgment/{case.pk}/conclude/", {"verdict": "PASSED", "notes": "判词"}, format="json").status_code == 404
     case.refresh_from_db()
     assert case.is_deleted is False and case.verdict is None
 

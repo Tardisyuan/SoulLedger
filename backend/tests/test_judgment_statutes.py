@@ -498,7 +498,7 @@ class TestCitationAPI:
     ):
         response = admin_client.post(
             f"/api/v1/judgment/{cn_judgment.id}/conclude/",
-            {"verdict": "FAILED", "statute_ids": [str(uuid.uuid4())]},
+            {"verdict": "FAILED", "notes": "判词", "statute_ids": [str(uuid.uuid4())]},
             format="json",
         )
         assert response.status_code == 400

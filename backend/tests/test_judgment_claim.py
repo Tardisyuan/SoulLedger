@@ -373,7 +373,7 @@ class TestDefer:
 def test_a_concluded_case_keeps_its_claimant_and_can_no_longer_be_released(world):
     case = _case(world.cn)
     _post(world.clients["a"], case, "claim")
-    concluded = world.clients["a"].post(f"{BASE}{case.pk}/conclude/", {"verdict": "PASSED"}, format="json")
+    concluded = world.clients["a"].post(f"{BASE}{case.pk}/conclude/", {"verdict": "PASSED", "notes": "判词"}, format="json")
     assert concluded.status_code == 200, concluded.data
     assert concluded.data["is_final"] is True
     assert concluded.data["claimed_by"] == world.users["a"].pk
@@ -394,7 +394,7 @@ def test_a_concluded_case_keeps_its_claimant_and_can_no_longer_be_released(world
 
 
 def _conclude(client, case):
-    return client.post(f"{BASE}{case.pk}/conclude/", {"verdict": "PASSED"}, format="json")
+    return client.post(f"{BASE}{case.pk}/conclude/", {"verdict": "PASSED", "notes": "判词"}, format="json")
 
 
 def _nothing_written(case):

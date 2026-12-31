@@ -13,6 +13,7 @@ import { useTenant } from "@/src/contexts/TenantContext";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { authApi } from "@soulledger/core/api";
 import { ConnectionBanner } from "@/src/components/connection-status";
+import { HallInactiveBanner } from "@/src/components/layout/HallInactiveBanner";
 import { MfaRequiredBanner } from "@/src/components/layout/MfaRequiredBanner";
 import { PasswordChangeRedirect } from "@/src/components/layout/PasswordChangeRedirect";
 import { useSidebarMenus } from "@/src/hooks/useSidebarMenus";
@@ -324,6 +325,7 @@ export function AppLayout({ children, bare = false }: { children: React.ReactNod
         </div>
 
         {/* 被要求开启两步验证而未开启:常驻提示(A12),在文档流里,不盖工具条。 */}
+        <HallInactiveBanner />
         <MfaRequiredBanner />
         <PasswordChangeRedirect />
 

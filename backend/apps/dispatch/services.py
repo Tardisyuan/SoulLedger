@@ -1309,6 +1309,7 @@ class CrossTenantJudgmentService:
             raise ValueError("Cannot activate a judgment with no participants")
         if not judgment.transition_to(JudgmentStatus.ACTIVE):
             raise ValueError(f"Cannot activate judgment in status: {judgment.status}")
+        EventService.log_cross_judgment(judgment, "CROSS_JUDGMENT_CONVENED")
         CrossTenantJudgmentService._notify_participants(
             judgment, {"title": judgment.title, "kind": "cross_judgment_convened"}, "CROSS_JUDGMENT_INVITED")
         return judgment
@@ -1376,6 +1377,7 @@ class CrossTenantJudgmentService:
             conclusion_note=note or "", ended_by=_decider(conclude_by),
         ):
             raise ValueError(f"Cannot conclude judgment in status: {judgment.status}")
+        EventService.log_cross_judgment(judgment, "CROSS_JUDGMENT_ENDED", status="CONCLUDED", conclusion=conclusion_type)
 
         if conclusion_type == "PASS":
             try:
@@ -1429,6 +1431,7 @@ class CrossTenantJudgmentService:
             JudgmentStatus.CANCELLED, cancel_reason=reason, ended_by=_decider(cancelled_by),
         ):
             raise ValueError(f"Cannot cancel judgment in status: {judgment.status}")
+        EventService.log_cross_judgment(judgment, "CROSS_JUDGMENT_ENDED", status="CANCELLED", conclusion=None)
         segments.on_cross_cancelled(workflow, judgment, cancelled_by, reason)
         CrossTenantJudgmentService._notify_participants(
             judgment, {"title": judgment.title, "reason": reason, "kind": "cross_judgment_cancelled"},

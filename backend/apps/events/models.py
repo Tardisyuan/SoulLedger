@@ -149,6 +149,15 @@ class EventType(models.TextChoices):
     # Told by the hall that receives a soul reborn into its civilization (the origin hall tells REINCARNATION_COMPLETED).
     REBIRTH_ARRIVED = "REBIRTH_ARRIVED"
 
+    # 2026-12-31. The disposition took effect (apps/disposition/services.py::_mark_executed, all three branches).
+    # payload: disposition_id, realm, is_eternal, sentence_years.
+    DISPOSITION_EXECUTED = "DISPOSITION_EXECUTED"
+    # 会审开庭 / 结束(apps/dispatch/services.py),只在挂着原审判的会审上写,记在那件案子的灵魂上。
+    # payload:cross_judgment_id、judgment_id;结束另带 status(CONCLUDED / CANCELLED)与 conclusion(PASS / FAIL / null)。
+    # 不带取消理由、说明与席位各殿。
+    CROSS_JUDGMENT_CONVENED = "CROSS_JUDGMENT_CONVENED"
+    CROSS_JUDGMENT_ENDED = "CROSS_JUDGMENT_ENDED"
+
     # 地府十三站与勾魂(2026-10-28,只在地府)。都记在灵魂自己的时间线上,与那一笔写入同一事务,不推送给灵魂。
     # DIYU_STATION_CHANGED(apps/souls/stations.py):换了一站。payload:from / to / via(death / court / soup / officer)。
     # 勾魂牒(apps/dispatch/capture.py):发牒 / 拘到 / 交接(登记死亡)/ 撤销。payload:牒 id、鬼差、状态、发牒城隍名;

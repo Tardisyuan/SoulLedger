@@ -56,7 +56,7 @@ def test_an_explicit_no_flow_is_refused_and_writes_nothing():
     tenant = sp.tenant("CN_DIYU")
     soul, case = sp.open_case(tenant)
     admin = officer_client(sp.officer("orig_admin", "ADMIN", tenant))
-    res = admin.post(f"/api/v1/judgment/{case.pk}/conclude/", {"verdict": "PASSED", "create_workflow": False},
+    res = admin.post(f"/api/v1/judgment/{case.pk}/conclude/", {"verdict": "PASSED", "notes": "判词", "create_workflow": False},
                      format="json")
     assert (res.status_code, res.data["code"]) == (400, "approval_flow_required"), res.data
     case.refresh_from_db()
