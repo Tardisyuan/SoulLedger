@@ -94,7 +94,7 @@ export const socialModerationApi = {
       ...(muteDays ? { mute_days: muteDays } : {}),
       ...why,
     }),
-  /** Default (no `moderation_status`): PENDING only. */
+  /** Default (no `moderation_status`): awaiting an officer — PENDING, plus HIDDEN by the word list and not yet confirmed. */
   content: <K extends ContentKind>(kind: K, params: ModerationFilters) =>
     api.get<PaginatedResponse<K extends "posts" ? ModeratedPost : ModeratedComment>>(
       `/social-moderation/${kind}/`,

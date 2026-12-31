@@ -4428,7 +4428,8 @@
         "REVEALED": "已查看，待交付",
         "DELIVERED": "已线下交付",
         "VOID": "已作废",
-        "all": "全部"
+        "all": "全部",
+        "RESET_DUE": "过期未交付"
       },
       "reason": {
         "no_contact": "无可用联系方式",
@@ -4502,7 +4503,17 @@
       },
       "deliver_confirm_title": "确认已把密码交给 {{name}}？",
       "deliver_confirm_body": "标记后这一份会离开「待交付」清单，不再有人跟进。还没交到手就先别标。",
-      "deliver_confirm": "确认已当面交付"
+      "deliver_confirm": "确认已当面交付",
+      "already_delivered": "这份已经标记为交付了",
+      "batch_reset": {
+        "action": "重置本页 {{n}} 份",
+        "title": "重置这 {{n}} 份初始密码？",
+        "body": "每个账号换一个新的初始密码，重新计算 72 小时。填了邮箱的灵魂会收到邮件，其余的回到「待交付」。",
+        "confirm": "重置",
+        "done": "已重置 {{n}} 份。",
+        "left": "{{n}} 份没有重置：密码还有效、账号已停用，或不归本殿。",
+        "failed": "重置失败，请重试"
+      }
     },
     "reveal": {
       "confirm_title": "查看初始密码？",
@@ -4571,8 +4582,7 @@
         "reason": "理由（必填，记入审计）",
         "reason_required": "需要填写理由",
         "done": "已关闭两步验证",
-        "not_enabled": "这个灵魂没有开启两步验证",
-        "not_home_hall": "只有灵魂所属的本殿官员能关闭它的两步验证"
+        "not_enabled": "这个灵魂没有开启两步验证"
       },
       "provisioned_sent": "已开通本世账号。初始密码正发往 {{to}}；发送失败会转入「待交付」列表。",
       "provisioned_pending": "已开通本世账号。没有联系方式，初始密码在「待交付」列表里，请查看或打印交付单后当面交给灵魂。"
@@ -4673,7 +4683,8 @@
       "PENDING": "待决定",
       "APPROVED": "已批准",
       "REJECTED": "已驳回"
-    }
+    },
+    "not_home_hall": "只由灵魂的本殿办理。本殿没有在任的殿管理员时，系统管理员可以代办。"
   },
   "disposition": {
     "title": "处置",
@@ -4865,7 +4876,8 @@
     "legend": {
       "light": "{{list}} 是轻表态，只计总数",
       "lamp": "长明灯最重：单独一格，不与其他四种并排计数"
-    }
+    },
+    "profile_not_found": "没有找到这个人"
   },
   "tenants": {
     "inactive_banner": "本殿已停用：不能登记新的亡魂，已有的记录照常可读。要恢复请找系统管理员。",
@@ -5530,7 +5542,7 @@
     },
     "errors": {
       "invalid_credentials": "灵魂编号或密码错误",
-      "initial_password_expired": "初始密码已过期。绑定了联系邮箱的，可以在登录页点「忘记密码」用邮箱自己重置；否则请联系官员重置",
+      "initial_password_expired": "初始密码已过期。绑定了联系邮箱的，可以在登录页点「忘记密码」用邮箱自己重置；否则请到殿司窗口重置",
       "rate_limited": "尝试过于频繁，请稍后再试",
       "invalid_old_password": "初始密码不正确",
       "password_unchanged": "新密码不能与原密码相同",
@@ -5572,7 +5584,9 @@
       "rebirth_grab_full": "本月可以抢的名额已经抢完",
       "rebirth_seat_held": "你已经有名额了",
       "rebirth_path_unlimited": "这一道本月不限名额，不用抢",
-      "rebirth_not_approved": "转生申请还没获批，不能抢名额"
+      "rebirth_not_approved": "转生申请还没获批，不能抢名额",
+      "account_reincarnated": "你已转生，上一世的账号停用了。请用这一世的初始密码登录。",
+      "account_devoured": "这一世的账号已注销：心已交予阿米特。"
     },
     "lexicon": {
       "eg": {
@@ -5620,7 +5634,6 @@
       "appeal_once": "可申诉一次",
       "under_review": "审批中",
       "appeal_review": "申诉复核中",
-      "no_time": "无时间戳",
       "decision": "决定",
       "pending": "未判",
       "reconsidered": "复议"
@@ -5898,14 +5911,14 @@
         "pending": "待审 · 仅你可见",
         "pending_note": "含有需要人工确认的词，审核通过后他人才能看到。你无需做什么。",
         "hidden": "已隐藏 · 他人不可见",
-        "hidden_note": "这条被殿司隐藏，只有你还看得到。",
+        "hidden_note": "这条被隐藏，只有你还看得到。因用词自动隐藏的，殿司会再看一遍。有疑问可以写信给殿司。",
         "comments": "评论 {{n}}",
         "more": "更多"
       },
       "screening": {
         "masked": "已发布。部分内容已被替换。",
         "pending_review": "已发出,正在审核。审核通过前只有你看得到。",
-        "hidden": "这条内容没有通过筛查,已被隐藏。"
+        "hidden": "这条内容没有通过筛查，先隐藏了。殿司会再看一遍，看过后告诉你结果。"
       },
       "comment": {
         "pending": "待审",
@@ -5913,10 +5926,11 @@
         "send": "发出",
         "reply": "回复",
         "reply_to": "回复 {{name}}",
-        "more": "更多评论"
+        "more": "更多评论",
+        "deleted_by_post_author": "已被帖主删除"
       },
       "muted": {
-        "body": "你被禁言，期间不能发帖和评论。写给殿司的书信不受影响。",
+        "body": "你被禁言，期间不能发帖、评论、表态、关注或改名。可以删自己的内容、举报别人，写给殿司的书信不受影响。",
         "until": "至 {{time}}",
         "reason": "殿司写的理由：{{reason}}"
       },
@@ -5961,7 +5975,9 @@
         "name_length": "显示名要 2 到 20 个字。",
         "name_sensitive": "这个名字含有不允许的词，换一个吧。",
         "name_taken": "本文明已有灵魂叫这个名字。",
-        "short": "我的"
+        "short": "我的",
+        "name_reserved": "这个名字像是殿司或官员，换一个吧。",
+        "name_limit": "一天内改名的次数已用完，明天再改。"
       },
       "list": {
         "following_title": "关注 {{n}}",
@@ -5995,7 +6011,8 @@
         "confirm": "确认删除",
         "post_title": "删除这条帖子？",
         "comment_title": "删除这条评论？",
-        "body": "删除后他人不再看得到，也不能恢复。"
+        "body": "删除后他人不再看得到，也不能恢复。",
+        "body_others": "删除后别人不再看得到，也不能恢复。写这条评论的灵魂会看到「已被帖主删除」。"
       },
       "media": {
         "add": "添加图片",
@@ -6327,7 +6344,9 @@
       "interrupted": "回答中断",
       "answering_aria": "正在回答",
       "jump_latest": "↓ 最新",
-      "history_more": "更早的会话"
+      "history_more": "更早的会话",
+      "turned_off_title": "本殿把问一问关掉了",
+      "cap_reached_title": "本殿这个月的问答用完了，下个月再开"
     },
     "history": {
       "title": "通知记录",
@@ -6537,7 +6556,8 @@
       "sheet_body": "导出的是你的整份资料。请输入当前密码，确认是你本人。",
       "sheet_next": "申请",
       "share_failed": "没有打开分享面板。再试一次。",
-      "download_failed": "文件没有取下来。检查网络后再试。"
+      "download_failed": "文件没有取下来。检查网络后再试。",
+      "limit": "24 小时内申请的份数已用完，明天再来。做好的那份还可以取。"
     },
     "help": {
       "title": "帮助",
@@ -6583,7 +6603,9 @@
       },
       "a_disposition_by_civ": {
         "cn": "审判结案之后，对你去向的安排：例如去哪里受刑、往哪一道投生。"
-      }
+      },
+      "group_halls": "各殿窗口",
+      "visit_unset": "这个殿还没有登记地址和办理时间。"
     },
     "feedback": {
       "kind_label": "关于什么",
@@ -6678,6 +6700,29 @@
       "grabbing": "正在抢…",
       "grabbed": "抢到了，名额已留给你",
       "next_open": "下次开抢：{{date}}"
+    },
+    "update_available": {
+      "title": "有新版本",
+      "body": "新版本 {{version}} 已经可以装了。这一版还能继续用。",
+      "later": "以后再说"
+    },
+    "waiting": {
+      "waited": "已等 {{wait}}",
+      "hall": "等殿司回复 · 已等 {{wait}}",
+      "label": "在等",
+      "until": "到 {{date}}",
+      "deadline": "期限 {{date}}",
+      "step": {
+        "CITY_GOD": "城隍核实",
+        "WANGSI": "押在枉死城，到阳寿那天开审",
+        "EMBALMING": "木乃伊还在制作，做好后进两真之殿",
+        "NAMELESS": "名字没有登记，殿里补上名字后才能开审",
+        "IMPROPER_BURIAL": "葬仪没有做完，殿里登记补办后才能开审",
+        "FERRY": "在阿刻戎河边等渡",
+        "DEFERRED": "判官定为待定，之后再判",
+        "CONFESSIONS": "四十二条否定告白还没记完",
+        "HEARING": "判官判决"
+      }
     }
   },
   "soul_push": {
@@ -6929,7 +6974,7 @@
     },
     "social_muted": {
       "title": "你已被禁言",
-      "body": "你被禁言 {{days}} 天，期间朋友圈只读，也不能与灵魂通信。"
+      "body": "你被禁言 {{days}} 天，期间不能在朋友圈发帖、评论，也不能给别的灵魂写信。"
     },
     "social_muted_reason": {
       "title": "你已被禁言",
@@ -7400,7 +7445,7 @@
     "word_placeholder": "输入要拦截的词",
     "word_hint": "按小写子串匹配;命中的新帖子与评论先进待审队列,审核前不可见",
     "confirm_delete_title": "删除这条内容?",
-    "confirm_delete_body": "删除后灵魂端不再显示,审计里留有记录。",
+    "confirm_delete_body": "删除后灵魂端不再显示，审计里留有记录。帖子和评论进回收站，殿管理员可以在那里恢复。",
     "confirm_remove_word_body": "之后的新内容不再因为这个词进入待审。",
     "mute_lifted": "已解除",
     "mute_expired": "已到期",
@@ -7473,7 +7518,8 @@
       "mod_reason_placeholder": "选择理由",
       "mod_reason_required": "隐藏或删除须先选理由",
       "other_note_label": "其他理由",
-      "other_note_required": "选「其他」须写明理由"
+      "other_note_required": "选「其他」须写明理由",
+      "auto_hidden": "因敏感词「{{word}}」已自动隐藏，等你确认"
     },
     "words": {
       "add_row": "新增敏感词",
@@ -7544,7 +7590,7 @@
     "confirm_approve_title": "放行这一条？",
     "confirm_approve_body": "举报会被驳回，内容照常显示；被词表拦下的也一并放行。",
     "confirm_mute_title": "禁言 {{name}} {{n}} 天？",
-    "confirm_mute_body": "禁言期间对方不能发帖、评论。到期自动解除，也可以在「禁言」里提前解除。",
+    "confirm_mute_body": "禁言期间对方不能发帖、评论、表态、关注或改名，仍能删除自己的内容和举报。到期自动解除，也可以在「禁言」里提前解除。已有的禁言由这一次代替。",
     "tab_count_sr": "，{{n}} 条"
   },
   "soul_inbox": {
@@ -7568,10 +7614,12 @@
       "closed": "对方已转生,会话已关闭",
       "not_inbox": "这不是殿司收件箱",
       "chat_not_configured": "聊天服务未启用",
-      "chat_unavailable": "聊天服务暂时不可用",
+      "chat_unavailable": "聊天服务暂时连不上",
       "invalid_assignee": "这位官员不能经办本殿司的来信",
       "not_current_hall": "灵魂已调往别处，暂不能回信",
-      "assigned_to_other": "这封信已由别的官员经办，先转给自己才能回。你写的内容还留着。"
+      "assigned_to_other": "这封信已由别的官员经办，先转给自己才能回。你写的内容还留着。",
+      "soul_recycled": "这个灵魂的档案在回收站里，不能回信",
+      "not_home_hall": "这个殿有在任的殿管理员，由本殿回信"
     },
     "folders": "文件夹",
     "folder": {
@@ -7615,7 +7663,8 @@
       "saved": "模板已保存",
       "deleted": "模板已删除",
       "delete_confirm": "删除模板「{{title}}」后无法恢复。",
-      "empty_manage": "这个殿司还没有模板。常用的回复存成模板,回复时一键插入。"
+      "empty_manage": "这个殿司还没有模板。常用的回复存成模板,回复时一键插入。",
+      "created_by": "{{name}} 写的"
     },
     "assign": {
       "action": "标给同僚…",

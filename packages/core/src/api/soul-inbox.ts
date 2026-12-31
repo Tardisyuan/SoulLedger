@@ -18,7 +18,8 @@ export type InboxConversation = Schemas["OfficerInbox"] & { can_reply?: boolean 
 export type InboxMessage = Schemas["InboxMessage"];
 export type InboxFolderCounts = Schemas["InboxFolders"];
 export type InboxState = Schemas["InboxState"];
-export type InboxReplyTemplate = Schemas["InboxReplyTemplate"];
+/** `created_by_name`: who wrote it (null once that account is gone). Optional until the schema is regenerated. */
+export type InboxReplyTemplate = Schemas["InboxReplyTemplate"] & { readonly created_by_name?: string | null };
 /** An officer: a conversation's assignee, or one candidate in 「标给同僚」. */
 export type InboxOfficer = Schemas["InboxOfficer"];
 

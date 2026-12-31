@@ -4428,7 +4428,8 @@
         "REVEALED": "Viewed, awaiting delivery",
         "DELIVERED": "Delivered in person",
         "VOID": "Void",
-        "all": "All"
+        "all": "All",
+        "RESET_DUE": "Expired, not delivered"
       },
       "reason": {
         "no_contact": "No usable contact",
@@ -4502,7 +4503,17 @@
       },
       "deliver_confirm_title": "Has the password reached {{name}}?",
       "deliver_confirm_body": "Once marked, it leaves the pending list and nobody follows it up. If it has not been handed over yet, do not mark it.",
-      "deliver_confirm": "Yes, handed over in person"
+      "deliver_confirm": "Yes, handed over in person",
+      "already_delivered": "This one is already marked delivered",
+      "batch_reset": {
+        "action": "Reset the {{n}} on this page",
+        "title": "Reset these {{n}} initial passwords?",
+        "body": "Each account gets a new initial password and a new 72 hours. Souls with an email address are written to; the rest go back to “Awaiting delivery”.",
+        "confirm": "Reset",
+        "done": "{{n}} reset.",
+        "left": "{{n}} left as they were: the password still works, the account is retired, or it belongs to another hall.",
+        "failed": "Could not reset, try again"
+      }
     },
     "reveal": {
       "confirm_title": "View the initial password?",
@@ -4571,8 +4582,7 @@
         "reason": "Reason (required, goes into the audit log)",
         "reason_required": "A reason is needed",
         "done": "Two-step verification turned off",
-        "not_enabled": "This soul has not turned two-step verification on",
-        "not_home_hall": "Only an officer of the soul’s own hall can turn off its two-step verification"
+        "not_enabled": "This soul has not turned two-step verification on"
       },
       "provisioned_sent": "This life’s account is open. The initial password is being sent to {{to}}; if sending fails it moves to the pending list.",
       "provisioned_pending": "This life’s account is open. There is no contact on file, so the initial password is waiting in the pending list — view it or print the slip and hand it to the soul in person."
@@ -4673,7 +4683,8 @@
       "PENDING": "Pending",
       "APPROVED": "Approved",
       "REJECTED": "Rejected"
-    }
+    },
+    "not_home_hall": "Only the soul’s own hall can do this. When that hall has no serving administrator, a system administrator can act for it."
   },
   "disposition": {
     "title": "Dispositions",
@@ -4865,7 +4876,8 @@
     "legend": {
       "light": "{{list}} are light reactions; only the total is counted",
       "lamp": "The eternal lamp weighs most: it stands apart and is not counted beside the other four"
-    }
+    },
+    "profile_not_found": "No such person"
   },
   "tenants": {
     "inactive_banner": "This hall is deactivated: no new souls can be registered. Existing records stay readable. Ask a system administrator to restore it.",
@@ -5530,7 +5542,7 @@
     },
     "errors": {
       "invalid_credentials": "Wrong soul code or password",
-      "initial_password_expired": "The initial password has expired. If you have a contact email, reset it yourself with “Forgot password” on the sign-in page; otherwise ask an officer to reset it",
+      "initial_password_expired": "The initial password has expired. If you have a contact email, reset it yourself with “Forgot password” on the sign-in page; otherwise ask your hall’s counter to reset it",
       "rate_limited": "Too many attempts. Try again later",
       "invalid_old_password": "The initial password is wrong",
       "password_unchanged": "The new password must differ from the old one",
@@ -5572,7 +5584,9 @@
       "rebirth_grab_full": "This month’s open places are all taken",
       "rebirth_seat_held": "You already hold a place",
       "rebirth_path_unlimited": "This path has no limit this month; no place is needed",
-      "rebirth_not_approved": "Your rebirth application is not approved yet"
+      "rebirth_not_approved": "Your rebirth application is not approved yet",
+      "account_reincarnated": "You have been reborn and the last life’s account is closed. Sign in with this life’s initial password.",
+      "account_devoured": "This life’s account is closed: the heart has gone to Ammit."
     },
     "lexicon": {
       "eg": {
@@ -5620,7 +5634,6 @@
       "appeal_once": "One appeal allowed",
       "under_review": "Under review",
       "appeal_review": "Appeal under review",
-      "no_time": "no timestamp",
       "decision": "Decision",
       "pending": "Not judged yet",
       "reconsidered": "Looked at again"
@@ -5898,14 +5911,14 @@
         "pending": "Pending · only you",
         "pending_note": "It contains a word that needs a person to check it. Others see it once it passes. Nothing is needed from you.",
         "hidden": "Hidden · others cannot see it",
-        "hidden_note": "The hall hid this; only you can still see it.",
+        "hidden_note": "This is hidden; only you can still see it. If a word hid it automatically, the hall will look at it again. If in doubt, write to the hall.",
         "comments": "{{n}} comments",
         "more": "More"
       },
       "screening": {
         "masked": "Published. Some of the text was replaced.",
         "pending_review": "Sent, under review. Only you can see it until it is approved.",
-        "hidden": "This did not pass screening and has been hidden."
+        "hidden": "This did not pass screening and is hidden for now. The hall will look at it and tell you the result."
       },
       "comment": {
         "pending": "Pending",
@@ -5913,10 +5926,11 @@
         "send": "Send",
         "reply": "Reply",
         "reply_to": "Reply to {{name}}",
-        "more": "More comments"
+        "more": "More comments",
+        "deleted_by_post_author": "Deleted by the post’s author"
       },
       "muted": {
-        "body": "You are muted: no posts or comments until then. Letters to the hall are not affected.",
+        "body": "You are muted: no posting, commenting, reacting, following or renaming until it ends. You can still delete your own content, report others and write to the hall.",
         "until": "Until {{time}}",
         "reason": "The hall’s reason: {{reason}}"
       },
@@ -5961,7 +5975,9 @@
         "name_length": "A name is 2 to 20 characters.",
         "name_sensitive": "That name contains a word that is not allowed. Try another.",
         "name_taken": "Another soul in this civilization already has that name.",
-        "short": "Me"
+        "short": "Me",
+        "name_reserved": "That name reads as a hall or an officer. Choose another.",
+        "name_limit": "You have used up today’s name changes. Try again tomorrow."
       },
       "list": {
         "following_title": "{{n}} following",
@@ -5995,7 +6011,8 @@
         "confirm": "Delete",
         "post_title": "Delete this post?",
         "comment_title": "Delete this comment?",
-        "body": "Once deleted, others can no longer see it, and it cannot be brought back."
+        "body": "Once deleted, others can no longer see it, and it cannot be brought back.",
+        "body_others": "Others will no longer see it, and it cannot be restored. Its writer will see “Deleted by the post’s author”."
       },
       "media": {
         "add": "Add images",
@@ -6327,7 +6344,9 @@
       "interrupted": "Answer interrupted",
       "answering_aria": "Answering",
       "jump_latest": "↓ Latest",
-      "history_more": "Older conversations"
+      "history_more": "Older conversations",
+      "turned_off_title": "Your hall has turned Ask off",
+      "cap_reached_title": "This month’s answers at your hall are used up; Ask opens again next month"
     },
     "history": {
       "title": "Notification history",
@@ -6537,7 +6556,8 @@
       "sheet_body": "This exports your whole record. Enter your current password to confirm it is you.",
       "sheet_next": "Request",
       "share_failed": "The share sheet did not open. Try again.",
-      "download_failed": "The file could not be fetched. Check your connection and try again."
+      "download_failed": "The file could not be fetched. Check your connection and try again.",
+      "limit": "You have used up today’s export requests; try again tomorrow. A file already made can still be fetched."
     },
     "help": {
       "title": "Help",
@@ -6583,7 +6603,9 @@
       },
       "a_disposition_by_civ": {
         "cn": "What is decided for you once a judgment is concluded: where you serve a sentence, or which path you are reborn into."
-      }
+      },
+      "group_halls": "Hall counters",
+      "visit_unset": "This hall has not listed its address or hours yet."
     },
     "feedback": {
       "kind_label": "What is it about",
@@ -6678,6 +6700,29 @@
       "grabbing": "Taking a place…",
       "grabbed": "Done: the place is held for you",
       "next_open": "Next opening: {{date}}"
+    },
+    "update_available": {
+      "title": "A new version is available",
+      "body": "Version {{version}} is ready to install. You can keep using this one.",
+      "later": "Later"
+    },
+    "waiting": {
+      "waited": "waiting {{wait}}",
+      "hall": "Waiting for the hall’s reply · {{wait}}",
+      "label": "Waiting for",
+      "until": "until {{date}}",
+      "deadline": "due {{date}}",
+      "step": {
+        "CITY_GOD": "The City God’s check",
+        "WANGSI": "Held in the City of Wrongful Death; the case opens on the day your lifespan ends",
+        "EMBALMING": "Embalming; the Hall of Two Truths comes after it",
+        "NAMELESS": "Your name is not recorded; the case opens once the hall has it",
+        "IMPROPER_BURIAL": "Your burial rites are incomplete; the case opens once the hall records them as done",
+        "FERRY": "Waiting at the Acheron to cross",
+        "DEFERRED": "The judge has set the case aside to decide later",
+        "CONFESSIONS": "The forty-two negative confessions are still being recorded",
+        "HEARING": "The judge’s verdict"
+      }
     }
   },
   "soul_push": {
@@ -6929,7 +6974,7 @@
     },
     "social_muted": {
       "title": "You are muted",
-      "body": "You are muted for {{days}} days: the circle is read-only and you cannot write to other souls."
+      "body": "You are muted for {{days}} days: you cannot post or comment in the circle, or write to other souls."
     },
     "social_muted_reason": {
       "title": "You are muted",
@@ -7400,7 +7445,7 @@
     "word_placeholder": "Word to hold back",
     "word_hint": "Lower-case substring match; new posts and comments that hit it wait for review and are hidden until then",
     "confirm_delete_title": "Delete this content?",
-    "confirm_delete_body": "It disappears from the soul app; the audit log keeps a record.",
+    "confirm_delete_body": "It disappears from the soul app; the audit log keeps a record. Posts and comments go to the recycle bin, where a hall administrator can restore them.",
     "confirm_remove_word_body": "New content will no longer be held for this word.",
     "mute_lifted": "Lifted",
     "mute_expired": "Expired",
@@ -7473,7 +7518,8 @@
       "mod_reason_placeholder": "Choose a reason",
       "mod_reason_required": "Choose a reason to hide or delete",
       "other_note_label": "Other reason",
-      "other_note_required": "Write the reason for “Other”"
+      "other_note_required": "Write the reason for “Other”",
+      "auto_hidden": "Hidden automatically for the word “{{word}}”, awaiting your decision"
     },
     "words": {
       "add_row": "Add a word",
@@ -7544,7 +7590,7 @@
     "confirm_approve_title": "Let this through?",
     "confirm_approve_body": "The report is dismissed and the content stays up; anything the word list held back is approved too.",
     "confirm_mute_title": "Mute {{name}} for {{n}} days?",
-    "confirm_mute_body": "While muted they cannot post or comment. It lifts by itself when it ends, or you can lift it early under “Mutes”.",
+    "confirm_mute_body": "While muted they cannot post, comment, react, follow or rename; they can still delete their own content and report. It lifts by itself when it ends, or you can lift it early under “Mutes”. An earlier mute is replaced by this one.",
     "tab_count_sr": ", {{n}} items"
   },
   "soul_inbox": {
@@ -7568,10 +7614,12 @@
       "closed": "The soul has been reborn; this conversation is closed",
       "not_inbox": "This is not a hall inbox",
       "chat_not_configured": "Chat is not enabled",
-      "chat_unavailable": "Chat is temporarily unavailable",
+      "chat_unavailable": "The chat service cannot be reached right now",
       "invalid_assignee": "That officer cannot take this hall’s letters",
       "not_current_hall": "This soul has been transferred elsewhere; you cannot reply for now",
-      "assigned_to_other": "Another officer is handling this letter. Take it over before replying. What you wrote is kept."
+      "assigned_to_other": "Another officer is handling this letter. Take it over before replying. What you wrote is kept.",
+      "soul_recycled": "This soul’s record is in the recycle bin; you cannot reply",
+      "not_home_hall": "This hall has a serving administrator, so the hall answers its own letters"
     },
     "folders": "Folders",
     "folder": {
@@ -7615,7 +7663,8 @@
       "saved": "Template saved",
       "deleted": "Template deleted",
       "delete_confirm": "Deleting the template “{{title}}” cannot be undone.",
-      "empty_manage": "This hall has no templates yet. Save a reply you write often, then insert it with one click."
+      "empty_manage": "This hall has no templates yet. Save a reply you write often, then insert it with one click.",
+      "created_by": "Written by {{name}}"
     },
     "assign": {
       "action": "Hand to a colleague…",
