@@ -12,7 +12,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { formatSigil } from "@soulledger/core/config/civilizationSigil";
-import { LOGIN_STATUTES } from "@/src/lib/loginStatutes";
+import { LOGIN_STATUTES, loginStatutes } from "@/src/lib/loginStatutes";
 
 const MYTHOLOGY = path.resolve(__dirname, "../../../backend/apps/actors/mythology");
 const source = fs
@@ -29,6 +29,16 @@ describe("LOGIN_STATUTES", () => {
 
   it.each(LOGIN_STATUTES.map((s) => [s.code, s]))("%s is quoted verbatim from the corpus", (_code, statute) => {
     expect(source).toContain(statute.text);
+    if (statute.textEn) expect(source).toContain(statute.textEn);
+  });
+
+  it("rotates only statutes with English of their own for an English or Kemet reader, and all of them in Chinese", () => {
+    for (const locale of ["en", "egy"]) {
+      const shown = loginStatutes(locale);
+      expect(shown.length).toBeGreaterThan(1);
+      expect(shown.filter((s) => /[㐀-鿿]/.test(s.text))).toEqual([]);
+    }
+    expect(loginStatutes("zh-Hans")).toEqual(LOGIN_STATUTES);
   });
 
   it.each(LOGIN_STATUTES.map((s) => [s.code, s]))("%s names the rulebook its code belongs to", (_code, statute) => {
