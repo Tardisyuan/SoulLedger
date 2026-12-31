@@ -404,7 +404,8 @@ ROLE_PERMISSIONS = {
     ],
     "GUARDIAN": [
         "soul.read", "soul.update", "soul.transition", "soul.export",
-        "capture.read",
+        # 拘到与交接也归守卫(用户 2027-01-01,docs/08 黑白无常是外勤执行人员;perm/0042);发牒仍归判官与管理员。
+        "capture.read", "capture.execute",
         "reincarnation.read", "reincarnation.manage",
         # ledger.manage: 增改功过记录(souls add_record / update_record)的码,2026-10-29 从 soul.update 挪来,
         # 守护者是原来靠 soul.update 写功过的角色(souls/0053)。

@@ -232,8 +232,8 @@ amend and approval alike); advisor seats of a cross-realm judgment get no approv
 | GET | /dispatch/capture-warrants/{id}/ | One warrant (`capture.read`) |
 | GET | /dispatch/capture-warrants/due/ | Living 地府 souls whose fated date has come and who have no open warrant (`{count, results}`, results capped; `capture.read`) |
 | POST | /dispatch/capture-warrants/ | Issue (`{"soul": "<uuid>", "escort"?}`, `capture.issue`). 404 `not_found`; 400 `invalid_escort`; 409 `not_diyu` / `not_alive` / `lifespan_not_ended` / `warrant_open` |
-| POST | /dispatch/capture-warrants/{id}/capture/ | Captured (`capture.execute`); 409 `wrong_status` |
-| POST | /dispatch/capture-warrants/{id}/hand-over/ | Hand over = register the death (`{"location"?}`, `capture.execute`); 409 `wrong_status` / `not_alive` |
+| POST | /dispatch/capture-warrants/{id}/capture/ | Captured (`capture.execute`, guardians too); 409 `wrong_status` / `lifespan_not_ended` (the lifespan was moved after the warrant went out) |
+| POST | /dispatch/capture-warrants/{id}/hand-over/ | Hand over = register the death (`{"location"?}`, `capture.execute`); 409 `wrong_status` / `lifespan_not_ended` / `not_alive` |
 | POST | /dispatch/capture-warrants/{id}/cancel/ | Revoke (`{"reason": ""}`, `capture.issue`); 400 `reason_required`, 409 `wrong_status` |
 
 A 地府 death registered any other way (death sync, 土地公, officer state change) hands every open warrant

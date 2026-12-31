@@ -7,7 +7,8 @@
   (`city_gods.match`,与收案同一条规则)。鬼差不指定时按功过建议:过多于功(功过余额 < 0)
   派牛头马面,其余黑白无常(用户 2026-10-29 定,与界面文案 `souls.capture.escort_hint` 同一句话;
   此前用 05 §3.2「≤ -500 大恶」那条线,与文案对不上)。
-* 拘到(`capture`):ISSUED → CAPTURED。
+* 拘到(`capture`):ISSUED → CAPTURED。拘到与交接都再看一次阳寿:发牒之后阳寿被改到以后的,409 `lifespan_not_ended`,
+  先撤牒(用户 2027-01-01;改阳寿那一头 `SoulSerializer` 也先要求撤牒)。
 * 交接(`hand_over`):CAPTURED → HANDED_OVER,并在同一事务里登记死亡(`Soul.die`,死亡日 = 拘到那天),
   案子交给发牒的城隍初审 —— 与死亡同步走的是同一个入口,不另开一套。`die()` 拒绝(灵魂已不在世)则整笔回滚。
 * 撤销(`cancel`):ISSUED / CAPTURED → CANCELLED,理由必填。
@@ -95,8 +96,7 @@ def issue(soul, escort=None) -> CaptureWarrant:
             raise CaptureRefused("not_diyu", "Only a soul of Diyu is fetched by the ghost escorts.")
         if locked.current_state != SoulState.ALIVE:
             raise CaptureRefused("not_alive", f"The soul is {locked.current_state}, not alive.")
-        if not Soul.all_objects.filter(lifespan_ended_q(hall_today(locked.tenant)), pk=locked.pk).exists():
-            raise CaptureRefused("lifespan_not_ended", "The soul's fated date has not come (or is not recorded).")
+        _assert_lifespan_ended(locked)
         if CaptureWarrant.objects.filter(soul=locked, status__in=OPEN_CAPTURE).exists():
             raise CaptureRefused("warrant_open", "This soul already has an open capture warrant.")
         # The hand-over opens the case at the city god (`Soul.die` → `city_gods.initial_fields`), which refuses a
@@ -110,6 +110,11 @@ def issue(soul, escort=None) -> CaptureWarrant:
             escort=escort or suggested_escort(locked))
         _event(warrant, "CAPTURE_WARRANT_ISSUED")
     return warrant
+
+
+def _assert_lifespan_ended(soul):
+    if not Soul.all_objects.filter(lifespan_ended_q(hall_today(soul.tenant)), pk=soul.pk).exists():
+        raise CaptureRefused("lifespan_not_ended", "The soul's fated date has not come (or is not recorded).")
 
 
 def _lock(pk) -> CaptureWarrant:
@@ -130,6 +135,7 @@ def capture(pk) -> CaptureWarrant:
     with transaction.atomic():
         warrant = _lock(pk)
         _assert_status(warrant, CaptureStatus.ISSUED)
+        _assert_lifespan_ended(warrant.soul)
         warrant.status = CaptureStatus.CAPTURED
         warrant.captured_at = timezone.now()
         warrant.save(update_fields=["status", "captured_at"])
@@ -146,6 +152,7 @@ def hand_over(pk, location: str = "") -> CaptureWarrant:
             Soul.lock(soul_id)
         warrant = _lock(pk)
         _assert_status(warrant, CaptureStatus.CAPTURED)
+        _assert_lifespan_ended(warrant.soul)
         # 先写成 HANDED_OVER,并告诉 `die()` 里的 `close_on_death` 这一张就是本次死亡的牒,不要再补发。
         warrant.status = CaptureStatus.HANDED_OVER
         warrant.handed_over_at = timezone.now()

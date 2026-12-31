@@ -954,11 +954,25 @@ class SoulSerializer(ArchiveSerializerMixin, FieldPermissionMixin, serializers.M
         birth, fated = (_date_after_write(attrs, self.instance, prefix) for prefix in ("birth", "fated_death"))
         if birth[0] is not None and fated[0] is not None and compare_historical_dates(fated, birth) < 0:
             raise serializers.ValidationError({"fated_death_date": ["The fated date is before the birth date."]})
+        self._refuse_moving_a_warranted_lifespan(attrs, fated, today)
         _reject_errors(check_soul_dates(
             _date_after_write(attrs, self.instance, "birth"),
             _date_after_write(attrs, self.instance, "death"),
         ))
         return attrs
+
+    def _refuse_moving_a_warranted_lifespan(self, attrs, fated, today) -> None:
+        """An open 勾魂牒 stands on the lifespan having ended. Moving 阳寿 to a later day (or clearing it) while one is
+        out needs the warrant revoked first (user 2027-01-01): it used to be served all the same."""
+        from apps.dispatch.models import OPEN_CAPTURE, CaptureWarrant  # cycle: dispatch.models imports souls
+
+        if self.instance is None or not _touches_dates(attrs, self.instance, "fated_death"):
+            return
+        if fated[0] is not None and compare_historical_dates(fated, (today.year, today.month, today.day)) <= 0:
+            return
+        if CaptureWarrant.objects.filter(soul=self.instance, status__in=OPEN_CAPTURE).exists():
+            raise serializers.ValidationError({"fated_death_date": [
+                "A capture warrant is out for this soul; revoke it before moving the lifespan."]}, code="warrant_open")
 
     def _refuse_rewriting_a_death(self, attrs) -> None:
         """A soul that is not alive keeps its death date, and once its case is open the date is not edited at all

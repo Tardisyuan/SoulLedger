@@ -507,7 +507,8 @@
       "updating": "Saving…",
       "location_edit_label": "Origin Location",
       "edit_title": "Edit Soul",
-      "origin_region_hint_greek": "The Greek Underworld uses this to choose the presiding judge; “Unknown” goes straight to the final review."
+      "origin_region_hint_greek": "The Greek Underworld uses this to choose the presiding judge; “Unknown” goes straight to the final review.",
+      "fated_warrant_open": "A capture warrant is still open. Revoke it on the capture card before changing the fated date."
     },
     "detail": {
       "back_to_list": "Back to souls",

@@ -507,7 +507,8 @@
       "updating": "更新中…",
       "location_edit_label": "起源地点",
       "edit_title": "编辑灵魂",
-      "origin_region_hint_greek": "希腊冥府按这一项定由谁主审；「不详」直接交终审。"
+      "origin_region_hint_greek": "希腊冥府按这一项定由谁主审；「不详」直接交终审。",
+      "fated_warrant_open": "勾魂牒还没了结。先在勾魂卡片里撤牒，再改阳寿。"
     },
     "detail": {
       "back_to_list": "返回灵魂列表",
