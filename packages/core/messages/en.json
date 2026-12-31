@@ -2779,7 +2779,7 @@
         "not_in_wangsi": "This soul is no longer held in the City of Wrongful Death.",
         "grievance_open": "This case already has a grievance.",
         "no_grievance_filed": "No grievance is awaiting review.",
-        "own_grievance": "You filed this grievance for the soul, so another officer decides whether it is upheld.",
+        "own_grievance": "You filed this grievance for the soul, so only another officer can uphold it.",
         "grievance_not_major": "Only a major or severe grievance releases the soul early.",
         "not_city_god_officer": "Only this City God’s officers or a hall administrator can review it.",
         "not_pending": "This case is concluded.",

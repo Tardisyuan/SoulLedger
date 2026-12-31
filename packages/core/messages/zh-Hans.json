@@ -2779,7 +2779,7 @@
         "not_in_wangsi": "这位亡魂已不在枉死城。",
         "grievance_open": "这件案子已有申诉。",
         "no_grievance_filed": "没有待审的申诉。",
-        "own_grievance": "这次申诉是你替亡魂提的，属实与否要由另一名官员来判。",
+        "own_grievance": "这次申诉是你替亡魂提的，判「属实」要由另一名官员来。",
         "grievance_not_major": "冤情等级须为「重」或「极重」才能提前释放。",
         "not_city_god_officer": "只有这位城隍名下的官员或殿管理员能审核。",
         "not_pending": "这件案子已结案。",

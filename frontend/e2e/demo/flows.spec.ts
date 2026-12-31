@@ -17,6 +17,7 @@ async function concludeOpen(page: Page, name: string, verdict: "PASSED" | "FAILE
   await page.getByTestId("queue-group-mine").getByTestId("queue-row").filter({ hasText: name }).getByRole("link").first().click();
   await page.waitForURL(/\/judgment\/[0-9a-f-]{36}/);
   await page.getByRole("radio").and(page.locator(`[value="${verdict}"]`)).check({ force: true });
+  await page.getByRole("textbox", { name: "判词", exact: true }).fill("依功过与证据而断。"); // no seal without words
   await page.getByRole("button", { name: "落印", exact: true }).click();
   // With the flow's stations to pick, there is one more step before the stamp.
   const next = page.getByRole("button", { name: "下一步" });
@@ -325,6 +326,7 @@ test("the case desk counts down as cases are ruled on, and the old triage addres
   expect(total).toBeGreaterThan(1);
   // 1 selects, Ctrl/⌘+Enter seals (fast-track, 2026-11-14); the row leaves at once, the ruling is sent after 5 s.
   await page.keyboard.press("1");
+  await page.locator("#desk-verdict-notes").fill("功过相抵。"); // no seal without words
   await page.keyboard.press("Control+Enter");
   await expect(page.getByTestId("desk-progress")).toContainText(`/ ${total - 1}`);
   await expect(page.getByTestId("desk-undo")).toBeHidden({ timeout: 15000 });

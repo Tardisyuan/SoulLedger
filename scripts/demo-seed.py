@@ -778,9 +778,9 @@ def seed_queue_variety(tenants):
         claims.defer(open_cases[1].pk, demo, "待阳间证人到案", may_override=False)
 
 
-def seed_wangsi(tenants, judge):
+def seed_wangsi(tenants, judge, filer):
     """枉死申诉:the demo judge sits under the hall's default city god, and the 枉死 case before it has a grievance filed
-    (the officer writes it down for the soul, `wangsi.file_grievance`). /judgment/wangsi lists it."""
+    by another officer: who files it may not uphold it. /judgment/wangsi lists it."""
     from apps.judgment import wangsi
     from apps.judgment.models import CityGodOfficer
 
@@ -789,7 +789,7 @@ def seed_wangsi(tenants, judge):
         CityGodOfficer.objects.get_or_create(citygod=god, user=judge)
     for case in Judgment.all_objects.filter(soul__name="何志远", untimely=True):
         try:
-            wangsi.file_grievance(case.pk, judge, "阳寿未尽,为恶犬所伤,失足落水而亡,非其罪也。")
+            wangsi.file_grievance(case.pk, filer, "阳寿未尽,为恶犬所伤,失足落水而亡,非其罪也。")
         except Exception as exc:
             print("  wangsi stuck:", type(exc).__name__, str(exc)[:160])
     print("wangsi grievances:", Judgment.all_objects.filter(grievance_status="FILED").count())
@@ -1142,7 +1142,7 @@ def main():
     seed_death_sync(tenants)
     seed_accounts(tenants)
     seed_rebirth_states(demo[0])
-    seed_wangsi(tenants, demo[1])
+    seed_wangsi(tenants, demo[1], demo[0])
     seed_walkable_flow(demo[3])
     seed_soul_circle()
     seed_soul_logins()
