@@ -3957,6 +3957,7 @@
     "denied_title": "This page is not for your role",
     "denied_message": "You don’t have permission to access this page or perform this action.",
     "ask_admin": "Ask your hall’s administrator.",
+    "ask_system_admin": "Ask the system administrator.",
     "go_back": "Go back",
     "needs": "This page needs the “{{names}}” permission.",
     "needs_admin": "This page is open to administrators only.",

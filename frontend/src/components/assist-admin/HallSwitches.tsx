@@ -8,6 +8,7 @@ import { QueryError } from "@/src/components/ui/PageError";
 import { ListSkeleton } from "@/components/ui/skeleton";
 import { MONO, SUBTLE, count } from "./parts";
 import { Switch } from "@/src/components/ui/Switch";
+import { tenantLabel } from "@/src/lib/domainNames";
 
 type RowState = { kind: "saved" } | { kind: "failed"; on: boolean } | undefined;
 
@@ -16,7 +17,7 @@ type RowState = { kind: "saved" } | { kind: "failed"; on: boolean } | undefined;
  * config draft (canvas 1a 三). Greyed (value kept) while the master switch is off.
  */
 export function HallSwitches({ inactiveReason }: { inactiveReason: string | null }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const halls = useAssistAdminHalls();
   const update = useUpdateAssistHall();
   const [state, setState] = useState<Record<number, RowState>>({});
@@ -51,7 +52,7 @@ export function HallSwitches({ inactiveReason }: { inactiveReason: string | null
             return (
               <tr key={hall.id} className="border-t border-[oklch(var(--color-line))]">
                 <td className="py-2">
-                  {hall.display_name} <span className={`${MONO} ${SUBTLE}`}>{hall.code}</span>
+                  {tenantLabel(t, hall, locale)} <span className={`${MONO} ${SUBTLE}`}>{hall.code}</span>
                   {reasonId && (
                     <span id={reasonId} className={`block ${SUBTLE}`}>
                       {inactiveReason}
@@ -73,7 +74,7 @@ export function HallSwitches({ inactiveReason }: { inactiveReason: string | null
                     )}
                     <Switch
                       checked={hall.assistant_enabled}
-                      label={t("assist_admin.halls.switch_label", { hall: hall.display_name })}
+                      label={t("assist_admin.halls.switch_label", { hall: tenantLabel(t, hall, locale) })}
                       disabled={Boolean(inactiveReason) || pending}
                       describedBy={reasonId}
                       onChange={(on) => write(hall.id, on)}

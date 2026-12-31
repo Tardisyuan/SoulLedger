@@ -65,7 +65,7 @@ const plaqueMeta = () => mockPlaque.mock.calls.at(-1)?.[0]?.meta as string | und
 
 const mockShowToast = jest.fn();
 const mockT = jest.fn((key: string, _params?: Record<string, string>) => key);
-let mockUser: { role: string; permissions?: string[] } | null = { role: "ADMIN" };
+let mockUser: { role: string; permissions?: string[]; tenant?: object } | null = { role: "ADMIN" };
 
 jest.mock("@/src/contexts/TenantContext", () => require("./support/mocks").tenantMock({ user: () => mockUser }));
 
@@ -320,6 +320,23 @@ describe("DashboardPage 更多 (the v3 overview, moved)", () => {
     expect(container.querySelectorAll("[data-civ-row]")).toHaveLength(4);
   });
 
+  it("a hall's own account sees its own civilization only, not three empty rows it cannot look into", async () => {
+    mockUser = { role: "ADMIN", tenant: { code: "CN_DIYU" } };
+    mockedStats.mockResolvedValue({ data: { ...baseStats, tenants: baseStats.tenants.slice(0, 1) } });
+    const { container } = renderPage();
+    await waitFor(() => expect(container.querySelector('[data-civ-row="CHINESE"]')).toHaveTextContent("3"));
+    expect([...container.querySelectorAll("[data-civ-row]")].map((r) => r.getAttribute("data-civ-row"))).toEqual(["CHINESE"]);
+  });
+
+  it("without audit.read there is no 最近动态 card, instead of one that says nothing happened", async () => {
+    mockUser = { role: "JUDGE", permissions: ["ledger.read"] };
+    mockedStats.mockResolvedValue({ data: { ...baseStats, recent_activity: [] } });
+    const { container } = renderPage();
+    await waitFor(() => expect(container.querySelector('[data-civ-row="CHINESE"]')).toHaveTextContent("3"));
+    expect(screen.queryByText("dashboard.recent_activity")).toBeNull();
+    expect(screen.queryByText("dashboard.no_activity")).toBeNull();
+  });
+
   it("draws the fixed-width histogram (每格 50, −300…+300, open ends) by the sign of each bucket — never a status colour (Design A4)", async () => {
     const { container } = renderPage();
     await found(container, "[data-histogram-bar]");
@@ -470,8 +487,8 @@ describe("DashboardPage 更多 (the v3 overview, moved)", () => {
 
     it("is not shown, and asks nothing, for someone who may open neither page", async () => {
       mockUser = { role: "VIEWER", permissions: ["ledger.read"] };
-      renderPage();
-      await screen.findByText("made a soul");
+      const { container } = renderPage();
+      await waitFor(() => expect(container.querySelector('[data-civ-row="CHINESE"]')).toHaveTextContent("3"));
       expect(screen.queryByText("dashboard.todo.approve_dispatch")).not.toBeInTheDocument();
       expect(mockedProposed).not.toHaveBeenCalled();
       expect(mockedNext).not.toHaveBeenCalled();

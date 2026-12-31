@@ -21,7 +21,17 @@ jest.mock("@/src/contexts/I18nContext", () =>
   }),
 );
 
+let mockRole = "JUDGE";
+jest.mock("@/src/contexts/TenantContext", () => ({ useTenant: () => ({ user: { role: mockRole } }) }));
+
 describe("PermissionDenied", () => {
+  it("sends an administrator to the system administrator, not to themselves", () => {
+    mockRole = "ADMIN";
+    render(<PermissionDenied />);
+    mockRole = "JUDGE";
+    expect(screen.getByTestId("permission-denied-ask")).toHaveTextContent(/^permission\.ask_system_admin$/);
+  });
+
   it("a page outside this role's doors exits to the case desk, not back (batch 36 §1.4, a judge on /social)", () => {
     const { rerender } = render(<PermissionDenied />);
     expect(screen.queryByTestId("permission-denied-to-desk")).toBeNull();

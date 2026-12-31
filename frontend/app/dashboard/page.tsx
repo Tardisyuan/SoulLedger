@@ -86,7 +86,9 @@ function DashboardContent() {
   const tabParam = searchParams.get("tab");
   const activeTab: DashboardTab = tabParam === "ledger" || tabParam === "more" ? tabParam : "overview";
 
-  const canReadLedger = usePermissions().hasPermission("ledger.read");
+  const { hasPermission } = usePermissions();
+  const canReadLedger = hasPermission("ledger.read");
+  const canReadAudit = hasPermission("audit.read");
   const { data: stats, isLoading: loading, error: queryError } = useQuery<LedgerStatsOverview>({
     queryKey: ["dashboard", "stats"],
     queryFn: async () => {
@@ -333,7 +335,8 @@ function DashboardContent() {
               {/* 按文明 — all four civilizations, one ramp step; civ colour stays out of charts. */}
               <ChartCard title={t("dashboard.souls_by_civilization")}>
                 <div className="space-y-3">
-                  {CIVILIZATION_OPTIONS.map((civ) => {
+                  {/* 殿内账号只数得到本殿:别的文明不是「没有」,是看不到,所以不画那几行。 */}
+                  {CIVILIZATION_OPTIONS.filter((civ) => !user?.tenant || loading || civCount(civ) > 0).map((civ) => {
                     const n = civCount(civ);
                     return (
                       <div
@@ -415,7 +418,7 @@ function DashboardContent() {
             {/* 趋势:日快照的折线(暂无 Design 稿,沿用 A4 的图表约定)。 */}
             <TrendsPanel />
 
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1.6fr_1fr]">
+            <div className={`grid grid-cols-1 gap-4 ${canReadAudit ? "lg:grid-cols-[1.6fr_1fr]" : ""}`}>
               {/* 按界域 — sorted descending: realms have no canonical order, so the
                   server's is arbitrary and a reader comparing magnitudes would have to
                   hunt. Each bar takes its realm type's pattern. */}
@@ -429,8 +432,8 @@ function DashboardContent() {
                 )}
               </ChartCard>
 
-              {/* 最近动态 — grouped by action. */}
-              <ChartCard title={t("dashboard.recent_activity")}>
+              {/* 最近动态 — grouped by action. 审计行只给持 audit.read 的人;没有这项就不画,不说「暂无」。 */}
+              {canReadAudit && <ChartCard title={t("dashboard.recent_activity")}>
                 {loading ? (
                   <div className="space-y-3">
                     {[0, 1, 2].map((i) => (
@@ -480,7 +483,7 @@ function DashboardContent() {
                   // speaking as if it had succeeded (the alert above says why).
                   <EmptyState title={t("dashboard.no_activity")} />
                 )}
-              </ChartCard>
+              </ChartCard>}
             </div>
             </RequirePermission>
           </>

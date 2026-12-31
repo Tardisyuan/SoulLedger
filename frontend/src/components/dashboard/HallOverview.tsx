@@ -25,6 +25,7 @@ import { civSkinOf } from "@/src/lib/civSkin";
 import type { SealCiv } from "@/src/components/plaque/Seal";
 import { UnderworldMap } from "@/src/components/realms/UnderworldMap";
 import { mapSkinOf } from "@/src/lib/underworldMap";
+import { tenantLabel } from "@/src/lib/domainNames";
 import { useCountUpOnce } from "./useCountUpOnce";
 
 /**
@@ -397,7 +398,7 @@ function TodoCard() {
     ...(canCross ? jointQ.data ?? [] : []).map((c) => ({
       key: `j-${c.id}`,
       href: `/cross-judgments/${c.id}`,
-      text: t("overview.todo.joint", { hall: localName(c, locale, "initiating_tenant_display_name") }),
+      text: t("overview.todo.joint", { hall: tenantLabel(t, { code: c.initiating_tenant_code, display_name: localName(c, locale, "initiating_tenant_display_name") }) }),
       aside: t("soul_inbox.folder.awaiting_reply"),
     })),
   ];

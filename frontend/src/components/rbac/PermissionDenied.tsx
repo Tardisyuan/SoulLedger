@@ -4,6 +4,7 @@ import { createContext, useContext } from "react";
 import Link from "next/link";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { Button, buttonVariants } from "@/src/components/ui/Button";
+import { useTenant } from "@/src/contexts/TenantContext";
 import { StatusCard } from "@/src/components/ui/PageError";
 import { PermissionWhy } from "./PermissionWhy";
 
@@ -32,6 +33,7 @@ export function PermissionDenied({ permission, exitToDesk = false }: {
   exitToDesk?: boolean;
 }) {
   const { t } = useI18n();
+  const { user } = useTenant();
   const gate = useContext(MissingPermissionContext);
   let needs: string | null = null;
   const codes = permission ? [permission] : gate && "permissions" in gate ? gate.permissions : null;
@@ -58,7 +60,7 @@ export function PermissionDenied({ permission, exitToDesk = false }: {
               <span data-testid="permission-denied-needs">{needs}</span>{" "}
             </>
           ) : null}
-          <span data-testid="permission-denied-ask">{t("permission.ask_admin")}</span>
+          <span data-testid="permission-denied-ask">{t(user?.role === "ADMIN" ? "permission.ask_system_admin" : "permission.ask_admin")}</span>
         </>
       }
       action={
