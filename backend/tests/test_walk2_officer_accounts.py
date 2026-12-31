@@ -190,9 +190,9 @@ def test_closing_an_account_writes_to_the_person(officer, boss, django_capture_o
 def test_a_wrong_password_is_in_the_halls_login_log(officer, boss):
     assert _login("mengjudge", "not-it").status_code == 401
     row = LoginLog.objects.get()
-    assert (row.user_id, row.username, row.failure_reason) == (officer.pk, "MengJudge", "bad_credentials")
-    seen = officer_client(boss).get("/api/v1/login-logs/", {"status": "FAILED"}).data["results"]
-    assert [r["username"] for r in seen] == ["MengJudge"]
+    assert (row.user_id, row.username, row.failure_reason) == (officer.pk, "mengjudge", "bad_credentials")  # as typed
+    seen = officer_client(boss).get("/api/v1/auth/login-logs/", {"status": "FAILED"}).data["results"]
+    assert [r["username"] for r in seen] == ["mengjudge"]
 
 
 def test_a_name_that_is_nobodys_is_kept_as_its_first_letters_only():
@@ -356,7 +356,7 @@ def test_requiring_two_step_tells_those_who_have_not_turned_it_on(officer, boss,
 def test_the_role_names_in_the_letters_are_the_ones_on_the_page():
     for locale, names in account_notices.ROLE_NAMES.items():
         pack = json.loads((PACKS / f"{locale}.json").read_text(encoding="utf-8"))
-        assert names == pack["users"]["roles"], locale
+        assert names == {role: name for role, name in pack["users"]["roles"].items() if role != "SOUL"}, locale
 
 
 # ── 小15 代看随对方停用而结束 ────────────────────────────────────────────────
@@ -433,7 +433,9 @@ def test_the_permission_timeline_has_the_officers_role_changes_by_name(officer, 
         c.post(f"{USERS}{officer.pk}/assign_roles/", {"extra_roles": ["VIEWER"]}, format="json")
     for query in ({}, {"resource": "user"}):
         rows = [r for r in c.get("/api/v1/audit-logs/timeline/", query).data if r["resource"] == "user"]
-        assert [(r["resource_label"], sorted(r["changes"])) for r in rows] == [("MengJudge", ["extra_roles"])], query
+        # The first save also puts an officer who has no unit into the hall's root unit.
+        assert [(r["resource_label"], sorted(r["changes"])) for r in rows] == [
+            ("MengJudge", ["extra_roles"]), ("MengJudge", ["organization"])], query
 
 
 def test_a_taken_away_grant_still_names_its_role():

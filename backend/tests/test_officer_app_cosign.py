@@ -19,7 +19,7 @@ def _cosign_url(wf, kind="approval"):
 
 def _decide(client, wf, node, verdict="PASSED"):
     return client.post(f"/api/v1/workflows/{wf.pk}/approve_node/",
-                       {"node_id": str(node.pk), "verdict": verdict}, format="json")
+                       {"node_id": str(node.pk), "verdict": verdict, "notes": "r"}, format="json")
 
 
 @pytest.fixture

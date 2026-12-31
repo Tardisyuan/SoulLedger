@@ -653,6 +653,7 @@ def test_an_unrecovered_fault_is_told_again_once_a_day(db, admin_user):
 def test_an_overdue_job_is_told_again_the_next_day(db, admin_user):
     now = timezone.now()
     job = _job("tests.scheduler_ok")
+    ScheduledJob.objects.exclude(pk=job.pk).delete()  # the seeded jobs, overdue or not by the hour the test runs
     long_ago = now - timedelta(days=3)
     ScheduledJob.objects.filter(pk=job.pk).update(created_at=long_ago)
     PeriodicTask.objects.filter(pk=job.periodic_task_id).update(date_changed=long_ago)

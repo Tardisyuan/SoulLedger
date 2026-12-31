@@ -8,6 +8,7 @@ from datetime import date, timedelta
 import pytest
 from django.utils import timezone
 
+from apps.core.dates import hall_today
 from apps.dispatch import capture
 from apps.judgment.claims import ferry_barred
 from apps.reincarnation.services import ReincarnationService, continent_fated_death
@@ -33,7 +34,7 @@ def test_the_last_lifes_fated_date_does_not_follow_into_the_next(cn_tenant):
     with pytest.raises(capture.CaptureRefused):
         capture.issue(soul)
     # 下一世死亡不再按旧阳寿判枉死。
-    assert soul.die(death_date=date.today()).untimely is False
+    assert soul.die(death_date=hall_today(cn_tenant)).untimely is False
 
 
 def test_a_fated_date_still_ahead_is_cleared_too(cn_tenant):
@@ -41,7 +42,7 @@ def test_a_fated_date_still_ahead_is_cleared_too(cn_tenant):
     later = date.today() + timedelta(days=400)
     soul = _reborn(cn_tenant, fated_death_year=later.year, fated_death_month=later.month, fated_death_day=later.day)
     assert soul.fated_death_year is None
-    assert soul.die(death_date=date.today()).untimely is False
+    assert soul.die(death_date=hall_today(cn_tenant)).untimely is False
 
 
 def test_greek_ferry_passage_and_region_are_cleared():
@@ -49,7 +50,7 @@ def test_greek_ferry_passage_and_region_are_cleared():
     soul = _reborn(gr, ferry_passage="UNBURIED", origin_region="ASIA")
     assert (soul.ferry_passage, soul.origin_region) == ("", "")
     # 拦审读的是灵魂此刻的 ferry_passage:清掉之后下一世的原审不再拦在岸边。
-    assert not ferry_barred(soul.die(death_date=date.today()))
+    assert not ferry_barred(soul.die(death_date=hall_today(gr)))
 
 
 def test_the_per_life_european_and_egyptian_facts_are_cleared(cn_tenant):
@@ -65,7 +66,7 @@ def test_the_per_life_european_and_egyptian_facts_are_cleared(cn_tenant):
 @pytest.mark.parametrize("continent, years", [("DONGSHENG", 250), ("NANZHAN", 100), ("XINIU", 500),
                                               ("BEIJULU", 1000)])
 def test_a_continent_gives_the_default_lifespan(cn_tenant, continent, years):
-    today = timezone.localdate()
+    today = hall_today(cn_tenant)
     soul = _reborn(cn_tenant, continent=continent, fated_death_year=2000, fated_death_month=1, fated_death_day=1)
     assert (soul.fated_death_year, soul.fated_death_month, soul.fated_death_day) == \
         continent_fated_death(continent, today)

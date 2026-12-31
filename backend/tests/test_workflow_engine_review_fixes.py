@@ -201,7 +201,7 @@ def test_template_nodes_carry_no_verdict_list_and_skipped_is_refused(cn):
     flow = _three_stops(cn)
     assert all(v == [] for v in flow.nodes.values_list("required_verdicts", flat=True))
     judge = sp.officer("verdict_judge", "JUDGE", cn)
-    res = officer_client(judge).post(f"/api/v1/workflows/{flow.pk}/approve_node/", {"verdict": "SKIPPED"},
+    res = officer_client(judge).post(f"/api/v1/workflows/{flow.pk}/approve_node/", {"verdict": "SKIPPED", "notes": "r"},
                                      format="json")
     assert (res.status_code, res.data["code"]) == (400, "skipped_not_a_verdict"), res.data
     flow.refresh_from_db()

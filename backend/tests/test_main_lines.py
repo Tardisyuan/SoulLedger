@@ -12,6 +12,7 @@ from django.core import mail
 from django.db.models import F
 from rest_framework.test import APIClient
 
+from apps.core.dates import hall_today
 from apps.disposition.models import Disposition
 from apps.souls.models import Soul
 from apps.tenants.models import Tenant
@@ -147,10 +148,13 @@ def test_a_purgatory_review_sends_a_serving_soul_up_to_heaven(seeded):
     second = Officer("JUDGE", eu, "ml_second_judge")  # three stops, three people (2-R10): the last is the administrator's
     soul_id = _sentenced(admin, judge, "炼狱魂", "PURGATORY")
     ask = {"soul": soul_id, "case_type": "PURGATORY_REVIEW", "reason": "涤罪已毕"}
+    # It died in 1980 and its hundred years count from then (user 2027-01-01): put the start at this year first.
+    terms = Disposition.all_objects.filter(soul_id=soul_id)
+    terms.update(term_start_year=hall_today(eu).year)
     assert not {"PURGATORY_REVIEW", "CANONIZATION"} & _offered(admin, soul_id)
     assert admin("post", "workflows/start/", ask, expect=(409,))["code"] == "purgatory_review_too_early"
     # Eleven of its hundred years later.
-    Disposition.all_objects.filter(soul_id=soul_id).update(term_start_year=F("term_start_year") - 11)
+    terms.update(term_start_year=F("term_start_year") - 11)
     assert "PURGATORY_REVIEW" in _offered(admin, soul_id)
 
     flow = admin("post", "workflows/start/", ask)

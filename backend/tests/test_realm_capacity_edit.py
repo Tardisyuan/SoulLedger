@@ -146,7 +146,8 @@ def test_a_realm_nobody_leaves_has_no_capacity(admin, cn_tenant):
     eternal = _realm("CAP_ETERNAL", cn_tenant, capacity=1)
     type(eternal).objects.filter(pk=eternal.pk).update(is_eternal=True)
     shown = admin.get(_url(eternal)).data
-    assert (shown["capacity"], shown["is_full"]) == (None, False)
+    assert shown["capacity"] is None
     refused = admin.patch(_url(eternal), {"capacity": 5}, format="json")
     assert refused.status_code == 400 and "capacity" in field_errors(refused)
-    assert admin.patch(_url(eternal), {"capacity": None}, format="json").status_code == 200
+    cleared = admin.patch(_url(eternal), {"capacity": None}, format="json")
+    assert (cleared.status_code, cleared.data["is_full"]) == (200, False)

@@ -69,11 +69,11 @@ def test_the_value_is_still_recoverable_and_ordinary_values_are_untouched(
     )
     rows = export()
     header, body = rows[0], rows[1:]
-    assert header == ["username", "email", "role", "is_active", "tenant", "create_time"]
+    assert header == ["Username", "Email", "Role", "Active", "Tenant", "Created At"]
     row = next(r for r in body if r[0].endswith("=cmd"))
     assert row[0] == "'=cmd", row
     assert row[1] == "plain@example.com", row  # an innocent cell gets no apostrophe
-    assert row[2] == "VIEWER" and row[3] == "True" and row[4] == cn_tenant.code, row
+    assert row[2:5] == ["Viewer", "Yes", cn_tenant.display_name_en or cn_tenant.display_name], row
 
 
 def test_the_ledger_and_the_user_export_share_one_rule():

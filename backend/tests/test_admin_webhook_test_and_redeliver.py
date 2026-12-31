@@ -154,14 +154,14 @@ def test_giving_up_tells_the_administrators_once_a_day_until_it_delivers(hall):
     hall["hook"].url = "https://hooks.example.com/t/secret-token"
     hall["hook"].save(update_fields=["url"])
     _delivery(hall, status=EventWebhookStatus.ABANDONED, attempt=4)
-    assert faults.tell_webhook_gave_up(hall["hook"]) == 2  # 系统管理员与本殿管理员
+    assert faults.tell_webhook_gave_up(hall["hook"]) == 3  # 系统管理员(连同播种的 sysadmin)与本殿管理员
     assert faults.tell_webhook_gave_up(hall["hook"]) == 0  # 同一天只说一次,哪怕收件人删了那条
-    UserNotification.objects.filter(user=system).delete()
+    UserNotification.objects.get(user=system).delete()  # as the inbox does: soft
     assert faults.tell_webhook_gave_up(hall["hook"]) == 0
     note = UserNotification.all_objects.get(user=system)
     assert note.notification_type == "SYSTEM_FAULT" and note.related_resource == "webhook"
     assert "hooks.example.com" in note.message and "secret-token" not in note.message
-    assert faults.remind(timezone.now() + timedelta(hours=25)) == 2  # 还没恢复:第二天再说
+    assert faults.remind(timezone.now() + timedelta(hours=25)) == 3  # 还没恢复:第二天再说
     later = _delivery(hall, status=EventWebhookStatus.SUCCESS, attempt=1)
     EventWebhookDelivery.objects.filter(pk=later.pk).update(update_time=timezone.now() + timedelta(hours=26))
     assert faults.remind(timezone.now() + timedelta(hours=60)) == 0
@@ -199,7 +199,7 @@ def test_mail_that_cannot_leave_is_told_to_the_system_administrators(db, monkeyp
         with pytest.raises(ConnectionRefusedError):
             send()
         assert mail_fault() == "ConnectionRefusedError"
-        assert faults.remind() == 1 and faults.remind() == 0
+        assert faults.remind() == 2 and faults.remind() == 0
         assert "password" not in UserNotification.objects.get(user=system).message
         monkeypatch.setattr(EmailMultiAlternatives, "send", lambda self, *a, **k: 1)
         send()

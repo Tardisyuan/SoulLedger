@@ -19,7 +19,7 @@ from apps.perm.cache import invalidate_all_permissions
 from apps.perm.models import Permission, Role, RolePermission
 from apps.scheduler import registry
 from apps.souls.models import Soul, SoulState
-from apps.tenants.models import Tenant
+from apps.tenants.models import TIMEZONE_SETTING, Tenant
 
 URL = "/api/v1/ledger/stats/trends/"
 
@@ -42,6 +42,9 @@ def world(db):
     invalidate_all_permissions()
     cn, _ = Tenant.objects.get_or_create(code="CN_DIYU", defaults={"display_name": "CN"})
     eu, _ = Tenant.objects.get_or_create(code="EU_HEAVEN_HELL", defaults={"display_name": "EU"})
+    for hall in (cn, eu):  # one calendar: the global figures cut UTC's days, a hall's its own (user 2027-01-01)
+        hall.settings = {**(hall.settings or {}), TIMEZONE_SETTING: "UTC"}
+        hall.save(update_fields=["settings"])
     role = Role.objects.create(name="CENSUS_READER", display_name="CENSUS_READER")
     perm, _ = Permission.objects.get_or_create(
         codename="ledger.read", defaults={"name": "ledger.read", "category": "ledger"},

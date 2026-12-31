@@ -226,7 +226,7 @@ def test_three_exports_a_day_and_a_failed_one_does_not_count(cn_tenant):
     with pytest.raises(svc.SoulAccountError) as refused:
         data_export.request_export(account)
     assert (refused.value.code, refused.value.status) == ("export_limit", 429)
-    SoulDataExport.objects.filter(account=account).update(created_at=timezone.now() - timedelta(hours=25))
+    SoulDataExport.objects.filter(account=account).update(requested_at=timezone.now() - timedelta(hours=25))
     assert data_export.request_export(account).pk
 
 

@@ -5,10 +5,10 @@
 每条都断言两边:范围内的不是 404,范围外的是。
 """
 import pytest
-from django.utils import timezone
 from rest_framework.request import Request
 from rest_framework.test import APIRequestFactory
 
+from apps.core.dates import hall_today
 from apps.judgment.models import CityGod, Judgment
 from apps.notifications.models import UserNotification
 from apps.souls.models import Soul, SoulState
@@ -97,7 +97,7 @@ def test_the_journal_search_does_not_total_a_soul_outside_the_scope(cn_tenant, u
         SoulRecord.objects.create(soul=soul, record_type="MERIT", category="CHARITY", description="d", weight=7,
                                   event_year=2000)
     client = officer_client(lead)
-    month = timezone.localtime().strftime("%Y-%m")
+    month = hall_today(cn_tenant).strftime("%Y-%m")
     hidden = client.get(f"/api/v1/ledger/journal/?month={month}&search=他司魂").data
     assert (hidden["received"], hidden["record_count"], hidden["count"]) == (0, 0, 0)
     shown = client.get(f"/api/v1/ledger/journal/?month={month}&search=本司魂").data

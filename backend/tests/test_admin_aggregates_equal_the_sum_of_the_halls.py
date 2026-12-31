@@ -33,6 +33,7 @@ from apps.ledger.snapshots import previous_month
 from apps.realms.models import Realm
 from apps.realms.path import SoulPathService
 from apps.souls.models import Soul, SoulState
+from apps.tenants.models import TIMEZONE_SETTING
 from tests import sentence_plan_support as plan
 
 pytestmark = pytest.mark.django_db
@@ -62,6 +63,11 @@ def _get(client, url):
 def world():
     """Four halls, mixed data, the global ADMIN's client and one ADMIN client per hall."""
     halls = {code: plan.tenant(code) for code in HALLS}
+    # One calendar for every hall: each cuts its own days and months (user 2027-01-01) and the global figures cut UTC's,
+    # so for the hours in which the halls' dates differ the sums are of different days. This file is about the sums.
+    for hall in halls.values():
+        hall.settings = {**(hall.settings or {}), TIMEZONE_SETTING: "UTC"}
+        hall.save(update_fields=["settings"])
     cn, eg, eu = halls["CN_DIYU"], halls["EG_DUAT"], halls["EU_HEAVEN_HELL"]
 
     def soul(hall, merit, demerit, state, name):

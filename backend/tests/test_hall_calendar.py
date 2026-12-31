@@ -83,14 +83,14 @@ def test_a_death_without_a_date_is_the_halls_today_and_tomorrow_is_refused(cn_te
 @pytest.mark.parametrize("held_until, held", [(MARCH_1, False), (datetime.date(2027, 3, 2), True)])
 def test_wangsi_lets_go_on_the_halls_day(cn_tenant, at, held_until, held):
     case = Judgment.objects.create(soul=Soul.objects.create(name="枉", tenant=cn_tenant), tenant=cn_tenant,
-                                   untimely=True, held_until=held_until)
+                                   civilization="CHINESE", untimely=True, held_until=held_until)
     assert wangsi.is_held(case) is held
     assert Judgment.objects.filter(claims.held_ahead_q(), pk=case.pk).exists() is held
 
 
 def test_a_term_ends_on_the_halls_day(cn_tenant, eu_tenant, at):
     def ended(tenant):
-        row = Disposition(tenant=tenant, sentence_years=1, term_start=datetime.date(2026, 3, 1))
+        row = Disposition(tenant=tenant, sentence_years=1, term_start_year=2026, term_start_month=3, term_start_day=1)
         return expiry._term_ended(row, hall_today(tenant))[1]
 
     assert (ended(cn_tenant), ended(eu_tenant)) == (True, False)
@@ -144,7 +144,7 @@ def test_the_api_refuses_a_death_or_an_event_after_today(cn_tenant, at):
     assert die.status_code == 400, die.data
     patched = client.patch(f"/api/v1/souls/{soul.pk}/", {"death_date": "2027-03-02"}, format="json")
     assert patched.status_code == 400, patched.data
-    body = {"record_type": "MERIT", "category": "charity", "description": "修桥", "weight": 1}
+    body = {"record_type": "MERIT", "category": "CHARITY", "description": "修桥", "weight": 1}
     late = client.post(f"/api/v1/souls/{soul.pk}/add_record/", {**body, "event_date": "2027-03-02"}, format="json")
     assert late.status_code == 400 and "future" in str(late.data), late.data
     today = client.post(f"/api/v1/souls/{soul.pk}/add_record/", {**body, "event_date": "2027-03-01"}, format="json")

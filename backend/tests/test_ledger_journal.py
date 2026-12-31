@@ -57,15 +57,15 @@ def cn():
 def souls(db, cn):
     a = Soul.objects.create(name="甲", tenant=cn, current_state=SoulState.ALIVE)
     b = Soul.objects.create(name="乙", tenant=cn, current_state=SoulState.ALIVE)
-    # May: opening material. June: the period. July: must not leak in.
+    # May: opening material. June: the period. July: must not leak in. Months are the hall's (UTC+8, user 2027-01-01).
     _record(a, RecordType.MERIT, 30, dt.datetime(2026, 5, 10, tzinfo=UTC))
     _record(a, RecordType.DEMERIT, 12, dt.datetime(2026, 5, 11, tzinfo=UTC))
     _record(a, RecordType.MERIT, 40, dt.datetime(2026, 6, 1, 0, 0, tzinfo=UTC), category="CHARITY")
     _record(b, RecordType.DEMERIT, 25, dt.datetime(2026, 6, 15, 8, 30, tzinfo=UTC), category="DECEPTION")
-    _record(b, RecordType.MERIT, 5, dt.datetime(2026, 6, 30, 23, 59, tzinfo=UTC), category="CHARITY")
+    _record(b, RecordType.MERIT, 5, dt.datetime(2026, 6, 30, 15, 59, tzinfo=UTC), category="CHARITY")
     # Evidence rows have no direction and are not in the ledger.
     _record(b, RecordType.JUDGMENT, 99, dt.datetime(2026, 6, 16, tzinfo=UTC))
-    _record(a, RecordType.MERIT, 77, dt.datetime(2026, 7, 1, 0, 0, tzinfo=UTC))
+    _record(a, RecordType.MERIT, 77, dt.datetime(2026, 6, 30, 16, 0, tzinfo=UTC))
     return a, b
 
 
@@ -78,7 +78,7 @@ class TestPillars:
         assert body["opening"] + body["received"] - body["disbursed"] == body["closing"]
         assert (body["record_count"], body["soul_count"], body["count"]) == (3, 2, 3)
 
-    def test_rows_are_newest_first_with_a_utc_day_and_no_evidence_rows(self, api_client, judge_user, souls):
+    def test_rows_are_newest_first_with_the_halls_day_and_no_evidence_rows(self, api_client, judge_user, souls):
         _login(api_client, judge_user, "ledger.read")
         rows = api_client.get(URL, {"month": "2026-06"}).json()["results"]
         assert [(r["weight"], r["day"]) for r in rows] == [(5, "2026-06-30"), (25, "2026-06-15"), (40, "2026-06-01")]
@@ -145,8 +145,8 @@ class TestParameters:
 
     def test_december_rolls_into_the_next_year(self, api_client, judge_user, cn):
         soul = Soul.objects.create(name="岁末", tenant=cn, current_state=SoulState.ALIVE)
-        _record(soul, RecordType.MERIT, 3, dt.datetime(2026, 12, 31, 23, 0, tzinfo=UTC))
-        _record(soul, RecordType.MERIT, 4, dt.datetime(2027, 1, 1, 0, 0, tzinfo=UTC))
+        _record(soul, RecordType.MERIT, 3, dt.datetime(2026, 12, 31, 15, 0, tzinfo=UTC))
+        _record(soul, RecordType.MERIT, 4, dt.datetime(2026, 12, 31, 16, 0, tzinfo=UTC))
         _login(api_client, judge_user, "ledger.read")
         assert api_client.get(URL, {"month": "2026-12"}).json()["received"] == 3
 
@@ -285,7 +285,7 @@ class TestExport:
         _login(api_client, admin_user, "ledger.read")
         _, *rows = _csv(api_client.get(EXPORT, {"month": "2026-06"}))
         assert "外" in {r[3] for r in rows}
-        assert len(rows) == 4
+        assert len(rows) == 5  # no hall: the month is UTC's, so 甲's row of 1 July in the hall is still June here
         body = api_client.get(URL, {"month": "2026-06"}).json()
         assert len(rows) == body["record_count"]
         assert sum(int(r[-2] or 0) for r in rows) == body["received"]

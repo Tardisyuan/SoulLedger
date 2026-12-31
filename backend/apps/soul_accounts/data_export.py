@@ -88,7 +88,7 @@ def request_export(account, *, request=None):
             if SoulDataExport.objects.filter(account=account, status__in=EXPORT_IN_PROGRESS).exists():
                 raise SoulAccountError("已经有一份资料在准备了。", "export_in_progress")
             recent = SoulDataExport.objects.filter(
-                account=account, created_at__gt=timezone.now() - timedelta(days=1)).exclude(status=DataExportStatus.FAILED)
+                account=account, requested_at__gt=timezone.now() - timedelta(days=1)).exclude(status=DataExportStatus.FAILED)
             if recent.count() >= EXPORTS_PER_DAY:
                 raise SoulAccountError("一天内最多准备三份资料,请明天再来。", "export_limit", 429)
             export = SoulDataExport.objects.create(account=account, soul=account.soul)

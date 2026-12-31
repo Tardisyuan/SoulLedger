@@ -10,11 +10,11 @@ from datetime import UTC, datetime
 
 import pytest
 from django.db import IntegrityError, connection, connections, transaction
-from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.authentication.models import User
+from apps.core.dates import hall_today
 from apps.judgment.models import Judgment, JudgmentCaseCounter, case_number_prefix
 from apps.souls.models import Soul, SoulState
 from apps.tenants.models import Tenant
@@ -44,7 +44,7 @@ def _admin(tenant, username):
 
 @pytest.mark.django_db
 def test_numbers_run_per_prefix_and_year_without_gaps(cn_tenant, eu_tenant):
-    year = timezone.localdate().year
+    year = hall_today(cn_tenant).year
     cn = [_case(cn_tenant).case_number for _ in range(3)]
     eu = _case(eu_tenant).case_number
     # 灵魂必有租户,案子的 tenant 列可空(存量与测试里的行):没有租户的案子用品牌前缀。
@@ -52,8 +52,8 @@ def test_numbers_run_per_prefix_and_year_without_gaps(cn_tenant, eu_tenant):
 
     assert cn == [f"CN-{year}-0001", f"CN-{year}-0002", f"CN-{year}-0003"]
     # 另一个租户从 1 起,不接着中国的号。
-    assert eu == f"EU-{year}-0001"
-    assert tenantless == f"SL-{year}-0001"
+    assert eu == f"EU-{hall_today(eu_tenant).year}-0001"
+    assert tenantless == f"SL-{hall_today(None).year}-0001"  # no hall: UTC's year
     assert JudgmentCaseCounter.objects.get(key=f"CN-{year}").last == 3
 
 
@@ -61,7 +61,7 @@ def test_numbers_run_per_prefix_and_year_without_gaps(cn_tenant, eu_tenant):
 def test_a_create_that_fails_gives_its_number_back(cn_tenant):
     """自动提交下(调用方没有开事务):发号与写入必须在 `save()` 自己的事务里,
     否则计数先提交、写入再失败,留下一个永远不会出现的号。"""
-    year = timezone.localdate().year
+    year = hall_today(cn_tenant).year
     _case(cn_tenant)
     soul = _soul(cn_tenant)
     with pytest.raises(IntegrityError):
@@ -73,8 +73,8 @@ def test_a_create_that_fails_gives_its_number_back(cn_tenant):
 @pytest.mark.django_db
 def test_two_tenants_sharing_a_prefix_share_one_counter(cn_tenant):
     """`CN_DIYU` 与 `CN_TEST` 前缀都是 CN:案号全局唯一,所以同一前缀只发一串号。"""
-    other = Tenant.objects.create(code="CN_TEST", display_name="cn test")
-    year = timezone.localdate().year
+    other = Tenant.objects.create(code="CN_TEST", display_name="cn test", declared_civilization="CHINESE")
+    year = hall_today(cn_tenant).year
     assert [_case(cn_tenant).case_number, _case(other).case_number] == [f"CN-{year}-0001", f"CN-{year}-0002"]
 
 
@@ -92,7 +92,7 @@ def test_the_api_shows_the_number_and_never_takes_one(cn_tenant):
     created = client.post("/api/v1/judgment/", {"soul": str(soul.pk), "case_number": "CN-1999-9999"}, format="json")
     assert created.status_code == 201, created.data
     number = created.data["case_number"]
-    assert number == f"CN-{timezone.localdate().year}-0001"
+    assert number == f"CN-{hall_today(cn_tenant).year}-0001"
     assert number != "CN-1999-9999"
 
     case = Judgment.objects.get(pk=created.data["id"])
@@ -154,7 +154,7 @@ def test_eight_cases_opened_at_once_get_eight_consecutive_numbers(cn_tenant):
     for t in threads:
         t.join(timeout=30)
 
-    year = timezone.localdate().year
+    year = hall_today(cn_tenant).year
     assert sorted(results.values()) == [f"CN-{year}-{n:04d}" for n in range(1, 9)], results
     assert JudgmentCaseCounter.objects.get(key=f"CN-{year}").last == 8
 

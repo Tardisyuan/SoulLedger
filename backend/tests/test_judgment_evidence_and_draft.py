@@ -411,9 +411,9 @@ class TestConcludeRoutesOnTheAdmittedLedger:
         merit = _record(soul, "MERIT", 60)
         _record(soul, "DEMERIT", 5)
         judgment = _judgment(soul)
-        assert weighing.weighed_verdict(weighing.scale(judgment)) == Verdict.PASSED
+        assert weighing.weighed_verdict(judgment, weighing.scale(judgment)) == Verdict.PASSED
         EvidenceAdmissionService.rule(judgment, merit.pk, admitted=False, reason="伪证")
-        assert weighing.weighed_verdict(weighing.scale(judgment)) == Verdict.FAILED
+        assert weighing.weighed_verdict(judgment, weighing.scale(judgment)) == Verdict.FAILED
         # And the inconclusive verdict sends nowhere new: no merit threshold left (01 §3.3).
         assert _route(soul, Verdict.PURGATORY, judgment) == DispositionService.EG_DUAT_ENTRY
 

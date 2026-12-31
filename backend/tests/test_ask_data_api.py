@@ -75,10 +75,10 @@ def test_an_officer_with_no_hall_is_refused_before_the_model(admin_user, cn_tena
 
 
 @pytest.mark.django_db
-def test_no_model_is_503_assistant_not_configured(cn_tenant, judge_user, stub, ran):
+def test_no_model_is_503_assistant_turned_off(cn_tenant, judge_user, stub, ran):
     enable(cn_tenant, False)
     response = officer_client(judge_user).post(URL, {"question": "几件案子"}, format="json")
-    assert (response.status_code, response.data["code"]) == (503, "assistant_not_configured")
+    assert (response.status_code, response.data["code"]) == (503, "assistant_turned_off")
     assert FakeProvider.calls == [] and ran == []
 
 
@@ -225,7 +225,7 @@ def test_a_call_refused_before_the_model_writes_one_row_too(admin_user, cn_tenan
     enable(cn_tenant, False)
     monkeypatch.setattr(service, "ALIAS", "default")  # a database, but no model
     officer_client(judge_user).post(URL, {"question": "几件案子"}, format="json")
-    _the_one_row(judge_user, cn_tenant, "assistant_not_configured", None)
+    _the_one_row(judge_user, cn_tenant, "assistant_turned_off", None)
     _audit_rows()[0].delete()
     enable(cn_tenant)
     monkeypatch.setattr(service, "ALIAS", "ask_data_never_configured")

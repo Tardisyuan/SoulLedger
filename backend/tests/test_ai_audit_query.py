@@ -115,7 +115,7 @@ def test_without_audit_read_nothing_is_sent(cn_tenant, judge_user, stub):
 def test_a_hall_without_the_assistant_falls_back_to_manual_filters(cn_tenant, hall_admin, stub):
     enable(cn_tenant, False)
     response = officer_client(hall_admin).post(URL, {"question": "删除"}, format="json")
-    assert response.status_code == 503 and response.data["code"] == "assistant_not_configured"
+    assert response.status_code == 503 and response.data["code"] == "assistant_turned_off"
     assert FakeProvider.calls == []
     assert AssistUsage.objects.get().feature == "audit_query"
 

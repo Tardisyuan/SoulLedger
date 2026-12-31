@@ -12,6 +12,7 @@ import datetime
 import pytest
 from django.utils import timezone
 
+from apps.core.dates import hall_today
 from apps.disposition.expiry import expire_for_tenant, releasable, serving
 from apps.disposition.models import Disposition
 from apps.disposition.services import DispositionService
@@ -60,7 +61,7 @@ def test_executing_a_termed_disposition_starts_serving_and_holds_the_plan(cn):
     with pytest.raises(RebirthBlocked) as blocked:
         assert_may_be_reborn(soul)
     assert blocked.value.problem_code == "term_not_served"
-    assert blocked.value.extra["term_end"]["year"] == timezone.localdate().year + 3
+    assert blocked.value.extra["term_end"]["year"] == hall_today(cn).year + 3
 
 
 def test_a_disposition_without_a_term_is_served_on_execution_as_before(cn):
@@ -85,7 +86,7 @@ def test_release_refuses_before_the_term_ends_and_releases_once_it_has(cn):
     assert soul.current_state == SoulState.DISPOSED
 
     # 起算日改到五年前:刑期已满,每日检查还没跑到 —— 官员「期满释放」。
-    Disposition.all_objects.filter(pk=disposition.pk).update(term_start_year=timezone.localdate().year - 5)
+    Disposition.all_objects.filter(pk=disposition.pk).update(term_start_year=hall_today(cn).year - 5)
     listed = mod.get(f"/api/v1/disposition/{disposition.pk}/").data
     assert listed["can_release"] is True
     done = mod.post(f"/api/v1/disposition/{disposition.pk}/release/")
@@ -102,7 +103,7 @@ def test_release_refuses_before_the_term_ends_and_releases_once_it_has(cn):
 def test_the_daily_sweep_ends_the_serving_stop_too(cn):
     soul, plan, disposition = _termed(cn, years=1)
     DispositionService.execute(disposition)
-    later = timezone.localdate() + datetime.timedelta(days=400)
+    later = hall_today(cn) + datetime.timedelta(days=400)
     assert expire_for_tenant(cn, later)["expired"] == 1
     soul.refresh_from_db()
     plan.refresh_from_db()
@@ -354,7 +355,7 @@ def test_rebirth_is_born_today_and_the_continent_lifespan_counts_from_today(cn):
     ReincarnationService.complete_rebirth(soul=soul, new_identity="新生", rebirth_form="HUMAN",
                                           rebirth_continent="NANZHAN")
     soul.refresh_from_db()
-    today = timezone.localdate()
+    today = hall_today(cn)
     assert (soul.birth_year, soul.birth_month, soul.birth_day) == (today.year, today.month, today.day)
     assert soul.fated_death_year == today.year + 100  # 南瞻部洲人寿百岁(docs/07 §人道)
 

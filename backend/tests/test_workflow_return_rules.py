@@ -511,7 +511,7 @@ def test_an_unseeded_european_and_greek_hall_get_their_regular_flows(halls):
     eu = [n.node_name for n in _judged(halls["EU_HEAVEN_HELL"]).nodes.order_by("node_order")]
     assert eu == ["基督 · 私审判", "米迦勒 · 引领入光", "基督 · 公审判"]
     wf = _judged(halls["GR_HADES"], origin_region="ASIA")
-    assert wf.current_node.node_name.startswith("Rhadamanthus")
+    assert wf.current_node.node_name.startswith("拉达曼迪斯")
 
 
 def test_a_station_naming_nobody_is_the_judge_role_not_system(halls):

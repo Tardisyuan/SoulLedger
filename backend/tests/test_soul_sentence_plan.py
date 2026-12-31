@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 
 import pytest
 
+from apps.core.dates import hall_today
 from apps.judgment.models import Judgment
 from apps.sentence_plan.models import SentenceNode, SentencePlan
 from apps.soul_push.models import PushDelivery
@@ -149,7 +150,7 @@ def test_a_station_served_abroad_carries_its_dates(cn, eg, eu):
     second = plan.node(p, 2)
     [_, current, _] = _get(client)["stations"]
     assert current["status"] == "active"
-    start = second.activated_at.date()
+    start = hall_today(eg, second.activated_at)
     assert current["started_on"] == start.isoformat()
     assert current["ends_on"] == start.replace(year=start.year + 5).isoformat()
 

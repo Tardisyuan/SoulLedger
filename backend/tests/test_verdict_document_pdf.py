@@ -189,7 +189,8 @@ def test_the_pdf_is_refused_exactly_where_the_web_page_renders_no_document(civ, 
     from types import SimpleNamespace
 
     assert verdict_pdf.has_document(SimpleNamespace(
-        is_final=True, civilization=civ, verdict=verdict, grievance_status="")) is expected
+        is_final=True, civilization=civ, verdict=verdict, grievance_status="",
+        duat_stage="")) is expected
 
 
 def test_a_delivered_case_has_no_document():

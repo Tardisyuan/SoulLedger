@@ -239,8 +239,10 @@ class SoulRefreshView(APIView):
     @extend_schema(request=SoulRefreshRequestSerializer,
                    responses={200: SoulTokenPairSerializer, 401: SoulErrorSerializer})
     def post(self, request):
+        from rest_framework_simplejwt.exceptions import TokenBackendError
         from rest_framework_simplejwt.serializers import TokenRefreshSerializer
         from rest_framework_simplejwt.settings import api_settings
+        from rest_framework_simplejwt.state import token_backend
 
         from apps.authentication.signin_sessions import SessionAwareRefreshMixin
 
@@ -251,9 +253,9 @@ class SoulRefreshView(APIView):
         # 在视图里答 401:这个视图没有认证类,序列化器里抛 AuthenticationFailed 会被 DRF 改成 403。
         raw = request.data.get("refresh")
         try:
-            # Only a string: `SoulRefreshToken(None)` would mint a new token instead of reading one.
-            user_id = SoulRefreshToken(raw if isinstance(raw, str) else "").payload.get(api_settings.USER_ID_CLAIM)
-        except TokenError:
+            # Signature and expiry only: a rebirth blacklists the token, and its owner must still be told which it was.
+            user_id = token_backend.decode(raw if isinstance(raw, str) else "").get(api_settings.USER_ID_CLAIM)
+        except TokenBackendError:
             user_id = None  # 无效令牌交给下面的序列化器,答同一句 token_not_valid
         if user_id is not None and soul_is_recycled(SoulAccount.objects.filter(user_id=user_id).first()):
             return problem(status.HTTP_401_UNAUTHORIZED, **SOUL_RECYCLED)
@@ -539,6 +541,8 @@ class MeRebirthAppealView(SoulAPIView):
 
 class MeRebirthPathChangeView(SoulAPIView):
     """答复官员提请的改道(申请里的 `path_change`)。同意即改期望的道,照原来的批准时刻排队。"""
+
+    closed_while_lost = True
 
     @extend_schema(request=MePathChangeAnswerSerializer,
                    responses={200: MeRebirthApplicationSerializer, 403: SoulErrorSerializer,

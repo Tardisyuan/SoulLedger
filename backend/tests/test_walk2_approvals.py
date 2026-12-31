@@ -7,6 +7,7 @@ from django.apps import apps as django_apps
 from django.utils import timezone
 
 from apps.audit.models import AuditLog
+from apps.authentication.models import User
 from apps.disposition.expiry import has_served_a_tenth
 from apps.judgment.models import Judgment
 from apps.souls.models import Soul
@@ -48,7 +49,8 @@ def test_a_stop_of_the_hall_administrator_is_done_by_the_one_above_and_audited()
     hall = sp.tenant("EU_HEAVEN_HELL")
     system, judge = sp.officer("w2_system", "SYSTEM_ADMIN", None), sp.officer("w2_judge", "JUDGE", hall)
     flow, [final] = _flow(hall, "ADMIN")
-    assert WorkflowService.designated_users(final, hall.pk) == [system]
+    seeded = User.objects.get(username="sysadmin")  # authentication/0030
+    assert set(WorkflowService.designated_users(final, hall.pk)) == {system, seeded}
     todo = officer_client(system).get("/api/v1/officer-app/todo/?kind=approval&offset=0").data
     assert [(row["id"], row["soul_name"]) for row in todo["items"]] == [(str(flow.pk), "过审魂")]
 

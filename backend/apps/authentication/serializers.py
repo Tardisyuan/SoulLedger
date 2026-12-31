@@ -571,7 +571,9 @@ class UserSerializer(serializers.ModelSerializer):
     def get_sole_system_admin(self, obj) -> bool:
         if obj.role != UserRole.SYSTEM_ADMIN:
             return False
-        return not User.objects.filter(role=UserRole.SYSTEM_ADMIN, is_active=True).exclude(pk=obj.pk).exists()
+        # The seeded account (authentication/0030) and one still invited have no usable password: nobody can sign in as them.
+        others = User.objects.filter(role=UserRole.SYSTEM_ADMIN, is_active=True).exclude(pk=obj.pk)
+        return not any(other.has_usable_password() for other in others)
 
     #: 邮箱已验证(官员邮箱重置密码的前提);改邮箱即变回 false。见 `User.email_verified`。
     email_verified = serializers.BooleanField(read_only=True)

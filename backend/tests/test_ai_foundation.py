@@ -35,7 +35,7 @@ def test_complete_sends_no_tools_unless_given(cn_tenant, stub):
 
 
 @pytest.mark.parametrize("hall_on, fail, code, status", [
-    (False, None, "assistant_not_configured", "not_configured"),
+    (False, None, "assistant_turned_off", "not_configured"),
     (True, "timeout", "assistant_unavailable", "unavailable"),
 ])
 def test_complete_fails_closed_and_still_counts(hall_on, fail, code, status, cn_tenant, stub):

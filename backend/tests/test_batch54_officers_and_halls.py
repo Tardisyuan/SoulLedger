@@ -265,7 +265,7 @@ class TestSetupGaps:
         Tenant.objects.create(code="GR_EMPTY", display_name="Greek", declared_civilization="GREEK")
         Tenant.objects.create(code="GR_CLOSED", display_name="Closed", declared_civilization="GREEK", is_active=False)
         rows = {r["code"]: r["missing"] for r in global_admin_client.get(self.URL).data}
-        assert rows["GR_EMPTY"] == ["judge", "soul"] and "GR_CLOSED" not in rows
+        assert rows["GR_EMPTY"] == ["judge", "admin", "soul"] and "GR_CLOSED" not in rows
         assert officer_client(judge_user).get(self.URL).status_code == 403
 
 

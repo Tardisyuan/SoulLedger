@@ -7,16 +7,16 @@ import datetime as dt
 
 import pytest
 from django.core.management import call_command
-from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.authentication.models import User, UserRole
+from apps.core.dates import hall_today
 from apps.ledger.models import BalanceSnapshot
 from apps.ledger.snapshots import month_start, previous_month, snapshot_tenant
 from apps.ledger.tasks import snapshot_balance_for_tenant
 from apps.souls.models import Soul
-from apps.tenants.models import Tenant
+from apps.tenants.models import TIMEZONE_SETTING, Tenant
 
 URL = "/api/v1/ledger/stats/overview/"
 
@@ -34,6 +34,9 @@ def _client(user, tenant=None):
 def world(db):
     cn, _ = Tenant.objects.get_or_create(code="CN_DIYU", defaults={"display_name": "CN"})
     eu, _ = Tenant.objects.get_or_create(code="EU_HEAVEN_HELL", defaults={"display_name": "EU"})
+    for hall in (cn, eu):  # one calendar: the global figures cut UTC's days, a hall's its own (user 2027-01-01)
+        hall.settings = {**(hall.settings or {}), TIMEZONE_SETTING: "UTC"}
+        hall.save(update_fields=["settings"])
     admin = User.objects.create_user(username="snap-admin", password="x", role=UserRole.ADMIN, tenant=cn)
     return cn, eu, admin
 
@@ -44,7 +47,7 @@ def _soul(tenant, merit, demerit):
 
 def _prev(tenant, count, total):
     return BalanceSnapshot.objects.create(
-        tenant=tenant, month=previous_month(timezone.now().date()), soul_count=count, balance_total=total,
+        tenant=tenant, month=previous_month(hall_today(tenant)), soul_count=count, balance_total=total,
     )
 
 
@@ -83,7 +86,7 @@ class TestWriting:
         _soul(cn, 4, 0)
         result = snapshot_balance_for_tenant(str(cn.pk))
         assert result["soul_count"] == 1
-        this_month = month_start(timezone.now().date())
+        this_month = month_start(hall_today(cn))
         assert BalanceSnapshot.objects.filter(tenant=cn, month=this_month).exists()
         assert not BalanceSnapshot.objects.filter(tenant=eu).exists()
 

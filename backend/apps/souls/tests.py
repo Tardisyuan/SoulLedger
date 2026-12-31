@@ -79,7 +79,7 @@ class TestSoulCRUD:
         assert self.soul.name == "Updated Soul"
 
     def test_delete_soul(self):
-        resp = self.admin_client.delete(f"{BASE}/{self.soul.pk}/")
+        resp = self.admin_client.delete(f"{BASE}/{self.soul.pk}/", {"reason": "录重了"}, format="json")
         assert resp.status_code == status.HTTP_204_NO_CONTENT
         self.soul.refresh_from_db()
         assert self.soul.is_deleted

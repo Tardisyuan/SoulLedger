@@ -145,6 +145,7 @@ tables:
       - {name: reassign_reason, type: varchar, granted: false, label: 改派理由(自由文本)}
       - {name: stale_since, type: timestamptz, granted: true, label: 30 天无进展起(空 = 不算积压), synonyms: [积压, 搁置, 久拖]}
       - {name: concluded_by_id, type: bigint, granted: true, label: 结案的判官(官员用户 id)}
+      - {name: sealed_on_behalf, type: boolean, granted: true, label: 由没有殿的管理员代办结案}
       - {name: city_god_id, type: uuid, granted: false, label: 初审城隍}
       - name: city_god_status
         type: varchar
