@@ -63,6 +63,8 @@ const SECTION_TITLE: Record<DispositionSection, string> = {
 const SECTION_MARK: Record<DispositionSection, string> = { pending: "甲", executing: "乙", expired: "丙" };
 /** `apps/judgment/weighing.py::unfinished_flow` 的码:前两个在 `disposition.flow_waiting`,埃及的在 `judgment.weighing.errors`。 */
 const FLOW_WAITING_APPROVAL = ["approval_in_progress", "approval_rejected", "approval_cancelled"];
+/** 执行被拒的其余原因(409),各有一句。 */
+const EXECUTE_REFUSALS = ["soul_not_disposed", "soul_lost", "plan_in_progress"];
 const FLOW_WAITING_WEIGHING = ["weighing_in_progress", "weighing_rejected", "weighing_wavers"];
 
 export default function DispositionPage() {
@@ -144,7 +146,9 @@ function DispositionPageContent() {
     },
     onError: (err: unknown) => {
       // 原审的审批流程没走完 / 被驳回(埃及:称心流程,或天平摇摆)时不执行(409,apps/judgment/weighing.py),说清是哪一条。
-      showToast(flowWaitingText(responseCode(err)) ?? t("disposition.execute_error"), "error");
+      const code = responseCode(err);
+      const refused = code && EXECUTE_REFUSALS.includes(code) ? t(`disposition.execute_refused.${code}`) : null;
+      showToast(flowWaitingText(code) ?? refused ?? t("disposition.execute_error"), "error");
     },
   });
 
@@ -164,7 +168,7 @@ function DispositionPageContent() {
     },
   });
 
-  // 行尾 ⋯:有结案判决的处置可以「归档」(后端只收有结案判决的);已归档的行给「取消归档」。
+  // 行尾 ⋯:有结案判决、已服完的处置可以「归档」(没执行或还在服刑的归档之后执行不了,灵魂没有去处;后端 409 `disposition_not_served`);已归档的行给「取消归档」。
   const rowMenu = (d: Disposition) => {
     if (!canArchive) return null;
     if (d.is_archived) {
@@ -175,7 +179,7 @@ function DispositionPageContent() {
         />
       );
     }
-    if (!d.verdict || !buttonOn("disposition.archive")) return null;
+    if (!d.verdict || !d.expired_at || !buttonOn("disposition.archive")) return null;
     return (
       <ActionsMenu
         menuLabel={`${t("common.row_actions")} · ${d.soul_name || d.soul}`}
@@ -317,15 +321,15 @@ function DispositionPageContent() {
             <TermBar term={term} />
             <span className="flex items-center justify-end gap-2 text-right font-mono text-xs tabular-nums text-[oklch(var(--color-ink-muted))]">
               {archivedMark(d)}
-              <span>
-                {term.kind === "running" && term.fraction > 0.9 && <span aria-hidden="true">◐ </span>}
-                {term.kind !== "running" ? termLabel(term, t) : term.overdue ? t("disposition.term_overdue") : t("disposition.days_left", { n: String(term.daysLeft) })}
-                {d.term_end && (
-                  <span data-testid="disposition-serving-until" className="block">
-                    {t(term.kind === "running" && term.overdue ? "disposition.overdue_since" : "disposition.serving_until", { date: formatHistoricalDate(d.term_end, locale) ?? "" })}
-                  </span>
-                )}
-              </span>
+              {/* 期满日只在期限条右端写一次。失踪的灵魂刑期停着,写它的状态,不写余天。 */}
+              {d.soul_state === "LOST" && term.kind === "running" ? (
+                <SoulStateBadge state={d.soul_state} />
+              ) : (
+                <span className="whitespace-nowrap">
+                  {term.kind === "running" && term.fraction > 0.9 && <span aria-hidden="true">◐ </span>}
+                  {term.kind !== "running" ? termLabel(term, t) : term.overdue ? t("disposition.term_overdue") : t("disposition.days_left", { n: String(term.daysLeft) })}
+                </span>
+              )}
               {d.can_release && !d.is_archived && (
                 <RequirePermission permissions="disposition.execute">
                   <Button type="button" variant="secondary" size="sm" data-testid="disposition-release" onClick={() => setReleaseTarget(d.id)}>
@@ -381,6 +385,7 @@ function DispositionPageContent() {
           hand-rolled `fixed inset-0`. */}
       <ArchiveDialog
         isOpen={archiveTarget !== null}
+        reasonRequired
         name={archiveTarget?.soul_name || archiveTarget?.soul || ""}
         onClose={() => setArchiveTarget(null)}
         onConfirm={(reason) =>

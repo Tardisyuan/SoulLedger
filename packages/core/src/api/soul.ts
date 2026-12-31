@@ -84,7 +84,7 @@ export function isMfaRequired(outcome: SoulLoginOutcome): outcome is SoulMfaRequ
  * type: `home_tenant`, `home_civilization` and `is_residing` are always present,
  * and `is_residing` is the server's word on whether the soul is away from home.
  */
-export type MeProfile = Schemas["MeProfile"];
+export type MeProfile = Schemas["MeProfile"] & { before_the_hall?: "EMBALMING" | "NAMELESS" | "IMPROPER_BURIAL" | null };
 /** What an undecided case waits for (`MeWaitingSerializer`); an unknown step is not said. Hand-written until the
  *  schema is regenerated, as is `waiting` below. */
 export type MeWaitingStep =
@@ -123,11 +123,9 @@ export type MeReincarnation = Schemas["MeReincarnation"];
 export type MeSentencePlan = Schemas["MeSentencePlan"];
 export type MeSentenceStation = Schemas["MeSentenceStation"];
 export type SentenceStationStatus = Schemas["SoulSentenceStationStatusEnum"];
-/** `target_hall` (F-REB-11: the hall a cross-civilization rebirth goes to) spelled out until the schema is
- *  regenerated; once it is, the intersection is a no-op. */
-export type MeRebirthApplication = Schemas["MeRebirthApplication"] & {
-  target_hall?: { code: string; display_name: string } | null;
-};
+/** `target_hall`: the hall of another civilization an old rebirth went to; null otherwise (rebirth stays home since
+ *  2027-01-01). `path_change`: the hall asks to take another path; answered with `answerPathChange`. */
+export type MeRebirthApplication = Schemas["MeRebirthApplication"];
 export type MeRebirthApplicationList = Schemas["MeRebirthApplicationList"];
 /** The place in this month's rebirth quota, `seat` of the list; null = the path has no limit or nothing is approved. */
 export type MeRebirthSeat = Schemas["MeRebirthSeat"];
@@ -410,13 +408,13 @@ export const soulApi = {
   sentencePlan: () => soulHttp.get<MeSentencePlan>("/me/sentence-plan/").then((r) => r.data),
   /** 审判申诉(第五十二批):本世已结案的审判(`can_appeal` / `refusal_code` / `deadline`)与各轮申诉。 */
   judgmentAppeals: () => soulHttp.get<MeJudgmentAppealList>("/me/judgment-appeals/").then((r) => r.data),
-  /** 403 `past_life_read_only`;409 `appeal_open` / `appeal_rounds_used` / `appeal_window_closed` / `not_concluded` / `not_appealable` / `no_appeal_above_minos`(希腊)/ `soul_devoured`(被阿米特吞噬)。 */
+  /** 403 `past_life_read_only`;409 `appeal_open` / `appeal_rounds_used` / `appeal_window_closed` / `not_concluded` / `not_appealable` / `no_appeal_above_minos`(希腊)/ `no_appeal_in_two_truths`(埃及)/ `passed_not_appealable`(判通过)/ `soul_devoured`(被阿米特吞噬)。 */
   //  `escalate`:上诉到本文明的多站申诉流程(上一轮一次复核维持原判之后;409 `not_escalatable`)。
   fileJudgmentAppeal: (judgment: string, reason: string, evidence = "", escalate = false) =>
     soulHttp
       .post<MeJudgmentAppeal>("/me/judgment-appeals/", { judgment, reason, evidence, escalate })
       .then((r) => r.data),
-  /** 待复核、复核中都可以撤回;撤回也算一次。409 `appeal_closed`。 */
+  /** 待复核、复核中都可以撤回;没人认领时撤回不计次,认领后撤回算一次。409 `appeal_closed`。 */
   withdrawJudgmentAppeal: (id: string) =>
     soulHttp.post<MeJudgmentAppeal>(`/me/judgment-appeals/${id}/withdraw/`).then((r) => r.data),
   /** 本人本世枉死的案子(新的在前);不是地府、没有枉死的案子是空表。 */
@@ -438,6 +436,12 @@ export const soulApi = {
       .then((r) => r.data),
   /** Take one of this month's open rebirth places. 409 `rebirth_grab_not_open` / `rebirth_grab_full` / `rebirth_seat_held` … */
   grabRebirthSeat: () => soulHttp.post<MeRebirthSeat>("/me/rebirth-applications/seat/").then((r) => r.data),
+  /** Agree to the path the hall proposes (`path_change`), or keep the one asked for. 409 `rebirth_path_not_proposed`. */
+  answerPathChange: (id: string, accept: boolean) =>
+    soulHttp
+      .post<MeRebirthApplication>(`/me/rebirth-applications/${id}/path-change/`, { accept })
+      .then((r) => r.data),
+  /** `statement` is required: an application is appealed once. */
   appeal: (id: string, statement: string) =>
     soulHttp
       .post<MeRebirthApplication>(`/me/rebirth-applications/${id}/appeal/`, { statement })
@@ -496,6 +500,10 @@ export const APPEAL_REFUSAL_CODES = [
   "past_life_read_only",
   // 希腊:米诺斯之上无可上诉(docs/02 希腊 §5.2,用户 2026-10-27)。
   "no_appeal_above_minos",
+  // 埃及:两真之殿的判决不能申诉(用户 2027-01-01)。
+  "no_appeal_in_two_truths",
+  // 判「通过」的审判不开申诉(用户 2027-01-01)。
+  "passed_not_appealable",
   // 埃及:被阿米特吞噬即不复存在，无从申诉(P2-10,用户 2026-10-27)。
   "soul_devoured",
   // 失踪期间只读,召回后再申诉(用户 2027-01-01)。
@@ -548,6 +556,7 @@ export const SOUL_ERROR_CODES = [
   "rebirth_seat_held",
   "rebirth_path_unlimited",
   "rebirth_not_approved",
+  "rebirth_path_not_proposed",
   "cooldown",
   "terminal_cosmology",
   "soul_state",

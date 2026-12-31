@@ -13,6 +13,7 @@
 from functools import cache
 
 from apps.core.problems import Refusal
+from apps.disposition.default_terms import is_long_term
 from apps.disposition.services import DispositionService as D
 from apps.judgment.models import (
     JudgmentKind,
@@ -25,10 +26,6 @@ from apps.judgment.models import (
 from apps.realms.models import RETIRED_REALM_CODES, Realm, SoulPathEntry
 from apps.realms.path import held_now
 from apps.souls.models import Civilization, Soul
-
-#: 刑期上界就是列的上界(`Disposition.sentence_years` 是 IntegerField;
-#: 现有规则只有「非负整数或 null」,这里再要求正数)。
-MAX_TERM_YEARS = 2**31 - 1
 
 #: 路由函数的严重度输入要扫的范围。
 # ponytail: 扫一段整数求像,前提是各路由的分档宽度(十殿 10、九圈 15、埃及阈值 50)
@@ -97,10 +94,14 @@ def _tenant_realms(judgment):
 def unmet_fact(soul, realm_code) -> str:
     """The recorded fact a European gate needs and this soul does not have ("" = open), by the same facts
     `D._route_european` sends a soul there on (docs/01 「系统自设」): Limbo takes only the
-    unbaptised, the sixth circle only those who denied immortality, the vestibule only the neutral."""
+    unbaptised, heaven none of them (user 2027-01-01: a PASSED unbaptised soul enters Limbo and nowhere else), the
+    sixth circle only those who denied immortality, the vestibule only the neutral."""
 
+    unbaptised = soul.baptism in (Soul.Baptism.UNBAPTISED, Soul.Baptism.BEFORE_CHRIST)
     if realm_code == D.EU_HELL_CIRCLES[D.EU_LIMBO_CIRCLE]:
-        return "" if soul.baptism in (Soul.Baptism.UNBAPTISED, Soul.Baptism.BEFORE_CHRIST) else "needs_unbaptised"
+        return "" if unbaptised else "needs_unbaptised"
+    if realm_code == D.EU_HEAVEN:
+        return "needs_baptised" if unbaptised else ""
     if realm_code == D.EU_HELL_CIRCLES[D.EU_HERESY_CIRCLE]:
         return "" if soul.denied_immortality else "needs_denied_immortality"
     if realm_code == D.EU_ANTINFERNO:
@@ -122,10 +123,11 @@ def destinations_for(judgment, verdict) -> tuple[list, list]:
     return options, rest
 
 
-def resolve_placement(judgment, verdict, *, realm_id=None, term_years=None, eternal=None):
+def resolve_placement(judgment, verdict, *, realm_id=None, term_years=None, eternal=None, term_reason=""):
     """校验判官选的发落,返回交给 `D.create_from_judgment` 的参数。
 
     容量不拦(`realm_held`):满了照收,选单上写「已满」。
+    刑期超过这扇门默认的 10 倍要写理由(`term_reason`,用户 2027-01-01),理由记进 `DISPOSITION_CREATED`。
     """
 
     if judgment.kind != JudgmentKind.ORIGINAL:
@@ -174,6 +176,11 @@ def resolve_placement(judgment, verdict, *, realm_id=None, term_years=None, eter
         raise DestinationRefusedError("This destination is eternal and takes no term", "term_not_applicable")
     if term_years is not None:
         placement.update(sentence_years=term_years, is_eternal=False)
+        if is_long_term(term_years, realm.realm_code if realm is not None else ""):
+            if not (term_reason or "").strip():
+                raise DestinationRefusedError("A term over ten times this realm's default needs a written reason",
+                                              "long_term_reason_required")
+            placement["term_reason"] = term_reason.strip()
     elif eternal is not None:
         placement["is_eternal"] = eternal
     return placement

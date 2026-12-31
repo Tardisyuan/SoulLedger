@@ -120,10 +120,19 @@ def application_of(soul):
             .order_by("-created_at").first())
 
 
+#: An open question to the soul (`rebirth.propose_path`) goes with the wait it was about.
+_PROPOSAL = {"proposed_form": "", "proposed_reason": "", "proposed_at": None}
+
+
+def _set(application, **values):
+    for field, value in values.items():
+        setattr(application, field, value)
+    application.save(update_fields=[*values, "updated_at"])
+
+
 def _hold(application, soul, source):
     """Under the soul's and the hall's locks."""
-    application.seat_month, application.seat_source, application.seat_held_at = _month(soul.tenant), source, timezone.now()
-    application.save(update_fields=["seat_month", "seat_source", "seat_held_at", "updated_at"])
+    _set(application, seat_month=_month(soul.tenant), seat_source=source, seat_held_at=timezone.now(), **_PROPOSAL)
     EventService.log(soul, "REBIRTH_SEAT_TAKEN", {
         "application_id": str(application.pk), "rebirth_form": application.desired_form,
         "source": source, "month": application.seat_month.isoformat()[:7],
@@ -187,6 +196,34 @@ def grab(soul_id) -> dict:
     return state_of(soul)
 
 
+def _why_not(soul, hall, application, form):
+    """The refusal a rebirth of `soul` into `form` meets for want of a place, or None. Under the hall's lock."""
+    limit = services.quota_of(hall).get(form)
+    if limit is None:
+        return None
+    free = left(hall, form, limit)
+    if free["total"] <= 0:
+        return services.RebirthQuotaFull(form, limit, limit - free["total"])
+    line = waiting(hall, form)
+    others = line.exclude(soul_id=soul.pk).count()
+    mine = application if application is not None and application.desired_form == form else None
+    ahead = ahead_of(mine, line) if mine is not None else others
+    if others and ahead >= free["queue"]:
+        return SeatRefused("rebirth_seat_required")
+    return None
+
+
+def assert_redirect_allowed(soul, form):
+    """An officer sends the soul to a path it did not ask for. While the path it asked for has no place for it, that
+    needs the soul's own consent (user 2027-01-01, `rebirth.propose_path`); otherwise the written reason is enough."""
+    hall = _lock_hall(soul)
+    application = application_of(soul)
+    if application is None or application.seat_month is not None:
+        return
+    if _why_not(soul, hall, application, application.desired_form) is not None:
+        raise services.RebirthPathConsentRequired(application.desired_form, form, application.proposed_form)
+
+
 def spend(soul, form):
     """The rebirth takes its place, under the soul's lock: `(quota_month, quota_source)` for the Reincarnation row.
 
@@ -199,20 +236,11 @@ def spend(soul, form):
     if application is not None and application.seat_month is not None and application.desired_form == form:
         month, source = application.seat_month, application.seat_source
     else:
-        limit = services.quota_of(hall).get(form)
-        if limit is not None:
-            free = left(hall, form, limit)
-            if free["total"] <= 0:
-                raise services.RebirthQuotaFull(form, limit, limit - free["total"])
-            line = waiting(hall, form)
-            others = line.exclude(soul_id=soul.pk).count()
-            mine = application if application is not None and application.desired_form == form else None
-            ahead = ahead_of(mine, line) if mine is not None else others
-            if others and ahead >= free["queue"]:
-                raise SeatRefused("rebirth_seat_required")
+        refusal = _why_not(soul, hall, application, form)
+        if refusal is not None:
+            raise refusal
     if application is not None:
-        application.seat_month, application.seat_source, application.seat_held_at = None, SeatSource.SPENT, None
-        application.save(update_fields=["seat_month", "seat_source", "seat_held_at", "updated_at"])
+        _set(application, seat_month=None, seat_source=SeatSource.SPENT, seat_held_at=None, **_PROPOSAL)
     return month, source
 
 

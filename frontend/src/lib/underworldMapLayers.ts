@@ -29,6 +29,8 @@ import {
 export interface StationLoad {
   held: number;
   capacity: number | null;
+  /** 永恒的去处:只进不出,不设容量,只写人数(用户 2027-01-01)。 */
+  uncapped?: true;
   /** 今日进 / 出(人次)与在押者的平均停留天数(`GET /realms/occupancy/`);null = 接口没给。不给就是没取。 */
   flow?: StationFlow;
 }
@@ -55,6 +57,7 @@ export function stationLoadsOf(
       return [r.realm_code, {
         held: o?.count ?? 0,
         capacity: r.capacity ?? null,
+        ...(r.is_eternal ? { uncapped: true as const } : {}),
         flow: o
           ? { arrived: o.arrived_today ?? null, left: o.left_today ?? null, avgDays: o.avg_stay_days ?? null }
           : { arrived: 0, left: 0, avgDays: null },
@@ -102,7 +105,9 @@ export function nodeLoads(svg: Element, byCode: ReadonlyMap<string, StationLoad>
     const held = parts.reduce((n, p) => n + p.held, 0);
     const capacity = parts.every((p) => p.capacity !== null) ? parts.reduce((n, p) => n + (p.capacity as number), 0) : null;
     const flow = mergeFlow(parts);
-    out.set(node.id, flow ? { held, capacity, flow } : { held, capacity });
+    out.set(node.id, {
+      held, capacity, ...(flow ? { flow } : {}), ...(parts.some((p) => p.uncapped) ? { uncapped: true as const } : {}),
+    });
   }
   return out;
 }
@@ -281,8 +286,9 @@ export function badgePlacement(node: Rect, width: number, mapWidth: number): { x
   return { x: Math.max(0, Math.min(mapWidth - width, Math.round(node.x - width - 4))), y, side: "left" };
 }
 
-/** 读数的字:满 / 将满前面加字形(■ / ◐,同树表图例),不只靠颜色;容量未记录写 —。 */
+/** 读数的字:满 / 将满前面加字形(■ / ◐,同树表图例),不只靠颜色;容量未记录写 —;不设容量的只写人数。 */
 export function badgeText(load: StationLoad): string {
+  if (load.uncapped) return String(load.held);
   const level = loadOf(load.held, load.capacity);
   return `${level === "full" ? "■ " : level === "near" ? "◐ " : ""}${load.held} / ${load.capacity ?? "—"}`;
 }

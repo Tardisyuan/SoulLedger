@@ -18,10 +18,11 @@ from apps.core.recycle_bin import system_void
 from apps.core.tenant import RESIDENCE_WRITE_REOPEN, reaches_hall, residence_writable
 from apps.dispatch import transfer
 from apps.dispatch.models import DispatchRecord, DispatchStatus, ParticipantRole
-from apps.disposition.default_terms import default_term_years
+from apps.disposition.default_terms import MAX_TERM_YEARS, default_term_years, is_long_term
 from apps.disposition.models import Disposition
 from apps.disposition.services import DispositionService
 from apps.events.models import EventType
+from apps.events.services import EventService
 from apps.judgment.confessions import refuse_passed_if_untruthful
 from apps.judgment.models import (
     OPEN_Q,
@@ -31,6 +32,7 @@ from apps.judgment.models import (
     hears_again,
     refuse_passed_if_five_heinous,
 )
+from apps.judgment.weighing import _claim_for
 from apps.perm.checker import check_permission
 from apps.realms.models import realm_by_code
 from apps.realms.path import SoulPathService
@@ -118,8 +120,13 @@ def normalize_changes(plan, from_tenant_code, changes, kind):
             raise PlanChangeRefusedError(f"Realm {item.get('realm_code')!r} is not a realm of {from_tenant_code}",
                                     "foreign_realm")
         years = item.get("sentence_years")
-        if years is not None and (not isinstance(years, int) or isinstance(years, bool) or years < 0):
-            raise PlanChangeRefusedError("sentence_years is a non-negative integer or null", "invalid_changes")
+        if years is not None and (not isinstance(years, int) or isinstance(years, bool)
+                                  or not 1 <= years <= MAX_TERM_YEARS):
+            raise PlanChangeRefusedError(f"sentence_years is an integer from 1 to {MAX_TERM_YEARS}, or null",
+                                         "invalid_changes")
+        if is_long_term(years, realm.realm_code) and not str(item.get("reason") or "").strip():
+            raise PlanChangeRefusedError("A term over ten times this realm's default needs a written reason",
+                                         "long_term_reason_required")
         added.append({
             "tenant_code": from_tenant_code, "realm_code": realm.realm_code, "sentence_years": years,
             "is_eternal": realm.is_eternal, "memory_reset": realm.memory_reset_mechanism or "NONE",
@@ -297,12 +304,15 @@ def _assert_may_decide(plan, req, user):
 
 
 def decide(plan, request_id, *, accept, reason, user):
-    """原审判官决定。ACCEPT 应用改动(REOPEN 则立即在原属地开重开审判,Q7);REJECT 只记。然后推进。"""
+    """原审判官决定。ACCEPT 应用改动(REOPEN 则立即在原属地开重开审判,Q7);REJECT 只记,要写理由(400 `reason_required`)。
+    然后推进。"""
     with transaction.atomic():
         soul = Soul.lock(plan.soul_id)
         plan = lock_plan(plan.pk)
         req = _locked_pending_request(plan, request_id)
         _assert_may_decide(plan, req, user)
+        if not accept and not (reason or "").strip():
+            raise PlanChangeRefusedError("Rejecting a request needs a reason", "reason_required")
         if accept:
             if plan.status not in IN_PROGRESS_PLAN_STATUSES:
                 raise PlanChangeRefusedError(f"This plan is {plan.status}", "plan_closed", status=409)
@@ -310,7 +320,7 @@ def decide(plan, request_id, *, accept, reason, user):
                 raise PlanChangeRefusedError("The plan is held on an eternal node; end that node first",
                                         "plan_held", status=409)
             if req.kind == SentenceRequestKind.REOPEN:
-                _open_reopen_judgment(soul, plan, req)
+                _open_reopen_judgment(soul, plan)
             else:
                 _apply(soul, plan, req)
         req.status = SentenceRequestStatus.ACCEPTED if accept else SentenceRequestStatus.REJECTED
@@ -486,12 +496,12 @@ def plan_amended(soul, plan, touched_codes, *, request_id=None, judgment_id=None
 # ── 重开审判(Q7、N1=(a))────────────────────────────────────────────────
 
 
-def _open_reopen_judgment(soul, plan, req):
+def _open_reopen_judgment(soul, plan):
     """批准 REOPEN:原属地**立刻**开一件重开审判,即使灵魂在外地;计划进 RETRIAL。
 
     「一个灵魂同时只能有一个未结案审判」不改(Q7 澄清):已有未结案的(情况 1 的加减项审判还没结)
     → 409 `open_judgment`,请求留在 PENDING,原审判官等它结案后再批(§4.3 表第一行)。
-    租户隔离的唯一一条写例外(`apps.core.tenant.residence_writable`)。
+    租户隔离的唯一一条写例外(`apps.core.tenant.residence_writable`)。返回新开的那件案子。
     """
     from apps.judgment.models import open_judgments  # lazy: tests patch it at its source
     from apps.judgment.services import (  # cycle: apps.judgment.services leads back here
@@ -508,7 +518,7 @@ def _open_reopen_judgment(soul, plan, req):
     if soul.is_residing and not residence_writable(soul, home, RESIDENCE_WRITE_REOPEN):
         raise PlanChangeRefusedError("Only the home tenant opens a reopened judgment", "not_home", status=403)
     try:
-        JudgmentService.open_case(
+        case = JudgmentService.open_case(
             soul, tenant=home, civilization=home.known_civilization or soul.civilization,
             court="重开审判", kind=JudgmentKind.REOPEN, amends_plan_id=plan.pk, notes="",
         )
@@ -519,6 +529,33 @@ def _open_reopen_judgment(soul, plan, req):
         _refuse_open_case(exc.open_ids)
     plan.status = SentencePlanStatus.RETRIAL
     _save(plan, "status")
+    return case
+
+
+def reopen_settled(soul, *, by=None):
+    """更正结案之后的下一步(用户 2027-01-01,`Soul.correct_settlement`,同一事务、灵魂行已锁):这一世的受刑计划重新打开、
+    进 RETRIAL,并开一件重开审判;操作人能审案就直接归他,否则留在队列里。没有计划的(早于受刑计划的结案)补一份空的。
+    重开案结案时照常加一个新的原属节点(`conclude_reopened`);撤案则计划照旧收尾,灵魂回到结案。
+    认不出文明的殿没有可开的案子,返回 None。"""
+    home = soul.home_tenant or soul.tenant
+    if home is None or home.known_civilization is None:
+        return None
+    plan = SentencePlan.all_objects.filter(soul_id=soul.pk, cycle=soul.life_index, is_deleted=False).order_by(
+        "-create_time").first()
+    if plan is None:
+        plan = SentencePlan.objects.create(soul=soul, tenant=home, cycle=soul.life_index, origin_judgment_id=(
+            Judgment.all_objects.filter(soul_id=soul.pk, cycle=soul.life_index, kind=JudgmentKind.ORIGINAL,
+                                        is_final=True, is_deleted=False)
+            .order_by("-concluded_at").values_list("pk", flat=True).first()))
+    elif plan.status not in IN_PROGRESS_PLAN_STATUSES:
+        plan.status, plan.completed_at, plan.cancel_reason = SentencePlanStatus.ACTIVE, None, ""
+        _save(plan, "status", "completed_at", "cancel_reason")
+    case = _open_reopen_judgment(soul, plan)
+    if by is not None and check_permission(by, "judgment.execute"):
+        _claim_for(case, by)
+    EventService.log(soul, "JUDGMENT_INITIATED", {
+        "judgment_id": str(case.pk), "sentence_plan_id": str(plan.pk), "reason": "SETTLEMENT_CORRECTED"})
+    return case
 
 
 def _refuse_open_case(open_ids):
@@ -548,6 +585,12 @@ def conclude_reopened(judgment):
     plan = lock_plan(judgment.amends_plan_id)
     nodes = _lock_nodes(plan)
     _refuse_undecided(soul, judgment.verdict)
+    for node in nodes:
+        # 原属地的永久刑期只有更正结案会带进重审(`reopen_settled`;平常它一立计划就完成了):新裁决取代它,
+        # 不然计划收尾时还当它永久,灵魂转不了世。
+        if node.is_home and node.status == SentenceNodeStatus.ETERNAL:
+            node.move(SentenceNodeStatus.ABORTED)
+            _save(node, "status")
     if acquitted_to_rebirth(soul.home_civilization, judgment.verdict):
         # 地府判无罪不加刑期节点(用户 2026-10-29,docs/11 第六步),而且原判的原属刑期就此撤下(2026-10-29,
         # 与申诉改判无罪同一套):受刑中的那一站记期满、COMPLETED;还没执行的原属站 REMOVED、处置由系统作废。

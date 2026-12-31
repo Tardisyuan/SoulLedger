@@ -1,6 +1,5 @@
 /**
- * app/rebirth-applications/page.tsx — list, filter, the detail dialog, and who
- * is offered the cross-civilization decision.
+ * app/rebirth-applications/page.tsx — list, filter, the detail dialog.
  *
  * The detail reads `current_step` / `can_appeal` / `cooldown_until` off the
  * application itself. `workflowApi.get` is mocked only so a regression that
@@ -12,15 +11,15 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import RebirthApplicationsPage from "@/app/rebirth-applications/page";
 import { tZh } from "./support/zhBundle";
 import { renderWithProviders } from "./support/render";
-import { mockShowToast, page, http } from "./support/mocks";
+import { page, http } from "./support/mocks";
 
 jest.mock("@soulledger/core/api", () => ({
   PAGE_SIZE: 20,
-  soulAccountsApi: { rebirthApplications: jest.fn(), decideCrossCivilization: jest.fn() },
+  soulAccountsApi: { rebirthApplications: jest.fn() },
   workflowApi: { get: jest.fn() },
 }));
 const { soulAccountsApi, workflowApi } = jest.requireMock("@soulledger/core/api") as {
-  soulAccountsApi: Record<"rebirthApplications" | "decideCrossCivilization", jest.Mock>;
+  soulAccountsApi: Record<"rebirthApplications", jest.Mock>;
   workflowApi: Record<"get", jest.Mock>;
 };
 
@@ -47,13 +46,11 @@ function application(over: Record<string, unknown> = {}) {
     appeal_workflow: null,
     cross_civilization: null,
     target_hall: null as { code: string; display_name: string } | null,
-    cross_civilization_targets: [] as { code: string; display_name: string }[],
     rejection_reason: "",
     decided_at: null,
     current_step: INITIAL_STEP as typeof INITIAL_STEP | null,
     can_appeal: false,
     cooldown_until: null as string | null,
-    can_decide_cross_civilization: false,
     first_rejection_reason: "",
     first_decided_at: null as string | null,
     created_at: "2026-09-17T00:00:00Z",
@@ -106,7 +103,6 @@ it("the detail shows the current step by node type and role, never by approver",
   expect(within(dialog).getByText(tZh("workflow.node_type.evaluation"))).toBeInTheDocument();
   expect(within(dialog).getByText(tZh("users.roles.JUDGE"))).toBeInTheDocument();
   expect(within(dialog).getByText("愿再为人")).toBeInTheDocument();
-  expect(within(dialog).getByText(tZh("soul_accounts.rebirth.cross.undecided"))).toBeInTheDocument();
   expect(within(dialog).queryByTestId("rebirth-cooldown")).toBeNull();
 });
 
@@ -169,93 +165,48 @@ it("an appealed application says the one appeal is used and labels the step as a
   expect(within(dialog).getByText("请复核")).toBeInTheDocument();
   expect(within(dialog).getByText(tZh("soul_accounts.rebirth.step_appeal"))).toBeInTheDocument();
   expect(within(dialog).getByRole("link", { name: tZh("soul_accounts.rebirth.open_workflow") })).toHaveAttribute("href", "/workflow/w2");
-  // The initial-review decision is not offered on an appeal, even to a JUDGE.
-  expect(within(dialog).queryByTestId("cross-civilization-decision")).toBeNull();
 });
 
-describe("cross-civilization", () => {
-  /* The dialog offers the decision exactly when the backend says
-   * `can_decide_cross_civilization` — the field is computed by the same function the
-   * endpoint runs. Nothing here may re-derive it from the step or the role. */
-  const HADES = { code: "GR_HADES", display_name: "Greek Underworld" };
-  const toHades = () => tZh("soul_accounts.rebirth.cross_to", { hall: tZh("organization.halls.GREEK") });
+/* Rebirth stays in its civilization (user 2027-01-01): nothing here decides it any more. */
+describe("an application an earlier review marked as crossing", () => {
+  const crossRow = (dialog: HTMLElement) => within(dialog).queryByText(tZh("soul_accounts.rebirth.fields.cross_civilization"));
 
-  it("offered when the backend says so, and crossing posts the chosen target hall (F-REB-11)", async () => {
-    as("JUDGE", "workflow.read", "workflow.approve");
-    soulAccountsApi.rebirthApplications.mockResolvedValue(
-      page([application({ can_decide_cross_civilization: true, cross_civilization_targets: [HADES] })])
-    );
-    soulAccountsApi.decideCrossCivilization.mockResolvedValue({
-      data: application({ cross_civilization: true, target_hall: HADES, can_decide_cross_civilization: true }),
-    });
-    renderPage();
-    const dialog = await openDetail();
-    const decision = within(dialog).getByTestId("cross-civilization-decision");
-    // One button per target the backend offers; no bare 「跨文明」 without a hall.
-    expect(within(decision).queryByRole("button", { name: tZh("soul_accounts.rebirth.cross.yes") })).toBeNull();
-    fireEvent.click(within(decision).getByRole("button", { name: toHades() }));
-    await waitFor(() => expect(soulAccountsApi.decideCrossCivilization).toHaveBeenCalledWith("r1", true, "GR_HADES"));
-    await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith(tZh("soul_accounts.rebirth.cross_saved"), "success"));
-  });
-
-  it("a decided cross shows where the soul goes", async () => {
+  it("already carried out: names the hall the soul went to", async () => {
     as("GUARDIAN", "workflow.read");
-    soulAccountsApi.rebirthApplications.mockResolvedValue(page([application({ cross_civilization: true, target_hall: HADES })]));
-    renderPage();
-    const dialog = await openDetail();
-    expect(within(dialog).getByText(toHades())).toBeInTheDocument();
-    expect(within(dialog).queryByText(tZh("soul_accounts.rebirth.cross.yes"))).toBeNull();
-  });
-
-  it("with no target offered, only 「本文明内」 can be chosen, and it says why", async () => {
-    as("JUDGE", "workflow.read", "workflow.approve");
-    soulAccountsApi.rebirthApplications.mockResolvedValue(page([application({ can_decide_cross_civilization: true })]));
-    renderPage();
-    const dialog = await openDetail();
-    const decision = within(dialog).getByTestId("cross-civilization-decision");
-    expect(within(decision).getAllByRole("button")).toHaveLength(1);
-    expect(within(decision).getByText(tZh("soul_accounts.rebirth.cross_no_targets"))).toBeInTheDocument();
-  });
-
-  it("a refused target is reported by its own words", async () => {
-    as("JUDGE", "workflow.read", "workflow.approve");
     soulAccountsApi.rebirthApplications.mockResolvedValue(
-      page([application({ can_decide_cross_civilization: true, cross_civilization_targets: [HADES] })])
-    );
-    soulAccountsApi.decideCrossCivilization.mockRejectedValue(http(400, { detail: "x", code: "cross_civilization_target_terminal" }));
-    renderPage();
-    const dialog = await openDetail();
-    fireEvent.click(within(within(dialog).getByTestId("cross-civilization-decision")).getByRole("button", { name: toHades() }));
-    await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith(tZh("soul_accounts.rebirth.cross_target_refused"), "error"));
-  });
-
-  it("not offered when the backend says no, even to the initial-review role holding workflow.approve", async () => {
-    as("JUDGE", "workflow.read", "workflow.approve");
-    renderPage();
-    const dialog = await openDetail();
-    expect(within(dialog).queryByTestId("cross-civilization-decision")).toBeNull();
-  });
-
-  it("does not read the step's node type: offered on a non-EVALUATION step when the backend allows it", async () => {
-    as("VIEWER", "workflow.read");
-    soulAccountsApi.rebirthApplications.mockResolvedValue(
-      page([application({ can_decide_cross_civilization: true, current_step: { node_type: "TRIAL", approver_role: "ADMIN", is_appeal: false } })])
+      page([application({ cross_civilization: true, target_hall: { code: "GR_HADES", display_name: "Greek Underworld" } })])
     );
     renderPage();
     const dialog = await openDetail();
-    expect(within(dialog).getByTestId("cross-civilization-decision")).toBeInTheDocument();
+    expect(
+      within(dialog).getByText(tZh("soul_accounts.rebirth.cross_to", { hall: tZh("organization.halls.GREEK") }))
+    ).toBeInTheDocument();
+    expect(within(dialog).queryByText(tZh("soul_accounts.rebirth.cross_cancelled"))).toBeNull();
   });
 
-  it("a 403 from the backend is reported, not swallowed", async () => {
-    as("JUDGE", "workflow.read", "workflow.approve");
-    soulAccountsApi.rebirthApplications.mockResolvedValue(page([application({ can_decide_cross_civilization: true })]));
-    soulAccountsApi.decideCrossCivilization.mockRejectedValue(http(403, { detail: "x", code: "not_the_approver" }));
+  it("still on its way: says it is carried out at home", async () => {
+    as("GUARDIAN", "workflow.read");
+    soulAccountsApi.rebirthApplications.mockResolvedValue(page([application({ cross_civilization: true })]));
     renderPage();
-    const dialog = await openDetail();
-    const decision = within(dialog).getByTestId("cross-civilization-decision");
-    fireEvent.click(within(decision).getByRole("button", { name: tZh("soul_accounts.rebirth.cross.no") }));
-    await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith(tZh("soul_accounts.rebirth.cross_not_approver"), "error"));
+    expect(within(await openDetail()).getByText(tZh("soul_accounts.rebirth.cross_cancelled"))).toBeInTheDocument();
   });
+
+  it.each([[null], [false]])("%p: no such row", async (value) => {
+    as("JUDGE", "workflow.read", "workflow.approve");
+    soulAccountsApi.rebirthApplications.mockResolvedValue(page([application({ cross_civilization: value })]));
+    renderPage();
+    expect(crossRow(await openDetail())).toBeNull();
+  });
+});
+
+it("applications stopped as EXCEPTION or RECONSIDERING can be filtered (3-小14)", async () => {
+  as("GUARDIAN", "workflow.read");
+  renderPage();
+  await screen.findByText("张三");
+  for (const status of ["EXCEPTION", "RECONSIDERING"]) {
+    fireEvent.click(screen.getByRole("button", { name: tZh(`soul_accounts.rebirth_status.${status}`) }));
+    await waitFor(() => expect(soulAccountsApi.rebirthApplications).toHaveBeenLastCalledWith({ status, page: 1 }));
+  }
 });
 
 describe("states", () => {

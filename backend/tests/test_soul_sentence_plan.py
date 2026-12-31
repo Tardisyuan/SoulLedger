@@ -4,6 +4,7 @@
 服务真正写出来的状态,而不是测试以为它会写的。
 """
 import json
+from datetime import UTC, datetime
 
 import pytest
 
@@ -90,6 +91,17 @@ def test_a_fresh_plan_is_served_at_home_with_the_rest_not_started(cn, eg, eu):
     assert data["stations"][1]["sentence_years"] == 5
 
 
+def test_station_days_are_the_halls_days_not_utcs(cn, eg, eu):
+    """UTC 前一晚 20:00 在上海已是第二天:开始与结束两天都按那一站所在殿的时区写。"""
+    cn.settings = {**(cn.settings or {}), "timezone": "Asia/Shanghai"}
+    cn.save(update_fields=["settings"])
+    _, p, client = _three_stops(cn, eg, eu)
+    SentenceNode.all_objects.filter(plan=p, order=1).update(
+        status="COMPLETED", activated_at=datetime(2026, 3, 1, 20, tzinfo=UTC), completed_at=datetime(2026, 5, 31, 20, tzinfo=UTC))
+    first = _get(client)["stations"][0]
+    assert (first["status"], str(first["started_on"]), str(first["ends_on"])) == ("done", "2026-03-02", "2026-06-01")
+
+
 def test_a_soul_without_a_plan_gets_the_empty_state(cn):
     _, client = ready_soul(cn, name="无计划")
     assert _get(client) == {"state": "none", "greek_account": "", "rebirth_open": True, "stations": []}
@@ -140,6 +152,24 @@ def test_a_station_served_abroad_carries_its_dates(cn, eg, eu):
     start = second.activated_at.date()
     assert current["started_on"] == start.isoformat()
     assert current["ends_on"] == start.replace(year=start.year + 5).isoformat()
+
+
+def test_the_souls_end_date_is_the_dispositions_lost_days_included(cn, eg, eu):
+    """走查 2027-01-01 中 20:灵魂端曾自己拿「这一站开始那天 + 刑期」算,失踪顺延不算进去。"""
+    from apps.disposition.models import Disposition
+    from apps.disposition.serializers import DispositionSerializer
+
+    soul, p, client = _three_stops(cn, eg, eu)
+    plan.serve(soul, p, 1)
+    plan.arrive(soul, p, 2)
+    plan.execute_only(soul, p, 2)
+    row = Disposition.all_objects.get(pk=plan.node(p, 2).disposition_id)
+    Disposition.all_objects.filter(pk=row.pk).update(
+        term_start_year=2025, term_start_month=3, term_start_day=1, sentence_years=30, lost_days=400)
+    row.refresh_from_db()
+    current = _get(client)["stations"][1]
+    assert (current["started_on"], current["ends_on"]) == ("2025-03-01", "2056-04-04")
+    assert DispositionSerializer(row).data["term_end"] == {"year": 2056, "month": 4, "day": 4}
 
 
 def test_a_removed_station_is_gone_entirely_and_the_rest_renumber(cn, eg, eu, judges):

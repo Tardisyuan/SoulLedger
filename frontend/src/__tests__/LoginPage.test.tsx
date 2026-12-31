@@ -110,6 +110,28 @@ describe("LoginPage · failure states (A9 §二「状态」)", () => {
     expect(mockShowToast).not.toHaveBeenCalled();
   });
 
+  it("a deactivated account with the right password: says so, and no tries left (5-U3)", async () => {
+    mockedLogin.mockRejectedValue({
+      response: { status: 401, data: { detail: "This account is deactivated.", code: "account_disabled", remaining_attempts: 3 } },
+    });
+    render(<LoginPage />);
+    fillAndSubmit();
+    expect(await screen.findByText("auth.error_disabled")).toBeInTheDocument();
+    expect(screen.getByText("auth.error_disabled_body")).toBeInTheDocument();
+    expect(screen.queryByText(/auth\.error_credentials/)).toBeNull();
+    expect(password().value).toBe("");
+  });
+
+  it("sent here because the session ended: says so; a first visit does not (6-小22)", () => {
+    window.history.pushState({}, "", "/login?expired=1");
+    const view = render(<LoginPage />);
+    expect(screen.getByTestId("login-expired")).toHaveTextContent("auth.session_expired");
+    view.unmount();
+    window.history.pushState({}, "", "/login");
+    render(<LoginPage />);
+    expect(screen.queryByTestId("login-expired")).toBeNull();
+  });
+
   it("credentials without a count: the one line, no tries sentence", async () => {
     mockedLogin.mockRejectedValue({ response: { status: 401, data: { detail: "x" } } });
     render(<LoginPage />);

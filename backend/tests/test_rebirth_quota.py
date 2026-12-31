@@ -22,7 +22,7 @@ def test_a_full_path_refuses_and_the_soul_keeps_waiting(cn_tenant):
     second.refresh_from_db()
     assert second.current_state == SoulState.REINCARNATING
     # Another path has no limit; the usage reads back per path.
-    ReincarnationService.complete_rebirth(second, rebirth_form="ANIMAL")
+    ReincarnationService.complete_rebirth(second, rebirth_form="ANIMAL", rebirth_form_reason="改道")
     usage = quota_usage(cn_tenant)
     assert usage["HUMAN"] == {"limit": 1, "used": 1, "held": 0}
     assert usage["ANIMAL"] == {"limit": None, "used": 1, "held": 0}

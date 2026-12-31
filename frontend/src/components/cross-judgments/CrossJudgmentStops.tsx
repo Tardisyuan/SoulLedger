@@ -9,6 +9,7 @@ import {
 } from "@soulledger/core/api";
 import { crossJudgmentKeys } from "@soulledger/core/query_keys";
 import { useRealms } from "@soulledger/core/hooks/useRealms";
+import { termYearsInvalid } from "@/src/lib/dispositionTerm";
 import { TENANT_CODE_TO_CIVILIZATION } from "@soulledger/core/config/civilizations";
 import { civKey } from "@soulledger/core/domain/sentenceNodeStates";
 import { resolveEnumDisplay } from "@/src/lib/domainDisplay";
@@ -73,7 +74,7 @@ function SentenceForm({ judgmentId, seat }: { judgmentId: string; seat: CrossTen
     onError: (error) => showToast(errorText(error) ?? t("sentence_plan.cross.submit_error"), "error"),
   });
 
-  const yearsInvalid = years.trim() !== "" && !/^\d+$/.test(years.trim());
+  const yearsInvalid = termYearsInvalid(years);
   return (
     <form
       className="w-full space-y-2 pt-2"

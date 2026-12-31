@@ -2,7 +2,7 @@
  * app/rebirth-applications/page.tsx — the 「缩短冷却申请」 tab: list, server-side
  * status filter, the detail dialog, and who is offered approve / reject.
  *
- * The decision is gated on `workflow.approve` (the backend's codename for
+ * The decision is gated on `reincarnation.reborn` (the backend's codename for
  * `approve/` and `reject/`); the days rule (0 ≤ days < remaining_days) is
  * applied before the round trip and the backend's `code` is read on failure.
  */
@@ -16,7 +16,6 @@ jest.mock("@soulledger/core/api", () => ({
   PAGE_SIZE: 20,
   soulAccountsApi: {
     rebirthApplications: jest.fn(),
-    decideCrossCivilization: jest.fn(),
     cooldownShortenings: jest.fn(),
     cooldownShortening: jest.fn(),
     cooldownShorteningCounts: jest.fn(),
@@ -105,8 +104,8 @@ it("the tab lists requests, shows the days left, and filters by status on the se
   await waitFor(() => expect(soulAccountsApi.cooldownShortenings).toHaveBeenLastCalledWith({ status: "REJECTED", page: 1 }));
 });
 
-it("without workflow.approve the detail shows the reason but offers no decision", async () => {
-  as("GUARDIAN", "workflow.read");
+it("without reincarnation.reborn (a judge who may approve steps) the detail shows the reason but offers no decision", async () => {
+  as("JUDGE", "workflow.read", "workflow.approve");
   renderPage();
   await openTab();
   const dialog = await openDetail();
@@ -115,7 +114,7 @@ it("without workflow.approve the detail shows the reason but offers no decision"
 });
 
 it("approves with a day count below the days left, and refuses one at or above it before calling the API", async () => {
-  as("JUDGE", "workflow.read", "workflow.approve");
+  as("ADMIN", "workflow.read", "reincarnation.reborn");
   soulAccountsApi.approveCooldownShortening.mockResolvedValue({ data: shortening({ status: "APPROVED", approved_days: 3 }) });
   renderPage();
   await openTab();
@@ -133,7 +132,7 @@ it("approves with a day count below the days left, and refuses one at or above i
 });
 
 it("pre-fills the days with the soul's wish and shows it; the officer may still edit it, and 0 is a wish", async () => {
-  as("JUDGE", "workflow.read", "workflow.approve");
+  as("ADMIN", "workflow.read", "reincarnation.reborn");
   soulAccountsApi.cooldownShortenings.mockResolvedValue(page([shortening({ desired_remaining_days: 7 })]));
   soulAccountsApi.approveCooldownShortening.mockResolvedValue({ data: shortening({ status: "APPROVED", approved_days: 5 }) });
   renderPage();
@@ -147,7 +146,7 @@ it("pre-fills the days with the soul's wish and shows it; the officer may still 
 });
 
 it("without a wish the days default to 0 and no wish line is shown; a wish of 0 is shown", async () => {
-  as("JUDGE", "workflow.read", "workflow.approve");
+  as("ADMIN", "workflow.read", "reincarnation.reborn");
   renderPage();
   await openTab();
   let dialog = await openDetail();
@@ -162,7 +161,7 @@ it("without a wish the days default to 0 and no wish line is shown; a wish of 0 
 });
 
 it("a rejection without a note is checked on press, not before: danger field, message, focus back, nothing sent", async () => {
-  as("JUDGE", "workflow.read", "workflow.approve");
+  as("ADMIN", "workflow.read", "reincarnation.reborn");
   renderPage();
   await openTab();
   const dialog = await openDetail();
@@ -184,7 +183,7 @@ it("a rejection without a note is checked on press, not before: danger field, me
 });
 
 it("a server refusal toasts the reason, keeps the dialog open and re-reads the row", async () => {
-  as("JUDGE", "workflow.read", "workflow.approve");
+  as("ADMIN", "workflow.read", "reincarnation.reborn");
   let refused = false;
   soulAccountsApi.rejectCooldownShortening.mockImplementation(async () => {
     refused = true;
@@ -209,7 +208,7 @@ it("a server refusal toasts the reason, keeps the dialog open and re-reads the r
 });
 
 it("the approve button says how many days are left, as typed", async () => {
-  as("JUDGE", "workflow.read", "workflow.approve");
+  as("ADMIN", "workflow.read", "reincarnation.reborn");
   renderPage();
   await openTab();
   const dialog = await openDetail();
@@ -246,7 +245,7 @@ it("keeps the server order (days left, ended last), with counts on the chips and
 
 it("an ended row says so in its cell; its detail offers 驳回 when the server says can_reject, never 批准 or the days", async () => {
   // 用户决定 #17(2026-11-21):冷却结束的待决申请批不了,但驳回能把它收掉。
-  as("JUDGE", "workflow.read", "workflow.approve");
+  as("ADMIN", "workflow.read", "reincarnation.reborn");
   soulAccountsApi.cooldownShortenings.mockResolvedValue(page([shortening({ remaining_days: 0, cooldown_until: null, can_reject: true })]));
   renderPage();
   await openTab();
@@ -260,7 +259,7 @@ it("an ended row says so in its cell; its detail offers 驳回 when the server s
 });
 
 it("an ended row the server says cannot be rejected has no decision area, just 关闭", async () => {
-  as("JUDGE", "workflow.read", "workflow.approve");
+  as("ADMIN", "workflow.read", "reincarnation.reborn");
   soulAccountsApi.cooldownShortenings.mockResolvedValue(page([shortening({ remaining_days: 0, cooldown_until: null, can_reject: false })]));
   renderPage();
   await openTab();
@@ -310,7 +309,7 @@ it("after an approval the remaining figure is labelled as the days left with it 
 });
 
 it("a decided or expired request offers no decision even to an approver", async () => {
-  as("JUDGE", "workflow.read", "workflow.approve");
+  as("ADMIN", "workflow.read", "reincarnation.reborn");
   soulAccountsApi.cooldownShortenings.mockResolvedValue(
     page([shortening({ status: "REJECTED", decision_note: "理由不足", decided_by_username: "judge", decided_at: "2026-10-09T00:00:00Z" })])
   );

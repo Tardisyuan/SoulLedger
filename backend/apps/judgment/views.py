@@ -1251,6 +1251,9 @@ class JudgmentViewSet(JudgmentAIActionsMixin, NegativeConfessionActionsMixin, Ca
         serializer = JudgmentCitationWriteSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         claims.assert_may_edit(judgment, request, "cite")
+        if judgment.is_open and judgment.claimed_by_id is None:
+            # 没人办的案子不收引用(用户 2027-01-01):调拨把「有引用」读成「有人在办」。
+            return problem(status.HTTP_409_CONFLICT, "not_claimed", "Claim this case before citing on it.")
         try:
             StatuteCitationService.assert_amendable(judgment)
         except CitationRefusedError as exc:
@@ -1426,23 +1429,29 @@ class JudgmentViewSet(JudgmentAIActionsMixin, NegativeConfessionActionsMixin, Ca
             if retrial is None:
                 return problem(status.HTTP_409_CONFLICT, "cannot_reopen",
                                "The soul has already been placed; reopen or appeal instead.")
+            claims.tell_holder(retrial, judgment.concluded_by_id, request.user, "judgment_case_reopened_for_you")
         return Response(JudgmentSerializer(retrial, context=self.get_serializer_context()).data,
                         status=status.HTTP_201_CREATED)
 
-    @extend_schema(request=None, responses={201: JudgmentSerializer, 403: JudgmentClaimRefusalSerializer,
-                                            409: JudgmentClaimRefusalSerializer})
+    @extend_schema(request=ReasonSerializer, responses={201: JudgmentSerializer, 403: JudgmentClaimRefusalSerializer,
+                                                        409: JudgmentClaimRefusalSerializer})
     @action(detail=True, methods=["post"], url_path="withdraw-conclusion")
     def withdraw_conclusion(self, request, pk=None):
         """The officer who sealed an original case takes the seal back before any approver acted (2026-11-14).
 
         `weighing.withdraw_conclusion`: the approval flow ends CANCELLED, the disposition and plan are voided, the soul
-        is back in JUDGING and a new case is opened, claimed by the caller; 201 answers that case. The window and the
+        is back in JUDGING and a new case is opened, claimed by the caller; 201 answers that case. `reason` is required
+        (400 `reason_required`) and kept in the event. An early death marked in error is the hall lead's to take back
+        (`judgment.assign`), until the soul is sent on. The window and the
         refusals are `weighing.withdrawal_refusal`'s: 403 `not_your_seal`; 409 `not_withdrawable`, `no_pending_flow`,
         `cross_judgment_merged`, `approval_started`, `cannot_withdraw`. The case is reached through `get_object()`, so
         another hall's case is a 404 like any other.
         """
         judgment = self.get_object()
-        retrial = weighing.withdraw_conclusion(judgment, request.user)
+        reason = read_reason(request).strip()
+        if not reason:
+            return problem(status.HTTP_400_BAD_REQUEST, "reason_required", "Say why the seal is taken back.")
+        retrial = weighing.withdraw_conclusion(judgment, request.user, reason)
         return Response(JudgmentSerializer(retrial, context=self.get_serializer_context()).data,
                         status=status.HTTP_201_CREATED)
 
@@ -1466,7 +1475,8 @@ class JudgmentViewSet(JudgmentAIActionsMixin, NegativeConfessionActionsMixin, Ca
         are optional; none given = the automatic routing, unchanged. Refusals
         carry a `code`: realm_not_found, realm_not_allowed (with
         `blocked_reason` when the soul's record lacks the gate's fact), term_conflict,
-        term_not_applicable, eternal_not_allowed, destination_not_applicable. There is
+        term_not_applicable, eternal_not_allowed, destination_not_applicable,
+        long_term_reason_required (over ten times the realm's default without `term_reason`). There is
         no undo window: the conclusion is written when this call returns.
 
         `fail_reasons` / `fail_reason_note` (v4 D6): a FAILED original case needs
@@ -1478,6 +1488,10 @@ class JudgmentViewSet(JudgmentAIActionsMixin, NegativeConfessionActionsMixin, Ca
         (`incurable_is_eternal_in_tartarus`). All refusals 400 with a `code`.
 
         `notes` (判词) may not be blank: 400 `note_required`, after every other refusal.
+
+        A weighed (Egyptian) case is sealed only once its 42 denials have all been heard: 409 `denials_unheard`.
+        Hearing a case again is limited: 409 `wavering_used` (Egypt, once), 403 `retry_needs_lead` (elsewhere, the
+        third time on, without `judgment.assign`). The new case is claimed for the officer who had this one.
         """
         judgment = self.get_object()
         if judgment.is_final:
@@ -1504,6 +1518,7 @@ class JudgmentViewSet(JudgmentAIActionsMixin, NegativeConfessionActionsMixin, Ca
                 destination_realm_id=serializer.validated_data.get("destination_realm_id"),
                 term_years=serializer.validated_data.get("term_years"),
                 eternal=serializer.validated_data.get("eternal"),
+                term_reason=serializer.validated_data.get("term_reason", ""),
                 by=request.user,
                 skip_node_orders=serializer.validated_data.get("skip_node_orders") or (),
                 fail_reasons=serializer.validated_data.get("fail_reasons") or (),
@@ -1512,6 +1527,7 @@ class JudgmentViewSet(JudgmentAIActionsMixin, NegativeConfessionActionsMixin, Ca
                 greek_curability=serializer.validated_data.get("greek_curability", ""),
                 require_fail_reason=True,  # 只有结案接口要求理由(v4 D6);进程内的服务调用不要求
                 require_notes=True,  # 判词必填(2026-12-31),同上
+                require_all_heard=True,  # 42 条否定告白听完才落印(2027-01-01),同上
             )
         except CitationRefusedError as exc:
             if exc.code:  # `statute_retired` (F-JUDG-13): 409 with the retired articles named

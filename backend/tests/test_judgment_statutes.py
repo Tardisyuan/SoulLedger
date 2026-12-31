@@ -34,6 +34,7 @@ import uuid
 
 import pytest
 from django.core.exceptions import ValidationError
+from django.utils import timezone
 
 from apps.actors.models import Actor, ActorRole
 from apps.judgment.models import (
@@ -401,6 +402,19 @@ class TestConclusionRecordsGrounds:
 
 @pytest.mark.django_db
 class TestCitationAPI:
+    @pytest.fixture(autouse=True)
+    def _claimed(self, admin_user, cn_judgment):
+        """An open case takes grounds only once somebody has claimed it (user 2027-01-01)."""
+        Judgment.all_objects.filter(pk=cn_judgment.pk).update(claimed_by=admin_user, claimed_at=timezone.now())
+        cn_judgment.refresh_from_db()
+
+    def test_an_unclaimed_case_takes_no_ground(self, admin_client, cn_judgment, cn_statute):
+        Judgment.all_objects.filter(pk=cn_judgment.pk).update(claimed_by=None, claimed_at=None)
+        response = admin_client.post(f"/api/v1/judgment/{cn_judgment.id}/citations/",
+                                     {"statute": str(cn_statute.id)}, format="json")
+        assert (response.status_code, response.data["code"]) == (409, "not_claimed")
+        assert not JudgmentCitation.all_objects.filter(judgment=cn_judgment).exists()
+
     def test_post_records_a_ground(self, admin_client, cn_judgment, cn_statute):
         response = admin_client.post(
             f"/api/v1/judgment/{cn_judgment.id}/citations/",

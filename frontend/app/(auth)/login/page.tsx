@@ -73,6 +73,7 @@ const LOGIN_LIMIT = { windowMinutes: 15 } as const;
 
 type LoginFailure =
   | { kind: "credentials"; remaining: number | null }
+  | { kind: "disabled" }
   | { kind: "locked"; until: Date }
   | { kind: "throttled" }
   | { kind: "network" };
@@ -193,6 +194,7 @@ function PasswordLogin() {
   const [form, setForm] = useState({ username: "", password: "" });
   const [remember, setRemember] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [expired, setExpired] = useState(false);
   /** The account this device remembers (W3, F4): its card stands in for the username box. */
   const [known, setKnown] = useState<LastAccount | null>(null);
   useEffect(() => {
@@ -218,6 +220,9 @@ function PasswordLogin() {
     if (params.get("help") === "1") setHelpOpen(true);
     // `proxy.ts` sent the visitor here from a page: back there after sign-in (W1). Validated in `returnTo.ts`.
     rememberReturnTo(params.get("redirect"));
+    // The session ended under them (6-小22): sent here by a 401 (`expired`), or by `proxy.ts` because the sign-in
+    // cookie ran out -- told apart from a first visit by the account this browser still holds from last time.
+    setExpired(params.get("expired") === "1" || (params.has("redirect") && window.localStorage.getItem("soulledger_user") !== null));
     // From a landing card: this civilization's colour until a sign-in decides the real one.
     const civ = params.get("civ");
     if (civ && ["cn", "eu", "eg", "gr"].includes(civ)) document.documentElement.dataset.civ = civ;
@@ -316,6 +321,12 @@ function PasswordLogin() {
         setFailure({ kind: "network" });
         return;
       }
+      // 密码对、账号停用了(5-U3):再试也没用,所以不说还剩几次。
+      if (responseCode(err) === "account_disabled") {
+        setFailure({ kind: "disabled" });
+        setForm((f) => ({ ...f, password: "" }));
+        return;
+      }
       // 账号或密码不对:密码清空,账号保留,焦点回到密码框。字段本身不标红,提示框不说哪个错。
       setFailure({ kind: "credentials", remaining: typeof data?.remaining_attempts === "number" ? data.remaining_attempts : null });
       setForm((f) => ({ ...f, password: "" }));
@@ -352,6 +363,14 @@ function PasswordLogin() {
                 {t("auth.error_attempts_body", { n: String(failure.remaining), m: String(LOGIN_LIMIT.windowMinutes) })}
               </p>
             ) : null}
+          </>
+        ) : failure.kind === "disabled" ? (
+          <>
+            <p className="font-medium text-[oklch(var(--color-danger))]">
+              <span aria-hidden="true">! </span>
+              {t("auth.error_disabled")}
+            </p>
+            <p className="mt-1 text-xs text-[oklch(var(--color-ink-muted))]">{t("auth.error_disabled_body")}</p>
           </>
         ) : failure.kind === "locked" ? (
           <>
@@ -398,6 +417,15 @@ function PasswordLogin() {
           </div>
 
           {notice}
+          {expired && !failure ? (
+            <p
+              role="status"
+              data-testid="login-expired"
+              className="rounded-control border border-[oklch(var(--color-line))] bg-[oklch(var(--color-canvas))] px-4 py-3 text-sm text-[oklch(var(--color-ink))]"
+            >
+              {t("auth.session_expired")}
+            </p>
+          ) : null}
 
           {civilizations.length > 0 && (
             <section aria-labelledby="login-civilization-label" className="flex flex-col gap-2">

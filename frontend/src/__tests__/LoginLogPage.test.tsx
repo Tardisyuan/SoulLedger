@@ -65,7 +65,7 @@ beforeEach(() => {
   loginLogsApi.list.mockResolvedValue(
     page([
       row(),
-      row({ id: 2, username: "hacker", status: "FAILED", failure_reason: "密码错误", timestamp: "2026-10-03T09:00:00Z" }),
+      row({ id: 2, username: "hacker", status: "FAILED", failure_reason: "bad_credentials", timestamp: "2026-10-03T09:00:00Z" }),
       row({ id: 3, username: "yama", timestamp: "2026-10-02T09:00:00Z", ip_address: null, user_agent: "" }),
     ])
   );
@@ -95,7 +95,8 @@ describe("access", () => {
     expect(screen.getAllByText("day(2)")).toHaveLength(1);
     const failed = screen.getAllByRole("row").find((r) => within(r).queryByText("hacker"))!;
     expect(within(failed).getByText(tZh("audit.login_log.status.FAILED"))).toBeInTheDocument();
-    expect(within(failed).getByText("密码错误")).toBeInTheDocument();
+    expect(within(failed).getByText(tZh("audit.login_log.reason.bad_credentials"))).toBeInTheDocument();
+    expect(within(failed).queryByText("bad_credentials")).toBeNull();
     // `selector: "span"`: the status chip's <option> carries the same label.
     expect(screen.getAllByText(tZh("audit.login_log.status.SUCCESS"), { selector: "span" })).toHaveLength(2);
     // Rows 1 and 2 carry the IP; row 3 (ip_address: null) renders a missing-value mark instead.

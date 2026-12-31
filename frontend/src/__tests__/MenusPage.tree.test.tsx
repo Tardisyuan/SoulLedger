@@ -89,3 +89,18 @@ it("on a phone only the roots are drawn until one is opened", async () => {
     window.matchMedia = original;
   }
 });
+
+it("a refused parent or path is said under its own field, and the editor stays open (5-小4, 小5)", async () => {
+  (menusApi.listAll as jest.Mock).mockResolvedValue([menu(1, "home", null)]);
+  (menusApi.update as jest.Mock).mockRejectedValue({
+    response: { status: 400, data: { code: "invalid", errors: [{ field: "parent", code: "menu_loop", detail: "x" }, { field: "path", code: "path_taken", detail: "y" }] } },
+  });
+  renderPage();
+  await screen.findByText("home");
+  fireEvent.click(screen.getByRole("button", { name: "menus.edit" }));
+  const dialog = await screen.findByRole("dialog");
+  fireEvent.submit(dialog.querySelector("form")!);
+  expect(await within(dialog).findByText(/menus\.error\.menu_loop/)).toBeInTheDocument();
+  expect(within(dialog).getByText(/menus\.error\.path_taken/)).toBeInTheDocument();
+  expect(screen.getByRole("dialog")).toBeInTheDocument();
+});

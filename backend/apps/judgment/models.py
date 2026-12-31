@@ -561,6 +561,8 @@ class Judgment(ArchivableMixin, AuditUserFields, models.Model):
         on_delete=models.DO_NOTHING, db_constraint=False,
         related_name="concluded_judgments",
     )
+    #: 落印的是没有殿的管理员(系统管理员、文明管理员):文书与案卷注明「代办」(用户 2027-01-01)。结案时写死。
+    sealed_on_behalf = models.BooleanField(default=False)
     # 城隍初审(2026-10-24 用户决定,只在地府):登记的死亡先交出身地对应的城隍初审,解送之后才进十殿的队列。
     # 写入只经 `apps/judgment/city_gods.py`。`city_god_status` 空 = 没有初审这一站(别的文明、没有匹配的城隍、
     # 官员手开的案子),与过去一样直接进十殿。PENDING / RETURNED 时十殿不能认领、改派、结案,队列里也看不到。
@@ -1456,7 +1458,7 @@ class CaseAttachment(models.Model):
 # ---------------------------------------------------------------------------
 
 
-#: 结案后多少天内可以申诉;每件审判最多申诉几次(撤回的也算一次)。
+#: 结案后多少天内可以申诉;每件审判最多申诉几次(认领之后撤回的也算一次,没人认领时撤回的不算)。
 APPEAL_WINDOW_DAYS = 30
 APPEAL_MAX_ROUNDS = 2
 
@@ -1512,9 +1514,12 @@ class JudgmentAppeal(AuditUserFields, models.Model):
     class Meta:
         ordering = ["-create_time"]
         constraints = [
-            # Live rows only: a soft-deleted appeal must not hold its round or block a new one.
-            models.UniqueConstraint(fields=["judgment", "round"], condition=models.Q(is_deleted=False),
-                                    name="unique_appeal_round"),
+            # Live rows only: a soft-deleted appeal must not hold its round or block a new one. Nor one withdrawn
+            # before anybody claimed it (user 2027-01-01): it does not count, and the next appeal takes its round.
+            models.UniqueConstraint(
+                fields=["judgment", "round"],
+                condition=models.Q(is_deleted=False) & (~models.Q(status="WITHDRAWN") | models.Q(claimed_at__isnull=False)),
+                name="unique_appeal_round"),
             models.UniqueConstraint(
                 fields=["judgment"],
                 condition=models.Q(status__in=["PENDING", "IN_REVIEW"], is_deleted=False),

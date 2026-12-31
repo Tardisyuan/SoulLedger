@@ -167,7 +167,7 @@ def admin_revoke_user_sessions_view(request):
 
     with transaction.atomic():
         count = _live(request).filter(user=target).count()
-        end_sessions(target)
+        end_sessions(target, reason="signed_out")
         _end_soul_device_logins(target)
         _audit(request.user, f"管理员强退 {target.username} 的全部会话({count} 台)", request=request,
                changes={"target_user": target.pk, "sessions_revoked": count})

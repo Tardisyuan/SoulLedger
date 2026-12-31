@@ -85,17 +85,17 @@ export const dispositionApi = {
   exportCsv: (params?: DispositionListParams) =>
     api.get<Blob>("/disposition/export/", { params, responseType: "blob" }),
   delete: (id: string) => api.delete<void>(`/disposition/${id}/`),
-  /** 归档(`disposition.execute`):只收有结案判决的处置;理由选填。 */
-  archive: (id: string, reason = "") => api.post<Disposition>(`/disposition/${id}/archive/`, { reason }),
+  /** 归档(`disposition.execute`):只收有结案判决、已服完的处置(409 `disposition_not_served`);理由必填。 */
+  archive: (id: string, reason: string) => api.post<Disposition>(`/disposition/${id}/archive/`, { reason }),
   unarchive: (id: string) => api.post<Disposition>(`/disposition/${id}/unarchive/`),
   execute: (id: string, data?: object) => api.post<Disposition>(`/disposition/${id}/execute/`, data),
   /** 期满释放(`disposition.execute`,2026-10-29):记期满,受刑中的那一站结束、灵魂往下走。
-   *  409 `term_not_ended` / `not_serving`。 */
+   *  409 `term_not_ended` / `not_serving` / `soul_lost`(失踪期间刑期停着,召回后再放)。 */
   release: (id: string) => api.post<Disposition>(`/disposition/${id}/release/`),
 };
 
 /** 期满释放被拒的 code;别的错误为 null。 */
-export function releaseRefusalOf(error: unknown): "term_not_ended" | "not_serving" | null {
+export function releaseRefusalOf(error: unknown): "term_not_ended" | "not_serving" | "soul_lost" | null {
   const c = responseCode(error);
-  return responseStatus(error) === 409 && (c === "term_not_ended" || c === "not_serving") ? c : null;
+  return responseStatus(error) === 409 && (c === "term_not_ended" || c === "not_serving" || c === "soul_lost") ? c : null;
 }

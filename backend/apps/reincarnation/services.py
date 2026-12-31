@@ -12,8 +12,7 @@ from apps.core.shard_reads import with_fanout
 from apps.disposition.models import Disposition, MemoryResetMechanism
 from apps.events.services import EventService
 from apps.ledger.services import LedgerService
-from apps.notifications import messages
-from apps.perm.checker import holders_or_hall_less_admins
+from apps.realms.cosmology import rebirth_forms_of
 from apps.reincarnation import seats
 from apps.souls.models import Continent, Soul, SoulState
 
@@ -49,19 +48,6 @@ class RebirthQuotaFull(APIException):
     def __init__(self, form: str, limit: int, used: int):
         super().__init__({"code": "rebirth_quota_full", "rebirth_form": form, "limit": limit, "used": used,
                           "detail": f"This month's quota for {form} is full ({used}/{limit})"})
-
-
-class RebirthTargetUnavailable(APIException):
-    """初审定了跨文明、选了目标殿,而此刻那个殿已不能投生(停用,或文明不再可转世)(F-REB-11):409,什么都不写,
-    灵魂留在候转世。不悄悄留在原文明 —— 那会违背判官的决定。"""
-
-    status_code = 409
-    default_code = "rebirth_target_unavailable"
-
-    def __init__(self, code):
-        super().__init__({"code": "rebirth_target_unavailable", "target_tenant": code,
-                          "detail": f"The hall chosen for this cross-civilization rebirth ({code}) no longer "
-                                    f"takes rebirths."})
 
 
 class SoupNotTaken(APIException):
@@ -112,7 +98,8 @@ class RebirthFormNotApplicable(APIException):
 
 
 def rebirth_form_for(soul, requested=None) -> str:
-    """这一世转进哪一道。按**原属**文明(同 `needs_soup`):地府走六道,没指定就是人道;
+    """这一世转进哪一道。按**原属**文明(同 `needs_soup`):地府走六道,没指定就是人道(办转世先经
+    `resolve_rebirth_form` 定默认,走不到这个人道;它是灵魂提交申请时没选的默认);
     别的能转世的文明(希腊)不走六道,存 OTHER(「六道之外」),指定了一道就拒绝。"""
     from apps.reincarnation.models import RebirthForm
     from apps.souls.models import Civilization
@@ -126,15 +113,35 @@ def rebirth_form_for(soul, requested=None) -> str:
 
 class RebirthFormReasonRequired(APIException):
     """官员办转世选的道与灵魂已批准申请里的意愿不同,却没写原因(用户 2026-10-29):400,什么都不写。
+    没有申请的灵魂,与系统按功过建议的道不同也一样(用户 2027-01-01):`desired_form` 为 null,看 `suggested_form`。
     写了原因就照官员选的办,原因与灵魂所愿一起记进 REINCARNATION_COMPLETED 的 payload(留痕)。"""
 
     status_code = 400
     default_code = "rebirth_form_reason_required"
 
-    def __init__(self, desired, chosen):
-        super().__init__({"code": "rebirth_form_reason_required", "desired_form": desired, "rebirth_form": chosen,
-                          "detail": f"The soul's approved application asks for {desired}; give a reason for "
-                                    f"{chosen} (rebirth_form_reason)."})
+    def __init__(self, desired, suggested, chosen):
+        asks = f"The soul's approved application asks for {desired}" if desired else f"The merit balance suggests {suggested}"
+        super().__init__({"code": "rebirth_form_reason_required", "desired_form": desired, "suggested_form": suggested,
+                          "rebirth_form": chosen,
+                          "detail": f"{asks}; give a reason for {chosen} (rebirth_form_reason)."})
+
+
+class RebirthFormRequired(Problem):
+    """没有申请、功过也给不出建议(-100~-499,`suggested_rebirth_form`),请求又没指定:道要官员定(用户 2027-01-01)。"""
+
+    def __init__(self):
+        super().__init__(400, "rebirth_form_required",
+                         "The merit balance suggests no path for this soul; choose one (rebirth_form).")
+
+
+class RebirthPathConsentRequired(Problem):
+    """灵魂所愿的道此刻没有它的名额,官员要改道:先提请(`POST /reincarnation/propose-path/`),灵魂在 App 里同意了
+    才转(用户 2027-01-01)。409,什么都不写。`proposed_form` = 已经提请、还没答复的那一道。"""
+
+    def __init__(self, desired, chosen, proposed):
+        super().__init__(409, "rebirth_path_consent_required",
+                         f"No place on {desired} for this soul now; a change to {chosen} needs the soul's consent.",
+                         desired_form=desired, rebirth_form=chosen, proposed_form=proposed or None)
 
 
 def approved_desired_form(soul):
@@ -148,16 +155,35 @@ def approved_desired_form(soul):
             .order_by("-created_at").values_list("desired_form", flat=True).first())
 
 
-def resolve_rebirth_form(soul, requested=None, reason=""):
-    """`(这一世转进哪一道, 灵魂所愿或 None, 改道原因)`(用户 2026-10-29)。
+def suggested_form(soul):
+    """系统按功过给这个灵魂的六道建议:本世最近一次结案的余额,没有就是当前余额。不是地府的灵魂、或余额落在
+    不给建议的一档,为 None。灵魂详情(`suggested_rebirth_form`)与办转世读同一个数。"""
+    from apps.judgment.models import Judgment  # cycle: judgment -> ledger -> reincarnation
+    from apps.reincarnation.models import suggested_rebirth_form  # cycle: models -> disposition -> services
 
-    灵魂有已批准的申请:没指定就按它的意愿;指定了别的道必须写原因,否则 `RebirthFormReasonRequired`。
-    没有申请:照旧 `rebirth_form_for`(地府默认人道)。原因只在真的改了道时保留。"""
+    if not needs_soup(soul):  # 六道只属于地府,与孟婆汤同一条界线
+        return None
+    balance = Judgment.all_objects.filter(
+        soul_id=soul.pk, cycle=soul.life_index, is_deleted=False, concluded_balance__isnull=False,
+    ).order_by("-concluded_at").values_list("concluded_balance", flat=True).first()
+    return suggested_rebirth_form(soul.karmic_balance if balance is None else balance)
+
+
+def resolve_rebirth_form(soul, requested=None, reason=""):
+    """`(这一世转进哪一道, 灵魂所愿或 None, 改道原因)`(用户 2026-10-29,2027-01-01)。
+
+    默认 = 灵魂已批准申请里的意愿,没有申请就是系统按功过的建议(`suggested_form`)。指定了别的道必须写原因,
+    否则 `RebirthFormReasonRequired`。两样都没有(地府、余额不给建议):必须指定,不必写原因。
+    原因只在真的改了道时保留。"""
     desired = approved_desired_form(soul)
-    form = rebirth_form_for(soul, requested or desired)
-    if desired and form != desired:
+    suggested = None if desired else suggested_form(soul)
+    default = desired or suggested
+    if not requested and default is None and needs_soup(soul):
+        raise RebirthFormRequired()
+    form = rebirth_form_for(soul, requested or default)
+    if default and form != default:
         if not (reason or "").strip():
-            raise RebirthFormReasonRequired(desired, form)
+            raise RebirthFormReasonRequired(desired, suggested, form)
         return form, desired, reason.strip()
     return form, desired, ""
 
@@ -274,7 +300,6 @@ def drink_soup(soul):
     """记下本世饮孟婆汤(灵魂行锁下)。地府、REINCARNATING、本世未饮,三者都满足才写;事件同一事务。"""
     from django.db import transaction
 
-    from apps.events.services import EventService
 
     with transaction.atomic():
         soul = Soul.lock(soul.pk)
@@ -303,11 +328,12 @@ def quota_of(tenant) -> dict:
 
 
 def quota_usage(tenant) -> dict:
-    """{form: {"limit": int | None, "used": int, "held": int}} for this calendar month, every form listed. `used` counts
+    """{form: {"limit": int | None, "used": int, "held": int}} for this calendar month, every form the hall's
+    civilization has listed (the six paths of Diyu, `OTHER` for the Greeks, none where nobody is reborn). `used` counts
     the places held and not reborn yet (`held` of them)."""
-    limits = quota_of(tenant)
+    limits, forms = quota_of(tenant), rebirth_forms_of(tenant.civilization)
     return {form: {"limit": limits.get(form), "used": taken["queue"] + taken["grab"], "held": taken["held"]}
-            for form, taken in seats.usage_by_form(tenant).items()}
+            for form, taken in seats.usage_by_form(tenant).items() if form in forms}
 
 
 class RebirthRefusedError(Exception):
@@ -318,26 +344,6 @@ class RebirthRefusedError(Exception):
     already staged: returning would commit them around a rebirth that did not
     happen.
     """
-
-
-def _notify_target_hall(soul, origin, hall):
-    """The target hall's administrators hear that a soul was born into their hall (user 2026-12-30): the hall's
-    holders of `reincarnation.reborn`, or the hall-less administrators who answer for it. After commit; users and
-    notifications are control's rows, so this is the same whichever database the hall is in."""
-    from django.db import transaction
-
-    from apps.sentence_plan.services import hall_params  # cycle: sentence_plan.services imports this module
-
-    params = {"kind": "soul_reborn_here", "soul": soul.name, **hall_params([origin.code])}
-    soul_id, hall_id = str(soul.pk), hall.pk
-
-    def send():
-        title, body = messages.render(messages.DEFAULT_LOCALE, params["kind"], params)
-        for user in holders_or_hall_less_admins(hall_id, "reincarnation.reborn"):
-            EventService.notify_user(user, title=title, message=body, notification_type="SYSTEM",
-                                     related_resource="soul", related_id=soul_id, params=params)
-
-    transaction.on_commit(send)
 
 
 class ReincarnationService:
@@ -436,7 +442,6 @@ class ReincarnationService:
         """
         from django.db import transaction
 
-        from apps.events.services import EventService
         from apps.reincarnation.models import Reincarnation
 
         # Gate the machinery, not only the reporting endpoint. An Egyptian
@@ -483,20 +488,8 @@ class ReincarnationService:
             if getattr(settings, "MENGPO_SOUP_REQUIRED", True) and needs_soup(soul) and soul.soup_taken_at is None:
                 raise SoupNotTaken()
 
-            # 跨文明(F-REB-11,用户 2026-11-12):本世已批准的申请初审选了目标殿,转世即迁到那里。
-            # 在任何写入之前核对,核不过 409、什么都不写。
-            from apps.soul_accounts.rebirth import approved_rebirth_target
-
-            target_hall = approved_rebirth_target(soul)
-            if target_hall is not None:
-                # 迁籍是一条跨文明 saga(`transfer.migrate`):切写 / 反向同步期间与调拨一起冻结,423、什么都不写。
-                from apps.core.problems import Problem
-                from apps.dispatch.services import DispatchFrozenError, refuse_if_frozen
-
-                try:
-                    refuse_if_frozen()
-                except DispatchFrozenError as e:
-                    raise Problem(e.http_status, e.code, str(e)) from None
+            if desired_form and rebirth_form != desired_form:
+                seats.assert_redirect_allowed(soul, rebirth_form)
 
             # Monthly quota per path (2026-10-24), by held place or waiting order (2027-01-01). The hall row is locked
             # inside, so two rebirths in one hall cannot both take the last place; a refusal leaves the soul waiting.
@@ -537,9 +530,9 @@ class ReincarnationService:
                 notes=notes,
                 rebirth_continent=rebirth_continent,
                 tenant=soul.tenant,
-                # 来源殿 / 目标殿(be-domain 1.6):迁籍在下面才写,此刻 `soul.tenant` 仍是来源殿。
+                # 来源殿 / 目标殿(be-domain 1.6)。转生只在本文明(用户 2027-01-01),两者相同;从前跨文明的行不同。
                 from_tenant=soul.tenant,
-                to_tenant=target_hall or soul.tenant,
+                to_tenant=soul.tenant,
                 quota_month=quota_month,
                 quota_source=quota_source,
             )
@@ -604,7 +597,7 @@ class ReincarnationService:
             soul.canonized_at = None
             # 这一世生于转世完成这一天(用户 2026-10-29):birth_* 改成今天,不再留着上一世的出生日。
             # 四大部洲各有人寿(docs/07 §人道表):生在某洲,阳寿默认 = 这个出生日 + 该洲人寿,官员仍可改。
-            born = hall_today(target_hall or soul.tenant)
+            born = hall_today(soul.tenant)
             soul.birth_year, soul.birth_month, soul.birth_day = born.year, born.month, born.day
             fated = continent_fated_death(rebirth_continent, born)
             if fated:
@@ -642,8 +635,6 @@ class ReincarnationService:
             from apps.realms.path import SoulPathService
             SoulPathService.leave(soul)
 
-            # 记在原文明(灵魂此刻还在那里):转世是原文明办的,配额与转世记录也在那里。
-            origin = soul.tenant
             EventService.log(
                 soul,
                 "REINCARNATION_COMPLETED",
@@ -654,33 +645,10 @@ class ReincarnationService:
                     "rebirth_form": rebirth_form,
                     "desired_form": desired_form,
                     "rebirth_form_reason": form_reason,
-                    "from_tenant": origin.code if target_hall is not None and origin is not None else None,
-                    "to_tenant": target_hall.code if target_hall is not None else None,
+                    # 从前跨文明转生的两个殿;转生只在本文明之后(用户 2027-01-01)一律为 null,键留着给 webhook 的收件方。
+                    "from_tenant": None,
+                    "to_tenant": None,
                 }
             )
-
-            # 迁籍(F-REB-11):跨文明投生是转世,不是调拨的暂居 —— `tenant` 与 `home_tenant` 一起改到目标殿,
-            # 下一世属于目标文明(转生资格、下一世的灵魂账号、审判都跟它走);归属机构取目标殿的根,
-            # 与调拨执行同一条规则(`DispatchService.execute`)。上一世的记录、事件、转世记录留在原文明。
-            # 灵魂此刻不在暂居(`assert_may_be_reborn` 要求 REINCARNATING,暂居的灵魂进不了那个状态)。
-            if target_hall is not None:
-                _notify_target_hall(soul, origin, target_hall)
-                from apps.org.ownership import tenant_root
-                from apps.tenants import shard_saga
-
-                # 重读一次再写:`transition_to` 写的是它自己锁到的那一份,手上这份的状态与版本已旧(同一事务,锁已在手)。
-                moved = Soul.lock(soul.pk)
-                if shard_saga.crosses(moved.tenant, target_hall):
-                    # 两个文明写在两个库(分库第 4 阶段):灵魂经 saga 迁到目标库(`apps/dispatch/transfer.py`)。
-                    from apps.dispatch import transfer
-
-                    transfer.migrate(moved, target_hall, str(reincarnation.id))
-                    return reincarnation
-                moved.tenant = target_hall
-                moved.home_tenant = target_hall
-                moved.owner_org = tenant_root(target_hall)
-                moved.save(update_fields=["tenant", "home_tenant", "owner_org"])
-                EventService.log_rebirth_arrived(moved, str(reincarnation.id), origin.code)
-                soul = moved
 
         return reincarnation

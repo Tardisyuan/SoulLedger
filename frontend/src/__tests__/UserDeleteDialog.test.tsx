@@ -114,8 +114,9 @@ describe("UserDeleteDialog", () => {
   });
 
   it("is a type-the-name dialog: the delete stays disabled until the username is typed", () => {
-    // User 软删但不进回收站 —— 不可撤回,所以要输入用户名。
+    // 进回收站、能恢复(5-U8),但人立即下线、登录不了,所以照旧要输入用户名;去向写在框里。
     renderDialog();
+    expect(screen.getByText(zh("users.delete_note"))).toBeInTheDocument();
     const confirm = screen.getByTestId("name-confirm-action");
     expect(confirm).toBeDisabled();
     fireEvent.click(confirm);

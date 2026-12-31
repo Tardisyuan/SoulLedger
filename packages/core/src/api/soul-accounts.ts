@@ -50,19 +50,16 @@ export type CredentialSlip = Schemas["SoulCredentialSlip"];
 export type RevealedCredential = Schemas["RevealedCredential"];
 
 /**
- * OfficerRebirthApplicationSerializer. `cross_civilization` null = the initial review has not decided;
- * `rejection_reason` is what the approver wrote FOR THE SOUL (never internal notes) and with `decided_at` is the
+ * OfficerRebirthApplicationSerializer. Rebirth stays in the soul's civilization since 2027-01-01:
+ * `cross_civilization` is what an earlier review recorded, `target_hall` where such a rebirth really went (null
+ * otherwise — an application marked crossing and not yet carried out is done at home). `rejection_reason` is what the approver wrote FOR THE SOUL (never internal notes) and with `decided_at` is the
  * LATEST decision, `first_*` the initial review's when the soul appealed. `current_step`: the node's type and ROLE
- * (never who), null once closed. Read `can_decide_cross_civilization`; do not re-derive it from `current_step`.
- * `cross_civilization_targets` is empty unless it is true.
+ * (never who), null once closed.
  */
 export type OfficerRebirthApplication = Omit<Schemas["OfficerRebirthApplication"], "desired_form" | "status"> & {
   readonly desired_form: RebirthApplicationForm;
   readonly status: RebirthApplicationStatus;
 };
-
-/** A hall a cross-civilization rebirth can go to (F-REB-11). Name it with `tenantLabel` / `realmLabel`. */
-export type RebirthTargetHall = Schemas["TargetHall"];
 
 export type CooldownShorteningStatus = "PENDING" | "APPROVED" | "REJECTED";
 
@@ -155,20 +152,13 @@ export const soulAccountsApi = {
   retry: (id: string) => api.post<InitialCredential>(`/soul-accounts/credentials/${id}/retry/`),
   rebirthApplications: (params: RebirthApplicationFilters) =>
     api.get<PaginatedResponse<OfficerRebirthApplication>>("/soul-accounts/rebirth-applications/", { params }),
-  /** 403 `not_the_approver`; 409 `not_in_initial_review`. Crossing needs `targetTenant` (a code from
-   *  `cross_civilization_targets`): 400 `cross_civilization_target_required` / `_unknown` / `_terminal` / `_same`. */
-  decideCrossCivilization: (id: string, crossCivilization: boolean, targetTenant = "") =>
-    api.post<OfficerRebirthApplication>(`/soul-accounts/rebirth-applications/${id}/cross-civilization/`, {
-      cross_civilization: crossCivilization,
-      ...(crossCivilization ? { target_tenant: targetTenant } : {}),
-    }),
   cooldownShortenings: (params: CooldownShorteningFilters) =>
     api.get<PaginatedResponse<OfficerCooldownShortening>>("/soul-accounts/cooldown-shortenings/", { params }),
   cooldownShortening: (id: string) =>
     api.get<OfficerCooldownShortening>(`/soul-accounts/cooldown-shortenings/${id}/`),
   cooldownShorteningCounts: () =>
     api.get<CooldownShorteningCounts>("/soul-accounts/cooldown-shortenings/counts/"),
-  /** 400 `invalid_days` (must be 0 ≤ days < remaining_days); 409 `already_decided` / `cooldown_over`. */
+  /** Hall administrators only (`reincarnation.reborn`, 2027-01-01). 400 `invalid_days` (must be 0 ≤ days < remaining_days); 409 `already_decided` / `cooldown_over`. */
   approveCooldownShortening: (id: string, approvedDays: number, note = "") =>
     api.post<OfficerCooldownShortening>(`/soul-accounts/cooldown-shortenings/${id}/approve/`, {
       approved_days: approvedDays,

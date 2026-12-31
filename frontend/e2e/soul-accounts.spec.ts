@@ -222,9 +222,6 @@ test.describe("Rebirth applications", () => {
     await expect(dialog).toContainText("判官");
     expect(api.countOf("GET", "/workflows/:id/")).toBe(0);
     await expect(dialog).toContainText(REBIRTH_APPLICATIONS[0].statement);
-    await expect(dialog).toContainText("尚未决定");
-    // TEST_USER is ADMIN, the first node names JUDGE, and ADMIN gets no bypass.
-    await expect(dialog.getByTestId("cross-civilization-decision")).toHaveCount(0);
     await expect(dialog.getByRole("link", { name: "打开审批流程" })).toHaveAttribute(
       "href",
       `/workflow/${REBIRTH_APPLICATIONS[0].workflow}`

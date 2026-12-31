@@ -312,6 +312,16 @@ describe("with realms.manage", () => {
     return row;
   };
 
+  it("an eternal realm shows its head count only: no 「—」 for a capacity, nothing to edit (2-R7)", async () => {
+    mockedOcc.mockResolvedValue({ data: [{ realm_id: "DY_01_HEAVEN", count: 41 }, { realm_id: "SUB_GATE", count: 3 }] });
+    renderPage();
+    const cell = (code: string) => within(document.querySelector(`[data-realm-row="${code}"]`) as HTMLElement).getByTestId("realm-held");
+    await waitFor(() => expect(cell("DY_01_HEAVEN")).toHaveTextContent(/^41/));
+    expect(cell("DY_01_HEAVEN")).not.toHaveTextContent("/");
+    expect(within(cell("DY_01_HEAVEN")).queryByRole("button")).toBeNull();
+    expect(within(cell("SUB_GATE")).getByRole("button")).toBeInTheDocument();
+  });
+
   it("edits capacity inline and saves only the capacity", async () => {
     mockedSet.mockResolvedValue({ data: { ...REALMS[3], capacity: 12, held: 3, is_full: false } });
     renderPage();

@@ -25,7 +25,13 @@ IS_ETERNAL_HELP = (
 _IS_ETERNAL_KWARGS = {"is_eternal": {"help_text": IS_ETERNAL_HELP}}
 
 
+def shown_capacity():
+    return serializers.IntegerField(source="shown_capacity", read_only=True, allow_null=True)
+
+
 class RealmSerializer(FieldPermissionMixin, serializers.ModelSerializer):
+    capacity = shown_capacity()
+
     class Meta:
         model = Realm
         fields = [
@@ -42,6 +48,7 @@ class RealmListSerializer(serializers.ModelSerializer):
     """Lightweight serializer for list views."""
     # 不再使用的界域(`RETIRED_REALM_CODES`,种子里标「不再使用」):管理页照常列出,各处选单据此不给选(审查 L,impl-flow 遗留 3)。
     is_retired = serializers.SerializerMethodField()
+    capacity = shown_capacity()
 
     def get_is_retired(self, obj) -> bool:
         return obj.realm_code in RETIRED_REALM_CODES
@@ -120,6 +127,12 @@ class RealmCapacitySerializer(serializers.ModelSerializer):
     class Meta:
         model = Realm
         fields = ["capacity"]
+
+    def validate_capacity(self, value):
+        # 永恒的去处只进不出,不设容量(用户 2027-01-01);清掉从前记的照收。
+        if value is not None and self.instance is not None and self.instance.is_eternal:
+            raise serializers.ValidationError("Nobody leaves this realm; it has no capacity.")
+        return value
 
     def to_internal_value(self, data):
         if isinstance(data, dict):

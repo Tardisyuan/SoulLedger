@@ -73,9 +73,11 @@ beforeEach(() => {
 });
 
 describe("本月配额 (第五十一批 Q-2)", () => {
-  it("七格:满了的加「已满」并换 ink 框,不限的写「已办 · 不限」,0 上限算满", async () => {
+  it("每道一格,次序固定:满了的加「已满」并换 ink 框,不限的写「已办 · 不限」,0 上限算满", async () => {
     mockedQuota.mockResolvedValue({
       data: [
+        { rebirth_form: "ASURA", limit: null, used: 0 },
+        { rebirth_form: "ANIMAL", limit: null, used: 0 },
         { rebirth_form: "DIVINE", limit: 20, used: 20 },
         { rebirth_form: "HUMAN", limit: null, used: 412 },
         { rebirth_form: "HUNGRY_GHOST", limit: 40, used: 31 },
@@ -85,7 +87,7 @@ describe("本月配额 (第五十一批 Q-2)", () => {
     renderPage();
     const strip = await screen.findByTestId("rebirth-quota-strip");
     const cells = [...strip.querySelectorAll("[data-quota-cell]")];
-    expect(cells.map((c) => c.getAttribute("data-quota-cell"))).toEqual(["DIVINE", "HUMAN", "ASURA", "ANIMAL", "HUNGRY_GHOST", "HELL_BEING", "OTHER"]);
+    expect(cells.map((c) => c.getAttribute("data-quota-cell"))).toEqual(["DIVINE", "HUMAN", "ASURA", "ANIMAL", "HUNGRY_GHOST", "HELL_BEING"]);
     const cell = (form: string) => strip.querySelector(`[data-quota-cell="${form}"]`) as HTMLElement;
     expect(cell("DIVINE")).toHaveAttribute("data-full", "true");
     expect(cell("DIVINE")).toHaveTextContent(tZh("rebirths.quota.full_badge"));
@@ -110,12 +112,12 @@ describe("本月配额 (第五十一批 Q-2)", () => {
 });
 
 describe("已批准、待办转世 (走查 2026-12-30)", () => {
-  const waiting = { id: "a1", soul: "soul-9", soul_name: "沈青萝", civilization: "CHINESE", desired_form: "HUMAN", target_hall: null, needs_soup: true, soup_taken_at: null, decided_at: "2026-12-01T00:00:00Z" };
+  const waiting = { id: "a1", soul: "soul-9", soul_name: "沈青萝", civilization: "CHINESE", desired_form: "HUMAN", proposed_form: "", needs_soup: true, soup_taken_at: null, decided_at: "2026-12-01T00:00:00Z" };
 
-  it("列出灵魂、是否已饮汤,链到灵魂页去办;投生别殿的写明去哪", async () => {
+  it("列出灵魂、是否已饮汤,链到灵魂页去办;提请改道还没回话的写明在等", async () => {
     mockedApi.awaiting.mockResolvedValue({ data: { count: 2, results: [
       waiting,
-      { ...waiting, id: "a2", soul: "soul-10", soul_name: "吕西斯", needs_soup: false, target_hall: { code: "GR_HADES", display_name: "Hades" } },
+      { ...waiting, id: "a2", soul: "soul-10", soul_name: "吕西斯", needs_soup: false, proposed_form: "ANIMAL" },
     ] } });
     renderPage();
     const section = await screen.findByTestId("rebirths-awaiting");
@@ -123,7 +125,10 @@ describe("已批准、待办转世 (走查 2026-12-30)", () => {
     const [first, second] = within(section).getAllByRole("listitem");
     expect(within(first).getByTestId("awaiting-soup")).toHaveTextContent(tZh("mengpoSoup.not_taken"));
     expect(within(second).queryByTestId("awaiting-soup")).toBeNull();
-    expect(second).toHaveTextContent(tZh("rebirths.awaiting.to", { hall: "岔路口的草地" }));
+    expect(within(second).getByTestId("awaiting-consent")).toHaveTextContent(
+      tZh("reincarnation.propose.waiting", { form: tZh("reincarnation.forms.ANIMAL") }),
+    );
+    expect(within(first).queryByTestId("awaiting-consent")).toBeNull();
   });
 
   it("占着名额的写明几号前办;过了期写已超期", async () => {
@@ -155,6 +160,17 @@ describe("转生登记簿", () => {
     expect(screen.queryByText("HUMAN")).toBeNull();
     expect(screen.getByText(tZh("rebirths.total", { n: "1" }))).toBeInTheDocument();
     expect(mockedList).toHaveBeenCalledWith({ page: "1" });
+  });
+
+  it("界域写译名,没有译名才写代码;从前跨文明转生的写投生到哪殿", async () => {
+    mockedList.mockResolvedValue({ data: { count: 2, next: null, previous: null, results: [
+      row({ target_realm: "DY_COURT_02_CHUJIANG", target_realm_name: "第二殿" }),
+      row({ id: "r2", soul_name: "吕西斯", target_realm: "GR_LETHE", target_realm_name: null, to_hall: { code: "GR_HADES", display_name: "Hades" } }),
+    ] } });
+    renderPage();
+    expect(await screen.findByText("第二殿")).toBeInTheDocument();
+    expect(screen.queryByText(/DY_COURT_02/)).toBeNull();
+    expect(screen.getByText(/GR_LETHE/)).toHaveTextContent(tZh("rebirths.to_hall", { hall: "希腊冥界" }));
   });
 
   it("有编号才印编号", async () => {
@@ -208,12 +224,15 @@ describe("按文明(v4 第八批第 7 条)", () => {
     expect(mockedQuota).not.toHaveBeenCalled();
   });
 
-  it("希腊:只列转生记录 —— 没有六道配额条、没有形态筛选、没有形态一栏", async () => {
+  it("希腊:没有形态筛选、没有形态一栏;配额条只有「自择一生」一格", async () => {
     mockCiv = "GREEK";
+    mockedQuota.mockResolvedValue({ data: [{ rebirth_form: "OTHER", limit: 3, used: 3 }] });
     renderPage();
     expect(await screen.findByText("周阿满")).toBeInTheDocument();
-    expect(screen.queryByTestId("rebirth-quota-strip")).toBeNull();
-    expect(mockedQuota).not.toHaveBeenCalled();
+    const cells = (await screen.findByTestId("rebirth-quota-strip")).querySelectorAll("[data-quota-cell]");
+    expect(cells).toHaveLength(1);
+    expect(cells[0]).toHaveTextContent(tZh("reincarnation.forms_by_civ.gr.OTHER"));
+    expect(cells[0]).toHaveAttribute("data-full", "true");
     expect(screen.queryByRole("columnheader", { name: tZh("rebirths.col_form") })).toBeNull();
     expect(screen.queryByText(tZh("reincarnation.forms.HUMAN"))).toBeNull();
     expect(screen.queryByText(tZh("rebirths.all_forms"))).toBeNull();

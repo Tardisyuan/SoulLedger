@@ -825,7 +825,7 @@ class TestLoginLog:
 
         assert LoginLog.objects.count() == initial_count + 1
         log = LoginLog.objects.latest("timestamp")
-        assert log.username == "nonexistent"
+        assert log.username == "non***"  # DECISIONS 5-U5: a name that is nobody's may be a password typed one field early
         assert log.status == "FAILED"
         assert log.user_id is None
 

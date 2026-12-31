@@ -53,8 +53,7 @@ function RebirthApplicationsContent({ tabs }: { tabs: ReactNode }) {
   const list = useRebirthApplications({ status: status || undefined, page });
   const rows = list.data?.results ?? [];
   const count = list.data?.count ?? 0;
-  // Read the open application back out of the list, so a cross-civilization
-  // decision (which invalidates the list) shows up in the open dialog.
+  // Read the open application back out of the list, so a refreshed list shows up in the open dialog.
   const shown = selected ? (rows.find((r) => r.id === selected.id) ?? selected) : null;
 
   const failed = list.isError && !list.data;

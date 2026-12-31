@@ -244,6 +244,12 @@ class Realm(AuditUserFields, models.Model):
     def __str__(self):
         return f"{self.realm_code} ({self.name_en})"
 
+    @property
+    def shown_capacity(self) -> int | None:
+        """What every client reads as `capacity`: none for a realm nobody leaves (user 2027-01-01) — it only fills, so
+        「已满」 there would never go away. A figure recorded before that rule stays in the column, unread."""
+        return None if self.is_eternal else self.capacity
+
     def get_localized_name(self, locale: str = "en") -> str:
         """
         Return the appropriate localized name based on locale.

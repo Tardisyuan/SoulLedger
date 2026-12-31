@@ -28,6 +28,7 @@ from apps.audit.signals import write_audit_row
 from apps.core.cache import count_in_window
 from apps.core.client_ip import get_client_ip
 
+from .login_identity import login_account
 from .mail import MailNotSentError, fill, send_neutral_mail
 from .models import MfaRememberedDevice, User, UserRole
 from .passwords import end_push_registrations, end_sessions, set_officer_password, weak_password_reasons
@@ -91,16 +92,6 @@ def can_receive_reset(user) -> bool:
     return is_officer(user) and user.email_verified
 
 
-def find_officer(identifier: str) -> User | None:
-    """用户名或邮箱(含 `@` 当邮箱)。用户名精确匹配,邮箱不分大小写(库内唯一)。"""
-    identifier = (identifier or "").strip()
-    if not identifier:
-        return None
-    if "@" in identifier:
-        return User.objects.filter(email__iexact=identifier).first()
-    return User.objects.filter(username=identifier).first()
-
-
 # ── 邮件 ─────────────────────────────────────────────────────────────────────
 
 MESSAGES = {
@@ -121,6 +112,7 @@ MESSAGES = {
             "title": "加入 SoulLedger",
             "link_label": "设置密码链接",
             "username": "用户名",
+            "facts": {"hall": "所属殿", "role": "角色", "inviter": "邀请人"},
             "note": "管理员邀请你成为官员。链接 7 天内有效,只能用一次;设好密码后,用用户名或这个邮箱登录。如不认识发件方,请忽略本邮件。",
             "text": "管理员邀请你成为 SoulLedger 官员。设置密码的链接(7 天内有效,只能用一次):\n{{url}}\n登录用的用户名:{{username}}(也可以用这个邮箱)。\n如不认识发件方,请忽略本邮件。",
         },
@@ -128,6 +120,22 @@ MESSAGES = {
             "title": "密码已修改",
             "note": "你的 SoulLedger 密码刚刚被修改,所有设备上的登录已退出。如非本人操作,请立即联系管理员。",
             "text": "你的 SoulLedger 密码刚刚被修改,所有设备上的登录已退出。如非本人操作,请立即联系管理员。",
+        },
+        # 下面三封是登录不了的人唯一看得到的通知(`account_notices.letter`)。
+        "deactivated": {
+            "title": "账号已停用",
+            "note": "管理员停用了你的 SoulLedger 账号,所有设备已退出,暂时不能登录。如有疑问,请联系本殿管理员。",
+            "text": "管理员停用了你的 SoulLedger 账号,所有设备已退出,暂时不能登录。如有疑问,请联系本殿管理员。",
+        },
+        "deleted": {
+            "title": "账号已删除",
+            "note": "管理员删除了你的 SoulLedger 账号,所有设备已退出,不能再登录。如有疑问,请联系本殿管理员。",
+            "text": "管理员删除了你的 SoulLedger 账号,所有设备已退出,不能再登录。如有疑问,请联系本殿管理员。",
+        },
+        "admin_reset": {
+            "title": "密码已被管理员重置",
+            "note": "管理员重置了你的 SoulLedger 密码,旧密码已作废,所有设备已退出。请向管理员索取设置新密码的链接(24 小时内有效)。如果你没有请人重置,请立即联系管理员。",
+            "text": "管理员重置了你的 SoulLedger 密码,旧密码已作废,所有设备已退出。请向管理员索取设置新密码的链接(24 小时内有效)。如果你没有请人重置,请立即联系管理员。",
         },
     },
     "en": {
@@ -147,6 +155,7 @@ MESSAGES = {
             "title": "Join SoulLedger",
             "link_label": "Set your password",
             "username": "Username",
+            "facts": {"hall": "Hall", "role": "Role", "inviter": "Invited by"},
             "note": "An administrator invited you as an officer. The link works once and expires in 7 days; set a password, then sign in with the username or this email. If you do not know the sender, ignore this email.",
             "text": "An administrator invited you as a SoulLedger officer. Link to set your password (works once, expires in 7 days):\n{{url}}\nYour username: {{username}} (this email address works too).\nIf you do not know the sender, ignore this email.",
         },
@@ -155,11 +164,27 @@ MESSAGES = {
             "note": "Your SoulLedger password was just changed and every device was signed out. If this was not you, contact an administrator now.",
             "text": "Your SoulLedger password was just changed and every device was signed out. If this was not you, contact an administrator now.",
         },
+        "deactivated": {
+            "title": "Your account was deactivated",
+            "note": "An administrator deactivated your SoulLedger account. Every device was signed out and you cannot sign in for now. If you have questions, contact your hall administrator.",
+            "text": "An administrator deactivated your SoulLedger account. Every device was signed out and you cannot sign in for now. If you have questions, contact your hall administrator.",
+        },
+        "deleted": {
+            "title": "Your account was deleted",
+            "note": "An administrator deleted your SoulLedger account. Every device was signed out and you can no longer sign in. If you have questions, contact your hall administrator.",
+            "text": "An administrator deleted your SoulLedger account. Every device was signed out and you can no longer sign in. If you have questions, contact your hall administrator.",
+        },
+        "admin_reset": {
+            "title": "An administrator reset your password",
+            "note": "An administrator reset your SoulLedger password. The old password no longer works and every device was signed out. Ask the administrator for the link to set a new one (valid for 24 hours). If you did not ask for this, contact an administrator now.",
+            "text": "An administrator reset your SoulLedger password. The old password no longer works and every device was signed out. Ask the administrator for the link to set a new one (valid for 24 hours). If you did not ask for this, contact an administrator now.",
+        },
     },
 }
 
 
-def _send(user, kind: str, url: str | None = None) -> None:
+def _send(user, kind: str, url: str | None = None, facts: dict | None = None) -> None:
+    """`facts`:`{键: {语言: 值}}`,键的标签在 `MESSAGES[语言][kind]["facts"]`;空值不写。"""
     from apps.notifications.tasks import email_locale
 
     locale = email_locale(user)
@@ -167,10 +192,15 @@ def _send(user, kind: str, url: str | None = None) -> None:
     rows = [(pack["link_label"], url)] if url else []
     if "username" in pack:
         rows.insert(0, (pack["username"], user.username))
+    text = fill(pack["text"], url=url or "", username=user.username)
+    told = [(pack["facts"][key], value[locale]) for key, value in (facts or {}).items() if value[locale]]
+    if told:
+        rows = told + rows
+        text += "\n" + "\n".join(f"{label}: {value}" for label, value in told)
     title = pack["title"]
     send_neutral_mail(
         title if "SoulLedger" in title else f"SoulLedger {title}",
-        fill(pack["text"], url=url or "", username=user.username),
+        text,
         heading=title, rows=rows, notes=[pack["note"]], to=[user.email], locale=locale,
     )
 
@@ -199,7 +229,7 @@ def _take(key: str, limit: int) -> bool:
 def send_reset_mail_if_eligible(identifier: str, ip=None, ua="", retrying=False) -> bool:
     """查人、按账号限频、发信。任何一步不满足都**静默**返回 False —— 调用方的应答不变。
     发信失败抛 `MailNotSentError`,任务重试;`retrying` 时不再扣一次限频:还是同一次申请。"""
-    user = find_officer(identifier)
+    user = login_account(identifier)  # 与登录认人同一条规则;灵魂账号由下一行挡掉
     if not can_receive_reset(user):
         return False
     if not retrying and not _take(f"officer_reset_mails:{user.pk}:{ip or '-'}", MAX_MAILS_PER_ACCOUNT_PER_HOUR):
@@ -224,6 +254,12 @@ class ResetRefusedError(Exception):
         self.code, self.message = code, message
         #: `weak_password` only: `[{code, message}]`, one per validator that refused.
         self.reasons = reasons
+
+
+def reset_link_state(uid, token) -> str:
+    """打开重置链接时先问一句(5-小1):`ok` / `invalid`。过期与已用不分,同 `confirm_reset`。"""
+    user = user_from_uid(uid)
+    return "ok" if can_receive_reset(user) and reset_tokens.check_token(user, token) else "invalid"
 
 
 def confirm_reset(uid, token, new_password, *, request=None) -> User:

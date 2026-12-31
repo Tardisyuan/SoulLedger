@@ -1,6 +1,9 @@
 """
 Audit serializers
 """
+import re
+
+from django.apps import apps
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
@@ -47,6 +50,51 @@ class AuditLogSerializer(serializers.ModelSerializer):
         if obj.user:
             return obj.user.username
         return "System"
+
+
+#: Resource -> (model, the column that names a row). What the permission timeline shows instead of `#12`.
+_NAMED_BY = {
+    "role": ("perm.Role", "name"),
+    "rolepermission": ("perm.RolePermission", "role__name"),
+    "menu": ("menus.Menu", "name"),
+    "menubutton": ("menus.MenuButton", "name"),
+    "permission": ("perm.Permission", "codename"),
+    "user": ("authentication.User", "username"),
+}
+#: A grant that was taken away is a deleted row; `audit/signals.py` wrote its role into the description.
+_GRANT_ROLE = re.compile(r"(?:to|from|on) role (\S+)$")
+
+
+def resource_names(rows) -> dict:
+    """`{(resource, resource_id): name}` for a page of audit rows, one query per resource. Deleted rows count:
+    the history of a removed role is still about that role."""
+    wanted = {}
+    for row in rows:
+        if row.resource in _NAMED_BY and str(row.resource_id).isdigit():
+            wanted.setdefault(row.resource, set()).add(int(row.resource_id))
+    names = {}
+    for resource, ids in wanted.items():
+        label, column = _NAMED_BY[resource]
+        for pk, name in apps.get_model(label)._base_manager.filter(pk__in=ids).values_list("pk", column):
+            names[(resource, str(pk))] = name
+    return names
+
+
+class AuditTimelineSerializer(AuditLogSerializer):
+    """A row of the permission timeline: also says WHICH role, officer or menu, by name (5-U7)."""
+
+    resource_label = serializers.SerializerMethodField(
+        help_text="The role's code, the officer's username, the menu's name; blank when the row is gone.")
+
+    class Meta(AuditLogSerializer.Meta):
+        fields = AuditLogSerializer.Meta.fields + ["resource_label"]
+
+    def get_resource_label(self, obj) -> str:
+        name = self.context.get("names", {}).get((obj.resource, str(obj.resource_id)))
+        if not name and obj.resource == "rolepermission":
+            found = _GRANT_ROLE.search(obj.description or "")
+            name = found.group(1) if found else ""
+        return name or ""
 
 
 class AuditLogDetailSerializer(AuditLogSerializer):

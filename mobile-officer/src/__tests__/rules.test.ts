@@ -25,7 +25,6 @@ import {
   passVerdictsOf,
   passwordFailure,
   reassignCandidates,
-  rebirthCross,
   type PassVerdict,
 } from "../rules";
 import { submitDecision } from "../decisions";
@@ -35,13 +34,11 @@ const mockCooldownApprove = jest.fn();
 const mockCooldownReject = jest.fn();
 const mockDispatchApprove = jest.fn();
 const mockDispatchReject = jest.fn();
-const mockDecideCross = jest.fn();
 jest.mock("@soulledger/core/api/workflow", () => ({ workflowApi: { approveNode: (...a: unknown[]) => mockApproveNode(...a) } }));
 jest.mock("@soulledger/core/api/soul-accounts", () => ({
   soulAccountsApi: {
     approveCooldownShortening: (...a: unknown[]) => mockCooldownApprove(...a),
     rejectCooldownShortening: (...a: unknown[]) => mockCooldownReject(...a),
-    decideCrossCivilization: (...a: unknown[]) => mockDecideCross(...a),
   },
 }));
 jest.mock("@soulledger/core/api/dispatch", () => ({
@@ -229,43 +226,6 @@ describe("desk links and denial", () => {
 });
 
 // ── Design 第四十批 ─────────────────────────────────────────────────────
-
-describe("O-b: approving a rebirth's first review on the phone", () => {
-  const rebirth = (facts: Record<string, unknown>, over: Partial<TodoItemDetail> = {}) =>
-    detail({ kind: "rebirth", id: "ra-1", facts: facts as TodoItemDetail["facts"], ...over });
-
-  it("says 不跨 at the first review, sends no-cross first, then the approval", async () => {
-    expect(rebirthCross(rebirth({ cross_civilization: null, node: { index: 1 } }))).toBe("no");
-    mockDecideCross.mockResolvedValue({});
-    await submitDecision({ detail: rebirth({ cross_civilization: null, node: { index: 1 } }), verdict: "approve", reason: "" });
-    expect(mockDecideCross).toHaveBeenCalledWith("ra-1", false);
-    expect(mockDecideCross.mock.invocationCallOrder[0]).toBeLessThan(mockApproveNode.mock.invocationCallOrder[0]);
-  });
-
-  it("does not write the flag again once it is set, nor on a reject", async () => {
-    await submitDecision({ detail: rebirth({ cross_civilization: false, node: { index: 1 } }), verdict: "approve", reason: "" });
-    await submitDecision({ detail: rebirth({ cross_civilization: null, node: { index: 1 } }), verdict: "reject", reason: "r" });
-    expect(mockDecideCross).not.toHaveBeenCalled();
-    expect(mockApproveNode).toHaveBeenCalledTimes(2);
-  });
-
-  it("a 409 from the flag (first review already past) still approves; any other refusal stops it", async () => {
-    mockDecideCross.mockRejectedValueOnce(http(409, { code: "not_in_initial_review" }));
-    await submitDecision({ detail: rebirth({ cross_civilization: null }), verdict: "approve", reason: "" });
-    expect(mockApproveNode).toHaveBeenCalledTimes(1);
-    mockDecideCross.mockRejectedValueOnce(http(403, { code: "not_the_approver" }));
-    await expect(submitDecision({ detail: rebirth({ cross_civilization: null }), verdict: "approve", reason: "" })).rejects.toEqual(http(403, { code: "not_the_approver" }));
-    expect(mockApproveNode).toHaveBeenCalledTimes(1);
-  });
-
-  it("set to cross: the phone only sends it to the desk; a later step or an appeal has no cross line at all", () => {
-    expect(rebirthCross(rebirth({ cross_civilization: true, node: { index: 1 } }))).toBe("desk");
-    expect(rebirthCross(rebirth({ cross_civilization: true, node: { index: 2 } }))).toBe("desk");
-    expect(rebirthCross(rebirth({ cross_civilization: null, node: { index: 2 } }))).toBeNull();
-    expect(rebirthCross(rebirth({ cross_civilization: null }, { is_appeal: true }))).toBeNull();
-    expect(rebirthCross(detail({}))).toBeNull();
-  });
-});
 
 describe("O-a: an admin's ⋯ on a case someone else holds", () => {
   const j = (over: Record<string, unknown> = {}) => ({ claimed_by: 7, deferred_at: null, concluded_at: null, ...over });

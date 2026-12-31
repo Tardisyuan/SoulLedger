@@ -79,11 +79,11 @@ from apps.workflow.services import (
 #: included because it has a tenant and therefore souls; a civilization with no
 #: appeal path is what this file exists to catch.
 #: GREEK left (user 2026-10-27): a Greek APPEAL is refused, not built — see
-#: test_workflow_appeal_across_civilizations.py::test_a_greek_appeal_is_refused_at_both_doors.
+#: test_workflow_appeal_across_civilizations.py::test_an_appeal_is_refused_where_the_judgment_is_the_last_word.
+#: EGYPTIAN left (user 2027-01-01), the same way: its template stays for the flows already run.
 CIVILIZATIONS = (
     Civilization.CHINESE,
     Civilization.EUROPEAN,
-    Civilization.EGYPTIAN,
 )
 
 #: Which of them has an appeal flow that names anybody, as opposed to falling
@@ -104,7 +104,6 @@ CIVILIZATIONS = (
 CIVILIZATIONS_WITH_A_SOURCED_APPEAL = (
     Civilization.CHINESE,
     Civilization.EUROPEAN,
-    Civilization.EGYPTIAN,
 )
 
 
@@ -303,12 +302,6 @@ def test_a_template_with_no_nodes_is_refused_rather_than_stored(seeded):
             [("申诉受理", "ROLE", None),
              ("米迦勒 · 引领呈上", "ACTOR", "Michael"),
              ("基督 · 终审", "ACTOR", "Christ")],
-        ),
-        (
-            Civilization.EGYPTIAN,
-            [("伊西斯 · 受理", "ACTOR", "Isis"),
-             ("奈芙蒂斯 · 复核", "ACTOR", "Nephthys"),
-             ("奥西里斯 · 终审", "ACTOR", "Osiris")],
         ),
     ],
 )

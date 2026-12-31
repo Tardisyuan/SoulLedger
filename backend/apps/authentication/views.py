@@ -40,7 +40,8 @@ from apps.core.cache import count_in_window as _count
 from apps.core.csv_safe import csv_safe
 from apps.core.exports import record_export
 from apps.core.permissions import CodenamePermission, IsAdminPermission, IsGlobalAdminPermission, TenantPermission
-from apps.core.problems import ProblemSerializer, problem
+from apps.core.problems import Problem, ProblemSerializer, problem
+from apps.core.reason import read_reason
 from apps.core.schema import DetailResponseSerializer
 from apps.core.tenant import (
     ADMIN_ROLES,
@@ -54,10 +55,14 @@ from apps.core.tenant import (
 )
 from apps.core.viewsets import AuditUserViewSetMixin, CodenameViewSetMixin
 from apps.events.realtime import push_permission_refresh
+from apps.judgment import handover
+from apps.judgment.handover import HandoverRefusedError
 from apps.notifications import categories as notification_categories
 from apps.perm.filters import DataScopeFilter
 
-from . import refresh_cookie, signin_sessions
+from . import account_notices, mfa, officer_invite, refresh_cookie, signin_sessions
+from .login_identity import failed_login_subject, username_taken
+from .models import LoginLog, MfaRememberedDevice
 from .officer_reset import _audit
 from .passwords import (
     RoleMinimumLengthValidator,
@@ -118,13 +123,27 @@ from .user_admin import (  # noqa: F401  re-exported: perm.members, soul_account
     RESET_REQUEST_WINDOW_SECONDS,
     _admin_target_refusal,
     _end_everything,
+    _last_hall_admin_refusal,
     _open_work,
     _open_work_refusal,
     _org_subtree,
+    _role_change_refusal,
     _self_refusal,
     _target_refusal,
     role_assignment_refusal,
 )
+
+
+def _handover_to(request):
+    """`PATCH /users/{id}/` 正文里的 `handover_to`(接手人的 id)。不是整数就当没带:409 会再问一次。"""
+    value = str(request.data.get('handover_to') or '')
+    return int(value) if value.isdigit() else None
+
+
+def _hall_inactive_refusal():
+    """停用的殿不收新的(5-U1):不能往里建人、邀请、导入。"""
+    return problem(status.HTTP_409_CONFLICT, 'hall_inactive', 'This hall is closed and takes no new officers.')
+
 
 # ---------------------------------------------------------------------------
 # User Management ViewSet (Tenant Admin)
@@ -308,7 +327,8 @@ class UserViewSet(AuditUserViewSetMixin, CodenameViewSetMixin, viewsets.ModelVie
     def update(self, request, *args, **kwargs):
         """改用户。对另一位管理员:只许没绑殿的 ADMIN + 自己的两步验证码(改邮箱再走邮箱重置 = 接管,所以任何字段都算)。
         `is_active=false` 与 `POST deactivate/` 同一套(第 9 条 / M-2):不能停用自己;手上有在途的事 → 409
-        `officer_has_open_work`(交接要走 deactivate 的 `handover_to`);停用后退出全部设备。"""
+        `officer_has_open_work`(交接要走 deactivate 的 `handover_to`);停用后退出全部设备。
+        改主角色与 `assign_roles/` 同一套(`_role_change_refusal`),带 `handover_to` 就先移交。"""
         target = self.get_object()
         refused = _target_refusal(request, target)
         if refused:
@@ -324,7 +344,23 @@ class UserViewSet(AuditUserViewSetMixin, CodenameViewSetMixin, viewsets.ModelVie
                 work = _open_work(target)
                 if work:
                     return _open_work_refusal({str(target.pk): work})
-        return super().update(request, *args, **kwargs)
+        else:
+            deactivating = False
+        new_role = request.data.get('role') or target.role
+        if not isinstance(new_role, str):
+            new_role = target.role  # 序列化器自己会答 400
+        if new_role == target.role and not deactivating:
+            return super().update(request, *args, **kwargs)
+        try:
+            # 门、移交与保存同一个事务:资料没通过校验(抛 400),前面的移交也一起回滚。
+            with transaction.atomic():
+                refused = _last_hall_admin_refusal(target) if deactivating else None
+                if refused is None and new_role != target.role:
+                    extras = [r for r in target.extra_roles or [] if r != new_role]
+                    refused = _role_change_refusal(request, target, new_role, extras, _handover_to(request))
+                return refused or super().update(request, *args, **kwargs)
+        except HandoverRefusedError as exc:
+            return problem(exc.status, **exc.as_payload())
 
     def perform_update(self, serializer):
         before = serializer.instance
@@ -334,13 +370,22 @@ class UserViewSet(AuditUserViewSetMixin, CodenameViewSetMixin, viewsets.ModelVie
             user = serializer.instance
             if was_active and not user.is_active:
                 _end_everything(user)
+                account_notices.letter(user, 'deactivated', actor=self.request.user)
+            elif user.is_active and not was_active:
+                account_notices.tell(user, 'account_reactivated', actor=self.request.user)
+            if (user.role, list(user.extra_roles or [])) != old_roles[:2]:
+                account_notices.tell_roles(user, actor=self.request.user)
+            if user.organization_id != old_roles[2] and user.organization is not None:
+                account_notices.tell(user, 'account_organization_changed', actor=self.request.user,
+                                     organization=user.organization.name, organization_en=user.organization.name_en)
         # 换机构也推:已开连接按新机构重算数据范围(B5)。
         if (user.role, list(user.extra_roles or []), user.organization_id) != old_roles:
             push_permission_refresh(user.pk)
 
     def destroy(self, request, *args, **kwargs):
-        """删除 = 软删,与停用同一套(第 9 条 / M-2):不能删自己;对管理员同 `update` 的规则;
-        手上有在途的事 → 409;删后退出全部设备。"""
+        """删除 = 软删进回收站(5-U8),可以恢复;与停用同一套(第 9 条 / M-2):不能删自己;对管理员同 `update` 的规则;
+        手上有在途的事 → 409;本殿最后一名在任管理员 → 409;删后退出全部设备。理由(`reason`)选填,回收站里看得到。
+        删除时一并停用:恢复回来是停用的,要再点一次启用(对管理员,启用那一步要两步验证码)。"""
         target = self.get_object()
         if target.pk == request.user.pk:
             return _self_refusal('cannot_delete_self', 'You cannot delete your own account.')
@@ -350,9 +395,17 @@ class UserViewSet(AuditUserViewSetMixin, CodenameViewSetMixin, viewsets.ModelVie
         work = _open_work(target)
         if work:
             return _open_work_refusal({str(target.pk): work})
+        reason = read_reason(request)
         with transaction.atomic():
-            self.perform_destroy(target)
+            refused = _last_hall_admin_refusal(target)
+            if refused:
+                return refused
+            was_active, target.is_active = target.is_active, False
+            target.save(update_fields=['is_active'])
             _end_everything(target)
+            target.soft_delete(user=request.user, reason=reason)
+            if was_active:
+                account_notices.letter(target, 'deleted', actor=request.user)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
     @extend_schema(request=UserMfaResetSerializer, responses={200: DetailResponseSerializer, 400: OpenApiTypes.OBJECT, 409: ProblemSerializer})
@@ -360,8 +413,6 @@ class UserViewSet(AuditUserViewSetMixin, CodenameViewSetMixin, viewsets.ModelVie
     def reset_mfa(self, request, pk=None):
         """管理员重置两步验证(A12):验证器、恢复码、「不再询问」设备令牌全清,该用户所有刷新令牌吊销。
         理由必填,进审计。只对已开启的账号有意义(未开启答 409)。"""
-        from apps.authentication import mfa
-
         user = self.get_object()
         serializer = UserMfaResetSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -370,7 +421,9 @@ class UserViewSet(AuditUserViewSetMixin, CodenameViewSetMixin, viewsets.ModelVie
             return refused
         if not mfa.is_enabled(user):
             return problem(status.HTTP_409_CONFLICT, "not_enabled", "该账号未开启两步验证")
-        mfa.admin_reset(user, actor=request.user, reason=serializer.validated_data["reason"], request=request)
+        with transaction.atomic():
+            mfa.admin_reset(user, actor=request.user, reason=serializer.validated_data["reason"], request=request)
+            account_notices.tell(user, 'account_mfa_reset', actor=request.user)
         return Response({"detail": "两步验证已重置"})
 
     @extend_schema(responses={200: MigrateOpenWorkSerializer, 403: ProblemSerializer, 404: ProblemSerializer})
@@ -408,8 +461,16 @@ class UserViewSet(AuditUserViewSetMixin, CodenameViewSetMixin, viewsets.ModelVie
             return refused
         data = body.validated_data
         try:
-            migrate(user, civilization=data['civilization'], hall=data.get('tenant'),
-                    organization=data.get('organization'), reason=data['reason'], actor=request.user, request=request)
+            with transaction.atomic():
+                refused = _last_hall_admin_refusal(user)
+                if refused:
+                    return refused
+                migrate(user, civilization=data['civilization'], hall=data.get('tenant'),
+                        organization=data.get('organization'), reason=data['reason'], actor=request.user, request=request)
+                if user.tenant_id:
+                    names = user.tenant.hall_names
+                    account_notices.tell(user, 'account_hall_moved', actor=request.user, tenant=names['zh-Hans'],
+                                         tenant_en=names['en'], tenant_egy=names['egy'])
         except MoveRefusedError as e:
             return problem(e.status, e.code, e.detail, **e.extra)
         return Response(UserManagementSerializer(user).data)
@@ -425,8 +486,12 @@ class UserViewSet(AuditUserViewSetMixin, CodenameViewSetMixin, viewsets.ModelVie
         refused = _target_refusal(request, user)
         if refused:
             return refused
-        user.is_active = True
-        user.save(update_fields=['is_active'])
+        was_active = user.is_active
+        with transaction.atomic():
+            user.is_active = True
+            user.save(update_fields=['is_active'])
+            if not was_active:
+                account_notices.tell(user, 'account_reactivated', actor=request.user)
         return Response(UserManagementSerializer(user).data)
 
     @extend_schema(request=UserDeactivateSerializer,
@@ -439,8 +504,6 @@ class UserViewSet(AuditUserViewSetMixin, CodenameViewSetMixin, viewsets.ModelVie
         不带 `handover_to` 是 409 `officer_has_open_work` 附件数;带上本殿一位在职官员,则交接与停用在同一个事务里,
         交接的审计行也在里面 —— 任何一步失败,两件都不发生(2026-10-27 用户决定,检查业务 #10)。
         """
-        from apps.judgment import handover
-
         user = self.get_object()
         body = UserDeactivateSerializer(data=request.data)
         body.is_valid(raise_exception=True)
@@ -452,6 +515,10 @@ class UserViewSet(AuditUserViewSetMixin, CodenameViewSetMixin, viewsets.ModelVie
         to = body.validated_data.get('handover_to')
         try:
             with transaction.atomic():
+                # 先于锁这一行:它按 pk 锁本殿全部管理员,反过来两人互相停用会死锁。
+                refused = _last_hall_admin_refusal(user)
+                if refused:
+                    return refused
                 # 计数在锁住这一行之后、同一个事务里做:检查与停用之间不留空档。
                 # ponytail: 认领不锁官员行,与之并发的一次认领仍可能落在刚停用的人名下;
                 # 交接不看 is_active,管理员之后照样能移交。要彻底就让认领也锁认领人行。
@@ -463,10 +530,12 @@ class UserViewSet(AuditUserViewSetMixin, CodenameViewSetMixin, viewsets.ModelVie
                 if to is not None:
                     target = User.objects.filter(pk=to, tenant_id=user.tenant_id).first()  # 别殿的人与不存在的人同一个 400
                     handover.commit(user, target, user.tenant_id, actor=request.user, request=request)
-                user.is_active = False
+                was_active, user.is_active = user.is_active, False
                 user.save(update_fields=['is_active'])
                 _end_everything(user)
-        except handover.HandoverRefusedError as exc:
+                if was_active:
+                    account_notices.letter(user, 'deactivated', actor=request.user)
+        except HandoverRefusedError as exc:
             return problem(exc.status, **exc.as_payload())
         return Response(UserManagementSerializer(user).data)
 
@@ -477,8 +546,6 @@ class UserViewSet(AuditUserViewSetMixin, CodenameViewSetMixin, viewsets.ModelVie
     def reset_password(self, request, pk=None):
         """重置密码(第 8 条):旧密码当场作废、所有设备退出,返回 24 小时、只能用一次的设置链接,由管理员转交本人。
         不再返回明文密码。对另一位管理员:只许没绑殿的 ADMIN,并带自己的两步验证码(`_admin_target_refusal`)。"""
-        from . import officer_invite
-
         user = self.get_object()
         refused = _target_refusal(request, user)
         if refused:
@@ -515,14 +582,16 @@ class UserViewSet(AuditUserViewSetMixin, CodenameViewSetMixin, viewsets.ModelVie
         # (one BATCH_UPDATE row naming every user), from the same list the
         # update runs on.
         held = []
+        allowed = self._batch_targets(user_ids)
+        skipped = self._batch_skipped(user_ids, allowed, active)
         with transaction.atomic():
             if active:
-                targets = list(self._batch_targets(user_ids))
+                targets = list(allowed.filter(is_active=False))
             else:
                 # 批量不做交接(接手人是逐个选的):手上没事的人停用;有事的人留着、连同件数列出来,
                 # 让管理员逐个停用并移交(2026-10-27 用户决定)。计数在锁住这些行之后做,同单个停用。
                 targets = []
-                for u in self._batch_targets(user_ids).select_for_update().order_by('pk'):
+                for u in allowed.filter(is_active=True).select_for_update().order_by('pk'):
                     work = _open_work(u)
                     if work:
                         held.append({'id': str(u.pk), 'username': u.username, 'open_work': work})
@@ -534,9 +603,36 @@ class UserViewSet(AuditUserViewSetMixin, CodenameViewSetMixin, viewsets.ModelVie
             if not active:
                 for target in targets:
                     _end_everything(target)
+                    account_notices.letter(target, 'deactivated', actor=request.user)
+            else:
+                for target in targets:
+                    target.is_active = True  # `.update()` 不动手里的实例
+                    account_notices.tell(target, 'account_reactivated', actor=request.user)
         if active:
-            return Response({'updated': updated})
-        return Response({'updated': updated, 'held': held})
+            return Response({'updated': updated, 'skipped': skipped})
+        return Response({'updated': updated, 'held': held, 'skipped': skipped})
+
+    def _batch_skipped(self, user_ids, allowed, active):
+        """选中了而这一批不会动的人,逐个说原因(5-小14)。别殿的、不存在的 id 只有编号,不透露是谁。"""
+        may = set(allowed.values_list('pk', flat=True))
+        seen = {u.pk: u for u in self.get_queryset().filter(id__in=user_ids)}
+        out = []
+        for pk in dict.fromkeys(user_ids):
+            user = seen.get(pk)
+            if user is None:
+                why = 'not_found'
+            elif pk == self.request.user.pk:
+                why = 'self'
+            elif user.role in ADMIN_ROLES:
+                why = 'admin_account'
+            elif pk not in may:
+                why = 'target_outranks_caller'
+            elif user.is_active == active:
+                why = 'already_active' if active else 'already_inactive'
+            else:
+                continue
+            out.append({'id': str(pk), 'username': user.username if user else '', 'reason': why})
+        return out
 
     @extend_schema(request=UserBatchRequestSerializer,
                    responses={200: UserBatchUpdateResultSerializer, 400: ProblemSerializer})
@@ -562,7 +658,9 @@ class UserViewSet(AuditUserViewSetMixin, CodenameViewSetMixin, viewsets.ModelVie
     @extend_schema(request=AssignRolesSerializer, responses=UserManagementSerializer)
     @action(detail=True, methods=['post'])
     def assign_roles(self, request, pk=None):
-        """分配角色给用户:主角色 `role`、兼任角色 `extra_roles`(权限取并集)"""
+        """分配角色给用户:主角色 `role`、兼任角色 `extra_roles`(权限取并集)。换了角色就办不下去的在途的事:不带
+        `handover_to` 是 409 `officer_has_open_work`,带上本殿一位在职官员则移交与改角色同一个事务(5-M1);
+        本殿最后一名在任管理员不能降级(409 `last_hall_admin`)。本人收到通知。"""
         user = self.get_object()
         body = AssignRolesSerializer(data=request.data)
         body.is_valid(raise_exception=True)
@@ -577,10 +675,20 @@ class UserViewSet(AuditUserViewSetMixin, CodenameViewSetMixin, viewsets.ModelVie
             request.user, user, new_role, data.get('extra_roles', user.extra_roles or []))
         if refusal:
             return problem(refusal[1], None, refusal[0])
-        # The generic UPDATE audit row carries the role / extra_roles diff.
-        user.role = new_role
-        user.extra_roles = extras
-        user.save(update_fields=['role', 'extra_roles'])
+        changed = new_role != user.role or extras != list(user.extra_roles or [])
+        try:
+            with transaction.atomic():
+                refused = _role_change_refusal(request, user, new_role, extras, data.get('handover_to'))
+                if refused:
+                    return refused
+                # The generic UPDATE audit row carries the role / extra_roles diff.
+                user.role = new_role
+                user.extra_roles = extras
+                user.save(update_fields=['role', 'extra_roles'])
+                if changed:
+                    account_notices.tell_roles(user, actor=request.user)
+        except HandoverRefusedError as exc:
+            return problem(exc.status, **exc.as_payload())
         # 已开的实时连接按新角色重算权限(第 10 条 / M-1):不断开,推一次 permission.refresh。
         push_permission_refresh(user.pk)
         return Response(UserManagementSerializer(user).data)
@@ -593,8 +701,6 @@ class UserViewSet(AuditUserViewSetMixin, CodenameViewSetMixin, viewsets.ModelVie
         同一殿里对还没接受的邮箱再邀请一次 = 重发(200);新建 201。"""
         from apps.tenants.models import Tenant
 
-        from . import officer_invite
-
         body = OfficerInviteSerializer(data=request.data)
         body.is_valid(raise_exception=True)
         data = body.validated_data
@@ -606,6 +712,8 @@ class UserViewSet(AuditUserViewSetMixin, CodenameViewSetMixin, viewsets.ModelVie
                 tenant = None
         if tenant is None:
             return problem(status.HTTP_400_BAD_REQUEST, 'no_tenant', 'No tenant found')
+        if not tenant.is_active:
+            return _hall_inactive_refusal()
         user, created = officer_invite.invite(
             data['email'], data['role'], tenant, actor=request.user, username=data.get('username', ''),
             display_name=data.get('display_name', ''), request=request)
@@ -685,6 +793,8 @@ class UserViewSet(AuditUserViewSetMixin, CodenameViewSetMixin, viewsets.ModelVie
         tenant = getattr(request, 'tenant', None)
         if not tenant:
             return problem(status.HTTP_400_BAD_REQUEST, None, 'No tenant found')
+        if not tenant.is_active:
+            return _hall_inactive_refusal()
 
         # The soul import's limits (2 MB / 1000 rows): each row here costs a password hash and
         # several queries inside this request, so an unbounded file was an unbounded request.
@@ -735,10 +845,10 @@ class UserViewSet(AuditUserViewSetMixin, CodenameViewSetMixin, viewsets.ModelVie
                 if not problems and not is_assignable_role(role):
                     problems.append(('role', 'role_invalid', f"invalid role '{role}'"))
                 if not problems and (
-                    username in seen_usernames
+                    username.lower() in seen_usernames
                     # Usernames are unique across the whole table, other halls and soft-deleted officers included:
                     # the preview must refuse what the commit would (2026-10-27).
-                    or User.all_objects.filter(username=username).exists()
+                    or username_taken(username)
                 ):
                     problems.append(('username', 'username_taken', f"username '{username}' already exists"))
                 # Same rule as every other write path (BP-04). A row earlier in
@@ -760,16 +870,14 @@ class UserViewSet(AuditUserViewSetMixin, CodenameViewSetMixin, viewsets.ModelVie
                     except ValidationError as exc:
                         problems.append(('password', 'password_weak', ' '.join(exc.messages)))
                 if not problems:
-                    seen_usernames.add(username)
+                    seen_usernames.add(username.lower())
                     if email:
                         seen_emails.add(email.lower())
                     if not dry_run and invite_row:
-                        from . import officer_invite
-
                         with transaction.atomic():
                             invitee = officer_invite.create_invitee(
                                 email, role, tenant, username=username, display_name=display_name)
-                            officer_invite.send_after_commit(invitee)
+                            officer_invite.stamp_and_send(invitee, actor=request.user)
                         invited += 1
                     elif not dry_run:
                         User.objects.create_user(
@@ -848,7 +956,6 @@ class LoginLogViewSet(CodenameViewSetMixin, viewsets.ReadOnlyModelViewSet):
     ordering = ["-timestamp"]
 
     def get_queryset(self):
-        from .models import LoginLog
         qs = LoginLog.objects.select_related('user').all()
         user = self.request.user
         if not is_admin(user):
@@ -867,6 +974,9 @@ class LoginLogViewSet(CodenameViewSetMixin, viewsets.ReadOnlyModelViewSet):
         tenant_user_ids = get_user_model().objects.filter(tenant=tenant).values_list('id', flat=True)
         return qs.filter(user_id__in=tenant_user_ids)
 
+
+#: How many of their own sign-ins the profile page shows (`my_logins_view`).
+MY_LOGINS_SHOWN = 20
 
 #: The login brute-force limiter: failures per client IP inside one window.
 LOGIN_MAX_ATTEMPTS = 5
@@ -889,10 +999,8 @@ LOGIN_USERNAME_STRIKE_SECONDS = 3600
 def _username_rate_key(username):
     """Hashed, as in `soul_accounts.me_views._rate_keys`: key names show up in Redis MONITOR / backups.
 
-    Lower-cased ON PURPOSE, although the login lookup (`username=`) is case-sensitive:
-    "Alice" and "alice" share one counter, so changing case buys an attacker no fresh
-    tries. The cost is only ever over-counting (a differently cased name never
-    authenticates), and an e-mail identifier, lower-cased by the serializer, keys the same way.
+    Lower-cased because the login lookup ignores case (`login_identity.login_account`): "Alice" and
+    "alice" are one account and share one counter, so changing case buys an attacker no fresh tries.
     """
     import hashlib
 
@@ -911,9 +1019,6 @@ def _trusted_device(request, username) -> bool:
     """
     from django.db.models import Q
     from django.utils import timezone
-
-    from . import mfa
-    from .models import MfaRememberedDevice
 
     raw = request.COOKIES.get(mfa.DEVICE_COOKIE)
     name = str(username).strip()
@@ -1011,7 +1116,6 @@ class LoginView(TokenObtainPairView):
         # Capture request metadata before authentication
         user_agent = request.META.get('HTTP_USER_AGENT', '')[:500]
 
-        from .models import LoginLog
         try:
             response = super().post(request, *args, **kwargs)
             if response.status_code == 200 and response.data.get("mfa_required"):
@@ -1035,8 +1139,10 @@ class LoginView(TokenObtainPairView):
             else:
                 # Login failed (but returned response) - increment rate counter
                 _count_failure()
+                user_id, shown = failed_login_subject(username)
                 LoginLog.objects.create(
-                    username=username,
+                    user_id=user_id,
+                    username=shown,
                     status='FAILED',
                     ip_address=ip_address,
                     user_agent=user_agent,
@@ -1046,20 +1152,29 @@ class LoginView(TokenObtainPairView):
         except Exception as e:
             # Login failed due to exception - increment rate counter
             remaining = _count_failure()
+            disabled = isinstance(e, AuthenticationFailed) and e.get_codes() == "account_disabled"
+            if isinstance(e, AuthenticationFailed):
+                reason = "account_disabled" if disabled else "bad_credentials"
+            elif isinstance(e, Problem):
+                reason = e.problem_code
+            else:
+                # Only the class name of anything unexpected: its message can carry SQL, paths or the
+                # submitted values, and LoginLog is readable from the admin UI.
+                reason = type(e).__name__
+            user_id, shown = failed_login_subject(username)
             LoginLog.objects.create(
-                username=username,
+                user_id=user_id,
+                username=shown,
                 status='FAILED',
                 ip_address=ip_address,
                 user_agent=user_agent,
-                # Only the class name for anything but wrong credentials: an
-                # unexpected exception's message can carry SQL, paths or the
-                # submitted values, and LoginLog is readable from the admin UI.
-                failure_reason=(str(e) if isinstance(e, AuthenticationFailed) else type(e).__name__)[:200],
+                failure_reason=reason[:200],
             )
             if isinstance(e, AuthenticationFailed):
                 # Wrong credentials: the same `detail` as before, plus how many
                 # tries this address has left before the 429 above.
-                e.detail = {"detail": e.detail, "remaining_attempts": remaining}
+                e.detail = {"detail": e.detail, "remaining_attempts": remaining,
+                            **({"code": "account_disabled"} if disabled else {})}
             raise
 
 
@@ -1197,6 +1312,19 @@ def profile_view(request):
             serializer.save()
             return Response(serializer.data)
         raise DRFValidationError(serializer.errors)
+
+
+@extend_schema(request=None, responses={200: LoginLogSerializer(many=True)})
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def my_logins_view(request):
+    """
+    GET /api/v1/auth/profile/logins/
+    The caller's own last sign-ins, failed ones included, newest first (DECISIONS 5-U6). Anyone can see here that
+    somebody else tried their password; the hall's login log is for administrators only.
+    """
+    rows = LoginLog.objects.filter(user=request.user).order_by("-timestamp")[:MY_LOGINS_SHOWN]
+    return Response(LoginLogSerializer(rows, many=True).data)
 
 
 @extend_schema(

@@ -15,7 +15,12 @@
 只出去白名单里的东西(Q10:全部节点与各自处置,不含理由、判官、请求)—— 节点的 reason、
 disposition / dispatch / request 的 id、计划的 cancel_reason 都不在这里。
 """
+from calendar import monthrange
+from datetime import date
+
 from apps.core.dates import hall_today
+from apps.disposition.expiry import effective_term_start, term_end
+from apps.disposition.models import Disposition
 from apps.sentence_plan.models import SentenceNodeStatus, SentencePlan, SentencePlanStatus
 
 #: 节点状态 → 灵魂看的状态。不在表里的(REMOVED)不出去。
@@ -71,20 +76,33 @@ def thousand_years_run(soul, node, status):
     return sentence_elapsed_years(LedgerService._term_start_for(soul))
 
 
-def _add_years(moment, years):
-    try:
-        return moment.replace(year=moment.year + years)
-    except ValueError:  # 2 月 29 日
-        return moment.replace(year=moment.year + years, day=28)
+def _as_date(year, month, day, *, last=False):
+    """接口给的是一个日期:缺的月日,起算取那段的第一天,期满取最后一天(与 `term_has_ended` 一致)。
+    公元前、或 9999 年以后的写不成日期,为 None。"""
+    if not 1 <= year <= 9999:
+        return None
+    if month is None:
+        month, day = (12, 31) if last else (1, 1)
+    return date(year, month, day or (monthrange(year, month)[1] if last else 1))
 
 
-def _ends_on(node, status):
-    """已结束的站:实际结束那天;在受 / 暂留的站:起始 + 刑期(刑满那天)。其余没有。"""
-    if status == "done" and node.completed_at:
-        return node.completed_at.date()
-    if status in ("active", "waiting") and node.activated_at and node.sentence_years is not None:
-        return _add_years(node.activated_at, node.sentence_years).date()
-    return None
+def _dates(n, node, status, disposition, hall):
+    """`(started_on, ends_on)`。已结束的站:开始与实际结束那天。在受 / 暂留的站读那份处置的起算日与期满日 ——
+    与官员端 `term_start` / `term_end` 同一个算法,失踪顺延的天数也在里面(走查 2027-01-01 中 20;此前自己拿
+    「这一站开始那天 + 刑期」另算了一份)。日子按那一站所在殿的时区(没有处置的按灵魂此刻的殿,`hall`)。还没执行的,第一站的刑期从死亡日起算,执行时才定,不给期满日。"""
+    hall = disposition.tenant if disposition is not None else hall
+    began = hall_today(hall, node.activated_at) if node.activated_at else None
+    if status == "done":
+        return began, hall_today(hall, node.completed_at) if node.completed_at else None
+    if status not in ("active", "waiting") or disposition is None:
+        return began, None
+    start = effective_term_start(
+        (disposition.term_start_year, disposition.term_start_month, disposition.term_start_day), disposition.executed_at)
+    if start is None and n > 1 and began:
+        start = (began.year, began.month, began.day)
+    end = None if start is None or disposition.is_eternal else term_end(
+        start, disposition.sentence_years, disposition.lost_days)
+    return (start and _as_date(*start)) or began, end and _as_date(*end, last=True)
 
 
 def origin_greek_account(plan):
@@ -115,16 +133,21 @@ def soul_plan(account):
     from apps.tenants.models import Tenant
 
     civs = {t.code: t.civilization for t in Tenant.objects.filter(code__in={n.tenant_code for n in nodes})}
+    # 外地那一站的处置在那个殿的库里:灵魂的读请求本来就查全部分库。
+    dispositions = Disposition.objects.in_bulk([n.disposition_id for n in nodes if n.disposition_id])
     stations = []
     for n, node in enumerate(nodes, start=1):
         status = SOUL_STATUS[node.status]
+        disposition = dispositions.get(node.disposition_id)
+        started_on, ends_on = _dates(n, node, status, disposition, soul.tenant)
         stations.append({
             "id": node.pk, "n": n, "status": status, "is_home": node.is_home,
             "civilization": civs.get(node.tenant_code, UNKNOWN_CIVILIZATION),
-            "realm": realms.get((node.tenant_code, node.realm_code)), "sentence_years": node.sentence_years,
+            "realm": realms.get((node.tenant_code, node.realm_code)),
+            # 没写刑期的站,处置上已填了界域的默认刑期。
+            "sentence_years": disposition.sentence_years if disposition else node.sentence_years,
             "is_eternal": node.is_eternal,
-            "started_on": hall_today(soul.tenant, node.activated_at) if node.activated_at else None,
-            "ends_on": _ends_on(node, status),
+            "started_on": started_on, "ends_on": ends_on,
             "elapsed_years": thousand_years_run(soul, node, status),
         })
     statuses = {s["status"] for s in stations}

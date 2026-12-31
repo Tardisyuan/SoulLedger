@@ -170,7 +170,9 @@ function Round({
   const verdict = useVerdict();
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
-  const left = appealsLeftAfterWithdraw(roundsFiled);
+  // 没人认领(待复核)的撤回不计次。
+  const claimed = round.status !== "PENDING";
+  const left = appealsLeftAfterWithdraw(roundsFiled, claimed);
   const withdraw = async () => {
     setBusy(true);
     try {
@@ -258,7 +260,7 @@ function Round({
           {t("appeals.withdraw_title")}
         </Txt>
         <Txt testID="appeal-withdraw-body" variant="bodyLg">
-          {left > 0 ? t("appeals.withdraw_body", { left: String(left) }) : t("appeals.withdraw_body_last")}
+          {!claimed ? t("appeals.withdraw_body_free", { left: String(left) }) : left > 0 ? t("appeals.withdraw_body", { left: String(left) }) : t("appeals.withdraw_body_last")}
         </Txt>
         <ButtonPair>
           <Button testID="appeal-withdraw-cancel" kind="secondary" title={t("soul_app.common.cancel")} onPress={() => setAsking(false)} style={styles.fill} />

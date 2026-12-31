@@ -61,9 +61,10 @@ function ChartCard({ title, aside, children }: { title: React.ReactNode; aside?:
 /** 平均余额带正负号、一位小数(「+42.7」、「−3.2」U+2212);零不带号。 */
 const signedBalance = (n: number): string => signedNumber(n, { fractionDigits: 1 });
 
-/** 「占容量」:在押 / 容量,与界域页同一条线 —— 在押 ≥ 容量即满;容量未记录写「未记录」。 */
-function Occupancy({ held, capacity }: { held: number; capacity: number | null }) {
+/** 「占容量」:在押 / 容量,与界域页同一条线 —— 在押 ≥ 容量即满;容量未记录写「未记录」,永恒的去处写「不设容量」。 */
+function Occupancy({ held, capacity, eternal }: { held: number; capacity: number | null; eternal: boolean }) {
   const { t } = useI18n();
+  if (eternal) return <span className="font-sans text-[oklch(var(--color-ink-muted))]">{t("realms.table.no_capacity")}</span>;
   if (capacity == null) return <MissingValue kind="unrecorded" />;
   if (held >= capacity) {
     return (
@@ -596,7 +597,7 @@ function DashboardContent() {
                       </td>
                       <td className="px-4 text-right font-mono">{realm.count}</td>
                       <td className="px-4 text-right font-mono tabular-nums whitespace-nowrap">
-                        <Occupancy held={realm.held} capacity={realm.capacity} />
+                        <Occupancy held={realm.held} capacity={realm.capacity} eternal={realm.is_eternal} />
                       </td>
                     </>
                   )}

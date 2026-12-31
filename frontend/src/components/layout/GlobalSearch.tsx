@@ -6,13 +6,14 @@ import { useRouter } from "next/navigation";
 import { keepPreviousData, useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { Dialog } from "@base-ui/react/dialog";
 import { Search } from "lucide-react";
-import { judgmentApi, soulsApi, type Judgment, type PaginatedResponse, type SoulListItem, type Statute } from "@soulledger/core/api";
+import { judgmentApi, soulsApi, usersApi, type Judgment, type PaginatedResponse, type SoulListItem, type Statute, type User } from "@soulledger/core/api";
 import { citationOf } from "@soulledger/core/config/statuteCitation";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { useTenant } from "@/src/contexts/TenantContext";
 import { usePermissions } from "@/src/hooks/usePermissions";
 import { isDirectory, type SidebarMenu } from "@/src/hooks/useSidebarMenus";
 import { menuTranslationKey } from "@/src/lib/menuI18n";
+import { roleLabel, tenantLabel } from "@/src/lib/domainNames";
 import { shortIdentifier } from "@/src/lib/domainDisplay";
 import { DomainEnum } from "@/src/components/ui/DomainValue";
 import { SoulStateBadge, VerdictBadge } from "@/src/components/ui/StatusBadge";
@@ -25,7 +26,7 @@ import { openShortcutHelp } from "./ShortcutHelp";
 /**
  * 全局搜索(规范 v3 A8,`docs/design-handoff/v3-pages/A8-search.md`,在 archive/docs 分支)。
  *
- * 四类,顺序写死:案件 → 灵魂 → 律条 → 页面。前三类各走自己列表接口的 `?search=`,各自返回、
+ * 五类,顺序写死:案件 → 灵魂 → 律条 → 官员 → 页面。官员只给能管用户的人(5-小8)。前四类各走自己列表接口的 `?search=`,各自返回、
  * 各自显示,谁也不等谁;某类 403 整类不出现,其它失败只这一类显示「加载失败 · 重试」。
  * 「页面」从已加载的侧栏菜单里筛,不发请求。没输入时列最近打开的 5 条(按用户存在本地)。
  *
@@ -39,22 +40,25 @@ import { openShortcutHelp } from "./ShortcutHelp";
 
 export const SEARCH_DEBOUNCE_MS = 200;
 export const GROUP_LIMIT = 5;
+const LIST_PAGE: Partial<Record<Kind, string>> = { judgment: "/judgment", soul: "/souls", statute: "/corpus", user: "/users" };
 /** 说明与提示里的案号示例(Design 的原文)。放在代码里而不是语言包:它是一个编号,不是一句话。 */
 const CASE_NUMBER_EXAMPLE = "CN-2026-0042";
 
-type Kind = "command" | "judgment" | "soul" | "statute" | "page";
-export const GROUP_ORDER: readonly Kind[] = ["command", "judgment", "soul", "statute", "page"];
+type Kind = "command" | "judgment" | "soul" | "statute" | "user" | "page";
+export const GROUP_ORDER: readonly Kind[] = ["command", "judgment", "soul", "statute", "user", "page"];
 const GROUP_LABEL: Record<Kind, string> = {
   command: "cmdk.group.commands",
   judgment: "search.group_judgments",
   soul: "search.group_souls",
   statute: "search.group_statutes",
+  user: "search.group_users",
   page: "search.group_pages",
 };
 const VIEW_ALL: Partial<Record<Kind, string>> = {
   judgment: "search.view_all_judgments",
   soul: "search.view_all_souls",
   statute: "search.view_all_statutes",
+  user: "search.view_all_users",
 };
 
 interface Option {
@@ -113,7 +117,7 @@ export function GlobalSearch({ menus }: { menus: readonly SidebarMenu[] }) {
   const router = useRouter();
   // 审判与律条要 judgment.read,灵魂要 soul.read:不持码就不发(rbac-web L-6),那一组也不出现 —— 与 403 时一样。
   const { hasPermission } = usePermissions();
-  const allowed: Partial<Record<Kind, boolean>> = { judgment: hasPermission("judgment.read"), soul: hasPermission("soul.read"), statute: hasPermission("judgment.read") };
+  const allowed: Partial<Record<Kind, boolean>> = { judgment: hasPermission("judgment.read"), soul: hasPermission("soul.read"), statute: hasPermission("judgment.read"), user: hasPermission("user.manage") };
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
   const [term, setTerm] = useState("");
@@ -179,6 +183,12 @@ export function GlobalSearch({ menus }: { menus: readonly SidebarMenu[] }) {
     queryKey: ["global-search", "statute", term],
     queryFn: async () => (await judgmentApi.statutes({ search: term })).data,
   });
+  const users = useQuery({
+    ...common,
+    enabled: enabled && !!allowed.user,
+    queryKey: ["global-search", "user", term],
+    queryFn: async () => (await usersApi.list({ search: term })).data,
+  });
   const pages = useMemo(() => {
     const q = term.toLowerCase();
     if (!q) return [];
@@ -242,7 +252,7 @@ export function GlobalSearch({ menus }: { menus: readonly SidebarMenu[] }) {
     const options = order(query.data.results).slice(0, GROUP_LIMIT).map(toOption);
     const total = query.data.count;
     if (total > GROUP_LIMIT && VIEW_ALL[kind]) {
-      const href = kind === "statute" ? `/corpus?q=${encodeURIComponent(term)}` : `/${kind === "soul" ? "souls" : "judgment"}?q=${encodeURIComponent(term)}`;
+      const href = `${LIST_PAGE[kind]}?q=${encodeURIComponent(term)}`;
       options.push({
         key: `${kind}:all`,
         href,
@@ -329,6 +339,21 @@ export function GlobalSearch({ menus }: { menus: readonly SidebarMenu[] }) {
             ),
           };
         }),
+        remote<User>("user", users, (u) => {
+          const sub = [u.tenant ? tenantLabel(t, u.tenant, locale) : "", roleLabel(t, u.role)].filter(Boolean).join(" · ");
+          const href = `/users?username=${encodeURIComponent(u.username)}`;
+          return {
+            key: `user:${u.id}`,
+            href,
+            recent: { kind: "user", id: String(u.id), href, title: u.username, sub },
+            node: (
+              <span className="min-w-0 flex-1 truncate" title={`${u.username} · ${sub}`}>
+                <Hit text={u.username} q={term} />
+                <span className={`text-sm ${MUTED}`}> · {sub}</span>
+              </span>
+            ),
+          };
+        }),
         pending && !term
           ? { kind: "page", state: "loading" }
           : {
@@ -374,7 +399,7 @@ export function GlobalSearch({ menus }: { menus: readonly SidebarMenu[] }) {
   const settled = sections.length > 0 && sections.every((s) => s.state === "hidden" || s.state === "ok") && !pending;
   const noResults = searching && settled && options.length === 0;
   const anyShown = visible.some((s) => s.state === "ok");
-  const busy = searching && anyShown && (pending || judgments.isFetching || souls.isFetching || statutes.isFetching);
+  const busy = searching && anyShown && (pending || judgments.isFetching || souls.isFetching || statutes.isFetching || users.isFetching);
   const announce = searching && !pending
     ? sections
         .filter((s): s is Extract<Section, { state: "ok" }> => s.state === "ok")

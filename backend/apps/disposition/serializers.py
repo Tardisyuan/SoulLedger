@@ -8,7 +8,8 @@ from apps.core.archive import ARCHIVE_FIELDS, ArchiveSerializerMixin
 from apps.core.field_permissions import FieldPermissionMixin, SoulFieldRulesMixin
 from apps.core.locale import locale_from_context
 from apps.core.tenant_fields import same_tenant_or_404_message, tenant_scoped
-from apps.disposition.expiry import effective_term_start, term_end
+from apps.disposition.default_terms import MAX_TERM_YEARS, default_term_years, is_long_term
+from apps.disposition.expiry import effective_term_start, releasable, term_end
 from apps.disposition.models import Disposition, DispositionSection
 from apps.judgment.models import Verdict
 from apps.sentence_plan.services import after_terms
@@ -89,6 +90,9 @@ class DispositionSerializer(ArchiveSerializerMixin, FieldPermissionMixin, SoulFi
     # 这扇门没写刑期时的默认年数(2026-10-29,`default_terms`):页面在 `sentence_years` 等于它时标「默认 · 可改」。
     default_term_years = serializers.SerializerMethodField()
 
+    #: 刑期超过这扇门默认的 10 倍时必填(用户 2027-01-01),记进 `notes`。
+    term_reason = serializers.CharField(write_only=True, required=False, allow_blank=True, max_length=500)
+
     # 期满之后轮到什么(2026-12-30):候转世才「安排轮回」,其余写明卡在哪。没期满为 null。
     after_term = serializers.SerializerMethodField()
 
@@ -103,14 +107,10 @@ class DispositionSerializer(ArchiveSerializerMixin, FieldPermissionMixin, SoulFi
         return {"code": code, "tenant_code": tenant_code} if code else None
 
     def get_default_term_years(self, obj) -> int | None:
-        from apps.disposition.default_terms import default_term_years
-
         realm = obj.destination_realm
         return default_term_years(realm.realm_code if realm else "", is_eternal=obj.is_eternal)
 
     def get_can_release(self, obj) -> bool:
-        from apps.disposition.expiry import releasable
-
         return releasable(obj)
 
     def get_suggested_rebirth_form(self, obj) -> str | None:
@@ -168,8 +168,9 @@ class DispositionSerializer(ArchiveSerializerMixin, FieldPermissionMixin, SoulFi
             "notes", "created_at", "sentence_node_id",
             "expired_at", "term_end", "section", "verdict", "judgment_civilization", "soul_state", "soul_reborn",
             "suggested_rebirth_form", "flow_waiting", "can_release", "default_term_years", "after_term",
-            *ARCHIVE_FIELDS,
+            "term_reason", *ARCHIVE_FIELDS,
         ]
+        extra_kwargs = {"sentence_years": {"min_value": 0, "max_value": MAX_TERM_YEARS}}
         # This serializer had no `read_only_fields` at all. Measured
         # 2026-08-29, a MODERATOR could `PATCH {"is_executed": true,
         # "executed_at": ...}` and get a 200: the row then reads EXECUTED while
@@ -226,6 +227,7 @@ class DispositionSerializer(ArchiveSerializerMixin, FieldPermissionMixin, SoulFi
         them.
         """
         self._validate_fixed_columns(attrs)
+        self._validate_term_length(attrs)
         touches_term_start = "term_start_year" in attrs
         touches_soul = "soul" in attrs
         if not (touches_term_start or touches_soul):
@@ -312,6 +314,22 @@ class DispositionSerializer(ArchiveSerializerMixin, FieldPermissionMixin, SoulFi
                 raise serializers.ValidationError(
                     {f: "This disposition is a stop of a sentence plan; change it through a plan request."
                      for f in touched}, code="on_sentence_plan")
+
+    def _validate_term_length(self, attrs):
+        """写了一个超过默认 10 倍的刑期,要一并写理由;理由并进 `notes`。上限在 `Meta.extra_kwargs`。"""
+        reason = attrs.pop("term_reason", "").strip()
+        years, row = attrs.get("sentence_years"), self.instance
+        if years is None or (row is not None and years == row.sentence_years):
+            return
+        realm = attrs.get("destination_realm", row.destination_realm if row else None)
+        if not is_long_term(years, realm.realm_code if realm else ""):
+            return
+        if not reason:
+            raise serializers.ValidationError(
+                {"term_reason": "A term over ten times this realm's default needs a written reason."},
+                code="long_term_reason_required")
+        notes = attrs.get("notes", row.notes if row else "")
+        attrs["notes"] = f"{notes}\n{reason}".strip()
 
     #: The columns a term is made of. Changing any of them on an expired row may
     #: move its end past today (see `update`).

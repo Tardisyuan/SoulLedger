@@ -35,12 +35,14 @@ class EventService:
 
     @staticmethod
     def log_soul_state_change(
-        soul: Soul, old_state: str, new_state: str, reason: str, actor: str = "system"
+        soul: Soul, old_state: str, new_state: str, reason: str, actor: str = "system", *, term_held_days: int = 0
     ) -> None:
+        """`term_held_days`: on a recall, how many days the running term was put back by (the soul is told)."""
         EventService.log(soul, "STATE_CHANGED", {
             "old_state": old_state,
             "new_state": new_state,
             "reason": reason,
+            **({"term_held_days": term_held_days} if term_held_days else {}),
         }, actor)
 
     @staticmethod
@@ -54,7 +56,8 @@ class EventService:
         }, actor)
 
     @staticmethod
-    def log_disposition_created(disposition, actor: str = "system", *, auto_realm=None, overridden=False) -> None:
+    def log_disposition_created(disposition, actor: str = "system", *, auto_realm=None, overridden=False,
+                                term_reason="") -> None:
         payload = {
             "disposition_id": str(disposition.id),
             "realm": disposition.destination_realm.realm_code if disposition.destination_realm else None,
@@ -68,6 +71,8 @@ class EventService:
                 auto_realm=auto_realm.realm_code if auto_realm else None,
                 sentence_years=disposition.sentence_years,
             )
+        if term_reason:  # 超过默认刑期 10 倍的理由(用户 2027-01-01)
+            payload["term_reason"] = term_reason
         EventService.log(disposition.soul, "DISPOSITION_CREATED", payload, actor)
 
     @staticmethod

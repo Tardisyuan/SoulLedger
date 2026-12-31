@@ -1,8 +1,7 @@
 """官员侧:`/api/v1/soul-accounts/`。
 
 权限码:`soul_account.read`(列表、账号链、待交付列表)、`soul_account.manage`(开通、
-重置、查看一次明文、标记交付、重试发送);转生申请的「是否跨文明」用 `workflow.approve`
-并要求调用者正是初审节点指定的审批人。租户隔离全部经 `scope_to_tenant(field="soul__home_tenant")`:
+重置、查看一次明文、标记交付、重试发送)。租户隔离全部经 `scope_to_tenant(field="soul__home_tenant")`:
 账号、初始密码与转生申请属于灵魂的**原属**租户(2026-09-17:跨文明调拨是暂居)。灵魂暂居他乡时,
 原属租户照常管理它的账号、审批它的转生申请;暂居租户看不到这三样。
 四个列表(账号、待交付凭据、转生申请、缩短冷却)再按调用者能看到的灵魂收窄(审计 P-10,用户 2026-11-11,
@@ -10,11 +9,12 @@
 """
 from django.db import transaction
 from django.db.models import Case, DateTimeField, DurationField, ExpressionWrapper, F, IntegerField, Q, Value, When
+from django.db.models.functions import Coalesce
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
-from rest_framework import mixins, status, viewsets
+from rest_framework import mixins, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -41,7 +41,6 @@ from apps.soul_accounts.serializers import (
     CooldownShorteningApproveSerializer,
     CooldownShorteningCountsSerializer,
     CooldownShorteningRejectSerializer,
-    CrossCivilizationDecisionSerializer,
     InitialCredentialSerializer,
     OfficerCooldownShorteningSerializer,
     OfficerRebirthApplicationSerializer,
@@ -306,7 +305,6 @@ class OfficerRebirthApplicationViewSet(CodenameViewSetMixin, viewsets.ReadOnlyMo
     extra_permissions = {
         "list": ["workflow.read"],
         "retrieve": ["workflow.read"],
-        "cross_civilization": ["workflow.approve"],
     }
     serializer_class = OfficerRebirthApplicationSerializer
     queryset = RebirthApplication.objects.all()
@@ -317,30 +315,11 @@ class OfficerRebirthApplicationViewSet(CodenameViewSetMixin, viewsets.ReadOnlyMo
             "soul__tenant", "soul__home_tenant", "workflow__current_node", "appeal_workflow__current_node"
         )
         qs = scope_to_tenant(qs, self.request, field="soul__home_tenant")
-        if self.action == "cross_civilization":
-            # 只有初审节点指定的审批人能写(`cross_civilization_refusal`),而「待我审批」本来就不受数据范围限制
-            # (`data_scope._awaiting_me`):范围外的灵魂照样派到他这一站。这里再套范围,他在官员端批准初审就
-            # 先撞 404,整个批准中止(F-OFF-02,2026-11-12)。殿级隔离仍在。
-            return qs
         return DataScopeFilter.through_soul(self.request, qs)
-
-    @extend_schema(request=CrossCivilizationDecisionSerializer,
-                   responses={200: OfficerRebirthApplicationSerializer, 400: SoulErrorSerializer,
-                              403: SoulErrorSerializer, 409: SoulErrorSerializer})
-    @action(detail=True, methods=["post"], url_path="cross-civilization")
-    def cross_civilization(self, request, pk=None):
-        application = self.get_object()
-        body = CrossCivilizationDecisionSerializer(data=request.data)
-        body.is_valid(raise_exception=True)
-        application = rebirth.decide_cross_civilization(
-            application.pk, request.user, body.validated_data["cross_civilization"],
-            body.validated_data["target_tenant"])
-        return Response(OfficerRebirthApplicationSerializer(application, context={"request": request}).data,
-                        status=status.HTTP_200_OK)
 
 
 class OfficerCooldownShorteningViewSet(CodenameViewSetMixin, viewsets.ReadOnlyModelViewSet):
-    """缩短冷却申请:与转生申请同一把权限(看 `workflow.read`,决定 `workflow.approve`),同一种租户隔离。"""
+    """缩短冷却申请:看 `workflow.read`;决定 `reincarnation.reborn` —— 只有殿管理员(用户 2027-01-01)。同一种租户隔离。"""
 
     permission_classes = [TenantPermission, CodenamePermission]
     permission_codename = "workflow"
@@ -348,8 +327,8 @@ class OfficerCooldownShorteningViewSet(CodenameViewSetMixin, viewsets.ReadOnlyMo
         "list": ["workflow.read"],
         "retrieve": ["workflow.read"],
         "counts": ["workflow.read"],
-        "approve": ["workflow.approve"],
-        "reject": ["workflow.approve"],
+        "approve": ["reincarnation.reborn"],
+        "reject": ["reincarnation.reborn"],
     }
     serializer_class = OfficerCooldownShorteningSerializer
     queryset = CooldownShorteningRequest.objects.all()
@@ -370,21 +349,24 @@ class OfficerCooldownShorteningViewSet(CodenameViewSetMixin, viewsets.ReadOnlyMo
         """A11 默认顺序,在库里排好,分页才对:待决且冷却未结束的在前、按剩余从少到多;
         待决但冷却已结束的其次;已决定的最后、保持最近提交在前。
 
-        待决的申请不可能已有批准的缩短,所以它的冷却截止 = 终局驳回时刻 + 本殿冷却天数
-        (`rebirth._cooldown_end` 的第一项)。天数在 `Tenant.settings` 的 JSON 里、因殿而异,
-        这里按本页范围内的殿各发一个 `When`,不依赖 JSON 到整数的方言转换(SQLite 与 PostgreSQL 一致)。
+        待决的申请不可能已有批准的缩短,所以它的冷却截止 = 首次驳回时刻 + 那时记下的天数(`rebirth._hall_rule_end`);
+        没记过天数的按殿的现行天数。按本页范围内出现过的天数与殿各发一个 `When`,不依赖整数、JSON 到时长的
+        方言转换(SQLite 与 PostgreSQL 一致)。
         """
         from datetime import timedelta
 
         from apps.tenants.models import Tenant
 
         # The halls by id: a subquery over the requests (a shard's rows) would compile on control and find none.
-        tenants = Tenant.objects.filter(pk__in=set(qs.order_by().values_list("soul__home_tenant", flat=True)))
+        pairs = set(qs.order_by().values_list("soul__home_tenant", "application__cooldown_days"))
+        tenants = Tenant.objects.filter(pk__in={hall for hall, days in pairs if days is None})
         days = Case(
+            *[When(application__cooldown_days=n, then=Value(timedelta(days=n))) for n in sorted({d for _, d in pairs if d is not None})],
             *[When(soul__home_tenant=t.pk, then=Value(timedelta(days=rebirth.cooldown_days(t)))) for t in tenants],
             default=Value(timedelta(days=rebirth.DEFAULT_COOLDOWN_DAYS)), output_field=DurationField(),
         )
-        end = ExpressionWrapper(F("application__decided_at") + days, output_field=DateTimeField())
+        end = ExpressionWrapper(Coalesce("application__first_decided_at", "application__decided_at") + days,
+                                output_field=DateTimeField())
         pending = Q(status=CooldownShorteningStatus.PENDING)
         group = Case(
             When(pending & Q(sort_end__gt=timezone.now()), then=Value(0)),

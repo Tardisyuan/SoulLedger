@@ -50,7 +50,7 @@ function RemainingCell({ r }: { r: OfficerCooldownShortening }) {
 /**
  * 「缩短冷却申请」: the second tab of /rebirth-applications (A11). The table, the
  * detail and the decision follow the cross-civilization dialog's shape, with
- * `workflow.approve` gating the two buttons — the backend gates `approve/` and
+ * `reincarnation.reborn` (the hall administrator, 2027-01-01) gating the two buttons — the backend gates `approve/` and
  * `reject/` on the same codename (OfficerCooldownShorteningViewSet).
  */
 export function CooldownShorteningsContent({ tabs }: { tabs: ReactNode }) {

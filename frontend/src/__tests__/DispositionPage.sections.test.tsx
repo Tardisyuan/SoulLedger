@@ -17,12 +17,13 @@ import egy from "@soulledger/core/messages/egy.json";
 import { renderWithProviders, createTestQueryClient } from "./support/render";
 
 jest.mock("@soulledger/core/api", () => ({
-  dispositionApi: { list: jest.fn(), execute: jest.fn() },
+  dispositionApi: { list: jest.fn(), execute: jest.fn(), archive: jest.fn() },
   PAGE_SIZE: 20,
 }));
 
 jest.mock("@/src/contexts/I18nContext", () => require("./support/mocks").i18nMock({ params: "colon", formatDate: (v: string) => v, formatDateTime: (v: string) => v, locale: "zh-Hans", hydrated: true }));
-jest.mock("@/src/contexts/ToastContext", () => ({ useToast: () => ({ showToast: jest.fn() }) }));
+jest.mock("@/src/contexts/ToastContext", () => ({ useToast: () => ({ showToast: mockShowToast }) }));
+const mockShowToast = jest.fn();
 const mockTenant = {
   user: { id: 1, username: "yama", role: "JUDGE", tenant: null, permissions: ["disposition.read", "disposition.execute"] },
 };
@@ -177,8 +178,7 @@ describe("处置页按服务端分三段", () => {
     expect(within(expired).getByText(/^disposition\.expired_on:/)).toBeInTheDocument();
 
     for (const r of screen.getAllByTestId("disposition-running-row")) {
-      // The row ⋯ (archive, Design batch 34) is the one button a running row has; nothing that acts on the sentence.
-      expect(within(r).queryAllByRole("button").filter((b) => b.getAttribute("aria-haspopup") !== "menu")).toEqual([]);
+      expect(within(r).queryAllByRole("button")).toEqual([]);
       expect(within(r).queryByRole("link", { name: "disposition.arrange_reincarnation" })).toBeNull();
     }
   });
@@ -216,6 +216,44 @@ describe("处置页按服务端分三段", () => {
     await waitFor(() => expect(spy).toHaveBeenCalledWith({ queryKey: ["souls"] }));
     expect(spy).toHaveBeenCalledWith({ queryKey: ["dispositions"] });
     expect(spy).not.toHaveBeenCalledWith({ queryKey: ["judgments"] });
+  });
+
+  it("只有服完的处置能归档,而且要写理由(走查 2027-01-01)", async () => {
+    (dispositionApi.archive as jest.Mock).mockResolvedValue({ data: {} });
+    renderPage();
+    await screen.findByText("Soul x");
+    for (const id of ["disposition-pending-row", "disposition-running-row"])
+      for (const r of screen.getAllByTestId(id)) expect(within(r).queryByRole("button", { name: /^common\.row_actions/ })).toBeNull();
+    const [expired] = screen.getAllByTestId("disposition-expired-row");
+    fireEvent.click(within(expired).getByRole("button", { name: /^common\.row_actions/ }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "records.archive.confirm" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "records.archive.confirm" }));
+    expect(dispositionApi.archive).not.toHaveBeenCalled();
+    fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: "已转世" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "records.archive.confirm" }));
+    await waitFor(() => expect(dispositionApi.archive).toHaveBeenCalledWith("x", "已转世"));
+  });
+
+  it.each(["soul_not_disposed", "soul_lost", "plan_in_progress"])("执行被拒 %s:说的是这一条,不是笼统的「执行失败」", async (code) => {
+    mockShowToast.mockClear();
+    (dispositionApi.execute as jest.Mock).mockRejectedValueOnce({ response: { status: 409, data: { code } } });
+    renderPage();
+    await screen.findByText("Soul p");
+    const [pending] = screen.getAllByTestId("disposition-pending-row");
+    fireEvent.click(within(pending).getByRole("button", { name: "disposition.execute" }));
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "disposition.execute" }));
+    await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith(`disposition.execute_refused.${code}`, "error"));
+  });
+
+  it("失踪的灵魂刑期停着:写它的状态,不写还剩几天", async () => {
+    (dispositionApi.list as jest.Mock).mockImplementation(async (params: Record<string, string>) => ({
+      data: { next: null, previous: null, section_counts: {}, count: 1, results: params.section === "executing" ? [row({ id: "gone", soul_state: "LOST" })] : [] },
+    }));
+    renderPage();
+    const line = (await screen.findByText("Soul gone")).closest<HTMLElement>('[data-testid="disposition-running-row"]')!;
+    expect(line.querySelector('[data-soul-state-badge="LOST"]')).not.toBeNull();
+    expect(within(line).queryByText(/^disposition\.days_left/)).toBeNull();
   });
 
   it("期满与逾期是状态,不用警示色:字形 ◐ + 墨色(2026-10-03 用户定)", async () => {

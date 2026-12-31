@@ -118,6 +118,12 @@ export function soulRoute({ me, civ, plan, hall }: RouteInput, tr: Tr): SoulRout
     ];
     const weighing = common.length - 1;
     const passed = [...common, step("EG_TWENTYONE_SEBKHET", realm("EG_TWENTYONE_SEBKHET")), step("EG_AARU", realm("EG_AARU"))];
+    // Not at the scales yet: the mummy is still being made, or the name or the burial is missing (2-小18).
+    const before = judging ? me.before_the_hall : null;
+    if (before) {
+      const at = before === "IMPROPER_BURIAL" ? 1 : 0;
+      return { civ, steps: passed, at, place: common[at].label, line: tr(`soul_app.waiting.step.${before}`) };
+    }
     if (judging) return { civ, steps: passed, at: weighing, place: common[weighing].label, line: tr("soul.here.eg_weighing") };
     const r = realmOf(plan);
     if (r?.code === "EG_ANNIHILATION") {

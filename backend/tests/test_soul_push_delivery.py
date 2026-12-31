@@ -133,21 +133,29 @@ def test_what_is_and_is_not_pushed(cn_tenant, enqueued):  # noqa: F811
         ("SOUL_ACCOUNT_CREATED", {"account_id": "x"}),
         ("REBIRTH_CROSS_CIV_DECIDED", {"application_id": "a", "cross_civilization": True}),
         ("KARMA_RECALCULATED", {"delta": 1}),
+        # 召回而刑期没有顺延(没有在服的刑、或永久):期满日没变,不推。
+        ("STATE_CHANGED", {"old_state": "LOST", "new_state": "DISPOSED", "term_held_days": 0}),
     ]:
         EventService.log(soul, event_type, payload)
     assert not PushDelivery.objects.exists()
 
     EventService.log(soul, "SENTENCE_NODE_COMPLETED", {"node_id": "n-1", "status": "COMPLETED"})
-    for app_id, new in (("a", "APPROVED"), ("b", "REJECTED"), ("c", "APPEAL_REJECTED")):
+    EventService.log(soul, "SENTENCE_NODE_COMPLETED", {"node_id": "n-2", "status": "ETERNAL"})
+    EventService.log(soul, "STATE_CHANGED", {"old_state": "LOST", "new_state": "DISPOSED", "term_held_days": 3})
+    EventService.log(soul, "REBIRTH_PATH_PROPOSED", {
+        "application_id": "e", "from_form": "HUMAN", "to_form": "ANIMAL", "proposed_at": "2027-01-01T00:00:00"})
+    for app_id, new in (("a", "APPROVED"), ("b", "REJECTED"), ("c", "APPEAL_REJECTED"), ("d", "TERMINATED")):
         EventService.log(soul, "REBIRTH_STATUS_CHANGED",
                          {"application_id": app_id, "old_status": "UNDER_REVIEW", "new_status": new})
     _judgment(soul)
     assert sorted(PushDelivery.objects.values_list("kind", "data__screen")) == [
         ("disposition_executed", "Life"), ("judgment_result", "Life"),
         ("rebirth_appeal_rejected", "ApplicationDetail"), ("rebirth_approved", "ApplicationDetail"),
-        ("rebirth_rejected", "ApplicationDetail")]
+        ("rebirth_path_proposed", "ApplicationDetail"), ("rebirth_rejected", "ApplicationDetail"),
+        ("rebirth_terminated", "ApplicationDetail"), ("stop_served", "Life"), ("term_extended", "Life")]
     assert set(PushDelivery.objects.values_list("title", flat=True)) == {
-        "处置已执行", "审判有了结论", "转生申请已批准", "转生申请被驳回", "申诉被驳回"}
+        "处置已执行", "这一站已结束", "期满日往后推了", "审判有了结论", "转生申请已批准", "转生申请被驳回", "申诉被驳回",
+        "转生申请被终止", "殿里请你改一道转生"}
 
 
 def test_an_event_claiming_another_tenant_pushes_nothing(cn_tenant, eu_tenant, enqueued):  # noqa: F811

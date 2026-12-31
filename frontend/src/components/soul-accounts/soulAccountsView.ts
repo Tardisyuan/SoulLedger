@@ -40,11 +40,13 @@ export const CREDENTIAL_FILTERS = ["PENDING", "REVEALED", "DELIVERED", RESET_DUE
 /** 缩短冷却申请的筛选签:待决定在前(默认),「全部」殿后。 */
 export const COOLDOWN_FILTERS = ["PENDING", "APPROVED", "REJECTED", ""] as const;
 
-/** 按流程先后(Design 第六十一批 四):全部 · 审批中 · 申诉中 · 已批准 · 已驳回 · 申诉被驳回 · 已终止。
- *  「复议中」「异常处理中」没有代码会写入,那两个筛选永远是空的,已去掉(用户 2026-12-31);标签与颜色留着。 */
+/** 按流程先后(Design 第六十一批 四)。「异常处理中」「复议中」是流程停住时后端写入的状态,停在那里的申请要筛得出来
+ *  (走查 2027-01-01 3-小14:此前以为没有代码会写入,去掉过)。 */
 export const REBIRTH_FILTERS = [
   "",
   "UNDER_REVIEW",
+  "EXCEPTION",
+  "RECONSIDERING",
   "APPEALING",
   "APPROVED",
   "REJECTED",
@@ -104,13 +106,6 @@ const FAILURE_KEYS: Record<string, string> = {
   account_retired: "soul_accounts.account.retired_cannot_reset",
   soul_alive: "soul_accounts.account.soul_alive",
   not_found: "soul_accounts.account.soul_not_found",
-  not_the_approver: "soul_accounts.rebirth.cross_not_approver",
-  not_in_initial_review: "soul_accounts.rebirth.cross_not_in_initial",
-  // 跨文明的目标殿(F-REB-11):四个码同一句
-  cross_civilization_target_required: "soul_accounts.rebirth.cross_target_refused",
-  cross_civilization_target_unknown: "soul_accounts.rebirth.cross_target_refused",
-  cross_civilization_target_terminal: "soul_accounts.rebirth.cross_target_refused",
-  cross_civilization_target_same: "soul_accounts.rebirth.cross_target_refused",
   // 关闭灵魂两步验证(SoulAccountMfaResetView)
   not_enabled: "soul_accounts.account.mfa_reset.not_enabled",
   // 查看、重置、交付与关闭两步验证同一条规则

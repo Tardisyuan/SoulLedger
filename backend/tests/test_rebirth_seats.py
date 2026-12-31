@@ -144,6 +144,88 @@ def test_a_rebirth_on_another_path_gives_the_place_back(cn_tenant, at):
     assert quota_usage(cn_tenant)["HUMAN"]["used"] == 0
 
 
+PROPOSE = "/api/v1/reincarnation/propose-path/"
+REBORN = "/api/v1/reincarnation/reborn/"
+
+
+def _behind(cn_tenant):
+    """乙 waits behind 甲 on a path with one queue place: there is none for it."""
+    _approved(cn_tenant, "甲", 1)
+    soul, client = _approved(cn_tenant, "乙", 2)
+    _limit(cn_tenant, 2)
+    return soul, client, RebirthApplication.objects.get(soul=soul)
+
+
+def test_a_change_of_path_for_want_of_a_place_needs_the_souls_consent(
+        cn_tenant, admin_user, at, django_capture_on_commit_callbacks):
+    """用户 2027-01-01。Mutation: drop `assert_redirect_allowed` -> the first request is a 201."""
+    soul, client, application = _behind(cn_tenant)
+    officer = officer_client(admin_user)
+    redirect = {"soul_id": str(soul.pk), "rebirth_form": "ANIMAL", "rebirth_form_reason": "人道名额已满"}
+    refused = officer.post(REBORN, redirect, format="json")
+    assert (refused.status_code, refused.data["code"]) == (409, "rebirth_path_consent_required"), refused.data
+    assert (refused.data["desired_form"], refused.data["proposed_form"]) == ("HUMAN", None)
+
+    with django_capture_on_commit_callbacks(execute=True):
+        asked = officer.post(PROPOSE, {"soul_id": str(soul.pk), "rebirth_form": "ANIMAL", "reason": "人道名额已满"},
+                             format="json")
+    assert asked.status_code == 200, asked.data
+    assert UserNotification.objects.filter(params__kind="rebirth_path_proposed").count() == 1
+    shown = client.get(f"{LIST}{application.pk}/").data["path_change"]
+    assert (shown["rebirth_form"], shown["reason"]) == ("ANIMAL", "人道名额已满")
+    # Asked and not answered is still no.
+    assert officer.post(REBORN, redirect, format="json").data["proposed_form"] == "ANIMAL"
+
+    with django_capture_on_commit_callbacks(execute=True):
+        answered = client.post(f"{LIST}{application.pk}/path-change/", {"accept": True}, format="json")
+    assert answered.status_code == 200, answered.data
+    assert (answered.data["desired_form"], answered.data["path_change"]) == ("ANIMAL", None)
+    assert UserNotification.objects.filter(user=admin_user, params__kind="rebirth_path_accepted").exists()
+    assert officer.post(REBORN, {"soul_id": str(soul.pk)}, format="json").status_code == 201
+    assert Reincarnation.objects.get(soul=soul).rebirth_form == "ANIMAL"
+
+
+def test_a_soul_that_declines_keeps_its_path_and_its_turn(cn_tenant, admin_user, at):
+    soul, client, application = _behind(cn_tenant)
+    officer = officer_client(admin_user)
+    assert officer.post(PROPOSE, {"soul_id": str(soul.pk), "rebirth_form": "ANIMAL", "reason": "满"},
+                        format="json").status_code == 200
+    url = f"{LIST}{application.pk}/path-change/"
+    answered = client.post(url, {"accept": False}, format="json")
+    assert (answered.data["desired_form"], answered.data["path_change"]) == ("HUMAN", None)
+    assert client.get(LIST).data["seat"]["position"] == 2
+    assert client.post(url, {"accept": True}, format="json").data["code"] == "rebirth_path_not_proposed"
+    refused = officer.post(REBORN, {"soul_id": str(soul.pk), "rebirth_form": "ANIMAL", "rebirth_form_reason": "满"},
+                           format="json")
+    assert refused.data["code"] == "rebirth_path_consent_required"
+
+
+def test_what_may_be_proposed(cn_tenant, admin_user, at):
+    soul, client, _application = _behind(cn_tenant)
+    officer = officer_client(admin_user)
+
+    def ask(**body):
+        res = officer.post(PROPOSE, {"soul_id": str(soul.pk), "rebirth_form": "ANIMAL", "reason": "满", **body},
+                           format="json")
+        return res.status_code, res.data.get("code")
+
+    assert ask(rebirth_form="HUMAN") == (400, "rebirth_path_same")
+    assert ask(reason=" ")[0] == 400 and ask(rebirth_form="OTHER")[0] == 400
+    assert client.post(SEAT).status_code == 200
+    assert ask() == (409, "rebirth_seat_held")
+    bare = Soul.objects.create(name="无申请", tenant=cn_tenant, current_state=SoulState.REINCARNATING)
+    assert ask(soul_id=str(bare.pk)) == (409, "rebirth_not_approved")
+
+
+def test_with_a_place_on_its_own_path_a_written_reason_is_enough(cn_tenant, admin_user, at):
+    soul, _ = _approved(cn_tenant, "甲", 1)
+    _limit(cn_tenant, 2)
+    body = {"soul_id": str(soul.pk), "rebirth_form": "ANIMAL"}
+    officer = officer_client(admin_user)
+    assert officer.post(REBORN, body, format="json").data["code"] == "rebirth_form_reason_required"
+    assert officer.post(REBORN, {**body, "rebirth_form_reason": "改道"}, format="json").status_code == 201
+
+
 @pytest.mark.skipif(connection.vendor == "sqlite", reason="Requires real row-level locking (select_for_update)")
 @pytest.mark.django_db(transaction=True)
 def test_two_souls_at_once_cannot_both_take_the_last_place(cn_tenant, at):

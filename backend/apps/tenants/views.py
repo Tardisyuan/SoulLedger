@@ -4,6 +4,8 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from apps.audit.signals import explicit_audit_for, write_audit_row
+from apps.authentication.account_notices import tell_mfa_now_required
+from apps.authentication.mfa import required_roles
 from apps.core.client_ip import get_client_ip
 from apps.core.permissions import (
     IsAdminPermission,
@@ -14,6 +16,7 @@ from apps.core.permissions import (
 from apps.core.tenant import scope_to_tenant
 from apps.core.viewsets import AuditUserViewSetMixin, CodenameViewSetMixin
 from apps.tenants.models import (
+    CLAIM_LIMIT_SETTING,
     DEADLINE_SETTING,
     REBIRTH_COOLDOWN_SETTING,
     SELF_SERVICE_SETTING,
@@ -45,7 +48,9 @@ def _snapshot(tenant):
         snap[key] = (tenant.settings or {}).get(key)
     snap[SELF_SERVICE_SETTING] = (tenant.settings or {}).get(SELF_SERVICE_SETTING) is not False  # 缺省 = 开
     snap[DEADLINE_SETTING] = (tenant.settings or {}).get(DEADLINE_SETTING)
+    snap[CLAIM_LIMIT_SETTING] = (tenant.settings or {}).get(CLAIM_LIMIT_SETTING)
     snap[TIMEZONE_SETTING] = (tenant.settings or {}).get(TIMEZONE_SETTING)
+    snap["mfa_required_roles"] = sorted(required_roles(tenant))
     snap[WANGSI_REFILE_SETTING] = (tenant.settings or {}).get(WANGSI_REFILE_SETTING)
     snap["seal_glyphs"] = list(tenant.seal_glyphs or [])
     return snap
@@ -132,7 +137,7 @@ class TenantViewSet(AuditUserViewSetMixin, CodenameViewSetMixin, mixins.CreateMo
     @extend_schema(request=None, responses={200: TenantSerializer})
     @action(detail=True, methods=["post"], permission_classes=[TenantPermission, IsHallLessAdminPermission])
     def deactivate(self, request, code=None):
-        """停用殿(不删):数据保留,不再收新灵魂与死亡登记。已停用再停用不写。"""
+        """停用殿(不删):只停收新的 —— 新灵魂、死亡登记、调入、新官员;在办的照常办完(5-U1)。数据保留。已停用再停用不写。"""
         return self._set_active(request, False)
 
     @extend_schema(request=None, responses={200: TenantSerializer})
@@ -201,12 +206,11 @@ class TenantViewSet(AuditUserViewSetMixin, CodenameViewSetMixin, mixins.CreateMo
         """殿设置 › 安全(A12):每个可持有的角色一行 —— 要不要求、本殿几人持有、几人已开启。"""
         from django.db.models import Count, Q
 
-        from apps.authentication.mfa import MFA_REQUIRED_ROLES_SETTING
         from apps.authentication.models import User, UserRole
         from apps.perm.models import Role
 
         tenant = self.get_object()
-        required = set((tenant.settings or {}).get(MFA_REQUIRED_ROLES_SETTING) or [])
+        required = set(required_roles(tenant))
         counts = {
             row["role"]: row for row in User.objects.filter(tenant=tenant).exclude(role=UserRole.SOUL)
             .values("role").annotate(total=Count("id"), enabled=Count("id", filter=Q(mfa__confirmed_at__isnull=False)))
@@ -240,4 +244,8 @@ class TenantViewSet(AuditUserViewSetMixin, CodenameViewSetMixin, mixins.CreateMo
             with explicit_audit_for(tenant):
                 serializer.save()
             audit_hall_change(request, tenant, before, "hall settings")
+            # 立即生效,所以保存时就告诉受影响的官员(5-U2):这次新要求的角色里还没开两步验证的人。
+            newly = set(required_roles(tenant)) - set(before["mfa_required_roles"])
+            if newly:
+                tell_mfa_now_required(tenant, newly, actor=request.user)
         return Response(TenantSerializer(tenant).data)

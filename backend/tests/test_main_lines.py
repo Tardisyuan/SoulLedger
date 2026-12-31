@@ -110,6 +110,8 @@ def test_a_judge_takes_a_soul_from_registration_to_an_executed_sentence(seeded, 
     case_id = _case_of(judge, soul_id)
 
     judge("post", f"judgment/{case_id}/claim/")
+    for denial in judge("get", f"judgment/{case_id}/negative-confessions/")["items"]:  # Egypt's 42, heard before the seal
+        judge("put", f"judgment/{case_id}/negative-confessions/{denial['ordinal']}/", {"truthful": True})
     judge("post", f"judgment/{case_id}/conclude/", {"notes": "判词", "create_workflow": True, **CONCLUDE[code]})
     _walk_flow(case_id, admin, judge)
 
@@ -258,9 +260,6 @@ def test_a_soul_found_innocent_applies_for_rebirth_and_is_born_again(seeded):
                         format="json")
     assert applied.status_code == 201, applied.data
     row = admin("get", f"soul-accounts/rebirth-applications/{applied.data['id']}/")
-    if row["can_decide_cross_civilization"]:
-        admin("post", f"soul-accounts/rebirth-applications/{row['id']}/cross-civilization/",
-              {"cross_civilization": False})
     _decide_every_stop(row["workflow"], admin, judge)
 
     [waiting] = _rows(admin("get", "reincarnation/awaiting/"))

@@ -42,7 +42,7 @@
   },
   "auth": {
     "login": "登录",
-    "logout": "登出",
+    "logout": "退出登录",
     "password": "密码",
     "login_success": "登录成功",
     "confirm_logout": "确认退出登录",
@@ -118,7 +118,11 @@
     "remembered": {
       "welcome": "欢迎回来",
       "switch": "换一个账号"
-    }
+    },
+    "link_checking": "正在检查链接…",
+    "session_expired": "登录已过期，请重新登录。登录后会回到刚才的页面。",
+    "error_disabled": "这个账号已停用",
+    "error_disabled_body": "密码没有错，但账号被停用了，现在不能登录。需要恢复的话，请联系本殿管理员。"
   },
   "mfa": {
     "title": "两步验证",
@@ -229,7 +233,7 @@
       "reset_done": "两步验证已重置",
       "reset_failed": "没能重置两步验证",
       "roles_title": "安全 · 两步验证",
-      "roles_hint": "被要求的角色登录后会持续看到提醒，直到完成设置；不挡登录。管理员始终要求。",
+      "roles_hint": "保存后立即生效：被要求的角色没开两步验证的，要先设好才能继续用，我们会通知他们。管理员始终要求。",
       "role_stat": "{{enabled}}/{{total}} 已开启 · {{pending}} 人待设置",
       "require": "要求",
       "not_require": "不要求",
@@ -352,6 +356,8 @@
       "REINCARNATION_COMPLETED": "轮回完成",
       "REBIRTH_ARRIVED": "转世到达",
       "REBIRTH_SEAT_TAKEN": "占到转生名额",
+      "REBIRTH_PATH_PROPOSED": "提请灵魂改道",
+      "REBIRTH_PATH_DECIDED": "灵魂答复改道",
       "KARMA_RECALCULATED": "业力重算",
       "WORKFLOW_CREATED": "工作流创建",
       "WORKFLOW_ASSIGNED": "工作流指派",
@@ -557,9 +563,7 @@
       "verdict_retry": "重审",
       "reincarnate": "轮回 →",
       "reincarnate_confirm": "「{{name}}」转世后，这一世的灵魂账号随即停用，不能撤回。现在就办？",
-      "rebirth_target_hall": "获批投生到{{hall}}：办完后灵魂离开本殿，由那边接手。",
       "reincarnate_success": "轮回完成",
-      "reincarnate_success_across": "「{{name}}」已投生到{{hall}}",
       "rebirth_suggestion": "第十殿按结案时的功过建议：{{form}}",
       "rebirth_pick_form": "功过为负而未至地狱道，第十殿不作建议：请选择一道",
       "being_reborn": "灵魂正在轮回中…",
@@ -696,11 +700,11 @@
       "correct_settlement": {
         "action": "更正结案",
         "title": "更正结案状态",
-        "message": "灵魂退回「已处置」;审判与处置记录不动,原因单独记入审计。",
+        "message": "灵魂退回「已处置」，原来的审判与处置记录不动。计划重新打开，同时开一件重开的审判，归你办理；下一步去那件审判里重新判，结案后按新裁决发落。原因单独记入审计。",
         "reason": "原因",
         "reason_required": "必须写明原因",
         "confirm": "更正",
-        "success": "已更正结案状态,灵魂回到「已处置」",
+        "success": "已更正结案。重开的审判已归你办理，请到审判里重新判。",
         "failed": "没能更正结案状态"
       },
       "case_open": "未结",
@@ -721,7 +725,8 @@
         "stage_na": "不适用"
       },
       "lifespan_not_yet": "阳寿到 {{date}}，未到之前不登记死亡。",
-      "rebirth_seat_held": "这个灵魂已有转生名额，{{date}} 前办理。"
+      "rebirth_seat_held": "这个灵魂已有转生名额，{{date}} 前办理。",
+      "reincarnate_confirm_to": "「{{name}}」将转入{{to}}。这一世的灵魂账号随即停用，不能撤回。现在就办？"
     },
     "date_problem_filter": "仅看有问题的",
     "balance_not_applicable": "不适用 — 详见灵魂详情",
@@ -873,7 +878,8 @@
       "EARLY_DEATH": "婴儿或早夭",
       "NAMELESS": "无名者",
       "IMPROPER_BURIAL": "葬仪不当",
-      "help": "葬仪如常：木乃伊 70 天后灵魂启程前往两真之殿，此前审判不能认领。婴儿或早夭者不受审，直入芦苇原。无名者不入冥界；葬仪不当（身体不全、没有咒语）走不完旅程：这两种审判一直候着。"
+      "help": "葬仪如常：木乃伊 70 天后灵魂启程前往两真之殿，此前审判不能认领。婴儿或早夭：未满 14 岁，由殿管理员在死亡登记之前标记；不受审，直入芦苇原。无名者不入冥界；葬仪不当（身体不全、没有咒语）走不完旅程：这两种审判一直候着。",
+      "not_an_early_death": "按登记的出生日期，这个灵魂已满 14 岁或没有出生日期，不能标为早夭。"
     },
     "baptism": {
       "label": "受洗",
@@ -1160,7 +1166,12 @@
     "delete_confirm_title": "移至回收站？",
     "delete_confirm_message": "「{{name}}」将移至回收站，{{days}} 天内可从回收站恢复；超过此期限后，管理员可将其永久删除。",
     "delete_confirm_action": "移至回收站",
-    "update_error": "更新菜单失败"
+    "update_error": "更新菜单失败",
+    "error": {
+      "menu_loop": "不能放到自己或自己的下级菜单下面",
+      "path_invalid": "只能填站内页面的地址，以一个 / 开头，例如 /souls",
+      "path_taken": "已经有别的菜单指向这个地址"
+    }
   },
   "recycle_bin": {
     "title": "回收站",
@@ -1191,6 +1202,7 @@
       "social_post": "帖子",
       "social_comment": "评论",
       "workflow_template": "审批流模板",
+      "user": "官员",
       "judgment": "审判",
       "city_god": "城隍",
       "tudi_god": "土地公"
@@ -1201,17 +1213,20 @@
     "search": "搜索名称、删除理由、删除人或原位置",
     "all_types": "全部类型",
     "no_match": "没有符合筛选的条目",
-    "duplicate_title": "已有同名同生辰的灵魂",
-    "duplicate_message": "删除之后，殿里又登记了同名、同生辰的灵魂。恢复「{{name}}」会留下两份。仍要恢复吗？",
-    "duplicate_confirm": "仍要恢复",
+    "restore_success_user": "已恢复。账号还是停用的，要用时到用户管理里启用。",
     "restore_refused": {
+      "email_taken": "不能恢复：这个邮箱已经给了别的账号。先改掉那个账号的邮箱。",
+      "role_invalid": "不能恢复：这个人原来的角色已经没有了。先恢复或重建那个角色。",
       "open_case": "不能恢复：这个灵魂已经有另一件没结的审判",
       "restore_soul_deleted": "不能恢复：这件审判的灵魂还在回收站里，先恢复灵魂",
       "restore_case_over": "不能恢复：这个灵魂已经过了审判这一步，这件审判恢复了也结不了",
       "name_taken": "不能恢复：本殿已经有同名的一位，先给那一位改名",
       "region_taken": "不能恢复：它管的地名里有的已归另一位城隍管，先从那一位名下去掉",
       "restore_city_god_deleted": "不能恢复：它的上级城隍还在回收站里，先恢复那位城隍"
-    }
+    },
+    "duplicate_title": "已有同名同生辰的灵魂",
+    "duplicate_message": "删除之后，殿里又登记了同名、同生辰的灵魂。恢复「{{name}}」会留下两份。仍要恢复吗？",
+    "duplicate_confirm": "仍要恢复"
   },
   "permissions": {
     "title": "权限管理",
@@ -1462,7 +1477,9 @@
         "not_found": "不在你能管理的范围内",
         "primary_needs_replacement": "主角色不能直接移除，先授别的主角色",
         "forbidden": "不能授予比你自己更高的角色",
-        "invalid": "这个角色不能这样授予"
+        "invalid": "这个角色不能这样授予",
+        "officer_has_open_work": "手上还有新角色办不了的事，先移交",
+        "last_hall_admin": "是本殿最后一位在任的管理员"
       }
     }
   },
@@ -1835,7 +1852,8 @@
         "reason": "理由",
         "reason_required": "请写明理由。"
       },
-      "whose_stop": "这一站归{{who}}裁决，这里只能查看。"
+      "whose_stop": "这一站归{{who}}裁决，这里只能查看。",
+      "terminate_reason_soul_reads": "灵魂会在 App 里读到这一句。"
     },
     "verdicts": {
       "passed": "通过",
@@ -2400,7 +2418,9 @@
       "method": "审判方式",
       "workflow_forced_original": "原审必走审批流程：流程走完才能执行处置；流程被驳回就重开一案。",
       "passed_barred_five_heinous": "罪目是五逆：直入阿鼻，不能判通过。",
-      "passed_barred_untruthful": "有否定告白记为「不实」：不能判通过。可判天平摇摆，另开一次称量。"
+      "passed_barred_untruthful": "有否定告白记为「不实」：不能判通过。可判天平摇摆，另开一次称量。",
+      "passed_barred_untruthful_final": "有否定告白记为「不实」，天平也已摇摆过一次：只能判不通过。",
+      "hears_again_hint": "存疑：证据不足，不判有无罪，补证后再审。重审：这次审理本身有误，不算数，从头再审。两者都会另开一案，不发落。"
     },
     "no_evidence": "暂无证据材料",
     "grounds": {
@@ -2568,7 +2588,8 @@
         "permission_denied": "没有权限",
         "generic": "操作未能完成",
         "assignee_out_of_scope": "对方的数据范围看不到这条数据",
-        "defer_reason_required": "写一句理由，才能放进待定"
+        "defer_reason_required": "写一句理由，才能放进待定",
+        "claim_limit": "你手上已有 {{limit}} 件未结案的案子，先结掉或放回一件"
       },
       "held_short": "到期后可认领",
       "held": "这桩审判候至 {{date}}：灵魂在枉死城，到那天才能认领。",
@@ -2624,7 +2645,8 @@
       "held_from": "暂不能认领 · {{date}} 起可认领",
       "held_reason": {
         "wangsi": "在枉死城候着"
-      }
+      },
+      "first_to_cite": "先认领这件案子，才能引用律条。"
     },
     "admission": {
       "title": "证据 · 采信",
@@ -2682,7 +2704,9 @@
         "destination_not_applicable": "执行失败：此案不设发落",
         "term_not_applicable": "该去处不计年限：永恒之所与埃及的去处都没有年限。",
         "retry_has_no_destination": "「重审」不发落：这件案子会另开一案再审，清空发落再结案。",
-        "passed_has_no_destination": "地府判无罪不发落：结案（审批流程走完）后直接进入轮回中，清空发落再结案。"
+        "passed_has_no_destination": "地府判无罪不发落：结案（审批流程走完）后直接进入轮回中，清空发落再结案。",
+        "heresy_goes_to_sixth_circle": "以「否认灵魂不灭」判不通过，只能去第六圈。清空去处再结案，会自动送往那里。",
+        "long_term_reason_required": "刑期超过此处默认的十倍，要写明理由。"
       },
       "draft": "草稿 · 未提交",
       "filtered_by": "按裁决「{{verdict}}」过滤；不适用的列出但不可选，已满的仍可选。",
@@ -2690,8 +2714,11 @@
       "blocked": {
         "needs_unbaptised": "只收登记为未受洗的灵魂",
         "needs_denied_immortality": "只收登记为否认灵魂不灭的灵魂",
-        "needs_neutral_life": "只收登记为中立者的灵魂"
-      }
+        "needs_neutral_life": "只收登记为中立者的灵魂",
+        "needs_baptised": "未受洗或生于基督之前的灵魂不入天国，判通过入林勃"
+      },
+      "term_reason": "长刑期的理由",
+      "term_reason_hint": "超过此处默认 {{n}} 年的十倍，要写明理由，记入处置。"
     },
     "row_mark": {
       "mine": "待我处理"
@@ -2714,7 +2741,7 @@
       "title": "称心",
       "scale": "心重 {{weight}} · 羽重 {{counterweight}}",
       "gives": "天平所给：{{verdict}}",
-      "wavering_hint": "判天平摇摆或退回重审：托特记下，心再称一次；没有去处。",
+      "wavering_hint": "判天平摇摆或退回重审：托特记下，心再称一次；没有去处。每件案子只能有一次。",
       "contradicts": "与天平不符",
       "result": {
         "LIGHTER": "未重于羽",
@@ -2728,7 +2755,7 @@
         "wavering_has_no_destination": "天平摇摆时不发落：清空发落再结案，会另开一次称量。",
         "wavering_with_open_cross": "这件案子挂着未结的跨域审判，先结跨域审判再重称。",
         "weighing_in_progress": "称心流程还没走完：托特、神庭、荷鲁斯、奥西里斯（或阿米特）走完之后才执行。",
-        "weighing_rejected": "称心流程被驳回：这件案子要重开或申诉，不能直接执行。",
+        "weighing_rejected": "称心流程被驳回：这件案子会另开一案重审，不能直接执行。",
         "weighing_wavers": "天平摇摆的旧处置不执行：另开一次称量。",
         "approval_flow_required": "原审须经审批流程结案，不能直接结案。",
         "weighing_flow_required": "埃及的案子须经称心流程结案，不能直接结案。"
@@ -2899,8 +2926,12 @@
     },
     "withdraw_conclusion": {
       "button": "撤回落印",
+      "button_early_death": "撤回早夭标记",
       "hint": "审批人还没有动手：撤回这一印，审批流程取消，案子另开一件，由本人重判。",
-      "confirm": "撤回这一印？审批流程会取消，发落作废，案子另开一件，由本人重判。",
+      "confirm": "审批流程会取消，发落作废，案子另开一件归本人重判。判词、引律条和采信会带到新案。",
+      "reason": "理由",
+      "reason_required": "请写明撤回的理由",
+      "confirm_early_death": "这个灵魂会按正常死亡重新上路：先防腐，再到两真之殿受审。新案回到队列，由官员认领。",
       "done": "已撤回落印，新案：{{case_number}}",
       "refusal": {
         "not_withdrawable": "只有已落印的原审可以撤回。",
@@ -3001,7 +3032,7 @@
       "EXECUTE": "执行",
       "READ": "读取",
       "LOGIN": "登录",
-      "LOGOUT": "登出",
+      "LOGOUT": "退出登录",
       "VIEW": "查看",
       "EXPORT": "导出",
       "IMPORT": "导入",
@@ -3057,7 +3088,18 @@
       "failure_reason": "失败原因",
       "user_agent": "客户端",
       "search_placeholder": "搜索用户名…",
-      "no_logs": "暂无登录日志"
+      "no_logs": "暂无登录日志",
+      "reason": {
+        "bad_credentials": "用户名或密码不对",
+        "account_disabled": "账号已停用",
+        "mfa_wrong": "两步验证码不对",
+        "mfa_expired": "两步验证码已过期",
+        "mfa_locked": "两步验证错得太多，暂时锁住",
+        "soul_recycled": "灵魂在回收站里",
+        "device_login_invalid": "面容或指纹登录的凭据不对",
+        "device_login_revoked": "面容或指纹登录已失效",
+        "other": "其他原因（{{code}}）"
+      }
     },
     "resource_tenant": "殿设置",
     "descriptions": {
@@ -3065,7 +3107,18 @@
       "hall_seal_glyphs": "改了 {{code}} 殿的印字",
       "hall_assistant_switch": "改了 {{code}} 殿的问一问开关",
       "impersonate_start": "以 {{name}} 的身份查看 · 理由：{{reason}}",
-      "impersonate_end": "以 {{name}} 的身份查看 · {{minutes}} 分钟 · 看过 {{pages}} 个页面"
+      "impersonate_end": "以 {{name}} 的身份查看 · {{minutes}} 分钟 · 看过 {{pages}} 个页面",
+      "hall_activated": "启用了 {{code}} 殿",
+      "hall_deactivated": "停用了 {{code}} 殿",
+      "hall_moved": "从 {{from}} 殿调到 {{to}} 殿 · 理由：{{reason}}",
+      "civilization_moved": "从 {{from}} 文明调到 {{to}} 文明 · 理由：{{reason}}",
+      "officer_handover": "把 {{from}} 手上在途的事移交给 {{to}}",
+      "grant_added": "给角色「{{role}}」加了权限",
+      "grant_removed": "去掉了角色「{{role}}」的权限",
+      "grant_updated": "改了角色「{{role}}」的权限",
+      "role_permissions": "改了角色「{{role}}」的权限",
+      "role_scope": "改了角色「{{role}}」的数据范围",
+      "role_copied": "照着「{{source}}」新建了角色「{{role}}」"
     },
     "filter_hall": "按殿",
     "all_halls": "全部殿",
@@ -3111,7 +3164,10 @@
       "cap_reached": "最多显示最近 500 条。缩小日期范围，看更早的。",
       "empty": "这段时间没有权限变更",
       "empty_all": "还没有权限变更",
-      "failed": "没能载入权限变更，请重试"
+      "failed": "没能载入权限变更，请重试",
+      "extra_roles": "兼任角色",
+      "organization": "机构",
+      "no_extra_roles": "没有兼任"
     },
     "stats": {
       "scope_hall": "本殿全部历史 · 共 {{count}} 条",
@@ -3180,7 +3236,7 @@
         "system_fault": "后台故障"
       },
       "notes": {
-        "account_security": "别处登录、密码已改、两步验证变更、有人以你的身份查看",
+        "account_security": "别处登录、密码已改、两步验证变更、管理员改了你的角色或账号、有人以你的身份查看",
         "approval": "有新的审批轮到你",
         "approval_timeout": "站内不能关，超时影响时限",
         "password_help": "只有管理员收",
@@ -3210,17 +3266,25 @@
       "intro": "退出后，那台设备下次打开要重新登录。修改密码时，除这台外会全部退出。",
       "count": "{{n}} 台",
       "in_use": "正在使用",
-      "sign_out_here": "在右上角退出",
+      "sign_out_here": "在右上角退出登录",
       "signed_out": "已退出",
       "confirm_body": "这台不受影响。其他设备上的「30 天内不再询问」也一并作废。",
       "confirm_action": "退出 {{n}} 台",
-      "audit_note": "登录记录见审计日志。",
+      "audit_note": "登录过的时间与地址见下面「我最近的登录」。",
       "load_failed": "登录设备加载失败",
-      "sign_out_failed": "退出失败，请重试"
+      "sign_out_failed": "退出失败，请重试",
+      "unknown": "未知设备",
+      "officer_app": "官员 App"
     },
     "mfa_must_setup": "你的角色要求开启两步验证。开启后才能继续使用。",
     "default_view_admin": "管理员",
-    "default_view_unset": "还没选过：按你的角色落地 —— 官员先到案卷台，管理员先到总簿。"
+    "default_view_unset": "还没选过：按你的角色落地 —— 官员先到案卷台，管理员先到总簿。",
+    "logins": {
+      "title": "我最近的登录",
+      "empty": "还没有登录记录",
+      "load_failed": "登录记录加载失败"
+    },
+    "sole_system_admin": "在任的系统管理员只有你一位。你的账号一旦登不进去，就没有人能新建殿、管跨文明的事。请让运维再建一位。"
   },
   "notifications": {
     "title": "通知中心",
@@ -3451,7 +3515,8 @@
       "save_failed": "容量保存失败",
       "near": "将满",
       "near_warning": "将满：现有 {{held}}，改为 {{cap}} 后占用 {{pct}}%。",
-      "keys": "Enter 保存 · Esc 取消"
+      "keys": "Enter 保存 · Esc 取消",
+      "no_capacity": "不设容量"
     },
     "kind": {
       "HALL": "殿",
@@ -3789,11 +3854,11 @@
     "all_roles": "所有角色",
     "no_users": "暂无用户",
     "active": "启用",
-    "inactive": "禁用",
+    "inactive": "停用",
     "activate": "启用",
-    "deactivate": "禁用",
-    "deactivate_title": "禁用「{{name}}」？",
-    "deactivate_body": "这个账号的所有设备立即下线，之后不能登录。随时可以再启用。",
+    "deactivate": "停用",
+    "deactivate_title": "停用「{{name}}」？",
+    "deactivate_body": "这个账号的所有设备立即下线，之后不能登录；有邮箱的会收到一封信。随时可以再启用。",
     "delete_success": "用户已删除",
     "delete_error": "用户删除失败",
     "status_updated": "状态已更新",
@@ -3857,7 +3922,18 @@
       "skipped_note": "管理员账号和你自己不在批量范围内。",
       "open_work_partial": "已停用 {{done}} 位。{{n}} 位手上还有在途的事，没有停用：请逐个停用，停用时移交。",
       "held_row": "{{name}} · 在途 {{n}} 件",
-      "held_region": "没有停用的官员"
+      "held_region": "没有停用的官员",
+      "done_partial": "已更新 {{n}} 个账号，另有 {{m}} 个没有动，原因列在表格下方",
+      "skipped_region": "没有改动的账号",
+      "skipped_row": "{{name}} · {{reason}}",
+      "skipped_reason": {
+        "not_found": "不在你能管理的范围内",
+        "self": "这是你自己",
+        "admin_account": "管理员账号不能批量改，请单独操作",
+        "target_outranks_caller": "对方的权限比你高",
+        "already_active": "本来就是启用的",
+        "already_inactive": "本来就是停用的"
+      }
     },
     "reset_password": {
       "action": "重置密码",
@@ -3969,7 +4045,16 @@
     "admin_scope_hint": "不选殿的管理员管这个文明的每一殿。",
     "actor": "担任神祇",
     "actor_none": "不担任",
-    "actor_hint": "审批流程的站点指名神祇，由担任这位神祇的官员审批；没人担任时由本殿管理员代办。"
+    "actor_hint": "审批流程的站点指名神祇，由担任这位神祇的官员审批；没人担任时由本殿管理员代办。",
+    "refusal": {
+      "last_hall_admin": "这是本殿最后一位在任的管理员，不能停用、删除或改成别的角色。先任命一位新的管理员，等对方接受邀请、设好密码。",
+      "officer_has_open_work": "这个人手上还有没办完的事。先在「⋯」菜单里移交，再来操作。",
+      "target_outranks_caller": "对方的权限比你高，你不能这样操作。",
+      "hall_inactive": "这一殿已停用，不收新的官员。先重新启用这一殿。",
+      "duplicate": "已经有同名或同编号的了，换一个再试。"
+    },
+    "password_reset_pending": "密码已被重置，等本人重设",
+    "delete_note": "账号立即下线，不能再登录。删除后进回收站，可以恢复；恢复后还要再启用。"
   },
   "settings": {
     "title": "设置",
@@ -4074,14 +4159,20 @@
       },
       "dispatch": {
         "manage": "管理调度",
-        "read": "查看调度"
+        "read": "查看调度",
+        "export": "导出调度",
+        "approve": "批准调度",
+        "reject": "驳回调度"
       },
       "disposition": {
-        "read": "查看处置"
+        "read": "查看处置",
+        "export": "导出处置",
+        "execute": "执行处置"
       },
       "judgment": {
         "read": "查看审判",
-        "execute": "裁决"
+        "execute": "裁决",
+        "export": "导出审判"
       },
       "ledger": {
         "read": "查看功德"
@@ -4111,7 +4202,11 @@
         "moderate": "审核灵魂朋友圈"
       },
       "soul": {
-        "read": "查看灵魂"
+        "read": "查看灵魂",
+        "create": "登记灵魂",
+        "export": "导出灵魂",
+        "update": "编辑灵魂",
+        "delete": "删除灵魂"
       },
       "soul_account": {
         "read": "查看灵魂账号",
@@ -4131,8 +4226,12 @@
       },
       "audit": {
         "read": "查看审计日志"
+      },
+      "cross_judgment": {
+        "export": "导出跨域审判"
       }
-    }
+    },
+    "needs_civilization_admin": "这一页管的是各殿，只对系统管理员和管整个文明的管理员开放，殿管理员也打不开。"
   },
   "icon_picker": {
     "select": "选择图标",
@@ -4222,10 +4321,12 @@
     "others_unaffected": "其余几类不受影响",
     "exact_case": "案号完全一致",
     "no_results_title": "没有找到「{{q}}」",
-    "no_results_body": "灵魂按姓名搜；案件按完整案号、编号或灵魂姓名搜，例如 {{example}}；律条按条文、出处搜。",
-    "hint": "案号要输完整才能搜到，例如 {{example}}。",
+    "no_results_body": "灵魂按姓名搜；案件按案号开头几位、编号或灵魂姓名搜，例如 {{example}}；律条按条文、出处搜；官员按用户名、邮箱搜。",
+    "hint": "案号可以只输开头几位；输完整的（例如 {{example}}）会排在第一个。",
     "footer_new_tab": "新标签页",
-    "announce_group": "{{group}} {{n}} 条"
+    "announce_group": "{{group}} {{n}} 条",
+    "group_users": "官员",
+    "view_all_users": "查看全部 {{n}} 个账号 →"
   },
   "shortcuts": {
     "title": "键盘快捷键",
@@ -4696,7 +4797,7 @@
     },
     "rebirth": {
       "title": "转生申请",
-      "subtitle": "灵魂提交的转生申请：审批进度、申诉与是否跨文明",
+      "subtitle": "灵魂提交的转生申请：审批进度与申诉",
       "filters": {
         "label": "按状态筛选",
         "all": "全部"
@@ -4716,11 +4817,6 @@
         "rejection_reason": "驳回理由",
         "cooldown": "冷却"
       },
-      "cross": {
-        "undecided": "尚未决定",
-        "yes": "跨文明",
-        "no": "本文明内"
-      },
       "appeal": {
         "none": "未申诉",
         "available": "可申诉一次（尚未使用）",
@@ -4729,19 +4825,12 @@
       "no_current_node": "申请已结束，没有待审节点",
       "statement_empty": "灵魂未填写",
       "open_workflow": "打开审批流程",
-      "cross_title": "是否跨文明（初审决定）",
-      "cross_hint": "仅在初审节点待决时，由该节点指定的审批人设置",
-      "cross_saved": "已保存",
-      "cross_failed": "保存失败",
-      "cross_not_approver": "只有初审节点指定的审批人可以决定",
-      "cross_not_in_initial": "初审已结束，不能再决定是否跨文明",
       "empty": "还没有转生申请",
       "empty_filtered": "该状态下没有申请",
       "cooldown_until": "冷却至 {{time}},期内灵魂不能重新申请",
       "step_appeal": "(申诉)",
       "cross_to": "跨文明 → {{hall}}",
-      "cross_no_targets": "眼下没有可投生的别的文明。",
-      "cross_target_refused": "这个去处不能选：殿已停用、是终局文明，或与原属同一文明。"
+      "cross_cancelled": "原定跨文明；跨文明转生已于 2027-01-01 取消，按本文明办理"
     },
     "cooldown": {
       "tabs": {
@@ -4833,7 +4922,8 @@
     "release_error": {
       "term_not_ended": "期满日还没到，不能释放。",
       "not_serving": "这份处置不在服刑中。",
-      "generic": "释放失败"
+      "generic": "释放失败",
+      "soul_lost": "灵魂失踪，刑期停着，找回之后才能释放。"
     },
     "flow_waiting": {
       "approval_in_progress": "审批流程还没走完：走完之后才能执行。",
@@ -4841,9 +4931,14 @@
       "approval_cancelled": "审批流程因跨域审判取消或管理员结束而中止，没有走完：不能直接执行。持改派权限的人可对这件审判「重开一案」。"
     },
     "term_overdue": "期满未释放",
-    "overdue_since": "期满于 {{date}}",
     "release_warning_by_civ": {
       "cn": "记下期满，灵魂离开这一站：受刑计划还有下一站就去下一站，没有就等候转生（或终局）。不可撤销。"
+    },
+    "archive_not_served": "还没服完的处置不能归档。",
+    "execute_refused": {
+      "soul_not_disposed": "灵魂此刻不在「已处置」，不能执行。",
+      "soul_lost": "灵魂失踪，找回之后才能执行。",
+      "plan_in_progress": "灵魂还在走去处计划，这份处置由计划执行。"
     }
   },
   "reincarnation": {
@@ -4883,7 +4978,9 @@
           "BLISS": "{{name}}永居至福岛，没有下一世。"
         }
       },
-      "rebirth_seat_required": "{{name}}前面还有灵魂在等。剩下的名额按等候先后发，或由灵魂在 App 里抢。"
+      "rebirth_seat_required": "{{name}}前面还有灵魂在等。剩下的名额按等候先后发，或由灵魂在 App 里抢。",
+      "rebirth_form_reason_required_suggested": "{{name}}按功过建议去{{form}}；改选别的道要写原因。",
+      "rebirth_form_required": "{{name}}没有建议的道，请先选一道。"
     },
     "next_continent": "下一世部洲 · 选填",
     "next_continent_same": "同本世",
@@ -4891,10 +4988,22 @@
     "next_continent_unset": "不指定",
     "desired_form": "灵魂所愿：{{form}}",
     "form_reason": "改道原因",
-    "form_reason_hint": "与灵魂所愿不同：写明原因，记入转生记录。",
+    "form_reason_hint": "与默认的道不同：写明原因，记入转生记录。",
     "forms_by_civ": {
       "gr": {
         "OTHER": "自择一生"
+      }
+    },
+    "propose": {
+      "needed": "{{desired}}眼下没有它的名额。改去{{form}}，要先由灵魂在 App 里同意。",
+      "action": "提请改道",
+      "sent": "已提请，等灵魂在 App 里答复",
+      "waiting": "已提请改去{{form}}，等灵魂答复",
+      "reason_hint": "写明原因。灵魂会读到这一句。",
+      "error": {
+        "rebirth_not_approved": "这个灵魂没有已批准的转生申请，不能提请改道。",
+        "rebirth_path_same": "选的就是灵魂所愿的那一道，不用提请。",
+        "rebirth_seat_held": "灵魂已有这一道的名额，可以直接办转生。"
       }
     }
   },
@@ -4987,7 +5096,7 @@
     "profile_not_found": "没有找到这个人"
   },
   "tenants": {
-    "inactive_banner": "本殿已停用：不能登记新的亡魂，已有的记录照常可读。要恢复请找系统管理员。",
+    "inactive_banner": "本殿已停用：不再收新的亡魂，也不能邀请新的官员；手上在办的照常办完。要恢复请找系统管理员。",
     "active": "启用",
     "inactive": "停用",
     "title": "殿司管理",
@@ -5015,8 +5124,11 @@
       "hall_name_egy": "殿司展示名(egy)",
       "description": "说明",
       "cooldown_days": "转生申请冷却天数",
-      "cooldown_hint": "最近一次终局驳回之后这么多天内不能再申请;0 到 365,留空用默认 30 天",
+      "cooldown_hint": "从第一次被驳回那天算起，这么多天内不能再申请；0 到 365，留空用默认 30 天。调短时，正在冷却的跟着缩短；调长不影响他们。",
       "cooldown_invalid": "请填 0 到 365 之间的整数",
+      "claim_limit": "每位官员在手件数上限",
+      "claim_limit_hint": "一位官员最多同时认领几件未结案的案子；1 到 100，留空用默认 5。管理员改派不受此限。",
+      "claim_limit_invalid": "请填 1 到 100 之间的整数",
       "rebirth_quota_title": "转生配额",
       "rebirth_quota_body": "每道每月最多办几次转生。留空 = 不限。某道满了，灵魂留在原处等候转生，下月或调高后再办。有上限时，一半按等候先后发，一半每月 1 日 20:00（本殿时间）开放给灵魂在 App 里抢。",
       "rebirth_quota_body_single": "每月最多办几次转生。留空 = 不限。满了，灵魂留在原处等候转生，下月或调高后再办。有上限时，一半按等候先后发，一半每月 1 日 20:00（本殿时间）开放给灵魂在 App 里抢。",
@@ -5182,7 +5294,8 @@
       "audit_prune_retained_data": "清理过期的运行数据(投递记录、已读通知、停用设备等)",
       "workflow_pick_reminders_for_tenant": "提醒外域选站",
       "reincarnation_rebirth_seats_for_tenant": "按等候先后发转生名额",
-      "notifications_daily_digest_for_tenant": "每日到期汇总"
+      "notifications_daily_digest_for_tenant": "每日到期汇总",
+      "authentication_notify_expired_invites": "提醒邀请已过期"
     },
     "status": {
       "PENDING": "排队中",
@@ -5637,7 +5750,6 @@
       "rejection_reason": "驳回理由",
       "decided_at": "决定时间",
       "cross_civilization": "跨文明",
-      "cross_undecided": "待判官初审决定",
       "cross_yes": "是",
       "cross_no": "否",
       "appeal": "转生申诉",
@@ -5652,7 +5764,11 @@
       "appeal_rejection_reason": "申诉驳回理由",
       "not_recorded": "未记录",
       "new_result": "新结果",
-      "cross_to": "是 · 投生到{{hall}}"
+      "cross_to": "是 · 投生到{{hall}}",
+      "cross_cancelled": "已取消，按本文明办理",
+      "termination_reason": "终止理由",
+      "appeal_confirm_title": "提交转生申诉？",
+      "appeal_confirm_body": "每份申请只能申诉一次，提交后不能修改。"
     },
     "errors": {
       "invalid_credentials": "灵魂编号或密码错误",
@@ -5701,7 +5817,8 @@
       "rebirth_not_approved": "转生申请还没获批，不能抢名额",
       "account_reincarnated": "你已转生，上一世的账号停用了。请用这一世的初始密码登录。",
       "account_devoured": "这一世的账号已注销：心已交予阿米特。",
-      "soul_lost": "你的记录处于「失踪」状态，现在只能查看；殿司召回后恢复"
+      "soul_lost": "你的记录处于「失踪」状态，现在只能查看；殿司召回后恢复",
+      "rebirth_path_not_proposed": "殿里眼下没有请你改道，或者你已经答复过了。"
     },
     "lexicon": {
       "eg": {
@@ -6703,7 +6820,7 @@
       "unresolved": "还是没解决",
       "group_terms": "名词解释",
       "q_appeals": "三种申诉有什么不同",
-      "a_appeals": "审判申诉：对已结案审判的结果不服，在截止日前提出，每件审判最多两次，撤回也算一次。转生申诉：转生申请被驳回后，每份申请可以申诉一次。冤情申诉：押在枉死城、认为自己冤死时向城隍提出；查明不属实，隔几天可以再提。",
+      "a_appeals": "审判申诉：对已结案审判的结果不服，在截止日前提出，每件审判最多两次；没人认领时撤回不计次数，认领之后撤回算一次。判了通过的审判不能申诉；埃及两真之殿与希腊米诺斯的判决也不能申诉。转生申诉：转生申请被驳回后，每份申请可以申诉一次。冤情申诉：押在枉死城、认为自己冤死时向城隍提出；查明不属实，隔几天可以再提。",
       "q_merit": "功与过",
       "a_merit": "功过记录是这一世的账：做的好事记功，过错记过。两者相减，就是「本世账目」上面那个数。",
       "q_disposition": "处置",
@@ -6843,6 +6960,14 @@
         "CONFESSIONS": "四十二条否定告白还没记完",
         "HEARING": "判官判决"
       }
+    },
+    "path_change": {
+      "title": "殿里请你改一道转生",
+      "body": "你想去{{from}}，眼下没有名额。殿里请你改去{{to}}。你不同意，就保留原来的道，接着等名额。",
+      "accept": "同意改去{{to}}",
+      "decline": "保留{{from}}",
+      "accepted": "已同意改去{{to}}",
+      "declined": "已保留{{from}}"
     }
   },
   "soul_push": {
@@ -6857,6 +6982,32 @@
     "rebirth_appeal_rejected": {
       "title": "申诉被驳回",
       "body": "你对转生申请的申诉被驳回，打开灵魂簿查看理由。"
+    },
+    "rebirth_terminated": {
+      "title": "转生申请被终止",
+      "body": "你的转生申请被殿里终止，打开灵魂簿查看理由。"
+    },
+    "rebirth_path_proposed": {
+      "title": "殿里请你改一道转生",
+      "body": "你想去的那一道眼下没有名额，殿里请你改去别的道。打开灵魂簿答复。"
+    },
+    "stop_served": {
+      "title": "这一站已结束",
+      "body": "你在这一站的期限已满，打开灵魂簿查看。",
+      "title_by_civ": {
+        "eu": {
+          "PURGATORY": "涤罪期已满"
+        }
+      },
+      "body_by_civ": {
+        "eu": {
+          "PURGATORY": "你在这一层的涤罪期已满，打开灵魂簿查看。"
+        }
+      }
+    },
+    "term_extended": {
+      "title": "期满日往后推了",
+      "body": "你失踪的那些天不计入刑期，期满日已往后推。打开灵魂簿查看。"
     },
     "cooldown_shortening_approved": {
       "title": "缩短冷却申请已批准",
@@ -7099,6 +7250,14 @@
     "social_muted_reason": {
       "title": "你已被禁言",
       "body": "你被禁言 {{days}} 天：{{reason}}"
+    },
+    "judgment_rehearing": {
+      "title": "案子要再审一次",
+      "body": "你的案子还没有定论，要再审一次。打开灵魂簿查看。"
+    },
+    "judgment_withdrawn": {
+      "title": "上一次的结论已撤回",
+      "body": "你的审判结论已撤回，案子会重新审理。打开灵魂簿查看。"
     }
   },
   "official_notify": {
@@ -7582,6 +7741,54 @@
         "api_keys": "7 天内到期的接入密钥 {{n}} 个",
         "initial_passwords": "一天内过期的灵魂初始密码 {{n}} 份"
       }
+    },
+    "rebirth_path_proposed": {
+      "title": "殿里请你改一道转生",
+      "body": "你想去的那一道眼下没有名额，殿里请你改去别的道。请在「申请」里答复。"
+    },
+    "rebirth_path_accepted": {
+      "title": "灵魂同意改道",
+      "body": "灵魂「{{soul}}」同意改道，已按原来的批准时间排队。"
+    },
+    "rebirth_path_declined": {
+      "title": "灵魂不同意改道",
+      "body": "灵魂「{{soul}}」不同意改道，继续等原来那一道的名额。"
+    },
+    "account_role_changed": {
+      "title": "你的角色变了",
+      "body": "{{by}} 改了你的角色，现在是：{{role}}。你能用的功能随之变化。有疑问请联系本殿管理员。"
+    },
+    "account_organization_changed": {
+      "title": "你的机构变了",
+      "body": "{{by}} 把你调到了机构「{{organization}}」。你看得到的案件和人随之变化。"
+    },
+    "account_hall_moved": {
+      "title": "你被调到了另一个殿",
+      "body": "{{by}} 把你的账号调到了「{{tenant}}」。请重新登录，之后看到的是那一殿的案件。"
+    },
+    "account_mfa_reset": {
+      "title": "你的两步验证被重置了",
+      "body": "{{by}} 重置了你的两步验证，所有设备已退出。请重新登录并再次开启。如果你没有请人重置，请马上联系管理员。"
+    },
+    "account_mfa_required": {
+      "title": "现在要求你开启两步验证",
+      "body": "{{by}} 设置了你的角色必须使用两步验证，已经生效。开启之前不能使用其他功能，请现在就到个人中心开启。"
+    },
+    "account_reactivated": {
+      "title": "你的账号重新启用了",
+      "body": "{{by}} 重新启用了你的账号，你可以照常登录。"
+    },
+    "officer_invite_expired": {
+      "title": "邀请已过期",
+      "body": "你邀请的 {{email}} 没有在期限内设置密码，邀请链接已经失效。需要的话，到用户管理里重新发送。"
+    },
+    "judgment_flow_ended_for_you": {
+      "title": "审批流程被结束",
+      "body": "{{by}} 结束了你落印的案件 {{soul}} 的审批流程，处置暂停执行。理由：{{reason}}"
+    },
+    "judgment_case_reopened_for_you": {
+      "title": "案件已重开",
+      "body": "{{by}} 重开了你落印的案件 {{soul}}，原结论作废，新案等待审理。"
     }
   },
   "social_moderation": {
@@ -7991,7 +8198,11 @@
       "no_mortal_sin": "已采信的罪都是小罪或已告解的大罪：不能判下地狱，应判炼狱。",
       "unbaptised_no_purgatory": "这个灵魂未受洗或生于基督之前：不能判炼狱（炼狱只收死于恩宠的人）。无更重的罪判通过（入林勃），有则判不通过。",
       "untruthful_confession": "有否定告白记为「不实」：不能判通过。可判天平摇摆，另开一次称量。",
-      "five_heinous_must_fail": "罪目是五逆：直入阿鼻，不能判通过。"
+      "five_heinous_must_fail": "罪目是五逆：直入阿鼻，不能判通过。",
+      "wavering_used": "天平已经摇摆过一次，这次必须判：不能再重称，也不能退回重审。",
+      "retry_needs_lead": "这件案子已经重审过两次，再重审要由殿管理员落印。",
+      "denials_unheard": "42 条否定告白还没听完，全部记录后才能落印。",
+      "heresy_cannot_pass": "这个灵魂登记为否认灵魂不灭，异端成立，不能判通过。"
     },
     "cross": {
       "title": "去处计划各站",
@@ -8004,7 +8215,7 @@
       "eternal_hint": "去该界域是永久的，这一站只能排在最后",
       "years": "刑期（年）",
       "years_hint": "留空表示未记录",
-      "years_invalid": "请输入 0 或正整数",
+      "years_invalid": "请输入 1 到 100000 的整数",
       "notes": "备注",
       "submit": "提交",
       "submitted": "这一站已提交",
@@ -8201,7 +8412,8 @@
     },
     "list_empty_by_civ": {
       "cn": "没有符合条件的受刑计划"
-    }
+    },
+    "reject_reason": "理由（必填，提出方看得到）"
   },
   "seal": {
     "aria": "{{court}}之印"
@@ -9027,7 +9239,8 @@
         "bad_credentials": "用户名或密码不对",
         "locked": "尝试次数过多，请稍后再试",
         "network": "网络错误",
-        "other": "没能登录，请稍后再试"
+        "other": "没能登录，请稍后再试",
+        "account_disabled": "这个账号已停用，请联系本殿管理员"
       },
       "forgot_password": "忘记密码",
       "switch": "换一个账号",
@@ -9219,17 +9432,6 @@
       "confirm": "改派给{{name}}",
       "done": "已改派给{{name}}"
     },
-    "rebirth": {
-      "cross_civ_none": "⇄ 跨文明：不跨",
-      "cross_civ_body": "跨文明只能在初审定，要在电脑上定。现在批准，就按「不跨」定下来，以后不能再改。",
-      "approve_no_cross": "批准 · 不跨",
-      "decide_on_desk": "在电脑上定",
-      "cross_wanted": "申请去往别的文明，要在电脑上审。",
-      "cross_civ_to": "⇄ 跨文明：投生到{{hall}}",
-      "cross_civ_pick": "跨文明只能在初审定。选好去处再批准，批准后不能再改。",
-      "cross_option_none": "不跨",
-      "approve_cross": "批准 · 跨到{{hall}}"
-    },
     "dispatch": {
       "approved_next": "已批准。接收方殿还要在电脑上执行一次，灵魂才会动身。",
       "awaiting_receiver": "◐ 等接收方执行"
@@ -9290,7 +9492,8 @@
       "pending_a11y": "印 · 待落印",
       "a11y": "已落印",
       "done": "已落印",
-      "done_retry": "已落印，另开一案再审"
+      "done_retry": "已落印，另开一案再审",
+      "hold_note_no_appeal": "按住「落印」1 秒落下。落印后不能撤回；要改判由殿管理员更正结案。"
     }
   },
   "print": {
@@ -9431,13 +9634,12 @@
     "col_life": "第几世",
     "life_value": "第 {{from}} → {{to}} 世",
     "col_form": "转生形态",
-    "col_to": "去往界域",
+    "col_to": "上一世服刑界域",
     "col_time": "时间",
     "total": "共 {{n}} 条",
     "empty": "还没有转生记录",
     "awaiting": {
       "title": "已批准、待办转生",
-      "to": "投生到{{hall}}",
       "approved_on": "{{date}} 批准",
       "seat": "已有名额 · {{date}} 前办理",
       "seat_overdue": "已有名额 · 应于 {{date}} 前办理，已超期"
@@ -9456,7 +9658,8 @@
       "title": "{{civ}}没有转生",
       "body": "这里的路在处置之后结束，不再转生。转生申请只出现在地府和希腊。",
       "back": "回到概览"
-    }
+    },
+    "to_hall": "转入{{hall}}"
   },
   "hall_settings": {
     "visit": {
@@ -9497,11 +9700,13 @@
       "appeal_closed": "这份申诉已有结论或已撤回，不能再撤回。",
       "ladder_running": "这份申诉已进入申诉流程，流程走完前不能撤回。",
       "origin_flow_open": "这件审判的审批流程还没走完，走完之后才能申诉或上诉",
+      "no_appeal_in_two_truths": "两真之殿的判决不能申诉",
+      "passed_not_appealable": "这件审判判了通过，不能申诉",
       "soul_lost": "你的记录处于「失踪」状态，召回后才能申诉"
     },
     "file": "审判申诉",
     "file_title": "对这件审判申诉",
-    "file_body": "由另一位判官复核。每件审判最多申诉两次，撤回也算一次。",
+    "file_body": "由另一位判官复核。每件审判最多申诉两次。还没有人认领时撤回，不计次数；认领之后撤回，算一次。",
     "reason_label": "理由",
     "reason_required": "请写理由",
     "evidence_label": "新证据 · 选填",
@@ -9509,8 +9714,9 @@
     "submitted_toast": "审判申诉已提交",
     "withdraw": "撤回",
     "withdraw_title": "撤回这次申诉？",
-    "withdraw_body": "撤回也算一次。撤回后，这件审判还能申诉 {{left}} 次。",
-    "withdraw_body_last": "撤回也算一次。这是第二次，撤回后这件审判不能再申诉。",
+    "withdraw_body": "已有人认领，撤回算一次。撤回后，这件审判还能申诉 {{left}} 次。",
+    "withdraw_body_last": "已有人认领，撤回算一次。这是第二次，撤回后这件审判不能再申诉。",
+    "withdraw_body_free": "还没有人认领，撤回不计次数。撤回后，这件审判还能申诉 {{left}} 次。",
     "withdrawn_toast": "申诉已撤回",
     "original_verdict": "原判",
     "new_verdict": "新判",
@@ -9771,13 +9977,17 @@
     "error": {
       "same_officer": "交出人和接手人不能是同一位",
       "invalid_target": "接手人不是本殿在职官员",
-      "not_found": "找不到这位官员"
+      "not_found": "找不到这位官员",
+      "last_hall_admin": "这是本殿最后一位在任的管理员，先任命一位新的管理员。"
     },
     "deactivate_prompt": "{{name}}手上还有在途的事。停用前先移交？",
     "submit_and_deactivate_n": "移交 {{n}} 件并停用",
     "deactivated_toast": "已移交并停用{{name}}",
     "letters_kept": "你没有回信权限，{{n}} 封书信不移交，留在{{name}}名下。",
-    "result_letters_kept": "{{n}} 封书信没有移交，仍在交出人名下（你没有回信权限）。"
+    "result_letters_kept": "{{n}} 封书信没有移交，仍在交出人名下（你没有回信权限）。",
+    "role_prompt": "{{name}}手上有新角色办不了的事。改角色前先移交？手上所有在途的事会一起移交。",
+    "submit_and_role_n": "移交 {{n}} 件并改角色",
+    "role_toast": "已移交并更新{{name}}的角色"
   },
   "officerInvite": {
     "action": "邀请官员",
@@ -9797,7 +10007,9 @@
       "role_invalid": "只能邀请官员角色，不能是灵魂或系统管理员",
       "email_taken": "这个邮箱属于另一个账号",
       "username_taken": "这个用户名已被占用"
-    }
+    },
+    "expired_badge": "邀请已过期",
+    "resend_failed": "没能重发，请重试"
   },
   "acceptInvite": {
     "title": "设置你的密码",
@@ -9810,13 +10022,16 @@
     "done_body": "请用用户名或邮箱和新密码登录。",
     "go_login": "去登录",
     "invalid_title": "这个邀请链接用不了",
-    "invalid_body": "请联系本殿管理员，重新给你发一次邀请。",
+    "invalid_body": "链接已用过、不完整，或已被新发的一封替换。请先看邮箱里有没有更新的邀请信；没有的话，联系邀请你的管理员（邀请信里写了是谁），请对方重发一次。",
     "rate_limited": "试得太多了，请 {{seconds}} 秒后再试",
     "link_note": "邀请链接 7 天有效，只能用一次。",
     "reset_subtitle": "管理员重置了你的密码。在这里设一个新密码，然后用用户名或邮箱和它登录。",
     "reset_link_note": "链接 24 小时内有效，只能用一次。",
     "reset_invalid_title": "这个链接用不了",
-    "reset_invalid_body": "链接已过期或已用过。请联系管理员再重置一次。"
+    "reset_invalid_body": "链接已过期或已用过。请联系管理员再重置一次。",
+    "expired_title": "这个链接已过期",
+    "expired_body": "请联系邀请你的管理员（邀请信里写了是谁），请对方在用户列表里点「重发邀请」。",
+    "reset_expired_body": "请联系本殿管理员，再重置一次密码。"
   },
   "mengpoSoup": {
     "title": "孟婆汤",
@@ -9913,7 +10128,14 @@
         "admin": "还没有殿管理员，转生和申诉的终审先由系统管理员代办"
       },
       "admin": "殿管理员"
-    }
+    },
+    "deactivate_no_officers": "不能再邀请或新建官员。",
+    "in_hand_intro": "手上还有这些，停用后照常办完：",
+    "in_hand_judgments": "没审完的案件 {{n}} 件",
+    "in_hand_todo": "等人处理的审批、调拨、来信等 {{n}} 件",
+    "in_hand_appeals": "没结的申诉 {{n}} 件",
+    "in_hand_none": "手上没有在办的事。",
+    "in_hand_unknown": "没读到手上有多少件在办，不影响停用。"
   },
   "earthGods": {
     "title": "土地公",
@@ -9969,7 +10191,7 @@
   "demo": {
     "banner": "演示环境 · 数据只在你的浏览器里,重新登录即恢复",
     "login_title": "选一个身份进入",
-    "login_desc": "这是作品演示,没有后端,不用密码。你做的任何改动只留在这个标签页里,登出或重新登录后恢复原样。",
+    "login_desc": "这是作品演示,没有后端,不用密码。你做的任何改动只留在这个标签页里,退出登录或重新登录后恢复原样。",
     "enter_as": "以{{role}}身份进入",
     "role_judge": "判官",
     "role_judge_desc": "官员日常:认领案件、结案定发落、审批。",
@@ -10776,13 +10998,16 @@
     },
     "eg": {
       "body": "{{soul}}的心已在天平上称过。阿努比斯操秤，托特记录并宣读。",
+      "body_early_death": "{{soul}}早夭，不受审，没有称心。",
       "date": "{{year}}年{{month}}月{{day}}日 · {{hour}}",
       "seal": "两真之殿",
       "sign": "托特 记录并宣读",
       "title": "两真之殿 · 判词",
       "verdict": {
-        "fail": "心重于羽。交与阿米特。第二次死亡，不再存在。",
-        "pass": "其中未见恶。不得交与阿米特。荷鲁斯引其至奥西里斯座前，往芦苇原。"
+        "fail": "心重于羽。交与阿米特。第二次死亡，不再存在。此判不能申诉。",
+        "pass": "其中未见恶。不得交与阿米特。荷鲁斯引其至奥西里斯座前，往芦苇原。",
+        "early_death": "直入芦苇原。",
+        "untruthful": "心不重于羽，但否定告白中有不实，天平已摇摆过一次。交与阿米特。第二次死亡，不再存在。此判不能申诉。"
       }
     },
     "eu": {
@@ -10828,7 +11053,8 @@
         "just": "判决佩在身前，向右，向上穿过天。千年之后归于草地。",
         "unjust": "判决佩在身后，向左，向下。每一件不义受十倍之罚，百年为一期，千年之后归于草地。"
       }
-    }
+    },
+    "on_behalf": "{{name}} 代办"
   },
   "loading": {
     "cn": "判官正在调卷…",
@@ -10875,6 +11101,7 @@
       "handler": "经手",
       "claimed": "{{name}} · 认领于 {{date}}",
       "unclaimed": "还没有人认领",
+      "sealed_by_officer": "{{name}} 落印",
       "recent": "最近三条记录",
       "recent_none": "还没有记录。",
       "unreadable": "没有读名册的权限"
@@ -10965,6 +11192,10 @@
         "hint_flow": "选定去处、写好判词后落印。落印后进入审批。",
         "sealed_note": "落印后不能撤回；要改判只能走申诉。",
         "sealed_note_flow": "落印后进入了审批：驳回会重开一案；审批走完后，要改判只能走申诉。",
+        "sealed_note_early_death": "早夭者不受审，没有称心，直入芦苇原。误标的由殿管理员撤回。",
+        "sealed_note_flow_passed": "落印后进入了审批：驳回会重开一案；审批走完后，判了通过的案子不能申诉。",
+        "sealed_note_passed": "落印后不能撤回；判了通过的案子不能申诉。",
+        "sealed_note_retry": "不是终局：已另开一案再审。",
         "hint_retry": "选定去处、写好判词后落印。落印后不进审批，另开一案再审。",
         "voided_withdrawn": "已撤回",
         "voided_reading_changed": "读数已变",
@@ -10973,14 +11204,17 @@
         "voided_note": "这份落印没有走完审批，不再作数，也没有判决文书。",
         "voided_retrial": "新案 {{case}}",
         "sealed_note_flow_by_civ": {
-          "gr": "落印后进入了审批：驳回会重开一案；审批走完后就是终裁，无可申诉。"
+          "gr": "落印后进入了审批：驳回会重开一案；审批走完后就是终裁，无可申诉。",
+          "eg": "落印后进入了审批：驳回会重开一案；审批走完后就是定案，两真之殿的判决不能申诉。"
         },
         "sealed_note_by_civ": {
-          "gr": "落印后不能撤回；米诺斯的判决是终裁，无可申诉。"
+          "gr": "落印后不能撤回；米诺斯的判决是终裁，无可申诉。",
+          "eg": "落印后不能撤回；两真之殿的判决不能申诉。"
         },
         "seal_appears": "落印后会在这里出现印",
         "full_text": "看判词全文",
-        "sealed_by": "{{date}} · {{judge}}"
+        "sealed_by": "{{date}} · {{judge}}",
+        "sealed_on_behalf": "{{name}} 代办"
       },
       "where": {
         "station": "第 {{n}} 站",

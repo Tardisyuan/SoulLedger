@@ -3,6 +3,7 @@
  *
  * 审判申诉(第五十二批 W-1 ~ W-4)网页侧的纯规则:「距截止」、被拒的读法、时间线三种事件的后半行。
  */
+import { claimRefusalMessage } from "@/src/components/judgment/JudgmentClaimDialogs";
 import type { SoulEvent } from "@soulledger/core/api/events";
 import { appealsLeftAfterWithdraw, finalStationName } from "@soulledger/core/domain/appeals";
 import { appealRefusalMessage, appealRefusalOf } from "@/src/components/judgment/appealDisplay";
@@ -51,11 +52,20 @@ describe("the timeline's appeal lines", () => {
   });
 });
 
+describe("claim refusals", () => {
+  it("says how many cases one may hold when the limit is reached", () => {
+    expect(claimRefusalMessage(refused({ code: "claim_limit", limit: 5 }), tZh)).toBe(tZh("judgment.claim.refused.claim_limit", { limit: "5" }));
+  });
+});
+
 describe("shared appeal rules", () => {
   it("counts what is left after a withdrawal: 2 − rounds filed, never below zero", () => {
     expect(appealsLeftAfterWithdraw(1)).toBe(1);
     expect(appealsLeftAfterWithdraw(2)).toBe(0);
     expect(appealsLeftAfterWithdraw(3)).toBe(0);
+    // 还没人认领的这一轮撤回不计。
+    expect(appealsLeftAfterWithdraw(1, false)).toBe(2);
+    expect(appealsLeftAfterWithdraw(2, false)).toBe(1);
   });
 
   it("drops only a trailing 「 · 终审」 from the final station's name, so 终审 is not said twice", () => {

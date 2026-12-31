@@ -38,6 +38,7 @@ CATEGORY_BY_TYPE = {
     "JUDGMENT_REASSIGN_REQUESTED": "reassign",
     "PASSWORD_HELP_REQUESTED": "password_help",
     "IMPERSONATION_STARTED": "account_security",
+    "ACCOUNT_CHANGED": "account_security",
     "DISPATCH_PROPOSED": "dispatch",
     "DISPATCH_APPROVED": "dispatch",
     "DISPATCH_REJECTED": "dispatch",
@@ -81,6 +82,7 @@ OVERRIDES = {"WORKFLOW_ASSIGNED": {"approval_timeout"}}
 EMAILED_TYPES = (
     "WORKFLOW_ASSIGNED", "JUDGMENT_REASSIGN_REQUESTED", "PASSWORD_HELP_REQUESTED", "IMPERSONATION_STARTED",
     "SENTENCE_REQUEST_PENDING", "APPEAL_REQUIRED", "CROSS_JUDGMENT_INVITED", "DEATH_SYNC_RETRY_FAILED", "SYSTEM_FAULT",
+    "ACCOUNT_CHANGED",
 )
 #: 上面几种里只是告诉一声、不用人去做什么的文案(`messages.kind_for`):不发邮件。
 NOT_MAILED_KINDS = frozenset({"appeal_withdrawn", "cross_judgment_joined", "cross_judgment_convened"})

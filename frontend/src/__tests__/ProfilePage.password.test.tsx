@@ -16,6 +16,7 @@ jest.mock("@soulledger/core/api", () => ({
     profile: jest.fn(),
     updateProfile: jest.fn(),
     changePassword: jest.fn(),
+    recentLogins: jest.fn().mockResolvedValue({ data: [] }),
     preferences: jest.fn().mockResolvedValue({ data: { notifications: {} } }),
     updatePreferences: jest.fn(),
   },

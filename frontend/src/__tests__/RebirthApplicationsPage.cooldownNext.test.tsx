@@ -51,7 +51,7 @@ let rows: Record<string, ReturnType<typeof shortening>>;
 beforeEach(() => {
   jest.resetAllMocks();
   window.localStorage.clear();
-  mockUser = { id: 3, username: "judge", role: "JUDGE", permissions: ["workflow.read", "workflow.approve"] };
+  mockUser = { id: 3, username: "judge", role: "ADMIN", permissions: ["workflow.read", "reincarnation.reborn"] };
   rows = { c1: shortening(), c2: shortening({ id: "c2", soul_name: "王五", soul_code: "WANGWU0001" }) };
   soulAccountsApi.rebirthApplications.mockResolvedValue(page([]));
   soulAccountsApi.cooldownShortenings.mockResolvedValue(page([rows.c1]));

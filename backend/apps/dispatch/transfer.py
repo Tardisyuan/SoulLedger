@@ -774,7 +774,10 @@ def migrate(soul, target_hall, reincarnation_id=None):
     """`complete_rebirth` across masters: the next life belongs to the target civilization. Step 1 is the caller's
     transaction (it holds the soul's lock on the origin's master); the soul arrives on the target's master in step 2
     (with that hall's root unit, made there) and the origin's row is retired in step 3. The caller's soul is left
-    as the single-database save leaves it, except `owner_org`, which is the target's to make."""
+    as the single-database save leaves it, except `owner_org`, which is the target's to make.
+
+    Rebirth no longer calls this: it stays in its civilization since 2027-01-01. Kept for a saga of an earlier
+    rebirth still on its way."""
     origin = _hall(soul.tenant_id)
     saga.send(MIGRATE, origin, target_hall, {"soul": soul_values(soul), "target": target_hall.pk,
                                             "reincarnation_id": reincarnation_id},

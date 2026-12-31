@@ -21,7 +21,8 @@ from tests.soul_account_support import ready_soul, soul_client
 pytestmark = pytest.mark.django_db
 
 ME = "/api/v1/me/"
-FIELDS = ("capture_warrant", "greek_ferry", "european_vestibule", "negative_confession", "wangsi_delivered_at")
+FIELDS = ("capture_warrant", "greek_ferry", "european_vestibule", "negative_confession", "wangsi_delivered_at",
+          "before_the_hall")
 
 
 @pytest.fixture
@@ -45,6 +46,19 @@ def test_an_ordinary_soul_has_every_progress_field_null(cn_tenant):
     account, _ = ready_soul(cn_tenant)
     data = _me(account)
     assert {name: data[name] for name in FIELDS} == dict.fromkeys(FIELDS)
+
+
+@pytest.mark.parametrize("stage", ["NAMELESS", "IMPROPER_BURIAL"])
+def test_an_egyptian_case_says_when_it_is_not_at_the_scales_yet(db, stage):
+    hall = Tenant.objects.get_or_create(
+        code="EG_DUAT", defaults={"display_name": "Duat", "settings": {"civilization": "EGYPTIAN"}})[0]
+    account, _ = ready_soul(hall)
+    Soul.all_objects.filter(pk=account.soul_id).update(current_state=SoulState.JUDGING)
+    case = Judgment.all_objects.create(soul=account.soul, civilization="EGYPTIAN", tenant=hall, cycle=account.cycle)
+    Judgment.all_objects.filter(pk=case.pk).update(duat_stage=stage)
+    assert _me(account)["before_the_hall"] == stage
+    Judgment.all_objects.filter(pk=case.pk).update(duat_stage="")
+    assert _me(account)["before_the_hall"] is None
 
 
 def test_the_capture_warrant_shows_its_status_and_a_cancelled_one_does_not(cn_tenant):

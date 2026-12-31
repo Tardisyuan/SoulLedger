@@ -139,3 +139,14 @@ def test_lowering_below_occupancy_moves_nobody_and_future_placements_still_go_th
     judge = _judge_client(django_user_model, cn_tenant, "cap_desk_judge")
     placed = _conclude(judge, _case(cn_tenant), destination_realm_id=str(hell5.pk))
     assert placed.status_code == 200, placed.data
+
+
+def test_a_realm_nobody_leaves_has_no_capacity(admin, cn_tenant):
+    """用户 2027-01-01(2-R7):只显示人数。从前记下的数不再读出来,也不再收新的;清掉它照收。"""
+    eternal = _realm("CAP_ETERNAL", cn_tenant, capacity=1)
+    type(eternal).objects.filter(pk=eternal.pk).update(is_eternal=True)
+    shown = admin.get(_url(eternal)).data
+    assert (shown["capacity"], shown["is_full"]) == (None, False)
+    refused = admin.patch(_url(eternal), {"capacity": 5}, format="json")
+    assert refused.status_code == 400 and "capacity" in field_errors(refused)
+    assert admin.patch(_url(eternal), {"capacity": None}, format="json").status_code == 200

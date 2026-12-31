@@ -46,6 +46,8 @@ export function claimRefusalMessage(err: unknown, t: T): string {
   if (code === "held_until_fated_date" && heldUntil) return t("judgment.claim.held", { date: heldUntil });
   // 埃及入殿前(review P2-9):木乃伊 70 天未满,或灵魂到不了两真之殿。
   if (code === "embalming" && heldUntil) return t("judgment.claim.embalming", { date: heldUntil });
+  // 每人在手件数到了上限(用户 2027-01-01,殿可调):带上是几件。
+  if (code === "claim_limit") return t("judgment.claim.refused.claim_limit", { limit: String(responseData<{ limit?: number }>(err)?.limit ?? "") });
   if (code === "duat_unfinished") return t("judgment.claim.duat_unfinished");
   // 希腊(2026-10-28):未葬或无渡资,滞留阿刻戎岸边。
   if (code === "unferried") return t("judgment.claim.unferried");

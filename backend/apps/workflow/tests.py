@@ -1227,7 +1227,7 @@ NODES_ADDED_AFTER_THE_BACKFILL = {
     "伊西斯 · 受理": "(EGYPTIAN, APPEAL), same reason.",
     "奈芙蒂斯 · 复核": "Same template, same reason.",
     "奥西里斯 · 终审": "Same template, same reason. The heart-weighing template's last station has carried the same "
-                  "name since 0038 and is a frozen row (as 欧西里斯 · 终审), so it stays in the comparison.",
+                  "name since 0039 and is a frozen row (as 欧西里斯 · 终审), so it stays in the comparison.",
     # The weighing flow's stations added 2026-10-27 (docs/02 §2.1, §5.1–5.2). Flows built before keep their
     # three stored nodes; no stored node carries these names, so a backfill would match nothing.
     "托特 · 记录并宣读": "Added 2026-10-27 (02 §2.1: Thoth records and reads); no stored node.",
@@ -1366,7 +1366,7 @@ class TestTemplateApproverBasis:
         ).RENAMES
         bench, later = later, {**later, **latest}
         renamed_to = {old: later.get(new, new) for old, new, _court, _order, _old, _new in renames}
-        # 0038 (2027-01-01) settled one Chinese spelling per figure, in this table and in the presets.
+        # 0039 (2027-01-01) settled one Chinese spelling per figure, in this table and in the presets.
         spelled = import_module("apps.workflow.migrations.0039_one_spelling_for_each_deity").RENAMES
         renamed_to |= {name: spelled[name] for name, *_ in rows if name in spelled}
 
@@ -1434,8 +1434,8 @@ class TestTemplateApproverBasis:
             assert new in current or new in NAME_EN, f"0032 renames {old!r} to {new!r}, which no template carries"
             assert old not in current and old not in NAME_EN, f"0032 renames {old!r}, which a template still carries"
         for old, new in spelled.items():
-            assert new in current or new in NAME_EN, f"0038 renames {old!r} to {new!r}, which no template carries"
-            assert old not in current and old not in NAME_EN, f"0038 renames {old!r}, which a template still carries"
+            assert new in current or new in NAME_EN, f"0039 renames {old!r} to {new!r}, which no template carries"
+            assert old not in current and old not in NAME_EN, f"0039 renames {old!r}, which a template still carries"
         # 0033 (2026-11-13) moves the canonization second station's court and brings one older name up to date.
         # Held to the live template from both ends: the station it looks for sits in the court it writes, nothing
         # sits in the court it leaves, and the name it retires is carried nowhere.

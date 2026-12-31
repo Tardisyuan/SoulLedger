@@ -106,7 +106,7 @@ const judgment = (over: Record<string, unknown> = {}) => ({
   court: "第五殿", evidence_json: {}, confession: "", verdict: null, notes: "判词", is_final: false,
   citations: [{ id: "c-1", statute: CITED, note: "", created_at: "2026-09-12T00:00:00Z" }],
   created_at: "2026-09-12T00:00:00Z", concluded_at: null, kind: "ORIGINAL", amends_plan_id: null,
-  case_number: "CN-2026-0042", ...over,
+  case_number: "CN-2026-0042", claimed_by: 2, claimed_by_name: "op", ...over,
 });
 
 function renderPage() {
@@ -356,6 +356,14 @@ describe("引用签与律条检索", () => {
     expect(judgmentApi.statutes).toHaveBeenCalledWith({ search: "口业", civilization: "CHINESE" });
     fireEvent.click(screen.getByRole("button", { name: tZh("judgment.desk.cite") }));
     await waitFor(() => expect(judgmentApi.cite).toHaveBeenCalledWith(ID, "st-7"));
+  });
+
+  it("还没人认领:不给引用键,写一句先认领(服务端 409 `not_claimed`)", async () => {
+    judgmentApi.get.mockResolvedValue({ data: judgment({ claimed_by: null, claimed_by_name: null }) });
+    renderPage();
+    expect(await screen.findByTestId("cite-claim-first")).toHaveTextContent(tZh("judgment.claim.first_to_cite"));
+    expect(screen.queryByTestId("cite-more")).toBeNull();
+    expect(screen.queryByRole("button", { name: tZh("judgment.desk.uncite", { code: "口業 · 三" }) })).toBeNull();
   });
 
   it("没有 judgment.execute:看得到引用签,但没有撤回键,检索结果也没有引用键", async () => {
@@ -942,6 +950,28 @@ describe("戊 · 发落", () => {
     });
   });
 
+  it("刑期超过默认十倍才出现理由一栏,理由随结案发出;年数最多写到系统上限(1-U4)", async () => {
+    judgmentApi.destinations.mockResolvedValue({ data: {
+      verdict: "FAILED", default_realm_id: "r-5", default_term_years: null, not_applicable: [],
+      options: DESTINATIONS.map((o) => (o.id === "r-9" ? { ...o, default_term_years: 10 } : o)),
+    } });
+    renderPage();
+    await screen.findAllByRole("radio");
+    fireEvent.keyDown(document.body, { key: "2" });
+    await screen.findByLabelText(tZh("judgment.placement.destination"));
+    fireEvent.change(destinationBox(), { target: { value: "r-9" } });
+    fireEvent.change(termBox(), { target: { value: "100" } });
+    const reasonBox = () => screen.queryByLabelText(new RegExp(tZh("judgment.placement.term_reason")));
+    expect(reasonBox()).toBeNull();
+    fireEvent.change(termBox(), { target: { value: "99999999" } });
+    expect(termBox().value).toBe("100000");
+    fireEvent.change(termBox(), { target: { value: "101" } });
+    fireEvent.change(reasonBox()!, { target: { value: "屡犯" } });
+    await conclude();
+    await waitFor(() => expect(judgmentApi.conclude).toHaveBeenCalledTimes(1));
+    expect(judgmentApi.conclude.mock.calls[0][1]).toMatchObject({ term_years: 101, term_reason: "屡犯" });
+  });
+
   it("换了裁决,为旧裁决选的发落就不再随请求发出", async () => {
     renderPage();
     await screen.findAllByRole("radio");
@@ -1318,6 +1348,37 @@ describe("卷宗 · 台:去处 1–4", () => {
     expect(screen.queryByRole("button", { name: tZh("caseDesk.dossier.judge.seal") })).toBeNull();
   });
 
+  it("判了重审的旧案:不是终局,没有打印、没有「看判词全文」;没人认领过的,经手写落印的人", async () => {
+    judgmentApi.get.mockResolvedValue({
+      data: judgment({ is_final: true, verdict: "RETRY", concluded_at: "2026-06-01T08:00:00Z", claimed_by: null, claimed_by_name: null, concluded_by_name: "崔判官" }),
+    });
+    renderPage();
+    expect(await screen.findByTestId("sealed-note")).toHaveTextContent(tZh("caseDesk.dossier.judge.sealed_note_retry"));
+    expect(screen.queryByRole("button", { name: tZh("print.button") })).toBeNull();
+    expect(screen.queryByText(tZh("caseDesk.dossier.judge.full_text"))).toBeNull();
+    expect(screen.getByText(tZh("caseDesk.juan.sealed_by_officer", { name: "崔判官" }))).toBeInTheDocument();
+    expect(screen.queryByText(tZh("caseDesk.juan.unclaimed"))).toBeNull();
+    expect(screen.getByTestId("sealed-by")).toHaveTextContent("崔判官");
+  });
+
+  it("没有殿的管理员落的印注明「代办」;埃及的判决写明不能申诉,「通过」也是", async () => {
+    const sealed = { is_final: true, verdict: "FAILED", concluded_at: "2026-06-01T08:00:00Z", workflow: "wf-1" };
+    judgmentApi.get.mockResolvedValue({ data: judgment({ ...sealed, sealed_on_behalf: true, concluded_by_name: "系统管理员" }) });
+    const a = renderPage();
+    expect(await screen.findByTestId("sealed-on-behalf")).toHaveTextContent("系统管理员 代办");
+    a.unmount();
+
+    judgmentApi.get.mockResolvedValue({ data: judgment({ ...sealed, civilization: "EGYPTIAN" }) });
+    const b = renderPage();
+    expect(await screen.findByTestId("sealed-note")).toHaveTextContent(tZh("caseDesk.dossier.judge.sealed_note_flow_by_civ.eg"));
+    expect(screen.queryByTestId("sealed-on-behalf")).toBeNull();
+    b.unmount();
+
+    judgmentApi.get.mockResolvedValue({ data: judgment({ ...sealed, verdict: "PASSED" }) });
+    renderPage();
+    expect(await screen.findByTestId("sealed-note")).toHaveTextContent(tZh("caseDesk.dossier.judge.sealed_note_flow_passed"));
+  });
+
   it("审批被驳回 / 撤回的原审:页头标出并链到新案,没有文书、下载、打印,也没有「看判词全文」", async () => {
     const sealed = { is_final: true, verdict: "FAILED", notes: "所犯属实", concluded_at: "2026-06-01T08:00:00Z", workflow: "wf-1" };
     judgmentApi.get.mockResolvedValue({ data: judgment(sealed) });
@@ -1596,6 +1657,17 @@ describe("PASSED barred before the server has to refuse it", () => {
     await waitFor(() => expect(radio("PASSED").checked).toBe(false));
     expect(screen.getByTestId("verdict-passed-barred")).toHaveTextContent(tZh("judgment.detail.passed_barred_untruthful"));
     unmount();
+
+    // 天平已摇摆过一次:通过、摇摆、重审都落不了,停在「不过」。
+    judgmentApi.get.mockResolvedValue({ data: { ...light(), barred_verdicts: { PURGATORY: "wavering_used", RETRY: "wavering_used" } } });
+    const again = renderPage();
+    await screen.findAllByRole("radio");
+    await waitFor(() => expect(radio("FAILED").checked).toBe(true));
+    expect(radio("PURGATORY").disabled).toBe(true);
+    expect(radio("RETRY").disabled).toBe(true);
+    expect(screen.getByTestId("verdict-passed-barred")).toHaveTextContent(tZh("judgment.detail.passed_barred_untruthful_final"));
+    again.unmount();
+    judgmentApi.get.mockResolvedValue({ data: light() });
 
     judgmentApi.negativeConfessions.mockResolvedValue(heard(0));
     renderPage();

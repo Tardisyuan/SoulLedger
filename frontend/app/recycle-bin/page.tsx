@@ -28,12 +28,14 @@ import { responseCode, responseData } from "@soulledger/core/api/client";
 /** 审判、城隍、土地公恢复被拒的 code(backend/apps/judgment/recycle.py),各有一句 `recycle_bin.restore_refused.<code>`。 */
 const RESTORE_REFUSALS = new Set([
   "open_case", "restore_soul_deleted", "restore_case_over", "name_taken", "region_taken", "restore_city_god_deleted",
+  // 官员(5-U8):邮箱已给了别人,或原来的角色没有了
+  "email_taken", "role_invalid",
 ]);
 
 /**
  * Global recycle bin (Stage 4 §4.7) — one screen listing soft-deleted
- * PARENT rows across every registered entity type (today: souls, roles and
- * menus — see backend/apps/core/recycle_bin.py's registry), each with a
+ * PARENT rows across every registered entity type (souls, officers, roles,
+ * menus … — see backend/apps/core/recycle_bin.py's registry), each with a
  * dependent count rather than its cascaded rows listed separately.
  *
  * ADMIN-only (recycle_bin.read/.restore/.hard_delete — see
@@ -77,10 +79,11 @@ export default function RecycleBinPage() {
   const restoreMutation = useMutation({
     mutationFn: ({ cascadeId, allowDuplicate }: { cascadeId: string; allowDuplicate?: boolean }) =>
       recycleBinApi.restore(cascadeId, allowDuplicate),
-    onSuccess: () => {
+    onSuccess: (_, { cascadeId }) => {
+      const officer = all.some((e) => e.cascade_id === cascadeId && e.entity_type === "user");
       setDuplicate(null);
       queryClient.invalidateQueries({ queryKey: ["recycle-bin"] });
-      showToast(t("recycle_bin.restore_success"), "success");
+      showToast(t(officer ? "recycle_bin.restore_success_user" : "recycle_bin.restore_success"), "success");
     },
     // `template_role_missing` (backend/apps/perm/matrix.py::template_restore_refusal):
     // a workflow template naming roles that are gone. Say which, not just "failed".

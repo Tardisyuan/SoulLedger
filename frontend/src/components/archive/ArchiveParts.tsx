@@ -58,7 +58,7 @@ export function ArchiveBanner({
   );
 }
 
-/** 归档对话框:理由会记进审计日志;灵魂必填(`reasonRequired`,后端 `reason_required`),审判与处置选填。 */
+/** 归档对话框:理由会记进审计日志;灵魂与处置必填(`reasonRequired`,后端 `reason_required`),审判选填。 */
 export function ArchiveDialog({
   isOpen,
   name,

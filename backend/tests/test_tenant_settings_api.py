@@ -142,3 +142,43 @@ def test_the_soul_email_switch_is_editable_and_keeps_other_keys(admin_user, cn_t
     assert _patch(admin_user, cn_tenant, {SELF_SERVICE_SETTING: False}).status_code == 200
     cn_tenant.refresh_from_db()
     assert cn_tenant.settings == {"assistant_enabled": True, SELF_SERVICE_SETTING: False}
+
+
+def test_lowering_the_cooldown_shortens_the_running_ones_and_raising_leaves_them(admin_user, cn_tenant):
+    """用户 2027-01-01:调短跟着短,调长不追溯。乙是加这一列之前驳回的(没记天数),也不许跟着调长。"""
+    from django.utils import timezone
+
+    from apps.soul_accounts import rebirth
+    from apps.soul_accounts.models import RebirthApplication
+    from tests.soul_account_support import rebirth_ready_soul
+
+    pks = []
+    for name, days in (("甲", 30), ("乙", None)):
+        account, _ = rebirth_ready_soul(cn_tenant, name=name)
+        application = rebirth.submit(account, "HUMAN")
+        RebirthApplication.objects.filter(pk=application.pk).update(
+            status="REJECTED", decided_at=timezone.now(), cooldown_days=days)
+        pks.append(application.pk)
+
+    def left():
+        return [rebirth.cooldown_span(RebirthApplication.objects.get(pk=pk))[2] for pk in pks]
+
+    assert _patch(admin_user, cn_tenant, {"soul_rebirth_cooldown_days": 90}).status_code == 200
+    assert left() == [30, 30]
+    assert _patch(admin_user, cn_tenant, {"soul_rebirth_cooldown_days": 7}).status_code == 200
+    assert left() == [7, 7]
+    assert _patch(admin_user, cn_tenant, {"soul_rebirth_cooldown_days": 60}).status_code == 200
+    assert left() == [7, 7]
+
+
+def test_a_quota_is_set_only_on_a_path_of_the_halls_civilization(admin_user, cn_tenant):
+    """走查 2027-01-01 小 7:终局文明的殿也写得进六道名额,配额表对它照列七行。"""
+    from apps.reincarnation.services import quota_usage
+    from tests.sentence_plan_support import tenant
+
+    greece, egypt = tenant("GR_HADES"), tenant("EG_DUAT")
+    for hall, form, status in ((egypt, "HUMAN", 400), (greece, "HUMAN", 400), (greece, "OTHER", 200),
+                               (cn_tenant, "OTHER", 400), (cn_tenant, "HUMAN", 200)):
+        assert _patch(admin_user, hall, {"rebirth_monthly_quota": {form: 5}}).status_code == status, (hall.code, form)
+        assert _patch(admin_user, hall, {"rebirth_monthly_quota": {form: None}}).status_code == 200
+    assert (len(quota_usage(cn_tenant)), list(quota_usage(greece)), quota_usage(egypt)) == (6, ["OTHER"], {})

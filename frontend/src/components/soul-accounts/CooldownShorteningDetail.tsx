@@ -26,7 +26,7 @@ import { cooldownEnded, cooldownTone, failureKey, isoDay, lifeNumber } from "./s
 import { SoulCode } from "@/src/components/soul-accounts/SoulCode";
 
 /**
- * A11 详情:四列字段、两段正文、决定区。决定区只在「待决定、冷却未结束、有 workflow.approve」时出现;
+ * A11 详情:四列字段、两段正文、决定区。决定区只在「待决定、冷却未结束、有 reincarnation.reborn(殿管理员,2027-01-01)」时出现;
  * 按钮在弹层的页脚(393 下是固定在底页底部的 56 高两枚,驳回 1 : 批准 1.4)。
  *
  * 校验只在点按钮的那一刻:驳回缺说明 -> 说明框变危险色、焦点回到说明框;批准的天数不合法 -> 天数框下给提示。
@@ -62,7 +62,7 @@ export function CooldownShorteningDetail({
   const noteBox = useRef<HTMLDivElement>(null);
 
   const ended = cooldownEnded(r);
-  const mayDecide = hasPermission("workflow.approve");
+  const mayDecide = hasPermission("reincarnation.reborn");
   // 用户决定 #17:冷却结束后批不了(没有剩余天数可缩),驳回照样可以 —— 按服务端的 `can_reject` 放,不自己推。
   const canApprove = r.status === "PENDING" && !ended && mayDecide;
   const canReject = r.can_reject && mayDecide;

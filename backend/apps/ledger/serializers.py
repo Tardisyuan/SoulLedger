@@ -380,8 +380,9 @@ class SoulsByRealmSerializer(serializers.Serializer):
     #: `Realm.realm_type`(HELL / PURGATORY / BLISS / NEUTRAL / ANNIHILATION)—— 前端按它选图案。
     realm_type = serializers.ChoiceField(choices=RealmType.choices)
     count = serializers.IntegerField()
-    #: 容量;null = 未记录。
+    #: 容量;null = 未记录,或永恒的去处(`is_eternal`:只进不出,不设容量,用户 2027-01-01)。
     capacity = serializers.IntegerField(allow_null=True)
+    is_eternal = serializers.BooleanField()
     #: 此刻在押(未离开的行程站),与界域页、发落选单的「已满」同一口径。
     held = serializers.IntegerField()
 

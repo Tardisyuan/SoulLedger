@@ -106,6 +106,7 @@ class TestCreateStampsTheTenant:
         judgment = Judgment.objects.create(
             soul=cn_soul, civilization=cn_soul.civilization, court="第一殿", tenant=cn_tenant
         )
+        Soul.objects.filter(pk=cn_soul.pk).update(current_state=SoulState.DISPOSED)  # 判过的才收(2027-01-01)
         res = api_client.post(
             "/api/v1/disposition/",
             {"soul": str(cn_soul.id), "judgment": str(judgment.id)},

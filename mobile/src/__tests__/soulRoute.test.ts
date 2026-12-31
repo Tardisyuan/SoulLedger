@@ -39,6 +39,12 @@ describe("soulRoute", () => {
   });
 
   it("埃及: weighing while judging; 湮灭 ends the road and is marked so", () => {
+    for (const [step, at] of [["EMBALMING", 0], ["NAMELESS", 0], ["IMPROPER_BURIAL", 1]] as const) {
+      const before = soulRoute({ me: me({ current_state: "JUDGING", before_the_hall: step }), civ: "eg", hall: "", now: NOW }, tr)!;
+      expect(before.at).toBe(at);
+      expect(before.line).toBe(tr(`soul_app.waiting.step.${step}`));
+      expect(before.line).not.toContain("天平");
+    }
     const judging = soulRoute({ me: me({ current_state: "JUDGING" }), civ: "eg", hall: "", now: NOW }, tr)!;
     expect([judging.place, judging.line, judging.path]).toEqual(["两真之殿 · 称心", "你的心正在天平上，和玛特之羽相比。", undefined]);
     // The expanded island puts the place on top; the line under it names the soul without saying the place again.

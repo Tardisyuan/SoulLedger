@@ -94,6 +94,7 @@ describe("TenantSettingsDialog", () => {
       description: "旧说明",
       dispatch_enabled: false,
       soul_rebirth_cooldown_days: 7,
+      judgment_claim_limit: null,
       wangsi_refile_days: null,
       visit_address: "",
       visit_hours: "",
@@ -106,6 +107,20 @@ describe("TenantSettingsDialog", () => {
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(mockShowToast).toHaveBeenCalledWith("tenants.settings.saved", "success");
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["tenants"] });
+  });
+
+  it("the claim limit goes out as a number, and one outside 1–100 does not leave the form", async () => {
+    update.mockResolvedValue({ data: tenant() });
+    renderDialog(tenant());
+    const box = screen.getByLabelText("tenants.settings.claim_limit");
+    fireEvent.change(box, { target: { value: "0" } });
+    save();
+    expect(await screen.findByText("tenants.settings.claim_limit_invalid")).toBeInTheDocument();
+    expect(update).not.toHaveBeenCalled();
+    fireEvent.change(box, { target: { value: "8" } });
+    save();
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
+    expect(update.mock.calls[0][1].judgment_claim_limit).toBe(8);
   });
 
   it("an emptied cooldown goes out as null (remove the key), not as 0 or omitted", async () => {
@@ -220,10 +235,10 @@ describe("到殿办理 / 灵魂账号 (第四十一批 H-a)", () => {
 describe("转世配额 (第五十一批 Q-1)", () => {
   const limitBox = (form: string) => screen.getByLabelText(`reincarnation.forms.${form} · tenants.settings.rebirth_quota_limit_col`);
 
-  it("seven rows — the six paths, then 未归类 — seeded from the hall's stored limits, blank = no limit", () => {
+  it("Diyu: the six paths and nothing else, seeded from the hall's stored limits, blank = no limit", () => {
     renderDialog(tenant({ settings: { rebirth_monthly_quota: { DIVINE: 20, HELL_BEING: 0 } } }));
     const rows = [...document.querySelectorAll("[data-quota-form]")].map((r) => r.getAttribute("data-quota-form"));
-    expect(rows).toEqual(["DIVINE", "HUMAN", "ASURA", "ANIMAL", "HUNGRY_GHOST", "HELL_BEING", "OTHER"]);
+    expect(rows).toEqual(["DIVINE", "HUMAN", "ASURA", "ANIMAL", "HUNGRY_GHOST", "HELL_BEING"]);
     expect(limitBox("DIVINE")).toHaveValue("20");
     expect(limitBox("HUMAN")).toHaveValue("");
     expect(limitBox("HUMAN")).toHaveAttribute("placeholder", "tenants.settings.rebirth_quota_unlimited");
@@ -236,10 +251,10 @@ describe("转世配额 (第五十一批 Q-1)", () => {
     update.mockResolvedValue({ data: tenant() });
     renderDialog(tenant({ settings: { rebirth_monthly_quota: { DIVINE: 20, ASURA: 5 } } }));
     fireEvent.change(limitBox("DIVINE"), { target: { value: "" } });
-    fireEvent.change(limitBox("OTHER"), { target: { value: "0" } });
+    fireEvent.change(limitBox("ANIMAL"), { target: { value: "0" } });
     save();
     await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
-    expect(update.mock.calls[0][1].rebirth_monthly_quota).toEqual({ DIVINE: null, OTHER: 0 });
+    expect(update.mock.calls[0][1].rebirth_monthly_quota).toEqual({ DIVINE: null, ANIMAL: 0 });
   });
 
   it("nothing touched: the field is not in the request at all", async () => {

@@ -250,7 +250,7 @@ describe("application detail", () => {
     expect(StyleSheet.flatten(screen.getByTestId("status-badge-slot").props.style)).toMatchObject({ flexShrink: 0 });
   });
 
-  it("a cross-civilization decision names where the soul will be reborn (F-REB-11)", async () => {
+  it("a past cross-civilization decision still names where the soul went", async () => {
     stubApi({
       "/me/rebirth-applications/a1/": {
         status: 200,
@@ -261,6 +261,39 @@ describe("application detail", () => {
     await screen.findByTestId("application-detail");
     expect(screen.getByText("是 · 投生到岔路口的草地")).toBeTruthy();
     expect(screen.queryByText("Greek Underworld")).toBeNull();
+  });
+
+  it("rebirth stays home (2027-01-01): an ordinary application says nothing about crossing, an open one that had it says it is off", async () => {
+    stubApi({ "/me/rebirth-applications/a1/": { status: 200, data: application({ cross_civilization: false }) } });
+    const { unmount } = wrap(<ApplicationDetailScreen id="a1" />);
+    await screen.findByTestId("application-detail");
+    expect(screen.queryByText("跨文明")).toBeNull();
+    unmount();
+
+    stubApi({ "/me/rebirth-applications/a1/": { status: 200, data: application({ cross_civilization: true, target_hall: null }) } });
+    wrap(<ApplicationDetailScreen id="a1" />);
+    expect(await screen.findByText("已取消，按本文明办理")).toBeTruthy();
+  });
+
+  it("a change of path the hall asks for is the soul's to accept or decline, with the hall's reason", async () => {
+    const asked = application({
+      status: "APPROVED",
+      current_step: null,
+      path_change: { rebirth_form: "ASURA", reason: "人道本月已满", proposed_at: "2027-01-02T00:00:00Z" },
+    });
+    const calls = stubApi({
+      "GET /me/rebirth-applications/a1/": [
+        { status: 200, data: asked },
+        { status: 200, data: application({ status: "APPROVED", current_step: null, path_change: null }) },
+      ],
+      "POST /me/rebirth-applications/a1/path-change/": { status: 200, data: application({ status: "APPROVED", path_change: null }) },
+    });
+    wrap(<ApplicationDetailScreen id="a1" />);
+    expect((await screen.findByTestId("path-change-reason")).props.children).toBe("人道本月已满");
+    expect(screen.getByTestId("path-change-accept")).toBeTruthy();
+    fireEvent.press(screen.getByTestId("path-change-decline"));
+    await waitFor(() => expect(screen.queryByTestId("path-change")).toBeNull());
+    expect(calls.find((c) => c.method === "POST")?.body).toEqual({ accept: false });
   });
 
   it("a 404 says it is no longer there, with no retry and the way back (audit 2026-10-17 #8, 第四十批 O-c)", async () => {
@@ -303,8 +336,12 @@ describe("application detail", () => {
     });
     wrap(<ApplicationDetailScreen id="a1" />);
     expect(await screen.findByText("业报未清")).toBeTruthy();
+    // One appeal per application: an empty one cannot be sent, and a written one is asked about first.
+    expect(screen.getByTestId("submit-appeal").props.accessibilityState.disabled).toBe(true);
     fireEvent.changeText(screen.getByTestId("appeal-statement"), "请复核");
     fireEvent.press(screen.getByTestId("submit-appeal"));
+    expect(calls.some((c) => c.method === "POST")).toBe(false);
+    fireEvent.press(await screen.findByTestId("appeal-confirm"));
     await screen.findByText("申诉中");
     expect(screen.queryByTestId("appeal")).toBeNull();
     expect(calls.find((c) => c.method === "POST")?.body).toEqual({ statement: "请复核" });
@@ -342,6 +379,7 @@ describe("application detail", () => {
         status: 200,
         data: application({
           status: "TERMINATED",
+          rejection_reason: "材料与名册不符",
           decided_at: "2026-11-20T00:00:00Z",
           current_step: null,
           cooldown_until: new Date(2027, 1, 19, 15, 0).toISOString(),
@@ -354,6 +392,9 @@ describe("application detail", () => {
     expect(screen.getByTestId("status-badge-glyph").props.children).toBe("⊘");
     expect(screen.queryByTestId("appeal")).toBeNull();
     expect(screen.queryByText("已驳回")).toBeNull();
+    // The hall's reason is the soul's to read, and it is not called a rejection.
+    expect(within(screen.getByTestId("rejection")).getByText("终止理由")).toBeTruthy();
+    expect(screen.getByText("材料与名册不符")).toBeTruthy();
   });
 
   it("第六十一批 四: 暂停审理 says the soul need do nothing, and names the current point", async () => {

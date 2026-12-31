@@ -29,6 +29,7 @@ def _clear_tenant_context():
 #: in production. `tests/test_mail_is_sent_by_a_worker.py` re-patches `.delay` to pin what the request enqueues.
 _MAIL_TASKS = (
     ("apps.authentication.tasks", "send_reset_code_mail"),
+    ("apps.authentication.tasks", "send_account_letter"),
     ("apps.soul_accounts.tasks", "send_contact_email_code"),
     ("apps.soul_accounts.tasks", "send_contact_email_changed"),
     ("apps.soul_accounts.tasks", "send_credential"),

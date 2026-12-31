@@ -8,13 +8,15 @@
                                                          申诉工作流 REJECTED  → APPEAL_REJECTED
 
     工作流(任一份)EXCEPTION → EXCEPTION、APPEAL → RECONSIDERING(都仍算进行中,结束后回到上面的投影);
-    工作流 CANCELLED(管理员终止)→ TERMINATED:不可申诉,冷却照算(第六十一批 四,用户 2026-11-21)。
+    工作流 CANCELLED(管理员终止)→ TERMINATED:不可申诉,冷却照算(第六十一批 四,用户 2026-11-21);
+    终止的理由写进 `rejection_reason` 给灵魂看,并推一条(走查 2027-01-01 中 18)。
 
 服务端强制:
 * 同时只有一份进行中(UNDER_REVIEW / APPEALING / EXCEPTION / RECONSIDERING)—— 锁账号行 + 部分唯一约束;
 * 每份申请申诉一次 —— 只有 REJECTED 可申诉,申诉后状态离开 REJECTED 就回不来;
 * 冷却 —— 最近一次**终局驳回**(REJECTED 或 APPEAL_REJECTED)之后
-  `Tenant.settings["soul_rebirth_cooldown_days"]` 天(默认 30)内不能再提交新申请。
+  `Tenant.settings["soul_rebirth_cooldown_days"]` 天(默认 30)内不能再提交新申请;从首次驳回起算
+  (`cooldown_start`),殿规调短跟着短、调长不追溯(用户 2027-01-01)。
   简报只写了「申诉被驳回后」;未申诉的驳回也算,是更保守的读法 —— 否则
   「被驳回就换一份重新提交」可以绕过申诉与冷却(见报告「待用户确认」);
 * 只有本世账号能提交 / 申诉;前世申请只读。
@@ -27,9 +29,10 @@
 from datetime import timedelta
 
 from django.db import IntegrityError, transaction
-from django.db.models import Q
+from django.db.models import F, Q
 from django.utils import timezone
 
+from apps.core.shard_reads import with_fanout
 from apps.events.services import EventService
 from apps.notifications import messages
 from apps.perm.checker import holders, holders_or_hall_less_admins
@@ -120,6 +123,30 @@ def eligibility(account):
     return True, None, None
 
 
+def cooldown_start(application):
+    """冷却从首次驳回那天起算(用户 2027-01-01):申诉审了多久,不多等多久。没申诉过就是这次决定。"""
+    return application.first_decided_at or application.decided_at
+
+
+def _hall_rule_end(application):
+    """殿规截止,不含批准的缩短。天数是驳回那一刻记下的(`cooldown_days` 列);没记的按殿的现行天数。"""
+    days = application.cooldown_days
+    if days is None:
+        days = cooldown_days(application.soul.home_tenant)
+    return cooldown_start(application) + timedelta(days=days)
+
+
+def change_running_cooldowns(hall, old: int, new: int) -> None:
+    """殿改了冷却天数:调短,在途的跟着调短;调长不动它们(用户 2027-01-01)。行在殿所属文明的主库上。
+    加这一列之前驳回的行没记天数,先补上改之前的殿规 —— 不然它们会跟着调长。"""
+    from apps.tenants import shard_saga
+
+    rows = RebirthApplication.objects.using(shard_saga.master_of(hall)).filter(soul__home_tenant=hall)
+    rows.filter(Q(status__in=COOLDOWN_STATUSES) | Q(appeal_workflow__isnull=False),
+                cooldown_days__isnull=True).update(cooldown_days=old)
+    rows.filter(cooldown_days__gt=new).update(cooldown_days=new)
+
+
 def cooldown_application(soul):
     """最近一次终局驳回(或终止)的申请 —— 冷却期(若还在)由它起算。"""
     return (
@@ -129,9 +156,8 @@ def cooldown_application(soul):
 
 
 def _cooldown_end(application):
-    """这份申请的终局驳回引起的冷却截止时刻,不看现在几点。殿规截止与「批准缩短」取较早者;
-    殿的设置本身不动(`Tenant.settings`),所以殿规后来调短也照样生效。"""
-    until = application.decided_at + timedelta(days=cooldown_days(application.soul.home_tenant))
+    """这份申请的终局驳回引起的冷却截止时刻,不看现在几点。殿规截止与「批准缩短」取较早者。"""
+    until = _hall_rule_end(application)
     shortening = CooldownShorteningRequest.objects.filter(
         application=application, status=CooldownShorteningStatus.APPROVED, decided_at__isnull=False,
     ).first()
@@ -149,10 +175,10 @@ def cooldown_span(application):
     """
     if application.status not in COOLDOWN_STATUSES or application.decided_at is None:
         return None
-    original = application.decided_at + timedelta(days=cooldown_days(application.soul.home_tenant))
+    original, start = _hall_rule_end(application), cooldown_start(application)
     end = _cooldown_end(application)
-    total = max(0, -(-int((end - application.decided_at).total_seconds()) // 86400))
-    past = max(0, min(total, int((timezone.now() - application.decided_at).total_seconds() // 86400)))
+    total = max(0, -(-int((end - start).total_seconds()) // 86400))
+    past = max(0, min(total, int((timezone.now() - start).total_seconds() // 86400)))
     return original, end, total, past
 
 
@@ -243,7 +269,7 @@ def submit(account, desired_form=None, statement=""):
     return application
 
 
-def appeal(account, application_id, statement=""):
+def appeal(account, application_id, statement):
     from apps.workflow.services import WorkflowService
 
     with transaction.atomic():
@@ -421,14 +447,14 @@ def request_cooldown_shortening(account, reason, desired_remaining_days=None):
     from apps.authentication.models import User
     from apps.officer_app.push import notify_users
 
-    # 本殿官员端的「待我处理」多了一件;没有审批权限的人在计数里是 0,不会被推。
+    # 本殿官员端的「待我处理」多了一件;决定不了的人(只有殿管理员能批,2027-01-01)在计数里是 0,不会被推。
     notify_users(User.objects.filter(tenant_id=account.soul.home_tenant_id, is_active=True),
                  target={"kind": "cooldown", "id": str(shortening.id)})
     return shortening
 
 
 def decide_cooldown_shortening(request_id, user, *, approve: bool, approved_days=None, note="", request=None):
-    """官员批准或驳回。行锁下再读一次状态(与 decide_cross_civilization 同形):
+    """殿管理员批准或驳回(用户 2027-01-01)。行锁下再读一次状态:
     两个官员同时决定,只有先拿到锁的那个算数。"""
     from apps.events.services import EventService
     from apps.soul_accounts.services import audit
@@ -495,8 +521,7 @@ def sync_from_workflow(workflow_id):
     整个审批回滚、调用方拿到原始错误。未结束的流程投影不变,不必对齐。只有给灵魂的站内通知挂在 `on_commit` 上
     (提交后才发,失败只丢通知)。此前是工作流 post_save 信号(2026-10-10 起同步),2026-11-26 改为显式调用。
 
-    **锁序:工作流行 → 节点行 → 申请行。** `complete_node` 先锁工作流再锁节点,这里随后才锁申请;
-    `decide_cross_civilization` 因此也先锁工作流再锁申请(此前是反过来)。其余写申请的路径
+    **锁序:工作流行 → 节点行 → 申请行。** `complete_node` 先锁工作流再锁节点,这里随后才锁申请。其余写申请的路径
     (`submit` / `appeal` 新建工作流、缩短冷却)不先持有这个申请的工作流行。
     """
     with transaction.atomic():
@@ -514,6 +539,8 @@ def sync_from_workflow(workflow_id):
         application.status = new
         if new in (RebirthApplicationStatus.APPROVED, *COOLDOWN_STATUSES):
             application.decided_at = timezone.now()
+        if new in COOLDOWN_STATUSES and application.cooldown_days is None:
+            application.cooldown_days = cooldown_days(application.soul.home_tenant)
         if old == RebirthApplicationStatus.RECONSIDERING:
             application.reconsidered_at = timezone.now()
         # 驳回理由不在这里取:它是审批人另填的「给灵魂的理由」,由 approve_node 在同一事务里
@@ -553,11 +580,12 @@ def _log_status_change(application, old_status):
 
 def _notify_status_change(application):
     """Tell the soul. Best-effort, after the transaction."""
-    from apps.events.services import EventService
-    from apps.notifications import messages
+    _tell_soul(application, f"rebirth_status_{application.status.lower()}")
 
-    params = {"kind": f"rebirth_status_{application.status.lower()}"}
-    title, body = messages.render(messages.DEFAULT_LOCALE, params["kind"], params)
+
+def _tell_soul(application, kind):
+    params = {"kind": kind}
+    title, body = messages.render(messages.DEFAULT_LOCALE, kind, params)
     EventService.notify_user(
         user=application.account.user,
         title=title,
@@ -586,136 +614,74 @@ def tell_rebirth_officers(application, kind):
                                  related_resource="soul", related_id=str(soul.pk), params=params)
 
 
-def cross_civilization_refusal(application, user):
-    """`user` 此刻能不能决定这份申请是否跨文明。None = 能;否则是拒绝它的 SoulAccountError。
-
-    **唯一一处判定。** `decide_cross_civilization`(`cross-civilization/` 端点)在行锁下调用它,
-    官员侧序列化器的 `can_decide_cross_civilization` 也调用它 —— 前端按钮只读那个字段,
-    不再自己拼「node_type == EVALUATION 且角色相同」。两处各写一份,就会有一天按钮亮着而端点 403。
-    """
-    from apps.perm.checker import check_permission
-
-    workflow = application.workflow
-    first = workflow.nodes.order_by("node_order").first()
-    if (
-        application.status != RebirthApplicationStatus.UNDER_REVIEW or application.appeal_workflow_id is not None
-        or first is None or workflow.current_node_id != first.pk or first.status != "PENDING"
-    ):
-        return SoulAccountError("初审已结束,不能再决定是否跨文明。", "not_in_initial_review", 409)
-    if not check_permission(user, "workflow.approve"):
-        return SoulAccountError("没有审批权限。", "missing_permission", 403)
-    if not first.can_approve(user):
-        return SoulAccountError("只有初审节点指定的审批人可以决定。", "not_the_approver", 403)
-    return None
-
-
-def cross_civilization_targets(soul):
-    """跨文明转生可选的目标殿(F-REB-11,用户 2026-11-12):启用中的殿,文明能转生
-    (`REBIRTH_CAPABLE_CIVILIZATIONS`;欧洲天堂地狱、埃及是终局,不在其中),且不是灵魂的原属文明。
-
-    **唯一一处判定。** 初审写目标(`decide_cross_civilization`)、两个官员端给出的选项
-    (`OfficerRebirthApplicationSerializer.cross_civilization_targets`、官员 App 待办的 facts)、
-    办转世时再核一次(`approved_rebirth_target`)都读它。"""
-    from apps.ledger.constants import REBIRTH_CAPABLE_CIVILIZATIONS
-    from apps.tenants.models import Tenant
-
-    home = soul.home_civilization
-    return [
-        hall for hall in Tenant.objects.filter(is_active=True).order_by("code")
-        if hall.civilization in REBIRTH_CAPABLE_CIVILIZATIONS and hall.civilization != home
-    ]
-
-
-def target_hall_fact(hall):
-    """目标殿给客户端的形状:与官员 App 的 `FactHallSerializer` 同形(code + display_name)。"""
-    return {"code": hall.code, "display_name": hall.display_name}
-
-
 def target_hall_of(application):
-    """申请上记的目标殿(`target_hall_fact` 的形状);不跨或没选为 None。殿被删了仍给出 code(展示名退回 code)。"""
-    from apps.tenants.models import Tenant
+    """这一世投生到了别的文明的哪个殿(`{code, display_name}`);没有为 None。
 
-    code = application.target_tenant_code
-    if not application.cross_civilization or not code:
+    跨文明转生已取消(用户 2027-01-01),只有从前真的转过去的申请才有:读那一世的转世记录,不读当初的决定 ——
+    定过跨文明而还没转的,按本文明办。殿被删了为 None。"""
+    if not application.cross_civilization:
         return None
-    hall = Tenant.objects.filter(code=code).first()
-    return target_hall_fact(hall) if hall else {"code": code, "display_name": code}
+    from apps.reincarnation.models import Reincarnation  # cycle: reincarnation.services imports this module
+
+    hall = next((row.to_tenant for row in with_fanout(
+        Reincarnation.objects.filter(soul_id=application.soul_id, cycle_count=application.cycle + 1,
+                                     to_tenant__isnull=False)
+        .exclude(to_tenant=F("from_tenant")).select_related("to_tenant"))), None)
+    return {"code": hall.code, "display_name": hall.display_name} if hall is not None else None
 
 
-def _target_refusal(soul, code):
-    """`code` 能不能作这个灵魂的跨文明目标。None = 能;否则 400 的 SoulAccountError。"""
-    from apps.ledger.constants import REBIRTH_CAPABLE_CIVILIZATIONS
-    from apps.tenants.models import Tenant
-
-    if not code:
-        return SoulAccountError("跨文明要选目标殿。", "cross_civilization_target_required", 400)
-    if any(hall.code == code for hall in cross_civilization_targets(soul)):
-        return None
-    hall = Tenant.objects.filter(code=code).first()
-    if hall is None or not hall.is_active:
-        return SoulAccountError("没有这个殿,或它已停用。", "cross_civilization_target_unknown", 400)
-    if hall.civilization not in REBIRTH_CAPABLE_CIVILIZATIONS:
-        return SoulAccountError("那个文明是终局,灵魂不在那里投生。", "cross_civilization_target_terminal", 400)
-    return SoulAccountError("目标殿与灵魂原属同一文明,不是跨文明。", "cross_civilization_target_same", 400)
+# ── 改道要灵魂同意 ───────────────────────────────────────────────────────
+#
+# 灵魂所愿的道没有名额时,官员不能自己改道(用户 2027-01-01):提请一条,灵魂在 App 里答复。同意即改
+# `desired_form`,照原来的批准时刻排那一道的队,不插队、也不带名额。
 
 
-def approved_cross_application(soul):
-    """本世已批准、初审定为跨文明并选了目标殿的申请;没有为 None。"""
-    return soul.rebirth_applications.filter(
-        cycle=soul.life_index, status=RebirthApplicationStatus.APPROVED, cross_civilization=True,
-    ).exclude(target_tenant_code="").order_by("-created_at").first()
-
-
-def approved_rebirth_target(soul):
-    """本世已批准、且初审定为跨文明的申请所选的目标殿;没有就是 None(照旧在原文明转世)。
-
-    办转世时(`ReincarnationService.complete_rebirth`,灵魂行锁下)再核一次:初审之后殿可能停用。
-    核不过就拒绝(409 `rebirth_target_unavailable`),灵魂留在候转世 —— 不悄悄留在原文明,
-    那会违背判官的决定;殿重新启用后再办。没有目标的旧申请(此前跨文明只是标记)照旧不迁。"""
-    from apps.reincarnation.services import RebirthTargetUnavailable
-
-    application = approved_cross_application(soul)
-    if application is None:
-        return None
-    code = application.target_tenant_code
-    for hall in cross_civilization_targets(soul):
-        if hall.code == code:
-            return hall
-    raise RebirthTargetUnavailable(code)
-
-
-def decide_cross_civilization(application_id, user, value: bool, target_tenant_code: str = ""):
-    """判官初审决定是否跨文明;跨文明时一并选目标殿(F-REB-11)。只在初审节点仍待决、且调用者正是该节点
-    指定的审批人时可写。目标殿只写成 code 记在申请上;真正迁到目标文明是办转世那一刻
-    (`ReincarnationService.complete_rebirth`)。"""
-    from apps.events.services import EventService
-    from apps.workflow.models import ApprovalWorkflow
+def propose_path(soul_id, form, reason, user):
+    """官员提请改道。再提一次盖掉上一条。灵魂行锁下;通知与推送在提交后。"""
+    from apps.reincarnation import seats  # cycle: seats -> reincarnation.services imports this module
+    from apps.reincarnation.services import approved_desired_form, rebirth_form_for
+    from apps.souls.models import Soul
 
     with transaction.atomic():
-        # 锁序与 `sync_from_workflow` 一致:工作流行在前,申请行在后。
-        workflow_id = RebirthApplication.objects.values_list("workflow_id", flat=True).get(pk=application_id)
-        ApprovalWorkflow._base_manager.select_for_update().get(pk=workflow_id)
-        application = (
-            RebirthApplication.objects.select_for_update(of=("self",))
-            .select_related("workflow__current_node", "soul__tenant", "soul__home_tenant").get(pk=application_id)
-        )
-        refusal = cross_civilization_refusal(application, user)
-        if refusal is not None:
-            raise refusal
-        target = (target_tenant_code or "").strip() if value else ""
-        if value:
-            refusal = _target_refusal(application.soul, target)
-            if refusal is not None:
-                raise refusal
-        workflow = application.workflow
-        application.cross_civilization = value
-        application.target_tenant_code = target
-        application.save(update_fields=["cross_civilization", "target_tenant_code", "updated_at"])
-        workflow.cross_civilization = value
-        workflow.save(update_fields=["cross_civilization"])
-        EventService.log(application.soul, "REBIRTH_CROSS_CIV_DECIDED", {
-            "application_id": str(application.pk), "cross_civilization": value,
-            "target_tenant": target or None,
-            "desired_form": application.desired_form, "decided_by": user.username,
+        soul = Soul.lock(soul_id)
+        application = seats.application_of(soul)
+        if application is None or soul.current_state != "REINCARNATING":
+            raise SoulAccountError("灵魂没有等着办的转生申请。", "rebirth_not_approved", 409)
+        if approved_desired_form(soul) is None:
+            rebirth_form_for(soul, form)  # 希腊没有道可选:400 `rebirth_form_not_applicable`
+        if form == application.desired_form:
+            raise SoulAccountError("这就是灵魂所愿的道。", "rebirth_path_same", 400)
+        if application.seat_month is not None:
+            raise SoulAccountError("灵魂已经占着所愿那一道的名额,不用改道。", "rebirth_seat_held", 409)
+        application.proposed_form, application.proposed_reason, application.proposed_at = form, reason, timezone.now()
+        application.save(update_fields=["proposed_form", "proposed_reason", "proposed_at", "updated_at"])
+        EventService.log(soul, "REBIRTH_PATH_PROPOSED", {
+            "application_id": str(application.pk), "from_form": application.desired_form, "to_form": form,
+            "proposed_at": application.proposed_at.isoformat(), "proposed_by": user.username,
         })
+        transaction.on_commit(lambda: _tell_soul(application, "rebirth_path_proposed"))
+    return application
+
+
+def answer_path(account, application_id, accept: bool):
+    """灵魂答复改道。只有本世、仍在等转世、且有一条待答复的。"""
+    with transaction.atomic():
+        account = _lock_account(account)
+        application = RebirthApplication.objects.select_for_update().filter(
+            pk=application_id, soul=account.soul, cycle=account.cycle).first()
+        if application is None:
+            raise SoulAccountError("申请不存在。", "not_found", 404)
+        if (not application.proposed_form or application.status != RebirthApplicationStatus.APPROVED
+                or account.soul.current_state != "REINCARNATING"):
+            raise SoulAccountError("没有等你答复的改道。", "rebirth_path_not_proposed", 409)
+        old, new = application.desired_form, application.proposed_form
+        if accept:
+            application.desired_form = new
+        application.proposed_form, application.proposed_reason, application.proposed_at = "", "", None
+        application.save(update_fields=["desired_form", "proposed_form", "proposed_reason", "proposed_at", "updated_at"])
+        EventService.log(account.soul, "REBIRTH_PATH_DECIDED", {
+            "application_id": str(application.pk), "from_form": old, "to_form": new, "accepted": accept,
+        })
+        transaction.on_commit(lambda: tell_rebirth_officers(
+            application, "rebirth_path_accepted" if accept else "rebirth_path_declined"))
     return application

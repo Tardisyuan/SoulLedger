@@ -46,7 +46,7 @@
     "password": "Password",
     "login_success": "Signed in",
     "confirm_logout": "Sign out?",
-    "confirm_logout_desc": "Are you sure you want to log out?",
+    "confirm_logout_desc": "Sign out of this account?",
     "confirm_logout_btn": "Sign out",
     "numbering": "How the four civilizations number their articles",
     "civilization": "Civilization",
@@ -118,7 +118,11 @@
     "remembered": {
       "welcome": "Welcome back",
       "switch": "Use another account"
-    }
+    },
+    "link_checking": "Checking the link…",
+    "session_expired": "Your sign-in has expired. Sign in again and you’ll return to the page you were on.",
+    "error_disabled": "This account is deactivated",
+    "error_disabled_body": "The password is right, but the account has been deactivated and can’t sign in. To have it restored, contact your hall’s administrator."
   },
   "mfa": {
     "title": "Two-step verification",
@@ -229,7 +233,7 @@
       "reset_done": "Two-step verification reset",
       "reset_failed": "Could not reset two-step verification",
       "roles_title": "Security · two-step verification",
-      "roles_hint": "Required roles see a standing reminder after sign-in until set up; sign-in itself is not blocked. Administrators are always required.",
+      "roles_hint": "Takes effect as soon as you save: anyone in a required role who hasn’t set it up must do so before carrying on, and will be notified. Administrators are always required.",
       "role_stat": "{{enabled}}/{{total}} on · {{pending}} to set up",
       "require": "Required",
       "not_require": "Not required",
@@ -352,6 +356,8 @@
       "REINCARNATION_COMPLETED": "Reincarnation completed",
       "REBIRTH_ARRIVED": "Arrived by rebirth",
       "REBIRTH_SEAT_TAKEN": "Rebirth place taken",
+      "REBIRTH_PATH_PROPOSED": "Asked the soul to change path",
+      "REBIRTH_PATH_DECIDED": "Soul answered the change of path",
       "KARMA_RECALCULATED": "Ledger recalculated",
       "WORKFLOW_CREATED": "Workflow created",
       "WORKFLOW_ASSIGNED": "Workflow assigned",
@@ -557,9 +563,7 @@
       "verdict_retry": "Retry",
       "reincarnate": "Reincarnate →",
       "reincarnate_confirm": "Once {{name}} is reborn, this life’s soul account closes and this cannot be undone. Go ahead?",
-      "rebirth_target_hall": "Approved to be reborn into {{hall}}: afterwards the soul leaves this hall and belongs there.",
       "reincarnate_success": "Reincarnation complete",
-      "reincarnate_success_across": "{{name}} was reborn into {{hall}}",
       "rebirth_suggestion": "Suggested by the tenth court from the merit and demerit at conclusion: {{form}}",
       "rebirth_pick_form": "Negative merit, but not low enough for the hell path: the tenth court gives no suggestion. Choose a path.",
       "being_reborn": "Soul is being reborn…",
@@ -696,11 +700,11 @@
       "correct_settlement": {
         "action": "Correct settlement",
         "title": "Correct the settlement",
-        "message": "The soul goes back to Disposed; its judgments and dispositions stay, and the reason is written to the audit log on its own.",
+        "message": "The soul goes back to Disposed; its earlier judgments and dispositions stay on record. The plan is opened again and a reopened judgment is created in your hands. Next, judge that case; once concluded, the new verdict decides where the soul goes. The reason is written to the audit log on its own.",
         "reason": "Reason",
         "reason_required": "A reason is required",
         "confirm": "Correct",
-        "success": "Settlement corrected; the soul is back to Disposed",
+        "success": "Settlement corrected. The reopened judgment is in your hands; go and judge it.",
         "failed": "Could not correct the settlement"
       },
       "case_open": "Open",
@@ -721,7 +725,8 @@
         "stage_na": "not applicable"
       },
       "lifespan_not_yet": "The fated date is {{date}}; the death is not recorded before then.",
-      "rebirth_seat_held": "This soul holds a rebirth place, due by {{date}}."
+      "rebirth_seat_held": "This soul holds a rebirth place, due by {{date}}.",
+      "reincarnate_confirm_to": "{{name}} will be reborn into: {{to}}. This life’s soul account closes and this cannot be undone. Go ahead?"
     },
     "date_problem_filter": "Problems only",
     "balance_not_applicable": "Not applicable — see soul detail",
@@ -873,7 +878,8 @@
       "EARLY_DEATH": "Infant or early death",
       "NAMELESS": "Nameless",
       "IMPROPER_BURIAL": "Improper burial",
-      "help": "Proper burial: after 70 days of embalming the soul sets out for the Hall of Two Truths; the judgment can’t be claimed before then. An infant or early death is not judged and goes straight to the Field of Reeds. The nameless do not enter the underworld, and an improper burial (body not intact, no spells) cannot complete the journey: both judgments stay held."
+      "help": "Proper burial: after 70 days of embalming the soul sets out for the Hall of Two Truths; the judgment can’t be claimed before then. Infant or early death: under 14, marked by the hall administrator before the death is registered; not judged, and goes straight to the Field of Reeds. The nameless do not enter the underworld, and an improper burial (body not intact, no spells) cannot complete the journey: both judgments stay held.",
+      "not_an_early_death": "By its recorded birth date this soul has turned 14, or it has no birth date; it cannot be marked an early death."
     },
     "baptism": {
       "label": "Baptism",
@@ -1160,7 +1166,12 @@
     "delete_confirm_title": "Move to recycle bin?",
     "delete_confirm_message": "“{{name}}” will move to the recycle bin. It can be restored for {{days}} days; after that, an administrator can permanently delete it.",
     "delete_confirm_action": "Move to recycle bin",
-    "update_error": "Failed to update menu"
+    "update_error": "Failed to update menu",
+    "error": {
+      "menu_loop": "A menu can’t sit under itself or one of its own sub-menus",
+      "path_invalid": "Enter a page of this site, starting with a single /, e.g. /souls",
+      "path_taken": "Another menu already opens this page"
+    }
   },
   "recycle_bin": {
     "title": "Recycle Bin",
@@ -1191,6 +1202,7 @@
       "social_post": "Post",
       "social_comment": "Comment",
       "workflow_template": "Workflow template",
+      "user": "Officer",
       "judgment": "Judgment",
       "city_god": "City God",
       "tudi_god": "Earth God"
@@ -1201,17 +1213,20 @@
     "search": "Search name, reason, deleted by or location",
     "all_types": "All types",
     "no_match": "Nothing matches these filters",
-    "duplicate_title": "A soul with this name and birth date exists",
-    "duplicate_message": "Since the deletion, another soul with the same name and birth date was registered here. Restoring “{{name}}” leaves two. Restore it anyway?",
-    "duplicate_confirm": "Restore anyway",
+    "restore_success_user": "Restored. The account is still deactivated; activate it in User Management when needed.",
     "restore_refused": {
+      "email_taken": "Can’t restore: another account now uses this e-mail. Change that account’s e-mail first.",
+      "role_invalid": "Can’t restore: this person’s role no longer exists. Restore or recreate the role first.",
       "open_case": "Cannot restore: this soul already has another open case",
       "restore_soul_deleted": "Cannot restore: the soul of this case is in the recycle bin; restore the soul first",
       "restore_case_over": "Cannot restore: this soul is past judgment, so the case could no longer be concluded",
       "name_taken": "Cannot restore: this hall already has one by that name; rename that one first",
       "region_taken": "Cannot restore: another City God now has one of its places; remove the place there first",
       "restore_city_god_deleted": "Cannot restore: the City God above it is in the recycle bin; restore that one first"
-    }
+    },
+    "duplicate_title": "A soul with this name and birth date exists",
+    "duplicate_message": "Since the deletion, another soul with the same name and birth date was registered here. Restoring “{{name}}” leaves two. Restore it anyway?",
+    "duplicate_confirm": "Restore anyway"
   },
   "permissions": {
     "title": "Permission Management",
@@ -1462,7 +1477,9 @@
         "not_found": "not someone you can manage",
         "primary_needs_replacement": "a main role cannot be removed; give another main role first",
         "forbidden": "you cannot grant a role above your own",
-        "invalid": "this role cannot be granted that way"
+        "invalid": "this role cannot be granted that way",
+        "officer_has_open_work": "still holds open work the new role can’t handle; hand it over first",
+        "last_hall_admin": "is the hall’s last administrator in service"
       }
     }
   },
@@ -1835,7 +1852,8 @@
         "reason": "Reason",
         "reason_required": "Give a reason."
       },
-      "whose_stop": "This stop is decided by {{who}}; you can only view it."
+      "whose_stop": "This stop is decided by {{who}}; you can only view it.",
+      "terminate_reason_soul_reads": "The soul will read this in the App."
     },
     "verdicts": {
       "passed": "Passed",
@@ -2400,7 +2418,9 @@
       "method": "Method",
       "workflow_forced_original": "An original judgment always runs its approval workflow: the disposition is executed once it finishes; a refused workflow reopens the case.",
       "passed_barred_five_heinous": "The offence is one of the five heinous crimes: it cannot be passed.",
-      "passed_barred_untruthful": "A denial was recorded as untrue: the verdict cannot be passed. The scale can be left wavering for a new weighing."
+      "passed_barred_untruthful": "A denial was recorded as untrue: the verdict cannot be passed. The scale can be left wavering for a new weighing.",
+      "passed_barred_untruthful_final": "A denial was recorded as untrue and the scale has wavered once already: the verdict can only be Failed.",
+      "hears_again_hint": "Unresolved: the evidence settles nothing; the case is heard again once more is gathered. Retry: this hearing itself went wrong and is heard again from the start. Either opens a new case and places the soul nowhere."
     },
     "no_evidence": "No evidence on file",
     "grounds": {
@@ -2568,7 +2588,8 @@
         "permission_denied": "Permission denied",
         "generic": "The action did not go through",
         "assignee_out_of_scope": "That officer’s data scope cannot see this record",
-        "defer_reason_required": "Write a reason to move it to Deferred"
+        "defer_reason_required": "Write a reason to move it to Deferred",
+        "claim_limit": "You already hold {{limit}} open cases; conclude one or put one back first"
       },
       "held_short": "Can be claimed after that date",
       "held": "This judgment is held until {{date}}: the soul is in the City of Wrongful Death and can’t be claimed before then.",
@@ -2624,7 +2645,8 @@
       "held_from": "Not claimable yet · from {{date}}",
       "held_reason": {
         "wangsi": "Waiting in the City of the Wrongfully Dead"
-      }
+      },
+      "first_to_cite": "Claim this case before citing a statute."
     },
     "admission": {
       "title": "Evidence · admission",
@@ -2682,7 +2704,9 @@
         "destination_not_applicable": "Not executed: this case has no placement",
         "term_not_applicable": "This destination takes no term: eternal realms and the Egyptian outcomes have none.",
         "retry_has_no_destination": "A RETRY sends the soul nowhere: the case is heard again. Clear the placement and conclude.",
-        "passed_has_no_destination": "Acquitted in Diyu, the soul is not placed: once the case is concluded (and its approval flow completes) it awaits rebirth. Clear the placement and conclude."
+        "passed_has_no_destination": "Acquitted in Diyu, the soul is not placed: once the case is concluded (and its approval flow completes) it awaits rebirth. Clear the placement and conclude.",
+        "heresy_goes_to_sixth_circle": "A soul failed for denying immortality goes only to the sixth circle. Clear the placement and conclude; it is routed there.",
+        "long_term_reason_required": "The term is more than ten times this realm’s default; give a reason."
       },
       "draft": "Draft · not submitted",
       "filtered_by": "Filtered by the verdict “{{verdict}}”; realms it cannot reach are listed but cannot be chosen, full ones still can.",
@@ -2690,8 +2714,11 @@
       "blocked": {
         "needs_unbaptised": "only for a soul recorded as unbaptised",
         "needs_denied_immortality": "only for a soul recorded as denying immortality",
-        "needs_neutral_life": "only for a soul recorded as neutral in life"
-      }
+        "needs_neutral_life": "only for a soul recorded as neutral in life",
+        "needs_baptised": "not for a soul unbaptised or born before Christ; Passed sends it to Limbo"
+      },
+      "term_reason": "Reason for the long term",
+      "term_reason_hint": "More than ten times this realm’s default of {{n}} years: give the reason; it is kept with the disposition."
     },
     "row_mark": {
       "mine": "Awaiting me"
@@ -2714,7 +2741,7 @@
       "title": "Weighing of the heart",
       "scale": "Heart {{weight}} · feather {{counterweight}}",
       "gives": "The scale gives: {{verdict}}",
-      "wavering_hint": "The scale wavers, or Retry: Thoth records it and the heart is weighed again; no destination.",
+      "wavering_hint": "The scale wavers, or Retry: Thoth records it and the heart is weighed again; no destination. Once per case.",
       "contradicts": "Contradicts the scale",
       "result": {
         "LIGHTER": "Not heavier than the feather",
@@ -2728,7 +2755,7 @@
         "wavering_has_no_destination": "A wavering scale sends the soul nowhere: clear the placement; a new weighing is opened.",
         "wavering_with_open_cross": "A cross-realm judgment is open on this case; conclude it before weighing again.",
         "weighing_in_progress": "The weighing flow is still running: execution waits for Thoth, the tribunal, Horus and Osiris (or Ammit).",
-        "weighing_rejected": "A station refused the weighing flow: reopen or appeal the case; it cannot be executed.",
+        "weighing_rejected": "A station refused the weighing flow: the case is heard again as a new one; it cannot be executed.",
         "weighing_wavers": "A disposition parked by a wavering scale is not executed: open a new weighing.",
         "approval_flow_required": "An original judgment is concluded through its approval workflow, not directly.",
         "weighing_flow_required": "An Egyptian case is concluded through the weighing flow, not directly."
@@ -2899,8 +2926,12 @@
     },
     "withdraw_conclusion": {
       "button": "Withdraw the seal",
+      "button_early_death": "Withdraw the early-death mark",
       "hint": "No approver has acted yet: withdraw this seal, cancel the approval flow, and judge the case again as a new case.",
-      "confirm": "Withdraw this seal? The approval flow is cancelled, the disposition is voided, and the case comes back to you as a new case.",
+      "confirm": "The approval flow is cancelled, the disposition is voided, and the case comes back to you as a new case. Your verdict text, citations and evidence rulings carry over.",
+      "reason": "Reason",
+      "reason_required": "Write why you are withdrawing it",
+      "confirm_early_death": "The soul sets out again as an ordinary death: embalming, then judgment in the Hall of Two Truths. The new case waits in the queue to be claimed.",
       "done": "Seal withdrawn. New case: {{case_number}}",
       "refusal": {
         "not_withdrawable": "Only a sealed original case can have its seal withdrawn.",
@@ -3001,7 +3032,7 @@
       "EXECUTE": "Executed",
       "READ": "Read",
       "LOGIN": "Logged in",
-      "LOGOUT": "Logged out",
+      "LOGOUT": "Signed out",
       "VIEW": "Viewed",
       "EXPORT": "Exported",
       "IMPORT": "Imported",
@@ -3057,7 +3088,18 @@
       "failure_reason": "Reason",
       "user_agent": "Client",
       "search_placeholder": "Search username…",
-      "no_logs": "No login logs"
+      "no_logs": "No login logs",
+      "reason": {
+        "bad_credentials": "Wrong username or password",
+        "account_disabled": "Account deactivated",
+        "mfa_wrong": "Wrong two-step code",
+        "mfa_expired": "Two-step code expired",
+        "mfa_locked": "Two-step verification locked after too many tries",
+        "soul_recycled": "Soul is in the recycle bin",
+        "device_login_invalid": "Face or fingerprint sign-in not recognised",
+        "device_login_revoked": "Face or fingerprint sign-in no longer valid",
+        "other": "Other reason ({{code}})"
+      }
     },
     "resource_tenant": "Hall settings",
     "descriptions": {
@@ -3065,7 +3107,18 @@
       "hall_seal_glyphs": "Edited the seal glyphs of hall {{code}}",
       "hall_assistant_switch": "Changed the Ask switch of hall {{code}}",
       "impersonate_start": "Viewing as {{name}} · Reason: {{reason}}",
-      "impersonate_end": "Viewed as {{name}} · {{minutes}} min · {{pages}} pages"
+      "impersonate_end": "Viewed as {{name}} · {{minutes}} min · {{pages}} pages",
+      "hall_activated": "Reopened hall {{code}}",
+      "hall_deactivated": "Closed hall {{code}}",
+      "hall_moved": "Moved from hall {{from}} to {{to}} · Reason: {{reason}}",
+      "civilization_moved": "Moved from civilization {{from}} to {{to}} · Reason: {{reason}}",
+      "officer_handover": "Handed the open work of {{from}} to {{to}}",
+      "grant_added": "Added a permission to role {{role}}",
+      "grant_removed": "Removed a permission from role {{role}}",
+      "grant_updated": "Changed a permission of role {{role}}",
+      "role_permissions": "Changed the permissions of role {{role}}",
+      "role_scope": "Changed the data scope of role {{role}}",
+      "role_copied": "Created role {{role}} as a copy of {{source}}"
     },
     "filter_hall": "By hall",
     "all_halls": "All halls",
@@ -3111,7 +3164,10 @@
       "cap_reached": "Showing the latest 500. Narrow the dates to see earlier ones.",
       "empty": "No permission changes in this period",
       "empty_all": "No permission changes yet",
-      "failed": "Couldn’t load permission changes, please try again"
+      "failed": "Couldn’t load permission changes, please try again",
+      "extra_roles": "Additional roles",
+      "organization": "Unit",
+      "no_extra_roles": "None"
     },
     "stats": {
       "scope_hall": "All history for this hall · {{count}} entries",
@@ -3180,7 +3236,7 @@
         "system_fault": "System faults"
       },
       "notes": {
-        "account_security": "Sign-in elsewhere, password changed, two-step changes, someone viewing as you",
+        "account_security": "Sign-ins elsewhere, password changes, two-step changes, an administrator changing your role or account, someone viewing as you",
         "approval": "A new approval is waiting on you",
         "approval_timeout": "In-app can’t be turned off: a timeout affects the deadline",
         "password_help": "Only administrators receive these",
@@ -3210,17 +3266,25 @@
       "intro": "A device you sign out has to sign in again next time. Changing your password signs out every device except this one.",
       "count": "{{n}} devices",
       "in_use": "In use now",
-      "sign_out_here": "Sign out at the top right",
+      "sign_out_here": "Sign out from the top right",
       "signed_out": "Signed out",
       "confirm_body": "This device is not affected. “Don’t ask for 30 days” is cancelled on the other devices too.",
       "confirm_action": "Sign out {{n}}",
-      "audit_note": "Sign-in history is in the audit log.",
+      "audit_note": "Times and addresses are under “My recent sign-ins” below.",
       "load_failed": "Couldn’t load your devices",
-      "sign_out_failed": "Couldn’t sign out. Please try again."
+      "sign_out_failed": "Couldn’t sign out. Please try again.",
+      "unknown": "Unknown device",
+      "officer_app": "Officer app"
     },
     "mfa_must_setup": "Your role requires two-step verification. Turn it on to carry on.",
     "default_view_admin": "Administrator",
-    "default_view_unset": "Not chosen yet: you land by role — officers on the case desk, administrators on the ledger."
+    "default_view_unset": "Not chosen yet: you land by role — officers on the case desk, administrators on the ledger.",
+    "logins": {
+      "title": "My recent sign-ins",
+      "empty": "No sign-ins recorded yet",
+      "load_failed": "Couldn’t load your sign-ins"
+    },
+    "sole_system_admin": "You are the only system administrator in service. If you lose access, nobody can create halls or handle matters across civilizations. Ask operations to add a second one."
   },
   "notifications": {
     "title": "Notifications",
@@ -3451,7 +3515,8 @@
       "save_failed": "Could not save the capacity",
       "near": "nearly full",
       "near_warning": "Nearly full: {{held}} here; at {{cap}} it is {{pct}}% occupied.",
-      "keys": "Enter saves · Esc cancels"
+      "keys": "Enter saves · Esc cancels",
+      "no_capacity": "No limit"
     },
     "kind": {
       "HALL": "Court",
@@ -3793,7 +3858,7 @@
     "activate": "Activate",
     "deactivate": "Deactivate",
     "deactivate_title": "Deactivate “{{name}}”?",
-    "deactivate_body": "Every device of this account is signed out now and it can no longer sign in. You can activate it again at any time.",
+    "deactivate_body": "Every device signed in to this account is signed out at once and it can’t sign in again; if it has an e-mail, a letter goes out. You can activate it again at any time.",
     "delete_success": "User deleted",
     "delete_error": "Failed to delete user",
     "status_updated": "Status updated",
@@ -3857,7 +3922,18 @@
       "skipped_note": "Administrator accounts and your own are left out of batches.",
       "open_work_partial": "{{done}} deactivated. {{n}} still hold open work and stay active: deactivate them one at a time and hand it over.",
       "held_row": "{{name}} · {{n}} open",
-      "held_region": "Officers not deactivated"
+      "held_region": "Officers not deactivated",
+      "done_partial": "Updated {{n}} accounts. {{m}} were left as they are; the reasons are listed below the table",
+      "skipped_region": "Accounts left as they are",
+      "skipped_row": "{{name}} · {{reason}}",
+      "skipped_reason": {
+        "not_found": "Outside what you manage",
+        "self": "This is you",
+        "admin_account": "Administrators can’t be changed in a batch; do it one at a time",
+        "target_outranks_caller": "Holds more permissions than you",
+        "already_active": "Already active",
+        "already_inactive": "Already inactive"
+      }
     },
     "reset_password": {
       "action": "Reset password",
@@ -3969,7 +4045,16 @@
     "admin_scope_hint": "An administrator without a hall runs every hall of this civilization.",
     "actor": "Acts as",
     "actor_none": "Nobody",
-    "actor_hint": "Approval steps name a deity; the officer who acts as that deity decides them. With nobody acting as it, the hall’s administrator does."
+    "actor_hint": "Approval steps name a deity; the officer who acts as that deity decides them. With nobody acting as it, the hall’s administrator does.",
+    "refusal": {
+      "last_hall_admin": "This is the hall’s last administrator in service, so the account can’t be deactivated, deleted or given another role. Appoint a new administrator first, and wait until they have accepted and set a password.",
+      "officer_has_open_work": "This officer still has open work. Hand it over from the ⋯ menu first, then try again.",
+      "target_outranks_caller": "This person holds more permissions than you, so you can’t do that.",
+      "hall_inactive": "This hall is closed and takes no new officers. Reopen the hall first.",
+      "duplicate": "That name or code is already in use. Choose another."
+    },
+    "password_reset_pending": "Password was reset; waiting for them to set a new one",
+    "delete_note": "The account is signed out at once and can’t sign in. It goes to the recycle bin and can be restored; a restored account also has to be activated again."
   },
   "settings": {
     "title": "Settings",
@@ -4074,14 +4159,20 @@
       },
       "dispatch": {
         "manage": "Manage transfers",
-        "read": "View transfers"
+        "read": "View transfers",
+        "export": "Export transfers",
+        "approve": "Approve transfers",
+        "reject": "Reject transfers"
       },
       "disposition": {
-        "read": "View dispositions"
+        "read": "View dispositions",
+        "export": "Export dispositions",
+        "execute": "Execute dispositions"
       },
       "judgment": {
         "read": "View judgments",
-        "execute": "Rule on cases"
+        "execute": "Rule on cases",
+        "export": "Export judgments"
       },
       "ledger": {
         "read": "View merit"
@@ -4111,7 +4202,11 @@
         "moderate": "Moderate the soul circle"
       },
       "soul": {
-        "read": "View souls"
+        "read": "View souls",
+        "create": "Register souls",
+        "export": "Export souls",
+        "update": "Edit souls",
+        "delete": "Delete souls"
       },
       "soul_account": {
         "read": "View soul accounts",
@@ -4131,8 +4226,12 @@
       },
       "audit": {
         "read": "View the audit log"
+      },
+      "cross_judgment": {
+        "export": "Export cross-realm judgments"
       }
-    }
+    },
+    "needs_civilization_admin": "This page covers all halls. It is open to system administrators and administrators of a whole civilization, not to a hall’s own administrator."
   },
   "icon_picker": {
     "select": "Select Icon",
@@ -4176,7 +4275,7 @@
     "permission_mismatch_warning": "“{{codename}}” doesn’t match a real permission — this button will be silently hidden from every non-ADMIN role",
     "rule": "A button shows only if it’s on here and the user has the permission. Off here means hidden even for users with permission.",
     "display_only_note": "This only controls whether the button is shown; the server does not refuse the action. To forbid an action, take the permission away.",
-    "count": "{{menu}} · {{n}} buttons",
+    "count": "{{menu}} · buttons: {{n}}",
     "col_show": "Show",
     "col_where": "Appears in",
     "col_perm": "Also needs",
@@ -4222,10 +4321,12 @@
     "others_unaffected": "The other groups are not affected",
     "exact_case": "Exact case number",
     "no_results_title": "Nothing found for “{{q}}”",
-    "no_results_body": "Souls are found by name; cases by a full case number, ID or soul name, e.g. {{example}}; articles by text or source.",
-    "hint": "Type the whole case number to find a case, e.g. {{example}}.",
+    "no_results_body": "Souls are found by name; cases by the start of a case number, ID or soul name, e.g. {{example}}; articles by text or source; officers by username or e-mail.",
+    "hint": "The first few characters of a case number are enough; a full one, e.g. {{example}}, comes first.",
     "footer_new_tab": "new tab",
-    "announce_group": "{{group}}: {{n}}"
+    "announce_group": "{{group}}: {{n}}",
+    "group_users": "Officers",
+    "view_all_users": "View all {{n}} accounts →"
   },
   "shortcuts": {
     "title": "Keyboard shortcuts",
@@ -4696,7 +4797,7 @@
     },
     "rebirth": {
       "title": "Rebirth Applications",
-      "subtitle": "Applications filed by souls: review progress, appeals and the cross-civilization decision",
+      "subtitle": "Applications filed by souls: review progress and appeals",
       "filters": {
         "label": "Filter by status",
         "all": "All"
@@ -4716,11 +4817,6 @@
         "rejection_reason": "Rejection reason",
         "cooldown": "Cooldown"
       },
-      "cross": {
-        "undecided": "Not decided",
-        "yes": "Cross-civilization",
-        "no": "Within this civilization"
-      },
       "appeal": {
         "none": "No appeal",
         "available": "One appeal available (unused)",
@@ -4729,19 +4825,12 @@
       "no_current_node": "The application is closed; no step is pending",
       "statement_empty": "Left blank by the soul",
       "open_workflow": "Open the approval workflow",
-      "cross_title": "Cross-civilization (initial review decides)",
-      "cross_hint": "Set only while the initial review step is pending, by the approver that step names",
-      "cross_saved": "Saved",
-      "cross_failed": "Could not save",
-      "cross_not_approver": "Only the approver named by the initial review step can decide",
-      "cross_not_in_initial": "The initial review is over; cross-civilization can no longer be decided",
       "empty": "No rebirth applications yet",
       "empty_filtered": "No applications with this status",
       "cooldown_until": "Cooling down until {{time}}; the soul cannot apply again before then",
       "step_appeal": "(appeal)",
       "cross_to": "Cross-civilization → {{hall}}",
-      "cross_no_targets": "No other civilization takes rebirths right now.",
-      "cross_target_refused": "That hall cannot be chosen: it is closed, its civilization is terminal, or it is the soul’s own civilization."
+      "cross_cancelled": "Had been set to cross; cross-civilization rebirth ended on 2027-01-01, so it is handled in its own civilization"
     },
     "cooldown": {
       "tabs": {
@@ -4833,7 +4922,8 @@
     "release_error": {
       "term_not_ended": "The term has not ended yet; it cannot be released.",
       "not_serving": "This disposition is not being served.",
-      "generic": "Release failed"
+      "generic": "Release failed",
+      "soul_lost": "The soul is missing and its term is on hold; it can be released once found."
     },
     "flow_waiting": {
       "approval_in_progress": "The approval workflow is still running: execution waits for it to finish.",
@@ -4841,9 +4931,14 @@
       "approval_cancelled": "The approval workflow was stopped, by a cancelled cross-realm judgment or by an administrator, and never finished: it cannot be executed as is. Someone who holds the reassign-cases permission can reopen this judgment as a new case."
     },
     "term_overdue": "Term ended, not released",
-    "overdue_since": "Ended {{date}}",
     "release_warning_by_civ": {
       "cn": "Records the term as served and the soul leaves this stop: to the next stop of its sentence plan, or, if none is left, to await rebirth (or its final rest). This can’t be undone."
+    },
+    "archive_not_served": "A disposition that has not been served out cannot be archived.",
+    "execute_refused": {
+      "soul_not_disposed": "The soul is not awaiting its disposition right now, so this cannot be executed.",
+      "soul_lost": "The soul is missing; this can be executed once it is found.",
+      "plan_in_progress": "The soul is still on its placement plan, which executes this disposition itself."
     }
   },
   "reincarnation": {
@@ -4883,7 +4978,9 @@
           "BLISS": "{{name}} dwells in the Isles of the Blessed forever; there is no next life."
         }
       },
-      "rebirth_seat_required": "Other souls are ahead of {{name}}. The places left go by waiting order, or are taken by souls in the App."
+      "rebirth_seat_required": "Other souls are ahead of {{name}}. The places left go by waiting order, or are taken by souls in the App.",
+      "rebirth_form_reason_required_suggested": "{{form}} is suggested for {{name}} from merit and demerit; give a reason to choose another path.",
+      "rebirth_form_required": "There is no suggested path for {{name}}; choose one first."
     },
     "next_continent": "Continent of the next life · optional",
     "next_continent_same": "Same as this life",
@@ -4891,10 +4988,22 @@
     "next_continent_unset": "Not specified",
     "desired_form": "The soul asks for: {{form}}",
     "form_reason": "Reason for another path",
-    "form_reason_hint": "This differs from what the soul asked for: give the reason; it is kept with the rebirth.",
+    "form_reason_hint": "This differs from the default path: give the reason; it is kept with the rebirth.",
     "forms_by_civ": {
       "gr": {
         "OTHER": "A life of its own choosing"
+      }
+    },
+    "propose": {
+      "needed": "There is no place for it in {{desired}} now. To send it to {{form}} instead, the soul must agree in the App first.",
+      "action": "Ask the soul",
+      "sent": "Sent; waiting for the soul to answer in the App",
+      "waiting": "Asked to take {{form}} instead; waiting for the soul",
+      "reason_hint": "Give the reason. The soul will read it.",
+      "error": {
+        "rebirth_not_approved": "This soul has no approved rebirth application, so there is no path to change.",
+        "rebirth_path_same": "That is the path the soul already asked for.",
+        "rebirth_seat_held": "The soul already holds a place on its path; the rebirth can go ahead."
       }
     }
   },
@@ -4987,7 +5096,7 @@
     "profile_not_found": "No such person"
   },
   "tenants": {
-    "inactive_banner": "This hall is deactivated: no new souls can be registered. Existing records stay readable. Ask a system administrator to restore it.",
+    "inactive_banner": "This hall is closed: it takes no new souls and no new officers. Work already in hand carries on as usual. Ask a system administrator to reopen it.",
     "active": "Active",
     "inactive": "Inactive",
     "title": "Tenant Management",
@@ -5015,8 +5124,11 @@
       "hall_name_egy": "Hall name (egy)",
       "description": "Description",
       "cooldown_days": "Rebirth application cooldown (days)",
-      "cooldown_hint": "Days after the last final rejection before a soul may apply again; 0 to 365, empty uses the default of 30",
+      "cooldown_hint": "Days from the first rejection before a soul may apply again; 0 to 365, empty uses the default of 30. Shortening it also shortens cooldowns already running; lengthening it does not affect them.",
       "cooldown_invalid": "Enter a whole number from 0 to 365",
+      "claim_limit": "Open cases per officer",
+      "claim_limit_hint": "How many open cases one officer may claim at once; 1 to 100, empty uses the default of 5. Reassigning is not limited.",
+      "claim_limit_invalid": "Enter a whole number from 1 to 100",
       "rebirth_quota_title": "Rebirth quota",
       "rebirth_quota_body": "The most rebirths each path may take in a month. Leave blank for no limit. When a path is full, souls wait among those awaiting rebirth until next month or until the limit is raised. With a limit, half the places go by waiting order and half open on the 1st at 20:00 (this hall's time) for souls to take in the App.",
       "rebirth_quota_body_single": "The most rebirths this hall may take in a month. Leave blank for no limit. When it is full, souls wait among those awaiting rebirth until next month or until the limit is raised. With a limit, half the places go by waiting order and half open on the 1st at 20:00 (this hall's time) for souls to take in the App.",
@@ -5182,7 +5294,8 @@
       "audit_prune_retained_data": "Prune expired operational data (delivery logs, read notices, inactive devices)",
       "workflow_pick_reminders_for_tenant": "Remind realms to pick stations",
       "reincarnation_rebirth_seats_for_tenant": "Give rebirth places by waiting order",
-      "notifications_daily_digest_for_tenant": "Daily summary of what is due"
+      "notifications_daily_digest_for_tenant": "Daily summary of what is due",
+      "authentication_notify_expired_invites": "Tell inviters about expired invitations"
     },
     "status": {
       "PENDING": "Queued",
@@ -5637,7 +5750,6 @@
       "rejection_reason": "Reason for rejection",
       "decided_at": "Decided",
       "cross_civilization": "Cross-civilization",
-      "cross_undecided": "To be decided at first review",
       "cross_yes": "Yes",
       "cross_no": "No",
       "appeal": "Rebirth appeal",
@@ -5652,7 +5764,11 @@
       "appeal_rejection_reason": "Appeal rejected because",
       "not_recorded": "Not recorded",
       "new_result": "New result",
-      "cross_to": "Yes · reborn into {{hall}}"
+      "cross_to": "Yes · reborn into {{hall}}",
+      "cross_cancelled": "No longer offered; handled in your own civilization",
+      "termination_reason": "Why it was ended",
+      "appeal_confirm_title": "Submit your rebirth appeal?",
+      "appeal_confirm_body": "Each application can be appealed once, and you can’t change it after you submit."
     },
     "errors": {
       "invalid_credentials": "Wrong soul code or password",
@@ -5701,7 +5817,8 @@
       "rebirth_not_approved": "Your rebirth application is not approved yet",
       "account_reincarnated": "You have been reborn and the last life’s account is closed. Sign in with this life’s initial password.",
       "account_devoured": "This life’s account is closed: the heart has gone to Ammit.",
-      "soul_lost": "Your record is marked lost, so you can only read for now; this ends when the hall recalls you"
+      "soul_lost": "Your record is marked lost, so you can only read for now; this ends when the hall recalls you",
+      "rebirth_path_not_proposed": "Your hall is not asking you to change path, or you have already answered."
     },
     "lexicon": {
       "eg": {
@@ -6703,7 +6820,7 @@
       "unresolved": "Still need help",
       "group_terms": "Terms",
       "q_appeals": "The three kinds of appeal",
-      "a_appeals": "Judgment appeal: you dispute a concluded judgment; file it before its deadline, at most twice per judgment, and a withdrawal counts. Rebirth appeal: a rejected rebirth application can be appealed once. Grievance: held in the City of Wrongful Death and believing your death unjust, you petition the City God; if it is found untrue you may file again after a few days.",
+      "a_appeals": "Judgment appeal: you dispute a concluded judgment; file it before its deadline, at most twice per judgment. Withdrawing before anyone claims it does not count; after that it does. A judgment that passed you cannot be appealed, nor can those of the Egyptian Hall of Two Truths or of Minos in Greece. Rebirth appeal: a rejected rebirth application can be appealed once. Grievance: held in the City of Wrongful Death and believing your death unjust, you petition the City God; if it is found untrue you may file again after a few days.",
       "q_merit": "Merit and demerit",
       "a_merit": "Your records are this life’s account: good deeds are merit, wrongs are demerit. Merit minus demerit is the number above “This life’s ledger”.",
       "q_disposition": "Disposition",
@@ -6843,6 +6960,14 @@
         "CONFESSIONS": "The forty-two negative confessions are still being recorded",
         "HEARING": "The judge’s verdict"
       }
+    },
+    "path_change": {
+      "title": "Your hall asks you to take another path",
+      "body": "You asked for {{from}}, and there is no place now. Your hall asks you to take {{to}} instead. If you don’t agree, you keep your path and go on waiting for a place.",
+      "accept": "Take {{to}}",
+      "decline": "Keep {{from}}",
+      "accepted": "You agreed to take {{to}}",
+      "declined": "You kept {{from}}"
     }
   },
   "soul_push": {
@@ -6857,6 +6982,32 @@
     "rebirth_appeal_rejected": {
       "title": "Appeal rejected",
       "body": "Your appeal on the rebirth application was rejected. Open Soul Ledger to see why."
+    },
+    "rebirth_terminated": {
+      "title": "Rebirth application ended",
+      "body": "Your hall ended your rebirth application. Open Soul Ledger to see why."
+    },
+    "rebirth_path_proposed": {
+      "title": "Your hall asks you to take another path",
+      "body": "The path you asked for has no place now, and your hall asks you to take another. Open Soul Ledger to answer."
+    },
+    "stop_served": {
+      "title": "This stop is over",
+      "body": "Your time at this stop is over. Open Soul Ledger to see it.",
+      "title_by_civ": {
+        "eu": {
+          "PURGATORY": "Cleansing time over"
+        }
+      },
+      "body_by_civ": {
+        "eu": {
+          "PURGATORY": "Your cleansing time on this terrace is over. Open Soul Ledger to see it."
+        }
+      }
+    },
+    "term_extended": {
+      "title": "Your end date moved later",
+      "body": "The days you were missing do not count toward your term, so it now ends later. Open Soul Ledger to see it."
     },
     "cooldown_shortening_approved": {
       "title": "Cooldown shortening approved",
@@ -7099,6 +7250,14 @@
     "social_muted_reason": {
       "title": "You are muted",
       "body": "You are muted for {{days}} days: {{reason}}"
+    },
+    "judgment_rehearing": {
+      "title": "Your case will be heard again",
+      "body": "There is no verdict yet: your case will be heard once more. Open Soul Ledger to see it."
+    },
+    "judgment_withdrawn": {
+      "title": "The earlier verdict was withdrawn",
+      "body": "Your verdict has been withdrawn and the case will be heard again. Open Soul Ledger to see it."
     }
   },
   "official_notify": {
@@ -7582,6 +7741,54 @@
         "api_keys": "Access keys expiring within 7 days: {{n}}",
         "initial_passwords": "Souls’ initial passwords expiring within a day: {{n}}"
       }
+    },
+    "rebirth_path_proposed": {
+      "title": "Your hall asks you to take another path",
+      "body": "The path you asked for has no place now, and your hall asks you to take another. Answer under Applications."
+    },
+    "rebirth_path_accepted": {
+      "title": "The soul agreed to change path",
+      "body": "{{soul}} agreed to the other path and is in its line by the original approval time."
+    },
+    "rebirth_path_declined": {
+      "title": "The soul declined to change path",
+      "body": "{{soul}} declined the other path and keeps waiting for a place on the first one."
+    },
+    "account_role_changed": {
+      "title": "Your role changed",
+      "body": "{{by}} changed your role. It is now: {{role}}. What you can do changes with it. If this looks wrong, contact your hall administrator."
+    },
+    "account_organization_changed": {
+      "title": "Your organization changed",
+      "body": "{{by}} moved you to the organization {{organization}}. The cases and people you can see change with it."
+    },
+    "account_hall_moved": {
+      "title": "You were moved to another hall",
+      "body": "{{by}} moved your account to {{tenant}}. Sign in again; you now see that hall’s cases."
+    },
+    "account_mfa_reset": {
+      "title": "Your two-step verification was reset",
+      "body": "{{by}} reset your two-step verification and signed out every device. Sign in and turn it on again. If you did not ask for this, contact an administrator now."
+    },
+    "account_mfa_required": {
+      "title": "Two-step verification is now required for you",
+      "body": "{{by}} made two-step verification mandatory for your role, effective now. Nothing else is available until you turn it on in your profile."
+    },
+    "account_reactivated": {
+      "title": "Your account is active again",
+      "body": "{{by}} reactivated your account. You can sign in as before."
+    },
+    "officer_invite_expired": {
+      "title": "Invitation expired",
+      "body": "{{email}} did not set a password in time and the invitation link no longer works. Resend it from User Management if it is still needed."
+    },
+    "judgment_flow_ended_for_you": {
+      "title": "Approval flow ended",
+      "body": "{{by}} ended the approval flow of {{soul}}, a case you sealed; its disposition is on hold. Reason: {{reason}}"
+    },
+    "judgment_case_reopened_for_you": {
+      "title": "Case reopened",
+      "body": "{{by}} reopened the case of {{soul}} that you sealed; the earlier verdict is void and a new case is open."
     }
   },
   "social_moderation": {
@@ -7991,7 +8198,11 @@
       "no_mortal_sin": "Every admitted sin is venial or absolved: not hell. Give Purgatory.",
       "unbaptised_no_purgatory": "This soul is unbaptised or was born before Christ: not Purgatory, which holds those who died in grace. With no heavier sin give Passed (Limbo); otherwise Failed.",
       "untruthful_confession": "A denial in the negative confession was recorded as untrue: the verdict can’t be Passed. Let the scale waver to weigh again.",
-      "five_heinous_must_fail": "The offence is one of the five heinous crimes: the verdict cannot be passed."
+      "five_heinous_must_fail": "The offence is one of the five heinous crimes: the verdict cannot be passed.",
+      "wavering_used": "The scale has wavered once already: judge now. It cannot be weighed or heard again.",
+      "retry_needs_lead": "This case has been heard again twice; another rehearing must be sealed by the hall administrator.",
+      "denials_unheard": "Not all 42 denials have been heard; record every one before sealing.",
+      "heresy_cannot_pass": "This soul is recorded as denying immortality: the heresy stands and the verdict cannot be Passed."
     },
     "cross": {
       "title": "Placement plan stops",
@@ -8004,7 +8215,7 @@
       "eternal_hint": "This realm is for ever; this stop must be last",
       "years": "Term (years)",
       "years_hint": "Leave empty if not recorded",
-      "years_invalid": "Enter a whole number, zero or more",
+      "years_invalid": "Enter a whole number from 1 to 100000",
       "notes": "Notes",
       "submit": "Submit",
       "submitted": "Stop submitted",
@@ -8201,7 +8412,8 @@
     },
     "list_empty_by_civ": {
       "cn": "No sentence plans match"
-    }
+    },
+    "reject_reason": "Reason (required; the hall that asked will see it)"
   },
   "seal": {
     "aria": "Seal of {{court}}"
@@ -9027,7 +9239,8 @@
         "bad_credentials": "Wrong username or password",
         "locked": "Too many attempts. Try again later",
         "network": "Network error",
-        "other": "Couldn’t sign in. Try again later"
+        "other": "Couldn’t sign in. Try again later",
+        "account_disabled": "This account is deactivated. Contact your hall’s administrator"
       },
       "forgot_password": "Forgot password",
       "switch": "Use another account",
@@ -9219,17 +9432,6 @@
       "confirm": "Reassign to {{name}}",
       "done": "Reassigned to {{name}}"
     },
-    "rebirth": {
-      "cross_civ_none": "⇄ Cross-civilisation: no",
-      "cross_civ_body": "Cross-civilisation can only be set at first review, on a computer. Approving now sets it to “no” for good.",
-      "approve_no_cross": "Approve · no cross",
-      "decide_on_desk": "Decide on computer",
-      "cross_wanted": "This asks for another civilisation; review it on a computer.",
-      "cross_civ_to": "⇄ Cross-civilisation: to {{hall}}",
-      "cross_civ_pick": "Cross-civilisation is set at first review. Choose where the soul goes, then approve; it cannot be changed afterwards.",
-      "cross_option_none": "No cross",
-      "approve_cross": "Approve · to {{hall}}"
-    },
     "dispatch": {
       "approved_next": "Approved. The receiving hall still has to carry it out on a computer before the soul moves.",
       "awaiting_receiver": "◐ Waiting for receiving hall"
@@ -9290,7 +9492,8 @@
       "pending_a11y": "Seal · not yet set",
       "a11y": "Sealed",
       "done": "Sealed",
-      "done_retry": "Sealed; a new case is open to hear it again"
+      "done_retry": "Sealed; a new case is open to hear it again",
+      "hold_note_no_appeal": "Hold Seal for one second. A seal cannot be withdrawn; the hall administrator corrects the settlement to change it."
     }
   },
   "print": {
@@ -9431,13 +9634,12 @@
     "col_life": "Life",
     "life_value": "Life {{from}} → {{to}}",
     "col_form": "Form",
-    "col_to": "To realm",
+    "col_to": "Realm served in",
     "col_time": "Time",
     "total": "{{n}} records",
     "empty": "No rebirths yet",
     "awaiting": {
       "title": "Approved, rebirth to be done",
-      "to": "To {{hall}}",
       "approved_on": "Approved {{date}}",
       "seat": "Place held · due by {{date}}",
       "seat_overdue": "Place held · was due by {{date}}, overdue"
@@ -9456,7 +9658,8 @@
       "title": "No rebirth in the {{civ}} tradition",
       "body": "Here the road ends with the disposition; no soul is reborn. Rebirth applications exist only in Diyu and Greece.",
       "back": "Back to the overview"
-    }
+    },
+    "to_hall": "Into {{hall}}"
   },
   "hall_settings": {
     "visit": {
@@ -9497,11 +9700,13 @@
       "appeal_closed": "This appeal has already been decided or withdrawn.",
       "ladder_running": "This appeal is in the appeal flow; it cannot be withdrawn until the flow is done.",
       "origin_flow_open": "This judgment’s approval workflow has not finished; you can appeal once it has",
+      "no_appeal_in_two_truths": "Judgments of the Hall of Two Truths cannot be appealed",
+      "passed_not_appealable": "This judgment was a pass; it cannot be appealed",
       "soul_lost": "Your record is marked lost; you can appeal once the hall recalls you"
     },
     "file": "Judgment appeal",
     "file_title": "Appeal this judgment",
-    "file_body": "Another judge reviews it. Each judgment can be appealed at most twice; a withdrawn appeal counts as one.",
+    "file_body": "Another judge reviews it. Each judgment can be appealed at most twice. Withdrawing before anyone claims it does not count; withdrawing after that counts as one.",
     "reason_label": "Why you’re appealing",
     "reason_required": "Please give a reason",
     "evidence_label": "New evidence · optional",
@@ -9509,8 +9714,9 @@
     "submitted_toast": "Judgment appeal submitted",
     "withdraw": "Withdraw",
     "withdraw_title": "Withdraw this appeal?",
-    "withdraw_body": "A withdrawn appeal still counts. After this you can appeal this judgment {{left}} more time.",
-    "withdraw_body_last": "A withdrawn appeal still counts. This is the second one; after this the judgment can’t be appealed again.",
+    "withdraw_body": "It has been claimed, so withdrawing counts as one. After this you can appeal this judgment {{left}} more time.",
+    "withdraw_body_last": "It has been claimed, so withdrawing counts as one. This is the second one; after this the judgment can’t be appealed again.",
+    "withdraw_body_free": "Nobody has claimed it yet, so withdrawing does not count. After this you can still appeal this judgment {{left}} more time(s).",
     "withdrawn_toast": "Appeal withdrawn",
     "original_verdict": "Original verdict",
     "new_verdict": "New verdict",
@@ -9771,13 +9977,17 @@
     "error": {
       "same_officer": "Pick two different officers",
       "invalid_target": "The new officer isn’t an active officer of this hall",
-      "not_found": "Officer not found"
+      "not_found": "Officer not found",
+      "last_hall_admin": "This is the hall’s last administrator in service. Appoint a new one first."
     },
     "deactivate_prompt": "{{name}} still has open work. Hand it over before deactivating?",
     "submit_and_deactivate_n": "Hand over {{n}} and deactivate",
     "deactivated_toast": "Handed over and deactivated {{name}}",
     "letters_kept": "You cannot reply to letters, so {{n}} letters stay with {{name}} and are not handed over.",
-    "result_letters_kept": "{{n}} letters were not handed over and stay with the outgoing officer (you cannot reply to letters)."
+    "result_letters_kept": "{{n}} letters were not handed over and stay with the outgoing officer (you cannot reply to letters).",
+    "role_prompt": "{{name}} holds open work the new role can’t handle. Hand it over before changing the role? Everything they have open moves together.",
+    "submit_and_role_n": "Hand over {{n}} and change the role",
+    "role_toast": "Handed over and updated {{name}}’s role"
   },
   "officerInvite": {
     "action": "Invite an officer",
@@ -9797,7 +10007,9 @@
       "role_invalid": "Invite officer roles only, not Soul or System Administrator",
       "email_taken": "This email belongs to another account",
       "username_taken": "That username is taken"
-    }
+    },
+    "expired_badge": "Invite expired",
+    "resend_failed": "Could not send it again. Please retry"
   },
   "acceptInvite": {
     "title": "Set your password",
@@ -9810,13 +10022,16 @@
     "done_body": "Sign in with your username or email and the new password.",
     "go_login": "Go to sign in",
     "invalid_title": "This invite link can’t be used",
-    "invalid_body": "Ask your hall’s administrator to invite you again.",
+    "invalid_body": "It was already used, is incomplete, or a newer one replaced it. Look for a newer invite in your inbox; if there is none, ask the administrator who invited you (named in the letter) to send it again.",
     "rate_limited": "Too many tries. Try again in {{seconds}} s",
     "link_note": "An invite link lasts 7 days and works once.",
     "reset_subtitle": "An administrator reset your password. Set a new one here, then sign in with your username or email and it.",
     "reset_link_note": "This link lasts 24 hours and works once.",
     "reset_invalid_title": "This link can’t be used",
-    "reset_invalid_body": "It has expired or was already used. Ask your administrator to reset your password again."
+    "reset_invalid_body": "It has expired or was already used. Ask your administrator to reset your password again.",
+    "expired_title": "This link has expired",
+    "expired_body": "Ask the administrator who invited you (named in the letter) to press “Resend invite” in the user list.",
+    "reset_expired_body": "Ask your hall’s administrator to reset your password again."
   },
   "mengpoSoup": {
     "title": "Meng Po’s soup",
@@ -9913,7 +10128,14 @@
         "admin": "With no hall administrator, a system administrator decides the final review of rebirths and appeals"
       },
       "admin": "Hall administrator"
-    }
+    },
+    "deactivate_no_officers": "no new officers can be invited or created.",
+    "in_hand_intro": "Still in hand; it all carries on after closing:",
+    "in_hand_judgments": "{{n}} open judgments",
+    "in_hand_todo": "{{n}} approvals, transfers, letters and the like waiting",
+    "in_hand_appeals": "{{n}} open appeals",
+    "in_hand_none": "Nothing is in hand.",
+    "in_hand_unknown": "Couldn’t read how much is in hand. Closing still works."
   },
   "earthGods": {
     "title": "Earth Gods",
@@ -10776,13 +10998,16 @@
     },
     "eg": {
       "body": "The heart of {{soul}} has been weighed on the scale. Anubis tended the scale; Thoth recorded and proclaimed.",
+      "body_early_death": "{{soul}} died a child: no trial, and the heart was not weighed.",
       "date": "{{day}} {{month_name}} {{year}} · {{hour}}",
       "seal": "Hall of Two Truths",
       "sign": "Recorded and proclaimed by Thoth",
       "title": "Hall of Two Truths · judgment",
       "verdict": {
-        "fail": "The heart is heavier than the feather. Given to Ammit. The second death: it exists no more.",
-        "pass": "No wickedness has been found in it. Let it not be given to Ammit. Horus leads the soul before Osiris, and on to the Field of Reeds."
+        "fail": "The heart is heavier than the feather. Given to Ammit. The second death: it exists no more. This judgment cannot be appealed.",
+        "pass": "No wickedness has been found in it. Let it not be given to Ammit. Horus leads the soul before Osiris, and on to the Field of Reeds.",
+        "early_death": "Straight to the Field of Reeds.",
+        "untruthful": "The heart is not heavier than the feather, but a denial was untrue and the scale has wavered once already. Given to Ammit. The second death: it exists no more. This judgment cannot be appealed."
       }
     },
     "eu": {
@@ -10828,7 +11053,8 @@
         "just": "The judgment worn in front; to the right, upward through the heavens. After a thousand years, back to the meadow.",
         "unjust": "The judgment worn behind; to the left, downward. Each injustice paid ten times over, a hundred years each time; after a thousand years, back to the meadow."
       }
-    }
+    },
+    "on_behalf": "{{name}}, on behalf of the hall"
   },
   "loading": {
     "cn": "The judge is fetching the file…",
@@ -10875,6 +11101,7 @@
       "handler": "Handled by",
       "claimed": "{{name}} · claimed {{date}}",
       "unclaimed": "Nobody has claimed it",
+      "sealed_by_officer": "Sealed by {{name}}",
       "recent": "Latest three records",
       "recent_none": "No records yet.",
       "unreadable": "No permission to read the register"
@@ -10965,6 +11192,10 @@
         "hint_flow": "Choose a destination and write the verdict, then seal it. A seal goes to approval.",
         "sealed_note": "A seal cannot be withdrawn; only an appeal can change the verdict.",
         "sealed_note_flow": "The seal went to approval: a rejection reopens the case; once approved, only an appeal can change the verdict.",
+        "sealed_note_early_death": "A child is not tried and the heart is not weighed: straight to the Field of Reeds. A mark made in error is withdrawn by the hall administrator.",
+        "sealed_note_flow_passed": "The seal went to approval: a rejection reopens the case; once approved, a judgment that passed cannot be appealed.",
+        "sealed_note_passed": "A seal cannot be withdrawn, and a judgment that passed cannot be appealed.",
+        "sealed_note_retry": "Not a final outcome: a new case is open to hear it again.",
         "hint_retry": "Choose a destination and write the verdict, then seal it. It does not go to approval; a new case opens to hear it again.",
         "voided_withdrawn": "Withdrawn",
         "voided_reading_changed": "Reading changed",
@@ -10973,14 +11204,17 @@
         "voided_note": "This seal did not get through approval. It no longer stands and has no verdict document.",
         "voided_retrial": "New case {{case}}",
         "sealed_note_flow_by_civ": {
-          "gr": "The seal went to approval: a rejection reopens the case; once approved, the verdict is final and cannot be appealed."
+          "gr": "The seal went to approval: a rejection reopens the case; once approved, the verdict is final and cannot be appealed.",
+          "eg": "The seal went to approval: a rejection reopens the case; once approved it is final. Judgments of the Hall of Two Truths cannot be appealed."
         },
         "sealed_note_by_civ": {
-          "gr": "The seal cannot be undone; the judgment of Minos is final and cannot be appealed."
+          "gr": "The seal cannot be undone; the judgment of Minos is final and cannot be appealed.",
+          "eg": "A seal cannot be withdrawn, and judgments of the Hall of Two Truths cannot be appealed."
         },
         "seal_appears": "The seal will appear here once it is set.",
         "full_text": "Read the full verdict",
-        "sealed_by": "{{date}} · {{judge}}"
+        "sealed_by": "{{date}} · {{judge}}",
+        "sealed_on_behalf": "{{name}}, on behalf of the hall"
       },
       "where": {
         "station": "Stop {{n}}",

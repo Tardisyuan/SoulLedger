@@ -10,7 +10,7 @@ import { AccessibilityInfo, Animated, StyleSheet } from "react-native";
 
 import { HOLD_TO_SEAL_MS, SEAL_LIFT, SealSheet } from "../screens/sealSheet";
 import { verdictFailure } from "../screens/swipe";
-import { NO_SEAL, passBarredBy, sealPayload, sealReady } from "../verdict";
+import { NO_SEAL, appealable, barredBy, passBarredBy, sealPayload, sealReady } from "../verdict";
 import { renderOfficer } from "./harness";
 
 import * as Haptics from "expo-haptics";
@@ -80,6 +80,13 @@ describe("the four verdicts", () => {
     expect(sealPayload("CHINESE", { ...NO_SEAL, verdict: "PURGATORY", notes: "  待查  " })).toEqual({ verdict: "PURGATORY", notes: "待查" });
     expect(passBarredBy({ offence: "FIVE_HEINOUS" })).toBe("judgment.detail.passed_barred_five_heinous");
     expect(passBarredBy({ offence: "MURDER" })).toBeNull();
+    // 服务端算好的(异端成立、重审次数用完……)照样置灰。
+    expect(barredBy({ barred_verdicts: { RETRY: "retry_needs_lead" } }, "RETRY")).toBe("sentence_plan.errors.retry_needs_lead");
+    expect(barredBy({ barred_verdicts: { RETRY: "retry_needs_lead" } }, "FAILED")).toBeNull();
+    // 埃及、希腊的判决与「通过」没有申诉:落印说明不提申诉。
+    expect(appealable("CHINESE", "FAILED")).toBe(true);
+    expect(appealable("CHINESE", "PASSED")).toBe(false);
+    expect(appealable("EGYPTIAN", "FAILED")).toBe(false);
   });
 });
 

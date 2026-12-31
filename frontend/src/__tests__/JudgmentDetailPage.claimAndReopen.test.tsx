@@ -173,21 +173,30 @@ describe("withdrawing a seal before any approver acted", () => {
 
   async function confirmWithdrawal() {
     fireEvent.click(await screen.findByTestId("withdraw-conclusion", {}, TIMEOUT));
-    const dialog = await screen.findByRole("alertdialog");
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: " 引错了律条 " } });
     fireEvent.click(within(dialog).getByRole("button", { name: "judgment.withdraw_conclusion.button" }));
   }
+
+  it("does not send without a reason", async () => {
+    asUser(JUDGE);
+    mockGet.mockResolvedValue({ data: sealed({ can_withdraw: true }) });
+    renderPage();
+    fireEvent.click(await screen.findByTestId("withdraw-conclusion", {}, TIMEOUT));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.submit(dialog.querySelector("form")!);
+    expect(await within(dialog).findByText("judgment.withdraw_conclusion.reason_required")).toBeInTheDocument();
+    expect(mockWithdraw).not.toHaveBeenCalled();
+  });
 
   it("asks first, then withdraws and goes to the new case", async () => {
     asUser(JUDGE);
     mockGet.mockResolvedValue({ data: sealed({ can_withdraw: true }) });
     mockWithdraw.mockResolvedValue({ data: { id: "j-3", case_number: "J-3" } });
     renderPage();
-    fireEvent.click(await screen.findByTestId("withdraw-conclusion", {}, TIMEOUT));
-    await screen.findByRole("alertdialog");
-    expect(mockWithdraw).not.toHaveBeenCalled();
-    fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "judgment.withdraw_conclusion.button" }));
+    await confirmWithdrawal();
     await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/judgment/j-3"));
-    expect(mockWithdraw).toHaveBeenCalledWith(ID);
+    expect(mockWithdraw).toHaveBeenCalledWith(ID, "引错了律条");
     expect(mockToast).toHaveBeenCalledWith("judgment.withdraw_conclusion.done(J-3)", "success");
   });
 

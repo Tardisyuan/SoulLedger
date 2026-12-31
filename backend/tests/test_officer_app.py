@@ -252,17 +252,18 @@ def test_item_detail_asks_the_same_codename_as_the_desk(cn_tenant, eu_tenant, ju
 # ── 决定失败码 ──────────────────────────────────────────────────────────
 
 
-def test_reject_without_a_reason_is_reason_required_only_when_the_app_asks(cn_tenant, judge_user):
+def test_a_rejection_without_a_reason_is_refused_whoever_asks(cn_tenant, judge_user):
     wf, node = _plain_workflow(cn_tenant)
     client = officer_client(judge_user)
     url = f"/api/v1/workflows/{wf.pk}/approve_node/"
-    blank = client.post(url, {"node_id": str(node.pk), "verdict": "REJECTED", "notes": "  ",
-                              "require_reason": True}, format="json")
-    assert blank.status_code == 400 and blank.data["code"] == "reason_required"
+    reject = {"node_id": str(node.pk), "verdict": "REJECTED"}
+    # 桌面端不传 require_reason,2027-01-01 起一样要写。
+    for body in ({**reject, "notes": "  ", "require_reason": True}, {**reject, "notes": "  "}, reject):
+        blank = client.post(url, body, format="json")
+        assert blank.status_code == 400 and blank.data["code"] == "reason_required", body
     node.refresh_from_db()
     assert node.status == NodeStatus.PENDING
-    # 桌面端不传 require_reason:行为不变。
-    assert client.post(url, {"node_id": str(node.pk), "verdict": "REJECTED"}, format="json").status_code == 200
+    assert client.post(url, {**reject, "notes": "证据不足"}, format="json").status_code == 200
 
 
 def test_a_second_decision_gets_already_handled_with_who(cn_tenant, judge_user):

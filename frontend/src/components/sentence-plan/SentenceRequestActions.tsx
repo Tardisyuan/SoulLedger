@@ -5,7 +5,6 @@ import type { SentencePlan, SentencePlanRequest } from "@soulledger/core/api/sen
 import { useDecideSentenceRequest, useWithdrawSentenceRequest } from "@soulledger/core/hooks/useSentencePlans";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { useToast } from "@/src/contexts/ToastContext";
-import { useTenant } from "@/src/contexts/TenantContext";
 import { usePermissions } from "@/src/hooks/usePermissions";
 import { Button } from "@/src/components/ui/Button";
 import { BaseModal, ConfirmDialog } from "@/src/components/ui/Modal";
@@ -18,7 +17,7 @@ import { civKey } from "@soulledger/core/domain/sentenceNodeStates";
  *
  * * 批准 / 驳回:服务端说了算(`can_decide`:原审判官,他不在职或就是提出的人时由原属殿管理员;提出的人不批自己的);
  *   不能的写明等谁(`awaiting`,只说角色 —— 审批人不公开);
- * * 撤回:只有提出方(`from_tenant_code`)或 ADMIN(§4.2);
+ * * 撤回:只有提出方(`from_tenant_code`)那一殿,或管得到它的文明 / 系统管理员(§4.2);原属殿的殿管理员不能;
  * * 三个都要 `judgment.execute`(视图的 `extra_permissions`)。
  *
  * 看不到按钮的人点了也只会 403,所以按钮只给能成功的人;服务端照样再判一次。
@@ -26,18 +25,16 @@ import { civKey } from "@soulledger/core/domain/sentenceNodeStates";
 export function SentenceRequestActions({ plan, request }: { plan: SentencePlan; request: SentencePlanRequest }) {
   const { t } = useI18n();
   const { showToast } = useToast();
-  const { user } = useTenant();
-  const { hasPermission, isAdmin } = usePermissions();
+  const { hasPermission, ownsHall } = usePermissions();
   const decide = useDecideSentenceRequest();
   const withdraw = useWithdrawSentenceRequest();
   const [decision, setDecision] = useState<"ACCEPT" | "REJECT" | null>(null);
   const [reason, setReason] = useState("");
   const [confirmWithdraw, setConfirmWithdraw] = useState(false);
 
-  const mine = user?.tenant?.code ?? null;
   const canAct = request.status === "PENDING" && hasPermission("judgment.execute");
   const canDecide = canAct && request.can_decide;
-  const canWithdraw = canAct && (isAdmin || (mine !== null && mine === request.from_tenant_code));
+  const canWithdraw = canAct && ownsHall(request.from_tenant_code);
   const awaiting = !request.can_decide && request.awaiting ? t(`sentence_plan.awaiting.${request.awaiting}`) : null;
   if (!canDecide && !canWithdraw && !awaiting) return null;
 
@@ -108,6 +105,7 @@ export function SentenceRequestActions({ plan, request }: { plan: SentencePlan; 
               type="button"
               variant={decision === "REJECT" ? "secondary" : "primary"}
               loading={decide.isPending}
+              disabled={decision === "REJECT" && !reason.trim()}
               onClick={submitDecision}
             >
               {t(decision === "REJECT" ? "sentence_plan.reject" : "sentence_plan.accept")}
@@ -125,7 +123,8 @@ export function SentenceRequestActions({ plan, request }: { plan: SentencePlan; 
           )}
         </p>
         <TextAreaField
-          label={t("sentence_plan.decision_reason")}
+          label={t(decision === "REJECT" ? "sentence_plan.reject_reason" : "sentence_plan.decision_reason")}
+          required={decision === "REJECT"}
           value={reason}
           onChange={(e) => setReason(e.target.value)}
           rows={3}

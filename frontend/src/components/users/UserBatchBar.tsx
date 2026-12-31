@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { User, UserBatchDeactivateResult } from "@soulledger/core/api";
+import type { SkippedOfficer, User, UserBatchDeactivateResult } from "@soulledger/core/api";
 import { useBatchSetUsersActive } from "@soulledger/core/hooks/useUsers";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { showToast } from "@/src/components/ui/Toast";
@@ -13,7 +13,7 @@ import { BATCH_BAR, type DataTableSelection } from "@/components/ui/data-table";
  *
  * 选择属于一次查询:和选择一起存下那次查询的键,键变了(翻页 / 筛选 / 排序)就当场读成空
  * —— 不靠 effect,同 `useSoulSelection`。服务端批量不碰管理员账号与调用者自己,
- * 所以返回的行数可能小于所选数;条上常驻一句说明,不替操作员猜。
+ * 条上常驻一句说明;做完之后没动的人(`skipped`)由页面逐个列出、各说原因(5-小14)。
  */
 export function useUserSelection(queryKey: string, users: User[]) {
   const { t } = useI18n();
@@ -47,8 +47,13 @@ export function useUserSelection(queryKey: string, users: User[]) {
 export type UserSelection = ReturnType<typeof useUserSelection>;
 
 export type HeldOfficer = UserBatchDeactivateResult["held"][number];
+export type { SkippedOfficer };
 
-export function UserBatchBar({ selection, onHeld }: { selection: UserSelection; onHeld?: (held: HeldOfficer[]) => void }) {
+export function UserBatchBar({ selection, onHeld, onSkipped }: {
+  selection: UserSelection;
+  onHeld?: (held: HeldOfficer[]) => void;
+  onSkipped?: (skipped: SkippedOfficer[]) => void;
+}) {
   const { t } = useI18n();
   const batch = useBatchSetUsersActive();
   const count = selection.ids.size;
@@ -62,11 +67,15 @@ export function UserBatchBar({ selection, onHeld }: { selection: UserSelection; 
           // 批量不做交接:手上还有在途的事的官员后端不停(`held`),点名让管理员逐个停用、停用时移交。
           // 一个都没停掉用 open_work,停了一部分用 open_work_partial;没停的人由页面逐行列出、各给一个移交入口。
           const held = "held" in result ? result.held : [];
+          const skipped = result.skipped ?? [];
           onHeld?.(held);
+          onSkipped?.(skipped);
           if (held.length) {
             showToast(result.updated
               ? t("users.batch.open_work_partial", { done: String(result.updated), n: String(held.length) })
               : t("users.batch.open_work", { n: String(held.length) }), "info");
+          } else if (skipped.length) {
+            showToast(t("users.batch.done_partial", { n: String(result.updated), m: String(skipped.length) }), "info");
           } else {
             showToast(t("users.batch.done", { n: String(result.updated) }), "success");
           }

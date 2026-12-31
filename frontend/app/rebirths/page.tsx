@@ -37,13 +37,15 @@ import { rebirthFormNamespace } from "@/src/lib/domainNames";
  * 筛选只做后端已有的(`ReincarnationViewSet.filterset_fields`):转生形态 `rebirth_form` 是**精确匹配**,
  * 所以这里是单选,不是 Design 的多选;第几世 `cycle_count` 单值。
  * 「第几世」写「第 n → n+1 世」:`cycle_count` 是这次转生**离开**的那一世(第一次转生为 1)。
- * 「去往」是记录上的 `target_realm`(处置所在界域的代码);记录上没有目标文明,所以不画 ⇄。
+ * 「上一世服刑界域」是记录上的 `target_realm`(处置所在界域),写译名,没有译名才写代码。从前跨文明转生的那几行
+ * 另写投生到哪殿(`to_hall`;转生只在本文明,2027-01-01)。
  * 点一行进灵魂详情,锚点 `#reincarnation-<id>` 滚到这一次转生并高亮(`SoulLedgerSections`)。
  *
  * v4 第八批第 7 条(Design):
  * - 欧洲、埃及没有转世(`hasRebirth`):侧栏与底栏本来就没有这个入口(`hideTheWheel`,前端按文明滤菜单);
  *   直接打开链接时看到一页说明(`rebirths.not_applicable.*`),不发请求。
- * - 希腊:六道只属于地府。希腊进这一页只列转生记录 —— 不显示六道配额条、不按六道筛、不列「形态」一栏。
+ * - 希腊:六道只属于地府。希腊进这一页不按六道筛、不列「形态」一栏;配额条只有它自己的一格
+ *   (自择一生,2027-01-01)。
  */
 
 /** 欧洲、埃及直接打开 /rebirths:这里的路在处置之后结束。题字上面是这个文明的主视觉(v4 第八批第 7 条)。 */
@@ -92,7 +94,9 @@ function AwaitingRebirths() {
             {r.civilization === "CHINESE" && (
               <span>{t("reincarnation.desired_form", { form: t(`reincarnation.forms.${r.desired_form}`) })}</span>
             )}
-            {r.target_hall && <span>{t("rebirths.awaiting.to", { hall: tenantLabel(t, r.target_hall, locale) ?? r.target_hall.code })}</span>}
+            {r.proposed_form && (
+              <span data-testid="awaiting-consent">{t("reincarnation.propose.waiting", { form: t(`reincarnation.forms.${r.proposed_form}`) })}</span>
+            )}
             {r.needs_soup && (
               <span data-testid="awaiting-soup" className="text-[oklch(var(--color-ink-muted))]">
                 {t("mengpoSoup.title")}: {r.soup_taken_at ? t("mengpoSoup.taken", { time: formatListDate(r.soup_taken_at, locale) ?? "" }) : t("mengpoSoup.not_taken")}
@@ -115,7 +119,7 @@ function AwaitingRebirths() {
   );
 }
 
-function RebirthsContent({ sixPaths }: { sixPaths: boolean }) {
+function RebirthsContent({ sixPaths, civilization }: { sixPaths: boolean; civilization?: string }) {
   const { t, locale } = useI18n();
   usePlaque({ hall: useHall(t("plaque.office.trials")) });
   const [page, setPage] = useState(1);
@@ -183,8 +187,8 @@ function RebirthsContent({ sixPaths }: { sixPaths: boolean }) {
       }
     >
       <AwaitingRebirths />
-      {/* 本月配额(第五十一批 Q-2):表格上方一行,每道一格。希腊没有六道,不显示。 */}
-      {sixPaths ? <RebirthQuotaStrip /> : null}
+      {/* 本月配额(第五十一批 Q-2):表格上方一行,本殿的每道一格。 */}
+      <RebirthQuotaStrip civilization={civilization} />
       <DataTable<Reincarnation>
         linkedRows
         phone="tablet"
@@ -225,7 +229,10 @@ function RebirthsContent({ sixPaths }: { sixPaths: boolean }) {
               </td>
             ) : null}
             <td className="px-3 py-2 whitespace-nowrap font-mono text-xs text-[oklch(var(--color-ink-muted))]">
-              {r.target_realm || <MissingValue kind="unrecorded" />}
+              {r.target_realm_name || r.target_realm || <MissingValue kind="unrecorded" />}
+              {r.to_hall && (
+                <span className="ml-2">{t("rebirths.to_hall", { hall: tenantLabel(t, r.to_hall, locale) ?? r.to_hall.code })}</span>
+              )}
             </td>
             <td className="px-3 py-2 whitespace-nowrap text-right font-mono text-xs tabular-nums">
               {formatListDate(r.reincarnated_at, locale)}
@@ -249,7 +256,7 @@ export default function RebirthsPage() {
     <RequirePermission permissions="reincarnation.read" fallback={<PermissionDenied permission="reincarnation.read" />}>
       {/* One rule for the hall's view (core sixPaths.ts). The hall-less global view keeps the paths: how it shows
           mixed civilizations is the user's call (wording review 2026-11-06, SH 需拍板 2). */}
-      <RebirthsContent sixPaths={civilization ? hasSixPaths(civilization) : true} />
+      <RebirthsContent sixPaths={civilization ? hasSixPaths(civilization) : true} civilization={civilization} />
     </RequirePermission>
   );
 }

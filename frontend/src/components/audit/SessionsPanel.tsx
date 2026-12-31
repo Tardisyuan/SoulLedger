@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { adminSessionsApi, PAGE_SIZE, type AdminSession, type AdminSessionKind } from "@soulledger/core/api";
+import { deviceName } from "@soulledger/core/domain/signInLabels";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { useToast } from "@/src/contexts/ToastContext";
 import { DataTable } from "@/components/ui/data-table";
@@ -144,7 +145,7 @@ export function SessionsPanel() {
               )}
             </td>
             <td className="px-3 py-2 text-sm text-[oklch(var(--color-ink-muted))]">
-              {row.label || <MissingValue kind="unrecorded" />}
+              {(row.label && deviceName(t, row.label)) || <MissingValue kind="unrecorded" />}
               {row.current && <span className="ml-2 text-xs">{t("audit.sessions.current")}</span>}
             </td>
             <td className="px-3 py-2 font-mono text-xs whitespace-nowrap text-[oklch(var(--color-ink-muted))]">
@@ -177,7 +178,7 @@ export function SessionsPanel() {
           pending
             ? t(pending.kind === "user" ? "audit.sessions.confirm_all_message" : "audit.sessions.confirm_message", {
                 name: pending.row.username,
-                device: pending.row.label,
+                device: deviceName(t, pending.row.label),
               })
             : ""
         }

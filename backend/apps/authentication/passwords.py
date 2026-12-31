@@ -19,6 +19,7 @@ from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
 
+from apps.authentication.impersonation import end_received
 from apps.core.tenant import ADMIN_ROLES
 
 #: 官员不能重复使用的最近几个密码(含当前这个):库里留 `PASSWORD_HISTORY_KEEP - 1` 条旧哈希 + 当前。
@@ -111,17 +112,19 @@ def reason_errors(reasons: list[dict], field: str = "new_password") -> list[dict
     return [{"field": field, "code": r["code"], "detail": r["message"]} for r in reasons]
 
 
-def end_sessions(user, keep_session=None) -> None:
+def end_sessions(user, keep_session=None, reason="password_changed") -> None:
     """该官员此前签发的全部令牌作废。调用方负责事务;之后给当前设备签的新令牌带新的 `sv`。
 
     「登录设备」表(`SignInSession`)同步:除 `keep_session`(改密码的这台,它拿带同一个 `sid` 的新令牌)
     外全部标成已退出,它们的「30 天内不再询问」一并作废。官员与灵魂、改密码 / 邮箱重置 / 管理员重置 /
-    转世都经过这里,所以只在这一处同步。"""
+    转世都经过这里,所以只在这一处同步。`reason`(`OfficerDeviceLoginRevokeReason`):指纹登录凭据失效的原因,
+    App 登录页照它说话。"""
     from . import signin_sessions
     from .tokens import revoke_refresh_tokens
 
+    end_received(user)
     revoke_refresh_tokens(user)
-    signin_sessions.revoke_all(user, keep=keep_session)
+    signin_sessions.revoke_all(user, keep=keep_session, device_login_reason=reason)
     user.session_version = F("session_version") + 1
     user.save(update_fields=["session_version"])
     user.refresh_from_db(fields=["session_version"])

@@ -138,6 +138,8 @@ REGISTRY: tuple[JobSpec, ...] = (
     JobSpec("notifications.email_action_needed_for_tenant", TENANT, "*/5 * * * *", max_runtime=240),
     # 同一条通道给 `tenant=None` 的全局管理员:他们没有租户,按租户那一行扫不到。GLOBAL,同样每 5 分钟。
     JobSpec("notifications.email_action_needed_global", GLOBAL, "*/5 * * * *", max_runtime=240),
+    # 官员邀请过期(apps/authentication/tasks.py,5-U4):告诉发邀请的人。每小时第 20 分;每次邀请只说一次,漏跑由下一次补上。
+    JobSpec("authentication.notify_expired_invites", GLOBAL, "20 * * * *", max_runtime=600),
     # 每日到期汇总(用户 2027-01-01,apps/notifications/reminders.py):殿的时区每天 08:00 给殿管理员一条,没有到期的不发;
     # 超期审判另外告诉认领的判官。幂等,重跑不重发。
     JobSpec("notifications.daily_digest_for_tenant", TENANT, "0 8 * * *", max_runtime=600, hall_time=True),

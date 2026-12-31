@@ -1194,6 +1194,11 @@ class ApprovalWorkflow(AuditUserFields, models.Model):
                 decided_at=now)
             self.segments.filter(state=SegmentState.AWAITING_PICK).update(
                 state=SegmentState.SKIPPED, version=models.F("version") + 1)
+            if self.case_type == CaseType.REBIRTH_APPLICATION:
+                # The soul reads why in the App, like a rejection's reason (walk 2027-01-01, #18).
+                from apps.soul_accounts.rebirth import record_reason_for_soul  # cycle: rebirth -> workflow
+
+                record_reason_for_soul(self, reason)
             self._finish(ApprovalWorkflowStatus.CANCELLED, now, end_reason=end_reason)
             if self.case_type == CaseType.APPEAL:
                 from apps.judgment import appeals
@@ -1739,6 +1744,9 @@ class ApprovalNode(AuditUserFields, models.Model):
         # account belongs to no realm and still has to match the node's actor / role below.
         user_tenant_id = getattr(user, "tenant_id", None)
         if self.segment_id is not None and user_tenant_id is not None and user_tenant_id != self.segment.tenant_id:
+            return False
+        # 申诉流程一律回避原判官(用户 2027-01-01),加签、会签、按角色的站也一样。
+        if user.pk in stand_in.recused_ids(self.workflow):
             return False
         # 加签: a co-signer who has not signed yet may act on the node.
         if self.cosigners_json:

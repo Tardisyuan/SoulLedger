@@ -138,8 +138,8 @@ describe("reincarnation: why a rebirth was refused", () => {
     expect(rebirthTermEndOf(plain(409, { code: "term_not_served" }))).toBeNull();
     expect(rebirthTermEndOf(plain(409, { code: "eternal_sentence", term_end: end }))).toBeNull();
 
-    expect(rebirthReasonRequiredOf(plain(400, { code: "rebirth_form_reason_required", desired_form: "DEVA" }))).toBe("DEVA");
-    expect(rebirthReasonRequiredOf(plain(400, { code: "rebirth_form_reason_required" }))).toBe("");
+    expect(rebirthReasonRequiredOf(plain(400, { code: "rebirth_form_reason_required", desired_form: "DEVA" }))).toEqual({ desired: "DEVA", suggested: null });
+    expect(rebirthReasonRequiredOf(plain(400, { code: "rebirth_form_reason_required", suggested_form: "HUMAN" }))).toEqual({ desired: null, suggested: "HUMAN" });
     expect(rebirthReasonRequiredOf(plain(409, { code: "rebirth_form_reason_required" }))).toBeNull();
 
     for (const code of ["not_diyu", "not_reincarnating", "soup_already_taken"]) expect(soupRefusalOf(plain(409, { code }))).toBe(code);

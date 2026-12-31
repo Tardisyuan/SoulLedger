@@ -173,7 +173,7 @@ WORKFLOW_TEMPLATES = {
     # 「埃及」.
     #
     # The labels are the cast's `name_zh`, one spelling per figure in every flow and in the presets (user
-    # 2027-01-01; stored rows: workflow/0038). `actor` carries `Actor.name`, the English form.
+    # 2027-01-01; stored rows: workflow/0039). `actor` carries `Actor.name`, the English form.
     (Civilization.EGYPTIAN, CaseType.APPEAL): {
         "name": "埃及申诉流程",
         "nodes": [
@@ -190,7 +190,7 @@ WORKFLOW_TEMPLATES = {
             # cast is the English form — the Chinese in the node label is the
             # `name_zh` column, character for character. Until 2027-01-01 the last station and the flow itself
             # were spelled 欧西里斯 beside the cast's 奥西里斯; the user settled on 奥西里斯 (stored rows:
-            # workflow/0038). 「欧西里斯」 stays an alias on the Osiris row (EGYPTIAN_ACTOR_ALIASES ->
+            # workflow/0039). 「欧西里斯」 stays an alias on the Osiris row (EGYPTIAN_ACTOR_ALIASES ->
             # powers_json["aliases"]) for templates a hall wrote itself.
             # `_resolve_approver` reads that data, and
             # tests/test_actor_name_aliases.py asserts that every personal name
@@ -230,7 +230,7 @@ WORKFLOW_TEMPLATES = {
             # comment on 灵魂引导 said outright that the backend node was still
             # carrying 「阿努比斯审判」的旧读法. It no longer is, and that comment
             # was updated with this change. The step words here are the frontend's;
-            # the deity spellings are the same on both sides since workflow/0038.
+            # the deity spellings are the same on both sides since workflow/0039.
             #
             # Already-stored rows carrying the old spellings are corrected by
             # `0012_correct_the_egyptian_weighing_nodes`, which also records why
@@ -441,9 +441,9 @@ def _designates_nobody(node_name: str) -> bool:
 
 # Valid case types per civilization.
 #
-# EVERY CIVILIZATION ALLOWS `APPEAL`, AND THIS TABLE IS THE THING THAT
-# CHANGED. Until now only the Chinese set carried it, which made *every*
-# European and Egyptian appeal a `ValueError`: `create_from_judgment` sets
+# China and Europe allow `APPEAL`; Greece (2026-10-27) and Egypt (2027-01-01) do not.
+# How Europe got it: only the Chinese set used to carry it, which made *every*
+# European appeal a `ValueError`: `create_from_judgment` sets
 # `case_type = CaseType.APPEAL` unconditionally when `is_appeal=True` and no
 # explicit case type is passed (the default path — `views.create_from_judgment`
 # forwards `request.data.get("case_type")`, i.e. `None`, for a request that only
@@ -453,12 +453,9 @@ def _designates_nobody(node_name: str) -> bool:
 # one that was behind. `create_appeal_workflow` a few hundred lines below writes
 # `case_type=CaseType.APPEAL` for a soul of any civilization and validated
 # nothing at all, so an appeal raised through *that* entry point has always been
-# legal for all three. Two presets say the same: `EUROPEAN_APPEAL` and
-# `EGYPTIAN_APPEAL` in `packages/core/src/config/workflow-templates.ts` are complete
-# flows (基督 · 私审判 …, 伊西斯 · 受理 → 奈芙蒂斯 · 复核 → 奥西里斯 · 终审) that a
-# user can save and that no judgment could ever be routed to. Two entry points
-# and two presets against one set: the set was widened rather than the other
-# four narrowed.
+# legal there. A preset said the same: `EUROPEAN_APPEAL` in
+# `packages/core/src/config/workflow-templates.ts` is a complete flow (基督 · 私审判 …) that a
+# user could save and that no judgment could ever be routed to. So the set was widened.
 #
 # Both entry points now run this check — see `create_appeal_workflow`, which
 # validates through `validate_civilization_case_type` for the same reason. The
@@ -472,8 +469,7 @@ VALID_CASE_TYPES_BY_CIVILIZATION = {
     },
     Civilization.EGYPTIAN: {
         CaseType.HEART_WEIGHING, CaseType.DIVINE_TRIAL, CaseType.ROUTINE,
-        CaseType.APPEAL,
-    },
+    },  # No APPEAL since 2027-01-01 (`cosmology.no_appeal`); the template below stays for the flows already run.
     # GREEK, AND WHY IT IS ONE MEMBER RATHER THAN A COPY OF EUROPEAN'S SET.
     # (It was two — ROUTINE and APPEAL — until 2026-10-27; see NO APPEAL below.)
     #
@@ -492,7 +488,7 @@ VALID_CASE_TYPES_BY_CIVILIZATION = {
     # NO APPEAL (user 2026-10-27, docs/02_希腊冥府审判与人物详解.md §5.2): Minos's
     # judgment is the last word. It used to be admitted "so the feature refuses
     # rather than raises", which built the generic one-node flow — an appeal
-    # nobody hears. Both doors now refuse it with `NoAppealAboveMinosError`
+    # nobody hears. Both doors now refuse it with `NoAppealError`
     # (code `no_appeal_above_minos`, the soul-side refusal's code too).
     #
     # NOTHING ELSE IS ADMITTED, and the omissions are decisions rather than an

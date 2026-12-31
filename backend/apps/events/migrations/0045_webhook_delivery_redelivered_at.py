@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("events", "0043_dedication_decided"),
+        ("events", "0044_rebirth_path_consent"),
     ]
 
     operations = [
