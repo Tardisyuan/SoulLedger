@@ -871,8 +871,7 @@
       "NAMELESS": "Nameless",
       "IMPROPER_BURIAL": "Improper burial",
       "help": "Proper burial: after 70 days of embalming the soul sets out for the Hall of Two Truths; the judgment can’t be claimed before then. Infant or early death: under 14, marked by the hall administrator before the death is registered; not judged, and goes straight to the Field of Reeds. The nameless do not enter the underworld, and an improper burial (body not intact, no spells) cannot complete the journey: both judgments stay held.",
-      "not_an_early_death": "By its recorded birth date this soul has turned 14, or it has no birth date; it cannot be marked an early death.",
-      "needs_lead": "Only the hall administrator can mark an early death."
+      "not_an_early_death": "By its recorded birth date this soul has turned 14, or it has no birth date; it cannot be marked an early death."
     },
     "baptism": {
       "label": "Baptism",
@@ -2389,7 +2388,8 @@
       "workflow_forced_original": "An original judgment always runs its approval workflow: the disposition is executed once it finishes; a refused workflow reopens the case.",
       "passed_barred_five_heinous": "The offence is one of the five heinous crimes: it cannot be passed.",
       "passed_barred_untruthful": "A denial was recorded as untrue: the verdict cannot be passed. The scale can be left wavering for a new weighing.",
-      "passed_barred_untruthful_final": "A denial was recorded as untrue and the scale has wavered once already: the verdict can only be Failed."
+      "passed_barred_untruthful_final": "A denial was recorded as untrue and the scale has wavered once already: the verdict can only be Failed.",
+      "hears_again_hint": "Unresolved: the evidence settles nothing; the case is heard again once more is gathered. Retry: this hearing itself went wrong and is heard again from the start. Either opens a new case and places the soul nowhere."
     },
     "no_evidence": "No evidence on file",
     "grounds": {
@@ -2955,10 +2955,6 @@
       "verdict": "Verdict",
       "note": "Seal sends it at once.",
       "back": "Back"
-    },
-    "verdict_hint": {
-      "PURGATORY": "Not enough evidence either way; a new case opens to gather more",
-      "RETRY": "This hearing went wrong and does not count; a new case starts over"
     }
   },
   "audit": {

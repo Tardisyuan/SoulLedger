@@ -94,6 +94,7 @@ describe("TenantSettingsDialog", () => {
       description: "旧说明",
       dispatch_enabled: false,
       soul_rebirth_cooldown_days: 7,
+      judgment_claim_limit: null,
       visit_address: "",
       visit_hours: "",
       visit_phone: "",
@@ -105,6 +106,20 @@ describe("TenantSettingsDialog", () => {
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(mockShowToast).toHaveBeenCalledWith("tenants.settings.saved", "success");
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["tenants"] });
+  });
+
+  it("the claim limit goes out as a number, and one outside 1–100 does not leave the form", async () => {
+    update.mockResolvedValue({ data: tenant() });
+    renderDialog(tenant());
+    const box = screen.getByLabelText("tenants.settings.claim_limit");
+    fireEvent.change(box, { target: { value: "0" } });
+    save();
+    expect(await screen.findByText("tenants.settings.claim_limit_invalid")).toBeInTheDocument();
+    expect(update).not.toHaveBeenCalled();
+    fireEvent.change(box, { target: { value: "8" } });
+    save();
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
+    expect(update.mock.calls[0][1].judgment_claim_limit).toBe(8);
   });
 
   it("an emptied cooldown goes out as null (remove the key), not as 0 or omitted", async () => {

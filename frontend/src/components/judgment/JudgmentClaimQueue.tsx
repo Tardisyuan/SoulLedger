@@ -767,9 +767,9 @@ export function JudgmentClaimQueue({
                     >
                       {`${t("queue.col.deadline")} · ${deadlineOf(j).text}`}
                     </span>
-                    {waiting && held && (j.untimely || j.duat_stage === "EMBALMING") && (
+                    {waiting && held && j.untimely && (
                       <span data-testid="held-reason" className="block text-2xs">
-                        {t(j.untimely ? "judgment.claim.held_reason.wangsi" : "judgment.duat_stage.EMBALMING")}
+                        {t("judgment.claim.held_reason.wangsi")}
                       </span>
                     )}
                     {/* 枉死(第五十一批 F-2):方框徽标,ink 字 —— 审判的事实,不是警告;候审期间旁边写「候至 日期」。 */}

@@ -289,7 +289,7 @@ describe("stayFrom — days under a year, then whole years", () => {
 });
 
 describe("judgingLine — the sentence under the title", () => {
-  const j = (over: Partial<{ court: string; verdict: unknown; concluded_at: string | null; created_at: string }> = {}) => ({
+  const j = (over: Partial<{ court: string; verdict: unknown; concluded_at: string | null; created_at: string; duat_stage: string; held_until: string }> = {}) => ({
     court: "第五殿",
     verdict: null,
     concluded_at: null,
@@ -302,6 +302,9 @@ describe("judgingLine — the sentence under the title", () => {
   it("Egypt before a verdict: the heart is on the scales", () => {
     expect(judgingLine("JUDGING", "EGYPTIAN", [j({ court: "两真之殿" })])).toEqual({ kind: "weighing" });
     expect(judgingLine("JUDGING", "EGYPTIAN", [j({ verdict: "PASSED" })])).toBeNull();
+    // 无名者到不了殿,防腐未满的还没启程:心都没上天平。
+    expect(judgingLine("JUDGING", "EGYPTIAN", [j({ duat_stage: "NAMELESS" })])).toBeNull();
+    expect(judgingLine("JUDGING", "EGYPTIAN", [j({ duat_stage: "EMBALMING", held_until: "2999-01-01" })])).toBeNull();
   });
   it("not judging, only concluded cases, or no court → null (the shape name stays)", () => {
     expect(judgingLine("DISPOSED", "CHINESE", [j()])).toBeNull();

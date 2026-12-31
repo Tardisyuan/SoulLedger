@@ -5,6 +5,7 @@ import { BaseModal } from "@/src/components/ui/Modal";
 import { Button } from "@/src/components/ui/Button";
 import { SelectField, TextField } from "@/src/components/ui/Field";
 import { useI18n } from "@/src/contexts/I18nContext";
+import { usePermissions } from "@/src/hooks/usePermissions";
 import { useUpdateSoul } from "@soulledger/core/hooks/useSouls";
 import { CONTINENTS, type Soul, type SoulBaptism, type SoulContinent, type SoulDuatPassage, type SoulFerryPassage, type SoulOriginRegion } from "@soulledger/core/api";
 import { OriginRegionField } from "@/src/components/souls/OriginRegion";
@@ -40,6 +41,7 @@ export function SoulEditModal(props: SoulEditModalProps) {
 
 function SoulEditForm({ isOpen, onClose, soul, onUpdated }: SoulEditModalProps) {
   const { t } = useI18n();
+  const { hasPermission } = usePermissions();
   const updateMutation = useUpdateSoul();
   const { validate, getError, clearFieldError } = useFormValidation(soulUpdateSchema);
 
@@ -299,7 +301,8 @@ function SoulEditForm({ isOpen, onClose, soul, onUpdated }: SoulEditModalProps) 
               value={duatPassage}
               onChange={(e) => setDuatPassage(e.target.value as SoulDuatPassage)}
               disabled={updateMutation.isPending}
-              options={(["", "EARLY_DEATH", "NAMELESS", "IMPROPER_BURIAL"] as const).map((v) => ({
+              // 早夭只由殿管理员标(服务端 403);已经标着的照样列出,别的官员看得到。
+              options={(["", "EARLY_DEATH", "NAMELESS", "IMPROPER_BURIAL"] as const).filter((v) => v !== "EARLY_DEATH" || opened.duat_passage === v || hasPermission("judgment.assign")).map((v) => ({
                 value: v,
                 label: t(`souls.duat_passage.${v || "NONE"}`),
               }))}
