@@ -5232,7 +5232,7 @@ paths:
         name: soul
         schema:
           type: string
-        description: Only this soul's warrants.
+        description: Only this soul's warrants, of its current life.
       - in: query
         name: status
         schema:
@@ -7516,6 +7516,7 @@ paths:
           - COMMENT_CREATED
           - COMMENT_DELETED
           - COOLDOWN_SHORTENING_DECIDED
+          - COOLDOWN_SHORTENING_REQUESTED
           - DEATH_SYNC_PROCESSED
           - DEATH_SYNC_RECEIVED
           - DISPATCH_APPROVED
@@ -7620,6 +7621,7 @@ paths:
           * `REBIRTH_APPLICATION_SUBMITTED` - Rebirth Application Submitted
           * `REBIRTH_STATUS_CHANGED` - Rebirth Status Changed
           * `REBIRTH_CROSS_CIV_DECIDED` - Rebirth Cross Civ Decided
+          * `COOLDOWN_SHORTENING_REQUESTED` - Cooldown Shortening Requested
           * `COOLDOWN_SHORTENING_DECIDED` - Cooldown Shortening Decided
           * `SENTENCE_PLAN_CREATED` - Sentence Plan Created
           * `SENTENCE_NODE_ACTIVATED` - Sentence Node Activated
@@ -7770,6 +7772,7 @@ paths:
           - COMMENT_CREATED
           - COMMENT_DELETED
           - COOLDOWN_SHORTENING_DECIDED
+          - COOLDOWN_SHORTENING_REQUESTED
           - DEATH_SYNC_PROCESSED
           - DEATH_SYNC_RECEIVED
           - DISPATCH_APPROVED
@@ -7874,6 +7877,7 @@ paths:
           * `REBIRTH_APPLICATION_SUBMITTED` - Rebirth Application Submitted
           * `REBIRTH_STATUS_CHANGED` - Rebirth Status Changed
           * `REBIRTH_CROSS_CIV_DECIDED` - Rebirth Cross Civ Decided
+          * `COOLDOWN_SHORTENING_REQUESTED` - Cooldown Shortening Requested
           * `COOLDOWN_SHORTENING_DECIDED` - Cooldown Shortening Decided
           * `SENTENCE_PLAN_CREATED` - Sentence Plan Created
           * `SENTENCE_NODE_ACTIVATED` - Sentence Node Activated
@@ -20622,7 +20626,9 @@ paths:
   /api/v1/soul-accounts/cooldown-shortenings/counts/:
     get:
       operationId: v1_soul_accounts_cooldown_shortenings_counts_retrieve
-      description: 筛选签与页签的计数:本租户范围内各状态的申请数(不受分页与筛选影响)。
+      description: |-
+        筛选签与页签的计数:本租户范围内各状态的申请数(不受分页与筛选影响)。冷却已结束的待决行批不了,
+        不算待决定 —— 与官员端待办、角标同一口径(`officer_app/todo.py`,F-OFF-01);列表里仍在,写着「冷却已结束」。
       tags:
       - v1
       security:
@@ -31049,6 +31055,7 @@ components:
       - REBIRTH_APPLICATION_SUBMITTED
       - REBIRTH_STATUS_CHANGED
       - REBIRTH_CROSS_CIV_DECIDED
+      - COOLDOWN_SHORTENING_REQUESTED
       - COOLDOWN_SHORTENING_DECIDED
       - SENTENCE_PLAN_CREATED
       - SENTENCE_NODE_ACTIVATED
@@ -31124,6 +31131,7 @@ components:
         * `REBIRTH_APPLICATION_SUBMITTED` - Rebirth Application Submitted
         * `REBIRTH_STATUS_CHANGED` - Rebirth Status Changed
         * `REBIRTH_CROSS_CIV_DECIDED` - Rebirth Cross Civ Decided
+        * `COOLDOWN_SHORTENING_REQUESTED` - Cooldown Shortening Requested
         * `COOLDOWN_SHORTENING_DECIDED` - Cooldown Shortening Decided
         * `SENTENCE_PLAN_CREATED` - Sentence Plan Created
         * `SENTENCE_NODE_ACTIVATED` - Sentence Node Activated
@@ -47695,10 +47703,14 @@ components:
           - $ref: '#/components/schemas/SentenceLastRefusal'
           nullable: true
           readOnly: true
+        awaiting_execution:
+          type: boolean
+          readOnly: true
       required:
       - activated_at
       - added_by_judgment_id
       - added_by_request_id
+      - awaiting_execution
       - completed_at
       - dispatch_record_id
       - disposition_id
