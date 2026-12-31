@@ -280,3 +280,19 @@ def create_souls(results, tenant) -> uuid.UUID:
         for r in results:
             Soul.objects.create(tenant=tenant, import_batch=batch, **r.parsed)
     return batch
+
+
+def restore_would_duplicate(cascade_id):
+    """Recycle-bin check: a soul may have been registered again while the old one lay in the bin. Same key, code and
+    way through (`allow_duplicate`) as registering it (`SoulSerializer._refuse_a_duplicate`)."""
+    for soul in Soul.all_objects.filter(delete_cascade_id=cascade_id, is_deleted=True).select_related("tenant"):
+        twins = souls_named(soul.tenant, [soul.name]).filter(
+            birth_year=soul.birth_year, birth_month=soul.birth_month, birth_day=soul.birth_day)[:5]
+        if twins:
+            return {"code": "duplicate_soul",
+                    "detail": "This hall has had a soul with this name and birth date registered since; send "
+                              "allow_duplicate to restore this one as well.",
+                    "existing": [{"id": str(s.pk), "name": s.name, "soul_code": s.soul_code,
+                                  "current_state": s.current_state, "origin_location": s.origin_location}
+                                 for s in twins]}
+    return None

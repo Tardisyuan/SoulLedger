@@ -3,6 +3,7 @@ REST serializers for Judgment app.
 """
 from types import SimpleNamespace
 
+from django.db.models import Q
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
@@ -38,6 +39,7 @@ from apps.realms.models import Realm
 from apps.realms.serializers import RealmLocalizedSerializer
 from apps.reincarnation.serializers import ReincarnationSerializer
 from apps.souls.models import Civilization, SoulState
+from apps.souls.record_models import COUNTED_Q
 from apps.souls.serializers import SoulSerializer, is_viewer
 
 
@@ -606,7 +608,7 @@ class JudgmentListSerializer(JudgmentSerializer):
 
 class JudgmentVoidedSerializer(serializers.Serializer):
     """The approval of this sealed case ended without passing (`weighing.voided`)."""
-    ending = serializers.ChoiceField(choices=["WITHDRAWN", "REJECTED", "CANCELLED"])
+    ending = serializers.ChoiceField(choices=["WITHDRAWN", "READING_CHANGED", "REJECTED", "CANCELLED"])
     #: The case that hears it again, null when none was opened.
     retrial = serializers.UUIDField(allow_null=True)
     retrial_case_number = serializers.CharField(allow_null=True)
@@ -643,10 +645,21 @@ class JudgmentDetailSerializer(JudgmentSerializer):
     barred_verdicts = serializers.SerializerMethodField()
     # 判决文书读的处置(炼狱第几层、第十殿的六道建议);没有处置为 null。
     disposition = serializers.SerializerMethodField()
+    # 开案后新增了几条计分的功过(重审案从上一次落印算起);已结案的恒为 0。主审案卷据此提示(1-U1)。
+    records_since_opening = serializers.SerializerMethodField()
 
     class Meta(JudgmentSerializer.Meta):
         fields = [*JudgmentSerializer.Meta.fields, "evidence_admissions", "admitted_balance", "cross_judgment_id",
-                  "flow_progress", "cited_deadly_sins", "final_review_by", "voided", "disposition", "barred_verdicts"]
+                  "flow_progress", "cited_deadly_sins", "final_review_by", "voided", "disposition", "barred_verdicts",
+                  "records_since_opening"]
+
+    def get_records_since_opening(self, obj) -> int:
+        if not obj.is_open:
+            return 0
+        since = (obj.retrial_of.concluded_at if obj.retrial_of_id else None) or obj.created_at
+        return obj.soul.records.filter(
+            COUNTED_Q, Q(recorded_at__gt=since) | Q(confirmation_decided_at__gt=since),
+            cycle=obj.cycle, record_type__in=EvidenceAdmissionService.SCORED_TYPES).count()
 
     def get_barred_verdicts(self, obj) -> dict[str, str]:
         return verdicts_barred_by_gravity(obj)

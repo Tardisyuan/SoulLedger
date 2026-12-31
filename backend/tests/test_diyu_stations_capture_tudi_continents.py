@@ -52,6 +52,7 @@ def test_death_puts_a_diyu_soul_at_the_earth_god_temple_and_no_one_else(cn_tenan
 def test_automatic_moves_only_go_forward_and_officer_moves_go_anywhere(cn_tenant):
     soul = Soul.objects.create(name="丙", tenant=cn_tenant)
     soul.die()
+    Soul.all_objects.filter(pk=soul.pk).update(current_state=SoulState.DISPOSED)  # past the courts: judged
     lead = sp.officer("st_lead", "ADMIN", cn_tenant)
     stations.move(soul, "EIGHTEEN_HELLS", lead)
     # 进殿(酆都城,第十站)在十八层地狱(第十一站)之后到来:不往回拉。
@@ -72,6 +73,7 @@ def test_a_backward_move_needs_a_reason_and_a_settled_soul_does_not_move(cn_tena
     client = officer_client(lead)
     soul = Soul.objects.create(name="庚", tenant=cn_tenant)
     soul.die()
+    Soul.all_objects.filter(pk=soul.pk).update(current_state=SoulState.DISPOSED)
     url = f"/api/v1/souls/{soul.pk}/station/"
     assert client.post(url, {"station": "EIGHTEEN_HELLS"}, format="json").status_code == 200  # forward: no reason
     before = len(_events(soul, "DIYU_STATION_CHANGED"))
@@ -95,6 +97,19 @@ def test_a_backward_move_needs_a_reason_and_a_settled_soul_does_not_move(cn_tena
         assert (res.status_code, res.data["code"]) == (409, "soul_settled"), res.data
     assert Soul.objects.get(pk=soul.pk).diyu_station == "WANGXIANG_TERRACE"
     assert len(_events(soul, "DIYU_STATION_CHANGED")) == count
+
+
+@pytest.mark.parametrize("station", ["EIGHTEEN_HELLS", "LOTUS_TERRACE", "HUANHUN_CLIFF"])
+def test_a_soul_still_on_trial_is_not_moved_past_the_ten_courts(cn_tenant, station):
+    """Walk 2026-12-31, 1-小12."""
+    client = officer_client(sp.officer("st_trial", "ADMIN", cn_tenant))
+    soul = Soul.objects.create(name="辛", tenant=cn_tenant)
+    soul.die()
+    url = f"/api/v1/souls/{soul.pk}/station/"
+    res = client.post(url, {"station": station}, format="json")
+    assert (res.status_code, res.data["code"]) == (409, "still_on_trial"), res.data
+    assert Soul.objects.get(pk=soul.pk).diyu_station == "TUDI_TEMPLE"
+    assert client.post(url, {"station": "FENGDU_CITY"}, format="json").status_code == 200
 
 
 def test_the_station_endpoint_refuses_the_living_and_other_civilizations(cn_tenant, eu_tenant):

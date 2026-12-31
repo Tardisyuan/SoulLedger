@@ -59,6 +59,9 @@ END_REASON_TERMINATED = "ADMIN_TERMINATED"
 #: The judge who sealed an original case withdrew the seal before any approver acted (`weighing.withdraw_conclusion`,
 #: user 2026-11-14). CANCELLED for the same reason as a termination: nobody refused the case.
 END_REASON_WITHDRAWN = "SEAL_WITHDRAWN"  # end_reason is varchar(20)
+#: A merit or demerit record filed after the seal changed what the verdict was read from; the case went back to the
+#: judge (`judgment/late_records.py`, user 2026-12-31). CANCELLED: nobody refused it.
+END_REASON_READING_CHANGED = "READING_CHANGED"
 
 
 def judgment_deciding(queryset):

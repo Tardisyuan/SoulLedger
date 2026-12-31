@@ -6,6 +6,8 @@ array body was a 500 and an over-long one was cut or refused by the database; th
 """
 from rest_framework import serializers
 
+from apps.core.problems import Problem
+
 
 class StrictTextField(serializers.CharField):
     """A CharField that refuses a number instead of turning it into text (DRF's CharField takes `5` as "5",
@@ -26,3 +28,11 @@ def read_reason(request, serializer_class=ReasonSerializer) -> str:
     body = serializer_class(data=request.data)
     body.is_valid(raise_exception=True)
     return body.validated_data["reason"]
+
+
+def require_reason(request) -> str:
+    """`read_reason` for an action that may not go unexplained: 400 `reason_required` when it is absent or blank."""
+    reason = read_reason(request).strip()
+    if not reason:
+        raise Problem(400, "reason_required", "A reason is required.")
+    return reason

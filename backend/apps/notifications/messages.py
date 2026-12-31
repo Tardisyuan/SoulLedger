@@ -90,6 +90,10 @@ MESSAGES = {
         "judgment_approval_passed": {"title": "审批已通过", "body": "你落印的案件 {{case}}（{{soul}}）审批已全部通过。"},
         "judgment_approval_rejected": {"title": "审批被驳回", "body": "你落印的案件 {{case}}（{{soul}}）审批最终被驳回。"},
         "judgment_approval_rejected_reopened": {"title": "审批被驳回，已重开新案", "body": "你落印的案件 {{case}}（{{soul}}）审批最终被驳回，已重开新案 {{retrial}}，打开查看。"},
+        "late_record_filed": {"title": "落印后补记了功过", "body": "{{by}} 在案件 {{case}} 落印后补记了灵魂「{{soul}}」的功过，判决不变。理由：{{reason}}"},
+        "late_record_returned": {"title": "读数已变，案子退回重审", "body": "{{by}} 在案件 {{case}} 落印后补记了灵魂「{{soul}}」的功过，读数已变，审批已停，新案 {{retrial}} 等你重审。理由：{{reason}}"},
+        "dedication_pending": {"title": "超度回向待确认", "body": "{{by}} 为灵魂「{{soul}}」录了一条超度回向，要另一名官员确认才计分。"},
+        "dedication_refused": {"title": "超度回向未获确认", "body": "{{by}} 没有确认你为灵魂「{{soul}}」录的超度回向，不计分。理由：{{reason}}"},
         "appeal_awaiting_decision": {"title": "申诉待你作结论", "body": "灵魂「{{soul}}」对案件 {{case}} 的申诉已走完审批，判定成立，等你作出结论。"},
         "appeal_awaiting_claim": {"title": "申诉待认领作结论", "body": "灵魂「{{soul}}」对案件 {{case}} 的申诉已走完审批，判定成立，但终审官员不能作结论。请认领后作出结论。"},
         "appeal_filed": {"title": "有新申诉待认领", "body": "灵魂「{{soul}}」对案件 {{case}} 提出了申诉，等待认领复核。"},
@@ -185,6 +189,10 @@ MESSAGES = {
         "judgment_approval_passed": {"title": "Approval passed", "body": "The case you sealed, {{case}} ({{soul}}), has passed its approval."},
         "judgment_approval_rejected": {"title": "Approval refused", "body": "The case you sealed, {{case}} ({{soul}}), was refused in approval."},
         "judgment_approval_rejected_reopened": {"title": "Approval refused, new case opened", "body": "The case you sealed, {{case}} ({{soul}}), was refused in approval. A new case, {{retrial}}, is open."},
+        "late_record_filed": {"title": "Record filed after your seal", "body": "{{by}} filed a merit or demerit record for {{soul}} after case {{case}} was sealed. The verdict stands. Reason: {{reason}}"},
+        "late_record_returned": {"title": "The reading changed; the case is back", "body": "{{by}} filed a merit or demerit record for {{soul}} after case {{case}} was sealed. The reading changed, so its approval was stopped and a new case, {{retrial}}, awaits you. Reason: {{reason}}"},
+        "dedication_pending": {"title": "Dedication awaiting confirmation", "body": "{{by}} entered a dedication of merit for {{soul}}. It counts only once another officer confirms it."},
+        "dedication_refused": {"title": "Dedication not confirmed", "body": "{{by}} did not confirm the dedication you entered for {{soul}}; it does not count. Reason: {{reason}}"},
         "appeal_awaiting_decision": {"title": "Appeal awaiting your decision", "body": "The appeal of {{soul}} on case {{case}} has passed every station and stands. It awaits your decision."},
         "appeal_awaiting_claim": {"title": "Appeal needs someone to conclude it", "body": "The appeal of {{soul}} on case {{case}} has passed every station and stands, but its final judge cannot conclude it. Claim it and decide."},
         "appeal_filed": {"title": "New appeal to claim", "body": "{{soul}} has appealed case {{case}}. It is waiting for an officer to claim it."},
@@ -365,7 +373,9 @@ VARIANTS = {
                                  # 提前结束暂居后自动重开的案子(apps/dispatch/services.py::_tell_reopened)。
                                  "judgment_reopened_on_return"},
     "city_god_case_received": {"city_god_case_corrected"},
-    "judgment_approval_passed": {"judgment_approval_rejected", "judgment_approval_rejected_reopened"},
+    "judgment_approval_passed": {"judgment_approval_rejected", "judgment_approval_rejected_reopened",
+                                 "late_record_filed", "late_record_returned",
+                                 "dedication_pending", "dedication_refused"},
     "appeal_awaiting_decision": {"appeal_awaiting_claim", "appeal_filed", "appeal_withdrawn"},
 }
 

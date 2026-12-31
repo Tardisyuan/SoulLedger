@@ -134,7 +134,7 @@ def _cascade_outside(cascade_id, tenant) -> bool:
     return False
 
 
-def restore_cascade(cascade_id, tenant=None) -> int:
+def restore_cascade(cascade_id, tenant=None, *, allow_duplicate=False) -> int:
     """Restore every soft-deleted row, across every soft-deletable model,
     that shares this cascade id. Returns the number of rows restored.
 
@@ -150,6 +150,9 @@ def restore_cascade(cascade_id, tenant=None) -> int:
     it: a row the bin does not list (a soul's own deleted post) is not in the
     bin, so it cannot come back through it either.
 
+    `allow_duplicate`: restore although a check answered `duplicate_soul` (the hall has a namesake since; the caller
+    has seen it and means it). Every other refusal stands.
+
     `tenant` (an ADMIN bound to a hall): the cascade must be wholly that hall's, or nothing is restored (0, the
     same answer as an unknown cascade — another hall's cascade is not confirmed to exist).
     """
@@ -160,7 +163,7 @@ def restore_cascade(cascade_id, tenant=None) -> int:
                                    "code": "system_void"})
     for check in _RESTORE_CHECKS:
         refusal = check(cascade_id)
-        if refusal:
+        if refusal and not (allow_duplicate and refusal["code"] == "duplicate_soul"):
             raise RestoreRefusedError(refusal)
     restored = 0
     for model in _soft_deletable_models():

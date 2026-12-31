@@ -210,6 +210,31 @@ def _karma():
             lambda: SoulRecord.all_objects.filter(soul=soul).exists(), "KARMA_RECALCULATED")
 
 
+def _record_event(event_type):
+    """入簿 / 回向确认(`judgment/late_records.py`):事件写不进去,记录与确认都不能留下。"""
+    def path():
+        from types import SimpleNamespace
+
+        from apps.judgment import late_records
+        from apps.souls.record_models import Confirmation
+
+        tenant = _cn()
+        soul = Soul.objects.create(name="回向", tenant=tenant)
+        filer = plan.officer("ev_filer", "ADMIN", tenant)
+        if event_type == "RECORD_ADDED":
+            values = {"record_type": "MERIT", "category": "CHARITY", "description": "善举", "weight": 10}
+            serializer = SimpleNamespace(validated_data=values,
+                                         save=lambda **extra: SoulRecord.objects.create(**values, **extra))
+            return (lambda: late_records.file_record(soul, serializer, filer),
+                    lambda: SoulRecord.all_objects.filter(soul=soul).exists(), event_type)
+        row = SoulRecord.objects.create(soul=soul, record_type="MERIT", category="DEDICATION", description="诵经",
+                                        weight=10, confirmation=Confirmation.PENDING, confirmation_asked_by=filer)
+        judge = plan.officer("ev_judge", "JUDGE", tenant)
+        return (lambda: late_records.decide_dedication(soul, row, judge, confirm=True),
+                lambda: SoulRecord.all_objects.get(pk=row.pk).confirmation != Confirmation.PENDING, event_type)
+    return path
+
+
 def _soul_created():
     return (lambda: Soul.objects.create(name="新魂", tenant=_cn()),
             lambda: Soul.all_objects.filter(name="新魂").exists(), "SOUL_CREATED")
@@ -930,6 +955,8 @@ PATHS = {
     "conclude_reopened/JUDGMENT_CONCLUDED": _conclude_reopened,
     "flow_rejected_reopens/JUDGMENT_INITIATED": _flow_rejected_reopens,
     "seal_withdrawn/JUDGMENT_CONCLUSION_WITHDRAWN": _seal_withdrawn,
+    "record_filed/RECORD_ADDED": _record_event("RECORD_ADDED"),
+    "dedication_confirmed/DEDICATION_DECIDED": _record_event("DEDICATION_DECIDED"),
     "wangsi_file/WANGSI_GRIEVANCE_FILED": _wangsi("file"),
     "wangsi_uphold/WANGSI_GRIEVANCE_UPHELD": _wangsi("uphold"),
     "wangsi_reject/WANGSI_GRIEVANCE_REJECTED": _wangsi("reject"),
