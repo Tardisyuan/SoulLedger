@@ -262,8 +262,8 @@ def render(locale, kind, civ=None, place=None, **params):
     `place`(去处类型)选 Design v4 第十二批的 `<字段>_by_civ.<文明>[.<类型>]`:计划一层只按文明
     (`sentence_amended`),灵魂自己那一层按文明 × 去处类型;都没有就是底键(与 core 的 `civKey` 同一次序)。"""
     pack = MESSAGES.get(locale) or MESSAGES[DEFAULT_LOCALE]
-    # egy 可以缺 Design 还没给词的种类(`egyPendingKeys.json` 里的 `soul_push.<kind>`):读作 zh-Hans。
-    entry = pack.get(kind) or MESSAGES[DEFAULT_LOCALE][kind]
+    # egy 可以缺 `egyPendingKeys.json` 里的 `soul_push.<kind>`:读作英文(用户 2027-01-01:不再造新词)。
+    entry = pack.get(kind) or MESSAGES["en" if locale == "egy" else DEFAULT_LOCALE][kind]
 
     civs = (civ,) if isinstance(civ, str) else tuple(civ or ())
 

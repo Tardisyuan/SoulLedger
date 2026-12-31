@@ -453,7 +453,7 @@ SoulLedger/
 
 1. 在 `packages/core/messages/zh-Hans.json` 添加 key
 2. 在 `packages/core/messages/en.json` 添加对应翻译
-3. 在 `packages/core/messages/egy.json` 添加对应翻译。**egy 是封闭词汇**：
+3. egy **不再造新词**（2027-01-01）：没有译文的键写进 `frontend/src/__tests__/support/egyPendingKeys.json`，界面显示英文。改已有译文时，egy 是封闭词汇：
    `frontend/src/__tests__/egyLexiconRules.test.ts` 要求每个词都在定稿词根 ∪ 小词 ∪ 专名里
    （旧账清单 `support/egyOffLexicon.json` 只许删不许加），新词要先进词表，不能随手造。
    `EGY_VOCAB_WRITE=1 npx jest egyLexiconRules`（在 `frontend/` 下）只重写登记表

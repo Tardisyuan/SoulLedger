@@ -121,7 +121,7 @@ npx playwright test --project=chromium
 不然每日重算每魂每天一行,100 万灵魂约 3.65 亿行/年(估计)。分数变了照旧在同一事务里写 `KARMA_RECALCULATED`。
 只上灵魂时间线用 `EventService.log*`;还要实时推送、租户 webhook 或记在原属租户的用 `event_bus.publish_soul_event(...)`。
 **不要直接 `SoulEvent.objects.create`。** `AuditUserFields.save(update_fields=[…])` 会自动补写 `version` / `update_user` /
-`update_time`。新事件类型先登记进 `EventType`,随后前端与语言包的守卫会要词条;egy 暂无词的键写进
+`update_time`。新事件类型先登记进 `EventType`,随后前端与语言包的守卫会要词条;不再造 egy 新词(2027-01-01):没有译文的键显示英文,写进
 `frontend/src/__tests__/support/egyPendingKeys.json`。
 
 **按业务域拆:先上线再量。** 只读副本与聊天独立部署(`docs/ARCHITECTURE-soul-app-and-domain-split.md` 第 2 档)等到

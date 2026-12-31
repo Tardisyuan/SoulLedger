@@ -126,4 +126,11 @@ describe("soul_app copy", () => {
     expect(translate("egy", "soul_app.errors.unknown", { code: "x" })).toBe("Tehi (x)");
     expect(translate("en", "soul_app.no_such_key")).toBe("soul_app.no_such_key");
   });
+
+  it("an egy miss reads English, never Chinese (no new egy words, user 2027-01-01)", () => {
+    const [key] = EGY_PENDING;
+    expect(flat.egy).not.toHaveProperty([key]);
+    expect(translate("egy", key)).toBe(flat.en[key]);
+    expect(translate("egy", key)).not.toBe(flat["zh-Hans"][key]);
+  });
 });

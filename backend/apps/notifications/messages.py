@@ -390,9 +390,8 @@ PLAN_CIV_SHORT = {"CHINESE": "cn", "EUROPEAN": "eu", "EGYPTIAN": "eg", "GREEK": 
 
 
 def render(locale, kind, params):
-    # egy 可以缺 Design 还没给词的种类(`egyPendingKeys.json` 里的 `official_notify.<kind>`):读作 zh-Hans,
-    # 与前端「egy 缺键读 zh-Hans」同一条规则。
-    entry = MESSAGES[locale].get(kind) or MESSAGES[DEFAULT_LOCALE][kind]
+    # egy 可以缺 `egyPendingKeys.json` 里的 `official_notify.<kind>`:读作英文,与前端同一条规则(用户 2027-01-01:不再造新词)。
+    entry = MESSAGES[locale].get(kind) or MESSAGES["en" if locale == "egy" else DEFAULT_LOCALE][kind]
     # 受刑计划一层的词按计划所属文明换(Design v4 第十二批 1.2):底键是中性的「去处计划」,
     # 地府用 `<字段>_by_civ.cn` 保留「受刑计划」。`plan_civ` 是灵魂原属文明(`SentencePlan` 归它)。
     civ = PLAN_CIV_SHORT.get(params.get("plan_civ") or "")

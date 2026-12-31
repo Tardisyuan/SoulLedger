@@ -42,8 +42,27 @@ type Bundle = Record<string, unknown>;
  */
 const LAZY_BUNDLES: Record<string, () => Promise<unknown>> = {
   en: () => import("@soulledger/core/messages/en.json"),
-  egy: () => import("@soulledger/core/messages/egy.json"),
+  // An `egy` miss reads English, not Chinese: no new words are coined for it (user 2027-01-01). So the bundle is
+  // English with the Egyptian copy laid over it.
+  egy: async () => {
+    const [en, egy] = await Promise.all([
+      import("@soulledger/core/messages/en.json"),
+      import("@soulledger/core/messages/egy.json"),
+    ]);
+    return layOver(unwrapBundle(en), unwrapBundle(egy));
+  },
 };
+
+function layOver(base: Bundle, top: Bundle): Bundle {
+  const out: Bundle = { ...base };
+  for (const [key, value] of Object.entries(top)) {
+    const under = base[key];
+    out[key] = value && typeof value === "object" && under && typeof under === "object"
+      ? layOver(under as Bundle, value as Bundle)
+      : value;
+  }
+  return out;
+}
 
 /**
  * `mod.default ?? mod`, and it is not defensive padding.

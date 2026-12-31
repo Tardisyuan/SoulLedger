@@ -57,11 +57,11 @@ def test_results_are_told_apart_but_each_rebirth_kind_has_its_own_text():
         assert len(texts) == 3, locale
 
 
-def test_a_pending_egy_kind_reads_as_zh_hans_and_a_translated_one_does_not(monkeypatch):
-    """egy 缺的种类退回 zh-Hans(而不是 KeyError 让整条推送丢掉);egy 有的种类照用 egy。"""
+def test_a_pending_egy_kind_reads_as_english_and_a_translated_one_does_not(monkeypatch):
+    """egy 缺的种类退回英文(而不是 KeyError 让整条推送丢掉);egy 有的种类照用 egy。"""
     from apps.soul_push import messages
 
     egy = {k: v for k, v in messages.MESSAGES["egy"].items() if k != "export_ready"}
     monkeypatch.setitem(messages.MESSAGES, "egy", egy)
-    assert messages.render("egy", "export_ready") == messages.render("zh-Hans", "export_ready")
+    assert messages.render("egy", "export_ready") == messages.render("en", "export_ready")
     assert messages.render("egy", "chat_message", name="甲") != messages.render("zh-Hans", "chat_message", name="甲")

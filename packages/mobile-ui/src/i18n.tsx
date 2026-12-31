@@ -19,11 +19,11 @@ function lookup(bundle: unknown, key: string): string | undefined {
 
 /**
  * Same contract as the web's `t`: a miss in the active bundle falls back to
- * the default locale, a miss everywhere echoes the key (which is what
+ * the default locale (an `egy` miss to English first: no new words are coined, user 2027-01-01), a miss everywhere echoes the key (which is what
  * `resolveEnumDisplay` detects), and `{{name}}` placeholders are filled.
  */
 export function translate(locale: Locale, key: string, params?: Record<string, string>): string {
-  const value = lookup(BUNDLES[locale], key) ?? lookup(BUNDLES[DEFAULT_LOCALE], key);
+  const value = lookup(BUNDLES[locale], key) ?? (locale === "egy" ? lookup(en, key) : undefined) ?? lookup(BUNDLES[DEFAULT_LOCALE], key);
   if (value === undefined) return key;
   // iOS draws a bare north-east arrow (U+2197) as a colour emoji. The sources' own arrows carry U+FE0E
   // (textPresentation.test.ts); the bundles' arrows get it here, once, so no screen has to remember

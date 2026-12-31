@@ -131,8 +131,8 @@ MESSAGES = {
 
 
 def pack(locale, kind):
-    """一封信的文案。egy 可以缺 Design 还没给词的那几封(`egyPendingKeys.json` 里的 `soul_mail.*`):读作 zh-Hans。"""
-    return MESSAGES.get(locale, {}).get(kind) or MESSAGES[DEFAULT_LOCALE][kind]
+    """一封信的文案。egy 可以缺 `egyPendingKeys.json` 里的 `soul_mail.*`:读作英文(用户 2027-01-01:不再造新词)。"""
+    return MESSAGES.get(locale, {}).get(kind) or MESSAGES["en" if locale == "egy" else DEFAULT_LOCALE][kind]
 
 
 def fill(template, **params):

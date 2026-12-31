@@ -200,7 +200,7 @@ describe('I18nContext', () => {
       await waitFor(() => expect(result.current.t('nav.title')).toBe('𓂀 Soul Book 𓂀'));
     });
 
-    it('should fall back to the default locale when a key is missing', async () => {
+    it('should read English, then the default locale, when egy lacks a key', async () => {
       const { result } = renderI18n();
 
       act(() => {
@@ -212,9 +212,11 @@ describe('I18nContext', () => {
       // did contain `auth.login`.
       await waitFor(() => expect(result.current.t('nav.title')).toBe('𓂀 Soul Book 𓂀'));
 
-      // "auth.login" exists in zh-Hans but NOT in egy — a partially translated
-      // bundle should show real copy from the default locale, not a raw key.
-      expect(result.current.t('auth.login')).toBe('登录');
+      // "auth.login" exists in zh-Hans and en but NOT in egy: an egy miss reads
+      // English, never Chinese (no new egy words, user 2027-01-01).
+      expect(result.current.t('auth.login')).toBe('Login');
+      // A key English lacks too still reads the default locale, not a raw key.
+      expect(result.current.t('missing.nested')).toBe('找到嵌套');
     });
 
     it('should return the key when it is missing from every locale', () => {
