@@ -27,17 +27,21 @@ export const MissingPermissionContext = createContext<MissingPermission | null>(
  * 按钮「返回上一页」用 `window.history.back()` 而不是 `useRouter`:这个 fallback 在几十份
  * 测试里渲染,它们没有挂 app router;history 返回在 Next 里同样走客户端导航(popstate)。
  */
-export function PermissionDenied({ permission, exitToDesk = false }: {
+export function PermissionDenied({ permission, exitToDesk = false, wholeCivilization = false }: {
   permission?: string;
   /** 出口是「回案卷台」而不是「返回上一页」:这一页不在这个身份的门里(判官直接打开朋友圈,第三十六批 第一节第 4 条)。 */
   exitToDesk?: boolean;
+  /** 这一页殿管理员自己也打不开(各殿概况、殿司管理,5-小16):说清给谁开、请找系统管理员,不把人指去找殿管理员。 */
+  wholeCivilization?: boolean;
 }) {
   const { t } = useI18n();
   const { user } = useTenant();
   const gate = useContext(MissingPermissionContext);
-  let needs: string | null = null;
+  let needs: string | null = wholeCivilization ? t("permission.needs_civilization_admin") : null;
   const codes = permission ? [permission] : gate && "permissions" in gate ? gate.permissions : null;
-  if (codes) {
+  if (needs) {
+    // 已经说清了
+  } else if (codes) {
     const names = codes.map((c) => {
       const key = `permission.names.${c}`;
       const name = t(key);
@@ -60,7 +64,7 @@ export function PermissionDenied({ permission, exitToDesk = false }: {
               <span data-testid="permission-denied-needs">{needs}</span>{" "}
             </>
           ) : null}
-          <span data-testid="permission-denied-ask">{t(user?.role === "ADMIN" ? "permission.ask_system_admin" : "permission.ask_admin")}</span>
+          <span data-testid="permission-denied-ask">{t(wholeCivilization || user?.role === "ADMIN" ? "permission.ask_system_admin" : "permission.ask_admin")}</span>
         </>
       }
       action={

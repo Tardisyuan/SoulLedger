@@ -98,6 +98,16 @@ describe("PermissionDenied", () => {
     jest.requireMock("@/src/contexts/I18nContext").useI18n = real;
   });
 
+  it("a page over whole halls says whom it is open to and points at the system administrator, not the hall's own", () => {
+    render(
+      <MissingPermissionContext.Provider value={{ admin: true }}>
+        <PermissionDenied wholeCivilization />
+      </MissingPermissionContext.Provider>
+    );
+    expect(screen.getByTestId("permission-denied-needs")).toHaveTextContent("permission.needs_civilization_admin");
+    expect(screen.getByTestId("permission-denied-ask")).toHaveTextContent("permission.ask_system_admin");
+  });
+
   it("has a readable name in zh-Hans and en for every code a page gates on", () => {
     const codes = ["actors.read", "capture.read", "city_god.read", "dispatch.manage", "dispatch.read", "disposition.read",
       "judgment.read", "ledger.read", "menu.read", "org.read", "realms.read", "reincarnation.read", "scheduler.read",

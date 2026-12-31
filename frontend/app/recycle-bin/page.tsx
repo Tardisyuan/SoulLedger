@@ -26,8 +26,8 @@ import { responseCode, responseData } from "@soulledger/core/api/client";
 
 /**
  * Global recycle bin (Stage 4 §4.7) — one screen listing soft-deleted
- * PARENT rows across every registered entity type (today: souls, roles and
- * menus — see backend/apps/core/recycle_bin.py's registry), each with a
+ * PARENT rows across every registered entity type (souls, officers, roles,
+ * menus … — see backend/apps/core/recycle_bin.py's registry), each with a
  * dependent count rather than its cascaded rows listed separately.
  *
  * ADMIN-only (recycle_bin.read/.restore/.hard_delete — see
@@ -68,15 +68,22 @@ export default function RecycleBinPage() {
 
   const restoreMutation = useMutation({
     mutationFn: (cascadeId: string) => recycleBinApi.restore(cascadeId),
-    onSuccess: () => {
+    onSuccess: (_, cascadeId) => {
+      const officer = all.some((e) => e.cascade_id === cascadeId && e.entity_type === "user");
       queryClient.invalidateQueries({ queryKey: ["recycle-bin"] });
-      showToast(t("recycle_bin.restore_success"), "success");
+      showToast(t(officer ? "recycle_bin.restore_success_user" : "recycle_bin.restore_success"), "success");
     },
     // `template_role_missing` (backend/apps/perm/matrix.py::template_restore_refusal):
     // a workflow template naming roles that are gone. Say which, not just "failed".
     onError: (err) => {
+      const code = responseCode(err);
+      // 官员恢复不了(5-U8):邮箱已给了别人,或原来的角色没有了。
+      if (code === "email_taken" || code === "role_invalid") {
+        showToast(t(`recycle_bin.restore_refused.${code}`), "error");
+        return;
+      }
       showToast(
-        responseCode(err) === "template_role_missing"
+        code === "template_role_missing"
           ? t("recycle_bin.restore_missing_roles", {
               roles: (responseData<{ missing_roles: string[] }>(err)?.missing_roles ?? []).join("、"),
             })

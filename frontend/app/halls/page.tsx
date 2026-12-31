@@ -206,7 +206,7 @@ function RebirthCell({ row, link }: { row: HallOverviewRow; link: (children: Rea
 
 export default function HallsOverviewPage() {
   return (
-    <RequireAdmin fallback={<PermissionDenied />}>
+    <RequireAdmin fallback={<PermissionDenied wholeCivilization />}>
       <HallsOverviewContent />
     </RequireAdmin>
   );

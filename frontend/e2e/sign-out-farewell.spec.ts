@@ -14,7 +14,7 @@ test("登出:确认 → 再会页叫出名字与地府那一句,便条与令牌�
   await page.goto("/dashboard");
 
   await openUserMenu(page);
-  await page.getByRole("button", { name: "登出", exact: true }).click();
+  await page.getByRole("button", { name: "退出登录", exact: true }).click();
   await page.getByRole("button", { name: "确认退出", exact: true }).click();
 
   await expect(page).toHaveURL(/\/goodbye$/);
