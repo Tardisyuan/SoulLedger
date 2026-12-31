@@ -21,6 +21,7 @@ post_save 在行写完**之后**触发,所以那次查询拿回来的是**新行
 (2026-11-19 起审计行与业务同一事务写入,见 `tests/test_audit_inside_transactions.py`)。
 """
 import pytest
+from django.db.models import F
 
 from apps.audit.models import AuditAction, AuditLog
 from apps.perm.models import Permission, Role, RolePermission
@@ -167,3 +168,20 @@ def test_an_assignment_that_changes_nothing_records_no_replacement_row(
     assert not AuditLog.objects.filter(
         action=AuditAction.PERMISSION_CHANGE, resource="role", resource_id=str(role.pk)
     ).exists()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_an_empty_file_field_and_a_counter_expression_read_as_their_values(cn_tenant):
+    """`F("session_version") + 1` was recorded as the text of the expression, and an avatar nobody set as `None` to empty."""
+    from apps.authentication.models import User
+
+    user = User.objects.create_user(username="diff_officer", password="x", role="JUDGE", tenant=cn_tenant)
+    user = User.objects.get(pk=user.pk)
+    user.first_name = "改过"
+    user.session_version = F("session_version") + 1
+    user.save()
+
+    changes = latest_update_for(user.pk).changes
+    assert changes["first_name"] == ["", "改过"]
+    assert "avatar" not in changes
+    assert changes["session_version"] == ["0", "1"]

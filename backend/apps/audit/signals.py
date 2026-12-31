@@ -14,6 +14,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 
 from django.db import router, transaction
+from django.db.models import FileField
 from django.db.models.signals import post_delete, post_migrate, post_save, pre_migrate, pre_save
 from django.dispatch import receiver
 
@@ -399,7 +400,12 @@ def _build_changes(instance, old_instance=None):
             continue
         old_val = getattr(old_instance, field.name, None)
         new_val = getattr(instance, field.name, None)
+        if hasattr(new_val, 'resolve_expression'):  # `F("x") + 1`: the value is the one the save wrote
+            new_val = (type(instance)._base_manager.using(instance._state.db)
+                       .filter(pk=instance.pk).values_list(field.attname, flat=True).first())
         if old_val != new_val:
+            if (old_val or None) is None and not new_val and isinstance(field, FileField):
+                continue  # an empty file field reads as None on one side and '' on the other
             if _is_secret_field(field):
                 changes[field.name] = [REDACTED, REDACTED]
             else:
