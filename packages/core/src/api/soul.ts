@@ -108,6 +108,8 @@ export type MeRebirthApplication = Schemas["MeRebirthApplication"] & {
   target_hall?: { code: string; display_name: string } | null;
 };
 export type MeRebirthApplicationList = Schemas["MeRebirthApplicationList"];
+/** The place in this month's rebirth quota, `seat` of the list; null = the path has no limit or nothing is approved. */
+export type MeRebirthSeat = Schemas["MeRebirthSeat"];
 export type DesiredRebirthForm = Schemas["DesiredRebirthFormEnum"];
 export type RebirthApplicationStatus = Schemas["RebirthApplicationStatusEnum"];
 /** 缩短冷却申请:本世最近一份,在 `MeRebirthApplicationList.cooldown_shortening` 里。 */
@@ -386,6 +388,8 @@ export const soulApi = {
         desired_form ? { desired_form, statement } : { statement },
       )
       .then((r) => r.data),
+  /** Take one of this month's open rebirth places. 409 `rebirth_grab_not_open` / `rebirth_grab_full` / `rebirth_seat_held` … */
+  grabRebirthSeat: () => soulHttp.post<MeRebirthSeat>("/me/rebirth-applications/seat/").then((r) => r.data),
   appeal: (id: string, statement: string) =>
     soulHttp
       .post<MeRebirthApplication>(`/me/rebirth-applications/${id}/appeal/`, { statement })
@@ -481,6 +485,14 @@ export const SOUL_ERROR_CODES = [
   "application_open",
   "desired_form_required",
   "rebirth_form_not_applicable",
+  // 转世名额(apps/reincarnation/seats.py)。
+  "soup_not_taken",
+  "not_in_line",
+  "rebirth_grab_not_open",
+  "rebirth_grab_full",
+  "rebirth_seat_held",
+  "rebirth_path_unlimited",
+  "rebirth_not_approved",
   "cooldown",
   "terminal_cosmology",
   "soul_state",

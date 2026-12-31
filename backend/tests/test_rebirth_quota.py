@@ -24,7 +24,8 @@ def test_a_full_path_refuses_and_the_soul_keeps_waiting(cn_tenant):
     # Another path has no limit; the usage reads back per path.
     ReincarnationService.complete_rebirth(second, rebirth_form="ANIMAL")
     usage = quota_usage(cn_tenant)
-    assert usage["HUMAN"] == {"limit": 1, "used": 1} and usage["ANIMAL"] == {"limit": None, "used": 1}
+    assert usage["HUMAN"] == {"limit": 1, "used": 1, "held": 0}
+    assert usage["ANIMAL"] == {"limit": None, "used": 1, "held": 0}
 
 
 def test_the_admin_sets_and_clears_a_limit_through_the_hall_settings(cn_tenant, admin_user):

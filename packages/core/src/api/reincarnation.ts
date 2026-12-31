@@ -55,7 +55,8 @@ export function soupNotTakenOf(error: unknown): boolean {
  *  `term_not_served` (2026-10-29) also carries `term_end` — see `rebirthTermEndOf`. `disposition_not_executed`
  *  (2026-10-29): a disposition of this life was never executed. `origin_flow_open` (2026-10-29, review R): an
  *  original judgment's approval workflow is still running. `open_judgment` (2026-11-01): the soul still has an open
- *  judgment (carries `open_judgment_ids`). */
+ *  judgment (carries `open_judgment_ids`). `rebirth_seat_required` (2027-01-01): the path's places left this month are
+ *  for souls ahead in line, or to be taken in the App. */
 export function rebirthBlockedOf(
   error: unknown
 ):
@@ -66,11 +67,13 @@ export function rebirthBlockedOf(
   | "disposition_not_executed"
   | "origin_flow_open"
   | "open_judgment"
+  | "rebirth_seat_required"
   | null {
   const c = responseCode(error);
   return responseStatus(error) === 409 &&
     (c === "plan_in_progress" || c === "eternal_sentence" || c === "rebirth_not_approved" || c === "term_not_served" ||
-      c === "disposition_not_executed" || c === "origin_flow_open" || c === "open_judgment")
+      c === "disposition_not_executed" || c === "origin_flow_open" || c === "open_judgment" ||
+      c === "rebirth_seat_required")
     ? c
     : null;
 }

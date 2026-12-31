@@ -58,6 +58,7 @@ me_urlpatterns = [
     path("rebirth-applications/", me_views.MeRebirthApplicationsView.as_view(), name="me-rebirth-applications"),
     path("rebirth-applications/cooldown-shortening/", me_views.MeCooldownShorteningView.as_view(),
          name="me-rebirth-cooldown-shortening"),
+    path("rebirth-applications/seat/", me_views.MeRebirthSeatView.as_view(), name="me-rebirth-seat"),
     path("rebirth-applications/<uuid:application_id>/", me_views.MeRebirthApplicationDetailView.as_view(),
          name="me-rebirth-application"),
     path("rebirth-applications/<uuid:application_id>/appeal/", me_views.MeRebirthAppealView.as_view(),

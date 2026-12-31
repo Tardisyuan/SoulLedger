@@ -98,6 +98,11 @@ function AwaitingRebirths() {
                 {t("mengpoSoup.title")}: {r.soup_taken_at ? t("mengpoSoup.taken", { time: formatListDate(r.soup_taken_at, locale) ?? "" }) : t("mengpoSoup.not_taken")}
               </span>
             )}
+            {r.seat_held_until && (
+              <span data-testid="awaiting-seat" className="font-medium text-[oklch(var(--color-ink))]">
+                {t(new Date(r.seat_held_until) < new Date() ? "rebirths.awaiting.seat_overdue" : "rebirths.awaiting.seat", { date: formatListDate(r.seat_held_until, locale) ?? "" })}
+              </span>
+            )}
             {r.decided_at && (
               <span className="ml-auto font-mono text-xs tabular-nums text-[oklch(var(--color-ink-muted))]">
                 {t("rebirths.awaiting.approved_on", { date: formatListDate(r.decided_at, locale) ?? "" })}

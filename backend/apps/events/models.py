@@ -148,6 +148,8 @@ class EventType(models.TextChoices):
     FERRY_PASSAGE_CHANGED = "FERRY_PASSAGE_CHANGED"
     # Told by the hall that receives a soul reborn into its civilization (the origin hall tells REINCARNATION_COMPLETED).
     REBIRTH_ARRIVED = "REBIRTH_ARRIVED"
+    # 占到一个转世名额(2027-01-01,apps/reincarnation/seats.py)。payload:application_id、rebirth_form、source(QUEUE / GRAB)、month。
+    REBIRTH_SEAT_TAKEN = "REBIRTH_SEAT_TAKEN"
 
     # 2026-12-31. The disposition took effect (apps/disposition/services.py::_mark_executed, all three branches).
     # payload: disposition_id, realm, is_eternal, sentence_years.

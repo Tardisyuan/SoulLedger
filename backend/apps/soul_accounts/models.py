@@ -149,6 +149,14 @@ class RebirthApplicationStatus(models.TextChoices):
     TERMINATED = "TERMINATED", "已终止"
 
 
+class SeatSource(models.TextChoices):
+    """How a place in the month's rebirth quota was got (`apps/reincarnation/seats.py`)."""
+    QUEUE = "QUEUE", "按等候先后"
+    GRAB = "GRAB", "抢到"
+    #: 名额已用于转世(申请上不再占名额)。
+    SPENT = "SPENT", "已用"
+
+
 OPEN_APPLICATION_STATUSES = (
     RebirthApplicationStatus.UNDER_REVIEW,
     RebirthApplicationStatus.APPEALING,
@@ -199,6 +207,12 @@ class RebirthApplication(models.Model):
     first_decided_at = models.DateTimeField(null=True, blank=True)
     # 最近一次复议(RECONSIDERING)结束的时刻:灵魂端时间线上留一行「复议 · 日期」(第六十一批 四)。
     reconsidered_at = models.DateTimeField(null=True, blank=True)
+    # 占着的转世名额(用户 2027-01-01,`apps/reincarnation/seats.py`):算在哪个月、怎么得的、何时得的、上次催办时刻。
+    # `seat_month` 非空 = 正占着。只在灵魂行锁下写。
+    seat_month = models.DateField(null=True, blank=True)
+    seat_source = models.CharField(max_length=10, choices=SeatSource.choices, blank=True, default="")
+    seat_held_at = models.DateTimeField(null=True, blank=True)
+    seat_reminded_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

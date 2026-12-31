@@ -1,0 +1,156 @@
+"""转世名额(用户 2027-01-01,`apps/reincarnation/seats.py`):一半按等候先后,一半每月 1 日开抢;占到的名额不收回。"""
+import datetime
+
+import pytest
+from django.db import connection
+from django.utils import timezone
+
+from apps.events.models import SoulEvent
+from apps.notifications.models import UserNotification
+from apps.reincarnation import seats
+from apps.reincarnation.models import Reincarnation
+from apps.reincarnation.services import ReincarnationService, quota_usage
+from apps.soul_accounts.models import RebirthApplication
+from apps.souls.models import Soul, SoulState
+from tests.soul_account_support import officer_client, rebirth_ready_soul
+
+pytestmark = pytest.mark.django_db
+
+SEAT = "/api/v1/me/rebirth-applications/seat/"
+LIST = "/api/v1/me/rebirth-applications/"
+OPEN = datetime.datetime(2027, 3, 1, 12, 0, tzinfo=datetime.UTC)
+
+
+@pytest.fixture(autouse=True)
+def soup_is_asked_for(settings):
+    settings.MENGPO_SOUP_REQUIRED = True
+
+
+@pytest.fixture
+def at(monkeypatch):
+    def go(moment):
+        monkeypatch.setattr(timezone, "now", lambda: moment)
+    go(OPEN)
+    return go
+
+
+def _limit(tenant, n):
+    tenant.settings = {**(tenant.settings or {}), "rebirth_monthly_quota": {"HUMAN": n}}
+    tenant.save(update_fields=["settings"])
+
+
+def _approved(tenant, name, day, soup=True):
+    """A soul whose application was approved on `day` February."""
+    account, client = rebirth_ready_soul(tenant, name=name)
+    res = client.post(LIST, {"desired_form": "HUMAN"}, format="json")
+    assert res.status_code == 201, res.data
+    decided = datetime.datetime(2027, 2, day, tzinfo=datetime.UTC)
+    RebirthApplication.objects.filter(pk=res.data["id"]).update(status="APPROVED", decided_at=decided)
+    type(account.soul).all_objects.filter(pk=account.soul_id).update(soup_taken_at=decided if soup else None)
+    return account.soul, client
+
+
+def test_half_goes_by_waiting_order_and_half_is_taken_first_come(cn_tenant, at):
+    late, late_client = _approved(cn_tenant, "丙", 20)
+    first, first_client = _approved(cn_tenant, "甲", 1)
+    third, third_client = _approved(cn_tenant, "丁", 21)
+    _limit(cn_tenant, 2)
+
+    state = late_client.get(LIST).data["seat"]
+    assert (state["position"], state["queue_left"], state["grab_left"], state["can_grab"]) == (2, 1, 1, True)
+
+    assert seats.allot_for_tenant(cn_tenant) == 1 and seats.allot_for_tenant(cn_tenant) == 0
+    held = first_client.get(LIST).data["seat"]
+    assert held["held"] == "QUEUE" and held["position"] is None
+    assert UserNotification.objects.filter(params__kind="rebirth_seat_given").count() in (0, 1)
+
+    # Not the front of the line: the one open place is the third soul's because it asked first.
+    got = third_client.post(SEAT)
+    assert got.status_code == 200 and got.data["held"] == "GRAB", got.data
+    refused = late_client.post(SEAT)
+    assert (refused.status_code, refused.data["code"]) == (409, "rebirth_grab_full")
+    assert SoulEvent.objects.filter(event_type="REBIRTH_SEAT_TAKEN").count() == 2
+    assert quota_usage(cn_tenant)["HUMAN"] == {"limit": 2, "used": 2, "held": 2}
+
+
+def test_the_open_half_opens_at_its_hour_and_one_soul_holds_one(cn_tenant, at):
+    _, client = _approved(cn_tenant, "甲", 1)
+    _limit(cn_tenant, 4)
+    at(OPEN - datetime.timedelta(seconds=1))
+    state = client.get(LIST).data["seat"]
+    assert state["reason"] == "rebirth_grab_not_open" and state["opens_at"].startswith("2027-03-01T12:00")
+    assert client.post(SEAT).data["code"] == "rebirth_grab_not_open"
+    at(OPEN)
+    assert client.post(SEAT).status_code == 200
+    assert client.post(SEAT).data["code"] == "rebirth_seat_held"
+
+
+def test_no_soup_no_place(cn_tenant, at):
+    _, client = _approved(cn_tenant, "甲", 1, soup=False)
+    _limit(cn_tenant, 4)
+    state = client.get(LIST).data["seat"]
+    assert (state["position"], state["can_grab"], state["reason"]) == (None, False, "soup_not_taken")
+    assert client.post(SEAT).data["code"] == "soup_not_taken"
+    assert seats.allot_for_tenant(cn_tenant) == 0
+
+
+def test_a_path_without_a_limit_shows_nothing(cn_tenant, at):
+    _, client = _approved(cn_tenant, "甲", 1)
+    assert client.get(LIST).data["seat"] is None
+    assert client.post(SEAT).data["code"] == "rebirth_path_unlimited"
+
+
+def test_the_officer_cannot_pass_over_the_line(cn_tenant, admin_user, at):
+    _approved(cn_tenant, "甲", 1)
+    behind, _ = _approved(cn_tenant, "乙", 2)
+    _limit(cn_tenant, 2)
+    officer = officer_client(admin_user)
+    res = officer.post("/api/v1/reincarnation/reborn/", {"soul_id": str(behind.pk)}, format="json")
+    assert (res.status_code, res.data["code"]) == (409, "rebirth_seat_required")
+    behind.refresh_from_db()
+    assert behind.current_state == SoulState.REINCARNATING
+    # A soul with no application waits behind everyone in line.
+    bare = Soul.objects.create(name="无申请", tenant=cn_tenant, current_state=SoulState.REINCARNATING,
+                               soup_taken_at=timezone.now())
+    with pytest.raises(seats.SeatRefused):
+        ReincarnationService.complete_rebirth(bare, rebirth_form="HUMAN")
+
+
+def test_a_place_kept_into_the_next_month_still_counts_against_its_own(cn_tenant, admin_user, at):
+    soul, client = _approved(cn_tenant, "甲", 1)
+    _limit(cn_tenant, 2)
+    assert client.post(SEAT).status_code == 200
+    # Seven days on, the hall is told once; the place stays.
+    at(OPEN + datetime.timedelta(days=7))
+    assert seats.remind_overdue(cn_tenant) == 1 and seats.remind_overdue(cn_tenant) == 0
+    assert UserNotification.objects.filter(user=admin_user, params__kind="rebirth_seat_overdue").exists()
+    assert client.get(LIST).data["seat"]["held"] == "GRAB"
+
+    at(datetime.datetime(2027, 4, 2, tzinfo=datetime.UTC))
+    row = officer_client(admin_user).get("/api/v1/reincarnation/awaiting/").data["results"][0]
+    assert row["seat_source"] == "GRAB" and row["seat_held_until"].date() == datetime.date(2027, 3, 8)
+    ReincarnationService.complete_rebirth(soul)
+    done = Reincarnation.objects.get(soul=soul)
+    assert (done.quota_month, done.quota_source) == (datetime.date(2027, 3, 1), "GRAB")
+    assert quota_usage(cn_tenant)["HUMAN"] == {"limit": 2, "used": 0, "held": 0}
+    assert RebirthApplication.objects.get(soul=soul).seat_month is None
+
+
+def test_a_rebirth_on_another_path_gives_the_place_back(cn_tenant, at):
+    soul, client = _approved(cn_tenant, "甲", 1)
+    _limit(cn_tenant, 2)
+    assert client.post(SEAT).status_code == 200
+    ReincarnationService.complete_rebirth(soul, rebirth_form="ANIMAL", rebirth_form_reason="改道")
+    assert quota_usage(cn_tenant)["HUMAN"]["used"] == 0
+
+
+@pytest.mark.skipif(connection.vendor == "sqlite", reason="Requires real row-level locking (select_for_update)")
+@pytest.mark.django_db(transaction=True)
+def test_two_souls_at_once_cannot_both_take_the_last_place(cn_tenant, at):
+    from tests.test_sentence_plan_concurrency import _race
+
+    clients = {name: _approved(cn_tenant, name, day)[1] for name, day in (("甲", 1), ("乙", 2))}
+    _limit(cn_tenant, 2)
+    results = _race({name: (lambda c=c: c.post(SEAT).status_code) for name, c in clients.items()})
+    assert sorted(results.values()) == [200, 409], results
+    assert RebirthApplication.objects.filter(seat_source="GRAB").count() == 1

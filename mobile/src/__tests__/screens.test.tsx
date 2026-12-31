@@ -153,6 +153,46 @@ describe("applying", () => {
   });
 });
 
+describe("rebirth places this month (2027-01-01)", () => {
+  const seat = {
+    rebirth_form: "HUMAN", held: null, held_until: null, limit: 4, position: 3, queue_left: 1, grab_left: 2,
+    opens_at: "2027-02-01T12:00:00Z", can_grab: true, reason: null,
+  };
+  const list = (over: object | null) => ({
+    status: 200,
+    data: { can_apply: false, reason: "application_approved", cooldown_until: null, results: [], seat: over && { ...seat, ...over } },
+  });
+
+  it("says the number in line and takes a place", async () => {
+    const calls = stubApi({ "/me/rebirth-applications/": list({}), "POST /me/rebirth-applications/seat/": { status: 200, data: { ...seat, held: "GRAB" } } });
+    wrap(<ApplicationsScreen />);
+    expect((await screen.findByTestId("seat-position")).props.children).toBe("你排在第 3 位");
+    fireEvent.press(screen.getByTestId("grab-seat"));
+    await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
+  });
+
+  it("cannot be pressed before the opening, and says when it opens", async () => {
+    stubApi({ "/me/rebirth-applications/": list({ can_grab: false, reason: "rebirth_grab_not_open" }) });
+    wrap(<ApplicationsScreen />);
+    expect((await screen.findByTestId("grab-seat")).props.accessibilityState.disabled).toBe(true);
+    expect(screen.getByTestId("grab-reason").props.children).toBe("本月还没到开抢时间");
+    expect(screen.getByTestId("seat-opens")).toBeTruthy();
+  });
+
+  it("a held place shows no button; no limit shows no card", async () => {
+    stubApi({ "/me/rebirth-applications/": list({ held: "QUEUE", held_until: "2027-01-08T00:00:00Z", position: null, can_grab: false }) });
+    const held = wrap(<ApplicationsScreen />);
+    await screen.findByTestId("rebirth-seat");
+    expect(screen.getByText("按等候先后，名额已经留给你。")).toBeTruthy();
+    expect(screen.queryByTestId("grab-seat")).toBeNull();
+    held.unmount();
+    stubApi({ "/me/rebirth-applications/": list(null) });
+    wrap(<ApplicationsScreen />);
+    await screen.findByTestId("eligibility");
+    expect(screen.queryByTestId("rebirth-seat")).toBeNull();
+  });
+});
+
 describe("new application: six paths only for a soul of Diyu", () => {
   function newApplication(home_civilization: string) {
     const session = { state: { status: "signedIn", profile: { ...PROFILE, home_civilization } } };

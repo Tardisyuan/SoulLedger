@@ -304,15 +304,13 @@ def quota_of(tenant) -> dict:
 
 
 def quota_usage(tenant) -> dict:
-    """{form: {"limit": int | None, "used": int}} for this calendar month, every form listed."""
-    from django.db.models import Count
-
-    from apps.reincarnation.models import RebirthForm, Reincarnation
+    """{form: {"limit": int | None, "used": int, "held": int}} for this calendar month, every form listed. `used` counts
+    the places held and not reborn yet (`held` of them)."""
+    from apps.reincarnation import seats
 
     limits = quota_of(tenant)
-    used = dict(Reincarnation.objects.filter(tenant=tenant, reincarnated_at__gte=month_start())
-                .values_list("rebirth_form").annotate(n=Count("id")).values_list("rebirth_form", "n"))
-    return {form: {"limit": limits.get(form), "used": used.get(form, 0)} for form in RebirthForm.values}
+    return {form: {"limit": limits.get(form), "used": taken["queue"] + taken["grab"], "held": taken["held"]}
+            for form, taken in seats.usage_by_form(tenant).items()}
 
 
 class RebirthRefusedError(Exception):
@@ -503,18 +501,13 @@ class ReincarnationService:
                 except DispatchFrozenError as e:
                     raise Problem(e.http_status, e.code, str(e)) from None
 
-            # Monthly quota per path (2026-10-24). The hall row is locked first so two rebirths in one hall cannot
-            # both take the last place; a full path refuses and the soul stays REINCARNATING, waiting.
+            # Monthly quota per path (2026-10-24), by held place or waiting order (2027-01-01). The hall row is locked
+            # inside, so two rebirths in one hall cannot both take the last place; a refusal leaves the soul waiting.
+            quota_month, quota_source = None, ""
             if soul.tenant_id is not None:
-                from apps.tenants.models import Tenant
+                from apps.reincarnation import seats
 
-                hall = Tenant.objects.select_for_update().get(pk=soul.tenant_id)
-                limit = quota_of(hall).get(rebirth_form)
-                if limit is not None:
-                    used = Reincarnation.objects.filter(tenant=hall, rebirth_form=rebirth_form,
-                                                        reincarnated_at__gte=month_start()).count()
-                    if used >= limit:
-                        raise RebirthQuotaFull(rebirth_form, limit, used)
+                quota_month, quota_source = seats.spend(soul, rebirth_form)
 
             # Read the carry-over BEFORE the Reincarnation row exists. The
             # ledger reads `soul.current_life_records()`, keyed on
@@ -552,6 +545,8 @@ class ReincarnationService:
                 # 来源殿 / 目标殿(be-domain 1.6):迁籍在下面才写,此刻 `soul.tenant` 仍是来源殿。
                 from_tenant=soul.tenant,
                 to_tenant=target_hall or soul.tenant,
+                quota_month=quota_month,
+                quota_source=quota_source,
             )
 
             # Memory reset: a disposition of this life says so, or the soul drank Meng Po's soup.

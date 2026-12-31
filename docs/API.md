@@ -200,8 +200,14 @@ civilization. Anything displayed to a user should come from `reading`. See
 | GET | /reincarnation/ | List reincarnation records |
 | GET | /reincarnation/{id}/ | One record |
 | GET | /reincarnation/quota/ | This month's rebirth quota per path (`reincarnation.read`) |
+| GET | /reincarnation/awaiting/ | Approved, rebirth still to be done: held places first, then the longest waiting (`reincarnation.read`) |
 | POST | /reincarnation/reborn/ | Rebirth a soul and complete it at once (`reincarnation.reborn`) |
 | POST | /reincarnation/drink-soup/ | 孟婆汤 (`{"soul_id": "..."}`, `reincarnation.manage`) |
+
+A path with a monthly limit gives half its places by waiting order (a daily job) and opens half on the 1st at 12:00 UTC:
+the soul takes one with `POST /me/rebirth-applications/seat/`, and reads its state in `seat` of
+`GET /me/rebirth-applications/`. A held place is not taken back; after 7 days the hall is reminded. `reborn` answers
+409 `rebirth_quota_full` when nothing is left and `rebirth_seat_required` when souls ahead in line come first.
 
 A record carries `rebirth_continent` (四大部洲); `reborn` accepts it only for a 地府 rebirth into the human
 path, else 400 `rebirth_continent_not_applicable`.

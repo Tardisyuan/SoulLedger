@@ -7563,6 +7563,7 @@ paths:
           - REBIRTH_APPLICATION_SUBMITTED
           - REBIRTH_ARRIVED
           - REBIRTH_CROSS_CIV_DECIDED
+          - REBIRTH_SEAT_TAKEN
           - REBIRTH_STATUS_CHANGED
           - RECORD_ADDED
           - REINCARNATION_COMPLETED
@@ -7664,6 +7665,7 @@ paths:
           * `DUAT_PASSAGE_CHANGED` - Duat Passage Changed
           * `FERRY_PASSAGE_CHANGED` - Ferry Passage Changed
           * `REBIRTH_ARRIVED` - Rebirth Arrived
+          * `REBIRTH_SEAT_TAKEN` - Rebirth Seat Taken
           * `DISPOSITION_EXECUTED` - Disposition Executed
           * `CROSS_JUDGMENT_CONVENED` - Cross Judgment Convened
           * `CROSS_JUDGMENT_ENDED` - Cross Judgment Ended
@@ -7831,6 +7833,7 @@ paths:
           - REBIRTH_APPLICATION_SUBMITTED
           - REBIRTH_ARRIVED
           - REBIRTH_CROSS_CIV_DECIDED
+          - REBIRTH_SEAT_TAKEN
           - REBIRTH_STATUS_CHANGED
           - RECORD_ADDED
           - REINCARNATION_COMPLETED
@@ -7932,6 +7935,7 @@ paths:
           * `DUAT_PASSAGE_CHANGED` - Duat Passage Changed
           * `FERRY_PASSAGE_CHANGED` - Ferry Passage Changed
           * `REBIRTH_ARRIVED` - Rebirth Arrived
+          * `REBIRTH_SEAT_TAKEN` - Rebirth Seat Taken
           * `DISPOSITION_EXECUTED` - Disposition Executed
           * `CROSS_JUDGMENT_CONVENED` - Cross Judgment Convened
           * `CROSS_JUDGMENT_ENDED` - Cross Judgment Ended
@@ -13128,6 +13132,34 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
           description: ''
+  /api/v1/me/rebirth-applications/seat/:
+    post:
+      operationId: v1_me_rebirth_applications_seat_create
+      description: Take one of this month's open rebirth places. The state is `seat`
+        of `GET rebirth-applications/`.
+      tags:
+      - v1
+      security:
+      - soulJwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeRebirthSeat'
+          description: ''
+        '403':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: ''
+        '409':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: ''
   /api/v1/me/sentence-plan/:
     get:
       operationId: v1_me_sentence_plan_retrieve
@@ -17093,7 +17125,8 @@ paths:
     get:
       operationId: v1_reincarnation_awaiting_list
       description: |-
-        Approved applications whose rebirth is still to be done, the longest waiting first, with whether the soup
+        Approved applications whose rebirth is still to be done: held places first (oldest first), then the longest
+        waiting, with whether the soup
         was drunk (user 2026-12-30). An account is retired by its rebirth, so a live one is this life's.
       parameters:
       - name: ordering
@@ -26795,12 +26828,24 @@ components:
           - $ref: '#/components/schemas/TargetHall'
           nullable: true
           readOnly: true
+        seat_source:
+          readOnly: true
+          oneOf:
+          - $ref: '#/components/schemas/SeatSourceEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        seat_held_until:
+          type: string
+          format: date-time
+          nullable: true
+          readOnly: true
       required:
       - civilization
       - decided_at
       - desired_form
       - id
       - needs_soup
+      - seat_held_until
+      - seat_source
       - soul
       - soul_code
       - soul_name
@@ -31165,6 +31210,7 @@ components:
       - DUAT_PASSAGE_CHANGED
       - FERRY_PASSAGE_CHANGED
       - REBIRTH_ARRIVED
+      - REBIRTH_SEAT_TAKEN
       - DISPOSITION_EXECUTED
       - CROSS_JUDGMENT_CONVENED
       - CROSS_JUDGMENT_ENDED
@@ -31247,6 +31293,7 @@ components:
         * `DUAT_PASSAGE_CHANGED` - Duat Passage Changed
         * `FERRY_PASSAGE_CHANGED` - Ferry Passage Changed
         * `REBIRTH_ARRIVED` - Rebirth Arrived
+        * `REBIRTH_SEAT_TAKEN` - Rebirth Seat Taken
         * `DISPOSITION_EXECUTED` - Disposition Executed
         * `CROSS_JUDGMENT_CONVENED` - Cross Judgment Convened
         * `CROSS_JUDGMENT_ENDED` - Cross Judgment Ended
@@ -32342,6 +32389,14 @@ components:
       - judgments
       - letters
       - letters_kept
+    HeldEnum:
+      enum:
+      - QUEUE
+      - GRAB
+      type: string
+      description: |-
+        * `QUEUE` - QUEUE
+        * `GRAB` - GRAB
     HeldOfficer:
       type: object
       description: One officer a batch deactivation left active because they still
@@ -37087,6 +37142,10 @@ components:
           allOf:
           - $ref: '#/components/schemas/MeCooldownShortening'
           nullable: true
+        seat:
+          allOf:
+          - $ref: '#/components/schemas/MeRebirthSeat'
+          nullable: true
       required:
       - can_apply
       - can_shorten_cooldown
@@ -37094,6 +37153,68 @@ components:
       - cooldown_until
       - reason
       - results
+      - seat
+    MeRebirthSeat:
+      type: object
+      description: The soul's place in this month's rebirth quota (`apps/reincarnation/seats.py::state_of`).
+      properties:
+        rebirth_form:
+          type: string
+        held:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/HeldEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        held_until:
+          type: string
+          format: date-time
+          nullable: true
+        limit:
+          type: integer
+          nullable: true
+        position:
+          type: integer
+          nullable: true
+        queue_left:
+          type: integer
+          nullable: true
+        grab_left:
+          type: integer
+          nullable: true
+        opens_at:
+          type: string
+          format: date-time
+          nullable: true
+        can_grab:
+          type: boolean
+        reason:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/MeRebirthSeatReasonEnum'
+          - $ref: '#/components/schemas/NullEnum'
+      required:
+      - can_grab
+      - grab_left
+      - held
+      - held_until
+      - limit
+      - opens_at
+      - position
+      - queue_left
+      - reason
+      - rebirth_form
+    MeRebirthSeatReasonEnum:
+      enum:
+      - soup_not_taken
+      - not_in_line
+      - rebirth_grab_not_open
+      - rebirth_grab_full
+      type: string
+      description: |-
+        * `soup_not_taken` - soup_not_taken
+        * `not_in_line` - not_in_line
+        * `rebirth_grab_not_open` - rebirth_grab_not_open
+        * `rebirth_grab_full` - rebirth_grab_full
     MeRecord:
       type: object
       properties:
@@ -43067,6 +43188,11 @@ components:
           type: string
           nullable: true
           readOnly: true
+        rebirth_seat_held_until:
+          type: string
+          format: date-time
+          nullable: true
+          readOnly: true
         rebirth_target_hall:
           allOf:
           - $ref: '#/components/schemas/TargetHall'
@@ -44759,9 +44885,14 @@ components:
       - rebirth_continent_not_applicable
       - rebirth_form_not_applicable
       - rebirth_form_reason_required
+      - rebirth_grab_full
+      - rebirth_grab_not_open
       - rebirth_not_applicable
       - rebirth_not_approved
+      - rebirth_path_unlimited
       - rebirth_quota_full
+      - rebirth_seat_held
+      - rebirth_seat_required
       - rebirth_target_unavailable
       - rebuild_running
       - refused
@@ -45301,9 +45432,14 @@ components:
         * `rebirth_continent_not_applicable` - rebirth_continent_not_applicable
         * `rebirth_form_not_applicable` - rebirth_form_not_applicable
         * `rebirth_form_reason_required` - rebirth_form_reason_required
+        * `rebirth_grab_full` - rebirth_grab_full
+        * `rebirth_grab_not_open` - rebirth_grab_not_open
         * `rebirth_not_applicable` - rebirth_not_applicable
         * `rebirth_not_approved` - rebirth_not_approved
+        * `rebirth_path_unlimited` - rebirth_path_unlimited
         * `rebirth_quota_full` - rebirth_quota_full
+        * `rebirth_seat_held` - rebirth_seat_held
+        * `rebirth_seat_required` - rebirth_seat_required
         * `rebirth_target_unavailable` - rebirth_target_unavailable
         * `rebuild_running` - rebuild_running
         * `refused` - refused
@@ -46390,7 +46526,10 @@ components:
           nullable: true
         used:
           type: integer
+        held:
+          type: integer
       required:
+      - held
       - limit
       - rebirth_form
       - used
@@ -47567,6 +47706,16 @@ components:
       - masked
       - pending_review
       - hidden
+    SeatSourceEnum:
+      enum:
+      - QUEUE
+      - GRAB
+      - SPENT
+      type: string
+      description: |-
+        * `QUEUE` - 按等候先后
+        * `GRAB` - 抢到
+        * `SPENT` - 已用
     SeatableActor:
       type: object
       description: |-
@@ -48698,6 +48847,11 @@ components:
           type: string
           nullable: true
           readOnly: true
+        rebirth_seat_held_until:
+          type: string
+          format: date-time
+          nullable: true
+          readOnly: true
         rebirth_target_hall:
           allOf:
           - $ref: '#/components/schemas/TargetHall'
@@ -48754,6 +48908,7 @@ components:
       - name
       - owner_org_name
       - owner_org_name_en
+      - rebirth_seat_held_until
       - rebirth_target_hall
       - records
       - soul_code

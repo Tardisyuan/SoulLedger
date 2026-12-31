@@ -460,6 +460,19 @@ def _submitted_application():
     return account, rebirth.submit(SoulAccount.objects.get(pk=account.pk), "HUMAN", "愿为人")
 
 
+def _rebirth_seat():
+    from apps.reincarnation import seats
+    from apps.soul_accounts.models import RebirthApplication
+
+    account, application = _submitted_application()
+    RebirthApplication.objects.filter(pk=application.pk).update(status="APPROVED", decided_at=timezone.now())
+    hall = account.soul.tenant
+    hall.settings = {**(hall.settings or {}), "rebirth_monthly_quota": {"HUMAN": 1}}
+    hall.save(update_fields=["settings"])
+    return (lambda: seats.allot_for_tenant(hall),
+            lambda: RebirthApplication.objects.get(pk=application.pk).seat_month is not None, "REBIRTH_SEAT_TAKEN")
+
+
 def _rejected_application():
     """Submitted, then the workflow is rejected and the application follows (the real sync, uninjected)."""
     from apps.soul_accounts import rebirth
@@ -964,6 +977,7 @@ PATHS = {
     "complete_rebirth/SOUL_ACCOUNT_RETIRED": _rebirth("SOUL_ACCOUNT_RETIRED"),
     "rebirth_submit/REBIRTH_APPLICATION_SUBMITTED": _rebirth_submit,
     "rebirth_submit/WORKFLOW_CREATED": _rebirth_submit_workflow_created,
+    "rebirth_seat/REBIRTH_SEAT_TAKEN": _rebirth_seat,
     "rebirth_appeal/WORKFLOW_CREATED": _rebirth_appeal("WORKFLOW_CREATED"),
     "rebirth_appeal/REBIRTH_STATUS_CHANGED": _rebirth_appeal("REBIRTH_STATUS_CHANGED"),
     "rebirth_sync/REBIRTH_STATUS_CHANGED": _rebirth_sync,

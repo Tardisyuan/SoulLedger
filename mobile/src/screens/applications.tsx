@@ -7,6 +7,7 @@ import {
   type DesiredRebirthForm,
   type MeRebirthApplication,
   type MeRebirthApplicationList,
+  type MeRebirthSeat,
   type SoulErrorMessage,
 } from "@soulledger/core/api/soul";
 import { fetchFailureOf } from "@soulledger/core/api/client";
@@ -114,6 +115,67 @@ export function EligibilityCard({
   );
 }
 
+/**
+ * The month's rebirth places (user 2027-01-01): half by waiting order, half opened on the 1st to be taken here. A held
+ * place is said first; without one, the number in line, what is left, and the button. The server decides (`can_grab`).
+ */
+export function SeatCard({ seat, onChanged }: { seat: MeRebirthSeat; onChanged: () => void }) {
+  const theme = useTheme();
+  const { t } = useI18n();
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const grab = async () => {
+    setBusy(true);
+    try {
+      await soulApi.grabRebirthSeat();
+      toast(t("soul_app.seat.grabbed"));
+    } catch (e) {
+      const m = soulErrorMessage(e);
+      toast(t(m.key, m.params), "failure");
+    } finally {
+      setBusy(false);
+      onChanged();
+    }
+  };
+  const why = seat.reason ? soulCodeMessage(seat.reason) : null;
+  return (
+    <Block testID="rebirth-seat">
+      <View style={[styles.panel, { backgroundColor: theme.s1, borderColor: theme.hair }]}>
+        <SectionLabel>{t("soul_app.seat.title")}</SectionLabel>
+        {seat.held ? (
+          <>
+            <Txt variant="bodyLg">{t(`soul_app.seat.held_${seat.held}`)}</Txt>
+            <Txt variant="caption" tone="muted" style={styles.gap4}>
+              {t("soul_app.seat.held_until", { date: formatStamp(seat.held_until) ?? "" })}
+            </Txt>
+          </>
+        ) : (
+          <>
+            {seat.position ? <Txt testID="seat-position" variant="bodyLg">{t("soul_app.seat.position", { n: String(seat.position) })}</Txt> : null}
+            <Txt variant="caption" tone="muted" style={styles.gap4}>{t("soul_app.seat.queue_left", { n: String(seat.queue_left ?? 0) })}</Txt>
+            <Txt variant="caption" tone="muted" style={styles.gap4}>{t("soul_app.seat.grab_left", { n: String(seat.grab_left ?? 0) })}</Txt>
+            <View style={styles.gap10}>
+              <Button
+                testID="grab-seat"
+                title={t(busy ? "soul_app.seat.grabbing" : "soul_app.seat.grab")}
+                onPress={() => void grab()}
+                disabled={!seat.can_grab || busy}
+                reasonTestID="grab-reason"
+                reason={why ? t(why.key, why.params) : undefined}
+              />
+            </View>
+            {!seat.can_grab && seat.opens_at ? (
+              <Txt testID="seat-opens" variant="caption" tone="muted" style={styles.gap4}>
+                {t("soul_app.seat.next_open", { date: formatStamp(seat.opens_at) ?? "" })}
+              </Txt>
+            ) : null}
+          </>
+        )}
+      </View>
+    </Block>
+  );
+}
+
 /** `gone`: its detail turned out to be gone (O-c) -- greyed, and it opens nothing. */
 function ApplicationRow({ a, onOpen, gone }: { a: MeRebirthApplication; onOpen: () => void; gone?: boolean }) {
   const theme = useTheme();
@@ -187,6 +249,7 @@ export function ApplicationsScreen({ landed }: { landed?: boolean } = {}) {
       ) : (
         <FadeIn>
           <ResidenceNote />
+          {list.data.seat ? <SeatCard seat={list.data.seat} onChanged={() => void list.reload()} /> : null}
           <EligibilityCard list={list.data} onApply={() => navigation.navigate("NewApplication")} onChanged={() => void list.reload()} landed={landed} />
           {/* No terminal-cosmology variant: the civilizations without rebirth have no 转生 tab (v4; removed 2026-11-06). */}
           {list.data.results.length === 0 ? (

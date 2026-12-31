@@ -116,6 +116,9 @@ REGISTRY: tuple[JobSpec, ...] = (
     # 外域选站提醒(第四十三批,apps/workflow/segments.py::remind_due):停在外域门口的流程每天提醒那个域一次,
     # 满 3 天告诉发起殿的管理员一次。按发起殿一行(流程按租户存)。每天 01:30(UTC);条件写在 UPDATE 里,重跑不重发。
     JobSpec("workflow.pick_reminders_for_tenant", TENANT, "30 1 * * *", max_runtime=600),
+    # 转世名额(用户 2027-01-01,apps/reincarnation/seats.py):按等候先后的那一半发给排在最前的灵魂,再催办占满 7 天
+    # 还没办的。每天 00:10(UTC),所以每月 1 日先发排队的,12:00 才开抢。幂等,漏跑一天由第二天补上。
+    JobSpec("reincarnation.rebirth_seats_for_tenant", TENANT, "10 0 * * *", max_runtime=1800),
     # 余额月快照(apps/ledger/snapshots.py):仪表盘「平均余额 · 较上月」的上月那一半。
     # 每天覆盖当月那一行,所以过去的月份留下的是它最后一天 23:55(UTC)的值;漏跑一天
     # 只是那个月停在前一天。一条聚合查询加一次 upsert。

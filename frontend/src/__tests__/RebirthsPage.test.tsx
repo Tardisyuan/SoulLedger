@@ -126,6 +126,17 @@ describe("已批准、待办转世 (走查 2026-12-30)", () => {
     expect(second).toHaveTextContent(tZh("rebirths.awaiting.to", { hall: "希腊冥界" }));
   });
 
+  it("占着名额的写明几号前办;过了期写已超期", async () => {
+    mockedApi.awaiting.mockResolvedValue({ data: { count: 2, results: [
+      { ...waiting, seat_held_until: "2020-01-08T00:00:00Z" },
+      { ...waiting, id: "a2", seat_held_until: "2999-01-08T00:00:00Z" },
+    ] } });
+    renderPage();
+    const [late, due] = within(await screen.findByTestId("rebirths-awaiting")).getAllByTestId("awaiting-seat");
+    expect(late).toHaveTextContent("已超期");
+    expect(due).not.toHaveTextContent("已超期");
+  });
+
   it("没有人在等就不画这一栏", async () => {
     renderPage();
     await screen.findByRole("link", { name: "周阿满" });

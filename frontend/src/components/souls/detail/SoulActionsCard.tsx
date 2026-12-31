@@ -11,7 +11,7 @@ import { Button } from "@/src/components/ui/Button";
 import { SelectField, TextField } from "@/src/components/ui/Field";
 import { SoupBlock } from "@/src/components/souls/detail/SoupBlock";
 import { fatedText, lifespanNotYet } from "@/src/components/souls/detail/CapturePanel";
-import { formatHistoricalDate } from "@/lib/utils";
+import { formatHistoricalDate, formatListDate } from "@/lib/utils";
 
 /** 四大部洲(docs/07 §人道),`Soul.Continent` 的次序。 */
 const CONTINENTS = ["DONGSHENG", "NANZHAN", "XINIU", "BEIJULU"] as const;
@@ -80,7 +80,9 @@ export function SoulActionsCard({
   const { t, locale } = useI18n();
   // 本月配额(第五十一批 Q-3):满了的道照样能选,选了它按钮置灰,下面写拒绝那句话 ——
   // 不放一个点了必然被拒的按钮。灵魂留在原处(待转世)。
-  const chosen = quota?.find((r) => r.rebirth_form === rebirthForm);
+  // 灵魂已占着这一道的名额(2027-01-01):名额是它的,满了也照办。
+  const seatUntil = soul?.rebirth_seat_held_until && (!sixPaths || rebirthForm === desiredRebirthForm) ? soul.rebirth_seat_held_until : null;
+  const chosen = seatUntil ? undefined : quota?.find((r) => r.rebirth_form === rebirthForm);
   const full =
     quotaRefusal && quotaRefusal.rebirth_form === rebirthForm
       ? quotaRefusal
@@ -233,6 +235,11 @@ export function SoulActionsCard({
                     </p>
                   )}
                 </div>
+              )}
+              {seatUntil && (
+                <p data-testid="rebirth-seat-held" className="mb-2 text-xs text-[oklch(var(--color-ink))]">
+                  {t("souls.detail.rebirth_seat_held", { date: formatListDate(seatUntil, locale) ?? "" })}
+                </p>
               )}
               {soul.rebirth_target_hall && (
                 <p data-testid="rebirth-target-hall" className="mb-2 text-xs text-[oklch(var(--color-ink))]">

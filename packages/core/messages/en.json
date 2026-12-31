@@ -350,6 +350,7 @@
       "REINCARNATION_TRIGGERED": "Reincarnation triggered",
       "REINCARNATION_COMPLETED": "Reincarnation completed",
       "REBIRTH_ARRIVED": "Arrived by rebirth",
+      "REBIRTH_SEAT_TAKEN": "Rebirth place taken",
       "KARMA_RECALCULATED": "Ledger recalculated",
       "WORKFLOW_CREATED": "Workflow created",
       "WORKFLOW_ASSIGNED": "Workflow assigned",
@@ -703,7 +704,8 @@
         "stage_future": "to do",
         "stage_na": "not applicable"
       },
-      "lifespan_not_yet": "The fated date is {{date}}; the death is not recorded before then."
+      "lifespan_not_yet": "The fated date is {{date}}; the death is not recorded before then.",
+      "rebirth_seat_held": "This soul holds a rebirth place, due by {{date}}."
     },
     "date_problem_filter": "Problems only",
     "balance_not_applicable": "Not applicable — see soul detail",
@@ -4762,7 +4764,8 @@
         "gr": {
           "BLISS": "{{name}} dwells in the Isles of the Blessed forever; there is no next life."
         }
-      }
+      },
+      "rebirth_seat_required": "Other souls are ahead of {{name}}. The places left go by waiting order, or are taken by souls in the App."
     },
     "next_continent": "Continent of the next life · optional",
     "next_continent_same": "Same as this life",
@@ -4896,8 +4899,8 @@
       "cooldown_hint": "Days after the last final rejection before a soul may apply again; 0 to 365, empty uses the default of 30",
       "cooldown_invalid": "Enter a whole number from 0 to 365",
       "rebirth_quota_title": "Rebirth quota",
-      "rebirth_quota_body": "The most rebirths each path may take in a month. Leave blank for no limit. When a path is full, souls wait among those awaiting rebirth until next month or until the limit is raised.",
-      "rebirth_quota_body_single": "The most rebirths this hall may take in a month. Leave blank for no limit. When it is full, souls wait among those awaiting rebirth until next month or until the limit is raised.",
+      "rebirth_quota_body": "The most rebirths each path may take in a month. Leave blank for no limit. When a path is full, souls wait among those awaiting rebirth until next month or until the limit is raised. With a limit, half the places go by waiting order and half open on the 1st for souls to take in the App.",
+      "rebirth_quota_body_single": "The most rebirths this hall may take in a month. Leave blank for no limit. When it is full, souls wait among those awaiting rebirth until next month or until the limit is raised. With a limit, half the places go by waiting order and half open on the 1st for souls to take in the App.",
       "rebirth_quota_single_row": "Rebirths a month",
       "rebirth_quota_unlimited": "No limit",
       "rebirth_quota_limit_col": "Monthly limit",
@@ -5055,7 +5058,8 @@
       "authentication_prune_expired_push_registrations": "Deactivate push registrations whose sign-in has expired",
       "soul_accounts_prune_data_exports": "Delete expired data exports",
       "audit_prune_retained_data": "Prune expired operational data (delivery logs, read notices, inactive devices)",
-      "workflow_pick_reminders_for_tenant": "Remind realms to pick stations"
+      "workflow_pick_reminders_for_tenant": "Remind realms to pick stations",
+      "reincarnation_rebirth_seats_for_tenant": "Give rebirth places by waiting order"
     },
     "status": {
       "PENDING": "Queued",
@@ -5561,7 +5565,14 @@
       "invalid_days": "That number of days is outside the allowed range.",
       "sentence_in_progress_by_civ": {
         "cn": "Your sentence plan is not finished (a term not yet served counts). You can apply once it is complete."
-      }
+      },
+      "soup_not_taken": "You have not taken Meng Po’s soup yet. Once the hall records it, you can wait in line and take a place",
+      "not_in_line": "You cannot wait for a place right now. Please write to the hall",
+      "rebirth_grab_not_open": "This month’s places are not open yet",
+      "rebirth_grab_full": "This month’s open places are all taken",
+      "rebirth_seat_held": "You already hold a place",
+      "rebirth_path_unlimited": "This path has no limit this month; no place is needed",
+      "rebirth_not_approved": "Your rebirth application is not approved yet"
     },
     "lexicon": {
       "eg": {
@@ -6654,6 +6665,19 @@
     },
     "stale": {
       "line": "Showing what was here at {{time}} · couldn’t refresh"
+    },
+    "seat": {
+      "title": "Rebirth places this month",
+      "held_QUEUE": "A place is held for you by waiting order.",
+      "held_GRAB": "You took one of this month’s places.",
+      "held_until": "The hall should do the rebirth by {{date}}. If it is late, the place is still yours.",
+      "position": "You are number {{n}} in line",
+      "queue_left": "{{n}} left by waiting order",
+      "grab_left": "{{n}} left to take",
+      "grab": "Take a place",
+      "grabbing": "Taking a place…",
+      "grabbed": "Done: the place is held for you",
+      "next_open": "Next opening: {{date}}"
     }
   },
   "soul_push": {
@@ -7179,6 +7203,14 @@
     "soul_reborn_here": {
       "title": "A soul was reborn into this hall",
       "body": "{{soul}} was reborn into this hall from {{tenant}}."
+    },
+    "rebirth_seat_given": {
+      "title": "Your turn for rebirth",
+      "body": "A rebirth place this month is held for you by waiting order. The hall will do the rebirth; the place will not be taken back."
+    },
+    "rebirth_seat_overdue": {
+      "title": "Rebirth place waiting over 7 days",
+      "body": "{{soul}} has held a rebirth place for 7 days and has not been reborn. Please do the rebirth soon."
     },
     "cooldown_decided_approved": {
       "title": "Cooldown shortening decided",
@@ -9168,7 +9200,9 @@
     "awaiting": {
       "title": "Approved, rebirth to be done",
       "to": "To {{hall}}",
-      "approved_on": "Approved {{date}}"
+      "approved_on": "Approved {{date}}",
+      "seat": "Place held · due by {{date}}",
+      "seat_overdue": "Place held · was due by {{date}}, overdue"
     },
     "all_forms": "All forms",
     "quota": {

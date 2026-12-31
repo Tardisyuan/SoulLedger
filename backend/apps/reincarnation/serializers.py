@@ -1,12 +1,15 @@
 """
 REST serializers for Reincarnation app.
 """
+import datetime
+
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from apps.core.field_permissions import SoulFieldRulesMixin
 from apps.core.tenant_fields import tenant_scoped
 from apps.reincarnation.models import SIX_PATHS, RebirthForm, Reincarnation
+from apps.reincarnation.seats import held_until
 from apps.reincarnation.services import needs_soup
 from apps.soul_accounts.models import RebirthApplication
 from apps.soul_accounts.rebirth import target_hall_of
@@ -87,7 +90,9 @@ class RebirthQuotaUsageSerializer(serializers.Serializer):
 
     rebirth_form = serializers.CharField()
     limit = serializers.IntegerField(allow_null=True)
+    #: Places taken this month: rebirths done, and places held by a soul whose rebirth is still to be done (`held`).
     used = serializers.IntegerField()
+    held = serializers.IntegerField()
 
 
 class ReincarnationSerializer(serializers.ModelSerializer):
@@ -121,6 +126,12 @@ class AwaitingRebirthSerializer(SoulFieldRulesMixin, serializers.ModelSerializer
     soup_taken_at = serializers.DateTimeField(source="soul.soup_taken_at", read_only=True, allow_null=True)
     target_hall = serializers.SerializerMethodField()
 
+    #: The held place's last day; past = the hall is late (the place stays the soul's). Null = no place held.
+    seat_held_until = serializers.SerializerMethodField()
+
+    def get_seat_held_until(self, obj) -> datetime.datetime | None:
+        return held_until(obj)
+
     def get_needs_soup(self, obj) -> bool:
         return needs_soup(obj.soul)
 
@@ -132,7 +143,7 @@ class AwaitingRebirthSerializer(SoulFieldRulesMixin, serializers.ModelSerializer
         model = RebirthApplication
         fields = [
             "id", "soul", "soul_name", "soul_code", "civilization", "desired_form", "decided_at", "needs_soup",
-            "soup_taken_at", "target_hall",
+            "soup_taken_at", "target_hall", "seat_source", "seat_held_until",
         ]
         read_only_fields = fields
 

@@ -1,6 +1,8 @@
 """
 REST serializers for Soul app.
 """
+import datetime
+
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
@@ -776,6 +778,8 @@ class SoulSerializer(ArchiveSerializerMixin, FieldPermissionMixin, serializers.M
     allow_duplicate = serializers.BooleanField(write_only=True, required=False, default=False)
     # 本世已批准的转生申请里灵魂选的道(用户 2026-10-29):办转世时默认选它,改了要写原因。没有为 null。
     desired_rebirth_form = serializers.SerializerMethodField()
+    #: A rebirth place this soul holds for `desired_rebirth_form`: its last day (`reincarnation/seats.py`); null = none.
+    rebirth_seat_held_until = serializers.SerializerMethodField()
     # 跨文明投生的目标殿(`get_rebirth_target_hall`)。
     rebirth_target_hall = serializers.SerializerMethodField()
     # 死亡日期改不了了(`_refuse_death_date_edit`):非在世、已有日期、且开过案。没开案的可以更正(用户 2026-12-30)。
@@ -837,6 +841,14 @@ class SoulSerializer(ArchiveSerializerMixin, FieldPermissionMixin, serializers.M
 
         return approved_desired_form(obj)
 
+    def get_rebirth_seat_held_until(self, obj) -> datetime.datetime | None:
+        from apps.reincarnation import seats
+
+        if obj.current_state != SoulState.REINCARNATING:
+            return None
+        application = seats.application_of(obj)
+        return seats.held_until(application) if application is not None else None
+
     def get_death_date_locked(self, obj) -> bool:
         return obj.current_state != SoulState.ALIVE and obj.death_year is not None and obj.judgments.exists()
 
@@ -860,7 +872,7 @@ class SoulSerializer(ArchiveSerializerMixin, FieldPermissionMixin, serializers.M
             "description", "merit_score", "demerit_score",
             "karmic_balance", "create_time", "update_time", "records",
             "date_problems", "life_index", "inherited_merit", "inherited_demerit",
-            "soup_taken_at", "desired_rebirth_form", "rebirth_target_hall", "death_date_locked", "owner_org", "owner_org_name", "owner_org_name_en", "allow_duplicate",
+            "soup_taken_at", "desired_rebirth_form", "rebirth_seat_held_until", "rebirth_target_hall", "death_date_locked", "owner_org", "owner_org_name", "owner_org_name_en", "allow_duplicate",
             *ARCHIVE_FIELDS,
         ]
         read_only_fields = [

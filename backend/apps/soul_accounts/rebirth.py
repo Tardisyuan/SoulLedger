@@ -522,7 +522,7 @@ def sync_from_workflow(workflow_id):
         _log_status_change(application, old)
         transaction.on_commit(lambda: _notify_status_change(application))
         if new == RebirthApplicationStatus.APPROVED:
-            transaction.on_commit(lambda: _notify_rebirth_ready(application))
+            transaction.on_commit(lambda: tell_rebirth_officers(application, "rebirth_ready"))
     return application
 
 
@@ -569,8 +569,9 @@ def _notify_status_change(application):
     )
 
 
-def _notify_rebirth_ready(application):
-    """Approved: the soul's home hall is told, so somebody does the rebirth (user 2026-12-30). Those who may do it
+def tell_rebirth_officers(application, kind):
+    """The soul's home hall is told, so somebody does the rebirth (user 2026-12-30): `rebirth_ready` on approval,
+    `rebirth_seat_overdue` while a held place waits past its days (`reincarnation/seats.py`). Those who may do it
     (`reincarnation.reborn`) and those who may only record the soup (`reincarnation.manage`); a hall with neither
     falls back to the administrators who answer for it. Best-effort, after the transaction."""
 
@@ -578,7 +579,7 @@ def _notify_rebirth_ready(application):
     hall = soul.home_tenant_id
     people = {u.pk: u for u in (*holders_or_hall_less_admins(hall, "reincarnation.reborn"),
                                 *holders([hall], "reincarnation.manage"))}
-    params = {"kind": "rebirth_ready", "soul": soul.name}
+    params = {"kind": kind, "soul": soul.name}
     title, body = messages.render(messages.DEFAULT_LOCALE, params["kind"], params)
     for user in people.values():
         EventService.notify_user(user, title=title, message=body, notification_type="SYSTEM",

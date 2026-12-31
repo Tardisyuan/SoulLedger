@@ -574,11 +574,31 @@ class MeRebirthEligibilitySerializer(serializers.Serializer):
     cooldown_until = serializers.DateTimeField(allow_null=True)
 
 
+class MeRebirthSeatSerializer(serializers.Serializer):
+    """The soul's place in this month's rebirth quota (`apps/reincarnation/seats.py::state_of`)."""
+    rebirth_form = serializers.CharField()
+    #: QUEUE / GRAB while a place is held, with the last day the hall has to do the rebirth; null = none held.
+    held = serializers.ChoiceField(choices=["QUEUE", "GRAB"], allow_null=True)
+    held_until = serializers.DateTimeField(allow_null=True)
+    limit = serializers.IntegerField(allow_null=True)
+    #: 1 = first in line; null = holding a place, or not in line yet (`reason`).
+    position = serializers.IntegerField(allow_null=True)
+    queue_left = serializers.IntegerField(allow_null=True)
+    grab_left = serializers.IntegerField(allow_null=True)
+    #: The next time open places are released.
+    opens_at = serializers.DateTimeField(allow_null=True)
+    can_grab = serializers.BooleanField()
+    reason = serializers.ChoiceField(
+        choices=["soup_not_taken", "not_in_line", "rebirth_grab_not_open", "rebirth_grab_full"], allow_null=True)
+
+
 class MeRebirthApplicationListSerializer(MeRebirthEligibilitySerializer):
     results = MeRebirthApplicationSerializer(many=True)
     #: 冷却期内才有意义:能不能申请缩短,以及本世最近一份缩短申请(待决 / 已批准 / 已驳回)。
     can_shorten_cooldown = serializers.BooleanField()
     cooldown_shortening = MeCooldownShorteningSerializer(allow_null=True)
+    #: 已批准、这一道本月有上限时才有:占着的名额,或排第几、还剩几个可抢。
+    seat = MeRebirthSeatSerializer(allow_null=True)
 
 
 # OTHER 不收:灵魂只能选六道之一;希腊灵魂不带这个字段,服务端记 OTHER(`rebirth.submit`)。

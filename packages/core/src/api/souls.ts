@@ -159,6 +159,8 @@ export interface Soul extends SoulBase, ArchiveFields {
   owner_org_name_en?: string | null;
   /** 本世已批准的转生申请里灵魂选的道;办转世时默认选它,改道要写原因(2026-10-29)。没有为 null。 */
   desired_rebirth_form?: string | null;
+  /** The last day of the rebirth place this soul holds for `desired_rebirth_form`; null = none held. */
+  rebirth_seat_held_until?: string | null;
   /** The hall of another civilization its approved rebirth goes to, while it awaits rebirth; null = its own. */
   rebirth_target_hall?: { code: string; display_name: string } | null;
   /** The date of death can no longer be corrected: a case has opened on it. */

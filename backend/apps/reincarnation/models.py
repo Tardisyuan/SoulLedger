@@ -118,6 +118,10 @@ class Reincarnation(AuditUserFields, models.Model):
     to_tenant = models.ForeignKey("tenants.Tenant", on_delete=models.SET_NULL, null=True, blank=True,
                                   related_name="+")
 
+    #: 这次转世用的是哪个月的名额、怎么得的(`apps/reincarnation/seats.py`)。空 = 此前的行,按 `reincarnated_at` 的月份算。
+    quota_month = models.DateField(null=True, blank=True)
+    quota_source = models.CharField(max_length=10, blank=True, default="")
+
     class Meta:
         ordering = ["-reincarnated_at"]
         verbose_name = "Reincarnation"

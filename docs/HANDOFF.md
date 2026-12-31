@@ -66,6 +66,8 @@
 
 - pillow 出修复版后升级,并去掉 `.github/workflows/ci.yml` 与 `security.yml` 里的 `--ignore-vuln CVE-2026-137940`。
 - 上模拟器验:灵魂端减少动态时栈转场改淡入是否引起页面重挂载;问一问抽屉 80ms 淡入;官员端滑卡的新缓动。
+- 上模拟器验:灵魂端转生申请页的「本月转生名额」一块(排第几、抢名额、已占名额三种样子;`mobile/src/screens/applications.tsx::SeatCard`)。
+  规则在 `backend/apps/reincarnation/seats.py`;占到名额时灵魂只收站内通知,每月开抢前没有推送提醒。
 - 两端不一致、等 Design 定的:眉题字距(网页 0.1em / App 0.08em)、App 禁用按钮字色与次按钮边框、App 焦点环颜色、按钮字重、标签内距、通用行退出 240 还是 160(都已写进第六十八批提示词)。
 
 - 问数(ask-data)真模型:测试后端没配模型 key,配好后用 `manage.py ask_data` 试。

@@ -19,6 +19,7 @@ from apps.authentication.throttles import RefreshThrottle
 from apps.core.cache import count_in_window
 from apps.core.idempotency import idempotent
 from apps.core.problems import ProblemSerializer, problem
+from apps.reincarnation import seats
 from apps.soul_accounts import mfa as soul_mfa
 from apps.soul_accounts import rebirth
 from apps.soul_accounts import services as svc
@@ -37,6 +38,7 @@ from apps.soul_accounts.serializers import (
     MeProfileSerializer,
     MeRebirthApplicationListSerializer,
     MeRebirthApplicationSerializer,
+    MeRebirthSeatSerializer,
     MeSentencePlanSerializer,
     MeTenantSerializer,
     MeWelcomedRequestSerializer,
@@ -430,11 +432,13 @@ class MeRebirthApplicationsView(SoulAPIView):
                 .select_related("workflow__current_node", "appeal_workflow__current_node"))
         can_shorten, _, _ = rebirth.cooldown_shortening_eligibility(account)
         shortening = rebirth.current_cooldown_shortening(account)
+        seat = seats.state_of(account.soul)
         return Response({
             "can_apply": can, "reason": reason, "cooldown_until": until,
             "results": MeRebirthApplicationSerializer(rows, many=True, context={"account": account}).data,
             "can_shorten_cooldown": can_shorten,
             "cooldown_shortening": MeCooldownShorteningSerializer(shortening).data if shortening else None,
+            "seat": MeRebirthSeatSerializer(seat).data if seat else None,
         })
 
     @extend_schema(request=RebirthApplicationCreateSerializer,
@@ -446,6 +450,14 @@ class MeRebirthApplicationsView(SoulAPIView):
         application = rebirth.submit(self.account, **body.validated_data)
         return Response(MeRebirthApplicationSerializer(application, context={"account": self.account}).data,
                         status=status.HTTP_201_CREATED)
+
+
+class MeRebirthSeatView(SoulAPIView):
+    """Take one of this month's open rebirth places. The state is `seat` of `GET rebirth-applications/`."""
+
+    @extend_schema(request=None, responses={200: MeRebirthSeatSerializer, 403: SoulErrorSerializer, 409: SoulErrorSerializer})
+    def post(self, request):
+        return Response(MeRebirthSeatSerializer(seats.grab(self.account.soul_id)).data)
 
 
 class MeRebirthApplicationDetailView(SoulAPIView):

@@ -1,6 +1,7 @@
 """
 REST views for Reincarnation app.
 """
+from django.db.models import F
 from drf_spectacular.utils import extend_schema
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
@@ -92,11 +93,12 @@ class ReincarnationViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUse
     @extend_schema(responses=AwaitingRebirthSerializer(many=True))
     @action(detail=False, methods=["get"], serializer_class=AwaitingRebirthSerializer, filterset_fields=None)
     def awaiting(self, request):
-        """Approved applications whose rebirth is still to be done, the longest waiting first, with whether the soup
+        """Approved applications whose rebirth is still to be done: held places first (oldest first), then the longest
+        waiting, with whether the soup
         was drunk (user 2026-12-30). An account is retired by its rebirth, so a live one is this life's."""
         rows = RebirthApplication.objects.filter(
             status=RebirthApplicationStatus.APPROVED, soul__current_state=SoulState.REINCARNATING,
-        ).select_related("soul__home_tenant", "soul__tenant").order_by("decided_at", "pk")
+        ).select_related("soul__home_tenant", "soul__tenant").order_by(F("seat_held_at").asc(nulls_last=True), "decided_at", "pk")
         rows = DataScopeFilter.through_soul(request, scope_to_tenant(rows, request, field="soul__home_tenant"))
         # Accounts are control rows, the applications a shard's: ids first, no join (ProgrammingError when sharded).
         accounts = list(rows.order_by().values_list("account_id", flat=True))

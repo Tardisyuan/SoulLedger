@@ -300,6 +300,17 @@ describe("SoulDetailPage — monthly rebirth quota (第五十一批 Q-3)", () =>
     expect(screen.getByRole("button", { name: /souls\.detail\.reincarnate/ })).toBeEnabled();
   });
 
+  it("a soul that holds a place on its path is not stopped by a full month", async () => {
+    mockQuota.mockResolvedValue({ data: [{ rebirth_form: "HUMAN", limit: 20, used: 20, held: 1 }] });
+    mockSoulsGet.mockResolvedValue({
+      data: { ...disposedSoul, desired_rebirth_form: "HUMAN", rebirth_seat_held_until: "2027-01-08T00:00:00Z" },
+    });
+    renderPage();
+    expect(await screen.findByTestId("rebirth-seat-held")).toBeInTheDocument();
+    expect(screen.queryByTestId("rebirth-quota-full")).toBeNull();
+    expect(screen.getByRole("button", { name: /souls\.detail\.reincarnate/ })).toBeEnabled();
+  });
+
   it("a 409 rebirth_quota_full (taken meanwhile) leaves the sentence in the card, not a toast", async () => {
     mockReborn.mockRejectedValue({
       response: { status: 409, data: { code: "rebirth_quota_full", rebirth_form: "HUMAN", limit: 20, used: 20 } },

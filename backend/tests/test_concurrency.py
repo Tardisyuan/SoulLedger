@@ -1196,6 +1196,8 @@ def test_the_postgres_only_set_is_the_set_we_think_it_is():
     #: 里面两个名字在这个文件里根本不存在。
     here = "tests/test_concurrency.py::"
     expected = sorted([
+        # 2027-01-01: two souls take the last open rebirth place at once; the hall's row lock lets one through.
+        "tests/test_rebirth_seats.py::test_two_souls_at_once_cannot_both_take_the_last_place",
         # BD-09 (2026-09-13): a decision that waits on the workflow row lock
         # and must re-read the workflow once it has it. SQLite has no row
         # lock to wait on. Its serial counterpart,

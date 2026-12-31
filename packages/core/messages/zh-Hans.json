@@ -350,6 +350,7 @@
       "REINCARNATION_TRIGGERED": "轮回触发",
       "REINCARNATION_COMPLETED": "轮回完成",
       "REBIRTH_ARRIVED": "转世到达",
+      "REBIRTH_SEAT_TAKEN": "占到转生名额",
       "KARMA_RECALCULATED": "业力重算",
       "WORKFLOW_CREATED": "工作流创建",
       "WORKFLOW_ASSIGNED": "工作流指派",
@@ -703,7 +704,8 @@
         "stage_future": "待办",
         "stage_na": "不适用"
       },
-      "lifespan_not_yet": "阳寿到 {{date}}，未到之前不登记死亡。"
+      "lifespan_not_yet": "阳寿到 {{date}}，未到之前不登记死亡。",
+      "rebirth_seat_held": "这个灵魂已有转生名额，{{date}} 前办理。"
     },
     "date_problem_filter": "仅看有问题的",
     "balance_not_applicable": "不适用 — 详见灵魂详情",
@@ -4762,7 +4764,8 @@
         "gr": {
           "BLISS": "{{name}}永居至福岛，没有下一世。"
         }
-      }
+      },
+      "rebirth_seat_required": "{{name}}前面还有灵魂在等。剩下的名额按等候先后发，或由灵魂在 App 里抢。"
     },
     "next_continent": "下一世部洲 · 选填",
     "next_continent_same": "同本世",
@@ -4896,8 +4899,8 @@
       "cooldown_hint": "最近一次终局驳回之后这么多天内不能再申请;0 到 365,留空用默认 30 天",
       "cooldown_invalid": "请填 0 到 365 之间的整数",
       "rebirth_quota_title": "转生配额",
-      "rebirth_quota_body": "每道每月最多办几次转生。留空 = 不限。某道满了，灵魂留在原处等候转生，下月或调高后再办。",
-      "rebirth_quota_body_single": "每月最多办几次转生。留空 = 不限。满了，灵魂留在原处等候转生，下月或调高后再办。",
+      "rebirth_quota_body": "每道每月最多办几次转生。留空 = 不限。某道满了，灵魂留在原处等候转生，下月或调高后再办。有上限时，一半按等候先后发，一半每月 1 日开放给灵魂在 App 里抢。",
+      "rebirth_quota_body_single": "每月最多办几次转生。留空 = 不限。满了，灵魂留在原处等候转生，下月或调高后再办。有上限时，一半按等候先后发，一半每月 1 日开放给灵魂在 App 里抢。",
       "rebirth_quota_single_row": "每月转生",
       "rebirth_quota_unlimited": "不限",
       "rebirth_quota_limit_col": "每月上限",
@@ -5055,7 +5058,8 @@
       "authentication_prune_expired_push_registrations": "停用登录已到期的手机推送登记",
       "soul_accounts_prune_data_exports": "清理过期的资料导出",
       "audit_prune_retained_data": "清理过期的运行数据(投递记录、已读通知、停用设备等)",
-      "workflow_pick_reminders_for_tenant": "提醒外域选站"
+      "workflow_pick_reminders_for_tenant": "提醒外域选站",
+      "reincarnation_rebirth_seats_for_tenant": "按等候先后发转生名额"
     },
     "status": {
       "PENDING": "排队中",
@@ -5561,7 +5565,14 @@
       "invalid_days": "天数不在可选的范围内。",
       "sentence_in_progress_by_civ": {
         "cn": "受刑计划尚未完成（刑期未满也算），完成后才能申请转生。"
-      }
+      },
+      "soup_not_taken": "还没饮孟婆汤，殿里登记饮汤后才能排队和抢名额",
+      "not_in_line": "现在还不能排名额，请写信给殿司",
+      "rebirth_grab_not_open": "本月还没到开抢时间",
+      "rebirth_grab_full": "本月可以抢的名额已经抢完",
+      "rebirth_seat_held": "你已经有名额了",
+      "rebirth_path_unlimited": "这一道本月不限名额，不用抢",
+      "rebirth_not_approved": "转生申请还没获批，不能抢名额"
     },
     "lexicon": {
       "eg": {
@@ -6654,6 +6665,19 @@
     },
     "stale": {
       "line": "显示的是 {{time}} 的内容 · 刷新没成功"
+    },
+    "seat": {
+      "title": "本月转生名额",
+      "held_QUEUE": "按等候先后，名额已经留给你。",
+      "held_GRAB": "你抢到了本月的名额。",
+      "held_until": "殿里应在 {{date}} 前办理。过期没办是殿里超时，名额仍归你。",
+      "position": "你排在第 {{n}} 位",
+      "queue_left": "按等候先后的名额还剩 {{n}} 个",
+      "grab_left": "可以抢的名额还剩 {{n}} 个",
+      "grab": "抢一个名额",
+      "grabbing": "正在抢…",
+      "grabbed": "抢到了，名额已留给你",
+      "next_open": "下次开抢：{{date}}"
     }
   },
   "soul_push": {
@@ -7179,6 +7203,14 @@
     "soul_reborn_here": {
       "title": "有灵魂投生到本殿",
       "body": "灵魂「{{soul}}」由 {{tenant}} 办理转世，已投生到本殿。"
+    },
+    "rebirth_seat_given": {
+      "title": "轮到你转生了",
+      "body": "本月的转生名额已按等候先后留给你，等殿里办理。名额不会收回。"
+    },
+    "rebirth_seat_overdue": {
+      "title": "转生名额待办已超过 7 天",
+      "body": "灵魂「{{soul}}」已有转生名额，满 7 天还没办理转生，请尽快办理。"
     },
     "cooldown_decided_approved": {
       "title": "缩短冷却申请有了结果",
@@ -9168,7 +9200,9 @@
     "awaiting": {
       "title": "已批准、待办转生",
       "to": "投生到{{hall}}",
-      "approved_on": "{{date}} 批准"
+      "approved_on": "{{date}} 批准",
+      "seat": "已有名额 · {{date}} 前办理",
+      "seat_overdue": "已有名额 · 应于 {{date}} 前办理，已超期"
     },
     "all_forms": "全部形态",
     "quota": {
