@@ -63,8 +63,8 @@ export const ZH = {
   satisfaction: "应偿补赎多少",
   penance: "已行补赎多少",
   unavailableExplanation:
-    "该灵魂所属租户尚未映射到任何文明宇宙观，因此没有可呈现的解读——仅显示下方原始账目。",
-  unavailableCta: "请为该租户配置文明映射以启用解读。",
+    "该灵魂所在的殿还没有对应到哪个文明,所以没有可呈现的解读,只显示下方的原始账目。",
+  unavailableCta: "给这座殿配上文明,就能看到解读。",
   // The tenfold rule now sits at the apex of the fork, stated once for both
   // roads, so neither road's caption carries the multiple any more.
   repaymentRule: "每桩皆以 10 倍偿还——两道同此一律",

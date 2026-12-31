@@ -18,7 +18,7 @@ MESSAGES = {
         "sentence_node_active": {"title": "去处节点开始", "body": "灵魂「{{soul}}」已到达，去处计划第 {{order}} 站在 {{tenant}} 开始执行。", "title_by_civ": {"cn": "受刑节点开始"}, "body_by_civ": {"cn": "灵魂「{{soul}}」已到达，受刑计划第 {{order}} 站在 {{tenant}} 开始执行。"}},
         "sentence_node_done": {"title": "去处节点结束", "body": "灵魂「{{soul}}」去处计划第 {{order}} 站（{{tenant}}）已结束。", "title_by_civ": {"cn": "受刑节点结束"}, "body_by_civ": {"cn": "灵魂「{{soul}}」受刑计划第 {{order}} 站（{{tenant}}）已结束。"}},
         "sentence_node_settled": {"title": "到了最后的去处", "body": "灵魂「{{soul}}」去处计划第 {{order}} 站（{{tenant}}）是最后的去处，之后不再去别处。"},
-        "sentence_node_waiting": {"title": "刑满暂留", "body": "灵魂「{{soul}}」在 {{tenant}} 的第 {{order}} 站刑满，因有未结案审判暂留当地；结案或撤案后回归。"},
+        "sentence_node_waiting": {"title": "期满暂留", "body": "灵魂「{{soul}}」在 {{tenant}} 的第 {{order}} 站已期满，因有未结案审判暂留当地；结案或撤案后回归。"},
         "sentence_node_refused": {"title": "去处节点被拒", "body": "{{tenant}} 拒绝了灵魂「{{soul}}」去处计划第 {{order}} 站的调拨，该节点已退回待执行。", "title_by_civ": {"cn": "受刑节点被拒"}, "body_by_civ": {"cn": "{{tenant}} 拒绝了灵魂「{{soul}}」受刑计划第 {{order}} 站的调拨，该节点已退回待执行。"}},
         "sentence_node_not_dispatched": {"title": "去处节点未能发起调拨", "body": "灵魂「{{soul}}」去处计划第 {{order}} 站（{{tenant}}）没能发起调拨，该节点仍待执行，请处理后重新发起。", "title_by_civ": {"cn": "受刑节点未能发起调拨"}, "body_by_civ": {"cn": "灵魂「{{soul}}」受刑计划第 {{order}} 站（{{tenant}}）没能发起调拨，该节点仍待执行，请处理后重新发起。"}},
         "sentence_plan_completed": {"title": "去处计划完成", "body": "灵魂「{{soul}}」的去处计划已全部完成。", "title_by_civ": {"cn": "受刑计划完成"}, "body_by_civ": {"cn": "灵魂「{{soul}}」的受刑计划已全部完成。"}},
