@@ -27,6 +27,9 @@ async function concludeOpen(page: Page, name: string, verdict: "PASSED" | "FAILE
   if (await reasons.isVisible()) await reasons.locator("input:not([disabled])").first().check({ force: true });
   if (await next.isVisible()) await next.click();
   await final.first().click();
+  // The layer says so once the write has answered. Leaving the page before that drops the write; `current-ruling` is no
+  // sign of it — the desk draws one for screen readers before anything is stamped (flaky 2026-12-31).
+  await expect(page.getByTestId("confirm-layer").getByText(zh("judgment.desk.recorded"))).toBeVisible();
 }
 
 test("the judge claims a case, concludes it, and a disposition comes out", async ({ page, context }) => {
@@ -34,9 +37,9 @@ test("the judge claims a case, concludes it, and a disposition comes out", async
   await enter(page, "judge");
   const name = await claimFirst(page);
   await concludeOpen(page, name, "FAILED");
-  await expect(page.getByTestId("current-ruling").or(page.getByTestId("concluded-balance")).first()).toBeVisible();
 
   await page.goto("/judgment");
+  await expect(page.getByTestId("queue-row").first()).toBeVisible();
   await expect(page.getByTestId("queue-group-mine").getByText(name)).toHaveCount(0);
   await page.goto("/disposition");
   await expect(page.locator("main").getByText(name).first()).toBeVisible();
@@ -81,7 +84,6 @@ for (const reduced of [false, true]) {
     const name = await claimFirst(page);
     await concludeOpen(page, name, "FAILED");
     const layer = page.getByTestId("confirm-layer");
-    await expect(layer.getByText("判决已写入记录。")).toBeVisible();
     const seal = layer.getByTestId("seal");
     await expect(seal).toBeVisible(); // 印真的落了 —— 不然下面量的是一枚不存在的印
     await expect(seal).toHaveClass(/\bstamp-in\b/);
