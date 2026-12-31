@@ -83,7 +83,8 @@ from tests.sentence_plan_support import execute_only, serve  # noqa: E402
 random.seed(20261102)
 NOW = timezone.now()
 
-CITY_GODS = {"CN_DIYU": "都城隍", "EU_HEAVEN_HELL": "Saint Peter's Gate", "EG_DUAT": "Thoth's Scribes", "GR_HADES": "Charon's Ferry"}
+#: City gods and earth gods are Diyu's alone (`city_gods_diyu_only`, `tudi_gods_diyu_only`).
+CITY_GODS = {"CN_DIYU": "都城隍"}
 
 # Roles follow docs/ (user 2026-11-07, EU-3 / EU-23 / EG-8). Europe: Christ is the one judge, at the particular
 # judgment (docs/01_欧洲天堂地狱整体架构.md §一, CCC 1021-1022) — so the demo judge is Christ, and Minos, who only
@@ -636,10 +637,10 @@ def seed_social(tenants):
 
 def seed_death_sync(tenants):
     for code, t in tenants.items():
-        god = CityGod.all_objects.filter(tenant=t).first()
-        suffix = "土地" if code == "CN_DIYU" else " Earth God"
-        for name, regions in [(f"{PLACES[code][0]}{suffix}", PLACES[code][:2]), (f"{PLACES[code][2]}{suffix}", PLACES[code][2:4])]:
-            TudiGod.objects.get_or_create(tenant=t, name=name, defaults={"regions": regions, "city_god": god})
+        if code == "CN_DIYU":
+            god = CityGod.all_objects.filter(tenant=t).first()
+            for name, regions in [(f"{PLACES[code][0]}土地", PLACES[code][:2]), (f"{PLACES[code][2]}土地", PLACES[code][2:4])]:
+                TudiGod.objects.get_or_create(tenant=t, name=name, defaults={"regions": regions, "city_god": god})
         key = ExternalApiKey.objects.create(tenant=t, name=f"{code} 阳间户籍同步", system_type="GOVERNMENT",
                                             key_hash=f"demo-{code}", key_prefix="sl_demo_")
         WebhookConfig.objects.create(tenant=t, api_key=key, url=f"https://registry.underworld.example/{code.lower()}/hook",
