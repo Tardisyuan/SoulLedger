@@ -4,7 +4,8 @@ import { localName } from "@soulledger/core/domain/localName";
 import { useState } from "react";
 import Link from "next/link";
 import { organizationNotEmptyOf, type Organization, type OrganizationNotEmpty } from "@soulledger/core/api";
-import { CIVILIZATION_OPTIONS, isCivilizationOption, type CivilizationOption } from "@soulledger/core/config/civilizations";
+import { problemFieldCodes } from "@soulledger/core/api/client";
+import { CIVILIZATION_OPTIONS } from "@soulledger/core/config/civilizations";
 import { useDeleteOrganization, useSaveOrganization } from "@soulledger/core/hooks/useOrganizations";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { Button } from "@/src/components/ui/Button";
@@ -67,14 +68,12 @@ function OrganizationForm({
   const [name, setName] = useState(editing?.name ?? "");
   const [nameEn, setNameEn] = useState(editing?.name_en ?? "");
   const [code, setCode] = useState(editing?.code ?? "");
-  const [category, setCategory] = useState<CivilizationOption>(
-    (editing ? editing.category : mode.kind === "create" ? mode.parent?.category : undefined) ?? CIVILIZATION_OPTIONS[0],
-  );
   const [parent, setParent] = useState<number | null>(editing ? editing.parent : mode.kind === "create" ? mode.parent?.id ?? null : null);
   const [sort, setSort] = useState(String(editing?.sort ?? 0));
   const parentOrg = organizations.find((o) => o.id === parent);
-  // 挂在某个上级之下就随上级的文明(一棵树不跨文明)。
-  const effectiveCategory = parentOrg?.category ?? category;
+  // 文明随上级(一棵树不跨文明),这里只显示、不能选;还没选上级时先写清单里那一家。
+  const category = parentOrg?.category ?? editing?.category ?? organizations[0]?.category ?? CIVILIZATION_OPTIONS[0];
+  const codeRefusal = problemFieldCodes(save.error).code;
   const disabledIds = editing ? selfAndDescendants(editing, organizations) : new Set<number>();
   // 每殿只有一个根(后端 org/0010 建):新建与移动都要选上级;只有根自己编辑时上级仍为空(数据范围 B1)。
   const parentOk = parent !== null || (editing !== null && editing.parent === null);
@@ -85,7 +84,7 @@ function OrganizationForm({
     save.mutate(
       {
         id: editing?.id,
-        data: { name: name.trim(), name_en: nameEn.trim(), code: code.trim(), category: effectiveCategory, parent, sort: Number(sort) || 0 },
+        data: { name: name.trim(), name_en: nameEn.trim(), code: code.trim(), category, parent, sort: Number(sort) || 0 },
       },
       { onSuccess: onClose },
     );
@@ -116,12 +115,22 @@ function OrganizationForm({
       >
         <TextField label={t("org.form.name")} required value={name} maxLength={100} onChange={(e) => setName(e.target.value)} />
         <TextField label={t("common.name_en")} value={nameEn} maxLength={200} onChange={(e) => setNameEn(e.target.value)} />
-        <TextField label={t("tenants.code")} required mono value={code} maxLength={50} onChange={(e) => setCode(e.target.value)} />
+        <TextField
+          label={t("tenants.code")}
+          required
+          mono
+          value={code}
+          maxLength={50}
+          error={codeRefusal && t(codeRefusal.includes("unique") ? "org.form.code_taken" : "org.failed")}
+          onChange={(e) => {
+            setCode(e.target.value);
+            save.reset();
+          }}
+        />
         <SelectField
           label={t("souls.civilization")}
-          value={effectiveCategory}
-          disabled={Boolean(parentOrg)}
-          onChange={(e) => isCivilizationOption(e.target.value) && setCategory(e.target.value)}
+          value={category}
+          disabled
           options={CIVILIZATION_OPTIONS.map((c) => ({ value: c, label: t(`organization.civilizations.${c}`) }))}
         />
         <TextField label={t("menus.order")} type="number" value={sort} onChange={(e) => setSort(e.target.value)} />

@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { organizationNotEmptyOf, organizationsApi, type OrganizationInput } from "../api/index";
+import { problemFieldCodes } from "../api/client";
 import { notify } from "../platform/index";
 import { organizationKeys } from "../query_keys";
 
@@ -25,7 +26,10 @@ export function useSaveOrganization() {
       qc.invalidateQueries({ queryKey: ORGANIZATIONS });
       notify("org.saved", "success");
     },
-    onError: () => notify("org.failed", "error"),
+    // A refused code is said under its field (`OrganizationFormDialog`).
+    onError: (error) => {
+      if (!problemFieldCodes(error).code) notify("org.failed", "error");
+    },
   });
 }
 

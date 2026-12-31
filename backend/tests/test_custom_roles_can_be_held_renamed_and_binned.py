@@ -270,3 +270,10 @@ def test_the_role_serializer_says_which_roles_are_builtin(world):
     by_name = {r["name"]: r for r in response.data}
     assert by_name["ADMIN"]["is_builtin"] is True
     assert by_name["SCRIBE"]["is_builtin"] is False
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(("name", "status"), [("书记", 400), ("CLERK", 201)])
+def test_a_role_code_is_ascii_letters(world, name, status):
+    response = world["client"].post(f"{ROLES}create/", {"name": name, "display_name": "书记"}, format="json")
+    assert response.status_code == status, response.content

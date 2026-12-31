@@ -112,8 +112,8 @@ function RoleForm({ isOpen, onClose, onSubmit, isPending, error, title, initialD
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder={t("permissions.role_name_placeholder")}
-          readOnly={initialData?.is_builtin === true}
-          description={initialData?.is_builtin ? t("permissions.role_name_builtin_hint") : undefined}
+          readOnly={Boolean(initialData)}
+          description={t(initialData?.is_builtin ? "permissions.role_name_builtin_hint" : "permissions.role_name_hint")}
         />
         {/* `description` above: the TextField wires `aria-describedby` to it. */}
         <TextField

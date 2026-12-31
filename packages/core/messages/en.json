@@ -1192,7 +1192,8 @@
     "confirm_delete_action": "Confirm Delete",
     "roles_title": "Role Management",
     "create_role": "Create Role",
-    "role_name_label": "Role Name *",
+    "role_name_label": "Role code *",
+    "role_name_hint": "Capital letters and underscores only; it cannot be changed later. Screens show the display name below",
     "role_name_placeholder": "e.g. MODERATOR",
     "role_name_builtin_hint": "Built-in role: the name is fixed (the code compares it by literal); the display name can change",
     "display_name_label": "Display Name *",
@@ -9014,6 +9015,7 @@
       "parent_hint": "Changing the parent moves the unit. Sub-units and people move with it.",
       "save": "Save"
     },
+      "code_taken": "This code is already in use",
     "delete_blocked_title": "“{{name}}” can’t be deleted yet",
     "delete_blocked_body": {
       "both": "It still has {{units}} sub-units and {{people}} people. Move them to another unit first, then delete.",

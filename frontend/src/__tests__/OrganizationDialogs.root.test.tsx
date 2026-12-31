@@ -15,9 +15,10 @@ jest.mock("@/src/contexts/I18nContext", () => ({
 }));
 
 const mockMutateDelete = jest.fn();
+let mockSaveError: unknown = null;
 jest.mock("@soulledger/core/hooks/useOrganizations", () => ({
   useDeleteOrganization: () => ({ mutate: mockMutateDelete, isPending: false }),
-  useSaveOrganization: () => ({ mutate: jest.fn(), isPending: false }),
+  useSaveOrganization: () => ({ mutate: jest.fn(), reset: jest.fn(), isPending: false, error: mockSaveError }),
 }));
 
 const root: Organization = { id: 1, name: "中国地府", code: "ROOT_CN_DIYU", category: "CHINESE", parent: null, level: 0, sort: 0 } as Organization;
@@ -38,6 +39,16 @@ test("creating a unit without a parent cannot be saved; picking one enables save
   expect(saveButton()).toBeDisabled();
   fireEvent.click(screen.getByRole("radio", { name: /第一殿/ }));
   expect(saveButton()).not.toBeDisabled();
+});
+
+test("the civilization follows the parent and is not a choice; a taken code is said under its field", () => {
+  mockSaveError = { response: { status: 400, data: { errors: [{ field: "code", code: "unique", detail: "exists" }] } } };
+  render(<OrganizationFormDialog mode={{ kind: "create", parent: hall }} organizations={[root, hall]} onClose={() => {}} />);
+  mockSaveError = null;
+  expect(screen.getByLabelText(/souls.civilization/)).toBeDisabled();
+  expect(screen.getByLabelText(/souls.civilization/)).toHaveValue("CHINESE");
+  expect(screen.getByLabelText(/tenants.code/)).toHaveAccessibleDescription("org.form.code_taken");
+  expect(screen.queryByText("org.failed")).toBeNull();
 });
 
 test("moving a non-root unit to the top is refused; the root itself can still be edited", () => {

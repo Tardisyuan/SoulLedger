@@ -239,3 +239,20 @@ class TestDispositionViewSetDataScope:
         assert response.status_code == 200
         assert response.data["count"] == 1
         assert response.data["results"][0]["id"] == str(dispositions["pending"].pk)
+
+
+@pytest.mark.django_db
+def test_only_mine_still_shows_the_events_of_the_souls_i_registered(cn_tenant, judge_user, judge_role, orgs):
+    """An event has no person of its own: whoever may open the soul reads its events."""
+    from apps.events.models import SoulEvent
+    from apps.perm.filters import DataScopeFilter
+
+    scope("JUDGE", "SELF")
+    mine = Soul.objects.create(name="Mine", tenant=cn_tenant, owner_org=orgs["B"], create_user=judge_user)
+    other = Soul.objects.create(name="Other", tenant=cn_tenant, owner_org=orgs["B"])
+    for soul in (mine, other):
+        SoulEvent.objects.create(soul=soul, event_type="SOUL_CREATED", tenant=cn_tenant)
+    request = RequestFactory().get("/")
+    request.user = judge_user
+    seen = DataScopeFilter.filter_queryset(request, SoulEvent.objects.all(), SoulEvent)
+    assert {e.soul_id for e in seen} == {mine.pk}

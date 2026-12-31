@@ -190,6 +190,10 @@ def test_the_api_does_not_create_a_root_or_turn_a_unit_into_one(admin, cn_admin_
         "/api/v1/organizations/", {"name": "新", "code": "B1_NEW", "category": "CHINESE", "parent": root.pk}, format="json",
     )
     assert res.status_code == 201, res.data
+    # A unit is of its hall's civilization.
+    wrong = admin.post("/api/v1/organizations/", {"name": "错", "code": "B1_EU", "category": "EUROPEAN", "parent": root.pk}, format="json")
+    assert wrong.status_code == 400 and "category" in field_errors(wrong), wrong.data
+    assert not Organization.objects.filter(code="B1_EU").exists()
     res = admin.patch(f"/api/v1/organizations/{res.data['id']}/", {"parent": None}, format="json")
     assert res.status_code == 400, res.data
     assert Organization.objects.get(code="B1_NEW").parent_id == root.pk
