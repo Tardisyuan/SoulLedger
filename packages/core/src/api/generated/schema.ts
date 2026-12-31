@@ -6436,7 +6436,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * @description ViewSet for user notifications.
+         * @description ViewSet for user notifications. No create: a notification is written by the system (`notify_user`), never posted.
          *
          *     list: GET /api/v1/notifications/ - List user's notifications
          *     mark_read: POST /api/v1/notifications/{id}/mark_read/ - Mark single notification as read
@@ -6444,14 +6444,7 @@ export interface paths {
          */
         get: operations["v1_notifications_list"];
         put?: never;
-        /**
-         * @description ViewSet for user notifications.
-         *
-         *     list: GET /api/v1/notifications/ - List user's notifications
-         *     mark_read: POST /api/v1/notifications/{id}/mark_read/ - Mark single notification as read
-         *     mark_all_read: POST /api/v1/notifications/mark_all_read/ - Mark all notifications as read
-         */
-        post: operations["v1_notifications_create"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -6466,7 +6459,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * @description ViewSet for user notifications.
+         * @description ViewSet for user notifications. No create: a notification is written by the system (`notify_user`), never posted.
          *
          *     list: GET /api/v1/notifications/ - List user's notifications
          *     mark_read: POST /api/v1/notifications/{id}/mark_read/ - Mark single notification as read
@@ -6474,7 +6467,7 @@ export interface paths {
          */
         get: operations["v1_notifications_retrieve"];
         /**
-         * @description ViewSet for user notifications.
+         * @description ViewSet for user notifications. No create: a notification is written by the system (`notify_user`), never posted.
          *
          *     list: GET /api/v1/notifications/ - List user's notifications
          *     mark_read: POST /api/v1/notifications/{id}/mark_read/ - Mark single notification as read
@@ -6483,7 +6476,7 @@ export interface paths {
         put: operations["v1_notifications_update"];
         post?: never;
         /**
-         * @description ViewSet for user notifications.
+         * @description ViewSet for user notifications. No create: a notification is written by the system (`notify_user`), never posted.
          *
          *     list: GET /api/v1/notifications/ - List user's notifications
          *     mark_read: POST /api/v1/notifications/{id}/mark_read/ - Mark single notification as read
@@ -6493,7 +6486,7 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * @description ViewSet for user notifications.
+         * @description ViewSet for user notifications. No create: a notification is written by the system (`notify_user`), never posted.
          *
          *     list: GET /api/v1/notifications/ - List user's notifications
          *     mark_read: POST /api/v1/notifications/{id}/mark_read/ - Mark single notification as read
@@ -37276,31 +37269,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaginatedUserNotificationListList"];
-                };
-            };
-        };
-    };
-    v1_notifications_create: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["UserNotification"];
-                "application/x-www-form-urlencoded": components["schemas"]["UserNotification"];
-                "multipart/form-data": components["schemas"]["UserNotification"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UserNotification"];
                 };
             };
         };
