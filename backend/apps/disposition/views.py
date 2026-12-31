@@ -381,7 +381,7 @@ class DispositionViewSet(CodenameViewSetMixin, TenantQuerySetMixin, DataScopeVie
             serializer_class=DispositionSerializer,
             columns=[
                 ("Disposition ID", "id"), ("Soul", "soul_name", "name"), ("Section", "section"),
-                ("Verdict", "verdict"), ("Realm", "realm_code"), ("Sentence Years", "sentence_years"),
+                ("Verdict", "verdict"), ("Realm", "realm_name"), ("Sentence Years", "sentence_years"),
                 ("Eternal", "is_eternal"), ("Memory Reset", "memory_reset"), ("Executed", "is_executed"),
                 ("Term Start", "term_start"), ("Executed At", "executed_at"), ("Term End", "term_end"),
                 ("Expired At", "expired_at"), ("Notes", "notes"), ("Created At", "created_at"),

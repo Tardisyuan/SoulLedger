@@ -60,7 +60,7 @@ def rows(tenant):
 
 
 def _csv(response):
-    return list(csv.reader(io.StringIO(response.content.decode())))
+    return list(csv.reader(io.StringIO(response.content.decode("utf-8-sig"))))
 
 
 @pytest.mark.django_db
@@ -73,7 +73,7 @@ def test_the_file_is_the_list_for_the_same_filters_and_nothing_from_another_tena
     header, *body = _csv(response)
     assert header[:6] == ["Timestamp", "Tenant", "User", "Action", "Resource", "Resource ID"]
     assert len(body) == listed == 3
-    assert {r[1] for r in body} == {"CN_DIYU"}
+    assert {r[1] for r in body} == {Tenant.objects.get(code="CN_DIYU").hall_name_in("en")}
     assert "9" not in {r[5] for r in body}
 
 

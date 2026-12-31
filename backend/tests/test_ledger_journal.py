@@ -243,7 +243,7 @@ def _csv(response):
     import csv
     import io
 
-    return list(csv.reader(io.StringIO(response.content.decode())))
+    return list(csv.reader(io.StringIO(response.content.decode("utf-8-sig"))))
 
 
 @pytest.mark.django_db

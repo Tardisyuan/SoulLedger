@@ -38,7 +38,7 @@ def _client(user, tenant):
 def _table(response):
     assert response.status_code == 200, response.content
     assert response["Content-Type"].startswith("text/csv")
-    header, *rows = list(csv.reader(io.StringIO(response.content.decode())))
+    header, *rows = list(csv.reader(io.StringIO(response.content.decode("utf-8-sig"))))
     return header, rows
 
 

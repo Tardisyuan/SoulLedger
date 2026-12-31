@@ -64,7 +64,7 @@ def world(db):
 def _rows(response):
     assert response.status_code == 200, response.content
     assert response["Content-Type"].startswith("text/csv")
-    header, *rows = list(csv.reader(io.StringIO(response.content.decode())))
+    header, *rows = list(csv.reader(io.StringIO(response.content.decode("utf-8-sig"))))
     assert header[:2] == ["Soul ID", "Name"]
     return rows
 
@@ -81,6 +81,14 @@ def test_the_file_holds_exactly_the_selected_souls(world):
     assert sorted(r[1] for r in rows) == sorted(["甲魂", "乙魂"])
     assert [r[0] for r in rows if r[1] == "乙魂"] == [str(a.pk)]
     assert len(rows) == 2
+
+
+@pytest.mark.django_db
+def test_birth_date_and_origin_are_in_the_file(world):
+    a = world["souls"][0]
+    Soul.objects.filter(pk=a.pk).update(birth_year=-44, birth_month=3, origin_location="洛阳")
+    [row] = _rows(world["reader"].get(URL, {"ids": _ids(a)}))
+    assert row[-2:] == ["'-0044-03", "洛阳"]
 
 
 @pytest.mark.django_db

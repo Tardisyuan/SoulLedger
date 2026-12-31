@@ -30,7 +30,7 @@ def export(api_client, cn_admin_user):
     def run():
         res = api_client.get("/api/v1/users/export_csv/")
         assert res.status_code == 200, res.status_code
-        return list(csv.reader(io.StringIO(res.content.decode())))
+        return list(csv.reader(io.StringIO(res.content.decode("utf-8-sig"))))
 
     return run
 

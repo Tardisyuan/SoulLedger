@@ -93,7 +93,7 @@ def test_the_journal_hides_row_weights_and_a_searched_soul_s_totals(hall):
 
     res = viewer.get("/api/v1/ledger/journal/export/")
     assert res.status_code == 200
-    row = next(csv.reader(io.StringIO(res.content.decode().splitlines()[1])))
+    row = next(csv.reader(io.StringIO(res.content.decode("utf-8-sig").splitlines()[1])))
     assert row[-2:] == ["", ""]
 
 
@@ -107,7 +107,7 @@ def test_an_average_over_one_soul_is_hidden(hall):
 
 def _row(response, name):
     assert response.status_code == 200, response.content
-    rows = list(csv.DictReader(io.StringIO(response.content.decode())))
+    rows = list(csv.DictReader(io.StringIO(response.content.decode("utf-8-sig"))))
     return next(r for r in rows if r["Name"] == name)
 
 

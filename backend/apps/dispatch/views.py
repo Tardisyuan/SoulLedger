@@ -830,7 +830,7 @@ class CrossTenantJudgmentViewSet(AuditUserViewSetMixin, CodenameViewSetMixin,
             serializer_class=CrossTenantJudgmentListSerializer,
             columns=[
                 ("Case ID", "id"), ("Title", "title"), ("Initiating Hall", "initiating_tenant_code"),
-                ("Initiating Hall Name", "initiating_tenant_display_name"), ("Status", "status"),
+                ("Status", "status"),
                 ("Concluded At", "concluded_at"), ("Conclusion", "conclusion_type"),
             ],
             filename="cross_judgments_export.csv",

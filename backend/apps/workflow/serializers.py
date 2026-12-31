@@ -9,6 +9,7 @@ from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 from rest_framework.exceptions import APIException
 
+from apps.core.export_labels import in_chinese
 from apps.core.locale import locale_from_context
 from apps.core.problems import Problem
 from apps.core.reason import StrictTextField
@@ -1128,6 +1129,7 @@ class ApprovalWorkflowExportSerializer(ApprovalWorkflowListSerializer):
     was exported is not a property of the instance.
     """
 
+    workflow_name = serializers.SerializerMethodField()
     current_node_name = serializers.SerializerMethodField()
     initiator = serializers.SerializerMethodField()
     duration_minutes = serializers.SerializerMethodField()
@@ -1135,8 +1137,15 @@ class ApprovalWorkflowExportSerializer(ApprovalWorkflowListSerializer):
     class Meta(ApprovalWorkflowListSerializer.Meta):
         fields = ApprovalWorkflowListSerializer.Meta.fields + ["current_node_name", "initiator", "duration_minutes"]
 
+    def _own(self, chinese, english) -> str:
+        return chinese if in_chinese(locale_from_context(self.context)) else english or chinese
+
+    def get_workflow_name(self, obj) -> str:
+        return self._own(obj.workflow_name, obj.workflow_name_en)
+
     def get_current_node_name(self, obj) -> str:
-        return obj.current_node.node_name if obj.current_node_id else ""
+        node = obj.current_node
+        return self._own(node.node_name, node.node_name_en) if node else ""
 
     def get_initiator(self, obj) -> str:
         user = obj.create_user

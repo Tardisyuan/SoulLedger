@@ -43,7 +43,7 @@ def _client(user, tenant):
 def _table(response):
     assert response.status_code == 200, response.content
     assert response["Content-Type"].startswith("text/csv")
-    header, *rows = list(csv.reader(io.StringIO(response.content.decode())))
+    header, *rows = list(csv.reader(io.StringIO(response.content.decode("utf-8-sig"))))
     return header, rows
 
 
@@ -104,7 +104,7 @@ def test_dispatch_export_hides_other_peoples_drafts(world):
 
 def test_dispatch_export_applies_the_list_filters_and_sections(world):
     _, rows = _table(world["client_a"].get(DISPATCH, {"status": "DRAFT"}))
-    assert [r[5] for r in rows] == ["DRAFT"]
+    assert [r[5] for r in rows] == ["Draft"]
     _, rows = _table(world["client_b"].get(DISPATCH, {"section": "proposed"}))
     assert [r[0] for r in rows] == [str(world["d_ab"].pk)]
     _, rows = _table(world["client_b"].get(DISPATCH, {"section": "history"}))
@@ -134,7 +134,7 @@ def test_cross_export_covers_initiator_and_participant_but_not_a_stranger(world)
 def test_cross_export_has_only_the_list_serializer_fields(world):
     header, rows = _table(world["client_b"].get(CROSS))
     assert header == [
-        "Case ID", "Title", "Initiating Hall", "Initiating Hall Name", "Status", "Concluded At", "Conclusion",
+        "Case ID", "Title", "Initiating Hall", "Status", "Concluded At", "Conclusion",
     ]
     text = "".join(",".join(r) for r in rows)
     assert "secret description" not in text

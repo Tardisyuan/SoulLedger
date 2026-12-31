@@ -576,11 +576,20 @@ def format_death_date(soul) -> str:
     """CSV-friendly death date, preserving BCE years the legacy
     soul.death_date property can't represent. year-month-day / year-month
     / year, zero-padded to 4 digits (sign kept for BCE)."""
-    if soul.death_year is None:
+    return _format_date(soul.death_year, soul.death_month, soul.death_day)
+
+
+def format_birth_date(soul) -> str:
+    """`format_death_date` for the birth date."""
+    return _format_date(soul.birth_year, soul.birth_month, soul.birth_day)
+
+
+def _format_date(year, month, day) -> str:
+    if year is None:
         return ""
-    parts = [f"{soul.death_year:05d}" if soul.death_year < 0 else f"{soul.death_year:04d}"]
-    if soul.death_month is not None:
-        parts.append(f"{soul.death_month:02d}")
-        if soul.death_day is not None:
-            parts.append(f"{soul.death_day:02d}")
+    parts = [f"{year:05d}" if year < 0 else f"{year:04d}"]
+    if month is not None:
+        parts.append(f"{month:02d}")
+        if day is not None:
+            parts.append(f"{day:02d}")
     return "-".join(parts)
