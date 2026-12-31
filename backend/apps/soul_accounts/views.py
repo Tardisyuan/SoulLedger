@@ -11,7 +11,9 @@
 from django.db import transaction
 from django.db.models import Case, DateTimeField, DurationField, ExpressionWrapper, F, IntegerField, Q, Value, When
 from django.shortcuts import get_object_or_404
-from drf_spectacular.utils import OpenApiResponse, extend_schema
+from django.utils import timezone
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -20,7 +22,7 @@ from rest_framework.views import APIView
 from apps.core.permissions import CodenamePermission, TenantPermission
 from apps.core.problems import problem
 from apps.core.shard_reads import CONTROL_ALIAS, cut_over, with_fanout, write_cut
-from apps.core.tenant import scope_to_tenant
+from apps.core.tenant import may_act_for_hall, scope_to_tenant
 from apps.core.viewsets import CodenameViewSetMixin
 from apps.perm.filters import DataScopeFilter
 from apps.soul_accounts import mfa, rebirth
@@ -34,6 +36,8 @@ from apps.soul_accounts.models import (
     SoulAccount,
 )
 from apps.soul_accounts.serializers import (
+    BatchResetRequestSerializer,
+    BatchResetResponseSerializer,
     CooldownShorteningApproveSerializer,
     CooldownShorteningCountsSerializer,
     CooldownShorteningRejectSerializer,
@@ -86,6 +90,12 @@ def _apply_contacts(soul, data):
     svc.apply_contacts(soul, data.get("contact_email", ""), data.get("contact_phone", ""))
 
 
+def refuse_unless_home_hall(request, soul):
+    """初始密码与两步验证只由灵魂的原属殿办;殿里没有在任殿管理员时由上级管理员代办,审计写明(用户 2027-01-01)。"""
+    if not may_act_for_hall(request.user, soul.home_tenant_id):
+        raise svc.SoulAccountError("只有本殿官员能办理;殿里没有殿管理员时由系统管理员代办。", "not_home_hall", 403)
+
+
 class SoulAccountViewSet(CodenameViewSetMixin, viewsets.ReadOnlyModelViewSet):
     """账号链:`GET /soul-accounts/accounts/?soul=<uuid>` 按 cycle 升序给出该灵魂各世账号。"""
 
@@ -96,6 +106,7 @@ class SoulAccountViewSet(CodenameViewSetMixin, viewsets.ReadOnlyModelViewSet):
         "retrieve": ["soul_account.read"],
         "provision": ["soul_account.manage"],
         "reset_credential": ["soul_account.manage"],
+        "batch_reset_credential": ["soul_account.manage"],
     }
     serializer_class = SoulAccountSerializer
     queryset = SoulAccount.objects.all()
@@ -142,6 +153,7 @@ class SoulAccountViewSet(CodenameViewSetMixin, viewsets.ReadOnlyModelViewSet):
     @action(detail=True, methods=["post"], url_path="reset-credential")
     def reset_credential(self, request, pk=None):
         account = self.get_object()
+        refuse_unless_home_hall(request, account.soul)
         body = ResetRequestSerializer(data=request.data)
         body.is_valid(raise_exception=True)
         with transaction.atomic():
@@ -150,13 +162,35 @@ class SoulAccountViewSet(CodenameViewSetMixin, viewsets.ReadOnlyModelViewSet):
         credential.refresh_from_db()
         return Response(InitialCredentialSerializer(credential).data)
 
+    @extend_schema(request=BatchResetRequestSerializer, responses={200: BatchResetResponseSerializer})
+    @action(detail=False, methods=["post"], url_path="batch-reset-credential")
+    def batch_reset_credential(self, request):
+        """批量重置过期的初始密码(4-D2)。每个账号各自一个事务,一个不成不影响别的;逐个答结果,**不含密码**。"""
+        body = BatchResetRequestSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        wanted = list(dict.fromkeys(body.validated_data["accounts"]))
+        found = {a.pk: a for a in self.get_queryset().filter(pk__in=wanted)}
+        results = []
+        for pk in wanted:
+            account, code = found.get(pk), None
+            if account is None:
+                results.append({"account": pk, "soul_name": None, "code": "not_found"})
+                continue
+            try:
+                refuse_unless_home_hall(request, account.soul)
+                svc.reset_credential(account, actor=request.user, request=request, only_expired=True)
+            except svc.SoulAccountError as exc:
+                code = exc.code
+            results.append({"account": pk, "soul_name": account.soul.name, "code": code})
+        return Response(BatchResetResponseSerializer({"results": results}).data)
+
 
 class SoulAccountMfaResetView(APIView):
     """`POST /soul-accounts/accounts/{id}/reset-mfa/`:官员替灵魂关闭两步验证。
 
     码名 `souls.mfa_reset`(默认只 ADMIN,其它角色由管理员授予),不是 soul_account.manage。
-    **只关不开**;理由必填并写进审计行;只有灵魂的**原属殿**的官员能做(ADMIN 也一样 ——
-    租户豁免只放宽查询,不放宽「谁是本殿官员」);关闭后灵魂收到一条通知。"""
+    **只关不开**;理由必填并写进审计行;只有灵魂的**原属殿**的官员能做,殿里没有在任殿管理员时
+    由上级管理员代办(用户 2027-01-01);关闭后灵魂收到一条通知。"""
 
     permission_classes = [TenantPermission, CodenamePermission]
 
@@ -170,8 +204,7 @@ class SoulAccountMfaResetView(APIView):
     def post(self, request, pk):
         accounts = scoped_accounts(_hall_souls(request), pk=pk)
         account = get_object_or_404(accounts, pk=pk)
-        if request.user.tenant_id is None or request.user.tenant_id != account.soul.home_tenant_id:
-            return problem(403, "not_home_hall", "只有本殿官员能关闭灵魂的两步验证。")
+        refuse_unless_home_hall(request, account.soul)
         body = SoulMfaResetRequestSerializer(data=request.data)
         body.is_valid(raise_exception=True)
         mfa.reset_by_officer(account, actor=request.user, reason=body.validated_data["reason"], request=request)
@@ -195,6 +228,23 @@ class InitialCredentialViewSet(CodenameViewSetMixin, mixins.ListModelMixin, mixi
     serializer_class = InitialCredentialSerializer
     queryset = InitialCredential.objects.all()
     filterset_fields = ["status", "soul", "account"]
+
+    def get_object(self):
+        credential = super().get_object()
+        if self.action != "retrieve":
+            refuse_unless_home_hall(self.request, credential.soul)
+        return credential
+
+    def filter_queryset(self, queryset):
+        queryset = super().filter_queryset(queryset)
+        if self.action == "list" and self.request.query_params.get("reset_due") == "true":
+            return svc.undelivered_initial_passwords(queryset, until=timezone.now())
+        return queryset
+
+    @extend_schema(parameters=[OpenApiParameter(
+        "reset_due", OpenApiTypes.BOOL, description="只要初始密码已过期、灵魂还没改过密码的(可批量重置的那些)。")])
+    def list(self, request, *args, **kwargs):
+        return super().list(request, *args, **kwargs)
 
     def get_queryset(self):
         changed = svc.expire_due_credentials() + svc.release_stalled_credentials()
@@ -325,8 +375,6 @@ class OfficerCooldownShorteningViewSet(CodenameViewSetMixin, viewsets.ReadOnlyMo
         这里按本页范围内的殿各发一个 `When`,不依赖 JSON 到整数的方言转换(SQLite 与 PostgreSQL 一致)。
         """
         from datetime import timedelta
-
-        from django.utils import timezone
 
         from apps.tenants.models import Tenant
 

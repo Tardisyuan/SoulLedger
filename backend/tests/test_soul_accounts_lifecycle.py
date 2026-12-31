@@ -136,6 +136,8 @@ def test_no_channel_goes_to_pending_and_plaintext_is_viewable_exactly_once(cn_te
 
     delivered = client.post(f"/api/v1/soul-accounts/credentials/{credential.pk}/mark-delivered/")
     assert delivered.status_code == 200 and delivered.data["status"] == "DELIVERED"
+    again = client.post(f"/api/v1/soul-accounts/credentials/{credential.pk}/mark-delivered/")
+    assert again.status_code == 409 and again.data["code"] == "credential_already_delivered"
 
 
 def test_a_send_failure_lands_in_pending_and_retry_sends(cn_tenant, admin_user, settings,
@@ -282,13 +284,16 @@ def test_rebirth_retires_the_account_for_good_and_the_next_death_opens_a_linked_
     first.refresh_from_db()
     first.user.refresh_from_db()
     assert first.retired_at is not None and first.user.is_active is False
-    assert _login(soul.soul_code, password).status_code == 401
-    # 旧令牌:访问与刷新都失效。
+    # 密码对 → 说清是转生了(4-S14);密码错照旧不泄露。
+    assert _login(soul.soul_code, password).json()["code"] == "account_reincarnated"
+    assert _login(soul.soul_code, "wrong-" + password).json()["code"] == "invalid_credentials"
+    # 旧令牌:访问与刷新都失效,答同一句。
     client = APIClient()
     client.credentials(HTTP_AUTHORIZATION=f"Bearer {old_tokens['access']}")
-    assert client.get("/api/v1/me/").status_code == 401
-    assert APIClient().post("/api/v1/soul-auth/refresh/", {"refresh": old_tokens["refresh"]},
-                            format="json").status_code == 401
+    gone = client.get("/api/v1/me/")
+    assert (gone.status_code, gone.json()["code"]) == (401, "account_reincarnated")
+    gone = APIClient().post("/api/v1/soul-auth/refresh/", {"refresh": old_tokens["refresh"]}, format="json")
+    assert (gone.status_code, gone.json()["code"]) == (401, "account_reincarnated")
     # 官员不能重置一个已停用的账号。
     with pytest.raises(svc.SoulAccountError):
         svc.reset_credential(first)

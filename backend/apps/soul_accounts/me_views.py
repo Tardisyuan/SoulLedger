@@ -27,6 +27,7 @@ from apps.soul_accounts.authentication import (
     SOUL_RECYCLED,
     SoulJWTAuthentication,
     SoulRefreshToken,
+    retired_refusal_for,
     soul_is_recycled,
 )
 from apps.soul_accounts.models import RebirthApplication, SoulAccount
@@ -46,12 +47,14 @@ from apps.soul_accounts.serializers import (
     RebirthAppealSerializer,
     RebirthApplicationCreateSerializer,
     SoulErrorSerializer,
+    SoulHallSerializer,
     SoulLoginRequestSerializer,
     SoulLoginResponseSerializer,
     SoulMfaRequiredSerializer,
     SoulRefreshRequestSerializer,
     SoulTokenPairSerializer,
 )
+from apps.tenants.models import Tenant
 
 #: 三层,各 15 分钟一个窗口(2026-09-17 用户决定两层;2026-11-01 改成三层,review P2 #16):
 #: 同一灵魂编号、同一 IP 5 次失败 —— 挡一台机器对单个账号猜密码(强度与此前相同);
@@ -106,7 +109,11 @@ LOGIN_OUTCOME = PolymorphicProxySerializer(
 
 
 def _error(exc: svc.SoulAccountError):
-    return problem(exc.status, exc.code, str(exc))
+    extra = dict(exc.extra)
+    hall = extra.pop("hall", None)  # 初始密码过期(4-M3):密码对了才走到这里,带上原属殿与到殿办理的信息
+    if hall is not None:
+        extra["home_tenant"] = MeTenantSerializer(hall).data
+    return problem(exc.status, exc.code, str(exc), **extra)
 
 
 class IsCurrentSoulAccount(BasePermission):
@@ -116,7 +123,7 @@ class IsCurrentSoulAccount(BasePermission):
             return False
         if account.must_change_password and not getattr(view, "allowed_before_password_change", False):
             if svc.initial_password_expired(account):
-                raise PermissionDenied({"detail": "初始密码已过期。绑定了联系邮箱的,可以在登录页点「忘记密码」用邮箱自己重置;否则请联系官员重置。", "code": "initial_password_expired"})
+                raise PermissionDenied({"detail": "初始密码已过期。绑定了联系邮箱的,可以在登录页点「忘记密码」用邮箱自己重置;否则请联系殿司重置。", "code": "initial_password_expired"})
             raise PermissionDenied({"detail": "首次登录须先修改密码。", "code": "password_change_required"})
         return True
 
@@ -242,12 +249,29 @@ class SoulRefreshView(APIView):
         if user_id is not None and soul_is_recycled(SoulAccount.objects.filter(user_id=user_id).first()):
             return problem(status.HTTP_401_UNAUTHORIZED, **SOUL_RECYCLED)
 
+        retired = retired_refusal_for(user_id) if user_id is not None else None
+        if retired is not None:  # 转生 / 注销:说清是哪一种,不答「刷新令牌无效」(4-S14)
+            return problem(status.HTTP_401_UNAUTHORIZED, **retired)
+
         body = _Serializer(data=request.data)
         try:
             body.is_valid(raise_exception=True)
         except TokenError:
             return problem(status.HTTP_401_UNAUTHORIZED, "token_not_valid", "刷新令牌无效或已过期。")
         return Response(body.validated_data)
+
+
+class SoulHallsView(APIView):
+    """登录页「需要帮助」用的各殿到殿办理信息(4-M3):没登录的灵魂也要能看到去哪里办。只列启用中的殿,
+    只有殿名与 `visit`(管理员在租户设置里填的公开信息)。"""
+
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    @extend_schema(responses={200: SoulHallSerializer(many=True)})
+    def get(self, request):
+        halls = Tenant.objects.filter(is_active=True).order_by("code")
+        return Response(SoulHallSerializer(halls, many=True).data)
 
 
 class SoulLogoutView(APIView):
@@ -369,7 +393,7 @@ def build_lives(account, *, past: bool):
 
     put("records", SoulRecord.objects.filter(
         soul=soul, record_type__in=[RecordType.MERIT, RecordType.DEMERIT], **cycle_filter).order_by("recorded_at"))
-    put("judgments", Judgment.objects.filter(soul=soul, **cycle_filter).select_related("judge").order_by("created_at"))
+    put("judgments", Judgment.objects.filter(soul=soul, **cycle_filter).select_related("judge", "tenant", "soul").order_by("created_at"))
     put("dispositions", Disposition.objects.filter(soul=soul, **cycle_filter)
         .select_related("destination_realm").order_by("created_at"))
     put("rebirth_applications", RebirthApplication.objects.filter(soul=soul, **cycle_filter)

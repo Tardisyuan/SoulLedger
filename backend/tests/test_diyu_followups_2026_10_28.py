@@ -110,6 +110,7 @@ def test_a_soul_files_its_own_grievance_and_sees_where_it_stands(cn_tenant):
     assert res.status_code == 201, res.data
     assert (res.data["grievance_status"], res.data["can_file"], res.data["refusal_code"]) == (
         "FILED", False, "grievance_open")
+    assert res.data["grievance_filed_at"], "App 要用它写「已等 N 天」"
     assert [e.payload for e in _events(account.soul, "WANGSI_GRIEVANCE_FILED")] == [{
         "judgment_id": str(case.pk), "status": "FILED", "grievance_level": "", "via": "soul", "soul_id": str(account.soul.id)}]
 

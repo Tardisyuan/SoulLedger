@@ -813,11 +813,19 @@ class TestOfficerReset:
                                               format="json").status_code == 404
         assert mfa.is_enabled(soul) is True
 
-    def test_a_tenantless_admin_is_not_a_home_hall_officer(self, soul, django_user_model):
+    def test_a_tenantless_admin_may_only_while_the_hall_has_no_admin(self, soul, cn_admin_user, django_user_model):
+        """殿里有在任殿管理员:403;没有:系统管理员代办,审计写明(用户 2027-01-01,4-D4)。"""
         _enable(soul)
         root = django_user_model.objects.create_user(username="root", password="x", role="SYSTEM_ADMIN", tenant=None)
         response = officer_client(root).post(self._url(soul), {"reason": "全局管理员"}, format="json")
         assert response.status_code == 403 and response.data["code"] == "not_home_hall"
+        assert mfa.is_enabled(soul) is True
+
+        django_user_model.objects.filter(pk=cn_admin_user.pk).update(is_active=False)
+        response = officer_client(root).post(self._url(soul), {"reason": "全局管理员"}, format="json")
+        assert response.status_code == 200, response.data
+        assert mfa.is_enabled(soul) is False
+        assert AuditLog.objects.filter(user=root, changes__stand_in=True, description__startswith="代殿办理:").exists()
 
     def test_a_soul_token_cannot_call_it(self, soul):
         _enable(soul)

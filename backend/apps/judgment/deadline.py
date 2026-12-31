@@ -24,6 +24,8 @@ from zoneinfo import ZoneInfo
 from django.db.models import DateTimeField, ExpressionWrapper, F, Q
 from django.utils import timezone
 
+from apps.core.dates import hall_today
+from apps.judgment import confessions
 from apps.judgment.claims import ferry_barred, ferry_barred_q
 from apps.judgment.models import AT_CITY_GOD, DUAT_BARRED, NOT_CONCLUDED_Q
 from apps.tenants.models import Tenant
@@ -78,6 +80,35 @@ def remaining_seconds(judgment, now=None):
 def is_overdue(judgment, now=None) -> bool:
     left = remaining_seconds(judgment, now)
     return left is not None and left < 0 and judgment.deferred_at is None
+
+
+#: 灵魂的案子此刻在等什么(`waiting_of`)。前六个是开审之前,`until` 只有枉死城与防腐有;最后三个在殿里。
+WAITING_STEPS = ("CITY_GOD", "WANGSI", "EMBALMING", "NAMELESS", "IMPROPER_BURIAL", "FERRY",
+                 "DEFERRED", "CONFESSIONS", "HEARING")
+
+
+def waiting_of(judgment) -> dict | None:
+    """灵魂端「在等哪一步、等到哪天、判官的期限」(用户 2027-01-01,4-D9);已结案为 None。
+    与官员认领被拒的理由(`claims._assert_not_held`)同一个次序,读的是同几列。"""
+    if judgment.is_concluded:
+        return None
+    until = None
+    held = judgment.held_until and judgment.held_until > hall_today(judgment.tenant)
+    if judgment.duat_stage in DUAT_BARRED:
+        step = str(judgment.duat_stage)
+    elif judgment.city_god_status in AT_CITY_GOD and not held:
+        step = "CITY_GOD"
+    elif held:
+        step, until = ("WANGSI" if judgment.untimely else "EMBALMING"), judgment.held_until
+    elif ferry_barred(judgment):
+        step = "FERRY"
+    elif judgment.deferred_at is not None:
+        step = "DEFERRED"
+    else:
+        tally = confessions.tally(judgment)  # 只有称心的案子有
+        step = "CONFESSIONS" if tally and tally["unheard"] else "HEARING"
+    return {"step": step, "since": judgment.created_at, "until": until,
+            "deadline": deadline_at(judgment) if step in ("CONFESSIONS", "HEARING") else None}
 
 
 def with_due_base(queryset):

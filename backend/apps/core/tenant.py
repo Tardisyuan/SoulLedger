@@ -150,6 +150,24 @@ def reaches_hall(user, *tenant_ids) -> bool:
     return bool(wanted) and user_civilization_halls(user).filter(pk__in=wanted).exists()
 
 
+def hall_has_admin(tenant_id) -> bool:
+    """An ADMIN bound to this hall who can sign in."""
+    from django.contrib.auth import get_user_model
+
+    return get_user_model().objects.filter(role=ADMIN_ROLE, tenant_id=tenant_id, is_active=True).exists()
+
+
+def may_act_for_hall(user, tenant_id) -> bool:
+    """What only the hall itself does (hand over an initial password, turn off two-step, answer its letters; user
+    2027-01-01): an officer of the hall, or an administrator above it while the hall has no ADMIN of its own.
+    The audit row marks the second case."""
+    if tenant_id is None:
+        return False
+    if getattr(user, "tenant_id", None) is not None:
+        return user.tenant_id == tenant_id
+    return reaches_hall(user, tenant_id) and not hall_has_admin(tenant_id)
+
+
 def hall_less_admins_q(tenant_id=None):
     """A ``Q`` over ``User``: the hall-less administrators a notification falls back to.
 
