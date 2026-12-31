@@ -1678,6 +1678,8 @@ describe("the fourth tab", () => {
   // is 503. And the body arrives as XHR delivers it, a JSON *string* that axios's transformResponse parses.
   const sessionCallsAfter = async (session: Reply, ms: number) => {
     jest.restoreAllMocks();
+    // The whole wait, not a random part of it. After the restore: set by the caller it was undone here (2026-12-31).
+    jest.spyOn(Math, "random").mockReturnValue(1);
     const calls = await signedIn({ "/me/chat/conversations/": { status: 200, data: "[]" }, "/me/chat/session/": session });
     await act(() => new Promise((resolve) => setTimeout(resolve, ms)));
     return calls.filter((c) => c.url === "/me/chat/session/").length;
@@ -1690,10 +1692,8 @@ describe("the fourth tab", () => {
   }, 30_000);
 
   it("chat_unavailable (Synapse configured but unreachable) is a fault, not a fact: asked again, at 5 s then 15 s", async () => {
-    const random = jest.spyOn(Math, "random").mockReturnValue(1); // the whole wait, not a random part of it
     const body = JSON.stringify({ detail: "Synapse 无法访问:ConnectionError", code: "chat_unavailable" });
     expect(await sessionCallsAfter({ status: 503, data: body }, 11_000)).toBe(2);
-    random.mockRestore();
     expect(screen.getByTestId("tab-Letters")).toBeOnTheScreen();
   }, 30_000);
 });
