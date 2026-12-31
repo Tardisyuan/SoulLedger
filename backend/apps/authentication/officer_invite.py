@@ -8,7 +8,7 @@
   另外只接受「还没有可用密码」的账号:一个已经设过密码的人,旧邀请链接永远无效。
 - 有效期 7 天(`INVITE_TIMEOUT`),与重置的 1 小时分开:邀请信常常隔几天才被打开。
 - 设好密码 = 邮箱已验证(点链接就是证明),之后忘记密码能走邮箱重置。
-- 同一殿里对同一邮箱再邀请一次 = 重发(还没接受时);邮箱已属于别的账号 → `email_taken`。
+- 同一殿里对同一邮箱再邀请一次 = 重发(还没接受时),角色以最后一次为准(2026-12-31 用户决定);邮箱已属于别的账号 → `email_taken`。
 - 批量导入(`UserViewSet.import_csv`)里不写密码而写了邮箱的行,也走这里发邀请。
 """
 import logging
@@ -131,7 +131,7 @@ def invite(email, role, tenant, *, actor, username="", display_name="", request=
     existing = validate(email, role, tenant, username=username)
     # The ceiling every other way of giving a role applies (create, update, assign_roles, CSV import, the role
     # drawer): an invitation is an account with that role, sent to an address the inviter chooses (audit P-04).
-    # A resend mails the link of the account as it is, so its own role counts too.
+    # A resend may replace the role the account has, so that one counts too.
     if not all(may_assign_role(actor, r) for r in {role, existing.role if existing else role}):
         raise InviteRefusedError("role_forbidden", "Cannot assign a role more privileged than your own.", "role")
     if existing is None:
@@ -147,8 +147,25 @@ def invite(email, role, tenant, *, actor, username="", display_name="", request=
                 raise
             return existing, False
     with transaction.atomic():
+        existing = User.objects.select_for_update().get(pk=existing.pk)
+        if not is_pending(existing):  # accepted since `validate` read it
+            raise InviteRefusedError("email_taken", "email already belongs to another account", "email")
+        _take_role(existing, role)
         _invited(existing, email, actor=actor, resent=True, request=request)
     return existing, False
+
+
+def _take_role(user, role):
+    """The last invitation decides the role of somebody who never signed in. An officer whose password an admin
+    reset is `is_pending` too, but accepted long ago: a resend leaves their role alone."""
+    from .serializers import default_officer_organization
+
+    if role == user.role or user.last_login is not None:
+        return
+    user.role = role
+    user.extra_roles = [r for r in user.extra_roles or [] if r != role]
+    user.organization = default_officer_organization(user.tenant, role, user.organization)
+    user.save(update_fields=["role", "extra_roles", "organization"])
 
 
 def _invited(user, email, *, actor, resent, request):

@@ -3,6 +3,7 @@ import re
 
 import pytest
 from django.core import mail
+from django.utils import timezone
 
 from apps.authentication.models import User
 from apps.core.problems import field_errors
@@ -97,6 +98,22 @@ class TestInvite:
         assert admin_client.get(f"/api/v1/users/{user.pk}/").data["invite_pending"] is False
         again = admin_client.post("/api/v1/auth/officer-invite/accept/", body, format="json")
         assert (again.status_code, again.data["code"]) == (400, "invite_link_invalid")
+
+    def test_the_last_invitation_decides_the_role_until_it_is_accepted(self, admin_client):
+        """2026-12-31: a wrong role corrected by inviting again kept the first role, and nothing said so."""
+        def invite(role):
+            return admin_client.post("/api/v1/users/invite/", {"email": "twice@example.com", "role": role}, format="json")
+
+        assert invite("VIEWER").data["role"] == "VIEWER"
+        res = invite("JUDGE")
+        assert (res.status_code, res.data["role"]) == (200, "JUDGE"), res.data
+        user = User.objects.get(email="twice@example.com")
+        assert user.role == "JUDGE" and user.organization_id is not None
+        # An officer who has signed in before and whose password was reset is only sent the link again.
+        user.last_login = timezone.now()
+        user.save(update_fields=["last_login"])
+        res = invite("VIEWER")
+        assert (res.status_code, res.data["role"]) == (200, "JUDGE")
 
     def test_a_deleted_accounts_username_does_not_break_the_next_invitation(self, admin_client, cn_admin_user):
         """The unique constraint counts deleted accounts; the search for a free name did not, so this was a 500."""
