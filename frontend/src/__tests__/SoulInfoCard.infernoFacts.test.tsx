@@ -64,6 +64,18 @@ describe("SoulInfoCard:受洗 / 否认灵魂不灭", () => {
   });
 });
 
+describe("SoulInfoCard:封圣(2026-12-31)", () => {
+  it("封了圣:画一行日期;没封、或不是欧洲灵魂:不画", () => {
+    for (const none of [{ canonized_at: null }, { civilization: "GREEK", canonized_at: "2026-12-31" }]) {
+      const view = card(none as Partial<Soul>);
+      expect(screen.queryByTestId("soul-canonized-at")).toBeNull();
+      view.unmount();
+    }
+    card({ canonized_at: "2026-12-31" } as Partial<Soul>);
+    expect(screen.getByTestId("soul-canonized-at")).toHaveTextContent("封圣日期2026-12-31");
+  });
+});
+
 describe("SoulInfoCard:中立者与过河(2026-10-28)", () => {
   it("欧洲灵魂登记了中立者:画一行,写词不写原值", () => {
     card({ neutral_in_life: true } as Partial<Soul>);

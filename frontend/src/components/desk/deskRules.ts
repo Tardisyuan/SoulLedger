@@ -34,8 +34,9 @@ export function sourceLabel(t: T, row: Pick<Judgment, "source">): string {
   return t(`officer_app.desk.sources.${sourceOf(row)}`);
 }
 
+/** 异端审判未裁(`heresy_trial_open`)只挡落印,不算候审:照样能认领,期限照走。 */
 export function heldBeforeClaim(j: Pick<Judgment, "conclude_refusal" | "held_until" | "duat_stage">): boolean {
-  return !!j.conclude_refusal || isHeldUntilFatedDate(j) || isDuatBarred(j);
+  return (!!j.conclude_refusal && j.conclude_refusal !== "heresy_trial_open") || isHeldUntilFatedDate(j) || isDuatBarred(j);
 }
 
 /** 期限一格:候审中 / 不计 / 超 n 日 / n 日。 */

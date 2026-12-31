@@ -58,7 +58,6 @@ import {
   type CivilizationOption,
 } from "@soulledger/core/config/civilizations";
 import { useI18n } from "@/src/contexts/I18nContext";
-import { useOfferedCaseTypes } from "@/src/hooks/useOfferedCaseTypes";
 // Both stay under src/components/workflow/ deliberately: xyflow renders
 // `markerEnd` into a standalone <marker> defs tree where `oklch(var(--…))` does
 // not resolve, so the literal hex values here are a ruled exception — and
@@ -306,12 +305,8 @@ const CASE_TYPES_BY_CIVILIZATION: Record<CivilizationOption, readonly string[]> 
 };
 
 /** The save / publish refusal code for a case type the civilization does not have. */
-const CASE_TYPE_REFUSALS = ["case_type_not_for_civilization", "case_type_suspended"];
-
-/** The editor's sentence for a refused case type, or null when it was something else. */
-function caseTypeRefusal(error: unknown): string | null {
-  const code = responseCode(error);
-  return code && CASE_TYPE_REFUSALS.includes(code) ? `workflow.editor.${code}` : null;
+function caseTypeRefused(error: unknown): boolean {
+  return responseCode(error) === "case_type_not_for_civilization";
 }
 
 export interface WorkflowTemplateInput {
@@ -408,10 +403,8 @@ export default function WorkflowEditor({
     ? (hallsQuery.data ?? []).filter((h) => h.civilization === templateCiv && h.is_active)
     : [];
   const hallMissing = hallChoices.length > 1 && !hallChoices.some((h) => h.id === templateHall);
+  const caseTypes = CASE_TYPES_BY_CIVILIZATION[templateCiv];
   const [templateCaseType, setTemplateCaseType] = useState("ROUTINE");
-  // Less the ones off the shelf; the template's own stays, so a template made before still says what it is.
-  const offered = useOfferedCaseTypes([templateCiv]);
-  const caseTypes = CASE_TYPES_BY_CIVILIZATION[templateCiv].filter((type) => type === templateCaseType || offered(templateCiv, type));
   // 0=普通 by default, the same floor the model column has.
   const [templatePriority, setTemplatePriority] = useState(0);
   // 有没改动没存(设计参照 2026-11-15 §9):关标签页时让浏览器先问。改画布的入口都先调 `stopLayoutTravel`,
@@ -732,7 +725,7 @@ export default function WorkflowEditor({
       finish();
     },
     onError: (error: unknown) => {
-      showToast(t(caseTypeRefusal(error) ?? "workflow.editor.save_failed"), "error");
+      showToast(t(caseTypeRefused(error) ? "workflow.editor.case_type_not_for_civilization" : "workflow.editor.save_failed"), "error");
     },
   });
 
@@ -756,7 +749,9 @@ export default function WorkflowEditor({
       showToast(
         Array.isArray(issues)
           ? t("workflow.editor.publish_rejected", { n: String(issues.length) })
-          : t(caseTypeRefusal(error) ?? "workflow.editor.publish_failed"),
+          : caseTypeRefused(error)
+            ? t("workflow.editor.case_type_not_for_civilization")
+            : t("workflow.editor.publish_failed"),
         "error"
       );
     },

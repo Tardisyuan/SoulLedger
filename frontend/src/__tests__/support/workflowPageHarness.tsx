@@ -41,7 +41,6 @@ jest.mock("@soulledger/core/api", () => ({
   workflowApi: {
     list: jest.fn(),
     exportCsv: jest.fn(),
-    caseTypes: jest.fn(),
     templates: { list: jest.fn(), get: jest.fn(), delete: jest.fn() },
   },
   menusApi: {
@@ -104,7 +103,6 @@ jest.mock("@/src/components/charts/LazyWorkflowEditor", () => ({
 
 export const mockedWorkflows = workflowApi.list as jest.Mock;
 export const mockedWorkflowExport = workflowApi.exportCsv as jest.Mock;
-export const mockedCaseTypes = workflowApi.caseTypes as jest.Mock;
 export const mockedTemplates = workflowApi.templates.list as jest.Mock;
 export const mockedTemplateGet = workflowApi.templates.get as jest.Mock;
 export const mockedTemplateDelete = workflowApi.templates.delete as jest.Mock;
@@ -116,13 +114,6 @@ export const backendTemplate = {
   civilization: "CHINESE",
   case_type: "APPEAL",
   node_count: 3,
-};
-
-const CASE_TYPES: Record<string, string[]> = {
-  CHINESE: ["ROUTINE", "APPEAL", "CROSS_REALM", "SPECIAL"],
-  EUROPEAN: ["ROUTINE", "APPEAL"],
-  EGYPTIAN: ["HEART_WEIGHING", "DIVINE_TRIAL", "ROUTINE", "APPEAL"],
-  GREEK: ["ROUTINE", "APPEAL"],
 };
 
 export function renderPage() {
@@ -142,9 +133,5 @@ export function installWorkflowPageHarness() {
     mockedWorkflows.mockResolvedValue({ data: { results: [] } });
     mockedWorkflowExport.mockResolvedValue({ data: new Blob(["id\n"]) });
     mockedTemplates.mockResolvedValue({ data: [] });
-    // The backend's answer: the case types off the shelf (2026-12-30) are not in it.
-    mockedCaseTypes.mockImplementation(async ({ civilization }: { civilization: string }) => ({
-      data: CASE_TYPES[civilization].map((value) => ({ value, builtin: true })),
-    }));
   });
 }

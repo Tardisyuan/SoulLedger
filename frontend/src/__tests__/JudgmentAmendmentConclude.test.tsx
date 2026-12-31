@@ -251,6 +251,14 @@ describe("结案的拒绝(客户端审查 2026-10-29 #1 / #7)", () => {
     expect(screen.queryByTestId("desk-held-reason")).toBeNull();
   });
 
+  it("异端审判未裁被拒:说等它裁定,不是通用句(2026-12-31)", async () => {
+    refuse({ detail: "A heresy trial is open.", code: "heresy_trial_open" });
+    renderPage();
+    await screen.findByTestId("amendment-plan-changes");
+    await conclude();
+    await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith(tZh("judgment.claim.heresy_trial_open"), "error"));
+  });
+
   it("候审未到被拒:走认领的那句译文,不是通用句", async () => {
     refuse({ detail: "Charon ferries only the buried who can pay.", code: "unferried" });
     renderPage();

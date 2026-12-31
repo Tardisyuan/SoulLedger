@@ -56,6 +56,16 @@ describe("/officer-app/todo/", () => {
     expect(answer.data).toEqual([{ value: "ROUTINE", builtin: true }]);
   });
 
+  it("the start dialog's case types leave out the three that depend on where a European soul stands", async () => {
+    const admin = await recording("admin", "zh");
+    const soul = rowsNow(admin, "/souls/").find((s) => s.civilization === "EUROPEAN")!;
+    const path = "/workflows/case-types/";
+    const withAll = { ...admin, docs: { ...admin.docs, [`${path}?civilization=EUROPEAN`]: {
+      s: 200, b: ["ROUTINE", "APPEAL", "CANONIZATION", "PURGATORY_REVIEW", "HERESY_TRIAL"].map((value) => ({ value, builtin: true })) } } } as Recording;
+    const values = (derived(withAll, path, new URLSearchParams({ soul: String(soul.id) }))!.data as Row[]).map((r) => r.value);
+    expect(values).toEqual(["ROUTINE", "APPEAL"]);
+  });
+
   it("`?kind=` answers that one group as {count, items}", () => {
     const whole = get("/officer-app/todo/") as Todo;
     const group = get("/officer-app/todo/", { kind: "rebirth", offset: "0" });

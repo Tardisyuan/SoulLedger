@@ -201,6 +201,8 @@ export interface Soul extends SoulBase, ArchiveFields {
   denied_immortality?: boolean | null;
   /** 只欧洲:中立者(Inf. III,判有罪且没有引用更深的圈时入地狱前庭);null = 未记录。 */
   neutral_in_life?: boolean | null;
+  /** 只欧洲:封圣审查通过的时刻;null = 没有封圣。只读。 */
+  canonized_at?: string | null;
   /** 只希腊:未葬 / 无渡资。 */
   ferry_passage?: SoulFerryPassage;
   /** 未葬且死后满一百年(Aen. 6.325-330,`apps/souls/acheron.py`):不再滞留岸边。只读。 */

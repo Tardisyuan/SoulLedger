@@ -384,6 +384,8 @@
       "CITY_GOD_RETURNED": "Returned by the City God for correction",
       "MENGPO_SOUP_TAKEN": "Drank Meng Po’s soup",
       "PURGATORY_ASCENDED": "Rose from purgatory to heaven",
+      "SOUL_CANONIZED": "Canonized",
+      "HERESY_TRIAL_DECIDED": "Heresy trial decided",
       "OFFICER_HANDOVER": "Case handed to another officer",
       "DUAT_PASSAGE_CHANGED": "Duat passage changed",
       "FERRY_PASSAGE_CHANGED": "Ferry passage changed",
@@ -862,6 +864,7 @@
       "NO": "No",
       "help": "Held in life that the soul dies with the body (the Epicureans, Inf. X): when condemned, the sixth circle (heresy), unless a cited sin lies deeper. Not blasphemy, which is the seventh circle."
     },
+    "canonized_at": "Canonized on",
     "neutral_in_life": {
       "label": "Neutral in life",
       "UNRECORDED": "Not recorded",
@@ -982,7 +985,10 @@
       "cancelled_line": "Revoked · {{reason}}"
     },
     "timeline": {
-      "earthly_paradise": "By way of the Earthly Paradise · drank of Lethe and Eunoë"
+      "earthly_paradise": "By way of the Earthly Paradise · drank of Lethe and Eunoë",
+      "heresy_upheld": "Ruling: denied the immortality of the soul",
+      "heresy_cleared": "Ruling: not proven",
+      "heresy_not_applied": "the verdict was already sealed, so the record was left as it was"
     },
     "diyu_station_desc": {
       "TUDI_TEMPLE": "The soul reports first at the Earth God’s temple; the Earth God tells the City God and sends it on its way.",
@@ -1660,8 +1666,7 @@
         "unconnected_exit": "□ Open end = exit not connected · drag from it to a node to connect · or pick a target on the right"
       },
       "hall_select_label": "Hall",
-      "hall_required": "Choose which hall this template is for, then save.",
-      "case_type_suspended": "This kind of flow is off the shelf, so its templates cannot be saved"
+      "hall_required": "Choose which hall this template is for, then save."
     },
     "templates": "Workflow Templates",
     "select_template": "Select a template to edit",
@@ -1869,7 +1874,10 @@
         "forbidden": "You don’t have permission to start approvals",
         "failed": "Couldn’t start, please try again",
         "origin_flow_open": "This soul’s original approval workflow has not finished; an appeal waits for it",
-        "case_type_suspended": "This kind of approval is not offered at present. Choose another case type"
+        "purgatory_review_not_serving": "This soul is not serving a term in purgatory now, so it cannot have a purgatory review",
+        "canonization_not_in_heaven": "Only a soul of this hall that is already in heaven can have a canonization review",
+        "already_canonized": "This soul has already been canonized",
+        "heresy_trial_no_open_case": "This soul has no open original case, so it cannot have a heresy trial"
       }
     },
     "filter": {
@@ -2547,6 +2555,7 @@
       "duat_unfinished": "This judgment can’t be claimed: the soul cannot reach the Hall of Two Truths.",
       "duat_barred_short": "Can’t reach the hall",
       "unferried": "This judgment can’t be claimed: the soul is unburied or has no fare, and waits on the bank of Acheron.",
+      "heresy_trial_open": "The heresy trial is still open. The verdict can be sealed once it is decided.",
       "not_yours_readonly": "{{name}} has claimed this case; only they can change it. You can read it.",
       "override_recorded": "You are not the claimant ({{name}} has claimed this case); what you change here is recorded.",
       "release_for_hint": "It goes back to Unclaimed; {{name}} will see this reason.",
