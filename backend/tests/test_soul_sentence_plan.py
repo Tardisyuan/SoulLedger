@@ -4,6 +4,7 @@
 服务真正写出来的状态,而不是测试以为它会写的。
 """
 import json
+from datetime import UTC, datetime
 
 import pytest
 
@@ -88,6 +89,17 @@ def test_a_fresh_plan_is_served_at_home_with_the_rest_not_started(cn, eg, eu):
         (1, "active", "CHINESE", True), (2, "pending", "EGYPTIAN", False), (3, "pending", "EUROPEAN", False)]
     assert data["stations"][1]["realm"]["realm_code"] == plan.stop_realm(eg)
     assert data["stations"][1]["sentence_years"] == 5
+
+
+def test_station_days_are_the_halls_days_not_utcs(cn, eg, eu):
+    """UTC 前一晚 20:00 在上海已是第二天:开始与结束两天都按那一站所在殿的时区写。"""
+    cn.settings = {**(cn.settings or {}), "timezone": "Asia/Shanghai"}
+    cn.save(update_fields=["settings"])
+    _, p, client = _three_stops(cn, eg, eu)
+    SentenceNode.all_objects.filter(plan=p, order=1).update(
+        status="COMPLETED", activated_at=datetime(2026, 3, 1, 20, tzinfo=UTC), completed_at=datetime(2026, 5, 31, 20, tzinfo=UTC))
+    first = _get(client)["stations"][0]
+    assert (first["status"], str(first["started_on"]), str(first["ends_on"])) == ("done", "2026-03-02", "2026-06-01")
 
 
 def test_a_soul_without_a_plan_gets_the_empty_state(cn):

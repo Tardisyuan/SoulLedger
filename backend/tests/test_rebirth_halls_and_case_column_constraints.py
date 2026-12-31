@@ -1,7 +1,7 @@
 """be-domain 1.4 / 1.5 / 1.6(2026-11-14):转世记录的来源殿 / 目标殿与一世一条、`Judgment` 文明专属列的三条约束、
 「一魂一件未结案」的计数命令。
 
-写入点(`complete_rebirth` 填 from / to)的断言在 `test_rebirth_cross_civilization_target.py` 里,跟着跨文明转世那两条走。
+写入点(`complete_rebirth` 填 from / to)的断言在 `test_rebirth_cross_civilization_target.py` 里。
 
 都不是 PG-only:唯一约束与 CHECK 在 SQLite 上同样执行。PG 才有的差别只有一条 —— 同一事务里先改外键列再 ADD CONSTRAINT
 会报 pending trigger events,所以回填(reincarnation/0017)与唯一约束(0018)分成两个迁移;这条由下面的迁移测试在
