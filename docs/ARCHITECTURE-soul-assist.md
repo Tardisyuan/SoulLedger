@@ -117,7 +117,7 @@ class Provider(Protocol):
 
 ### 4.5 开关、节流、并发
 
-- `ASSISTANT_ENABLED` 为假,或原属殿的 `assistant_enabled` 不为真 → 503 `assistant_not_configured`。写法同 `MATRIX_ENABLED`(`backend/config/settings.py:401`);App 已有「收到 503 只提示一次」的先例(`mobile/src/chat.tsx:255,331`)。
+- 助手关着时一律 503,码分三种(2027-01-01):`ASSISTANT_ENABLED` 为假、或原属殿从没开过 → `assistant_not_configured`;开过又被殿里关掉 → `assistant_turned_off`;本月用量到上限自动停 → `assistant_cap_reached`。官员端 `/assist/` 同一组码。写法同 `MATRIX_ENABLED`(`backend/config/settings.py:401`);App 已有「收到 503 只提示一次」的先例(`mobile/src/chat.tsx:255,331`)。
 - 按账号节流 `assist: 30/hour`,写法同 `ChatLookupThrottle`(`apps/chat/views.py:126-131`),429 带 `code`。
 - **并发。** 生产是 daphne(`backend/Dockerfile:40`);Django ASGI 每个请求一个线程,同步视图不受 daphne 限制,**真正的上限是 PG 连接数**(`conn_max_age=600`,`settings.py:168`)。所以:
   - 调模型前 `connection.close()`,不让一次 22 秒的调用一直占着连接;
