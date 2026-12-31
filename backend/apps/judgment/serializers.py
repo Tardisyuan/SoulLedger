@@ -561,6 +561,9 @@ class AdmittedBalanceSerializer(serializers.Serializer):
     not_admitted_count = serializers.IntegerField()
     not_admitted_net = serializers.FloatField(allow_null=True)
     reason_code = serializers.CharField(allow_null=True)
+    #: Admitted merit and demerit, each on its own. Null for an earlier life, and for a VIEWER.
+    merit = serializers.IntegerField(allow_null=True)
+    demerit = serializers.IntegerField(allow_null=True)
     #: A concluded case whose `balance` is the conclusion snapshot: today's
     #: admitted figure for the same reading. Null otherwise.
     current_balance = serializers.IntegerField(allow_null=True, required=False)
@@ -721,7 +724,10 @@ class JudgmentDetailSerializer(JudgmentSerializer):
     def get_admitted_balance(self, obj):
         from apps.judgment.services import EvidenceAdmissionService
 
-        return EvidenceAdmissionService.admitted_balance(obj)
+        result = EvidenceAdmissionService.admitted_balance(obj)
+        if is_viewer(self.context):  # the same floor as `merit_score` in `JudgmentSerializer.to_representation`
+            result["merit"] = result["demerit"] = None
+        return result
 
 
 class JudgmentDraftWriteSerializer(serializers.Serializer):

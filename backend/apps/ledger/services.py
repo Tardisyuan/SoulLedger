@@ -620,11 +620,15 @@ class LedgerService:
             "not_admitted_count": sums["not_admitted_count"],
             "not_admitted_net": None,
             "reason_code": None,
+            "merit": None,
+            "demerit": None,
         }
         if cycle != soul.life_index:
             result["reason_code"] = REASON_NOT_CURRENT_LIFE
             return result
 
+        # The two sides themselves, whatever the reading: the printed verdict states them (walk 2026-12-30, 2-1).
+        result["merit"], result["demerit"] = round(sums["merit"]), round(sums["demerit"])
         reading = get_civilization_reading(
             soul.civilization, round(sums["merit"]), round(sums["demerit"]),
             merit_count=sums["merit_count"], demerit_count=sums["demerit_count"],

@@ -806,8 +806,9 @@ class SentencePlanService:
         record_event(soul, EventType.SENTENCE_PLAN_CANCELLED if pardoned else EventType.SENTENCE_PLAN_COMPLETED, {
             "sentence_plan_id": str(plan.pk), "rebirth_open": rebirth,
         })
-        notify_judges({plan.tenant_id}, "sentence_plan_cancelled" if pardoned else "sentence_plan_completed",
-                      soul_params(soul), plan.pk)
+        if nodes:  # an acquitted or delivered soul had no stop to serve: nothing was completed (walk 2026-12-30, 2-3)
+            notify_judges({plan.tenant_id}, "sentence_plan_cancelled" if pardoned else "sentence_plan_completed",
+                          soul_params(soul), plan.pk)
         return True
 
     @staticmethod

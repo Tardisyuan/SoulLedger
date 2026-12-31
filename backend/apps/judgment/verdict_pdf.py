@@ -28,6 +28,7 @@ from django.conf import settings
 from django.core.cache import cache
 
 from apps.judgment import weighing
+from apps.judgment.models import GrievanceStatus
 
 #: 有文书的裁决与文明,与 `packages/core/src/domain/verdictDocument.ts` 的 `FINAL` / `CIV` 同一张表。
 DOCUMENT_VERDICTS = frozenset({"PASSED", "FAILED", "PURGATORY"})
@@ -58,12 +59,13 @@ class RendererNotConfiguredError(RendererUnavailableError):
 
 def has_document(judgment) -> bool:
     """这件案子有没有文书:已结,且裁决是通过 / 不过 / 炼狱,且是四文明之一(网页上不渲染的,这里也不出)。
-    审批被驳回或撤回的原审没有:那份结论已不作数(`weighing.voided`)。"""
+    审批被驳回或撤回的原审没有:那份结论已不作数(`weighing.voided`)。超度的也没有:免审,没有审出来的判词。"""
     return (
         judgment.is_final
         and judgment.verdict in DOCUMENT_VERDICTS
         and judgment.civilization in DOCUMENT_CIVILIZATIONS
         and (judgment.civilization, judgment.verdict) not in NO_DOCUMENT
+        and judgment.grievance_status != GrievanceStatus.DELIVERED
         and weighing.voided(judgment) is None
     )
 
