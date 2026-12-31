@@ -91,6 +91,7 @@ tables:
       - {name: grievance_note, type: text, granted: false, label: 申诉裁定说明(自由文本)}
       - {name: grievance_decided_at, type: timestamptz, granted: true, label: 申诉裁定时间}
       - {name: grievance_filed_at, type: timestamptz, granted: true, label: 申诉提出时间, synonyms: [申诉提出, 提出的申诉, 提出的冤魂申诉]}
+      - {name: grievance_filed_by_id, type: bigint, granted: false, label: 替亡魂提申诉的官员}
       - name: offence
         type: varchar
         granted: true
