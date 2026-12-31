@@ -9115,7 +9115,6 @@
     "deleted_toast": "Chenghuang Fekh-N",
     "error": {
       "region_taken": "«{{region}}» Em {{city_god}}: Ren Nut Wa · Chenghuang Wa",
-      "default_taken": "Smen Tepy: {{city_god}}. Fekh Tepy.",
       "name_taken": "Chenghuang «{{name}}» Em Wesekhet Pen",
       "invalid_officer": "Sab Pen: Nen Iri Em Wesekhet Pen",
       "city_god_has_open_cases": "{{name}}: Sep {{count}} Nen Hab Djer. Hab Er Hab Ky Tepy.",

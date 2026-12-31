@@ -154,6 +154,8 @@ def test_a_second_rejection_after_refiling_is_pushed_again(cn_tenant, god, admin
                                                            django_capture_on_commit_callbacks):
     account, case = _held(cn_tenant)
     assert register(soul_client(account)).status_code == 201
+    cn_tenant.settings = {**(cn_tenant.settings or {}), "wangsi_refile_days": 0}
+    cn_tenant.save(update_fields=["settings"])
     for _ in range(2):
         with django_capture_on_commit_callbacks(execute=True):
             wangsi.file_grievance(case.pk, None, "冤", account=account)

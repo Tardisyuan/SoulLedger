@@ -91,7 +91,7 @@ def _apply_contacts(soul, data):
 
 
 def refuse_unless_home_hall(request, soul):
-    """初始密码与两步验证只由灵魂的原属殿办;殿里没有在任殿管理员时由上级管理员代办,审计写明(用户 2027-01-01)。"""
+    """初始密码与两步验证只由灵魂的原属殿办;殿里没有在任殿管理员时由系统管理员代办,审计写明(用户 2027-01-01)。"""
     if not may_act_for_hall(request.user, soul.home_tenant_id):
         raise svc.SoulAccountError("只有本殿官员能办理;殿里没有殿管理员时由系统管理员代办。", "not_home_hall", 403)
 

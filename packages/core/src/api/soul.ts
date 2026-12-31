@@ -116,7 +116,8 @@ export type MeJudgmentAppeal = Omit<Schemas["MeJudgmentAppeal"], "compensations"
 };
 export type MeJudgmentAppealList = { judgments: MeAppealableJudgment[]; results: MeJudgmentAppeal[] };
 /** 枉死城(地府):本人本世一件枉死的案子,还押与否、冤情申诉到哪一步(`GET /me/wangsi/`)。 */
-export type MeWangsiCase = Schemas["MeWangsiCase"] & { grievance_filed_at?: string | null };
+/** `refile_on`: the day a grievance found untrue may be filed again. Both spelled out until the schema is regenerated. */
+export type MeWangsiCase = Schemas["MeWangsiCase"] & { grievance_filed_at?: string | null; refile_on?: string | null };
 export type MeReincarnation = Schemas["MeReincarnation"];
 /** 「我的受刑」:本人本世的计划,节点状态已按画布 1a 合并成灵魂看的几档(REMOVED 不出现)。 */
 export type MeSentencePlan = Schemas["MeSentencePlan"];
@@ -420,7 +421,7 @@ export const soulApi = {
     soulHttp.post<MeJudgmentAppeal>(`/me/judgment-appeals/${id}/withdraw/`).then((r) => r.data),
   /** 本人本世枉死的案子(新的在前);不是地府、没有枉死的案子是空表。 */
   wangsi: () => soulHttp.get<MeWangsiCase[]>("/me/wangsi/").then((r) => r.data),
-  /** 枉死城的冤情申诉。404 `not_found`;409 `not_pending` / `not_in_wangsi` / `grievance_open`。 */
+  /** 枉死城的冤情申诉。404 `not_found`;409 `not_pending` / `not_in_wangsi` / `grievance_open` / `grievance_too_soon`。 */
   fileWangsiGrievance: (judgment: string, plea: string) =>
     soulHttp.post<MeWangsiCase>("/me/wangsi/", { judgment, plea }).then((r) => r.data),
   applications: () =>
@@ -497,6 +498,8 @@ export const APPEAL_REFUSAL_CODES = [
   "no_appeal_above_minos",
   // 埃及:被阿米特吞噬即不复存在，无从申诉(P2-10,用户 2026-10-27)。
   "soul_devoured",
+  // 失踪期间只读,召回后再申诉(用户 2027-01-01)。
+  "soul_lost",
   // 上诉到申诉流程:上一轮要是一次复核、维持原判(2026-10-27)。
   "not_escalatable",
   // 撤回被拒(apps/judgment/appeals.py `withdraw`):已有结论 / 已撤回,或已进申诉流程。
@@ -532,6 +535,8 @@ export const SOUL_ERROR_CODES = [
   "account_retired",
   // 灵魂在回收站里:已登录的会话收到它;登录(密码对时)与面容登录也答它(F-ACCT-06)。
   "soul_recycled",
+  // 失踪期间只读(用户 2027-01-01):申请、发帖、写信都答它。
+  "soul_lost",
   "application_open",
   "desired_form_required",
   "rebirth_form_not_applicable",

@@ -22,7 +22,7 @@ import { useDay, useWaited } from "./lifeProgress";
 
 /** The server's bound (`MeWangsiFileSerializer`). */
 export const WANGSI_PLEA_MAX = 2000;
-const REFUSALS = ["not_found", "not_pending", "not_in_wangsi", "grievance_open"];
+const REFUSALS = ["not_found", "not_pending", "not_in_wangsi", "grievance_open", "grievance_too_soon"];
 
 export type WangsiGrievanceParams = { judgment: string; caseNumber: string; heldUntil: string | null };
 
@@ -66,6 +66,11 @@ export function WangsiLine({ row, landingRef }: { row: MeWangsiCase | undefined;
           />
         ) : null}
       </View>
+      {row.refusal_code === "grievance_too_soon" && row.refile_on ? (
+        <Txt testID={`wangsi-refile-${row.judgment_id}`} variant="caption" tone="muted">
+          {t("soul_app.wangsi.refile_on", { date: day(row.refile_on) })}
+        </Txt>
+      ) : null}
       {row.grievance_note ? (
         <>
           <Txt variant="caption" tone="subtle" testID={`wangsi-note-label-${row.judgment_id}`}>

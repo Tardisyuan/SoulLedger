@@ -15,6 +15,7 @@ from apps.soul_accounts.models import RebirthApplication
 from apps.soul_accounts.rebirth import target_hall_of
 from apps.soul_accounts.serializers import TargetHallSerializer
 from apps.souls.models import Soul
+from apps.souls.names import NameField
 
 
 class RebirthRequestSerializer(serializers.Serializer):
@@ -62,7 +63,7 @@ class RebirthRequestSerializer(serializers.Serializer):
         choices=RebirthForm.choices,
         required=False,
     )
-    new_identity = serializers.CharField(
+    new_identity = NameField(
         required=False,
         allow_blank=True,
         max_length=Reincarnation._meta.get_field("new_identity").max_length,

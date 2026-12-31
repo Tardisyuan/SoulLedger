@@ -25,7 +25,8 @@ from dataclasses import dataclass
 from datetime import timedelta
 
 from django.apps import apps as django_apps
-from django.db.models import Q
+from django.db import transaction
+from django.db.models import Exists, OuterRef, Q
 from django.utils import timezone
 
 from apps.core.soft_delete import SoftDeleteMixin
@@ -166,15 +167,16 @@ def restore_cascade(cascade_id, tenant=None, *, allow_duplicate=False) -> int:
         if refusal and not (allow_duplicate and refusal["code"] == "duplicate_soul"):
             raise RestoreRefusedError(refusal)
     restored = 0
-    for model in _soft_deletable_models():
-        manager = _unfiltered_manager(model)
-        qs = manager.filter(delete_cascade_id=cascade_id, is_deleted=True)
-        listable = _listable_filter(model)
-        if listable is not None:
-            qs = qs.filter(listable)
-        for row in qs:
-            row.restore()
-            restored += 1
+    with transaction.atomic():  # all of the cascade or none of it
+        for model in _soft_deletable_models():
+            manager = _unfiltered_manager(model)
+            qs = manager.filter(delete_cascade_id=cascade_id, is_deleted=True)
+            listable = _listable_filter(model)
+            if listable is not None:
+                qs = qs.filter(listable)
+            for row in qs:
+                row.restore()
+                restored += 1
     return restored
 
 
@@ -211,6 +213,9 @@ class BinEntryType:
     #: `{"kind": "civilization" | "parent", "value": str}`,
     #: or None for a top-level row with nothing above it.
     location: Callable[[object], dict | None] = lambda row: None
+    #: A registered type whose delete takes rows of this one along: a row deleted under the same cascade id as
+    #: one of those is that entry's dependent, not an entry of its own (a soul's pending case).
+    under: type | None = None
 
 
 _REGISTRY: dict[str, BinEntryType] = {}
@@ -223,12 +228,13 @@ def register_bin_type(
     label: Callable[[object], str],
     listable: Q | None = None,
     location: Callable[[object], dict | None] | None = None,
+    under: type | None = None,
 ):
     if kind not in ("reference", "domain"):
         raise ValueError(f"unknown recycle bin kind: {kind!r}")
     extra = {"location": location} if location is not None else {}
     _REGISTRY[entity_type] = BinEntryType(
-        entity_type=entity_type, model=model, kind=kind, label=label, listable=listable, **extra,
+        entity_type=entity_type, model=model, kind=kind, label=label, listable=listable, under=under, **extra,
     )
 
 
@@ -254,10 +260,9 @@ def list_bin_entries(tenant=None, is_admin=False):
 
     A row counts as a "parent" (its own bin entry) whenever it's a
     registered type; cascaded dependents on *other* models are folded into
-    its dependent_count instead of appearing as their own entries. If a
-    registered type's rows can themselves be a cascade dependent of another
-    registered type, this treats every registered-type row as a parent
-    entry regardless — the registry today (Soul, Menu) has no such overlap.
+    its dependent_count instead of appearing as their own entries. A registered
+    type whose rows can themselves be a cascade dependent of another names
+    that one in `under`.
     """
     entries = []
     for bin_type in registered_types():
@@ -265,6 +270,9 @@ def list_bin_entries(tenant=None, is_admin=False):
         qs = manager.filter(is_deleted=True).exclude(delete_reason__startswith=SYSTEM_VOID_PREFIX)
         if bin_type.listable is not None:
             qs = qs.filter(bin_type.listable)
+        if bin_type.under is not None:
+            qs = qs.exclude(Exists(_unfiltered_manager(bin_type.under).filter(
+                is_deleted=True, delete_cascade_id=OuterRef("delete_cascade_id"))))
         if not is_admin:
             if not hasattr(bin_type.model, "tenant_id"):
                 # Tenantless types (Role, Menu) are global configuration, not one hall's business:

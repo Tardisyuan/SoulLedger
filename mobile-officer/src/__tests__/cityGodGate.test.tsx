@@ -39,7 +39,8 @@ it("with city_god.execute: both", async () => {
 it("a returned case: 已补正 for city_god.manage only, and it sends the case back", async () => {
   mockStatus = "RETURNED";
   const { unmount } = view(["city_god.read", "city_god.execute"]);
-  expect(await screen.findByTestId("city-god-send-on")).toBeTruthy();
+  expect(await screen.findByTestId("city-god-case-returned")).toBeTruthy();
+  expect(screen.queryByTestId("city-god-send-on")).toBeNull(); // not before it is corrected (409 correction_pending)
   expect(screen.queryByTestId("city-god-resubmit")).toBeNull();
   unmount();
   view(["city_god.read", "city_god.execute", "city_god.manage"]);

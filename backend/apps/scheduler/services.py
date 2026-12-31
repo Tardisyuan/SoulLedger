@@ -39,8 +39,9 @@ def _setting(name: str, default):
 # Schedule sync
 # ---------------------------------------------------------------------------
 
-def default_schedule(spec: registry.JobSpec) -> CrontabSchedule:
-    schedule, _ = CrontabSchedule.objects.get_or_create(**spec.cron_fields(), timezone=spec.timezone)
+def default_schedule(spec: registry.JobSpec, tenant=None) -> CrontabSchedule:
+    zone = tenant.hall_timezone if spec.hall_time and tenant is not None else spec.timezone
+    schedule, _ = CrontabSchedule.objects.get_or_create(**spec.cron_fields(), timezone=zone)
     return schedule
 
 
@@ -75,7 +76,7 @@ def _ensure_job(spec: registry.JobSpec, tenant, *, reset: bool, stats: Counter) 
         task.save(update_fields=["name"])
         stats["updated"] += 1
     if task is None:
-        task = PeriodicTask.objects.create(name=name, crontab=default_schedule(spec), enabled=True, **wanted)
+        task = PeriodicTask.objects.create(name=name, crontab=default_schedule(spec, tenant), enabled=True, **wanted)
         stats["created"] += 1
     else:
         changed = False
@@ -84,11 +85,11 @@ def _ensure_job(spec: registry.JobSpec, tenant, *, reset: bool, stats: Counter) 
                 setattr(task, field_name, value)
                 changed = True
         if reset:
-            task.crontab = default_schedule(spec)
+            task.crontab = default_schedule(spec, tenant)
             task.enabled = True
             changed = True
         elif task.crontab_id is None:
-            task.crontab = default_schedule(spec)
+            task.crontab = default_schedule(spec, tenant)
             changed = True
         if changed:
             task.save()

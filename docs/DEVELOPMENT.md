@@ -90,7 +90,7 @@ tenant.
 ```
 ALIVE → JUDGING → DISPOSED → REINCARNATING → ALIVE (next cycle)
                      ├──→ SETTLED   (absorbing — eternal disposition)
-                     └──→ LOST      (suspended)
+                     └──→ LOST      (suspended; the soul's app is read-only)
 ```
 
 `SETTLED` is deliberately absorbing: unlike `DISPOSED`, it does not keep `LOST`

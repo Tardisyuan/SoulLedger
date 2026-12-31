@@ -11,6 +11,7 @@ from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from apps.authentication.mfa import OWNER_CONFIRM_METHODS, SECOND_FACTOR_METHODS
+from apps.core.dates import hall_today
 from apps.core.problems import ProblemSerializer
 from apps.judgment.deadline import WAITING_STEPS, waiting_of
 from apps.reincarnation.models import RebirthForm
@@ -327,14 +328,12 @@ class MeProfileSerializer(serializers.Serializer):
 
     @extend_schema_field(MeGreekFerrySerializer(allow_null=True))
     def get_greek_ferry(self, soul):
-        from django.utils import timezone
-
         from apps.souls import acheron
 
         if not soul.ferry_passage:
             return None
         return MeGreekFerrySerializer({"ferry_passage": soul.ferry_passage,
-                                       "crossed": acheron.crossed(soul, timezone.localdate()),
+                                       "crossed": acheron.crossed(soul, hall_today(soul.tenant)),
                                        "crosses_on": acheron.crosses_on(soul)}).data
 
     @extend_schema_field(MeVestibuleSerializer(allow_null=True))

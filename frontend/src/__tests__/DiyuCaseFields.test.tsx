@@ -60,6 +60,18 @@ it.each([
   expect(screen.queryByTestId("wangsi-own")).toBeNull();
 });
 
+/** 判不属实之后隔几天才能再提(用户 2027-01-01):没到日子不画提交框,写哪天起;到了照旧能提。 */
+it("a rejected grievance may be filed again only from the day the server gives", () => {
+  const rejected = { grievance_status: "REJECTED", grievance_decided_at: "2027-01-01T00:00:00Z" } as const;
+  const view = renderIt(<WangsiPanel judgment={judgment({ ...rejected, grievance_refile_on: "2999-01-08" })} editable viewerId={7} />);
+  expect(screen.queryByTestId("wangsi-file")).toBeNull();
+  expect(screen.getByTestId("wangsi-refile-on")).toHaveTextContent("judgment.wangsi.refile_on");
+  view.unmount();
+  renderIt(<WangsiPanel judgment={judgment({ ...rejected, grievance_refile_on: "2000-01-08" })} editable viewerId={7} />);
+  expect(screen.getByTestId("wangsi-file")).toBeInTheDocument();
+  expect(screen.queryByTestId("wangsi-refile-on")).toBeNull();
+});
+
 describe("罪目 (D-1)", () => {
   it("选了罪目:浅底块写送哪一殿、殿王,狱名小字", () => {
     renderIt(<OffenceField judgment={judgment({ offence: "MURDER" })} editable />);

@@ -159,13 +159,13 @@ def hall_has_admin(tenant_id) -> bool:
 
 def may_act_for_hall(user, tenant_id) -> bool:
     """What only the hall itself does (hand over an initial password, turn off two-step, answer its letters; user
-    2027-01-01): an officer of the hall, or an administrator above it while the hall has no ADMIN of its own.
+    2027-01-01): an officer of the hall, or a SYSTEM_ADMIN (not a civilization ADMIN) while the hall has no ADMIN of its own.
     The audit row marks the second case."""
     if tenant_id is None:
         return False
     if getattr(user, "tenant_id", None) is not None:
         return user.tenant_id == tenant_id
-    return reaches_hall(user, tenant_id) and not hall_has_admin(tenant_id)
+    return is_tenant_exempt(user) and not hall_has_admin(tenant_id)
 
 
 def hall_less_admins_q(tenant_id=None):

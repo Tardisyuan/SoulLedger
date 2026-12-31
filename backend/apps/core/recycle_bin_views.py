@@ -127,7 +127,12 @@ class RecycleBinRestoreRefusalSerializer(ProblemSerializer):
     `duplicate_soul` (the hall has a soul of that name and birth date; `allow_duplicate` restores it anyway); the other 400s carry
     `error` alone."""
 
-    code = serializers.ChoiceField(choices=["template_role_missing", "system_void", "duplicate_soul"], required=False)
+    code = serializers.ChoiceField(choices=[
+        "template_role_missing", "system_void", "duplicate_soul",
+        # A withdrawn case, a deleted city god or earth god (apps/judgment/recycle.py): its place is taken or gone.
+        "open_case", "restore_soul_deleted", "restore_case_over", "name_taken", "region_taken",
+        "restore_city_god_deleted",
+    ], required=False)
     missing_roles = serializers.ListField(child=serializers.CharField(), required=False)
 
 

@@ -64,6 +64,7 @@ import {
   useRemote,
   useTheme,
 } from "@soulledger/mobile-ui/src/ui";
+import { useIsLost } from "../session";
 import { invalidateSocialStatus, mutedReasonOf, useSocialStatus } from "../socialStatus";
 import type { AppStackParams } from "../navTypes";
 import { PagedFooter, useFailure, useFeed, usePaged } from "../paged";
@@ -157,10 +158,11 @@ function ReactionSummary({ post }: { post: SoulPost }) {
   );
 }
 
-/** The dashed note that stands where a muted soul's post / comment control would be (1c / 1d). */
+/** The dashed note that stands where a muted (or lost) soul's post / comment control would be (1c / 1d). */
 export function MutedLock({ until, reason, testID = "muted-lock" }: { until: string | null; reason?: string | null; testID?: string }) {
   const t = useTheme();
   const { t: tr } = useI18n();
+  const lost = useIsLost();
   return (
     <View testID={testID} style={[styles.lock, { borderColor: t.hair2 }]}>
       <View style={styles.nudge}>
@@ -168,7 +170,7 @@ export function MutedLock({ until, reason, testID = "muted-lock" }: { until: str
       </View>
       <View style={styles.fill}>
         <Txt variant="body" tone="muted">
-          {tr("soul_app.circle.muted.body")}
+          {tr(lost ? "soul_app.circle.lost" : "soul_app.circle.muted.body")}
         </Txt>
         {until ? (
           <Interp

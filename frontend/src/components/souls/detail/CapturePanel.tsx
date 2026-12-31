@@ -156,7 +156,7 @@ export function CaptureIssueStep({
  * 勾魂卡(Design 第五十七批 S-4;只地府):一张卡片,三步小进度。每一状态只有一个主按钮往下一步走;
  * 「撤销…」始终是描边次按钮,点了在卡片里原地展开必填的理由框,不叠弹层。已交接后收成两行,给「去初审 →」。
  * 已撤销:灰字一行「日期 撤销 · 理由」,阳寿已到就可以重新发牒。`canIssue` = 持 `capture.issue`(发牒、撤销),
- * `canExecute` = 持 `capture.execute`(拘到、交接;交接就是登记死亡)—— 2026-10-29 从 `soul.die` 拆出。
+ * `canExecute` = 持 `capture.execute`(拘到、交接;交接就是登记死亡)—— 2026-10-29 从 `soul.die` 拆出,2027-01-01 起守卫也持有。
  */
 export function CapturePanel({ soul, canIssue, canExecute }: { soul: Soul; canIssue: boolean; canExecute: boolean }) {
   const { t, formatDate } = useI18n();

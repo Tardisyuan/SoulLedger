@@ -1,6 +1,6 @@
 """灵魂账号的殿务与登录(用户 2027-01-01 定,走查第 2 轮 4-D2 / D3 / D4 / D9 / S1 / S8 / S9 / S14 / M3)。
 
-- 初始密码、两步验证、给灵魂的回信只由本殿办;殿里没有在任殿管理员时由上级管理员代办,审计写明;
+- 初始密码、两步验证、给灵魂的回信只由本殿办;殿里没有在任殿管理员时由系统管理员代办,审计写明;
 - 过期的初始密码能批量重置,只动过期的;每日汇总用的两个份数;
 - 灵魂端:案子在等哪一步、等到哪天;登录页看得到各殿怎么去。
 """
@@ -61,6 +61,14 @@ def test_the_system_admin_hands_over_a_password_only_while_the_hall_has_no_admin
     row = AuditLog.objects.get(resource="soul_account", action="VIEW", user=admin_user)
     assert row.description.startswith("代殿办理:") and row.changes["stand_in"] is True
     assert password not in row.description and password not in str(row.changes)
+
+
+def test_a_civilization_admin_never_stands_in_for_the_hall(cn_tenant):
+    account, _ = provision_with_password(dead_soul(cn_tenant))
+    credential = InitialCredential.objects.get(account=account)
+    above = User.objects.create_user(username="cn-civ-admin", role="ADMIN", tenant=None, civilization="CHINESE")
+    refused = officer_client(above).post(f"{CREDENTIALS}{credential.pk}/reveal/")
+    assert (refused.status_code, refused.data["code"]) == (403, "not_home_hall")
 
 
 def test_the_halls_own_admin_is_not_marked_as_standing_in(cn_tenant, cn_admin_user):

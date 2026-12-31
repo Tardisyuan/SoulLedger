@@ -55,6 +55,7 @@ TAGS = {"LOCK", "PK", "FILTERED", "CODE", "GLOBAL", "FANOUT", "CROSS", "CLI"}
 ROUTES = {"CONTROL", "WRITE", "CONTEXT", "FANOUT", "USING"}
 
 SITES = [
+    ('apps/core/dates.py', 'Tenant.objects', 1, 'FANOUT', 'CONTROL', 'per_hall_q: reads the global Tenant table for each hall\'s time zone; the rows themselves stay in the caller\'s queryset'),
     ('apps/core/shard_reads.py', 'f.related_model._base_manager', 1, 'PK', 'FANOUT', "related_of: the one row a hall-less (D2) row's forward key names, by that id, from every leg"),
     ('apps/chat/inbox.py', 'Soul._base_manager', 1, 'PK', 'FANOUT', "awaiting_reply_q (stage 5 prep M3): the souls of the caller's scoped conversations, by those ids, from every leg (their current hall)"),
     ('apps/judgment/annual.py', 'Soul._base_manager', 1, 'PK', 'FANOUT', "_souls (stage 5 prep M3): the souls the caller's scoped judgments name, by those ids, from every leg (their hall's civilization and name)"),
@@ -80,6 +81,9 @@ SITES = [
     ('apps/judgment/services.py', 'Judgment.all_objects', 1, 'FILTERED', 'CONTEXT', "reopen_on_return: who held the soul's withdrawn case, by soul_id and tenant=home"),
     ('apps/judgment/services.py', 'Judgment.all_objects', 2, 'PK', 'CONTEXT', "_withdrawn_case_stations: the soul's own withdrawn (soft-deleted) case of this life, by soul_id, read under the soul's lock to carry its stations to the case opened again ‖ EvidenceAdmissionService.admitted_in_concluded_case: the concluded cases of one record's own soul and life (soul_id, cycle); the record was reached through the scoped soul"),
     ('apps/judgment/late_records.py', 'Judgment.all_objects', 1, 'LOCK', 'WRITE', "_lock_cases: locks the cases of one soul's one life (soul_id, cycle), in pk order; the caller reached the soul through the scoped viewset"),
+    ('apps/judgment/recycle.py', 'Judgment.all_objects', 1, 'FILTERED', 'CONTEXT', "case_restore_refusal: the withdrawn cases of one cascade id; restore_cascade has already refused a cascade with a row outside the caller's halls"),
+    ('apps/judgment/recycle.py', 'Soul.all_objects', 1, 'PK', 'CONTEXT', "case_restore_refusal: the soul of such a case, by its FK, deleted ones included"),
+    ('apps/judgment/recycle.py', 'model.all_objects', 1, 'FILTERED', 'CONTEXT', "god_restore_refusal: the deleted city / earth gods of one cascade id, checked against the caller's halls the same way"),
     ('apps/judgment/handover.py', 'Judgment.all_objects', 2, 'PK', 'CONTEXT', '_target_takes_appeal: the judgment of an appeal already filtered to the handover hall, by its FK ‖ _log_per_soul: the soul ids of judgments this handover just moved; their pks came from a query filtered by the handover hall'),
     ('apps/judgment/handover.py', 'JudgmentAppeal.all_objects', 1, 'LOCK', 'WRITE', 'locks the appeals whose pks come from a query filtered by the handover hall'),
     ('apps/judgment/handover.py', 'JudgmentAppeal.all_objects', 2, 'PK', 'CONTEXT', 'the soul ids of appeals this handover just moved; their pks came from a query filtered by the handover hall'),
@@ -266,7 +270,7 @@ SITES = [
     ('apps/ledger/tasks.py', 'Tenant.objects', 3, 'FANOUT', 'CONTROL', 'per-tenant subtask: loads its own tenant by the id it was handed, then filters every query by that tenant_id'),
     ('apps/ledger/views.py', 'Realm.all_objects', 1, 'PK', 'CONTEXT', 'adds occupancy to rows already scoped by the caller, by their realm pks'),
     ('apps/menus/views.py', 'Menu.all_objects', 1, 'GLOBAL', 'CONTROL', 'Menu has no tenant column; ADMIN may include soft-deleted rows'),
-    ('apps/notifications/tasks.py', 'Tenant.objects', 1, 'FANOUT', 'CONTROL', 'per-tenant subtask: loads its own tenant by the id it was handed, then filters every query by that tenant_id'),
+    ('apps/notifications/tasks.py', 'Tenant.objects', 2, 'FANOUT', 'CONTROL', 'per-tenant subtask: loads its own tenant by the id it was handed, then filters every query by that tenant_id'),
     ('apps/officer_app/todo.py', 'DispatchRecord._base_manager', 1, 'FILTERED', 'CONTEXT', 'explicit target_tenant=tenant (none() without a tenant)'),
     ('apps/officer_app/todo.py', 'ApprovalWorkflow._base_manager', 1, 'FILTERED', 'CONTEXT', 'scope_to_tenant on the same line'),
     ('apps/perm/filters.py', 'Soul._base_manager', 1, 'PK', 'FANOUT', "_through_soul_by_id (2026-11-21): the souls of the caller's already hall-scoped rows, by those ids, from every leg, to run the soul's data scope on them"),
