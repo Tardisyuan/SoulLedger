@@ -116,6 +116,7 @@ export function MfaSection() {
           }}
           onEnabled={() => {
             if (data) setStatus({ ...data, enabled: true });
+            void queryClient.invalidateQueries({ queryKey: MFA_STATUS_KEY });
           }}
         />
       ) : null}

@@ -14,14 +14,19 @@ import { showToast } from "@/src/components/ui/Toast";
 import { tenantLabel } from "@/src/lib/domainNames";
 import { cn } from "@/lib/utils";
 import { HALL_CIVILIZATIONS } from "@/src/components/tenants/HallLifecycleDialogs";
-import { useSecondFactor } from "./SecondFactorPrompt";
+import { toastRefusal, useSecondFactor } from "./SecondFactorPrompt";
 
-/** The blocked list's rows, in Design's order (batch 54 H1), each with the list it links to. */
-const BLOCKED_ROWS: { key: keyof Omit<MigrateOpenWork, "kinds">; href: string }[] = [
-  { key: "claimed", href: "/judgment" },
-  { key: "approvals", href: "/workflow" },
-  { key: "dispatch", href: "/dispatch" },
-  { key: "cross", href: "/cross-judgments" },
+/** The blocked list's rows, in Design's order (batch 54 H1), each with the page where its kinds of work are found. A
+ *  seat, a letter or a plan request is on no judgment or approval list, so each has its own row. */
+const BLOCKED_ROWS: { key: string; kinds: string[]; href: string }[] = [
+  { key: "claimed", kinds: ["judgments", "appeals"], href: "/judgment" },
+  { key: "city_gods", kinds: ["city_gods"], href: "/city-gods" },
+  { key: "tudi_gods", kinds: ["tudi_gods"], href: "/death-sync/tudi-gods" },
+  { key: "letters", kinds: ["letters"], href: "/soul-inbox" },
+  { key: "approvals", kinds: ["approval_nodes"], href: "/workflow" },
+  { key: "sentence_requests", kinds: ["sentence_requests"], href: "/sentence-requests" },
+  { key: "dispatch", kinds: ["dispatches"], href: "/dispatch" },
+  { key: "cross", kinds: ["cross_judgments"], href: "/cross-judgments" },
 ];
 
 type Civilization = MigrateCivilizationInput["civilization"];
@@ -63,7 +68,10 @@ export function MigrateCivilizationDialog({ user, onClose, onDone }: {
     refetchOnWindowFocus: "always",
     staleTime: 0,
   });
-  const blocked = BLOCKED_ROWS.filter((row) => (openWork.data?.[row.key] ?? 0) > 0);
+  const blocked = BLOCKED_ROWS.map((row) => ({
+    ...row,
+    n: row.kinds.reduce((sum, kind) => sum + (openWork.data?.kinds[kind] ?? 0), 0),
+  })).filter((row) => row.n > 0);
   const halls = useTenantNames({ enabled: hallBound });
   const hallsIn = (c: string | null) =>
     (halls.data ?? []).filter((h) => h.civilization === c && h.is_active !== false && h.code !== user.tenant?.code);
@@ -96,7 +104,7 @@ export function MigrateCivilizationDialog({ user, onClose, onDone }: {
         if (work) queryClient.setQueryData([...userKeys.all, "migrate-open-work", user.id], work);
         return;
       }
-      showToast(isCrossCivilization(error) ? t("errors.cross_civilization") : t("users.update_error"), "error");
+      toastRefusal(t, error, t(isCrossCivilization(error) ? "errors.cross_civilization" : "users.update_error"));
     },
   });
 
@@ -169,7 +177,7 @@ export function MigrateCivilizationDialog({ user, onClose, onDone }: {
             <ul className="m-0 list-none divide-y divide-[oklch(var(--color-line))] rounded-control border border-[oklch(var(--color-line))] p-0">
               {blocked.map((row) => (
                 <li key={row.key} data-testid={`migrate-civ-blocked-${row.key}`} className="flex items-center justify-between px-3 py-2">
-                  <span>{t(`users.migrate_civ.blocked.${row.key}`, { n: String(openWork.data?.[row.key] ?? 0) })}</span>
+                  <span>{t(`users.migrate_civ.blocked.${row.key}`, { n: String(row.n) })}</span>
                   <a href={row.href} target="_blank" rel="noreferrer" className="underline underline-offset-4">
                     {t("users.migrate_civ.blocked.open")}
                   </a>

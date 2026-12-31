@@ -100,7 +100,7 @@ describe("access", () => {
   it("read-only: the rows, but no reveal, retry, deliver or reset control", async () => {
     asRole("soul_account.read");
     soulAccountsApi.credentials.mockResolvedValue(
-      page([credential(), credential({ id: "c2", status: "REVEALED" }), credential({ id: "c3", status: "VOID", expires_at: PAST })])
+      page([credential({ channel: "EMAIL" }), credential({ id: "c2", status: "REVEALED" }), credential({ id: "c3", status: "VOID", expires_at: PAST }), credential({ id: "c4" })])
     );
     renderPage();
     await screen.findAllByText("张三");
@@ -114,13 +114,15 @@ describe("access", () => {
   it("manage: each control on the row whose status allows it, and only there", async () => {
     asManager();
     soulAccountsApi.credentials.mockResolvedValue(
-      page([credential(), credential({ id: "c2", status: "REVEALED" }), credential({ id: "c3", status: "VOID", expires_at: PAST })])
+      page([credential({ channel: "EMAIL" }), credential({ id: "c2", status: "REVEALED" }), credential({ id: "c3", status: "VOID", expires_at: PAST }), credential({ id: "c4" })])
     );
     const { container } = renderPage();
     await screen.findAllByText("张三");
     const row = (id: string) => within(container.querySelector(`[data-credential-id="${id}"]`) as HTMLElement);
     expect(row("c1").getByRole("button", { name: tZh("soul_accounts.credentials.actions.reveal") })).toBeInTheDocument();
     expect(row("c1").getByRole("button", { name: tZh("soul_accounts.credentials.actions.retry") })).toBeInTheDocument();
+    expect(row("c4").getByText(tZh("soul_accounts.credentials.reason.no_contact"))).toBeInTheDocument();
+    expect(row("c4").queryByRole("button", { name: tZh("soul_accounts.credentials.actions.retry") })).toBeNull();
     expect(row("c1").queryByRole("button", { name: tZh("soul_accounts.credentials.actions.mark_delivered") })).toBeNull();
     expect(row("c2").getByRole("button", { name: tZh("soul_accounts.credentials.actions.mark_delivered") })).toBeInTheDocument();
     expect(row("c2").queryByRole("button", { name: tZh("soul_accounts.credentials.actions.reveal") })).toBeNull();
@@ -264,6 +266,7 @@ describe("reveal: once, and gone when the dialog closes", () => {
 describe("retry and deliver", () => {
   it("retry that went out says sent; one that did not says why", async () => {
     asManager();
+    soulAccountsApi.credentials.mockResolvedValue(page([credential({ channel: "EMAIL" })]));
     soulAccountsApi.retry.mockResolvedValueOnce({ data: credential({ status: "SENT", channel: "EMAIL" }) });
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: tZh("soul_accounts.credentials.actions.retry") }));
@@ -386,7 +389,7 @@ describe("print the delivery slip", () => {
   it("the entry shows per status: print on PENDING and REVEALED, reprint on DELIVERED, nothing on VOID or expired", async () => {
     asManager();
     const row = await rows(
-      credential({ id: "p" }),
+      credential({ id: "p", channel: "EMAIL" }),
       credential({ id: "r", status: "REVEALED" }),
       credential({ id: "d", status: "DELIVERED" }),
       credential({ id: "d-old", status: "DELIVERED", expires_at: PAST }),

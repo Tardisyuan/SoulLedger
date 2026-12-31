@@ -44,7 +44,7 @@ export function WelcomeSetup({
   const { t, locale, setLocale, hydrated } = useI18n();
   const k = useKeyLabel();
   // 租户展示名是库里的英文;文明名走语言包(2026-10-03 演示账号上露出「Chinese Afterlife」)。
-  const civ = user.tenant?.code ? TENANT_CODE_TO_CIVILIZATION[user.tenant.code] : undefined;
+  const civ = user.tenant?.civilization || user.civilization || TENANT_CODE_TO_CIVILIZATION[user.tenant?.code ?? ""];
   const civName = civ ? t(`tenant.civilizations.${civ}`) : undefined;
   const { theme, setTheme, followsSystem, followSystem } = useTheme();
   const [at, setAt] = useState(startAt);
@@ -287,7 +287,7 @@ export function WelcomeSetup({
               onClick={() => (last ? finish() : setAt(step + 1))}
               className="flex-1 max-md:h-(--control-h-lg) md:flex-none"
             >
-              {t("welcome.continue")}
+              {t(last ? "mfa.setup.finish" : "welcome.continue")}
             </Button>
           </div>
         </div>

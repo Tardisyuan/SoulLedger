@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useI18n } from "@/src/contexts/I18nContext";
+import { useImpersonation } from "@/src/components/impersonation/useImpersonation";
 import { useTenant } from "@/src/contexts/TenantContext";
 
 /**
@@ -13,7 +14,9 @@ import { useTenant } from "@/src/contexts/TenantContext";
 export function MfaRequiredBanner() {
   const { t } = useI18n();
   const { user } = useTenant();
-  if (!user || !user.mfa_required || user.mfa_enabled) return null;
+  const viewing = useImpersonation();
+  // 代看时 user 还是管理员自己,而页面是别人的:这条提醒等他回到自己的会话再给。
+  if (viewing || !user || !user.mfa_required || user.mfa_enabled) return null;
   return (
     <div
       role="status"

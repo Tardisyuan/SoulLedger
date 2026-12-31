@@ -142,7 +142,7 @@
       "error_wrong": "动态码不对",
       "error_recovery_wrong": "恢复码不对，或已经用过",
       "error_wrong_body": "还可以再试 {{n}} 次，之后锁定 {{m}} 分钟",
-      "error_expired": "动态码已过期",
+      "error_expired": "动态码已用过或已过期",
       "error_expired_body": "等验证器 App 刷新后，输入新的一组",
       "error_locked": "两步验证已锁定",
       "error_locked_body": "连续输错太多次。{{time}} 后可再试",
@@ -182,7 +182,7 @@
     },
     "manage": {
       "off_body": "开启后，登录时除了密码还要输入验证器 App 上的 6 位动态码，账号被盗用的风险大幅降低。",
-      "required_note": "本殿要求『{{role}}』角色必须开启两步验证，请尽快完成设置。",
+      "required_note": "『{{role}}』角色必须开启两步验证，请尽快完成设置。",
       "enabled_at": "开启于",
       "last_used": "最近一次使用",
       "never_used": "还没用过",
@@ -207,7 +207,7 @@
       "turn_off_failed": "没能关闭，请检查动态码或恢复码"
     },
     "banner": {
-      "text": "本殿要求你的角色开启两步验证，完成设置前会一直提醒。",
+      "text": "你的角色需要开启两步验证，完成设置前会一直提醒。",
       "action": "去设置"
     },
     "admin": {
@@ -481,6 +481,7 @@
       "OTHER": "其他"
     },
     "form": {
+      "hall_inactive": "本殿已停用，不收新的灵魂",
       "name_label": "名称 *",
       "name_placeholder": "灵魂名称",
       "civilization_label": "文明",
@@ -3691,6 +3692,8 @@
     "inactive": "禁用",
     "activate": "启用",
     "deactivate": "禁用",
+    "deactivate_title": "禁用「{{name}}」？",
+    "deactivate_body": "这个账号的所有设备立即下线，之后不能登录。随时可以再启用。",
     "delete_success": "用户已删除",
     "delete_error": "用户删除失败",
     "status_updated": "状态已更新",
@@ -3826,7 +3829,7 @@
       "use_totp": "改用 6 位动态码",
       "submit": "确认",
       "wrong": "验证码不对，再错 {{n}} 次将锁定。",
-      "expired": "验证码已过期，请等下一个。",
+      "expired": "这个验证码已用过或已过期，请等下一个。",
       "locked": "两步验证已锁定，请 {{minutes}} 分钟后再试。",
       "admin_target_global_only": "只有全局管理员能对另一位管理员这样操作。",
       "second_factor_unavailable": "请先给自己的账号开启两步验证。"
@@ -3849,6 +3852,10 @@
       "blocked_body": "先办完，或转给别人，再迁移。",
       "blocked": {
         "claimed": "认领中的案子 {{n}} 件",
+        "city_gods": "名下的城隍 {{n}} 位",
+        "tudi_gods": "名下的土地 {{n}} 位",
+        "letters": "名下没关闭的来信 {{n}} 封",
+        "sentence_requests": "待处理的受刑计划请求 {{n}} 个",
         "approvals": "待它审批的节点 {{n}} 个",
         "dispatch": "进行中的调拨 {{n}} 件",
         "cross": "进行中的联审 {{n}} 件",
@@ -9008,6 +9015,7 @@
     "delete": "删除",
     "actions_label": "{{name}}的操作",
     "form": {
+      "code_taken": "这个编码已经用过了",
       "title_create": "新建机构",
       "title_edit": "编辑机构",
       "name": "名称",
@@ -9015,7 +9023,6 @@
       "parent_hint": "改上级就是移动。下级机构和人员跟着一起移。",
       "save": "保存"
     },
-      "code_taken": "这个编码已经用过了",
     "delete_blocked_title": "「{{name}}」还不能删",
     "delete_blocked_body": {
       "both": "下面还有 {{units}} 个下级机构、{{people}} 名人员。先把他们移到别的机构，再删。",
@@ -9269,14 +9276,14 @@
     "regions_hint": "一个地名一个，回车加入；只写地名本身，例如「临安」，不写「县」「府」也可以。",
     "is_default": "设为本殿兜底城隍",
     "default_badge": "兜底",
-    "default_hint": "出身地没写中任何一位时交给它；本殿不设兜底，这些案子直接进十殿。",
+    "default_hint": "出身地没写中任何一位时交给它；没有兜底，这些案子不能开案。",
     "officers": "名下官员",
     "officers_hint": "本殿能办案的官员，和改派弹层同一份名单。殿管理员不在名下也能办。",
     "open_cases": "{{count}} 件在初审",
     "create": "新建城隍",
     "edit": "编辑",
     "delete": "删除",
-    "delete_confirm": "删除{{name}}？名下官员的分工会一起去掉；它管的地名以后交兜底或直接进十殿。",
+    "delete_confirm": "删除{{name}}？名下官员的分工会一起去掉；它管的地名以后交兜底城隍；没有兜底，不能开案。",
     "saved_toast": "城隍已保存",
     "deleted_toast": "城隍已删除",
     "error": {

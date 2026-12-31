@@ -107,6 +107,16 @@ describe("creating a soul", () => {
     );
   });
 
+  it("a deactivated hall is said in our words, not the server's English", async () => {
+    mockedCreate.mockRejectedValueOnce({
+      response: { status: 400, data: { errors: [{ field: "tenant", code: "hall_inactive", detail: "This hall is deactivated" }] } },
+    });
+    renderModal();
+    submitWithName("孟婆");
+    await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith("souls.form.hall_inactive", "error"));
+    expect(mockShowToast).toHaveBeenCalledTimes(1);
+  });
+
   it("raises exactly one toast", async () => {
     renderModal();
 

@@ -12,6 +12,7 @@ import { useI18n } from "@/src/contexts/I18nContext";
 import { roleLabel, tenantLabel } from "@/src/lib/domainNames";
 import { usePlaque } from "@/src/components/plaque/Plaque";
 import { useHall } from "@/src/components/plaque/useHall";
+import { ConfirmDialog } from "@/src/components/ui/Modal";
 import { UserModal } from "@/src/components/users/UserModal";
 import { UserDeleteDialog } from "@/src/components/users/UserDeleteDialog";
 import { UserRolesDialog } from "@/src/components/users/UserRolesDialog";
@@ -24,7 +25,7 @@ import { ExportCsvButton } from "@/src/components/ExportCsvButton";
 import { UserImportDialog } from "@/src/components/users/UserImportDialog";
 import { OfficerInviteDialog } from "@/src/components/users/OfficerInviteDialog";
 import { OfficerHandoverDialog, previewTotal } from "@/src/components/users/OfficerHandoverDialog";
-import { useSecondFactor } from "@/src/components/users/SecondFactorPrompt";
+import { toastRefusal, useSecondFactor } from "@/src/components/users/SecondFactorPrompt";
 import { MigrateCivilizationDialog } from "@/src/components/users/MigrateCivilizationDialog";
 import { ImpersonateDialog } from "@/src/components/impersonation/ImpersonateDialog";
 import { useTenant } from "@/src/contexts/TenantContext";
@@ -114,6 +115,7 @@ function UsersRoute() {
   const [handoverUser, setHandoverUser] = useState<User | null>(null);
   /** 手上有事的官员:停用要经交接对话框(选接手人,交接与停用同一个事务)。 */
   const [deactivateWith, setDeactivateWith] = useState<User | null>(null);
+  const [confirmDeactivate, setConfirmDeactivate] = useState<User | null>(null);
   const [held, setHeld] = useState<HeldOfficer[]>([]);
   const [editingUser, setEditingUser] = useState<User | null>(null);
   const [deleteUser, setDeleteUser] = useState<User | null>(null);
@@ -199,7 +201,7 @@ function UsersRoute() {
       showToast(t("users.status_updated"), "success");
     },
     onError: (error) => {
-      if (!openWorkOf(error)) showToast(t("users.status_update_error"), "error");
+      if (!openWorkOf(error)) toastRefusal(t, error, t("users.status_update_error"));
     },
   });
 
@@ -216,7 +218,7 @@ function UsersRoute() {
 
   /**
    * 停用前先问一次「他手上有没有在途的事」(交接预览,只读,每次点停用只调一次):有就打开交接对话框的停用模式。
-   * 没有、或预览本身失败,直接停用 —— 后端仍会对手上有事的人答 409 `officer_has_open_work`,那时同样打开对话框。
+   * 没有、或预览本身失败,问一句再停用 —— 后端仍会对手上有事的人答 409 `officer_has_open_work`,那时同样打开对话框。
    */
   const requestDeactivate = async (user: User) => {
     if (user.role !== "SOUL" && user.id !== myId) {
@@ -230,10 +232,13 @@ function UsersRoute() {
         /* 预览不可用 = 交给后端判断 */
       }
     }
+    setConfirmDeactivate(user);
+  };
+  const deactivate = (user: User) => {
     setToggleTarget(user.username);
     toggleStatusMutation.mutate(
       { id: String(user.id), isActive: false },
-      { onError: (error) => openWorkOf(error) && setDeactivateWith(user) },
+      { onSettled: () => setConfirmDeactivate(null), onError: (error) => openWorkOf(error) && setDeactivateWith(user) },
     );
   };
 
@@ -411,8 +416,9 @@ function UsersRoute() {
                   不是系统状态,所以不借反馈色 —— 一律中性,名字本身区分。 */}
               <UserRoleChips role={user.role} extraRoles={user.extra_roles} customLabelOf={customRoleLabel} />
             </td>}
-            {show("tenant") && <td data-phone-hide={tenantLabel(t, user.tenant, locale) ? undefined : ""} className={cn(WIDE_ONLY, "whitespace-nowrap px-3 py-3 text-[oklch(var(--color-ink-muted))]", (user.username === located || user.id === justMoved) && LOCATED_BG)}>
-              {tenantLabel(t, user.tenant, locale) || <MissingValue kind="unrecorded" />}
+            {show("tenant") && <td data-phone-hide={user.tenant || user.civilization ? undefined : ""} className={cn(WIDE_ONLY, "whitespace-nowrap px-3 py-3 text-[oklch(var(--color-ink-muted))]", (user.username === located || user.id === justMoved) && LOCATED_BG)}>
+              {tenantLabel(t, user.tenant, locale) ||
+                (user.civilization ? t(`tenant.civilizations.${user.civilization}`) : <MissingValue kind="unrecorded" />)}
             </td>}
             {/* 机构与职务只由管理员在编辑弹层里设(`PATCH /users/{id}/`);此前列表上没有,机构页的「查看人员」因此总是空的也没人看得出。 */}
             {show("organization") && <td data-testid="user-organization" data-phone-hide={user.organization || user.position ? undefined : ""} className={cn("whitespace-nowrap px-3 py-3 text-[oklch(var(--color-ink-muted))]", (user.username === located || user.id === justMoved) && LOCATED_BG)}>
@@ -535,6 +541,15 @@ function UsersRoute() {
       <UserImportDialog isOpen={isImportOpen} onClose={() => setIsImportOpen(false)} />
       <OfficerInviteDialog isOpen={isInviteOpen} onClose={() => setIsInviteOpen(false)} />
       {handoverUser ? <OfficerHandoverDialog from={handoverUser} onClose={() => setHandoverUser(null)} /> : null}
+      <ConfirmDialog
+        isOpen={confirmDeactivate !== null}
+        title={t("users.deactivate_title", { name: confirmDeactivate?.username ?? "" })}
+        message={t("users.deactivate_body")}
+        confirmText={t("users.deactivate")}
+        confirmLoading={toggleStatusMutation.isPending}
+        onCancel={() => setConfirmDeactivate(null)}
+        onConfirm={() => confirmDeactivate && deactivate(confirmDeactivate)}
+      />
       {deactivateWith ? <OfficerHandoverDialog from={deactivateWith} deactivate onClose={() => setDeactivateWith(null)} /> : null}
       <UserModal
         isOpen={isModalOpen || !!editingUser}

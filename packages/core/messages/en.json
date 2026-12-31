@@ -142,7 +142,7 @@
       "error_wrong": "That code is not right",
       "error_recovery_wrong": "That recovery code is wrong or already used",
       "error_wrong_body": "{{n}} more tries, then locked for {{m}} minutes",
-      "error_expired": "That code has expired",
+      "error_expired": "That code was already used or has expired",
       "error_expired_body": "Wait for the authenticator app to refresh, then enter the new one",
       "error_locked": "Two-step verification is locked",
       "error_locked_body": "Too many wrong codes in a row. Try again after {{time}}",
@@ -182,7 +182,7 @@
     },
     "manage": {
       "off_body": "When on, signing in asks for the 6-digit code from your authenticator app after the password — a stolen password alone no longer opens the account.",
-      "required_note": "This hall requires the “{{role}}” role to use two-step verification. Please set it up soon.",
+      "required_note": "The “{{role}}” role must use two-step verification. Please set it up soon.",
       "enabled_at": "Turned on",
       "last_used": "Last used",
       "never_used": "Not used yet",
@@ -207,7 +207,7 @@
       "turn_off_failed": "Could not turn it off — check the code"
     },
     "banner": {
-      "text": "This hall requires your role to use two-step verification; this reminder stays until it is set up.",
+      "text": "Your role must use two-step verification; this reminder stays until it is set up.",
       "action": "Set up"
     },
     "admin": {
@@ -481,6 +481,7 @@
       "OTHER": "Other"
     },
     "form": {
+      "hall_inactive": "This hall is deactivated and takes no new souls",
       "name_label": "Name *",
       "name_placeholder": "Soul name",
       "civilization_label": "Civilization",
@@ -3691,6 +3692,8 @@
     "inactive": "Inactive",
     "activate": "Activate",
     "deactivate": "Deactivate",
+    "deactivate_title": "Deactivate “{{name}}”?",
+    "deactivate_body": "Every device of this account is signed out now and it can no longer sign in. You can activate it again at any time.",
     "delete_success": "User deleted",
     "delete_error": "Failed to delete user",
     "status_updated": "Status updated",
@@ -3826,7 +3829,7 @@
       "use_totp": "Use the 6-digit code instead",
       "submit": "Confirm",
       "wrong": "That code is not right. {{n}} tries left before it locks.",
-      "expired": "That code has expired. Wait for the next one.",
+      "expired": "That code was already used or has expired. Wait for the next one.",
       "locked": "Two-step verification is locked. Try again in {{minutes}} minutes.",
       "admin_target_global_only": "Only the global administrator can do this to another administrator.",
       "second_factor_unavailable": "Turn on two-step verification on your own account first."
@@ -3849,6 +3852,10 @@
       "blocked_body": "Finish these or hand them to someone else, then move the account.",
       "blocked": {
         "claimed": "Claimed cases: {{n}}",
+        "city_gods": "City God seats held: {{n}}",
+        "tudi_gods": "Tudi seats held: {{n}}",
+        "letters": "Open letters assigned: {{n}}",
+        "sentence_requests": "Pending sentence-plan requests: {{n}}",
         "approvals": "Approval steps waiting on it: {{n}}",
         "dispatch": "Transfers in progress: {{n}}",
         "cross": "Joint judgments in progress: {{n}}",
@@ -9008,6 +9015,7 @@
     "delete": "Delete",
     "actions_label": "Actions for {{name}}",
     "form": {
+      "code_taken": "This code is already in use",
       "title_create": "New unit",
       "title_edit": "Edit unit",
       "name": "Name",
@@ -9015,7 +9023,6 @@
       "parent_hint": "Changing the parent moves the unit. Sub-units and people move with it.",
       "save": "Save"
     },
-      "code_taken": "This code is already in use",
     "delete_blocked_title": "“{{name}}” can’t be deleted yet",
     "delete_blocked_body": {
       "both": "It still has {{units}} sub-units and {{people}} people. Move them to another unit first, then delete.",
@@ -9269,14 +9276,14 @@
     "regions_hint": "One place per entry; press Enter to add. The bare name is enough, e.g. Lin’an.",
     "is_default": "Make this the hall’s default City God",
     "default_badge": "Default",
-    "default_hint": "Takes cases whose place of origin matches no one. Without a default, those cases go straight to the Ten Courts.",
+    "default_hint": "Takes cases whose place of origin matches no one. With no default, those cases cannot be opened.",
     "officers": "Officers",
     "officers_hint": "Officers of this hall who can take cases, the same list as for reassigning. Hall administrators can act without being listed.",
     "open_cases": "{{count}} in first review",
     "create": "New City God",
     "edit": "Edit",
     "delete": "Delete",
-    "delete_confirm": "Delete {{name}}? Its officers are unassigned, and its places go to the default or straight to the Ten Courts.",
+    "delete_confirm": "Delete {{name}}? Its officers are unassigned, and its places go to the default City God; with no default, those cases cannot be opened.",
     "saved_toast": "City God saved",
     "deleted_toast": "City God deleted",
     "error": {

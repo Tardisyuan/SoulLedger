@@ -152,6 +152,13 @@ describe("role chips", () => {
     expect(container.querySelectorAll('[data-enum-state="unrecognized"]')).toHaveLength(0);
   });
 
+  it("a civilization administrator's row says which civilization", async () => {
+    mockUsers.mockResolvedValue({ data: { count: 1, results: [user({ id: 9, username: "cn_admin", role: "ADMIN", civilization: "CHINESE" })] } });
+    renderPage();
+    await screen.findByText("cn_admin");
+    expect(within(rowOf("cn_admin")).getByText("tenant.civilizations.CHINESE")).toBeInTheDocument();
+  });
+
   it("a user without additional roles has no additional chip", async () => {
     renderPage();
     await screen.findByText("single1");
@@ -172,6 +179,22 @@ describe("row actions", () => {
     ]);
     expect(within(row).queryByRole("button", { name: "common.delete" })).toBeNull();
     expect(labelsOf(menuOf(row))).toEqual(expect.arrayContaining(["users.reset_password.action", "users.edit_roles", "users.deactivate", "common.delete"]));
+  });
+});
+
+describe("deactivating one officer", () => {
+  it("asks first; nothing is sent until it is confirmed", async () => {
+    (usersApi.deactivate as jest.Mock).mockResolvedValue({ data: {} });
+    renderPage();
+    await screen.findByText("multi1");
+    fireEvent.click(within(rowOf("multi1")).getByRole("button", { name: /^users\.row_menu/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "users.deactivate" }));
+    const dialog = await screen.findByRole("alertdialog");
+    expect(within(dialog).getByText("users.deactivate_title:multi1")).toBeInTheDocument();
+    expect(usersApi.deactivate).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole("button", { name: "users.deactivate" }));
+    await waitFor(() => expect(usersApi.deactivate).toHaveBeenCalledWith("2", undefined, undefined));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
   });
 });
 

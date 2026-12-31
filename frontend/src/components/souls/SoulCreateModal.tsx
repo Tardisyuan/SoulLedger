@@ -31,11 +31,15 @@ type SoulCreateField = (typeof SOUL_CREATE_FIELDS)[number];
  * 400 校验问题的 `errors`。这张表单画得出来的字段落到字段下,其余(`origin_region`、整份的)
  * 归到 `general`。不是校验问题时两边都空:`useCreateSoul` 已经报过了。
  */
-function soulCreateErrorsOf(error: unknown): { fields: Partial<Record<SoulCreateField, string>>; general?: string } {
+function soulCreateErrorsOf(error: unknown): { fields: Partial<Record<SoulCreateField, string>>; general?: string; generalKey?: string } {
   const out: ReturnType<typeof soulCreateErrorsOf> = { fields: {} };
   if (responseStatus(error) !== 400) return out;
   for (const e of problemErrors(error)) {
     const key = e.field ?? "";
+    if (e.code === "hall_inactive") {
+      out.generalKey = "souls.form.hall_inactive";
+      continue;
+    }
     if ((SOUL_CREATE_FIELDS as readonly string[]).includes(key)) out.fields[key as SoulCreateField] ??= e.detail;
     else out.general ??= e.detail;
   }
@@ -135,9 +139,9 @@ function SoulCreateForm({ isOpen, onClose, onCreated }: SoulCreateModalProps) {
         setDuplicates(twins);
         return;
       }
-      const { fields, general } = soulCreateErrorsOf(error);
+      const { fields, general, generalKey } = soulCreateErrorsOf(error);
       setServerErrors(fields);
-      if (general) showToast(general, "error");
+      if (generalKey || general) showToast(generalKey ? t(generalKey) : general ?? "", "error");
     } finally {
       setLoading(false);
     }

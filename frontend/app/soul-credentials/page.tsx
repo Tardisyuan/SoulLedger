@@ -329,15 +329,18 @@ function CredentialsPageContent() {
                       <Button type="button" size="sm" variant="ghost" className="text-[oklch(var(--color-warning))]" onClick={() => setRevealing(c)}>
                         {t("soul_accounts.credentials.actions.reveal")}
                       </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        loading={retry.isPending && retry.variables === c.id}
-                        onClick={() => doRetry(c)}
-                      >
-                        {t("soul_accounts.credentials.actions.retry")}
-                      </Button>
+                      {/* 没有联系方式就无处可发:邮箱在灵魂页「重置初始密码」里填。 */}
+                      {c.channel || c.last_error ? (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          loading={retry.isPending && retry.variables === c.id}
+                          onClick={() => doRetry(c)}
+                        >
+                          {t("soul_accounts.credentials.actions.retry")}
+                        </Button>
+                      ) : null}
                     </>
                   )}
                   {canManage && (c.status === "PENDING" || c.status === "REVEALED") && !expired &&

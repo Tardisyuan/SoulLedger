@@ -10,7 +10,7 @@
  * activity and its own states; the first-time setup screen and the
  * `onboarded` flag; and the absence of what A9 removed.
  */
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import WelcomePage from "@/app/welcome/page";
 import { auditApi, authApi, ledgerApi, permApi, tenantsApi } from "@soulledger/core/api";
 import type { SidebarMenu } from "@/src/hooks/useSidebarMenus";
@@ -28,7 +28,8 @@ jest.mock("@soulledger/core/api", () => ({
 }));
 
 let mockUser: Record<string, unknown> | null = null;
-jest.mock("@/src/contexts/TenantContext", () => require("./support/mocks").tenantMock({ user: () => mockUser }));
+let mockReady = true;
+jest.mock("@/src/contexts/TenantContext", () => require("./support/mocks").tenantMock({ ctx: () => ({ user: mockUser, permissionsReady: mockReady }) }));
 
 let mockMenus: SidebarMenu[] = [];
 jest.mock("@/src/hooks/useSidebarMenus", () => ({
@@ -483,11 +484,32 @@ describe("first-time setup: its own screen until `onboarded`", () => {
     expect(stepStates()).toEqual(["current", "future", "future", "future"]);
   });
 
+  it("names the civilization, not the hall, for a hall the seed table does not know", async () => {
+    mockUser = { ...JUDGE, tenant: { code: "CN_SEVENTH", display_name: "第七殿", civilization: "CHINESE" } };
+    renderPage();
+    await waitFor(() => expect(setup()).not.toBeNull());
+    expect(within(setup() as HTMLElement).getByText("tenant.civilizations.CHINESE")).toBeInTheDocument();
+    expect(within(setup() as HTMLElement).queryByText("第七殿")).toBeNull();
+  });
+
+  it("asks for no statistics before the account is known", async () => {
+    mockReady = false;
+    try {
+      renderPage();
+      await act(async () => {});
+      expect(mockedStats).not.toHaveBeenCalled();
+    } finally {
+      mockReady = true;
+    }
+  });
+
   it("finishing writes `onboarded` to the server — not this browser — and shows the regular page", async () => {
     mockUser = { ...JUDGE };
     renderPage();
     await waitFor(() => expect(setup()).not.toBeNull());
-    for (let i = 0; i < 4; i++) fireEvent.click(screen.getByRole("button", { name: "welcome.continue" }));
+    for (let i = 0; i < 3; i++) fireEvent.click(screen.getByRole("button", { name: "welcome.continue" }));
+    expect(screen.queryByRole("button", { name: "welcome.continue" })).toBeNull(); // the last step finishes
+    fireEvent.click(screen.getByRole("button", { name: "mfa.setup.finish" }));
     expect(mockedSavePrefs).toHaveBeenCalledWith({ onboarded: true });
     expect(localStorage.getItem(ONBOARDED)).toBeNull();
     expect(setup()).toBeNull();
