@@ -868,7 +868,7 @@ class ApprovalWorkflow(AuditUserFields, models.Model):
             weighing.tell_sealer(self, retrial)
 
     def _tell_approver_signed(self, node, signer) -> None:
-        from apps.workflow.services import WorkflowService
+        from apps.workflow.services import WorkflowService  # cycle: services imports this module
 
         WorkflowService.notify_designated(self, node, kind="workflow_cosigners_signed",
                                           by=signer.display_name or signer.username)

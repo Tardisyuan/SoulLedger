@@ -31,6 +31,7 @@ from apps.judgment.models import (
     Verdict,
     open_judgments,
 )
+from apps.judgment.services import EvidenceAdmissionService, verdicts_barred_by_gravity
 from apps.ledger.serializers import LedgerSummarySerializer
 from apps.org.ownership import check_owner_org, owner_org_field
 from apps.realms.models import Realm
@@ -648,8 +649,6 @@ class JudgmentDetailSerializer(JudgmentSerializer):
                   "flow_progress", "cited_deadly_sins", "final_review_by", "voided", "disposition", "barred_verdicts"]
 
     def get_barred_verdicts(self, obj) -> dict[str, str]:
-        from apps.judgment.services import verdicts_barred_by_gravity
-
         return verdicts_barred_by_gravity(obj)
 
     @extend_schema_field(JudgmentVoidedSerializer(allow_null=True))
@@ -729,8 +728,6 @@ class JudgmentDetailSerializer(JudgmentSerializer):
 
     @extend_schema_field(AdmittedBalanceSerializer)
     def get_admitted_balance(self, obj):
-        from apps.judgment.services import EvidenceAdmissionService
-
         result = EvidenceAdmissionService.admitted_balance(obj)
         if is_viewer(self.context):  # the same floor as `merit_score` in `JudgmentSerializer.to_representation`
             result["merit"] = result["demerit"] = None
