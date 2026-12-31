@@ -20,6 +20,7 @@
 同一**事件**被发布两次不会重推 —— 那由 `(dedupe_key, device)` 唯一约束挡。
 """
 import logging
+import time
 import uuid
 from datetime import timedelta
 
@@ -55,6 +56,8 @@ BACKOFF_CAP_SECONDS = 3600
 #: Expo 建议发送约 15 分钟后再取回执;回执保留 24 小时。
 RECEIPT_DELAY = timedelta(minutes=15)
 RECEIPT_EXPIRY = timedelta(hours=24)
+#: Seconds one sweep spends on receipts, inside the 240 s the job may take.
+RECEIPT_BUDGET = 120
 STALE_QUEUED = timedelta(minutes=5)
 STALE_SENDING = timedelta(minutes=10)
 
@@ -835,21 +838,36 @@ def backfill_disabled(now=None, limit=500):
     return revived
 
 
-def check_receipts(now=None, sender=None, limit=RECEIPT_BATCH):
-    """SENT 满 15 分钟的查回执。没配置推送时不查(不存在 SENT 行以外的理由,也没有可问的对象)。"""
+def check_receipts(now=None, sender=None, limit=RECEIPT_BATCH, budget=RECEIPT_BUDGET):
+    """SENT 满 15 分钟的查回执,一页 `limit` 条,查到没有为止或用完 `budget` 秒。没配置推送时不查
+    (不存在 SENT 行以外的理由,也没有可问的对象)。
+
+    只查一页时每 5 分钟一千条,一天至多 28.8 万,而回执只留 24 小时;还没出回执的行排在最前,也会一直占着那一页。
+    所以按 (sent_at, pk) 往后翻,不从头再取。"""
     if not enabled():
         return 0
-    now = now or timezone.now()
-    rows = list(PushDelivery.objects.filter(
+    now, sender, stop = now or timezone.now(), sender or get_sender(), time.monotonic() + budget
+    waiting = page = PushDelivery.objects.filter(
         status=PushStatus.SENT, receipt_checked_at__isnull=True, sent_at__lt=now - RECEIPT_DELAY,
-    ).exclude(ticket_id="").order_by("sent_at")[:limit])
-    if not rows:
-        return 0
-    try:
-        receipts = (sender or get_sender()).receipts([row.ticket_id for row in rows])
-    except (PushTransientError, PushRequestError) as exc:
-        logger.warning("soul_push: 取回执失败 %s,下个周期再试", exc)
-        return 0
+    ).exclude(ticket_id="").order_by("sent_at", "pk")
+    asked = 0
+    while time.monotonic() < stop:
+        rows = list(page[:limit])
+        if not rows:
+            break
+        try:
+            receipts = sender.receipts([row.ticket_id for row in rows])
+        except (PushTransientError, PushRequestError) as exc:
+            logger.warning("soul_push: 取回执失败 %s,下个周期再试", exc)
+            break
+        _apply_receipts(rows, receipts, now)
+        asked += len(rows)
+        last = rows[-1]
+        page = waiting.filter(Q(sent_at__gt=last.sent_at) | Q(sent_at=last.sent_at, pk__gt=last.pk))
+    return asked
+
+
+def _apply_receipts(rows, receipts, now):
     for row in rows:
         receipt = receipts.get(row.ticket_id)
         if receipt is None:
@@ -866,4 +884,3 @@ def check_receipts(now=None, sender=None, limit=RECEIPT_BATCH):
         if details.get("error") == DEVICE_NOT_REGISTERED:
             _invalidate_device(row.device_id)
     _save(rows, ["status", "error", "receipt_checked_at"])
-    return len(rows)

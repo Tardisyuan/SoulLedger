@@ -477,14 +477,15 @@ export function ChatProvider({ account, children }: { account: string | null; ch
         wake.current();
       }
     });
-    // Waits out the current backoff and doubles it. `wake` (the retry button) ends the wait now and
+    // Waits out half to all of the current backoff, at random, and doubles it: after an outage every phone would
+    // otherwise come back in the same second. `wake` (the retry button) ends the wait now and
     // starts the backoff over: the soul asked, so the next failure waits 5 s again, not 30.
     const backoff = () =>
       new Promise<void>((resolve) => {
         const timer = setTimeout(() => {
           retryMs = Math.min(retryMs * 2, RETRY_MAX_MS);
           resolve();
-        }, retryMs);
+        }, retryMs * (0.5 + Math.random() / 2));
         wake.current = () => {
           clearTimeout(timer);
           retryMs = RETRY_MS;

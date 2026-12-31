@@ -1401,8 +1401,15 @@ describe("retrying the session: 5 → 10 → 20 → 30 → 30 s (fake timers)", 
   const advance = (ms: number) => act(() => jest.advanceTimersByTimeAsync(ms));
   const sessions = (calls: { url: string }[]) => calls.filter((c) => c.url === "/me/chat/session/").length;
 
-  beforeEach(() => jest.useFakeTimers());
-  afterEach(() => jest.useRealTimers());
+  let random: jest.SpyInstance; // 1 = the whole wait, 0 = half of it
+  beforeEach(() => {
+    jest.useFakeTimers();
+    random = jest.spyOn(Math, "random").mockReturnValue(1);
+  });
+  afterEach(() => {
+    random.mockRestore();
+    jest.useRealTimers();
+  });
 
   /** `count()` stays put until `wait` has passed, then goes up by exactly one. */
   async function expectNextAfter(wait: number, count: () => number) {
@@ -1433,6 +1440,14 @@ describe("retrying the session: 5 → 10 → 20 → 30 → 30 s (fake timers)", 
     await advance(0);
     expect(sessions(calls)).toBe(8);
     await expectNextAfter(5_000, () => sessions(calls));
+    view.unmount();
+  });
+
+  it("a phone may come back after half the wait, so that they do not all come back in the same second", async () => {
+    random.mockReturnValue(0);
+    const { calls, view } = start(unavailable);
+    await advance(0);
+    for (const wait of [2_500, 5_000]) await expectNextAfter(wait, () => sessions(calls));
     view.unmount();
   });
 
@@ -1675,8 +1690,10 @@ describe("the fourth tab", () => {
   }, 30_000);
 
   it("chat_unavailable (Synapse configured but unreachable) is a fault, not a fact: asked again, at 5 s then 15 s", async () => {
+    const random = jest.spyOn(Math, "random").mockReturnValue(1); // the whole wait, not a random part of it
     const body = JSON.stringify({ detail: "Synapse 无法访问:ConnectionError", code: "chat_unavailable" });
     expect(await sessionCallsAfter({ status: 503, data: body }, 11_000)).toBe(2);
+    random.mockRestore();
     expect(screen.getByTestId("tab-Letters")).toBeOnTheScreen();
   }, 30_000);
 });

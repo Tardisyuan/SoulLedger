@@ -688,6 +688,22 @@ def test_receipts_mark_delivered_failed_and_invalidate_unregistered_devices(cn_t
     assert PushDevice.objects.get(token=TOKEN_B).is_active
 
 
+def test_receipts_are_read_page_after_page_and_a_silent_one_does_not_hold_the_rest(cn_tenant, push_on,  # noqa: F811
+                                                                                enqueued):  # noqa: F811
+    account, _ = _soul_with_device(cn_tenant)
+    now = timezone.now()
+    for key in ("silent", "one", "two"):
+        _judgment(account.soul, key)
+        PushDelivery.objects.filter(dedupe_key=f"judgment:{key}").update(
+            status=PushStatus.SENT, ticket_id=f"t-{key}", sent_at=now - timedelta(minutes=20))
+    FakeSender.receipt_answers = {"t-one": {"status": "ok"}, "t-two": {"status": "ok"}}
+    assert services.check_receipts(now=now, limit=1) == 3
+    assert len(FakeSender.receipt_calls) == 3
+    assert PushDelivery.objects.filter(status=PushStatus.DELIVERED).count() == 2
+    FakeSender.receipt_calls.clear()
+    assert services.check_receipts(now=now, limit=1, budget=0) == 0 and FakeSender.receipt_calls == []
+
+
 def test_the_sweep_is_a_registered_scheduled_job():
     from apps.scheduler import registry
 
