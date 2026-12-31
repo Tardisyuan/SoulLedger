@@ -157,6 +157,13 @@ class TestSoulFiltering:
         assert response.status_code == 200
         assert [s["name"] for s in response.data["results"]] == ["杜甫"]
 
+    @pytest.mark.parametrize("typed", ["'", '"'])
+    def test_a_lone_quote_does_not_match_every_soul(self, create_souls, typed):
+        """走查 2027-01-01 小 15:单个引号此前去掉后成了空词,列出全部灵魂。"""
+        response = self.client.get("/api/v1/souls/", {"search": typed})
+        assert response.status_code == 200
+        assert response.data["results"] == []
+
     def test_ordering_by_name_asc(self, create_souls):
         """GET /api/v1/souls/?ordering=name returns souls sorted by name ascending."""
         response = self.client.get("/api/v1/souls/", {"ordering": "name"})
