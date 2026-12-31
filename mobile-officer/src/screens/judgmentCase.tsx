@@ -2,11 +2,12 @@
  * 审判详情里的案情(Design 第三十四批 O-10):案由(超过 5 行折叠)→ 证据 → 附件;空的一段整段不画。
  *
  * 证据 = 这个灵魂本世的功过记录(`souls/<id>/records/`,网页审判台「证据」栏的同一批):标题是记录的描述,
- * 来源标签用网页现有的 `souls.evidence_sources`,日期取事件日期、没有就取入簿时间。记录本身没有附件,
+ * 来源标签用网页现有的 `souls.evidence_sources`,日期取事件日期、没有就取入簿时间。还没确认、或没被确认的回向不计分,不列。记录本身没有附件,
  * 所以每行都打开全文页(描述 + 来源说明);案卷附件(`judgment/<id>/attachments/`)单列在「附件」一段。
  * 案由 = `summary`(官员写的概述,不是灵魂的供词 `confession`);空的不画。
  */
-import { judgmentApi, type Judgment } from "@soulledger/core/api/judgment";
+import { judgmentApi, type Judgment, type JudgmentDetail } from "@soulledger/core/api/judgment";
+import { recordCounts } from "@soulledger/core/api/ledgerQuantities";
 import { soulsApi, type SoulRecordEntry } from "@soulledger/core/api/souls";
 import type { Locale } from "@soulledger/core/config/locale";
 import { formatHistoricalDate } from "@soulledger/core/domain/dates";
@@ -34,7 +35,7 @@ export function recordDate(r: Pick<SoulRecordEntry, "event_date" | "recorded_at"
   return formatHistoricalDate(r.event_date, locale) ?? formatWhen(r.recorded_at).slice(0, 10);
 }
 
-export function JudgmentCase({ data, onOpenRecord }: { data: Judgment; onOpenRecord: (r: SoulRecordEntry) => void }) {
+export function JudgmentCase({ data, onOpenRecord }: { data: Judgment & Pick<Partial<JudgmentDetail>, "records_since_opening">; onOpenRecord: (r: SoulRecordEntry) => void }) {
   const { t, enumLabel, locale } = useI18n();
   const [expanded, setExpanded] = useState(false);
   // 一段取不到不挡别的段:失败 = 那一段不画,整体写一句「案情没有加载出来」。
@@ -43,7 +44,7 @@ export function JudgmentCase({ data, onOpenRecord }: { data: Judgment; onOpenRec
   const canExecute = useCan("judgment.execute");
   const records = useRemote(loadRecords);
   const files = useRemote(loadFiles);
-  const evidence = (records.data ?? []).filter((r) => r.cycle === (data.cycle ?? r.cycle));
+  const evidence = (records.data ?? []).filter((r) => r.cycle === (data.cycle ?? r.cycle) && recordCounts(r));
   const attachments = files.data?.items ?? [];
   const summary = (data.summary ?? "").trim();
   const failed = (records.error && !records.data) || (files.error && !files.data);
@@ -60,6 +61,11 @@ export function JudgmentCase({ data, onOpenRecord }: { data: Judgment; onOpenRec
             <SmallButton testID="judgment-summary-more" title={t("officer_app.case.summary_more")} onPress={() => setExpanded(true)} />
           ) : null}
         </View>
+      ) : null}
+      {data.records_since_opening ? (
+        <Txt testID="records-since-opening" variant="caption">
+          {`◐ ${t("judgment.admission.records_since_opening", { n: String(data.records_since_opening) })}`}
+        </Txt>
       ) : null}
       {evidence.length > 0 ? (
         <View style={{ gap: space[2] }}>

@@ -248,8 +248,35 @@ def test_a_retry_whose_payload_no_longer_validates_is_escalated_too(setup, monke
     assert resp.status_code == 200
     assert resp.data["error_code"] == "VALIDATION_ERROR"
     reg.refresh_from_db()
-    assert reg.error_message == "death_date: This field is required."  # readable text, not the Python repr
+    assert reg.error_message == "soul_lookup: Must provide soul_id or name; death_date: This field is required."  # readable text, not the Python repr
     assert [n.user_id for n in _escalations()] == [admin.pk]
+
+
+@pytest.mark.django_db
+def test_a_row_stored_with_its_blank_fields_can_be_retried(setup, monkeypatch):
+    """走查 2 第 1 组 M2: the API stores the validated payload, "" for every field left out; the retry sends it through
+    the serializer again, which refused the blanks — so no real NO_CITY_GOD / INTERNAL_ERROR row could be retried."""
+    tenant, key, soul, admin = setup
+    reg = _internal_error_row(monkeypatch, tenant, key, soul)
+    reg.source_payload = {"soul_lookup": {"soul_id": str(soul.id)}, "death_date": "2026-06-01", "death_location": "",
+                          "cause_of_death": "", "source_reference": "", "contact_email": "", "contact_phone": "",
+                          "metadata": {}}
+    reg.save()
+    assert _jwt_client(admin, tenant).post(_url(reg)).data["status"] == "PROCESSED"
+
+
+@pytest.mark.parametrize("body, field", [
+    ({"death_date": "2026-06-01"}, "soul_lookup"),
+    ({"soul_lookup": {}, "death_date": "2026-06-01"}, "soul_lookup"),
+    ({"soul_lookup": {"soul_id": "not-a-uuid"}, "death_date": "2026-06-01"}, "soul_lookup"),
+    ({"soul_lookup": {"name": "x", "birth_date": "1990-13-40"}, "death_date": "2026-06-01"}, "soul_lookup"),
+])
+def test_a_registration_that_names_no_soul_is_a_validation_error(body, field):
+    """小 4: it was accepted, then recorded as INTERNAL_ERROR (and so offered for a retry that could not work)."""
+    from apps.death_sync.serializers import DeathRegistrationCreateSerializer
+
+    serializer = DeathRegistrationCreateSerializer(data=body)
+    assert not serializer.is_valid() and field in serializer.errors
 
 
 @pytest.mark.django_db

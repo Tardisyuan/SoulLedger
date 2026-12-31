@@ -8,6 +8,7 @@ import { useI18n } from "@/src/contexts/I18nContext";
 import { useUpdateSoul } from "@soulledger/core/hooks/useSouls";
 import { CONTINENTS, type Soul, type SoulBaptism, type SoulContinent, type SoulDuatPassage, type SoulFerryPassage, type SoulOriginRegion } from "@soulledger/core/api";
 import { OriginRegionField } from "@/src/components/souls/OriginRegion";
+import { problemFieldCodes } from "@soulledger/core/api/problem";
 import { soulUpdateSchema } from "@soulledger/core/validations/schemas";
 import { useFormValidation } from "@soulledger/core/validations/useFormValidation";
 import { localDateString } from "@soulledger/core/domain/dates";
@@ -247,7 +248,12 @@ function SoulEditForm({ isOpen, onClose, soul, onUpdated }: SoulEditModalProps) 
             label={t("souls.death")}
             type="date"
             value={deathDate}
-            onChange={(e) => setDeathDate(e.target.value)}
+            onChange={(e) => {
+              setDeathDate(e.target.value)
+              clearFieldError('death_date')
+            }}
+            max={localDateString()}
+            error={getError('death_date')}
             disabled={updateMutation.isPending || deathIsFixed}
             description={deathIsFixed ? t("souls.form.death_date_fixed") : undefined}
           />
@@ -259,6 +265,9 @@ function SoulEditForm({ isOpen, onClose, soul, onUpdated }: SoulEditModalProps) 
               value={fatedDate}
               onChange={(e) => setFatedDate(e.target.value)}
               disabled={updateMutation.isPending}
+              // 牒已发出,阳寿不能往后改:先撤牒(服务端 `warrant_open`,用户 2027-01-01)。
+              error={problemFieldCodes(updateMutation.error).fated_death_date?.includes("warrant_open")
+                ? t("souls.form.fated_warrant_open") : undefined}
             />
           )}
         </div>

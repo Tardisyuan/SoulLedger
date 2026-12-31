@@ -26,10 +26,13 @@ from django.db.models import Q
 from django.utils import timezone
 
 from apps.events.tasks import RETRY_DELAYS, retry_delay
+from apps.notifications import reminders
 from apps.notifications.categories import EMAILED_TYPES, NOT_MAILED_KINDS
 from apps.notifications.messages import kind_for
 from apps.notifications.models import NotificationEmail, UserNotification
 from apps.scheduler.registry import time_limits
+from apps.tenants.managers import get_current_tenant, set_current_tenant
+from apps.tenants.models import Tenant
 
 WINDOW = timedelta(hours=24)
 MAX_TRIES = 1 + len(RETRY_DELAYS)
@@ -148,8 +151,7 @@ def _recipients(**scope):
 
 @shared_task(name="notifications.email_action_needed_for_tenant", **time_limits("notifications.email_action_needed_for_tenant"))
 def email_action_needed_for_tenant(tenant_id: str):
-    from apps.tenants.managers import clear_current_tenant, set_current_tenant
-    from apps.tenants.models import Tenant
+    from apps.tenants.managers import clear_current_tenant
 
     tenant = Tenant.objects.get(id=tenant_id)
     set_current_tenant(tenant)
@@ -165,3 +167,16 @@ def email_action_needed_global():
     """全局管理员(`tenant=None`)不属于任何租户,按租户那一行永远扫不到他们:单独一行。"""
     sent, failed = _email_pending(_recipients(tenant__isnull=True))
     return {"tenant": None, "sent": sent, "failed": failed}
+
+
+@shared_task(name="notifications.daily_digest_for_tenant", **time_limits("notifications.daily_digest_for_tenant"))
+def daily_digest_for_tenant(tenant_id: str):
+    """每日到期汇总给殿管理员,超期审判另外告诉认领的判官(`apps/notifications/reminders.py`)。幂等。"""
+    tenant = Tenant.objects.get(id=tenant_id)
+    outer = get_current_tenant()
+    set_current_tenant(tenant)
+    try:
+        return {"tenant": tenant.code, "digests": reminders.send_digest(tenant),
+                "judges": reminders.tell_overdue_judges(tenant)}
+    finally:
+        set_current_tenant(outer)

@@ -78,6 +78,8 @@ def _unavailable(exc):
 class ChatView(SoulAPIView):
     """把两类异常翻成响应,省得每个方法各写一遍 try。"""
 
+    closed_while_lost = True
+
     def handle_exception(self, exc):
         if isinstance(exc, svc.ChatError):
             return _error(exc)
@@ -146,6 +148,8 @@ class MeChatDeclineView(ChatView):
     """`POST /me/chat/conversations/{id}/decline/`:拒绝这一次书信申请(只对别人发来、我还没回的)。
     会话关闭、从我的列表里消失;对方看到「这次申请未被接受」,满一个请求间隔后可再申请。"""
 
+    closed_while_lost = False  # 拒绝与拉黑是保护自己,不是写信
+
     @extend_schema(request=None, responses={204: None, 404: ChatErrorSerializer, 409: ChatErrorSerializer,
                                             503: ChatErrorSerializer})
     def post(self, request, conversation_id):
@@ -157,6 +161,8 @@ class MeChatBlockConversationView(ChatView):
     """`POST /me/chat/conversations/{id}/block/`:拉黑这个私聊里的对方。幂等。
     对方此后只看到「无法送达」;我在这个会话里也不能说话,直到在 `DELETE /me/chat/blocks/{id}/` 解除。"""
 
+    closed_while_lost = False  # 拒绝与拉黑是保护自己,不是写信
+
     @extend_schema(request=None, responses={201: ChatBlockSerializer, 404: ChatErrorSerializer})
     def post(self, request, conversation_id):
         block = svc.block_peer(self.account, conversation_id, request=request)
@@ -167,6 +173,8 @@ class MeChatBlockConversationView(ChatView):
 class MeChatBlocksView(ChatView):
     """`GET /me/chat/blocks/`:我拉黑的人(设置 › 书信 › 已拉黑)。不分页:这是一个人亲手拉黑的名单。"""
 
+    closed_while_lost = False  # 拒绝与拉黑是保护自己,不是写信
+
     @extend_schema(responses={200: ChatBlockSerializer(many=True)})
     def get(self, request):
         return Response(ChatBlockSerializer(svc.blocks_of(self.account), many=True).data)
@@ -174,6 +182,8 @@ class MeChatBlocksView(ChatView):
 
 class MeChatBlockView(ChatView):
     """`DELETE /me/chat/blocks/{id}/`:解除。别人的与不存在答同一个 404。"""
+
+    closed_while_lost = False  # 拒绝与拉黑是保护自己,不是写信
 
     @extend_schema(request=None, responses={204: None, 404: ChatErrorSerializer})
     def delete(self, request, block_id):
@@ -508,7 +518,7 @@ class InboxReplyTemplateViewSet(CodenameViewSetMixin, viewsets.ModelViewSet):
     pagination_class = None
 
     def get_queryset(self):
-        return scope_to_tenant(InboxReplyTemplate.objects.all(), self.request)
+        return scope_to_tenant(InboxReplyTemplate.objects.select_related("created_by"), self.request)
 
     def perform_create(self, serializer):
         tenant = getattr(self.request, "tenant", None)

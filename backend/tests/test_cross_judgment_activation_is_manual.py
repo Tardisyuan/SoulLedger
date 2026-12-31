@@ -244,3 +244,40 @@ def test_the_detail_view_does_not_query_once_per_participant(bench, django_asser
         resp = bench["initiator"].get(url)
     assert resp.status_code == 200
     assert len(resp.data["participants"]) == 4
+
+
+# ---------------------------------------------------------------------------
+# 走查 2 中 15:删除与入席
+# ---------------------------------------------------------------------------
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("state", [JudgmentStatus.PROPOSED, JudgmentStatus.ACTIVE])
+def test_a_bench_other_halls_sit_on_is_cancelled_not_deleted(bench, state):
+    """正在开庭的会审曾能直接 DELETE(204、不写理由、受邀殿不知情)。"""
+    j = bench["judgment"]
+    admin = User.objects.create_user(username="cj_cn_admin", password="x", role="ADMIN", tenant=bench["cn"])
+    client = _jwt_client(admin, bench["cn"])
+    _seat(j, bench["eu"])
+    CrossTenantJudgment.all_objects.filter(pk=j.pk).update(status=state)
+    refused = client.delete(f"{BASE}{j.pk}/")
+    assert refused.status_code == 409 and refused.json()["code"] == "bench_in_use", refused.content
+    assert not CrossTenantJudgment.all_objects.get(pk=j.pk).is_deleted
+
+    empty = CrossTenantJudgment.objects.create(title="没人入席", description="d", initiating_tenant=bench["cn"],
+                                               tenant=bench["cn"])
+    assert client.delete(f"{BASE}{empty.pk}/").status_code == 204
+
+
+@pytest.mark.django_db
+def test_a_hall_takes_one_seat_and_the_initiator_none(bench):
+    j = bench["judgment"]
+
+    def seat(tenant, role):
+        return bench["initiator"].post(f"{BASE}{j.pk}/participate/", {"participant_tenant": tenant.pk, "role": role},
+                                       format="json").status_code
+
+    assert seat(bench["eu"], "CO_JUDGE") == 200
+    assert seat(bench["eu"], "ADVISOR") == 400
+    assert seat(bench["cn"], "ADVISOR") == 400
+    assert seat(bench["eg"], "ADVISOR") == 200
+    assert j.participants.count() == 2

@@ -25,6 +25,7 @@ from django.db.models import Count
 from django.db.models.functions import TruncWeek
 from django.utils import timezone
 
+from apps.core.dates import hall_month_start
 from apps.judgment import deadline
 
 WEEKS = 12
@@ -42,11 +43,6 @@ def average_days(rows) -> float | None:
     return round(sum(spans) / len(spans) / 86400, 1) if spans else None
 
 
-def _month_start(tenant, now=None):
-    tz = ZoneInfo(tenant.hall_timezone if tenant is not None else "UTC")
-    return datetime.combine((now or timezone.now()).astimezone(tz).date().replace(day=1), time.min, tzinfo=tz)
-
-
 def _concluded(queryset):
     return queryset.filter(is_final=True, concluded_at__isnull=False)
 
@@ -57,7 +53,7 @@ def _pct(done, pending):
 
 def month_done_pct(queryset, pending, tenant):
     """`month_done_pct` alone, for the desk, which has counted `pending`. The desk ran the whole overview for it."""
-    return _pct(_concluded(queryset).filter(concluded_at__gte=_month_start(tenant)).count(), pending)
+    return _pct(_concluded(queryset).filter(concluded_at__gte=hall_month_start(tenant)).count(), pending)
 
 
 def overview(queryset, pending_q, tenant, now=None, narrowed=False) -> dict:
@@ -67,7 +63,7 @@ def overview(queryset, pending_q, tenant, now=None, narrowed=False) -> dict:
     tz_name = tenant.hall_timezone if tenant is not None else "UTC"
     tz = ZoneInfo(tz_name)
     today = now.astimezone(tz).date()
-    month_start = _month_start(tenant, now)
+    month_start = hall_month_start(tenant, now)
 
     pending = queryset.filter(pending_q)
     pending_count = pending.count()

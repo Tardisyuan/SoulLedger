@@ -299,9 +299,12 @@ _PLACEHOLDER = re.compile(r"\{\{\s*([^{}]*?)\s*\}\}")
 
 
 class InboxReplyTemplateSerializer(serializers.ModelSerializer):
+    #: 全殿共用,谁都能改、能删:至少看得见是谁建的(4-S9)。
+    created_by_name = serializers.CharField(source="created_by.display_name", read_only=True, default="")
+
     class Meta:
         model = InboxReplyTemplate
-        fields = ["id", "title", "body", "created_at", "updated_at"]
+        fields = ["id", "title", "body", "created_by_name", "created_at", "updated_at"]
         read_only_fields = ["id", "created_at", "updated_at"]
         extra_kwargs = {"body": {"max_length": 4000, "help_text": "占位符只有 `{{soul_name}}` 与 `{{hall_name}}`。"}}
 
@@ -309,6 +312,11 @@ class InboxReplyTemplateSerializer(serializers.ModelSerializer):
         value = value.strip()
         if not value:
             raise serializers.ValidationError("标题不能为空。")
+        hall_id = self.instance.tenant_id if self.instance else getattr(
+            getattr(self.context["request"], "tenant", None), "pk", None)
+        same = InboxReplyTemplate.objects.filter(tenant_id=hall_id, title=value)
+        if (same.exclude(pk=self.instance.pk) if self.instance else same).exists():
+            raise serializers.ValidationError("本殿已有同名的模板。", code="unique")
         return value
 
     def validate_body(self, value):

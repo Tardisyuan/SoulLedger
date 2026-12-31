@@ -94,6 +94,7 @@ describe("TenantSettingsDialog", () => {
       description: "旧说明",
       dispatch_enabled: false,
       soul_rebirth_cooldown_days: 7,
+      wangsi_refile_days: null,
       visit_address: "",
       visit_hours: "",
       visit_phone: "",
@@ -114,6 +115,24 @@ describe("TenantSettingsDialog", () => {
     save();
     await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
     expect(update.mock.calls[0][1]).toMatchObject({ soul_rebirth_cooldown_days: null });
+  });
+
+  it("the grievance interval belongs to Diyu: written there, neither drawn nor sent elsewhere", async () => {
+    update.mockResolvedValue({ data: tenant() });
+    renderDialog(tenant());
+    fireEvent.change(screen.getByLabelText("tenants.settings.wangsi_refile_days"), { target: { value: "3" } });
+    save();
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
+    expect(update.mock.calls[0][1]).toMatchObject({ wangsi_refile_days: 3 });
+  });
+
+  it("a hall of another civilization has no grievance interval", async () => {
+    update.mockResolvedValue({ data: tenant() });
+    renderDialog(tenant({ code: "EU_HEAVEN_HELL", civilization: "EUROPEAN" }));
+    expect(screen.queryByLabelText("tenants.settings.wangsi_refile_days")).toBeNull();
+    save();
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
+    expect(update.mock.calls[0][1]).not.toHaveProperty("wangsi_refile_days");
   });
 
   it("365 is the most the form sends; 366 never reaches the API", async () => {

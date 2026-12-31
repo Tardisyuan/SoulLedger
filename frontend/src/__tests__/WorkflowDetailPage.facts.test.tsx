@@ -144,6 +144,16 @@ describe("the deadline", () => {
     if (!warns) expect(late.className).toContain("color-ink-muted");
   });
 
+  it("AUTO_REJECT on a flow that decides a judgment goes up instead, and the line says so", async () => {
+    at("2026-11-02T11:00:00Z");
+    workflowApi.get.mockResolvedValue(workflow({ ...CURRENT, timeout_action: "AUTO_REJECT", timeout_effect: "ESCALATE" }));
+    officerAppApi.item.mockResolvedValue(facts({}));
+    renderPage();
+    const line = await screen.findByTestId("workflow-deadline");
+    expect(line.textContent).toBe(tZh("workflow.detail.deadline_overdue", { late: "3 小时" }));
+    expect(line.className).toContain("color-warning");
+  });
+
   it("an unknown action keeps the rule's own words", async () => {
     workflowApi.get.mockResolvedValue(workflow({ ...CURRENT, timeout_action: "SOMETHING_ELSE" }));
     officerAppApi.item.mockResolvedValue(facts({}));

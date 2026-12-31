@@ -13,6 +13,7 @@ from django.utils import timezone
 from apps.audit.models import AuditLog
 from apps.core.problems import field_errors, without_instance
 from apps.social import moderation as mod
+from apps.social import soul_circle as circle
 from apps.social.models import (
     Comment,
     ModerationStatus,
@@ -108,11 +109,16 @@ def test_hide_hides_the_post_at_write_time_and_lists_it_as_handled_by_the_system
     assert row.moderation_reason == "sensitive_word:隐藏词"
     assert str(row.pk) not in feed_ids(reader), "HIDE 命中的帖子别人还看得见"
     assert str(row.pk) in feed_ids(client), "作者本人应看得见自己被隐藏的帖子(带状态)"
-    # 不在待审队列里 —— 它已经处理过了。
-    queue = officer_client(cn_moderator).get(f"{MODERATION}/posts/").json()["results"]
-    assert str(row.pk) not in {r["id"] for r in queue}
+    # 系统藏的还没人看过,所以也在待审队列里(4-S4):官员确认隐藏后离开。
+    queue = lambda: {r["id"] for r in officer_client(cn_moderator).get(f"{MODERATION}/posts/").json()["results"]}  # noqa: E731
+    assert str(row.pk) in queue(), "自动隐藏的帖子不在队列里,误伤没人看得到"
     handled = officer_client(cn_moderator).get(f"{MODERATION}/handled/").json()["results"]
     assert [(r["id"], r["handling"], r["handled_by"]) for r in handled] == [(str(row.pk), "HIDDEN", None)]
+    kept = officer_client(cn_moderator).post(f"{MODERATION}/posts/{row.pk}/hide/", {"reason_code": "ABUSE"}, format="json")
+    assert kept.status_code == 200, kept.content
+    assert str(row.pk) not in queue()
+    row.refresh_from_db()
+    assert row.moderated_by == cn_moderator
 
 
 def test_mask_replaces_every_hit_with_stars_and_publishes(cn_tenant):
@@ -176,6 +182,16 @@ def test_the_heaviest_action_wins_and_mask_words_are_still_masked(cn_tenant, act
     if SensitiveWordAction.MASK in actions:
         assert "甲词" not in row.content
     assert "乙词" in row.content, "只有 MASK 的词被替换"
+
+
+def test_spacing_a_word_out_does_not_get_it_past_the_list(cn_tenant):
+    """「劫 狱」、夹零宽字符的「劫\u200b狱」照样命中,遮的时候空白一起遮掉;拉丁字母之间的空格不去(4-S5)。"""
+    word(cn_tenant, "劫狱", SensitiveWordAction.MASK)
+    word(cn_tenant, "hassin", SensitiveWordAction.MASK)
+    _, client = soul(cn_tenant, "作者")
+    assert publish(client, "今晚去劫 狱吧").content == "今晚去***吧"
+    assert publish(client, "今晚去劫\u200b狱吧").content == "今晚去***吧"
+    assert publish(client, "he has sin").content == "he has sin"
 
 
 def test_overlapping_mask_words_collapse_into_one_mask():
@@ -547,6 +563,24 @@ def test_lifting_a_mute_records_who_and_notifies_the_soul(cn_tenant, cn_moderato
     assert again.status_code == 409 and again.json()["code"] == "already_lifted"
 
 
+def test_muting_again_changes_the_end_and_one_lift_ends_it(cn_tenant, cn_moderator):
+    """一个灵魂同时只有一条生效的禁言:再禁 1 天就是改短,不是叠在 7 天上面(4-M4)。"""
+    target, client = soul(cn_tenant, "被禁言的")
+    first = mod.mute_user(target.user, cn_tenant, 7, actor=cn_moderator)
+    second = mod.mute_user(target.user, cn_tenant, 1, actor=cn_moderator)
+    first.refresh_from_db()
+    assert first.lifted_at is not None
+    assert circle.active_mute(target.user).pk == second.pk
+    assert client.get(f"{SOCIAL}/status/").json()["muted_until"] is not None
+
+    # 旧数据里叠着的几条:解除一次全部解除。
+    SocialMute.objects.create(tenant=cn_tenant, user=target.user, until=timezone.now() + timedelta(days=9),
+                              created_by=cn_moderator)
+    assert officer_client(cn_moderator).post(f"{MODERATION}/mutes/{second.pk}/lift/", {}, format="json").status_code == 200
+    assert circle.active_mute(target.user) is None
+    assert client.post(f"{SOCIAL}/feed/", {"content": "能说话了"}, format="json").status_code == 201
+
+
 def _mute_ids(client, **params):
     res = client.get(f"{MODERATION}/mutes/", params)
     assert res.status_code == 200, res.content
@@ -724,6 +758,34 @@ def test_an_author_deleting_their_post_puts_nobody_else_s_comments_in_handled(cn
     row = Comment.all_objects.get(pk=comment.pk)
     # Whatever happens to the comment, an author's delete is not a moderation decision.
     assert row.deleted_by_id in (None, row.author_id), "评论被记成了帖子作者删的"
+    assert _handled(officer_client(cn_moderator)) == []
+
+
+def test_a_post_author_removes_a_comment_the_commenter_sees_a_placeholder_and_no_officer_did_it(
+        cn_tenant, cn_moderator):
+    """用户 2027-01-01,4-D11:帖主能删自己帖下别人的评论;评论者看到占位,别人什么都看不到,不算官员处置。"""
+    author, author_client = soul(cn_tenant, "帖主")
+    target = post(author, "帖子", Visibility.PUBLIC)
+    _, commenter = soul(cn_tenant, "评论者")
+    _, other = soul(cn_tenant, "旁人")
+    url = f"{SOCIAL}/posts/{target.pk}/comments/"
+    commenter.post(url, {"content": "不好听的话"}, format="json")
+    comment = Comment.objects.get(content="不好听的话")
+
+    def rows(client):
+        return client.get(url).json()["results"]
+
+    assert [r["can_delete"] for r in rows(author_client)] == [True]
+    assert [r["can_delete"] for r in rows(commenter)] == [True]
+    assert [r["can_delete"] for r in rows(other)] == [False]
+    refused = other.delete(f"{SOCIAL}/comments/{comment.pk}/")
+    assert refused.status_code == 403 and refused.json()["code"] == "not_author"
+
+    assert author_client.delete(f"{SOCIAL}/comments/{comment.pk}/").status_code == 204
+    assert rows(author_client) == [] and rows(other) == []
+    [left] = rows(commenter)
+    assert (left["deleted_by_post_author"], left["content"], left["can_delete"]) == (True, "", False)
+    assert Comment.all_objects.get(pk=comment.pk).deleted_by == author.user
     assert _handled(officer_client(cn_moderator)) == []
 
 
@@ -1009,7 +1071,7 @@ def test_warn_push_names_what_was_warned(
 def test_warn_push_opens_the_post_it_was_about(
     cn_tenant, cn_moderator, django_capture_on_commit_callbacks, enqueued, target_type,  # noqa: F811
 ):
-    """帖子 → 那条帖子;评论 → 它所在的帖子;账号 → 「此生」(没有帖子可开)。"""
+    """帖子 → 那条帖子;评论 → 它所在的帖子;账号 → 朋友圈(没有帖子可开;此前落在「此生」)。"""
     from apps.soul_push.models import PushDelivery, PushDevice
 
     author, report = _report_of(cn_tenant, target_type)
@@ -1020,7 +1082,7 @@ def test_warn_push_opens_the_post_it_was_about(
     row = PushDelivery.objects.get()
     kind = f"social_warned_{target_type.lower()}"
     if target_type == "USER":
-        assert row.data == {"screen": "Life", "kind": kind}
+        assert row.data == {"screen": "Circle", "kind": kind}
     else:
         the_post = report.post if target_type == "POST" else report.comment.post
         assert row.data == {"screen": "CirclePost", "post_id": str(the_post.pk), "kind": kind}
@@ -1104,7 +1166,7 @@ def test_moderating_content_pushes_the_author_what_happened_and_where_to_look(
     cn_tenant, cn_moderator, django_capture_on_commit_callbacks, enqueued, action, target_type,  # noqa: F811
 ):
     """文案说清是帖子还是评论、发生了什么;点开落在那条帖子(评论 → 它所在的帖子),
-    被删的是帖子本身时没有帖子可开,落「此生」。"""
+    被删的是帖子本身时没有帖子可开,落朋友圈(此前落在「此生」)。"""
     from apps.soul_push.models import PushDelivery
 
     author, row, the_post = _authored(cn_tenant, target_type, START[action])
@@ -1118,14 +1180,14 @@ def test_moderating_content_pushes_the_author_what_happened_and_where_to_look(
         device, author, kind, "SOCIAL_CONTENT_MODERATED")
     assert (delivery.title, delivery.body) == MODERATED_TEXT[(action, target_type)]
     if action == "DELETE" and target_type == "POST":
-        assert delivery.data == {"screen": "Life", "kind": kind}
+        assert delivery.data == {"screen": "Circle", "kind": kind}
     else:
         assert delivery.data == {"screen": "CirclePost", "post_id": str(the_post.pk), "kind": kind}
     assert enqueued == [[str(delivery.pk)]]
 
 
 @pytest.mark.parametrize("action", ["HIDE", "DELETE", "APPROVE", "RESTORE"])
-def test_a_comment_whose_post_is_gone_lands_on_the_life_page(
+def test_a_comment_whose_post_is_gone_lands_on_the_circle(
     cn_tenant, cn_moderator, django_capture_on_commit_callbacks, enqueued, action,  # noqa: F811
 ):
     from apps.soul_push.models import PushDelivery
@@ -1136,7 +1198,7 @@ def test_a_comment_whose_post_is_gone_lands_on_the_life_page(
 
     _moderate(row, action, cn_moderator, django_capture_on_commit_callbacks)
 
-    assert PushDelivery.objects.get().data == {"screen": "Life", "kind": f"content_{OUTCOME[action]}_comment"}
+    assert PushDelivery.objects.get().data == {"screen": "Circle", "kind": f"content_{OUTCOME[action]}_comment"}
 
 
 def test_moderation_push_is_in_english_for_an_english_soul(

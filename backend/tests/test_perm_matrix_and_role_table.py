@@ -23,6 +23,7 @@ from apps.perm.models import Permission, Role, RolePermission
 from apps.perm.services import RoleHolder
 from apps.souls.models import Soul
 from apps.tenants.models import Tenant
+from apps.workflow import versioning
 from apps.workflow.models import ApprovalWorkflow, NodeStatus, WorkflowTemplate
 from apps.workflow.services import WorkflowService
 
@@ -215,9 +216,10 @@ def cross_civ_template(world):
     }, format="json")
     assert response.status_code == 201, response.content
     # Saving writes a draft (0018); publish so `nodes_json` holds the graph.
-    published = world["client"].post(f"{TEMPLATES}{response.data['id']}/publish/")
-    assert published.status_code == 200, published.content
-    return WorkflowTemplate.objects.get(pk=response.data["id"])
+    # Not through the API: no GUARDIAN holds `workflow.approve`, so the first station would be refused there.
+    template = WorkflowTemplate.objects.get(pk=response.data["id"])
+    versioning.publish(template)
+    return template
 
 
 @pytest.mark.django_db

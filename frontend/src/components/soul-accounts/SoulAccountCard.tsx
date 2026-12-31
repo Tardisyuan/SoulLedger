@@ -28,7 +28,8 @@ import { SoulCode } from "@/src/components/soul-accounts/SoulCode";
  *
  * 「关闭两步验证」 (第十八批) is a third verb with its own codename: shown only when the soul's account has
  * two-step verification on, the viewer holds `souls.mfa_reset`, and the viewer belongs to the soul's HOME
- * hall (a soul dispatched here is still its home hall's to look after). Absent otherwise — never a disabled
+ * hall (a soul dispatched here is still its home hall's to look after) or to no hall: a system administrator
+ * may stand in for a hall without a serving administrator, and the server refuses otherwise. Absent otherwise — never a disabled
  * button with no word about it. There is no verb to turn it ON for a soul.
  */
 export function SoulAccountCard({ soul }: { soul: Soul }) {
@@ -48,7 +49,7 @@ export function SoulAccountCard({ soul }: { soul: Soul }) {
   const thisLifeHasAccount = accounts.some((a) => a.cycle === life);
   const myHall = user?.tenant?.code;
   const homeHall = soul.home_tenant?.code ?? myHall;
-  const canResetMfa = hasPermission("souls.mfa_reset") && current?.mfa_enabled === true && !!myHall && myHall === homeHall;
+  const canResetMfa = hasPermission("souls.mfa_reset") && current?.mfa_enabled === true && !!user && (!myHall || myHall === homeHall);
   const passwordExpired =
     current?.must_change_password === true &&
     current.initial_password_expires_at !== null &&

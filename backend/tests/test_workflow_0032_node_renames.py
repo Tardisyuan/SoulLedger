@@ -29,7 +29,7 @@ def test_the_templates_carry_the_new_names_and_the_migration_writes_their_englis
 
     for old, new in MIGRATION.RENAMES.items():
         # The English the migration writes is the English a newly built node gets.
-        # (「Anubis · 引导」, the preset's spelling, is written by nothing since 0038.)
+        # (「Anubis · 引导」, the preset's spelling, is written by nothing since 0039.)
         assert new == "Anubis · 引导" or MIGRATION.ENGLISH[old][1] == NAME_EN[new], new
         assert old not in NAME_EN, f"{old!r} still has English: something still writes it"
         assert old not in TEMPLATE_NODES_WITHOUT_AN_APPROVER, f"a reason is still recorded for {old!r}"

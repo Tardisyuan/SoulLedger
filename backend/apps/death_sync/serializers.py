@@ -14,6 +14,7 @@ from apps.death_sync.models import (
 from apps.death_sync.services import PROGRESS_STAGES
 from apps.events.models import EventType, EventWebhookDelivery
 from apps.events.tasks import MAX_RETRIES
+from apps.souls.dates import parse_historical_date
 
 
 class ExternalApiKeySerializer(serializers.ModelSerializer):
@@ -68,26 +69,31 @@ class DeathRegistrationRequestSerializer(serializers.ModelSerializer):
 
 class DeathRegistrationCreateSerializer(serializers.Serializer):
     """Serializer for death registration creation."""
-    soul_lookup = serializers.DictField(required=False)
+    # Blank is "not given" throughout: the stored payload of a failed registration, which `retry_failed` sends through
+    # here again, carries "" for every field its source left out.
+    soul_lookup = serializers.DictField()
     death_date = serializers.DateField()
-    death_location = serializers.CharField(max_length=255, required=False, default="")  # = Soul.death_location
-    cause_of_death = serializers.CharField(max_length=500, required=False, default="")
-    source_reference = serializers.CharField(max_length=200, required=False, default="")
+    death_location = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")  # = Soul.death_location
+    cause_of_death = serializers.CharField(max_length=500, required=False, allow_blank=True, default="")
+    source_reference = serializers.CharField(max_length=200, required=False, allow_blank=True, default="")
     # 灵魂端初始密码的投递渠道(2026-09-17)。都可选;没有就进「待交付」。
     # 与 Soul 上的字段同一套校验:EmailField,手机号 7-15 位数字可带 +。
-    contact_email = serializers.EmailField(required=False, default="")
+    contact_email = serializers.EmailField(required=False, allow_blank=True, default="")
     contact_phone = serializers.RegexField(
-        r"^\+?[1-9]\d{6,14}$", max_length=20, required=False, default="",
+        r"^\+?[1-9]\d{6,14}$", max_length=20, required=False, allow_blank=True, default="",
         error_messages={"invalid": "手机号须为 7-15 位数字,可带 + 前缀"},
     )
     metadata = serializers.DictField(required=False, default=dict)
 
     def validate_soul_lookup(self, value):
-        if not value:
-            return value
-        has_id = 'soul_id' in value
-        has_name = 'name' in value
-        if not has_id and not has_name:
+        if value.get("soul_id"):
+            serializers.UUIDField().run_validation(value["soul_id"])
+        elif value.get("name"):
+            try:
+                parse_historical_date(value.get("birth_date"))
+            except (ValueError, TypeError) as exc:
+                raise serializers.ValidationError(f"birth_date: {exc}") from None
+        else:
             raise serializers.ValidationError("Must provide soul_id or name")
         return value
 

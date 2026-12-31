@@ -259,9 +259,11 @@ function Chat({ assist, tab, onClose }: { assist: OfficerAssist; tab: TabKey; on
             ? t("officer_assist.limited_later")
             : code === "assistant_not_configured"
               ? t("officer_assist.not_configured_title")
-              : code === "assistant_month_used"
-                ? t("officer_assist.month_used_title")
-              : t("officer_assist.unanswered")
+              : code === "assistant_turned_off"
+                ? t("officer_assist.turned_off_title")
+                : code === "assistant_cap_reached"
+                  ? t("officer_assist.cap_reached_title")
+                  : t("officer_assist.unanswered")
         );
       })
       .finally(() => setBusy(false));

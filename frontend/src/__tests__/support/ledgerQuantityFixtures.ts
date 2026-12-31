@@ -73,6 +73,10 @@ export const LEDGER_RECORD_BLANKS = {
   evidence_source: "",
   evidence_note: "",
   sin_gravity: "",
+  confirmation: "",
+  confirmation_note: "",
+  confirmation_asked_by: null,
+  late_reason: "",
 } as const satisfies Partial<LedgerRecord>;
 
 /** Raw 30 / 12, decayed 24 / 9 — the two pairs must differ or the inventory

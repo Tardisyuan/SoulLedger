@@ -101,6 +101,12 @@ export function useResetSoulCredential() {
   );
 }
 
+export function useBatchResetCredential() {
+  return useSoulAccountWrite(async (accounts: string[]) =>
+    (await soulAccountsApi.batchResetCredential(accounts)).data.results
+  );
+}
+
 export function useResetSoulMfa() {
   return useSoulAccountWrite(async ({ accountId, reason }: { accountId: string; reason: string }) =>
     (await soulAccountsApi.resetMfa(accountId, reason)).data

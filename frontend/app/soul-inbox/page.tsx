@@ -7,7 +7,7 @@ import { runTopLine } from "@/lib/topLine";
 import { RefreshCw } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { judgmentApi, type Statute } from "@soulledger/core/api";
-import { responseCode } from "@soulledger/core/api/client";
+import { responseCode, responseStatus } from "@soulledger/core/api/client";
 import { useDebouncedValue } from "@soulledger/core/hooks/useDebouncedValue";
 import { newReplyTxn, renderTemplate, soulInboxApi, type InboxConversation, type InboxFolder, type InboxListParams, type InboxMessage } from "@soulledger/core/api/soul-inbox";
 import { judgmentKeys, soulInboxKeys } from "@soulledger/core/query_keys";
@@ -589,7 +589,12 @@ function Thread({ conversation }: { conversation: InboxConversation }) {
           <ListSkeleton count={2} />
         </div>
       ) : messages.isError ? (
-        <QueryError onRetry={() => messages.refetch()} error={messages.error} />
+        <QueryError
+          onRetry={() => messages.refetch()}
+          error={messages.error}
+          // 503:信存在聊天服务那边,页面其余部分是好的 —— 说清是哪一样连不上。
+          detail={responseStatus(messages.error) === 503 ? t("soul_inbox.errors.chat_unavailable") : undefined}
+        />
       ) : rows.length === 0 ? (
         <EmptyState title={t("soul_inbox.thread_empty")} />
       ) : (

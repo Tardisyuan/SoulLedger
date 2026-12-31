@@ -275,15 +275,19 @@ describe("关闭两步验证 (souls.mfa_reset)", () => {
     await none();
   });
 
-  it("absent for an officer of another hall (the soul is only visiting) and for one with no hall", async () => {
+  it("absent for an officer of another hall (the soul is only visiting)", async () => {
     soulAccountsApi.accounts.mockResolvedValue(page([ON]));
     officer("EU_HEAVEN_HELL", "soul_account.read", "souls.mfa_reset");
-    const { unmount } = renderCard(home("CN_DIYU"));
-    await none();
-    unmount();
-    officer(null, "soul_account.read", "souls.mfa_reset");
     renderCard(home("CN_DIYU"));
     await none();
+  });
+
+  // 用户 2027-01-01:殿里没有在任殿管理员时由系统管理员代办;有没有由服务端判,拒绝时说清。
+  it("present for an administrator with no hall, who may stand in", async () => {
+    soulAccountsApi.accounts.mockResolvedValue(page([ON]));
+    officer(null, "soul_account.read", "souls.mfa_reset");
+    renderCard(home("CN_DIYU"));
+    expect(await open()).toBeInTheDocument();
   });
 
   it("present for the home hall's officer who holds it; ADMIN holds it by role", async () => {
@@ -360,7 +364,7 @@ describe("关闭两步验证 (souls.mfa_reset)", () => {
     fireEvent.change(within(dialog).getByLabelText(new RegExp(tZh("soul_accounts.account.mfa_reset.reason").slice(0, 2))), { target: { value: "理由" } });
     fireEvent.change(within(dialog).getByLabelText(tZh("common.type_name_to_confirm", { name: "ABCDEFGH23" })), { target: { value: "ABCDEFGH23" } });
     fireEvent.click(screen.getByTestId("soul-mfa-reset-action"));
-    await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith(tZh("soul_accounts.account.mfa_reset.not_home_hall"), "error"));
+    await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith(tZh("soul_accounts.not_home_hall"), "error"));
     expect(screen.getByRole("alertdialog")).toBeInTheDocument();
   });
 });

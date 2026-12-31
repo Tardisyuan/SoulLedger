@@ -12,7 +12,7 @@ import { TextField } from "@/src/components/ui/Field";
  * 生年距今超过 150 年的灵魂(埃及、希腊的公元前生年)一律 400,标不了。
  *
  * 已录死亡日的,写出那一天、什么都不发(后端沿用已录的);没录的,让官员填,默认今天(用户本地日期 ——
- * 不发时服务端按 UTC 取「今天」,东八区凌晨会写成前一天)。
+ * 不发时服务端取殿的今天)。
  */
 export function MarkDeadDialog({
   soulName,
@@ -38,6 +38,7 @@ export function MarkDeadDialog({
   const [deathDate, setDeathDate] = useState(() => localDateString());
   const [location, setLocation] = useState("");
   const beforeBirth = !recordedDeath && /^\d{4}-\d\d-\d\d$/.test(bornOn ?? "") && !!deathDate && deathDate < bornOn!;
+  const inFuture = !recordedDeath && deathDate > localDateString();
   return (
     <BaseModal
       isOpen={isOpen}
@@ -52,7 +53,7 @@ export function MarkDeadDialog({
             type="button"
             variant="primary"
             data-testid="mark-dead-submit"
-            disabled={(!recordedDeath && !deathDate) || beforeBirth}
+            disabled={(!recordedDeath && !deathDate) || beforeBirth || inFuture}
             loading={busy}
             onClick={() => onConfirm(recordedDeath ? undefined : deathDate, location.trim())}
           >
@@ -77,7 +78,7 @@ export function MarkDeadDialog({
             value={deathDate}
             max={localDateString()}
             onChange={(e) => setDeathDate(e.target.value)}
-            error={beforeBirth ? t("souls.detail.date_problems.codes.death_before_birth") : null}
+            error={inFuture ? t("souls.detail.date_problems.codes.death_in_future") : beforeBirth ? t("souls.detail.date_problems.codes.death_before_birth") : null}
           />
         )}
         <TextField

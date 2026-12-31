@@ -18,8 +18,8 @@ import { cn } from "@/lib/utils";
 
 /*
  * 初审的案子抽屉(第五十三批 Q-1 / Q-2):没有单独的初审页,点一行右侧打开,队列不动。
- * 动作在底部:待初审 = 解送十殿(主)+ 退回补正(描边);退回补正 = 解送,持 `city_god.manage` 的
- * 另有「已补正」(送回待初审,通知名下官员)。
+ * 动作在底部:待初审 = 解送十殿(主)+ 退回补正(描边);退回补正的要先补好送回才能解送(409 `correction_pending`),
+ * 持 `city_god.manage` 的有「已补正」(送回待初审,通知名下官员),别人看到一句「等补正」。
  * 点了在原处展开批语框和确认,不叠弹层;解送批语选填,退回批语必填。改交只给持 `city_god.manage` 的(`canManage`),
  * 收在下拉里,选了直接提交。`can_act=false` 时三个按钮都置灰,上方一句「你不在这位城隍名下」。
  * `not_pending`(别人刚处理过)时刷新抽屉、toast 那一句,不关抽屉。
@@ -113,9 +113,14 @@ export function CityGodCaseDrawer({ caseId, gods, canManage, onClose }: Props) {
               </div>
             ) : (
               <div className="flex flex-wrap items-center gap-2">
-                <Button type="button" variant="primary" size="sm" data-testid="city-god-send-on" disabled={locked} onClick={() => setMode("send")}>
-                  {t("cityGodCases.send_on")}
-                </Button>
+                {c.city_god_status === "PENDING" && (
+                  <Button type="button" variant="primary" size="sm" data-testid="city-god-send-on" disabled={locked} onClick={() => setMode("send")}>
+                    {t("cityGodCases.send_on")}
+                  </Button>
+                )}
+                {!canManage && c.city_god_status === "RETURNED" && (
+                  <p className="text-sm text-[oklch(var(--color-ink-muted))]">{t("cityGodCases.error.correction_pending")}</p>
+                )}
                 {c.city_god_status === "PENDING" && (
                   <Button type="button" variant="secondary" size="sm" data-testid="city-god-return" disabled={locked} onClick={() => setMode("return")}>
                     {t("cityGodCases.return")}
@@ -124,7 +129,7 @@ export function CityGodCaseDrawer({ caseId, gods, canManage, onClose }: Props) {
                 {canManage && c.city_god_status === "RETURNED" && (
                   <Button
                     type="button"
-                    variant="secondary"
+                    variant="primary"
                     size="sm"
                     data-testid="city-god-resubmit"
                     disabled={act.isPending}

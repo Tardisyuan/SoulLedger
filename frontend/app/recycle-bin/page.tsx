@@ -15,6 +15,7 @@ import { resolveEnumDisplay } from "@/src/lib/domainDisplay";
 import { DataTable } from "@/components/ui/data-table";
 import { PageShell } from "@/src/components/ui/PageShell";
 import { Button } from "@/src/components/ui/Button";
+import { Modal } from "@/src/components/ui/Modal";
 import { NameConfirmDialog } from "@/src/components/admin/NameConfirmDialog";
 import { EmptyState } from "@/src/components/ui/EmptyState";
 import { badgeVariants } from "@/src/components/ui/Badge";
@@ -23,6 +24,11 @@ import { FilterChipSelect } from "@/src/components/ui/FilterChip";
 import { fieldControl } from "@/src/components/ui/Field";
 import { cn } from "@/lib/utils";
 import { responseCode, responseData } from "@soulledger/core/api/client";
+
+/** 审判、城隍、土地公恢复被拒的 code(backend/apps/judgment/recycle.py),各有一句 `recycle_bin.restore_refused.<code>`。 */
+const RESTORE_REFUSALS = new Set([
+  "open_case", "restore_soul_deleted", "restore_case_over", "name_taken", "region_taken", "restore_city_god_deleted",
+]);
 
 /**
  * Global recycle bin (Stage 4 §4.7) — one screen listing soft-deleted
@@ -66,17 +72,29 @@ export default function RecycleBinPage() {
   const types = [...new Set(all.map((e) => e.entity_type))];
   const isFiltered = !!typeFilter || !!needle;
 
+  // 殿里已又登记了同名同生辰的灵魂(400 `duplicate_soul`):问一句,点「仍要恢复」才带 allow_duplicate 再发。
+  const [duplicate, setDuplicate] = useState<RecycleBinEntry | null>(null);
   const restoreMutation = useMutation({
-    mutationFn: (cascadeId: string) => recycleBinApi.restore(cascadeId),
+    mutationFn: ({ cascadeId, allowDuplicate }: { cascadeId: string; allowDuplicate?: boolean }) =>
+      recycleBinApi.restore(cascadeId, allowDuplicate),
     onSuccess: () => {
+      setDuplicate(null);
       queryClient.invalidateQueries({ queryKey: ["recycle-bin"] });
       showToast(t("recycle_bin.restore_success"), "success");
     },
     // `template_role_missing` (backend/apps/perm/matrix.py::template_restore_refusal):
     // a workflow template naming roles that are gone. Say which, not just "failed".
-    onError: (err) => {
+    onError: (err, { cascadeId }) => {
+      const code = responseCode(err) ?? "";
+      if (code === "duplicate_soul") {
+        setDuplicate(all.find((e) => e.cascade_id === cascadeId) ?? null);
+        return;
+      }
+      setDuplicate(null);
       showToast(
-        responseCode(err) === "template_role_missing"
+        RESTORE_REFUSALS.has(code)
+          ? t(`recycle_bin.restore_refused.${code}`)
+          : code === "template_role_missing"
           ? t("recycle_bin.restore_missing_roles", {
               roles: (responseData<{ missing_roles: string[] }>(err)?.missing_roles ?? []).join("、"),
             })
@@ -238,7 +256,7 @@ export default function RecycleBinPage() {
                       variant="ghost"
                       size="sm"
                       type="button"
-                      onClick={() => entry.cascade_id && restoreMutation.mutate(entry.cascade_id)}
+                      onClick={() => entry.cascade_id && restoreMutation.mutate({ cascadeId: entry.cascade_id })}
                       /* The spinner goes on the row that was clicked; the
                          disable still goes on all of them.
                          `restoreMutation` is one object shared by every row, so
@@ -249,7 +267,7 @@ export default function RecycleBinPage() {
                          disabled preserves today's one-at-a-time behaviour;
                          reading `variables` is what tells the operator which
                          one is theirs. */
-                      loading={restoreMutation.isPending && restoreMutation.variables === entry.cascade_id}
+                      loading={restoreMutation.isPending && restoreMutation.variables?.cascadeId === entry.cascade_id}
                       disabled={!entry.cascade_id || restoreMutation.isPending}
                     >
                       {t("recycle_bin.restore")}
@@ -300,6 +318,28 @@ export default function RecycleBinPage() {
         {/* 彻底删除是这个应用里最不可撤回的动作,所以走「输入名称以确认」(规范 v2 A1):
             逐字输入条目名之前危险按钮是禁用的。对话框本身是 BaseModal,焦点圈定、Esc、
             焦点归还都在那里;点遮罩不关(dismissOnOutsideClick=false)。 */}
+        <Modal
+          isOpen={duplicate !== null}
+          onClose={() => setDuplicate(null)}
+          title={t("recycle_bin.duplicate_title")}
+          footer={
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="ghost" onClick={() => setDuplicate(null)} disabled={restoreMutation.isPending}>
+                {t("common.cancel")}
+              </Button>
+              <Button
+                type="button"
+                variant="primary"
+                loading={restoreMutation.isPending}
+                onClick={() => duplicate?.cascade_id && restoreMutation.mutate({ cascadeId: duplicate.cascade_id, allowDuplicate: true })}
+              >
+                {t("recycle_bin.duplicate_confirm")}
+              </Button>
+            </div>
+          }
+        >
+          <p className="text-sm text-[oklch(var(--color-ink-muted))]">{t("recycle_bin.duplicate_message", { name: duplicate?.label ?? "" })}</p>
+        </Modal>
         <NameConfirmDialog
           isOpen={confirmHardDelete !== null}
           title={t("recycle_bin.hard_delete_confirm_title")}

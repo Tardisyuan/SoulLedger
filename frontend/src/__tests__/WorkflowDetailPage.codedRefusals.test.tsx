@@ -100,3 +100,11 @@ it("five_heinous_must_fail on approval reads as its own sentence", async () => {
     expect(mockShowToast).toHaveBeenCalledWith(tZh("workflow.detail.refusals.five_heinous_must_fail"), "error"),
   );
 });
+
+it("signed_elsewhere: a review whose stops need different people says so", async () => {
+  workflowApi.approveNode.mockImplementation(() => refused("signed_elsewhere", "You can't approve this step"));
+  renderPage();
+  fireEvent.click(await screen.findByLabelText(tZh("workflow.detail.decision.other.approve")));
+  fireEvent.click(screen.getByRole("button", { name: tZh("workflow.detail.submit_decision") }));
+  await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith(tZh("workflow.detail.refusals.signed_elsewhere"), "error"));
+});

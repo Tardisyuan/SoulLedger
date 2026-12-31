@@ -42,7 +42,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 
 import { useToast } from "@soulledger/mobile-ui/src/feedback";
 import { useI18n } from "@soulledger/mobile-ui/src/i18n";
-import { useDay } from "./lifeProgress";
+import { useDay, useWaited } from "./lifeProgress";
 import { Button, DataRow, DataRows, FieldError, Input, Quote, Screen, SmallButton, Txt, enumText, useLayout, useTheme, Press } from "@soulledger/mobile-ui/src/ui";
 import { radius } from "@soulledger/mobile-ui/src/theme";
 import type { AppStackParams } from "../navTypes";
@@ -315,6 +315,7 @@ export function AppealLine({
   const { t, locale } = useI18n();
   // 2026年11月28日 / Abed, like 卒 in the same cell -- never the ISO value (phone QA 10-29b).
   const day = useDay();
+  const waited = useWaited();
   const theme = useTheme();
   const navigation = useNavigation<NavigationProp<AppStackParams>>();
   // The soul's own toggle wins; until then a landed push holds it open.
@@ -381,7 +382,9 @@ export function AppealLine({
         >
           {latest.workflow ? <EscalatedTag /> : null}
           <Txt variant="body" style={styles.fill}>
-            {`${t("appeals.round", { round: String(latest.round) })} · ${t(`appeals.status.${latest.status}`)}`}
+            {[t("appeals.round", { round: String(latest.round) }), t(`appeals.status.${latest.status}`), OPEN.includes(latest.status) ? waited(latest.create_time) : ""]
+              .filter(Boolean)
+              .join(" · ")}
           </Txt>
           {ladderProgress(latest.ladder, t) ? (
             <Txt testID={`appeal-progress-${latest.id}`} variant="value" tone="muted">

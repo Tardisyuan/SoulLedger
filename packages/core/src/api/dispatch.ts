@@ -223,8 +223,10 @@ export const dispatchApi = {
   // EXECUTED record is an ongoing residence; the soul goes home by itself when
   // its disposition there is executed. This ends it early. Home tenant or ADMIN
   // only (403 otherwise); `reason` is required and lands in the audit log.
-  returnHome: (id: string, reason: string) =>
-    api.post<DispatchRecord>(`/dispatch/records/${id}/return-home/`, { reason }),
+  // `force`: void the residence's open judgment and recall the soul -- only when the 409 `open_judgment` said
+  // `can_force` (every open judgment there is past that hall's deadline).
+  returnHome: (id: string, reason: string, force = false) =>
+    api.post<DispatchRecord>(`/dispatch/records/${id}/return-home/`, force ? { reason, force } : { reason }),
   // `/dispatch/records/proposed/`, not the list filtered by status. The list
   // returns both sides of a transfer — `Q(source_tenant=…) | Q(target_tenant=…)`
   // — while `approve` refuses anyone but the target. So filtering the list by

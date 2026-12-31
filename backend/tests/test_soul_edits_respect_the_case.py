@@ -82,9 +82,14 @@ def test_an_archived_soul_is_readable_and_nothing_else(cn_tenant, cn_admin):
     Soul.all_objects.filter(pk=soul.pk).update(is_archived=True)
     for read in ("karma", "records", "path"):
         assert cn_admin.get(f"/api/v1/souls/{soul.pk}/{read}/").status_code == 200, read
-    assert _patch(cn_admin, soul, name="改").status_code == 404
+    res = _patch(cn_admin, soul, name="改")
+    assert (res.status_code, res.data["code"]) == (409, "soul_archived"), res.data
     record = {"record_type": "MERIT", "category": "CHARITY", "description": "d", "weight": 1}
-    assert cn_admin.post(f"/api/v1/souls/{soul.pk}/add_record/", record, format="json").status_code == 404
+    res = cn_admin.post(f"/api/v1/souls/{soul.pk}/add_record/", record, format="json")
+    assert (res.status_code, res.data["code"]) == (409, "soul_archived"), res.data
+    # A soul that does not exist, or is another hall's, is still simply not found.
+    assert cn_admin.post("/api/v1/souls/00000000-0000-0000-0000-000000000000/add_record/", record,
+                         format="json").status_code == 404
     listed = cn_admin.get("/api/v1/souls/").data["results"]
     assert str(soul.pk) not in {str(row["id"]) for row in listed}
 
@@ -214,3 +219,69 @@ def test_a_living_souls_burial_logs_nothing(gr_tenant, gr_admin):
     soul = Soul.objects.create(name="Alive", tenant=gr_tenant)
     assert _patch(gr_admin, soul, ferry_passage="UNBURIED").status_code == 200
     assert not _ferry_events(soul)
+
+
+# ── 阳寿 behind an open warrant (user 2027-01-01) ────────────────────────
+
+
+def _warranted(cn_tenant):
+    fated = TODAY - timedelta(days=1)
+    soul = Soul.objects.create(name="寿", tenant=cn_tenant, fated_death_year=fated.year,
+                               fated_death_month=fated.month, fated_death_day=fated.day)
+    return soul, capture.issue(soul)
+
+
+@pytest.mark.parametrize("fated", ["2999-01-01", None])
+def test_a_lifespan_is_not_moved_on_while_a_warrant_is_out(cn_tenant, cn_admin, fated):
+    soul, warrant = _warranted(cn_tenant)
+    res = _patch(cn_admin, soul, fated_death_date=fated)
+    assert res.status_code == 400 and res.data["errors"][0]["code"] == "warrant_open", res.data
+    assert _patch(cn_admin, soul, fated_death_date=str(TODAY - timedelta(days=9))).status_code == 200  # still ended
+    capture.cancel(warrant.pk, "阳寿记错")
+    assert _patch(cn_admin, soul, fated_death_date=fated).status_code == 200
+
+
+@pytest.mark.parametrize("status", ["ISSUED", "CAPTURED"])
+def test_a_warrant_is_not_served_on_a_soul_whose_lifespan_goes_on(cn_tenant, cn_admin, status):
+    """Whatever moved it (an import, a race with the edit): the step itself looks again."""
+    soul, warrant = _warranted(cn_tenant)
+    if status == "CAPTURED":
+        capture.capture(warrant.pk)
+    Soul.all_objects.filter(pk=soul.pk).update(fated_death_year=2999)
+    act = "capture" if status == "ISSUED" else "hand-over"
+    res = cn_admin.post(f"/api/v1/dispatch/capture-warrants/{warrant.pk}/{act}/", {}, format="json")
+    assert (res.status_code, res.data["code"]) == (409, "lifespan_not_ended")
+    assert Soul.objects.get(pk=soul.pk).current_state == SoulState.ALIVE
+
+
+def test_the_warrant_list_leaves_out_souls_in_the_recycle_bin(cn_tenant, cn_admin):
+    soul, warrant = _warranted(cn_tenant)
+    url = "/api/v1/dispatch/capture-warrants/"
+    assert [w["id"] for w in cn_admin.get(url).data["results"]] == [str(warrant.pk)]
+    soul.delete_with_cascade()
+    assert cn_admin.get(url).data["results"] == []
+
+
+def test_a_guardian_serves_a_warrant_but_neither_issues_nor_revokes_it(cn_tenant, cn_admin):
+    soul, warrant = _warranted(cn_tenant)
+    guardian = officer_client(User.objects.create_user(username="cap_guard", role="GUARDIAN", tenant=cn_tenant))
+    url = "/api/v1/dispatch/capture-warrants/"
+    assert guardian.post(url, {"soul": str(soul.pk)}, format="json").status_code == 403
+    assert guardian.post(f"{url}{warrant.pk}/cancel/", {"reason": "x"}, format="json").status_code == 403
+    assert guardian.post(f"{url}{warrant.pk}/capture/", {}, format="json").status_code == 200
+    assert guardian.post(f"{url}{warrant.pk}/hand-over/", {}, format="json").status_code == 200
+    assert Soul.objects.get(pk=soul.pk).current_state == SoulState.JUDGING
+
+
+@pytest.mark.parametrize("given, kept", [
+    ("\u202e甲\u200b魂\u2069", "甲魂"),
+    ("甲\n魂\t", "甲 魂"),
+    ("\U00013000\U00013430\U00013001", "\U00013000\U00013430\U00013001"),  # 圣书体的排版控制符是名字的一部分
+    ("نه\u200cنگ", "نه\u200cنگ"),
+])
+def test_a_name_keeps_no_invisible_control_characters(cn_admin, given, kept):
+    res = cn_admin.post("/api/v1/souls/", {"name": given, "civilization": "CHINESE"}, format="json")
+    assert res.status_code == 201, res.data
+    soul = Soul.objects.get(pk=res.data["id"])
+    assert soul.name == kept
+    assert _patch(cn_admin, soul, name="\u202e\u200b").status_code == 400  # nothing left of it

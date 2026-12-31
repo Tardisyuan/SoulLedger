@@ -13,7 +13,6 @@ against the vantage point of a life's end plainly does.
 import datetime
 import math
 
-from django.utils import timezone
 from rest_framework import status
 from rest_framework.exceptions import APIException
 
@@ -25,6 +24,7 @@ from apps.core.cache import data_cache as cache  # a pure cache: may be flushed 
 # 拆走的是「这些数从哪来」,留下的是「拿这些数算什么」。
 #
 # **重导出是为了不动既有 import**,不是说常量住在这里。
+from apps.core.dates import hall_today
 from apps.ledger.constants import (  # noqa: F401
     CIVILIZATION_DECAY_RATE,
     DECAY_RATE,
@@ -40,6 +40,7 @@ from apps.ledger.models import SoulRecord  # noqa: F401 — re-exported from sou
 from apps.ledger.readings import get_civilization_reading
 from apps.souls.dates import year_span
 from apps.souls.models import Civilization, Soul
+from apps.souls.record_models import COUNTED_Q
 
 
 class RebirthNotApplicable(APIException):
@@ -146,7 +147,7 @@ class LedgerService:
         """
         if soul.death_year is not None:
             return soul.death_year, soul.death_month, soul.death_day
-        today = timezone.now().date()
+        today = hall_today(soul.tenant)
         return today.year, today.month, today.day
 
     @staticmethod
@@ -261,7 +262,7 @@ class LedgerService:
             # This life's records on top of what the last one handed down.
             # Summing every life here is how a rebirth's carry-over used to be
             # overwritten by the first deed after it.
-            records = soul.current_life_records()
+            records = soul.current_life_records().filter(COUNTED_Q)
             anchor = cls._get_decay_anchor(soul)
             rate = cls._decay_rate_for(soul)
 
@@ -387,7 +388,7 @@ class LedgerService:
             # put empty rows in the reading that look like a classification
             # somebody made.
             fungibility_class = class_for_category(r.category)
-            if r.record_type in ("MERIT", "DEMERIT"):
+            if r.record_type in ("MERIT", "DEMERIT") and r.counts:
                 cls._add_to_pool(class_totals, r, effective_weight)
                 if r.record_type == "MERIT":
                     merit += effective_weight
@@ -436,6 +437,11 @@ class LedgerService:
                 "evidence_note": r.evidence_note,
                 # 欧洲 大罪 / 小罪(SoulRecord.sin_gravity);空串 = 没记。编辑表单据此回填,不然一存就抹掉。
                 "sin_gravity": r.sin_gravity,
+                # 待确认 / 未确认的回向照列,不计分(`SoulRecord.counts`)。
+                "confirmation": r.confirmation,
+                "confirmation_note": r.confirmation_note,
+                "confirmation_asked_by": r.confirmation_asked_by_id,
+                "late_reason": r.late_reason,
             })
 
         total_merit = round(merit)
@@ -671,7 +677,7 @@ class LedgerService:
         """One life's MERIT/DEMERIT records summed the way `get_ledger_summary`
         sums them (same decay, same unrounded accumulation, same inherited base,
         same fungibility pools), leaving out the record ids in `excluded`."""
-        records = soul.records.filter(cycle=cycle, record_type__in=("MERIT", "DEMERIT"))
+        records = soul.records.filter(COUNTED_Q, cycle=cycle, record_type__in=("MERIT", "DEMERIT"))
         anchor = cls._get_decay_anchor(soul)
         rate = cls._decay_rate_for(soul)
         sums = {

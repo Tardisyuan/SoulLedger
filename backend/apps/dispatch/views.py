@@ -706,6 +706,9 @@ class DispatchRecordViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUs
         Only the soul's home tenant (or ADMIN) may do this. The residence tenant
         cannot send a soul home on its own say-so — that is what executing its
         disposition does — and a third tenant never sees the record at all.
+
+        An open judgment there refuses it (409 `open_judgment`). Once every one of them is past that hall's judgment
+        deadline the answer carries `can_force: true`, and `force: true` voids them and brings the soul home.
         """
         dispatch_record = self.get_object()
         soul = dispatch_record.soul
@@ -720,11 +723,11 @@ class DispatchRecordViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUs
         try:
             DispatchService.end_residence(
                 soul, actor=request.user, trigger=DispatchService.RETURN_MANUAL,
-                reason=body.validated_data["reason"],
+                reason=body.validated_data["reason"], force=body.validated_data["force"],
             )
         except ResidenceReturnBlockedError as blocked:
             return problem(status.HTTP_409_CONFLICT, blocked.code, str(blocked),
-                           open_judgment_ids=blocked.judgment_ids)
+                           open_judgment_ids=blocked.judgment_ids, can_force=blocked.can_force)
         except ValueError as e:
             return problem(status.HTTP_409_CONFLICT, None, str(e))
         dispatch_record.refresh_from_db()
@@ -939,10 +942,17 @@ class CrossTenantJudgmentViewSet(AuditUserViewSetMixin, CodenameViewSetMixin,
         refused = self._initiator_or_403(request, self.get_object())
         return refused if refused is not None else super().update(request, *args, **kwargs)
 
-    # 删除同上,只归发起方(此前受邀方 DELETE 也是 204)。
+    # 删除同上,只归发起方(此前受邀方 DELETE 也是 204),而且只删还没有殿入席、没开庭的;其余答 409,走 `cancel`。
     def destroy(self, request, *args, **kwargs):
-        refused = self._initiator_or_403(request, self.get_object())
-        return refused if refused is not None else super().destroy(request, *args, **kwargs)
+        judgment = self.get_object()
+        refused = self._initiator_or_403(request, judgment)
+        if refused is not None:
+            return refused
+        with transaction.atomic():
+            if not CrossTenantJudgmentService.may_discard(judgment):
+                return problem(status.HTTP_409_CONFLICT, "bench_in_use",
+                               "Halls are seated on this bench; cancel it with a reason instead of deleting it")
+            return super().destroy(request, *args, **kwargs)
 
     @extend_schema(request=CrossTenantJudgmentParticipateSerializer,
                    responses={200: CrossTenantJudgmentSerializer, **_problems(400, 403, 404, 409, 423)})

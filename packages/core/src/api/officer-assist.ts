@@ -68,8 +68,10 @@ export function officerAssistScreen(pathname: string): OfficerAssistScreen {
  * the officer console never loads.
  */
 export const OFFICER_ASSIST_ERROR_CODES = [
+  // The three ways an assistant is off: never opened, turned off by the hall, this month's cap used up.
   "assistant_not_configured",
-  "assistant_month_used",
+  "assistant_turned_off",
+  "assistant_cap_reached",
   "assistant_unavailable",
   "rate_limited",
   "assistant_busy",

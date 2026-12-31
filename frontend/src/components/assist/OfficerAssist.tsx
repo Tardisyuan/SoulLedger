@@ -214,7 +214,7 @@ function Chat({ assist }: { assist: OfficerAssist }) {
     if (follow) toBottom();
   }, [thread.messages.length, pending, failure, follow]);
 
-  if (failure?.kind === "not_configured" || failure?.kind === "month_used") {
+  if (failure?.kind === "not_configured" || failure?.kind === "turned_off" || failure?.kind === "cap_reached") {
     return (
       <div className="flex-1 overflow-y-auto overscroll-contain p-4">
         <Notice role="alert">

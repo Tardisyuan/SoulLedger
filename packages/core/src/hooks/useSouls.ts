@@ -1,13 +1,13 @@
 "use client";
 
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { soulsApi, type SoulBatchRecycleRequest, type SoulInput } from "../api/index";
 import { duplicateSoulsOf, soulBatchRecycleErrorOf } from "../api/souls";
 import { isArchivableConflict, isResidingDeleteRefusal } from "../api/archive";
 import { problemErrors } from "../api/problem";
-import { responseStatus } from "../api/client";
+import { responseCode, responseStatus } from "../api/client";
 import { notify } from "../platform/index";
-import { recycleBinKeys, soulKeys } from "../query_keys";
+import { judgmentKeys, recycleBinKeys, soulKeys } from "../query_keys";
 
 // ── Souls ───────────────────────────────────────────────────────────
 
@@ -74,17 +74,30 @@ function isFieldValidationError(error: unknown): boolean {
   return responseStatus(error) === 400 && problemErrors(error).length > 0;
 }
 
+/** 功过记录写不进去时后端的稳定码(`apps/judgment/late_records.py`):表单与确认弹层自己说,不弹通用 toast。 */
+export const RECORD_REFUSALS: readonly string[] = [
+  "late_reason_required", "heart_already_weighed", "admitted_in_concluded_case", "soul_archived",
+  "already_decided", "own_request",
+];
+const isRecordRefusal = (error: unknown): boolean => RECORD_REFUSALS.includes(responseCode(error) ?? "");
+
+/** 功过变了:这个灵魂的账页要重取;落印后的补记会停掉审批、另开新案,审判也要重取。 */
+function refreshRecords(qc: QueryClient, soulId: string) {
+  qc.invalidateQueries({ queryKey: soulKeys.detail(soulId) });
+  qc.invalidateQueries({ queryKey: soulKeys.ledger(soulId) });
+  qc.invalidateQueries({ queryKey: judgmentKeys.all });
+}
+
 export function useAddSoulRecord() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, data }: { id: string; data: object }) =>
       soulsApi.addRecord(id, data),
     onSuccess: (_data, vars) => {
-      qc.invalidateQueries({ queryKey: soulKeys.detail(vars.id) });
-      qc.invalidateQueries({ queryKey: soulKeys.ledger(vars.id) });
+      refreshRecords(qc, vars.id);
     },
     onError: (error) => {
-      if (!isFieldValidationError(error)) notify("souls.detail.failed", "error");
+      if (!isFieldValidationError(error) && !isRecordRefusal(error)) notify("souls.detail.failed", "error");
     },
   });
 }
@@ -96,11 +109,28 @@ export function useUpdateSoulRecord() {
     mutationFn: ({ id, recordId, data }: { id: string; recordId: string; data: object }) =>
       soulsApi.updateRecord(id, recordId, data),
     onSuccess: (_data, vars) => {
-      qc.invalidateQueries({ queryKey: soulKeys.detail(vars.id) });
-      qc.invalidateQueries({ queryKey: soulKeys.ledger(vars.id) });
+      refreshRecords(qc, vars.id);
     },
     onError: (error) => {
-      if (!isFieldValidationError(error)) notify("souls.detail.failed", "error");
+      if (!isFieldValidationError(error) && !isRecordRefusal(error)) notify("souls.detail.failed", "error");
+    },
+  });
+}
+
+/** 确认或不予确认一条超度回向(录的人之外的官员,`judgment.execute`)。不予确认必须带理由。 */
+export function useDecideDedication() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, recordId, decision, reason }: { id: string; recordId: string; decision: "CONFIRM" | "REFUSE"; reason?: string }) =>
+      soulsApi.decideDedication(id, recordId, decision, reason),
+    onSuccess: (_data, vars) => {
+      refreshRecords(qc, vars.id);
+      notify(vars.decision === "CONFIRM" ? "souls.dedication.confirmed_done" : "souls.dedication.refused_done", "success");
+    },
+    onError: (error, vars) => {
+      // 别人已经处理过:眼前这一行是旧的,重取。
+      if (responseCode(error) === "already_decided") refreshRecords(qc, vars.id);
+      if (!isRecordRefusal(error)) notify("souls.detail.failed", "error");
     },
   });
 }
@@ -123,7 +153,7 @@ export function useUpdateSoul() {
 export function useDeleteSoul() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, reason }: { id: string; reason?: string }) => soulsApi.delete(id, reason),
+    mutationFn: ({ id, reason }: { id: string; reason: string }) => soulsApi.delete(id, reason),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: soulKeys.all });
       // The delete is soft — the record is in /recycle-bin — and this said
@@ -140,11 +170,11 @@ export function useDeleteSoul() {
   });
 }
 
-/** POST /souls/{id}/archive/ — optional reason, kept in the audit log. */
+/** POST /souls/{id}/archive/ — the reason is required and kept in the audit log. */
 export function useArchiveSoul() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, reason }: { id: string; reason?: string }) => soulsApi.archive(id, reason).then((r) => r.data),
+    mutationFn: ({ id, reason }: { id: string; reason: string }) => soulsApi.archive(id, reason).then((r) => r.data),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: soulKeys.all });
       notify("records.archive.done", "success");

@@ -64,6 +64,22 @@ describe("WorkflowPage template list", () => {
     expect(screen.getByText("Heresy trial flow")).toBeInTheDocument();
   });
 
+  it("a hall sees its own civilization's presets, its first one selected, and nobody sees a retired one", async () => {
+    mockSession.user = { role: "ADMIN", tenant: { civilization: "EGYPTIAN" } };
+    const { unmount } = renderPage();
+    expect(await screen.findByText("workflow.civilizations.EGYPTIAN")).toBeInTheDocument();
+    expect(screen.queryByText("workflow.civilizations.CHINESE")).not.toBeInTheDocument();
+    expect(screen.queryByText("Ten Courts judgment flow")).not.toBeInTheDocument();
+    expect(screen.queryByText("Urgent judgment flow")).not.toBeInTheDocument();
+    unmount();
+
+    mockSession.user = { role: "ADMIN" };
+    renderPage();
+    expect(await screen.findByText("workflow.civilizations.CHINESE")).toBeInTheDocument();
+    expect(screen.getByText("workflow.civilizations.GREEK")).toBeInTheDocument();
+    expect(screen.queryByText("Urgent judgment flow")).not.toBeInTheDocument();
+  });
+
   it("omits the custom-templates heading when the backend has none", async () => {
     renderPage();
 

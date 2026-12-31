@@ -8,7 +8,7 @@
  * again on every focus, and while a request is in preparation it asks every `POLL_MS`. A button never claims a state the
  * server did not report.
  */
-import { soulApi, soulErrorStatus, soulMfaFailure, type SoulDataExport } from "@soulledger/core/api/soul";
+import { soulApi, soulErrorCode, soulErrorStatus, soulMfaFailure, type SoulDataExport } from "@soulledger/core/api/soul";
 import { useFocusEffect } from "@react-navigation/native";
 import { useCallback, useRef, useState } from "react";
 import { AppState, StyleSheet, TextInput, View } from "react-native";
@@ -62,6 +62,7 @@ function Bullets({ rows, muted }: { rows: readonly (readonly [string, string])[]
 /** The password, asked in a sheet. A wrong one keeps the sheet; 409 means a request is already in preparation. */
 function RequestSheet({ open, onClose, onDone }: { open: boolean; onClose: () => void; onDone: () => void }) {
   const { t } = useI18n();
+  const toast = useToast();
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [state, setState] = useState<StepState>({ kind: "idle" });
@@ -84,6 +85,9 @@ function RequestSheet({ open, onClose, onDone }: { open: boolean; onClose: () =>
         // One is already in preparation: the page is wrong, not the password.
         close();
         onDone();
+      } else if (soulErrorCode(e) === "export_limit") {
+        close();
+        toast(t("soul_app.export.limit"), "failure");
       } else {
         setState(stateOfFailure(soulMfaFailure(e)));
         field.current?.focus();
@@ -232,6 +236,11 @@ export function DataExportScreen() {
           void reload();
           return "done";
         }
+        if (soulErrorCode(e) === "export_limit") {
+          credential.current = null;
+          toast(t("soul_app.export.limit"), "failure");
+          return "done";
+        }
         if (status === null || status >= 500) {
           credential.current = value;
           setSendFailed(status === null ? "network" : "server");
@@ -246,7 +255,7 @@ export function DataExportScreen() {
       void reload();
       return "done";
     },
-    [reload]
+    [reload, toast, t]
   );
   const request = useCallback(async () => {
     if (working) return;

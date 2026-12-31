@@ -323,7 +323,7 @@ export function SoulLifecycleTimeline({
                     {row.isMilestone && <span className="text-[oklch(var(--color-accent-ink))]">★ </span>}
                     {row.title}
                     {/* 超度回向:同台账的写法,标题后一枚「⇠ 阳间」(第五十一批 D-2)。 */}
-                    {row.category_code === "DEDICATION" && <DedicationTag />}
+                    {row.category_code === "DEDICATION" && <DedicationTag confirmation={row.confirmation} />}
                   </div>
                   <div className="text-xs text-[oklch(var(--color-ink-muted))] truncate" title={detail}>
                     {detail}

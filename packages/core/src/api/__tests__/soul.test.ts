@@ -25,6 +25,7 @@ import {
   soulHttp,
   soulMfaFailure,
   storeSoulTokens,
+  takeSessionEndCode,
 } from "../soul";
 
 function memoryStore(): KeyValueStore & { data: Map<string, string> } {
@@ -128,6 +129,21 @@ describe("401 handling", () => {
     expect(onUnauthorized).toHaveBeenCalledTimes(1);
     expect(secure.data.has(REFRESH_TOKEN_KEY)).toBe(false);
     expect(session.data.has(ACCESS_TOKEN_KEY)).toBe(false);
+  });
+
+  it("keeps why the life ended for the sign-in page, once; an ordinary expiry leaves nothing", async () => {
+    storeSoulTokens({ access: "A1", refresh: "R1" });
+    script({
+      "/me/": [{ status: 401 }, { status: 401 }],
+      "/soul-auth/refresh/": [{ status: 401, data: { code: "account_reincarnated" } }, { status: 401, data: { code: "token_not_valid" } }],
+    });
+    await expect(soulApi.me()).rejects.toBeDefined();
+    expect(takeSessionEndCode()).toBe("account_reincarnated");
+    expect(takeSessionEndCode()).toBeNull();
+
+    storeSoulTokens({ access: "A1", refresh: "R1" });
+    await expect(soulApi.me()).rejects.toBeDefined();
+    expect(takeSessionEndCode()).toBeNull();
   });
 
   it("ends the session when there is no refresh token at all", async () => {

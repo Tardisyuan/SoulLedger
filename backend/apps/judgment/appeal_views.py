@@ -255,6 +255,7 @@ def _soul_error(exc):
 
 
 class MeJudgmentAppealsView(SoulAPIView):
+    closed_while_lost = True
     #: Stage 4 (apps/core/shard_reads.py::soul_read_context): every leg for a soul with rows abroad --
     reads_soul_rows_abroad = (
         "the appealable judgments, their appeals and deadlines, a residence court's among them")
@@ -302,6 +303,8 @@ class MeJudgmentAppealsView(SoulAPIView):
 
 
 class MeJudgmentAppealWithdrawView(SoulAPIView):
+    closed_while_lost = True
+
     @extend_schema(request=None, responses={200: MeJudgmentAppealSerializer, 403: SoulErrorSerializer,
                                             404: SoulErrorSerializer, 409: SoulErrorSerializer})
     def post(self, request, appeal_id):

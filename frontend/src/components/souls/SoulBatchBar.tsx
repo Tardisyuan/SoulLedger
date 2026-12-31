@@ -99,6 +99,7 @@ export function SoulBatchBar({
   const [confirming, setConfirming] = useState(false);
   const [refusal, setRefusal] = useState<SoulBatchRecycleError | null>(null);
   const [reason, setReason] = useState("");
+  const [missing, setMissing] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [transferNote, setTransferNote] = useState(false);
   const count = selection.names.size;
@@ -153,9 +154,10 @@ export function SoulBatchBar({
   };
 
   const submit = () => {
+    if (!reason.trim()) return setMissing(true);
     setRefusal(null);
     recycle.mutate(
-      { ids: [...selection.names.keys()], ...(reason.trim() && { reason: reason.trim() }) },
+      { ids: [...selection.names.keys()], reason: reason.trim() },
       {
         onSuccess: () => {
           setConfirming(false);
@@ -228,11 +230,13 @@ export function SoulBatchBar({
         <TextAreaField
           id="soul-batch-delete-reason"
           className="mt-4"
-          label={t("records.archive.reason")}
+          label={t("records.archive.reason_required")}
+          required
+          error={missing ? t("judgment.claim.reason_required") : null}
           rows={2}
           maxLength={500}
           value={reason}
-          onChange={(e) => setReason(e.target.value)}
+          onChange={(e) => { setReason(e.target.value); setMissing(false); }}
         />
         {refusal && (
           <div role="alert" className="mt-4 border-l-2 border-[oklch(var(--color-danger))] bg-[oklch(var(--color-danger-tint))] px-3 py-2 text-sm">

@@ -107,7 +107,7 @@ def backwards(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
-    dependencies = [("workflow", "0037_fewer_indexes")]
+    dependencies = [("workflow", "0038_one_template_in_service")]
     operations = [
         migrations.RunPython(forwards, backwards),
         migrations.AlterField(

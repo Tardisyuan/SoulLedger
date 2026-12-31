@@ -15,6 +15,7 @@
 只出去白名单里的东西(Q10:全部节点与各自处置,不含理由、判官、请求)—— 节点的 reason、
 disposition / dispatch / request 的 id、计划的 cancel_reason 都不在这里。
 """
+from apps.core.dates import hall_today
 from apps.sentence_plan.models import SentenceNodeStatus, SentencePlan, SentencePlanStatus
 
 #: 节点状态 → 灵魂看的状态。不在表里的(REMOVED)不出去。
@@ -122,7 +123,7 @@ def soul_plan(account):
             "civilization": civs.get(node.tenant_code, UNKNOWN_CIVILIZATION),
             "realm": realms.get((node.tenant_code, node.realm_code)), "sentence_years": node.sentence_years,
             "is_eternal": node.is_eternal,
-            "started_on": node.activated_at.date() if node.activated_at else None,
+            "started_on": hall_today(soul.tenant, node.activated_at) if node.activated_at else None,
             "ends_on": _ends_on(node, status),
             "elapsed_years": thousand_years_run(soul, node, status),
         })

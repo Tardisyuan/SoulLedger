@@ -15,8 +15,8 @@
  * this is one import rather than an XHR `onprogress` reader.
  *
  * WHEN THE ENTRY SHOWS. `/me/`'s `assistant_enabled` false → never rendered
- * (1a 三). Shown, and the server then answers 503 `assistant_not_configured`
- * (the profile was stale) → the drawer says so (1g ①) and the entry is hidden
+ * (1a 三). Shown, and the server then answers 503 (`assistant_not_configured` / `assistant_turned_off` /
+ * `assistant_cap_reached`; the profile was stale) → the drawer says so (1g ①) and the entry is hidden
  * for the rest of this session.
  */
 import type { MeProfile } from "@soulledger/core/api/soul";
@@ -53,8 +53,11 @@ export const ASSIST_CONTINUE_MS = 30 * 60 * 1000;
  */
 export const assistAckKey = (profile: MeProfile) => `soulledger.assist.ack.${profile.soul_code}.${profile.account.cycle}`;
 
+/** Why the assistant is off, by the server's code: never opened, turned off by the hall, this month's cap used up. */
+export type AssistOff = "assistant_not_configured" | "assistant_turned_off" | "assistant_cap_reached";
+
 export type AssistFailure =
-  | { kind: "not_configured" }
+  | { kind: "not_configured"; why: AssistOff }
   | { kind: "limited"; retryAt: string | null }
   | { kind: "unanswered"; question: string; at: string; timeout: boolean };
 
@@ -276,8 +279,8 @@ export function AssistProvider({
         .then(finish, (error: unknown) => {
           if (waiting.current !== controller) return;
           const code = soulAssistErrorCode(error);
-          if (code === "assistant_not_configured") {
-            setFailure({ kind: "not_configured" });
+          if (code === "assistant_not_configured" || code === "assistant_turned_off" || code === "assistant_cap_reached") {
+            setFailure({ kind: "not_configured", why: code });
             return;
           }
           // The question goes back in the box for every refusal the soul can wait out.

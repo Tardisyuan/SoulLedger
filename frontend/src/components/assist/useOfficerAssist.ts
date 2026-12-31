@@ -42,7 +42,8 @@ const OFF_KEY = (userId: number) => `soulledger.officer_assist.off.${userId}`;
 
 export type OfficerAssistFailure =
   | { kind: "not_configured" }
-  | { kind: "month_used" }
+  | { kind: "turned_off" }
+  | { kind: "cap_reached" }
   | { kind: "limited"; retryAt: string | null }
   | { kind: "unanswered"; question: string; at: string; timeout: boolean };
 
@@ -184,7 +185,7 @@ export function useOfficerAssist(wide: boolean) {
     setOpen(false);
     setView("chat");
     if (userId !== null) writeStore(() => localStorage, OPEN_KEY(userId), false);
-    if (failure?.kind === "not_configured") {
+    if (failure?.kind === "not_configured" || failure?.kind === "turned_off") {
       setHidden(true);
       if (userId !== null) writeStore(() => sessionStorage, OFF_KEY(userId), true);
     }
@@ -257,14 +258,14 @@ export function useOfficerAssist(wide: boolean) {
         .then(finish, (error: unknown) => {
           if (waiting.current !== controller) return;
           const code = officerAssistErrorCode(error);
-          if (code === "assistant_not_configured") {
-            setFailure({ kind: "not_configured" });
+          if (code === "assistant_not_configured" || code === "assistant_turned_off") {
+            setFailure({ kind: code === "assistant_turned_off" ? "turned_off" : "not_configured" });
             return;
           }
           // Every refusal the officer can wait out keeps the question in the box.
           setDraft(question);
-          if (code === "assistant_month_used") {
-            setFailure({ kind: "month_used" });
+          if (code === "assistant_cap_reached") {
+            setFailure({ kind: "cap_reached" });
             return;
           }
           if (code === "rate_limited") {
@@ -365,7 +366,7 @@ export function useOfficerAssist(wide: boolean) {
       inputRef.current?.focus();
     },
     startNew: () => {
-      setFailure((f) => (f?.kind === "not_configured" ? f : null));
+      setFailure((f) => (f?.kind === "not_configured" || f?.kind === "turned_off" ? f : null));
       setRetryable(null);
       setThread(EMPTY);
       setView("chat");

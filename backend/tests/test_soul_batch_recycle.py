@@ -147,14 +147,14 @@ def test_audit_rows_are_the_single_deletes_rows(world, django_capture_on_commit_
     b_record = SoulRecord.objects.create(soul=b, record_type=RecordType.DEMERIT, description="d", weight=1)
 
     single_resp, single = _audit_deletes(
-        django_capture_on_commit_callbacks, lambda: world["clerk"].delete(f"/api/v1/souls/{b.pk}/")
+        django_capture_on_commit_callbacks, lambda: world["clerk"].delete(f"/api/v1/souls/{b.pk}/", {"reason": "重复录入"}, format="json")
     )
     assert single_resp.status_code == 204
     assert [(r, pk) for r, pk, _ in single] == [("soul", str(b.pk)), ("soulrecord", str(b_record.pk))]
 
     batch_resp, batch = _audit_deletes(
         django_capture_on_commit_callbacks,
-        lambda: world["clerk"].post(URL, {"ids": _ids(a)}, format="json"),
+        lambda: world["clerk"].post(URL, {"ids": _ids(a), "reason": "重复录入"}, format="json"),
     )
     assert batch_resp.status_code == 200, batch_resp.content
     assert [(r, pk) for r, pk, _ in batch] == sorted([
@@ -178,7 +178,7 @@ def test_batch_recycle_records_its_author_on_every_soul(world, django_capture_on
     souls = world["souls"]
     response, rows = _audit_deletes(
         django_capture_on_commit_callbacks,
-        lambda: world["clerk"].post(URL, {"ids": _ids(*souls)}, format="json"),
+        lambda: world["clerk"].post(URL, {"ids": _ids(*souls), "reason": "重复录入"}, format="json"),
     )
     assert response.status_code == 200, response.content
     clerk_id = world["clerk_user"].pk
@@ -208,7 +208,7 @@ def test_a_refused_batch_writes_no_audit_rows(world, django_capture_on_commit_ca
     Judgment.objects.create(soul=c, civilization=Civilization.CHINESE, verdict="HEAVEN")
     response, rows = _audit_deletes(
         django_capture_on_commit_callbacks,
-        lambda: world["clerk"].post(URL, {"ids": _ids(a, b, c)}, format="json"),
+        lambda: world["clerk"].post(URL, {"ids": _ids(a, b, c), "reason": "重复录入"}, format="json"),
     )
     assert response.status_code == 409
     assert rows == []
@@ -220,10 +220,10 @@ def test_a_refused_batch_writes_no_audit_rows(world, django_capture_on_commit_ca
 @pytest.mark.django_db
 def test_a_cross_tenant_id_is_404_like_the_single_delete_and_nothing_moves(world):
     souls, foreign = world["souls"], world["foreign"]
-    single = world["clerk"].delete(f"/api/v1/souls/{foreign.pk}/")
+    single = world["clerk"].delete(f"/api/v1/souls/{foreign.pk}/", {"reason": "重复录入"}, format="json")
     assert single.status_code == 404
 
-    response = world["clerk"].post(URL, {"ids": _ids(souls[0], foreign, souls[1])}, format="json")
+    response = world["clerk"].post(URL, {"ids": _ids(souls[0], foreign, souls[1]), "reason": "重复录入"}, format="json")
     assert response.status_code == 404, response.content
     assert response.json()["code"] == "not_found"
     assert response.json()["ids"] == [str(foreign.pk)]
@@ -240,7 +240,7 @@ def test_a_refusal_after_writes_began_rolls_all_of_them_back(world):
     Judgment.objects.create(soul=c, civilization=Civilization.CHINESE, verdict="HEAVEN")
     assert Soul.objects.get(pk=c.pk).has_concluded_judgment
 
-    response = world["clerk"].post(URL, {"ids": _ids(a, b, c)}, format="json")
+    response = world["clerk"].post(URL, {"ids": _ids(a, b, c), "reason": "重复录入"}, format="json")
     assert response.status_code == 409, response.content
     body = response.json()
     assert body["code"] == "not_deletable"
@@ -254,21 +254,21 @@ def test_a_refusal_after_writes_began_rolls_all_of_them_back(world):
 @pytest.mark.django_db
 def test_an_already_deleted_id_is_404_like_the_single_delete(world):
     a, b, _ = world["souls"]
-    world["clerk"].delete(f"/api/v1/souls/{a.pk}/")
-    assert world["clerk"].delete(f"/api/v1/souls/{a.pk}/").status_code == 404
+    world["clerk"].delete(f"/api/v1/souls/{a.pk}/", {"reason": "重复录入"}, format="json")
+    assert world["clerk"].delete(f"/api/v1/souls/{a.pk}/", {"reason": "重复录入"}, format="json").status_code == 404
 
-    response = world["clerk"].post(URL, {"ids": _ids(a, b)}, format="json")
+    response = world["clerk"].post(URL, {"ids": _ids(a, b), "reason": "重复录入"}, format="json")
     assert response.status_code == 404, response.content
     assert response.json()["ids"] == [str(a.pk)]
     assert _deleted(b) == [False]
     # show_deleted opts the LIST back in; it must not let a recycle re-delete.
-    response = world["clerk"].post(f"{URL}?show_deleted=true", {"ids": _ids(a)}, format="json")
+    response = world["clerk"].post(f"{URL}?show_deleted=true", {"ids": _ids(a), "reason": "重复录入"}, format="json")
     assert response.status_code == 404
 
 
 @pytest.mark.django_db
 def test_an_unknown_id_is_404(world):
-    response = world["clerk"].post(URL, {"ids": [str(uuid.uuid4())]}, format="json")
+    response = world["clerk"].post(URL, {"ids": [str(uuid.uuid4())], "reason": "重复录入"}, format="json")
     assert response.status_code == 404
 
 
@@ -278,15 +278,15 @@ def test_an_unknown_id_is_404(world):
 @pytest.mark.django_db
 def test_without_soul_delete_it_is_403_and_nothing_moves(world):
     souls = world["souls"]
-    assert world["reader"].delete(f"/api/v1/souls/{souls[0].pk}/").status_code == 403
-    response = world["reader"].post(URL, {"ids": _ids(*souls)}, format="json")
+    assert world["reader"].delete(f"/api/v1/souls/{souls[0].pk}/", {"reason": "重复录入"}, format="json").status_code == 403
+    response = world["reader"].post(URL, {"ids": _ids(*souls), "reason": "重复录入"}, format="json")
     assert response.status_code == 403, response.content
     assert _deleted(*souls) == [False, False, False]
 
 
 @pytest.mark.django_db
 def test_anonymous_is_refused(world):
-    response = APIClient().post(URL, {"ids": _ids(*world["souls"])}, format="json")
+    response = APIClient().post(URL, {"ids": _ids(*world["souls"]), "reason": "重复录入"}, format="json")
     assert response.status_code == 401
     assert _deleted(*world["souls"]) == [False, False, False]
 
@@ -294,7 +294,7 @@ def test_anonymous_is_refused(world):
 @pytest.mark.django_db
 def test_admin_reaches_other_tenants_as_the_single_delete_does(world):
     foreign = world["foreign"]
-    response = world["admin"].post(URL, {"ids": _ids(foreign)}, format="json")
+    response = world["admin"].post(URL, {"ids": _ids(foreign), "reason": "重复录入"}, format="json")
     assert response.status_code == 200, response.content
     assert _deleted(foreign) == [True]
 
@@ -309,10 +309,12 @@ def test_admin_reaches_other_tenants_as_the_single_delete_does(world):
         {},
         {"ids": []},
         {"ids": "not-a-list"},
-        {"ids": ["not-a-uuid"]},
+        {"ids": ["not-a-uuid"], "reason": "x"},
+        {"ids": [str(uuid.uuid4())]},
+        {"ids": [str(uuid.uuid4())], "reason": "  "},
         {"ids": [str(uuid.uuid4())], "reason": "x" * 501},
     ],
-    ids=["missing", "empty", "not-a-list", "not-a-uuid", "reason-too-long"],
+    ids=["missing", "empty", "not-a-list", "not-a-uuid", "no-reason", "blank-reason", "reason-too-long"],
 )
 def test_malformed_input_is_400(world, body):
     response = world["clerk"].post(URL, body, format="json")
@@ -322,18 +324,18 @@ def test_malformed_input_is_400(world, body):
 @pytest.mark.django_db
 def test_over_the_cap_is_400_and_the_cap_itself_is_not(world):
     over = [str(uuid.uuid4()) for _ in range(SOUL_BATCH_RECYCLE_MAX + 1)]
-    response = world["clerk"].post(URL, {"ids": over}, format="json")
+    response = world["clerk"].post(URL, {"ids": over, "reason": "重复录入"}, format="json")
     assert response.status_code == 400
     assert "ids" in field_errors(response)
     # Exactly the cap passes validation and reaches the lookup (404: unknown ids).
     at_cap = over[:SOUL_BATCH_RECYCLE_MAX]
-    assert world["clerk"].post(URL, {"ids": at_cap}, format="json").status_code == 404
+    assert world["clerk"].post(URL, {"ids": at_cap, "reason": "重复录入"}, format="json").status_code == 404
 
 
 @pytest.mark.django_db
 def test_a_duplicate_id_is_400_and_nothing_moves(world):
     a, b, _ = world["souls"]
-    response = world["clerk"].post(URL, {"ids": _ids(a, b, a)}, format="json")
+    response = world["clerk"].post(URL, {"ids": _ids(a, b, a), "reason": "重复录入"}, format="json")
     assert response.status_code == 400, response.content
     assert str(a.pk) in str(field_errors(response)["ids"])
     assert _deleted(a, b) == [False, False]

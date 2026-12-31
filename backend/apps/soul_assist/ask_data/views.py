@@ -33,7 +33,8 @@ _DETAIL = {
     "no_tenant": ("先选一座殿再问。", "Choose a hall first."),
     "ask_data_not_configured": ("本殿的问数还没有开通。", "Asking about data is not set up for this hall."),
     "assistant_not_configured": ("本殿尚未开通助手。", "The assistant is not turned on for this hall."),
-    "assistant_month_used": ("本月助手已停用,下月 1 日恢复。", "The assistant is off for this month and returns on the 1st."),
+    "assistant_turned_off": ("助手已被管理员关闭。", "An administrator turned the assistant off."),
+    "assistant_cap_reached": ("本月助手已停用,下月 1 日恢复。", "The assistant is off for this month and returns on the 1st."),
     "assistant_unavailable": ("助手暂时不可用,请稍后再试。", "The assistant is unavailable. Please try again later."),
     "assistant_busy": ("助手正忙,请稍后再问。", "The assistant is busy. Please try again later."),
 }

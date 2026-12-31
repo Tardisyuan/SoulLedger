@@ -4,8 +4,10 @@
  * 「写给本殿」, which goes to the feedback form.
  *
  * The sign-in page reaches the same screen as 「登录遇到问题」 with `only: "login"`: only 登录与账号, and no way to write
- * (a letter needs a signed-in soul). That is why this screen reads the session and nothing else -- it works signed out.
+ * (a letter needs a signed-in soul), and where each hall's counter is (`GET /soul-auth/halls/`, public): 「到本殿窗口办理」
+ * says nothing to someone who cannot sign in to see which hall that is. That is why this screen reads the session and nothing else -- it works signed out.
  */
+import { soulApi, type SoulHall } from "@soulledger/core/api/soul";
 import { useNavigation, type NavigationProp } from "@react-navigation/native";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
@@ -17,7 +19,7 @@ import { Icon } from "@soulledger/mobile-ui/src/emblems";
 import { family } from "@soulledger/mobile-ui/src/fonts";
 import { useI18n } from "@soulledger/mobile-ui/src/i18n";
 import { useSession } from "../session";
-import { Button, Screen, SectionLabel, Txt, useLayout, useTheme, Press } from "@soulledger/mobile-ui/src/ui";
+import { Button, Screen, SectionLabel, Skeleton, Txt, useLayout, useRemote, useTheme, Press } from "@soulledger/mobile-ui/src/ui";
 import { radius } from "@soulledger/mobile-ui/src/theme";
 import type { AppStackParams } from "../navTypes";
 import { useCurrentHall } from "../useCurrentHall";
@@ -84,6 +86,65 @@ function Question({ item }: { item: Faq }) {
   );
 }
 
+type Visit = Record<string, string> | undefined;
+
+/** The hall's own words on where its counter is; a hall that has filled in nothing says so. */
+export function VisitLines({ visit, testID }: { visit: Visit; testID: string }) {
+  const { t } = useI18n();
+  const lines = (
+    [
+      ["address", "soul_app.help.address"],
+      ["hours", "soul_app.help.hours"],
+      ["phone", "soul_app.help.phone"],
+    ] as const
+  ).filter(([k]) => visit?.[k]?.trim());
+  if (!lines.length)
+    return (
+      <Txt testID={`${testID}-unset`} variant="body" tone="muted">
+        {t("soul_app.help.visit_unset")}
+      </Txt>
+    );
+  return (
+    <>
+      {lines.map(([k, label]) => (
+        <Txt key={k} testID={`${testID}-${k}`} variant="bodyLg">
+          {t(label)}
+          {" · "}
+          {visit?.[k]}
+        </Txt>
+      ))}
+    </>
+  );
+}
+
+/** Signed out: every open hall's counter. A failed read draws nothing — the answers above still stand. */
+function HallsBlock() {
+  const theme = useTheme();
+  const { t, locale } = useI18n();
+  const { gutter } = useLayout();
+  const halls = useRemote<SoulHall[]>(soulApi.halls);
+  if (halls.error && !halls.data) return null;
+  return (
+    <View testID="help-halls">
+      <View style={[styles.groupLabel, { paddingHorizontal: gutter }]}>
+        <SectionLabel>{t("soul_app.help.group_halls")}</SectionLabel>
+      </View>
+      {halls.data ? (
+        halls.data.map((hall) => (
+          <View key={hall.code} testID={`help-hall-${hall.code}`} style={[styles.hall, { paddingHorizontal: gutter, borderTopColor: theme.hair }]}>
+            <Txt variant="bodyLg">{hall.hall_names[locale] || hall.display_name}</Txt>
+            <VisitLines visit={hall.visit} testID={`help-hall-${hall.code}`} />
+          </View>
+        ))
+      ) : (
+        <View style={{ paddingHorizontal: gutter }}>
+          <Skeleton lines={3} />
+        </View>
+      )}
+    </View>
+  );
+}
+
 export function HelpScreen({ only }: { only?: "login" }) {
   const theme = useTheme();
   const { t } = useI18n();
@@ -101,7 +162,7 @@ export function HelpScreen({ only }: { only?: "login" }) {
   const hall = useCurrentHall();
   // The profile's `tenant` is where the soul is NOW, so a residing soul gets the residence hall's lines.
   // (`visit` is not in the generated schema until the next OpenAPI regeneration.)
-  const visit = (state.status === "signedIn" ? (state.profile.tenant as { visit?: Record<string, string> }).visit : undefined) ?? {};
+  const visit = state.status === "signedIn" ? (state.profile.tenant as { visit?: Record<string, string> }).visit : undefined;
   return (
     <Screen testID="help">
       {groups.map((group) => (
@@ -114,6 +175,7 @@ export function HelpScreen({ only }: { only?: "login" }) {
           ))}
         </View>
       ))}
+      {only ? <HallsBlock /> : null}
       {canWrite ? (
         <View testID="help-write-block" style={[styles.write, { paddingHorizontal: gutter }]}>
           <Txt variant="body" tone="muted">
@@ -134,21 +196,7 @@ export function HelpScreen({ only }: { only?: "login" }) {
             <Txt variant="bodyLg" tone="muted">
               {t("soul_app.help.in_person_body")}
             </Txt>
-            {(
-              [
-                ["address", "soul_app.help.address"],
-                ["hours", "soul_app.help.hours"],
-                ["phone", "soul_app.help.phone"],
-              ] as const
-            ).map(([k, label]) =>
-              visit[k]?.trim() ? (
-                <Txt key={k} testID={`help-visit-${k}`} variant="bodyLg">
-                  {t(label)}
-                  {" · "}
-                  {visit[k]}
-                </Txt>
-              ) : null,
-            )}
+            <VisitLines visit={visit} testID="help-visit" />
           </View>
         </View>
       ) : null}
@@ -160,6 +208,7 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   groupLabel: { paddingTop: 24, paddingBottom: 8 },
   row: { minHeight: 52, flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 8 },
+  hall: { borderTopWidth: 1, paddingVertical: 12, gap: 4 },
   answer: { paddingTop: 0, paddingBottom: 16 },
   write: { paddingVertical: 24, gap: 8 },
   card: { borderWidth: 1, borderRadius: radius.dialog, padding: 16, gap: 8, marginBottom: 24 },

@@ -4,8 +4,9 @@ CANONIZATION, PURGATORY_REVIEW and HERESY_TRIAL are about a fact of the soul, no
 2026-12-30 because they checked nobody and left nothing; each now has a rule for its subject (`refusal`) and an outcome
 (`on_finished`). Keyed by case type: which civilization has the type is `VALID_CASE_TYPES_BY_CIVILIZATION`'s to say.
 """
+from apps.core.dates import hall_today
 from apps.core.problems import Refusal
-from apps.disposition.expiry import ascend_from_purgatory
+from apps.disposition.expiry import ascend_from_purgatory, effective_term_start, has_served_a_tenth
 from apps.disposition.models import Disposition
 from apps.disposition.services import DispositionService
 from apps.events.services import EventService
@@ -48,6 +49,9 @@ def _serving_in_purgatory(soul):
     term = _purgatory_term(soul.pk)
     if term is None or term.expired_at is not None or not _stands_in(soul, term.destination_realm_id):
         return "purgatory_review_not_serving", "A purgatory review is for a soul serving its term in purgatory now"
+    start = effective_term_start((term.term_start_year, term.term_start_month, term.term_start_day), term.executed_at)
+    if not has_served_a_tenth(start, term.sentence_years, hall_today(soul.tenant), term.lost_days):
+        return "purgatory_review_too_early", "A purgatory review waits until a tenth of the term has been served"
     return None
 
 

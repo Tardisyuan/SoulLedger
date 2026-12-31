@@ -367,6 +367,8 @@ describe("changing my circle name", () => {
     ["display_name_taken", 409, "本文明已有灵魂叫这个名字。"],
     ["display_name_sensitive", 400, "这个名字含有不允许的词，换一个吧。"],
     ["display_name_length", 400, "显示名要 2 到 20 个字。"],
+    ["display_name_reserved", 400, "这个名字像是殿司或官员，换一个吧。"],
+    ["rename_limit", 429, "一天内改名的次数已用完，明天再改。"],
   ])("refused with %s: the reason is said under the field, which stays open", async (code, status, text) => {
     const calls = mine({ status, data: { detail: "x", code } });
     fireEvent.press(await screen.findByTestId("edit-name"));

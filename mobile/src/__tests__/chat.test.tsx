@@ -194,6 +194,15 @@ describe("the list", () => {
     expect(within(screen.getByTestId("hall-row")).getByText("第五殿 · 殿司")).toBeTruthy();
   });
 
+  it("my letter last: the hall's row says it is the hall's turn and how long it has waited; answered, it does not", () => {
+    const at = (sender: string) => chatState({ conversations: [hall()], timeline: withRoom("!hall:hs.test", [msg("e1", sender, "请殿司过目", NOW - 3 * 86_400_000)]) });
+    const first = wrap(at(ME), <LettersScreen />);
+    expect(screen.getByTestId("hall-row-waiting")).toHaveTextContent(/等殿司回复 · 已等 3/);
+    first.unmount();
+    wrap(at("@officer:hs.test"), <LettersScreen />);
+    expect(screen.queryByTestId("hall-row-waiting")).toBeNull();
+  });
+
   it("the souls are a FlatList keyed by conversation id: a long list mounts only its first screens", () => {
     const souls = Array.from({ length: 60 }, (_, i) => conv({ id: `s${i}`, room_id: `!s${i}`, peer_name: `灵魂${i}` }));
     wrap(chatState({ conversations: souls }), <LettersScreen />);
@@ -474,6 +483,14 @@ describe("the conversation's eight states", () => {
     const c = hall({ hall: "第五殿", hall_names: { "zh-Hans": "第五殿", en: "The Fifth Court", egy: "Yanluo Wesekhet" } });
     expect([hallOf(c, "zh-Hans"), hallOf(c, "en"), hallOf(c, "egy")]).toEqual(["第五殿", "The Fifth Court", "Yanluo Wesekhet"]);
     expect(hallOf(hall({ hall: "第五殿", hall_names: null }), "en")).toBe("第五殿");
+  });
+
+  it("marked lost (2027-01-01): the hall's letters stay, there is no composer, and the reason is said", () => {
+    openConversation(hall({ refusal: "soul_lost" }));
+    expect(screen.getByTestId("conversation-lost")).toBeTruthy();
+    expect(screen.getByTestId("lost-reason")).toHaveTextContent("你的记录处于「失踪」状态，暂不能写信；殿司召回后恢复。");
+    expect(screen.queryByTestId("go-current-hall")).toBeNull();
+    composerGone();
   });
 
   it("a sealed hall has no composer, only the way to the current hall", () => {

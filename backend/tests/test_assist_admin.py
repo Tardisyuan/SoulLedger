@@ -319,7 +319,7 @@ def test_reaching_the_monthly_cap_turns_the_switch_off_audits_and_notifies(api, 
     trip = AuditLog.objects.filter(resource="assistant_config", user=None).get()
     assert trip.changes == {"enabled": [True, False]} and "monthly cap" in trip.description
     assert UserNotification.objects.filter(user=admin, related_resource="assistant_config").count() == 1
-    assert _soul_ask(soul).data["code"] == "assistant_not_configured"
+    assert _soul_ask(soul).data["code"] == "assistant_cap_reached"
     assert usage.enforce_cap() is False  # 已经关了:不再关、不再通知
     assert UserNotification.objects.filter(user=admin).count() == 1
 
@@ -357,17 +357,17 @@ def test_an_officer_is_told_the_month_is_used_up_and_a_hall_that_never_opened_is
     _close_by_cap(api, soul)
     ask = {"question": "怎么办案?", "screen": "other"}
     refused = officer_client(judge_user).post("/api/v1/assist/", ask, format="json")
-    assert (refused.status_code, refused.data["code"]) == (503, "assistant_month_used")
+    assert (refused.status_code, refused.data["code"]) == (503, "assistant_cap_reached")
     cn_tenant.settings = {**cn_tenant.settings, "assistant_enabled": False}
     cn_tenant.save(update_fields=["settings"])
-    assert officer_client(judge_user).post("/api/v1/assist/", ask, format="json").data["code"] == "assistant_not_configured"
+    assert officer_client(judge_user).post("/api/v1/assist/", ask, format="json").data["code"] == "assistant_turned_off"
 
 
 def test_switched_off_by_hand_is_not_the_month(api, cn_tenant, judge_user):
     _enable(cn_tenant)
     _patch(api, enabled=False)
     body = officer_client(judge_user).post("/api/v1/assist/", {"question": "怎么办案?", "screen": "other"}, format="json").data
-    assert body["code"] == "assistant_not_configured"
+    assert body["code"] == "assistant_turned_off"
 
 
 def _pretend_it_is_a_later_month():
@@ -402,7 +402,7 @@ def test_a_switch_the_admin_turned_off_never_reopens_by_itself(api, cn_tenant):
     assert _patch(api, enabled=False).status_code == 200  # ……又手动关上
     _pretend_it_is_a_later_month()
     assert usage.maybe_reopen() is False and config.effective().enabled is False
-    assert _soul_ask(soul).data["code"] == "assistant_not_configured"
+    assert _soul_ask(soul).data["code"] == "assistant_turned_off"
 
 
 def test_eval_spend_does_not_count_toward_the_cap(api, cn_tenant):

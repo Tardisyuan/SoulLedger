@@ -577,7 +577,7 @@ class TestApproveNodeApproverIdentity:
         # Same message a SYSTEM node gets: `approver_type=ACTOR` with a NULL
         # actor is the same fact wearing a different label — the node names
         # nobody — and the fix is the same, configure an approver or escalate.
-        assert resp.data["code"] == "no_approver" and "未指定审批人" in resp.data["detail"]
+        assert resp.data["code"] == "no_approver" and "没有指定审批人" in resp.data["detail"]
 
         from apps.workflow.models import ApprovalNode, NodeStatus
 
@@ -622,7 +622,7 @@ class TestApproveNodeApproverIdentity:
 
         resp = self._approve(client, wf_pk, node_pk)
         assert resp.status_code == status.HTTP_403_FORBIDDEN, resp.data
-        assert resp.data["code"] == "no_approver" and "未指定审批人" in resp.data["detail"]
+        assert resp.data["code"] == "no_approver" and "没有指定审批人" in resp.data["detail"]
 
         from apps.workflow.models import ApprovalNode, NodeStatus
 
@@ -1367,7 +1367,7 @@ class TestTemplateApproverBasis:
         bench, later = later, {**later, **latest}
         renamed_to = {old: later.get(new, new) for old, new, _court, _order, _old, _new in renames}
         # 0038 (2027-01-01) settled one Chinese spelling per figure, in this table and in the presets.
-        spelled = import_module("apps.workflow.migrations.0038_one_spelling_for_each_deity").RENAMES
+        spelled = import_module("apps.workflow.migrations.0039_one_spelling_for_each_deity").RENAMES
         renamed_to |= {name: spelled[name] for name, *_ in rows if name in spelled}
 
         from_templates = {

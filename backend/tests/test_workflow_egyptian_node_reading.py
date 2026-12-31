@@ -202,7 +202,7 @@ def test_a_heart_weighing_workflow_is_built_with_the_corrected_reading(seeded):
         ("托特 · 记录并宣读", NodeType.EVALUATION),
         ("神庭 · 确认", NodeType.EVALUATION),
         ("荷鲁斯 · 引导", NodeType.EXECUTION),
-        ("欧西里斯 · 终审", NodeType.FINAL),
+        ("奥西里斯 · 终审", NodeType.FINAL),
         ("阿米特 · 吞噬", NodeType.EXECUTION),
         ("结束 · 称心毕", NodeType.FINAL),
     ]

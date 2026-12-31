@@ -19,6 +19,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { FlatList, Platform, Pressable, StyleSheet, View } from "react-native";
 
 import { useChat, type Chat } from "../chat";
+import { letterWait } from "@soulledger/core/domain/letters";
 import { CLOSED_REASONS, chatSections } from "@soulledger/core/domain/soulChat";
 import { isCompleteCode, listStamp, normalizeCode } from "../chatRules";
 import { Icon } from "@soulledger/mobile-ui/src/emblems";
@@ -117,6 +118,7 @@ function Row({
   stamp,
   preview,
   hint,
+  waiting,
   unread,
   hall,
   dim,
@@ -129,6 +131,8 @@ function Row({
   stamp?: string;
   preview?: string;
   hint?: string;
+  /** Under the last letter: the hall has not answered it, and how long it has waited (4-D9). */
+  waiting?: string;
   unread?: boolean;
   hall?: boolean;
   dim?: boolean;
@@ -175,6 +179,11 @@ function Row({
         ) : hint ? (
           <Txt variant="caption" tone="subtle" style={styles.hint}>
             {hint}
+          </Txt>
+        ) : null}
+        {waiting ? (
+          <Txt testID={`${testID}-waiting`} variant="caption" tone="subtle" style={styles.hint}>
+            {waiting}
           </Txt>
         ) : null}
       </View>
@@ -262,6 +271,12 @@ export function LettersScreen() {
     const last = lastOf(chat, c.room_id);
     return { stamp: last ? listStamp(last.ts, now) : undefined, preview: last?.body, unread: (chat.timeline.rooms[c.room_id]?.unread ?? 0) > 0 };
   };
+  const hallWait = (c: SoulConversation) => {
+    const last = lastOf(chat, c.room_id);
+    if (!last || last.sender !== chat.me) return undefined;
+    const { unit, n } = letterWait(last.ts, now);
+    return tr("soul_app.waiting.hall", { wait: tr(`common.duration.${unit}`, { n: String(n) }) });
+  };
   // Read-only — the other soul reborn, its account closed, my request declined, a block either way: 已闭, never 待回复.
   const shut = (c: SoulConversation) => (CLOSED_REASONS as readonly unknown[]).includes(c.refusal);
   const awaiting = (c: SoulConversation) =>
@@ -298,6 +313,7 @@ export function LettersScreen() {
                   title={tr("soul_app.chat.hall.title", { hall: (hall && hallOf(hall, locale)) || hallName })}
                   hint={tr("soul_app.chat.hall.hint")}
                   {...(hall ? preview(hall) : {})}
+                  waiting={hall ? hallWait(hall) : undefined}
                 />
                 {sealedHalls.map((c) => (
                   <Row

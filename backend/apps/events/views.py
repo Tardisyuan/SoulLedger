@@ -1,6 +1,8 @@
 """
 REST views for Events app (audit log).
 """
+import django_filters as filters
+from django.contrib.auth import get_user_model
 from django.db.models import Q
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
@@ -11,9 +13,10 @@ from rest_framework.response import Response
 from apps.core.dates import caller_hall_tz, date_range_q
 from apps.core.pagination import CappedCountPagination
 from apps.core.permissions import CodenamePermission, TenantPermission
+from apps.core.tenant import reaches_hall, request_tenant
 from apps.core.viewsets import CodenameViewSetMixin, DataScopeViewSetMixin
 from apps.events.models import SoulEvent
-from apps.events.serializers import SoulEventSerializer
+from apps.events.serializers import SoulEventSerializer, actor_username
 
 #: 系统事件:`EventService.log*` 不给 actor 时写 "system";老数据里也有空串。
 SYSTEM_ACTOR = Q(actor="") | Q(actor="system")
@@ -25,6 +28,21 @@ _RANGE_PARAMS = [
     OpenApiParameter("end_date", OpenApiTypes.DATE, description="YYYY-MM-DD, inclusive, on create_time"),
     OpenApiParameter("exclude_system", OpenApiTypes.BOOL, description="1 hides events whose actor is empty or 'system'"),
 ]
+
+
+class SoulEventFilter(filters.FilterSet):
+    """`actor` takes a username and finds both spellings a row may carry: bare, and `User.__str__` with whatever
+    role the account had then (「alice」 / 「alice (JUDGE)」). Either spelling is accepted as the value."""
+
+    actor = filters.CharFilter(method="by_actor")
+
+    class Meta:
+        model = SoulEvent
+        fields = ["soul", "event_type", "actor"]
+
+    def by_actor(self, queryset, name, value):
+        username = actor_username(value)
+        return queryset.filter(Q(actor=username) | Q(actor__startswith=f"{username} ("))
 
 
 @extend_schema_view(list=extend_schema(parameters=_RANGE_PARAMS))
@@ -65,7 +83,7 @@ class SoulEventViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, viewsets.Rea
     # 暂居只读例外(apps/core/tenant.py):原属租户看得到暂居地的时间线,
     # 包括回归被拦下的 DISPATCH_RETURN_BLOCKED。
     residence_read_actions = ("list", "retrieve", "actors")
-    filterset_fields = ["soul", "event_type", "actor"]
+    filterset_class = SoulEventFilter
     # 「灵魂事件」页(/events)的灵魂搜索:姓名、出生名包含,灵魂编号整串相等。
     # 编号只认整串 —— 它是灵魂端的登录名,`SoulSerializer` 不给它,这里不该能按片段试出来。
     search_fields = ["soul__name", "soul__birth_name", "=soul__soul_code"]
@@ -81,10 +99,6 @@ class SoulEventViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, viewsets.Rea
         page = super().paginate_queryset(queryset)
         if page is not None:
             # One query for the whole page's actors (no N+1); read-only display data.
-            from django.contrib.auth import get_user_model
-
-            from apps.events.serializers import actor_username
-
             names = {actor_username(e.actor) for e in page if e.actor}
             rows = get_user_model().objects.filter(username__in=names).values_list("username", "display_name", "role")
             self._actor_users = {u: (d, r) for u, d, r in rows}
@@ -112,9 +126,15 @@ class SoulEventViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, viewsets.Rea
     )
     @action(detail=False, methods=["get"])
     def actors(self, request):
-        """「全部操作人」下拉的选项:本殿出现过的非系统操作人,按名字排。"""
-        names = (
+        """「全部操作人」下拉的选项:时间线上出现过的非系统操作人的用户名,一人一项,按名字排。
+        别的殿的账号(暂居、调拨时在本殿灵魂的时间线上留过名)不列出;事件本身照常显示。"""
+        spelled = (
             self.get_queryset().exclude(SYSTEM_ACTOR)
             .order_by("actor").values_list("actor", flat=True).distinct()[:ACTORS_LIMIT]
         )
-        return Response(list(names))
+        names = {actor_username(a) for a in spelled}
+        own = getattr(request_tenant(request), "pk", None)
+        halls = dict(get_user_model().objects.filter(username__in=names, tenant__isnull=False)
+                     .values_list("username", "tenant_id"))
+        reached = {pk: pk == own or reaches_hall(request.user, pk) for pk in set(halls.values())}
+        return Response(sorted(n for n in names if n not in halls or reached[halls[n]]))

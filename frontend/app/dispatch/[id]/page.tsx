@@ -36,6 +36,8 @@ import { dispatchKeys } from "@soulledger/core/query_keys";
 const DISPATCH_REFUSAL_KEYS: Record<string, string> = {
   target_dispatch_disabled: "dispatch.target_tenant_closed",
   dispatch_frozen: "dispatch.frozen",
+  // 提案挂着期间来源殿有人认领了案子:执行被拒(`withdraw_source_cases`)。
+  soul_has_pending_judgment: "dispatch.soul_has_pending_judgment",
 };
 
 const STATUS_COLORS: Record<string, string> = {
@@ -104,6 +106,12 @@ export default function DispatchDetailPage({ params }: { params: Promise<{ id: s
   const [showExecuteModal, setShowExecuteModal] = useState(false);
   const [showReturnModal, setShowReturnModal] = useState(false);
   const [returnReason, setReturnReason] = useState("");
+  const [canForceReturn, setCanForceReturn] = useState(false);
+  const closeReturnModal = () => {
+    setShowReturnModal(false);
+    setReturnReason("");
+    setCanForceReturn(false);
+  };
 
   const { data: dispatch, isLoading, isError, error: listError, refetch } = useQuery({
     queryKey: dispatchKeys.detail(id),
@@ -171,15 +179,21 @@ export default function DispatchDetailPage({ params }: { params: Promise<{ id: s
   });
 
   const returnMutation = useMutation({
-    mutationFn: () => dispatchApi.returnHome(id, returnReason.trim()),
+    mutationFn: () => dispatchApi.returnHome(id, returnReason.trim(), canForceReturn),
     onSuccess: () => {
-      setShowReturnModal(false);
-      setReturnReason("");
+      closeReturnModal();
       showToast(t("dispatch.return_home_success"), "success");
       queryClient.invalidateQueries({ queryKey: dispatchKeys.all });
     },
     onError: (err: unknown) => {
+      // 那边的审判已过期限(`can_force`):弹窗不关,改成说明后果的「强制召回」,再点一次才真的召回。
+      const data = (err as { response?: { data?: { can_force?: boolean } } })?.response?.data;
+      if (data?.can_force && !canForceReturn) {
+        setCanForceReturn(true);
+        return;
+      }
       setShowReturnModal(false);
+      setCanForceReturn(false);
       // 2026-09-18:灵魂仍有未结案审判时后端答 409 + code=open_judgment。说清原因,
       // 否则官员只看到「失败」,会一直重试。
       const code = responseCode(err);
@@ -517,14 +531,14 @@ export default function DispatchDetailPage({ params }: { params: Promise<{ id: s
 
       <BaseModal
         isOpen={showReturnModal}
-        onClose={() => { setShowReturnModal(false); setReturnReason(""); }}
+        onClose={closeReturnModal}
         title={t("dispatch.confirm_return_home")}
         footer={
           <div className="flex justify-end gap-2">
             <Button
               type="button"
               variant="secondary"
-              onClick={() => { setShowReturnModal(false); setReturnReason(""); }}
+              onClick={closeReturnModal}
             >
               {t("common.cancel")}
             </Button>
@@ -535,13 +549,13 @@ export default function DispatchDetailPage({ params }: { params: Promise<{ id: s
               loading={returnMutation.isPending}
               disabled={!returnReason.trim()}
             >
-              {t("dispatch.return_home")}
+              {canForceReturn ? t("dispatch.return_home_force") : t("dispatch.return_home")}
             </Button>
           </div>
         }
       >
-        <p className="text-sm text-[oklch(var(--color-ink-muted))] mb-3">
-          {t("dispatch.return_home_warning")}
+        <p role={canForceReturn ? "alert" : undefined} className="text-sm text-[oklch(var(--color-ink-muted))] mb-3">
+          {canForceReturn ? t("dispatch.return_home_can_force") : t("dispatch.return_home_warning")}
         </p>
         <TextAreaField
           label={t("dispatch.return_home_reason")}

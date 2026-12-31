@@ -190,7 +190,7 @@ def test_a_template_saved_through_the_api_builds_a_workflow(seeded):
     # Saving writes a draft (template versions, 0018); the engine reads only
     # the published graph, so the save is published before it is built from.
     assert client.post(
-        f"/api/v1/workflow/templates/{response.data['id']}/publish/"
+        f"/api/v1/workflow/templates/{response.data['id']}/publish/", {"confirm": True}, format="json",
     ).status_code == 200
     stored = WorkflowTemplate.all_objects.get(pk=response.data["id"])
     assert [node["node_name"] for node in stored.nodes_json] == [

@@ -12,7 +12,7 @@
  * are the demo tour's, `demo.tour.gr.3.name`; the three judges sit at 岔路口的草地, which is drawn).
  */
 import type { MeProfile, MeSentencePlan, MeSentenceStation } from "../api/soul";
-import { DIYU_STATIONS, diyuStationOrdinal } from "./diyuStations";
+import { DIYU_BRANCHES as BRANCHES, DIYU_STATIONS, diyuStationOrdinal } from "./diyuStations";
 
 /** The skins (mobile theme.ts `CivKey`): the road is drawn for the four civilizations; "neutral" has none. */
 type CivKey = "neutral" | "cn" | "eu" | "eg" | "gr";
@@ -47,7 +47,6 @@ export interface SoulRoute {
 }
 
 /** 地府's trunk: the thirteen less the two officer-moved branches (十八层地狱、莲花台). */
-const BRANCHES = new Set<string>(["EIGHTEEN_HELLS", "LOTUS_TERRACE"]);
 const DIYU_TRUNK = DIYU_STATIONS.filter((s) => !BRANCHES.has(s));
 
 /** The sentence station the soul is at now: serving, eternal, or waiting to move on. */

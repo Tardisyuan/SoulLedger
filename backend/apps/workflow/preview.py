@@ -87,3 +87,34 @@ def preview_node(node_def: dict, civilization: str, tenant) -> dict:
                 {"label": signer.get("label") or "", **describe_assignment(assignment, tenant)}
             )
     return out
+
+
+def unstaffed_nodes(nodes: list, civilization: str, case_type: str, tenant) -> list[dict]:
+    """The stations of a draft nobody in `tenant` could decide, as publish issues (`nobody_can_act`; user 2027-01-01).
+
+    A 会签 slot that names nobody at all is refused even where the threshold could do without it: it was meant to be
+    somebody. Not asked: whether enough DIFFERENT people fill the slots (two judges wanted, one in the hall).
+    """
+    from apps.workflow.services import WorkflowService  # cycle: services -> segments -> preview
+
+    def fillable(node_def) -> bool | None:
+        found = WorkflowService._resolve_approver(node_def, civilization, tenant.pk)
+        if found["approver_type"] == "SYSTEM":
+            return None
+        actor = found.get("approver_actor")
+        return stand_in.can_be_filled(tenant, case_type, actor_id=actor and actor.pk, role=found.get("approver_role"))
+
+    issues = []
+    for raw in nodes:
+        node = normalize_template_node(raw)
+        kind = node.get("kind") or "APPROVAL"
+        if kind == "APPROVAL":
+            stuck = not fillable(node)
+        elif kind == "COUNTERSIGN":
+            slots = [fillable(WorkflowService.signer_def(s)) for s in node.get("signers") or []]
+            stuck = None in slots or sum(map(bool, slots)) < (node.get("threshold") or len(slots))
+        else:
+            continue
+        if stuck:
+            issues.append({"node": str(node.get("id") or ""), "code": "nobody_can_act", "name": node["node_name"]})
+    return issues

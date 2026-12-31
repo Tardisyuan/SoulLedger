@@ -1,4 +1,4 @@
-"""workflow/0038: one Chinese spelling per figure in flow and node names (用户 2027-01-01).
+"""workflow/0039: one Chinese spelling per figure in flow and node names (用户 2027-01-01).
 
 The live tables are compared with the migration in `apps/workflow/tests.py`; this file holds what the live tables may
 still spell, and takes the migration forward and back through real `migrate`.
@@ -9,7 +9,7 @@ from importlib import import_module
 from apps.workflow.english import NAME_EN
 from apps.workflow.templates import PRESET_FLOWS, WORKFLOW_TEMPLATES
 
-MIGRATION = import_module("apps.workflow.migrations.0038_one_spelling_for_each_deity")
+MIGRATION = import_module("apps.workflow.migrations.0039_one_spelling_for_each_deity")
 
 
 def test_no_built_in_flow_or_node_name_mixes_english_or_the_retired_spelling():
@@ -24,7 +24,7 @@ def test_a_name_somebody_wrote_is_left_alone():
     assert MIGRATION._rewrite(None, MIGRATION._forward) is None
 
 
-def test_workflow_0038_round_trip(migration_round_trip):
+def test_workflow_0039_round_trip(migration_round_trip):
     """Two old names share a new one; the English beside them says which to go back to."""
     from tests.migration_roundtrip import snapshot_rows
 
@@ -93,7 +93,7 @@ def test_workflow_0038_round_trip(migration_round_trip):
         assert names(state) == (before, before, before, *["欧西里斯称重流程"] * 3)
 
     migration_round_trip(
-        before=("workflow", "0037_fewer_indexes"),
-        after=("workflow", "0038_one_spelling_for_each_deity"),
+        before=("workflow", "0038_one_template_in_service"),
+        after=("workflow", "0039_one_spelling_for_each_deity"),
         seed=seed, snapshot=snapshot, check_forward=check_forward, check_reverse=check_reverse,
     )

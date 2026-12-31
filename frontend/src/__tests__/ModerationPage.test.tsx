@@ -573,6 +573,21 @@ describe("举报 · the C-08 review layout", () => {
     expect(apiMock.resolveReport).toHaveBeenCalledWith("r1", "DISMISS", undefined, undefined, undefined);
   });
 
+  it("a post the word list hid by itself waits in the queue, says so, and 放行 restores it", async () => {
+    asRole("social.moderate");
+    apiMock.reports.mockResolvedValue(page([]));
+    apiMock.content.mockImplementation(async (kind: string) =>
+      page(kind === "posts" ? [post({ moderation_status: "HIDDEN", moderation_reason: "sensitive_word:还阳" })] : [])
+    );
+    renderPage();
+    const list = await screen.findByRole("list", { name: tZh("social_moderation.review.list_label") });
+    expect(await within(list).findByText(tZh("social_moderation.review.auto_hidden", { word: "还阳" }))).toBeInTheDocument();
+    fireEvent.keyDown(document.body, { key: "a" });
+    const dialog = await screen.findByRole("alertdialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: tZh("social_moderation.review.approve") }));
+    await waitFor(() => expect(apiMock.act).toHaveBeenCalledWith("posts", "p9", "restore", undefined, undefined));
+  });
+
   it("A then 取消 approves nothing; 禁言 asks first too, and cancel sends nothing", async () => {
     asRole("social.moderate");
     renderPage();

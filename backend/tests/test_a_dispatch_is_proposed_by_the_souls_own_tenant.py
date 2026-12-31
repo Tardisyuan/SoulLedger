@@ -237,11 +237,10 @@ def test_a_direct_proposal_honours_the_callers_data_scope(realms):
 @pytest.mark.django_db
 def test_a_soul_with_an_open_judgment_at_home_is_not_dispatched_by_hand(realms):
     """User 2026-11-11: a manual dispatch never leaves the source hall's open judgment behind. A case nobody has
-    touched yet (the one recording the death opens) is withdrawn with the dispatch — soft-deleted, the reason
-    written, restorable; one already being handled (claimed here) refuses it, 409 `soul_has_pending_judgment`,
+    touched yet (the one recording the death opens) does not refuse the proposal, and stays where it is until the
+    dispatch is executed (below); one already being handled (claimed here) refuses it, 409 `soul_has_pending_judgment`,
     on the direct POST and on submitting a draft. The sentence plan's own dispatch (`dispatcher=None`,
     manual=False) is not held by it, and a case in another hall does not count."""
-    from apps.dispatch.services import WITHDRAWN_FOR_DISPATCH
     from apps.judgment.models import Judgment
 
     cn, eu, soul = realms["cn"], realms["eu"], realms["cn_soul"]
@@ -267,11 +266,11 @@ def test_a_soul_with_an_open_judgment_at_home_is_not_dispatched_by_hand(realms):
     assert record.status == DispatchStatus.PROPOSED
     record.delete()
 
-    # Nobody has touched it: withdrawn with the dispatch, reason written.
+    # Nobody has touched it: proposed, and the case is still the hall's.
     Judgment.objects.filter(pk=case.pk).update(claimed_by=None)
     assert realms["client_cn"].post(URL, body, format="json").status_code == 201
     case = Judgment.all_objects.get(pk=case.pk)
-    assert case.is_deleted and case.delete_reason == WITHDRAWN_FOR_DISPATCH
+    assert not case.is_deleted
     DispatchRecord.all_objects.filter(soul=soul).delete()
 
     # A case open in another hall does not count, and is left alone.
@@ -282,9 +281,53 @@ def test_a_soul_with_an_open_judgment_at_home_is_not_dispatched_by_hand(realms):
 
 
 @pytest.mark.django_db
-def test_a_case_opened_while_the_proposal_waits_stops_the_execution(realms):
-    """F-DISP-06(2026-11-12):提案 PROPOSED / APPROVED 期间源殿又开了一案,执行时不再查未结案,未结案留在源殿、
-    灵魂到了别殿。执行在锁下再问一次:409 `soul_has_pending_judgment`,灵魂不动。"""
+@pytest.mark.parametrize("ending", ["reject", "cancel", "withdraw-approval"])
+def test_a_dispatch_that_does_not_happen_leaves_the_case_where_it_was(realms, ending):
+    """走查 2 严重 1:案子在提案时就撤掉,驳回 / 取消 / 撤回批准都不恢复,灵魂在审判中却没有案子。"""
+    from apps.judgment.models import Judgment
+
+    cn, eu, soul = realms["cn"], realms["eu"], realms["cn_soul"]
+    case = Judgment.objects.create(soul=soul, civilization=soul.civilization, tenant=cn)
+    resp = realms["client_cn"].post(URL, {"source_tenant": cn.pk, "target_tenant": eu.pk, "soul": str(soul.pk),
+                                          "reason": "exchange between the two halls, as agreed"}, format="json")
+    assert resp.status_code == 201, resp.data
+    url = f"{URL}{resp.data['id']}/"
+    if ending == "withdraw-approval":
+        assert realms["client_eu"].post(f"{url}approve/", {}, format="json").status_code == 200
+    who = realms["client_cn"] if ending == "cancel" else realms["client_eu"]
+    ended = who.post(f"{url}{ending}/", {"reason": "no longer needed in this hall"}, format="json")
+    assert ended.status_code == 200, ended.data
+    case = Judgment.all_objects.get(pk=case.pk)
+    assert not case.is_deleted and case.claimed_by_id is None
+
+
+@pytest.mark.django_db
+def test_the_untouched_case_is_withdrawn_when_the_dispatch_is_executed(realms, django_capture_on_commit_callbacks):
+    """The withdrawal moved to the execution: soft-deleted there, the reason written. And the receiving hall's judges
+    are told a soul is waiting to be tried (走查 2 中 16), pointed at the soul they can open."""
+    from apps.dispatch.services import WITHDRAWN_FOR_DISPATCH
+    from apps.judgment.models import Judgment
+    from apps.notifications.models import UserNotification
+
+    cn, eu, soul = realms["cn"], realms["eu"], realms["cn_soul"]
+    judge = User.objects.create_user(username="dp_eu_judge", password="x", role="JUDGE", tenant=eu)
+    case = Judgment.objects.create(soul=soul, civilization=soul.civilization, tenant=cn)
+    record = DispatchService.propose(cn, eu, soul, realms["cn_mod"], "r")
+    DispatchService.approve(record, realms["eu_mod"])
+    with django_capture_on_commit_callbacks(execute=True):
+        done = realms["client_eu"].post(f"{URL}{record.pk}/execute/", {}, format="json")
+    assert done.status_code == 200, done.data
+    case = Judgment.all_objects.get(pk=case.pk)
+    assert case.is_deleted and case.delete_reason == WITHDRAWN_FOR_DISPATCH
+    note = UserNotification.objects.get(user=judge)
+    assert note.params["kind"] == "dispatch_arrived_for_judgment"
+    assert (note.related_resource, note.related_id) == ("soul", str(soul.pk))
+
+
+@pytest.mark.django_db
+def test_a_case_claimed_while_the_proposal_waits_stops_the_execution(realms):
+    """F-DISP-06(2026-11-12):提案 PROPOSED / APPROVED 期间源殿有人认领了案子:执行在锁下再问一次,
+    409 `soul_has_pending_judgment`,灵魂不动,案子还在那位判官手里。"""
     from apps.judgment.models import Judgment
 
     cn, eu, soul = realms["cn"], realms["eu"], realms["cn_soul"]
@@ -293,13 +336,15 @@ def test_a_case_opened_while_the_proposal_waits_stops_the_execution(realms):
     assert resp.status_code == 201, resp.data
     record_id = resp.data["id"]
     assert realms["client_eu"].post(f"{URL}{record_id}/approve/", {}, format="json").status_code == 200
-    Judgment.objects.create(soul=soul, civilization=soul.civilization, tenant=cn)
+    case = Judgment.objects.create(soul=soul, civilization=soul.civilization, tenant=cn, claimed_by=realms["cn_mod"])
 
     refused = realms["client_eu"].post(f"{URL}{record_id}/execute/", {}, format="json")
     assert refused.status_code == 409 and refused.data["code"] == "soul_has_pending_judgment", refused.data
     soul.refresh_from_db()
     assert soul.tenant_id == cn.pk
     assert DispatchRecord.all_objects.get(pk=record_id).status == DispatchStatus.APPROVED
+    case.refresh_from_db()
+    assert not case.is_deleted and case.claimed_by_id == realms["cn_mod"].pk
 
 
 @pytest.mark.django_db

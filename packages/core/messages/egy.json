@@ -4449,8 +4449,7 @@
         "consequence_2": "Er Khet: Ba Aq Em Sekhem Wa; Ba Maa Ren Sab Em Sedjem Sab.",
         "consequence_3": "Khetem Wa, Nen Wen Er Ba. Ba Djes-Ef Wen Mawy.",
         "done": "Khetem Aq Sep Sen-N",
-        "not_enabled": "Ba Pen Nen Wen Aq Sep Sen",
-        "not_home_hall": "Sab Wesekhet Ba Wa: Khetem Aq Sep Sen-Ef."
+        "not_enabled": "Ba Pen Nen Wen Aq Sep Sen"
       },
       "provisioned_sent": "Aq Ankh Pen Wen-N. Sekhem Tepy Em Hab Er {{to}}; Nen Hab: Er «Em Djeret».",
       "provisioned_pending": "Aq Ankh Pen Wen-N. Nen Wat: Sekhem Tepy Em «Em Djeret» — Maa Sekhem Er Sesh Djama Redi, Redi Er Ba Djes-Ef."
@@ -5474,7 +5473,6 @@
       "appeal_once": "Sepret Wa",
       "under_review": "Em Wedja",
       "appeal_review": "Em Wedja Sepret",
-      "no_time": "Nen Tera",
       "decision": "Wedja",
       "pending": "Nen Wedja Djer",
       "reconsidered": "Wehem Wedja"
@@ -8893,7 +8891,6 @@
     "groups": {
       "lifecycle": "Ankh Ba",
       "workflow": "Wat Hesy",
-      "dispatch": "Hab-Ba",
       "death_sync": "Demedj Mut",
       "account": "Aq Ba Hena Wehem Mesut",
       "punishment": "Sesh Sekher",
@@ -9114,7 +9111,6 @@
     "deleted_toast": "Chenghuang Fekh-N",
     "error": {
       "region_taken": "«{{region}}» Em {{city_god}}: Ren Nut Wa · Chenghuang Wa",
-      "default_taken": "Smen Tepy: {{city_god}}. Fekh Tepy.",
       "name_taken": "Chenghuang «{{name}}» Em Wesekhet Pen",
       "invalid_officer": "Sab Pen: Nen Iri Em Wesekhet Pen",
       "city_god_has_open_cases": "{{name}}: Sep {{count}} Nen Hab Djer. Hab Er Hab Ky Tepy.",

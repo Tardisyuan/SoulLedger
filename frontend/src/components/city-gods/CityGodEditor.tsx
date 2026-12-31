@@ -121,6 +121,12 @@ export function BureauPicker({ rank, bureaus, onChange }: { rank: string; bureau
   );
 }
 
+/** 删除被拒(409),除「还有没解送的案子」(弹层里带去队列的链接)以外的两种。 */
+const DELETE_REFUSALS: Record<string, string> = {
+  city_god_has_tudi_gods: "cityGods.error.delete_has_tudi_gods",
+  city_god_is_default: "cityGods.error.city_god_is_default",
+};
+
 export function CityGodEditor({ god, gods, onClose }: Props) {
   const { t } = useI18n();
   const qc = useQueryClient();
@@ -164,7 +170,10 @@ export function CityGodEditor({ god, gods, onClose }: Props) {
     onError: (err) => {
       if (responseCode(err) === "city_god_has_open_cases")
         setBlocked(responseData<{ count: number }>(err)?.count ?? god?.open_case_count ?? 0);
-      else showToast(t("judgment.claim.refused.generic"), "error");
+      else {
+        const key = DELETE_REFUSALS[responseCode(err) ?? ""];
+        showToast(key ? t(key, { name: god!.name }) : t("judgment.claim.refused.generic"), "error");
+      }
     },
   });
 
@@ -295,7 +304,7 @@ export function CityGodEditor({ god, gods, onClose }: Props) {
               {t("cityGods.default_hint")}
               {currentDefault ? ` ${t("cityGods.default_current", { name: currentDefault.name })}` : ""}
             </p>
-            {refusal?.code === "default_taken" && <p role="alert" className="text-xs text-[oklch(var(--color-danger))]">{message}</p>}
+            {refusal?.code === "default_required" && <p role="alert" className="text-xs text-[oklch(var(--color-danger))]">{message}</p>}
           </div>
 
           <div className="space-y-2">
@@ -325,7 +334,7 @@ export function CityGodEditor({ god, gods, onClose }: Props) {
             <p className={HINT}>{t("cityGods.officers_hint")}</p>
           </div>
 
-          {refusal && !["name_taken", "region_taken", "default_taken", "invalid_officer"].includes(refusal.code) && (
+          {refusal && !["name_taken", "region_taken", "default_required", "invalid_officer"].includes(refusal.code) && (
             <p role="alert" className="text-sm text-[oklch(var(--color-danger))]">{message}</p>
           )}
         </div>
