@@ -8,6 +8,7 @@ from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 from rest_framework.exceptions import APIException
 
+from apps.core.locale import locale_from_context
 from apps.core.problems import Problem
 from apps.core.reason import StrictTextField
 from apps.core.tenant_fields import tenant_scoped
@@ -583,6 +584,8 @@ class ApprovalNodeSerializer(serializers.ModelSerializer):
     # the node is undecided or the account is gone.
     approver_username = serializers.CharField(source="approver.username", read_only=True, allow_null=True)
     approver_display_name = serializers.CharField(source="approver.display_name", read_only=True, allow_null=True)
+    #: The deity an ACTOR station names, in the reader's language: whose stop it is, to someone it is not.
+    approver_actor_name = serializers.SerializerMethodField()
     signers_json = NodeSignersField(read_only=True)
     signatures_json = NodeSignaturesField(read_only=True)
     branches_json = NodeBranchesField(read_only=True)
@@ -599,6 +602,10 @@ class ApprovalNodeSerializer(serializers.ModelSerializer):
     segment_order = serializers.IntegerField(source="segment.order", read_only=True, allow_null=True, default=None)
     order_in_segment = serializers.SerializerMethodField()
     jump_target_of = serializers.SerializerMethodField()
+
+    def get_approver_actor_name(self, node) -> str | None:
+        actor = node.approver_actor
+        return actor.get_localized_name(locale_from_context(self.context)) if actor is not None else None
 
     def get_order_in_segment(self, node) -> int | None:
         if node.segment_id is None:
@@ -642,7 +649,8 @@ class ApprovalNodeSerializer(serializers.ModelSerializer):
         if sees(viewer, node.segment.tenant_id):
             return data
         # 决定 24(2026-10-29):别站的意见原文也不给 —— 节点 notes、会签各人的 notes、退回前的旧意见。
-        data.update(approver=None, approver_username=None, approver_display_name=None, cosigners=[],
+        data.update(approver=None, approver_username=None, approver_display_name=None,
+                    approver_actor_name=None, cosigners=[],
                     waiting_on_cosigner=None, notes="")
         # 加减站 / 选站时那一殿的人写的跳站理由同样不给(用户 2026-10-29);规则跳过(无 skipped_by)的理由是规则原文,照给。
         if node.skipped_by_id is not None:
@@ -681,6 +689,7 @@ class ApprovalNodeSerializer(serializers.ModelSerializer):
             "node_type",
             "approver_type",
             "approver_actor",
+            "approver_actor_name",
             "approver_role",
             "court_code",
             "realm",

@@ -251,7 +251,7 @@ def _decide(user, appeal, **body):
 
 
 def _awaiting(user=None):
-    rows = UserNotification.objects.filter(notification_type="APPEAL_REQUIRED")
+    rows = UserNotification.objects.filter(notification_type="APPEAL_REQUIRED", params__kind__startswith="appeal_awaiting")
     return list(rows if user is None else rows.filter(user=user))
 
 

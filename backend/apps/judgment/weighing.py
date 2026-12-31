@@ -141,6 +141,17 @@ def tell_sealer(flow, retrial=None) -> None:
                                (retrial or judgment).pk, params)
 
 
+def tell_starter(flow) -> None:
+    """The officer who started a flow by hand hears how it ended, after commit — unless they decided its last stop."""
+    last = flow.nodes.filter(decided_at__isnull=False, approver__isnull=False).order_by("-decided_at").first()
+    if flow.create_user_id is None or (last is not None and last.approver_id == flow.create_user_id):
+        return
+    kind = "workflow_finished_passed" if flow.status == "COMPLETED" else "workflow_finished_rejected"
+    claims.notify_after_commit([flow.create_user_id], "WORKFLOW_ASSIGNED", kind, flow.pk,
+                               {"soul": flow.soul.name, "workflow": flow.workflow_name,
+                                "workflow_en": flow.workflow_name_en}, related_resource="workflow")
+
+
 def has_retrial(judgment) -> bool:
     """A case opened to hear this one again (`retrial_of`) and not withdrawn."""
     return Judgment.objects.filter(retrial_of_id=judgment.pk).exists()

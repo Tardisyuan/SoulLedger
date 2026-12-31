@@ -210,3 +210,69 @@ def test_an_unsigned_cosigner_who_left_can_be_taken_off_and_the_node_passes(cn_t
     assert _decide(mine, wf, node).status_code == 200
     node.refresh_from_db()
     assert node.status == NodeStatus.APPROVED
+
+
+def test_candidates_for_a_stop_leave_out_who_signs_it_or_can_decide_it_alone(cn_tenant, judge_user, colleague):
+    """报告 4 小 2:选了只会 400 `duplicate` 的人不列。"""
+    wf, _ = _plain_workflow(cn_tenant)
+    mate = User.objects.create_user(username="mate", password="x", role="JUDGE", tenant=cn_tenant)
+    client = officer_client(judge_user)
+    url = "/api/v1/officer-app/signer-candidates/"
+    ids = lambda **q: {r["id"] for r in client.get(url, q).data}  # noqa: E731
+    assert ids() == {mate.pk, colleague.pk}
+    assert ids(kind="approval", id=str(wf.pk)) == {colleague.pk}
+    assert client.post(_cosign_url(wf), {"user_id": colleague.pk}, format="json").status_code == 201
+    assert ids(kind="approval", id=str(wf.pk)) == set()
+
+
+def test_candidates_for_another_halls_item_are_a_404(cn_tenant, eu_tenant, judge_user):
+    wf, _ = _plain_workflow(eu_tenant)
+    res = officer_client(judge_user).get("/api/v1/officer-app/signer-candidates/", {"kind": "approval", "id": str(wf.pk)})
+    assert res.status_code == 404
+
+
+def test_the_last_co_signature_tells_the_approver_it_is_theirs_again(cn_tenant, judge_user, colleague,
+                                                                    django_capture_on_commit_callbacks):
+    from apps.notifications.models import UserNotification
+
+    wf, node = _plain_workflow(cn_tenant)
+    second = User.objects.create_user(username="second", password="x", role="ADMIN", tenant=cn_tenant)
+    for user in (colleague, second):
+        assert officer_client(judge_user).post(_cosign_url(wf), {"user_id": user.pk}, format="json").status_code == 201
+    told = lambda: list(UserNotification.objects.filter(params__kind="workflow_cosigners_signed")  # noqa: E731
+                        .values_list("user_id", flat=True))
+    with django_capture_on_commit_callbacks(execute=True):
+        assert wf.complete_node(node.pk, "PASSED", user=colleague)
+    assert told() == []
+    with django_capture_on_commit_callbacks(execute=True):
+        assert wf.complete_node(node.pk, "PASSED", user=second)
+    assert told() == [judge_user.pk]
+
+
+@pytest.mark.parametrize("verdict,kind", [("PASSED", "workflow_finished_passed"), ("FAILED", "workflow_finished_rejected")])
+def test_a_flow_started_by_hand_tells_its_starter_how_it_ended(cn_tenant, judge_user, colleague, verdict, kind,
+                                                              django_capture_on_commit_callbacks):
+    from apps.notifications.models import UserNotification
+
+    told = lambda: list(UserNotification.objects.filter(params__kind__startswith="workflow_finished")  # noqa: E731
+                        .values_list("user_id", "params__kind"))
+    for starter, manual, expected in ((judge_user, True, []), (colleague, False, []), (colleague, True, [(colleague.pk, kind)])):
+        wf, node = _plain_workflow(cn_tenant)
+        wf.manually_started, wf.create_user = manual, starter
+        wf.save(update_fields=["manually_started", "create_user"])
+        with django_capture_on_commit_callbacks(execute=True):
+            assert wf.complete_node(node.pk, verdict, user=judge_user)
+        assert told() == expected, (starter, manual)
+
+
+def test_the_flow_names_the_deity_whose_stop_it_is(cn_tenant, judge_user):
+    from apps.actors.models import Actor
+
+    wf, node = _plain_workflow(cn_tenant)
+    url = f"/api/v1/workflows/{wf.pk}/"
+    assert officer_client(judge_user).get(url).data["current_node_detail"]["approver_actor_name"] is None
+    node.approver_type = "ACTOR"
+    node.approver_actor = Actor.objects.create(tenant=cn_tenant, civilization="CHINESE", name="Wei Zheng", name_zh="魏征", role="JUDGE")
+    node.save(update_fields=["approver_type", "approver_actor"])
+    res = officer_client(judge_user).get(url, HTTP_ACCEPT_LANGUAGE="zh-Hans")
+    assert res.data["current_node_detail"]["approver_actor_name"] == "魏征"

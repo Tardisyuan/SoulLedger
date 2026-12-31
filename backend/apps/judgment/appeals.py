@@ -230,7 +230,17 @@ def file(account, judgment_id, *, reason, evidence="", escalate=False):
             _start_ladder(appeal, judgment, soul)
         _event(soul, "JUDGMENT_APPEAL_FILED", appeal, escalated=escalate,
                workflow_id=str(appeal.workflow_id) if appeal.workflow_id else None)
+        if not escalate:  # 走流程的由流程通知第一站;一次复核要有人认领
+            officers = [u.pk for u in holders_or_hall_less_admins(appeal.tenant_id, "judgment.execute")
+                        if u.pk not in original_officers(judgment)]
+            _notify(officers, "appeal_filed", appeal, judgment, visible=judgment)
     return appeal
+
+
+def _notify(user_ids, kind, appeal, judgment, visible=None):
+    notify_after_commit(user_ids, "APPEAL_REQUIRED", kind, appeal.pk,
+                        {"soul": appeal.soul.name, "case": judgment.case_number},
+                        related_resource="judgment_appeal", visible=visible)
 
 
 def _start_ladder(appeal, judgment, soul):
@@ -338,15 +348,12 @@ def on_ladder_finished(workflow, status, end_reason=""):
         appeal.reviewer = reviewer
         appeal.claimed_at = timezone.now() if reviewer is not None else None
         appeal.save(update_fields=["reviewer", "claimed_at"])
-        params = {"soul": appeal.soul.name, "case": judgment.case_number}
         if reviewer is not None:
-            notify_after_commit([reviewer.pk], "APPEAL_REQUIRED", "appeal_awaiting_decision", appeal.pk, params,
-                                related_resource="judgment_appeal")
+            _notify([reviewer.pk], "appeal_awaiting_decision", appeal, judgment)
         else:
             admins = [u.pk for u in holders_or_hall_less_admins(appeal.tenant_id, ASSIGN_CODENAME)
                       if u.pk not in original_officers(judgment)]
-            notify_after_commit(admins, "APPEAL_REQUIRED", "appeal_awaiting_claim", appeal.pk, params,
-                                related_resource="judgment_appeal", visible=judgment)
+            _notify(admins, "appeal_awaiting_claim", appeal, judgment, visible=judgment)
         return
     appeal.reviewer_id = last.approver_id if last is not None else None
     appeal.claimed_at = timezone.now()
@@ -372,6 +379,8 @@ def withdraw(account, appeal_id):
         appeal.decided_at = timezone.now()
         appeal.save(update_fields=["status", "decided_at"])
         _event(account.soul, "JUDGMENT_APPEAL_WITHDRAWN", appeal)
+        if appeal.reviewer_id is not None:
+            _notify([appeal.reviewer_id], "appeal_withdrawn", appeal, appeal.judgment)
     return appeal
 
 

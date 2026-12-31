@@ -32,6 +32,7 @@ from apps.officer_app.serializers import (
 )
 from apps.perm.checker import check_permission
 from apps.soul_accounts.authentication import OfficerJWTAuthentication
+from apps.workflow import cosign
 
 User = get_user_model()
 
@@ -115,7 +116,9 @@ class SignerCandidatesView(OfficerAppBaseView):
         return ["workflow.approve"]
 
     @extend_schema(operation_id="officer_app_signer_candidates",
-                   parameters=[OpenApiParameter("q", str, description="用户名或显示名包含")],
+                   parameters=[OpenApiParameter("q", str, description="用户名或显示名包含"),
+                               OpenApiParameter("kind", str, description="给哪一条待办加签(approval / rebirth),与 id 同给"),
+                               OpenApiParameter("id", str, description="待办的 id:已在加签名单、或本来就能批这一站的人不列")],
                    responses=SignerCandidateSerializer(many=True))
     def get(self, request):
         tenant_id = request.user.tenant_id
@@ -130,7 +133,15 @@ class SignerCandidatesView(OfficerAppBaseView):
             rows = rows.filter(Q(username__icontains=q) | Q(display_name__icontains=q))
         # Only people `cosign.add` would accept (hold workflow.approve): a role without it -- 书吏 and
         # the like, a custom role -- is not offered a row that can only end in `not_eligible`.
-        people = [u for u in rows if check_permission(u, "workflow.approve")][:50]
+        people = [u for u in rows if check_permission(u, "workflow.approve")]
+        kind, item_id = request.query_params.get("kind"), request.query_params.get("id")
+        if kind and item_id:
+            workflow = todo.workflow_for(todo.scope_of(request.user, request), kind, item_id)
+            if workflow is None:
+                raise NotFound()
+            if (node := workflow.current_node) is not None:
+                people = [u for u in people if not cosign.already_signs(node, u)]
+        people = people[:50]
         return Response([{"id": u.pk, "name": u.display_name or u.username, "username": u.username,
                           "role": u.role} for u in people])
 
@@ -155,7 +166,6 @@ class CosignView(OfficerAppBaseView):
         from apps.audit.models import AuditAction
         from apps.audit.signals import write_audit_row
         from apps.events.services import EventService
-        from apps.workflow import cosign
         from apps.workflow.models import ApprovalNode
 
         body = CosignAddSerializer(data=request.data)
@@ -208,7 +218,6 @@ class CosignRemoveView(OfficerAppBaseView):
     def delete(self, request, kind, item_id, user_id):
         from apps.audit.models import AuditAction
         from apps.audit.signals import write_audit_row
-        from apps.workflow import cosign
         from apps.workflow.models import ApprovalNode
 
         scope = todo.scope_of(request.user, request)

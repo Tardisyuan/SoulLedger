@@ -13,6 +13,7 @@ from apps.disposition.services import DispositionService
 from apps.events.models import SoulEvent
 from apps.judgment.models import Judgment, JudgmentAppeal, Verdict
 from apps.judgment.services import JudgmentConclusionService
+from apps.notifications.models import UserNotification
 from apps.sentence_plan.models import SentenceNode, SentencePlan
 from apps.soul_accounts import services as svc
 from apps.soul_accounts.models import AccountOrigin
@@ -420,3 +421,33 @@ def test_another_hall_neither_sees_nor_claims_the_appeal(case, eu_tenant):
     assert eu_judge.post(f"{HALL}{appeal_id}/claim/").status_code == 404
     hall = officer_client(case["reviewer"]).get(HALL, {"status": "PENDING"}).data
     assert [row["id"] for row in hall["results"]] == [appeal_id]
+
+
+# ── 通知(走查 2026-12-31 报告 4 小 7)──────────────────────────────────────
+
+
+def _appeal_notices(kind):
+    return list(UserNotification.objects.filter(notification_type="APPEAL_REQUIRED", params__kind=kind)
+                .values_list("user__username", flat=True))
+
+
+def test_a_new_appeal_is_told_to_the_officers_who_may_claim_it(case, django_capture_on_commit_callbacks):
+    with django_capture_on_commit_callbacks(execute=True):
+        assert _file(case).status_code == 201
+    told = _appeal_notices("appeal_filed")
+    assert case["reviewer"].username in told and case["decider"].username not in told
+
+
+def test_withdrawing_an_appeal_tells_only_the_officer_who_claimed_it(case, django_capture_on_commit_callbacks):
+    appeal_id = _file(case).data["id"]
+    assert officer_client(case["reviewer"]).post(f"{HALL}{appeal_id}/claim/").status_code == 200
+    with django_capture_on_commit_callbacks(execute=True):
+        assert case["client"].post(f"{MINE}{appeal_id}/withdraw/").status_code == 200
+    assert _appeal_notices("appeal_withdrawn") == [case["reviewer"].username]
+
+
+def test_withdrawing_an_unclaimed_appeal_tells_nobody(case, django_capture_on_commit_callbacks):
+    appeal_id = _file(case).data["id"]
+    with django_capture_on_commit_callbacks(execute=True):
+        assert case["client"].post(f"{MINE}{appeal_id}/withdraw/").status_code == 200
+    assert _appeal_notices("appeal_withdrawn") == []
