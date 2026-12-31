@@ -205,7 +205,7 @@
  "apps/souls/querysets.py": 1,
  "apps/souls/record_models.py": 3,
  "apps/souls/region_update.py": 1,
- "apps/souls/serializers.py": 7,
+ "apps/souls/serializers.py": 6,
  "apps/souls/stations.py": 1,
  "apps/souls/views.py": 14,
  "apps/tenants/global_codes.py": 12,
