@@ -15363,6 +15363,16 @@ paths:
       description: 加签候选人。**只限本殿**(2026-10-09 用户决定:跨殿加签留给官员台)。
       parameters:
       - in: query
+        name: id
+        schema:
+          type: string
+        description: 待办的 id:已在加签名单、或本来就能批这一站的人不列
+      - in: query
+        name: kind
+        schema:
+          type: string
+        description: 给哪一条待办加签(approval / rebirth),与 id 同给
+      - in: query
         name: q
         schema:
           type: string
@@ -25377,6 +25387,10 @@ components:
           type: string
           format: uuid
           nullable: true
+        approver_actor_name:
+          type: string
+          nullable: true
+          readOnly: true
         approver_role:
           type: string
           description: JUDGE, OVERSEER, etc.
@@ -25522,6 +25536,7 @@ components:
       required:
       - activated_at
       - approver
+      - approver_actor_name
       - approver_display_name
       - approver_username
       - branches_json
@@ -41011,6 +41026,10 @@ components:
           type: string
           format: uuid
           nullable: true
+        approver_actor_name:
+          type: string
+          nullable: true
+          readOnly: true
         approver_role:
           type: string
           description: JUDGE, OVERSEER, etc.

@@ -11343,6 +11343,7 @@ export interface components {
             approver_type?: components["schemas"]["ApprovalNodeApproverTypeEnum"];
             /** Format: uuid */
             approver_actor?: string | null;
+            readonly approver_actor_name: string | null;
             /** @description JUDGE, OVERSEER, etc. */
             approver_role?: string;
             /** @description 第一殿, Hall of Two Truths, etc. */
@@ -18374,6 +18375,7 @@ export interface components {
             approver_type?: components["schemas"]["ApprovalNodeApproverTypeEnum"];
             /** Format: uuid */
             approver_actor?: string | null;
+            readonly approver_actor_name?: string | null;
             /** @description JUDGE, OVERSEER, etc. */
             approver_role?: string;
             /** @description 第一殿, Hall of Two Truths, etc. */
@@ -37716,6 +37718,10 @@ export interface operations {
     officer_app_signer_candidates: {
         parameters: {
             query?: {
+                /** @description 待办的 id:已在加签名单、或本来就能批这一站的人不列 */
+                id?: string;
+                /** @description 给哪一条待办加签(approval / rebirth),与 id 同给 */
+                kind?: string;
                 /** @description 用户名或显示名包含 */
                 q?: string;
             };
