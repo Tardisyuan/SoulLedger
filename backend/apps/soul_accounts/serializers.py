@@ -364,7 +364,7 @@ class MeProfileSerializer(serializers.Serializer):
 
     @extend_schema_field(serializers.ChoiceField(choices=BEFORE_THE_HALL, allow_null=True))
     def get_before_the_hall(self, soul):
-        if soul.current_state != SoulState.JUDGING or soul.home_civilization != Civilization.EGYPTIAN:
+        if soul.current_state != SoulState.JUDGING:
             return None
         case = (Judgment.all_objects.filter(soul=soul, cycle=self.context["account"].cycle, is_deleted=False)
                 .order_by("-created_at").first())
