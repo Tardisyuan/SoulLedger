@@ -841,6 +841,8 @@ class ApprovalWorkflowSerializer(serializers.ModelSerializer):
     current_node_detail = ApprovalNodeSerializer(source="current_node", read_only=True, allow_null=True)
     soul_name = serializers.CharField(source="soul.name", read_only=True)
     judgment_verdict = serializers.CharField(source="judgment.verdict", read_only=True, allow_null=True)
+    #: The verdict's word depends on it: PURGATORY is 炼狱 in Europe, 存疑 in Diyu.
+    judgment_civilization = serializers.CharField(source="judgment.civilization", read_only=True, allow_null=True)
     # 实例信息卡上的案号(人读的那个编号);没挂审判的流程是 null。
     judgment_case_number = serializers.CharField(
         source="judgment.case_number", read_only=True, allow_null=True, default=None
@@ -957,6 +959,7 @@ class ApprovalWorkflowSerializer(serializers.ModelSerializer):
             "number",
             "judgment",
             "judgment_verdict",
+            "judgment_civilization",
             "judgment_case_number",
             "soul",
             "soul_name",

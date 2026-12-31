@@ -372,10 +372,7 @@ class JudgmentConclusionService:
             # 读的文明与这件案子的路由同一个(2026-10-29 审查):原审按管辖文明路由(`DispositionService._route_to_realm`
             # 读 `soul.civilization`),重开审判按原属文明路由(`conclude_reopened` → `_route_home_realm`)。
             # 此前两种都读管辖文明,暂居他乡的欧洲灵魂重开时核对与路由不是同一套宇宙观。
-            gravity_civilization = (judgment.soul.home_civilization if judgment.kind == JudgmentKind.REOPEN
-                                    else civilization)
-            if (judgment.kind != JudgmentKind.AMENDMENT
-                    and gravity_civilization == Civilization.EUROPEAN):
+            if _gravity_applies(judgment, civilization):
                 DispositionService.refuse_against_gravity(
                     judgment.soul, verdict, excluded=EvidenceAdmissionService.not_admitted_ids(judgment))
 
@@ -750,6 +747,27 @@ def enter_judgment_realm(soul, judgment):
 STATION_CARRIES = (
     "duat_stage", "city_god", "city_god_status", "city_god_note", "sent_on_at", "sent_on_by", "grievance_filed_at",
 )
+
+
+def _gravity_applies(judgment, civilization) -> bool:
+    """Whether 大罪 / 小罪 limits this case's verdict: Europe, read off the civilization the case is routed by."""
+    routed_by = judgment.soul.home_civilization if judgment.kind == JudgmentKind.REOPEN else civilization
+    return judgment.kind != JudgmentKind.AMENDMENT and routed_by == Civilization.EUROPEAN
+
+
+def verdicts_barred_by_gravity(judgment) -> dict:
+    """`{verdict: code}` — the verdicts `conclude` would refuse this open European case on its admitted sins. The desk
+    greys them out beforehand (walk 2026-12-30, 3-15); the same check still runs at conclusion."""
+    if judgment.verdict is not None or not _gravity_applies(judgment, case_civilization(judgment)):
+        return {}
+    excluded = EvidenceAdmissionService.not_admitted_ids(judgment)
+    barred = {}
+    for verdict in (Verdict.PASSED, Verdict.PURGATORY, Verdict.FAILED):
+        try:
+            DispositionService.refuse_against_gravity(judgment.soul, verdict, excluded=excluded)
+        except PlanChangeRefusedError as exc:
+            barred[verdict.value] = exc.code
+    return barred
 
 
 #: Where a case is heard outside Diyu, one court to a hall (the spellings `courts.ts` knows).

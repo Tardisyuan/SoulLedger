@@ -638,12 +638,19 @@ class JudgmentDetailSerializer(JudgmentSerializer):
     final_review_by = serializers.SerializerMethodField()
     # 审批被驳回 / 撤回的原审:结论不作数,没有判决文书,页头标出并链到新案;否则 null。
     voided = serializers.SerializerMethodField()
+    # 欧洲:按已采信的罪此刻落不了的裁决 → 拒绝码(`services.verdicts_barred_by_gravity`);没有是空的。
+    barred_verdicts = serializers.SerializerMethodField()
     # 判决文书读的处置(炼狱第几层、第十殿的六道建议);没有处置为 null。
     disposition = serializers.SerializerMethodField()
 
     class Meta(JudgmentSerializer.Meta):
         fields = [*JudgmentSerializer.Meta.fields, "evidence_admissions", "admitted_balance", "cross_judgment_id",
-                  "flow_progress", "cited_deadly_sins", "final_review_by", "voided", "disposition"]
+                  "flow_progress", "cited_deadly_sins", "final_review_by", "voided", "disposition", "barred_verdicts"]
+
+    def get_barred_verdicts(self, obj) -> dict[str, str]:
+        from apps.judgment.services import verdicts_barred_by_gravity
+
+        return verdicts_barred_by_gravity(obj)
 
     @extend_schema_field(JudgmentVoidedSerializer(allow_null=True))
     def get_voided(self, obj):

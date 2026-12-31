@@ -53,6 +53,8 @@ class DispositionSerializer(ArchiveSerializerMixin, FieldPermissionMixin, SoulFi
     verdict = serializers.ChoiceField(
         choices=Verdict.choices, source="judgment.verdict", read_only=True, allow_null=True
     )
+    # 裁决叫什么看它:炼狱在欧洲叫炼狱,在地府叫存疑。
+    judgment_civilization = serializers.CharField(source="judgment.civilization", read_only=True, allow_null=True)
     # 灵魂**现在**的状态,不是处置当时的。「期满」段用 `soul_reborn` 藏起已经转世的灵魂;
     # `soul_state` 给页面显示用。
     soul_state = serializers.ChoiceField(
@@ -164,7 +166,7 @@ class DispositionSerializer(ArchiveSerializerMixin, FieldPermissionMixin, SoulFi
             "realm_id", "realm_code", "realm_name", "memory_reset", "is_eternal",
             "sentence_years", "term_start", "is_executed", "executed_at",
             "notes", "created_at", "sentence_node_id",
-            "expired_at", "term_end", "section", "verdict", "soul_state", "soul_reborn",
+            "expired_at", "term_end", "section", "verdict", "judgment_civilization", "soul_state", "soul_reborn",
             "suggested_rebirth_form", "flow_waiting", "can_release", "default_term_years", "after_term",
             *ARCHIVE_FIELDS,
         ]

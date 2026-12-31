@@ -148,6 +148,21 @@ def test_conclude_refuses_and_writes_nothing(admin_user):
     D.refuse_against_gravity(soul, Verdict.PURGATORY, excluded=EvidenceAdmissionService.not_admitted_ids(case))
 
 
+def test_the_case_page_says_which_verdicts_its_sins_bar(admin_user):
+    """The desk greys them out beforehand (walk 2026-12-30, 3-15); not admitting the deed clears them."""
+    soul = _soul()
+    record = _demerit(soul, SinGravity.MORTAL)
+    case = Judgment.objects.create(soul=soul, tenant=soul.tenant, civilization="EUROPEAN", court="—")
+    client = officer_client(admin_user)
+
+    def barred():
+        return client.get(f"/api/v1/judgment/{case.pk}/").data["barred_verdicts"]
+
+    assert barred() == {"PASSED": "mortal_sin_unrepented", "PURGATORY": "mortal_sin_unrepented"}
+    EvidenceAdmissionService.rule(case, record.pk, False, "confessed on the deathbed")
+    assert barred() == {}
+
+
 def test_only_a_european_demerit_is_mortal_or_venial(admin_user):
     client = officer_client(admin_user)
     european, chinese = _soul(), _soul(code="CN_DIYU")
