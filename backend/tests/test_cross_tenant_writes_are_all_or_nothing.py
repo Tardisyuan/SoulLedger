@@ -239,7 +239,7 @@ _PLAN = {"sentence_plan_sentencenode"}
 TABLES = {
     "execute": _EXEC,
     "execute_plan": _EXEC | _PLAN | {"disposition_disposition"},
-    "return_manual": _EXEC | _PLAN | {"sentence_plan_sentenceplan"},
+    "return_manual": _EXEC | _PLAN | {"disposition_disposition", "sentence_plan_sentenceplan"},
     "return_auto": _EXEC | _PLAN | {"sentence_plan_sentenceplan", "disposition_disposition"},
     "joint_add": {"dispatch_crosstenantjudgmentparticipant"} | _AUDIT,
     "joint_submit": {"dispatch_crosstenantjudgmentparticipant"} | _AUDIT,
