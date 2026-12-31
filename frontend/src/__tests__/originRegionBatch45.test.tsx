@@ -139,7 +139,6 @@ const SOUL = {
   merit_score: 0,
   demerit_score: 0,
   date_problems: [],
-  is_eval_identity: false,
 } as unknown as Soul;
 
 // ── W-1 表单 ───────────────────────────────────────────────────────────

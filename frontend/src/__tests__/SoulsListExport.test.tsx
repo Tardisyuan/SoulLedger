@@ -83,8 +83,8 @@ it("没有筛选时导出整份列表:请求不带任何筛选", async () => {
 // 审计 1017 #9:「显示已归档」同处置页;开着时列表与导出都带 `show_archived=1`,已归档的行标「□ 已归档」。
 it("「显示已归档」开着时导出带 show_archived=1,已归档的行标出来,其余的不标", async () => {
   mockRows = [
-    { id: "a1", name: "沈青梧", civilization: "CHINESE", current_state: "DISPOSED", birth_date: null, death_date: null, date_problems: [], has_date_warning: false, has_record_error: false, is_eval_identity: false, is_archived: true },
-    { id: "b2", name: "Marguerite Vey", civilization: "EUROPEAN", current_state: "JUDGING", birth_date: null, death_date: null, date_problems: [], has_date_warning: false, has_record_error: false, is_eval_identity: false, is_archived: false },
+    { id: "a1", name: "沈青梧", civilization: "CHINESE", current_state: "DISPOSED", birth_date: null, death_date: null, date_problems: [], has_date_warning: false, has_record_error: false, is_archived: true },
+    { id: "b2", name: "Marguerite Vey", civilization: "EUROPEAN", current_state: "JUDGING", birth_date: null, death_date: null, date_problems: [], has_date_warning: false, has_record_error: false, is_archived: false },
   ];
   renderPage();
   const toggle = await screen.findByRole("button", { name: "records.archive.show_archived" });

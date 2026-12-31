@@ -36,8 +36,8 @@ def live_officer(user_id):
 
 
 def tagged_ids(context=None):
-    """`(评测灵魂的 soul_id, 评测官员的 user_id)`,给灵魂详情与用户管理打「评测专用」标签。官员照旧列出;
-    灵魂不进列表、导出与统计(用户 2026-12-31,改了 2026-09-29 的「显示,不隐藏」),见 `without_eval_soul`。按配置行判断,不看是否还在用。恰好一次查询(连表取 soul_id);传入序列化器的 `context`
+    """`(评测灵魂的 soul_id, 评测官员的 user_id)`,官员在用户管理里照旧列出、打「评测专用」标签;
+    灵魂在灵魂接口与统计里都没有(用户 2026-12-31,改了 2026-09-29 的「显示,不隐藏」),见 `without_eval_soul`。按配置行判断,不看是否还在用。恰好一次查询(连表取 soul_id);传入序列化器的 `context`
     就在一次请求里只查一次 —— 列表的每一行共用同一个 context。"""
     if context is not None and "_eval_identity_ids" in context:
         return context["_eval_identity_ids"]
@@ -49,7 +49,7 @@ def tagged_ids(context=None):
 
 
 def without_eval_soul(souls):
-    """`souls`(Soul 查询集)去掉评测灵魂:灵魂列表、导出、总簿与每日快照用。按 id 打开详情不受影响。"""
+    """`souls`(Soul 查询集)去掉评测灵魂:灵魂接口(列表、导出、按 id 打开)、总簿与每日快照用。"""
     soul_id = tagged_ids()[0]
     return souls if soul_id is None else souls.exclude(pk=soul_id)
 

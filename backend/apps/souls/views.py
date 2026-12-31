@@ -199,8 +199,8 @@ class SoulViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUserViewSetM
             from apps.perm.filters import DataScopeFilter
             qs = DataScopeFilter.filter_queryset(self.request, qs, Soul)
         qs = qs.exclude_orphaned()
-        if getattr(self, "action", None) in ("list", "export"):
-            qs = without_eval_soul(qs)
+        # Every action, the detail by id too (user 2026-12-31): the evaluation soul is a fixture, not a soul of the hall.
+        qs = without_eval_soul(qs)
 
         # Karma ordering (applied here since DRF ordering runs after get_queryset)
         ordering = self.request.query_params.get('ordering', '').strip()

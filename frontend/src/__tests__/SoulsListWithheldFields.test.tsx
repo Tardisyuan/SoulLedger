@@ -37,7 +37,7 @@ jest.mock("@/src/contexts/TenantContext", () => ({
 jest.mock("@/src/contexts/I18nContext", () => require("./support/mocks").i18nMock({ params: "colon", locale: "zh-Hans", hydrated: true }));
 
 const WITHHELD = "common.value.unrecorded — souls.field_withheld";
-const BASE = { birth_date: null, date_problems: [], has_date_warning: false, has_record_error: false, is_eval_identity: false, is_archived: false, soup_taken_at: null };
+const BASE = { birth_date: null, date_problems: [], has_date_warning: false, has_record_error: false, is_archived: false, soup_taken_at: null };
 
 beforeEach(() => {
   window.localStorage.clear();

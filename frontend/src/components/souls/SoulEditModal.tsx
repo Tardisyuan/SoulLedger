@@ -61,6 +61,9 @@ function SoulEditForm({ isOpen, onClose, soul, onUpdated }: SoulEditModalProps) 
   const neutralId = `${formId}-neutral-in-life`;
   const ferryId = `${formId}-ferry-passage`;
 
+  // The soul as it was when the form opened. Only what the operator changed since is sent: others write these fields too
+  // (a heresy trial rules on `denied_immortality`), and sending the form's old copy back undid their write.
+  const [opened] = useState(soul);
   const [name, setName] = useState(soul.name || "");
   const [birthDate, setBirthDate] = useState(() => historicalDateToInputValue(soul.birth_date));
   const [deathDate, setDeathDate] = useState(() => historicalDateToInputValue(soul.death_date));
@@ -89,22 +92,30 @@ function SoulEditForm({ isOpen, onClose, soul, onUpdated }: SoulEditModalProps) 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
 
+    // Dates compare as the box shows them: it cannot hold a year-only date (it shows blank), so an untouched box must
+    // not clear one. A blank place or region is sent as "", which clears it.
+    const before = {
+      birth_date: historicalDateToInputValue(opened.birth_date),
+      death_date: historicalDateToInputValue(opened.death_date),
+      fated_death_date: historicalDateToInputValue(opened.fated_death_date),
+    };
     const formData = {
+      // Always sent: the schema requires it.
       name: name.trim(),
-      birth_date: birthDate || null,
-      // 死亡与阳寿只在改过时才发:输入框装不下只有年份的日期(显示为空),原样不动就不该把它清掉。
-      ...(deathDate !== historicalDateToInputValue(soul.death_date) ? { death_date: deathDate || null } : {}),
-      ...(hasFatedDate && fatedDate !== historicalDateToInputValue(soul.fated_death_date)
-        ? { fated_death_date: fatedDate || null }
+      ...(birthDate !== before.birth_date ? { birth_date: birthDate || null } : {}),
+      ...(deathDate !== before.death_date ? { death_date: deathDate || null } : {}),
+      ...(hasFatedDate && fatedDate !== before.fated_death_date ? { fated_death_date: fatedDate || null } : {}),
+      ...(originLocation !== (opened.origin_location || "") ? { origin_location: originLocation } : {}),
+      ...(originRegion !== (opened.origin_region ?? "") ? { origin_region: originRegion } : {}),
+      ...(hasDuatPassage && duatPassage !== (opened.duat_passage ?? "") ? { duat_passage: duatPassage } : {}),
+      ...(hasInfernoFacts && baptism !== (opened.baptism ?? "UNRECORDED") ? { baptism } : {}),
+      ...(hasInfernoFacts && deniedImmortality !== (opened.denied_immortality ?? null)
+        ? { denied_immortality: deniedImmortality }
         : {}),
-      // 空串是「清掉籍贯」;发 undefined 等于没动,清不掉。
-      origin_location: originLocation,
-      origin_region: originRegion,
-      ...(hasDuatPassage ? { duat_passage: duatPassage } : {}),
-      ...(hasInfernoFacts ? { baptism, denied_immortality: deniedImmortality, neutral_in_life: neutralInLife } : {}),
-      ...(hasFerryPassage ? { ferry_passage: ferryPassage } : {}),
+      ...(hasInfernoFacts && neutralInLife !== (opened.neutral_in_life ?? null) ? { neutral_in_life: neutralInLife } : {}),
+      ...(hasFerryPassage && ferryPassage !== (opened.ferry_passage ?? "") ? { ferry_passage: ferryPassage } : {}),
       // 四大部洲(docs/07 §人道):与阳寿一样只地府登记,别的文明不画、不发。
-      ...(hasFatedDate ? { birth_continent: birthContinent } : {}),
+      ...(hasFatedDate && birthContinent !== (opened.birth_continent ?? "") ? { birth_continent: birthContinent } : {}),
     };
 
     const result = validate(formData);

@@ -33,7 +33,6 @@ import { SoupCell } from "@/src/components/souls/SoupCell";
 import { SoulImportDialog } from "@/src/components/souls/SoulImportDialog";
 import { SoulRegionBackfillDialog } from "@/src/components/souls/SoulRegionBackfillDialog";
 import { ExportCsvButton } from "@/src/components/ExportCsvButton";
-import { EvalIdentityTag } from "@/src/components/assist-admin/parts";
 import { PermissionDenied } from "@/src/components/rbac/PermissionDenied";
 
 /**
@@ -536,7 +535,6 @@ function SoulsList() {
                 {resolveEnumDisplay(t, "souls.states", soul.current_state).label ?? t("common.value.unrecorded")}
               </Badge>
               )}
-              {soul.is_eval_identity && <EvalIdentityTag />}
               {soul.is_archived && (
                 <span data-testid="soul-archived" className="ml-2 text-xs text-[oklch(var(--color-ink-muted))]">
                   <span aria-hidden="true">□ </span>

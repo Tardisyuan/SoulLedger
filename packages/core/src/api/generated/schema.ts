@@ -19234,7 +19234,6 @@ export interface components {
             readonly life_index?: number;
             readonly inherited_merit?: number;
             readonly inherited_demerit?: number;
-            readonly is_eval_identity?: boolean;
             /** Format: date-time */
             readonly soup_taken_at?: string | null;
             readonly desired_rebirth_form?: string | null;
@@ -21958,7 +21957,6 @@ export interface components {
             readonly life_index: number;
             readonly inherited_merit?: number;
             readonly inherited_demerit?: number;
-            readonly is_eval_identity: boolean;
             /** Format: date-time */
             readonly soup_taken_at: string | null;
             readonly desired_rebirth_form: string | null;
@@ -22354,7 +22352,6 @@ export interface components {
             readonly date_problems: components["schemas"]["SoulDateProblem"][];
             readonly has_date_warning: boolean;
             readonly has_record_error: boolean;
-            readonly is_eval_identity: boolean;
             readonly is_archived: boolean;
             /** Format: date-time */
             readonly soup_taken_at: string | null;

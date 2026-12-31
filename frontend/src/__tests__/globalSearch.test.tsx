@@ -36,7 +36,7 @@ const judgment = (id: string, caseNumber: string, soulName: string) => ({
   id, case_number: caseNumber, soul: `s-${id}`, soul_name: soulName, civilization: "CHINESE", court: "第五殿", verdict: null,
 });
 const soul = (id: string, name: string) => ({
-  id, name, civilization: "CHINESE", current_state: "ALIVE", birth_date: null, death_date: null, date_problems: [], is_eval_identity: false,
+  id, name, civilization: "CHINESE", current_state: "ALIVE", birth_date: null, death_date: null, date_problems: [],
 });
 const statute = (id: string, title: string, text: string) => ({
   id, code: `CN-${id}`, civilization: "CHINESE", corpus: "YULI", ordinal: 1, polarity: "DEMERIT", payload_json: {},

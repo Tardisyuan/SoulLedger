@@ -50,7 +50,7 @@ class TestQueryPerformance:
             resp = api_client.get(f"/api/v1/souls/{soul.id}/")
             assert resp.status_code == 200
 
-        # 6, not 5: `is_eval_identity` (2026-09-29) reads the assistant config row once per request
+        # 6, not 5: the evaluation soul is left out (2026-12-31), which reads the assistant config row once per request
         # (apps/soul_assist/eval_identities.py::tagged_ids) — one query, not one per row.
         # 7, not 6: `desired_rebirth_form` (2026-10-29) reads the soul's approved rebirth application once
         # (apps/reincarnation/services.py::approved_desired_form); detail only, the list serializer has no such field.

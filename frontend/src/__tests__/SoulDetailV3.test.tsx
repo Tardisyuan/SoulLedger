@@ -30,7 +30,6 @@ const SOUL = {
   inherited_merit: 120,
   inherited_demerit: 34,
   date_problems: [],
-  is_eval_identity: false,
 } as unknown as Soul;
 
 const wrap = (ui: React.ReactElement) => render(<I18nProvider>{ui}</I18nProvider>);

@@ -24,7 +24,6 @@ const SOUL = {
   merit_score: 0,
   demerit_score: 0,
   date_problems: [],
-  is_eval_identity: false,
   baptism: "UNRECORDED",
   denied_immortality: null,
 } as unknown as Soul;

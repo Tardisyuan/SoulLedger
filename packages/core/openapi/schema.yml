@@ -43058,9 +43058,6 @@ components:
         inherited_demerit:
           type: integer
           readOnly: true
-        is_eval_identity:
-          type: boolean
-          readOnly: true
         soup_taken_at:
           type: string
           format: date-time
@@ -48692,9 +48689,6 @@ components:
         inherited_demerit:
           type: integer
           readOnly: true
-        is_eval_identity:
-          type: boolean
-          readOnly: true
         soup_taken_at:
           type: string
           format: date-time
@@ -48755,7 +48749,6 @@ components:
       - home_tenant
       - id
       - is_archived
-      - is_eval_identity
       - is_residing
       - life_index
       - name
@@ -49618,9 +49611,6 @@ components:
         has_record_error:
           type: boolean
           readOnly: true
-        is_eval_identity:
-          type: boolean
-          readOnly: true
         is_archived:
           type: boolean
           readOnly: true
@@ -49637,7 +49627,6 @@ components:
       - has_record_error
       - id
       - is_archived
-      - is_eval_identity
       - karmic_balance
       - name
       - soup_taken_at

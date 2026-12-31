@@ -27,7 +27,6 @@ const settledSoul: Soul = {
   merit_score: 0,
   demerit_score: 0,
   date_problems: [],
-  is_eval_identity: false,
 };
 
 const aliveSoul: Soul = { ...settledSoul, id: "soul-2", current_state: "ALIVE" };
@@ -153,7 +152,7 @@ describe("SoulEditModal · 入殿前情形 (review P2-9)", () => {
 describe("SoulEditModal · 受洗与否认灵魂不灭 (review E-2)", () => {
   beforeEach(() => jest.clearAllMocks());
 
-  it("欧洲: both facts are picked and sent; an unrecorded denial is null", async () => {
+  it("欧洲: both facts are picked and sent; an untouched denial is not", async () => {
     render(<SoulEditModal isOpen={true} onClose={jest.fn()} soul={{ ...aliveSoul, civilization: "EUROPEAN" }} onUpdated={jest.fn()} />);
     const baptism = screen.getByLabelText("souls.baptism.label") as HTMLSelectElement;
     const denied = screen.getByLabelText("souls.denied_immortality.label") as HTMLSelectElement;
@@ -161,7 +160,7 @@ describe("SoulEditModal · 受洗与否认灵魂不灭 (review E-2)", () => {
     fireEvent.change(baptism, { target: { value: "UNBAPTISED" } });
     fireEvent.click(screen.getByText("common.save"));
     await waitFor(() => expect(mockMutate).toHaveBeenCalledTimes(1));
-    expect(mockMutate.mock.calls[0][0].data).toMatchObject({ baptism: "UNBAPTISED", denied_immortality: null });
+    expect(mockMutate.mock.calls[0][0].data).toEqual({ name: "Ammit's Ward", baptism: "UNBAPTISED" });
 
     fireEvent.change(denied, { target: { value: "YES" } });
     fireEvent.click(screen.getByText("common.save"));
@@ -177,5 +176,36 @@ describe("SoulEditModal · 受洗与否认灵魂不灭 (review E-2)", () => {
     await waitFor(() => expect(mockMutate).toHaveBeenCalledTimes(1));
     expect(mockMutate.mock.calls[0][0].data).not.toHaveProperty("baptism");
     expect(mockMutate.mock.calls[0][0].data).not.toHaveProperty("denied_immortality");
+  });
+});
+
+describe("SoulEditModal · only what the operator changed is sent", () => {
+  beforeEach(() => jest.clearAllMocks());
+
+  const european: Soul = { ...aliveSoul, civilization: "EUROPEAN", denied_immortality: null };
+  const form = (soul: Soul) => <SoulEditModal isOpen={true} onClose={jest.fn()} soul={soul} onUpdated={jest.fn()} />;
+
+  it("a heresy ruling that lands while the form is open is not undone by saving another field", async () => {
+    const view = render(form(european));
+    view.rerender(form({ ...european, denied_immortality: true }));
+    fireEvent.change(screen.getByLabelText("souls.form.name_label"), { target: { value: "Farinata" } });
+    fireEvent.click(screen.getByText("common.save"));
+    await waitFor(() => expect(mockMutate).toHaveBeenCalledTimes(1));
+    expect(mockMutate.mock.calls[0][0].data).toEqual({ name: "Farinata" });
+  });
+
+  it("a birth date of which only the year is known shows blank and is not cleared", async () => {
+    render(form({ ...european, birth_date: { year: 1212, month: null, day: null } }));
+    fireEvent.click(screen.getByText("common.save"));
+    await waitFor(() => expect(mockMutate).toHaveBeenCalledTimes(1));
+    expect(mockMutate.mock.calls[0][0].data).toEqual({ name: "Ammit's Ward" });
+  });
+
+  it("a recorded place can still be cleared", async () => {
+    render(form(european));
+    fireEvent.change(screen.getByDisplayValue("Duat"), { target: { value: "" } });
+    fireEvent.click(screen.getByText("common.save"));
+    await waitFor(() => expect(mockMutate).toHaveBeenCalledTimes(1));
+    expect(mockMutate.mock.calls[0][0].data).toEqual({ name: "Ammit's Ward", origin_location: "" });
   });
 });

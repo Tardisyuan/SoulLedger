@@ -680,14 +680,6 @@ class SoulHomeTenantSerializer(serializers.Serializer):
     display_name = serializers.CharField()
 
 
-def _is_eval_soul(serializer, obj) -> bool:
-    """助手管理造的评测灵魂(apps/soul_assist/eval_identities.py)。列表里显示、打「评测专用 · 不能登录」标签
-    (用户 2026-09-29 定)。一次请求只查一次:id 缓存在共用的序列化器 context 里。"""
-    from apps.soul_assist.eval_identities import tagged_ids
-
-    return obj.pk == tagged_ids(serializer.context)[0]
-
-
 class SoulCivilizationRefusedError(APIException):
     """400 with a scalar `code` beside the field's own message list (a `ValidationError` would wrap the code)."""
 
@@ -777,7 +769,6 @@ class SoulSerializer(ArchiveSerializerMixin, FieldPermissionMixin, serializers.M
     # A client rendering "everything wrong with this soul's dates" needs
     # both lists.
     date_problems = serializers.SerializerMethodField()
-    is_eval_identity = serializers.SerializerMethodField()
     # 灵魂编号是灵魂的标识,不是账号数据(Design 第四十批 第四节 4):不论调用者有没有 `soul_account.read`
     # 都给,审判官在官员端灵魂详情的页头要看到它。还没开过号的灵魂是 null。
     soul_code = serializers.CharField(read_only=True, allow_null=True)
@@ -868,7 +859,7 @@ class SoulSerializer(ArchiveSerializerMixin, FieldPermissionMixin, serializers.M
             "baptism", "denied_immortality", "neutral_in_life", "canonized_at", "ferry_passage", "ferry_century_passed",
             "description", "merit_score", "demerit_score",
             "karmic_balance", "create_time", "update_time", "records",
-            "date_problems", "life_index", "inherited_merit", "inherited_demerit", "is_eval_identity",
+            "date_problems", "life_index", "inherited_merit", "inherited_demerit",
             "soup_taken_at", "desired_rebirth_form", "rebirth_target_hall", "death_date_locked", "owner_org", "owner_org_name", "owner_org_name_en", "allow_duplicate",
             *ARCHIVE_FIELDS,
         ]
@@ -1088,9 +1079,6 @@ class SoulSerializer(ArchiveSerializerMixin, FieldPermissionMixin, serializers.M
     def get_date_problems(self, obj):
         return _soul_level_date_problems(obj)
 
-    def get_is_eval_identity(self, obj) -> bool:
-        return _is_eval_soul(self, obj)
-
     def get_ferry_century_passed(self, obj) -> bool:
         return acheron.crossed(obj, timezone.localdate())
 
@@ -1128,7 +1116,6 @@ class SoulListSerializer(serializers.ModelSerializer):
     # marker should not silently miss it just because the common case
     # doesn't produce it.
     has_record_error = serializers.SerializerMethodField()
-    is_eval_identity = serializers.SerializerMethodField()
 
     class Meta:
         model = Soul
@@ -1136,7 +1123,7 @@ class SoulListSerializer(serializers.ModelSerializer):
             "id", "name", "current_state", "tenant_code", "civilization",
             "birth_date", "death_date", "merit_score", "demerit_score",
             "karmic_balance", "create_time", "date_problems", "has_date_warning",
-            "has_record_error", "is_eval_identity", "is_archived", "soup_taken_at",
+            "has_record_error", "is_archived", "soup_taken_at",
         ]
         # 只在 `?show_archived=1` 时会是 true(默认列表排除已归档);Web 据此把那一行调灰、标「已归档」。
         read_only_fields = ["is_archived", "soup_taken_at"]
@@ -1149,9 +1136,6 @@ class SoulListSerializer(serializers.ModelSerializer):
     @extend_schema_field(SoulDateProblemSerializer(many=True))
     def get_date_problems(self, obj):
         return _soul_level_date_problems(obj)
-
-    def get_is_eval_identity(self, obj) -> bool:
-        return _is_eval_soul(self, obj)
 
     def get_has_date_warning(self, obj) -> bool:
         birth = (obj.birth_year, obj.birth_month, obj.birth_day)

@@ -67,7 +67,6 @@ const SOUL = {
   demerit_score: 158,
   karmic_balance: 254,
   date_problems: [],
-  is_eval_identity: false,
 };
 const page = <T,>(results: T[], count = results.length, next: string | null = null) => ({ data: { results, count, next, previous: null } });
 const record = (i: number, cycle = 0, type = "MERIT") => ({
