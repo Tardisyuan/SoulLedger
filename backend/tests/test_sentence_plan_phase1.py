@@ -357,6 +357,13 @@ def test_a_meeting_with_no_judgment_behaves_as_before(cn, eg):
     assert done.status_code == 200 and done.data["status"] == JudgmentStatus.CONCLUDED
 
 
+def test_a_stop_of_zero_years_is_refused(bench, eg):
+    """走查 2 小 8:「0 年」不是一站。不填年数照旧可以(那一站没有刑期)。"""
+    _seat(bench, eg, 2)
+    assert _submit(bench, eg, "EG_TEST_HALL", years=0).status_code == 400
+    assert _submit(bench, eg, "EG_TEST_HALL", years=None).status_code == 200
+
+
 def test_a_participant_submits_its_own_civilizations_realm(bench, eg):
     _seat(bench, eg, 2)
     resp = _submit(bench, eg, "EG_TEST_HALL", years=30)

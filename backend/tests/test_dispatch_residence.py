@@ -525,6 +525,48 @@ def _blocked_events(soul):
     return [e for e in SoulEvent.objects.filter(soul=soul) if e.payload.get("action") == "DISPATCH_RETURN_BLOCKED"]
 
 
+def _recall(user, record, **body):
+    return officer_client(user).post(f"/api/v1/dispatch/records/{record.pk}/return-home/",
+                                     {"reason": "那边迟迟不审", **body}, format="json")
+
+
+def test_the_home_hall_recalls_a_soul_whose_judgment_there_is_past_its_deadline(
+        cn, eg, django_capture_on_commit_callbacks):
+    """2026-12-31 用户决定(2-R12):过了那座殿的审判期限,原属殿可以强制召回,那边的案子作废;没过期不行。"""
+    from datetime import timedelta
+
+    from apps.judgment.models import Judgment, open_judgments
+    from apps.notifications.models import UserNotification
+
+    soul, record = _residing(cn, eg, state=SoulState.JUDGING)
+    mod, holder = _officer("cn_mod", "ADMIN", cn), _officer("eg_judge", "JUDGE", eg)
+    case = _open_judgment(soul, eg)
+    Judgment.objects.filter(pk=case.pk).update(claimed_by=holder, claimable_since=timezone.now())
+
+    early = _recall(mod, record, force=True)
+    assert early.status_code == 409 and early.data["code"] == "open_judgment" and early.data["can_force"] is False
+    case.refresh_from_db()
+    assert not case.is_deleted
+
+    late = timezone.now() - timedelta(days=eg.judgment_deadline_days + 1)
+    Judgment.objects.filter(pk=case.pk).update(claimable_since=late)
+    asked = _recall(mod, record)  # 不带 force:照旧拦下,但说可以强制
+    assert asked.status_code == 409 and asked.data["can_force"] is True
+    soul.refresh_from_db()
+    assert soul.tenant_id == eg.pk
+
+    with django_capture_on_commit_callbacks(execute=True):
+        assert _recall(mod, record, force=True).status_code == 200
+    soul.refresh_from_db()
+    assert soul.tenant_id == cn.pk
+    voided = Judgment.all_objects.get(pk=case.pk)
+    assert voided.is_deleted and "那边迟迟不审" in voided.delete_reason and voided.verdict is None
+    [again] = open_judgments(soul)
+    assert again.tenant_id == cn.pk  # 灵魂还没受审:原属殿的案子重开
+    note = UserNotification.objects.get(user=holder, params__kind="judgment_voided_by_recall")
+    assert "那边迟迟不审" in note.message
+
+
 def test_an_open_judgment_blocks_the_automatic_return_and_leaves_a_reason(cn, eg):
     soul, record = _residing(cn, eg)
     case = _open_judgment(soul, eg)

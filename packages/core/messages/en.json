@@ -3637,7 +3637,10 @@
     "soul_on_sentence_plan_by_civ": {
       "cn": "This soul has a sentence plan in progress; its dispatches follow the plan"
     },
-    "propose_needs_hall": "A dispatch is proposed by the hall the soul is in. Your account belongs to no hall; ask an officer of that hall."
+    "propose_needs_hall": "A dispatch is proposed by the hall the soul is in. Your account belongs to no hall; ask an officer of that hall.",
+    "return_home_can_force": "The judgment there is past its deadline and still open. You can recall the soul by force: the case there is voided and the soul comes home at once.",
+    "return_home_force": "Recall by force",
+    "soul_has_pending_judgment": "The sending hall is already handling this soul’s case; it has to be concluded or withdrawn before the dispatch"
   },
   "crossJudgments": {
     "title": "Cross-Realm Judgment",
@@ -7154,11 +7157,11 @@
     },
     "cross_judgment_concluded": {
       "title": "Cross-realm judgment concluded",
-      "body": "The cross-realm judgment {{title}} has concluded: passed."
+      "body": "The cross-realm judgment {{title}} has ended; the bench passed it. Where the soul goes is decided by the original judgment."
     },
     "cross_judgment_concluded_fail": {
       "title": "Cross-realm judgment concluded",
-      "body": "The cross-realm judgment {{title}} failed."
+      "body": "The cross-realm judgment {{title}} has ended; the bench did not pass it."
     },
     "cross_judgment_cancelled": {
       "title": "Cross-realm judgment cancelled",
@@ -7347,6 +7350,18 @@
     "workflow_finished_rejected": {
       "title": "The flow you started was refused",
       "body": "The approval flow {{workflow}} you started for soul {{soul}} was refused."
+    },
+    "dispatch_approval_withdrawn": {
+      "title": "Dispatch approval withdrawn",
+      "body": "{{target}} withdrew its approval to receive soul {{soul}}. The dispatch is void and the soul stays in your hall. Reason: {{reason}}"
+    },
+    "dispatch_arrived_for_judgment": {
+      "title": "A soul has arrived for judgment",
+      "body": "Soul {{soul}} has been handed over to your hall and has not been judged. Open a case from the soul’s page."
+    },
+    "judgment_voided_by_recall": {
+      "title": "Case voided: the soul was recalled",
+      "body": "The judgment of soul {{soul}} was past its deadline, so {{tenant}} has recalled the soul and your case is void. Reason: {{reason}}"
     }
   },
   "social_moderation": {

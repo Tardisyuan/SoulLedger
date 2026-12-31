@@ -52,8 +52,8 @@ def test_an_old_row_with_only_a_category_keeps_its_stored_text(judge_user):
 def test_cross_judgment_conclusion_names_its_result(judge_user):
     passed = _row(judge_user, "JUDGMENT_CONCLUDED", {"title": "冥河之案"})
     failed = _row(judge_user, "JUDGMENT_CONCLUDED", {"title": "冥河之案", "kind": "cross_judgment_concluded_fail"})
-    assert _read(passed, "zh-Hans")[1] == "跨域审判「冥河之案」已结案，结论：通过。"
-    assert _read(failed, "en")[1] == "The cross-realm judgment 冥河之案 failed."
+    assert _read(passed, "zh-Hans")[1] == "跨域审判「冥河之案」已结束，会审结论：通过。灵魂的去处以原审判的判决为准。"
+    assert _read(failed, "en")[1] == "The cross-realm judgment 冥河之案 has ended; the bench did not pass it."
 
 
 def test_a_joined_seat_is_told_in_the_request_language(judge_user):

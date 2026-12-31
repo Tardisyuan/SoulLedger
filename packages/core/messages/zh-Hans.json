@@ -3637,7 +3637,10 @@
     "soul_on_sentence_plan_by_civ": {
       "cn": "这个灵魂的受刑计划正在进行，调拨按计划走"
     },
-    "propose_needs_hall": "调拨由灵魂所在的殿提出。你的账号不属于任何殿，请让那座殿的官员发起。"
+    "propose_needs_hall": "调拨由灵魂所在的殿提出。你的账号不属于任何殿，请让那座殿的官员发起。",
+    "return_home_can_force": "灵魂在那边的审判已经超过期限，仍未结案。可以强制召回：那边的案件作废，灵魂立即回到原属殿。",
+    "return_home_force": "强制召回",
+    "soul_has_pending_judgment": "来源殿正在审理这个灵魂的案子，要先结案或撤案才能调拨"
   },
   "crossJudgments": {
     "title": "跨域审判",
@@ -7154,11 +7157,11 @@
     },
     "cross_judgment_concluded": {
       "title": "跨域审判已结案",
-      "body": "跨域审判「{{title}}」已结案，结论：通过。"
+      "body": "跨域审判「{{title}}」已结束，会审结论：通过。灵魂的去处以原审判的判决为准。"
     },
     "cross_judgment_concluded_fail": {
       "title": "跨域审判已结案",
-      "body": "跨域审判「{{title}}」已结案，结论：不过。"
+      "body": "跨域审判「{{title}}」已结束，会审结论：不过。"
     },
     "cross_judgment_cancelled": {
       "title": "跨域审判已取消",
@@ -7347,6 +7350,18 @@
     "workflow_finished_rejected": {
       "title": "你发起的审批被驳回",
       "body": "你为灵魂「{{soul}}」发起的审批流「{{workflow}}」最终被驳回。"
+    },
+    "dispatch_approval_withdrawn": {
+      "title": "调拨的批准已撤回",
+      "body": "{{target}} 撤回了对调拨灵魂「{{soul}}」的批准，这次调拨作废，灵魂仍在本殿。理由：{{reason}}"
+    },
+    "dispatch_arrived_for_judgment": {
+      "title": "有灵魂移交到本殿待审",
+      "body": "灵魂「{{soul}}」已移交到本殿，尚未受审。请在灵魂详情页开案。"
+    },
+    "judgment_voided_by_recall": {
+      "title": "案件因灵魂被召回而作废",
+      "body": "灵魂「{{soul}}」的审判超过期限仍未结案，{{tenant}}已强制召回灵魂，你手上的案件作废。理由：{{reason}}"
     }
   },
   "social_moderation": {

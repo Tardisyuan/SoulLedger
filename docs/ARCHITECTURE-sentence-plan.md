@@ -135,7 +135,7 @@ flowchart TD
 | 暂居中的灵魂**不能再被调拨**(保守默认,注释写明「待用户确认」) | `apps/dispatch/services.py:59-66` |
 | 暂居租户的处置执行完毕 → 自动回归;永久刑期(`is_eternal`)不回归;被未结案审判拦下则记 `DISPATCH_RETURN_BLOCKED` 事件、每次暂居只通知一次 | `apps/disposition/services.py:755-802`;`apps/dispatch/services.py:371-411` |
 | 撤案后补回归的启发式:「本次暂居开始以来暂居租户有一份**已执行、非永久**的处置,且没有未执行的处置」 | `apps/dispatch/services.py:448-483`;由 `Judgment.delete_or_raise` 调用 `apps/judgment/models.py:142-156` |
-| 手动结束暂居 `return-home/`:只有原属租户或 ADMIN;理由必填;被未结案审判拦下答 409 + `code=open_judgment` + id 列表 | `apps/dispatch/views.py:341-380`;`apps/dispatch/serializers.py:180-182` |
+| 手动结束暂居 `return-home/`:只有原属租户或 ADMIN;理由必填;被未结案审判拦下答 409 + `code=open_judgment` + id 列表;那些案子都在暂居地、且都过了那座殿的审判期限时另带 `can_force=true`,再发 `force=true` 即强制召回:那边的案子作废(软删,理由写明)、灵魂回来(2026-12-31 用户决定) | `apps/dispatch/views.py:341-380`;`apps/dispatch/serializers.py:180-182` |
 | 「回归被拦下」通知收件人 = 原属与暂居两个租户里持有 `dispatch.read` 的在职官员(JUDGE 不持有,不收) | `apps/dispatch/services.py:413-446` |
 | 暂居只读例外:原属租户对暂居灵魂及暂居地写在它身上的审判/处置/事件**只读**可见;纳入清单钉在契约测试里 | `apps/core/tenant.py:122-195`;`tests/test_tenant_scoping_contract.py:117-156` |
 | 暂居中不进轮回也不进终局;转生资格/申请/申诉一律按原属文明 | `apps/souls/models.py:565-573`、`:575-588`;`apps/soul_accounts/rebirth.py:19-21` |

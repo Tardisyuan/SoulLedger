@@ -57,6 +57,7 @@ class ProblemCode(StrEnum):
     BAD_RESPONSE = "bad_response"
     BAD_SIGNATURE = "bad_signature"
     BAD_TYPE = "bad_type"
+    BENCH_IN_USE = "bench_in_use"
     BIRTH_IN_FUTURE = "birth_in_future"
     BUILTIN_ROLE = "builtin_role"
     CANNOT_ENTER_JUDGMENT = "cannot_enter_judgment"
