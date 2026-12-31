@@ -307,7 +307,7 @@ describe("composer", () => {
 
   it.each([
     ["masked", "已发布。部分内容已被替换。"],
-    ["hidden", "这条内容没有通过筛查,已被隐藏。"],
+    ["hidden", "这条内容没有通过筛查，先隐藏了。殿司会再看一遍，看过后告诉你结果。"],
   ])("the word list's outcome %s is told to the author after posting", async (screening, text) => {
     await openWith({ "POST /me/social/feed/": { status: 201, data: post({ id: "new", is_mine: true, screening }) } });
     fireEvent.changeText(screen.getByTestId("post-body"), "一句");

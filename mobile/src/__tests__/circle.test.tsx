@@ -278,7 +278,7 @@ describe("reactions", () => {
   it("muted: the comment box becomes the dashed note with the end time", async () => {
     detail({}, MUTED);
     expect(await screen.findByTestId("muted-lock")).toBeTruthy();
-    expect(screen.getByText("你被禁言，期间不能发帖和评论。写给殿司的书信不受影响。")).toBeTruthy();
+    expect(screen.getByText("你被禁言，期间不能发帖、评论、表态、关注或改名。可以删自己的内容、举报别人，写给殿司的书信不受影响。")).toBeTruthy();
     expect(screen.getByText("2026-09-25 00:00")).toBeTruthy();
     expect(screen.queryByTestId("comment-composer")).toBeNull();
   });
@@ -613,7 +613,7 @@ describe("replying", () => {
   it.each([
     ["masked", "已发布。部分内容已被替换。"],
     ["pending_review", "已发出,正在审核。审核通过前只有你看得到。"],
-    ["hidden", "这条内容没有通过筛查,已被隐藏。"],
+    ["hidden", "这条内容没有通过筛查，先隐藏了。殿司会再看一遍，看过后告诉你结果。"],
   ])("a comment the word list touched (%s) tells the author", async (screening, text) => {
     stubApi({
       "GET /me/social/posts/p1/": { status: 200, data: post() },
