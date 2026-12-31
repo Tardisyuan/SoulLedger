@@ -306,8 +306,8 @@ HANDLED_TYPES = [(ReportTargetType.POST, "Post"), (ReportTargetType.COMMENT, "Co
 class HandledContentSerializer(serializers.Serializer):
     """「已处理」的一行,帖子与评论同一形状(见 moderation_views.HandledContentViewSet)。
 
-    * `handling`:HIDDEN 可经 `POST {posts|comments}/{id}/restore/` 恢复可见;DELETED 走回收站的
-      规则(帖子与评论目前不在回收站里,所以没有恢复入口)。
+    * `handling`:HIDDEN 可经 `POST {posts|comments}/{id}/restore/` 恢复可见;DELETED 在
+      回收站里恢复(`apps/social/apps.py` 登记了帖子与评论)。
     * `handled_by` 为空:系统处理(命中 HIDE 动作的敏感词,`reason` 是 `sensitive_word:<词>`),
       或处理人的账号已不存在。
     * `post`:评论所在的帖子;帖子行是它自己。

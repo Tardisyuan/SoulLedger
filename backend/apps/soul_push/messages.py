@@ -59,7 +59,7 @@ MESSAGES = {
         "comment": {"title": "{{name}} 评论了你的帖子", "body": "{{text}}"},
         "reply": {"title": "{{name}} 回复了你的评论", "body": "{{text}}"},
         # 禁言(2026-11-01 审查 P3):殿司说了理由就带上,没写理由的用前一条。
-        "social_muted": {"title": "你已被禁言", "body": "你被禁言 {{days}} 天，期间朋友圈只读，也不能与灵魂通信。"},
+        "social_muted": {"title": "你已被禁言", "body": "你被禁言 {{days}} 天，期间不能在朋友圈发帖、评论，也不能给别的灵魂写信。"},
         "social_muted_reason": {"title": "你已被禁言", "body": "你被禁言 {{days}} 天：{{reason}}"},
     },
     "en": {
@@ -189,7 +189,7 @@ MESSAGES = {
         "reply": {"title": "{{name}} replied to your comment", "body": "{{text}}"},
         "social_muted": {
             "title": "You are muted",
-            "body": "You are muted for {{days}} days: the circle is read-only and you cannot write to other souls.",
+            "body": "You are muted for {{days}} days: you cannot post or comment in the circle, or write to other souls.",
         },
         "social_muted_reason": {"title": "You are muted", "body": "You are muted for {{days}} days: {{reason}}"},
     },

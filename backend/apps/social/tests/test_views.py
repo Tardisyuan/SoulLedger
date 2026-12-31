@@ -371,6 +371,18 @@ class TestFollowCRUD:
         resp = self.client.get(f"{BASE}/follows/followers/")
         assert len(resp.data) == 1
 
+    def test_following_yourself_is_a_400(self):
+        resp = self.client.post(f"{BASE}/follows/toggle/", {"following": self.user.pk}, format="json")
+        assert (resp.status_code, resp.data["code"]) == (status.HTTP_400_BAD_REQUEST, "self_follow")
+
+    def test_the_souls_own_follows_are_not_listed_to_officers(self):
+        souls = [User.objects.create_user(username=f"vfsoul{n}", password="x", role="SOUL", tenant=self.tenant)
+                 for n in range(2)]
+        Follow.objects.create(follower=souls[0], following=souls[1], tenant=self.tenant)
+        mine = Follow.objects.create(follower=self.user, following=self.target, tenant=self.tenant)
+        rows = self.client.get(f"{BASE}/follows/").data["results"]
+        assert [str(row["id"]) for row in rows] == [str(mine.pk)]
+
     def test_unfollow_via_delete(self):
         self.client.post(
             f"{BASE}/follows/", {"following": str(self.target.pk)}, format="json",
@@ -922,3 +934,37 @@ class TestSocialWriteGuardsFireWithoutTenant:
             {"comment": str(self.comment.pk), "reaction_type": "LIKE"},
         )
         assert not s.is_valid()
+
+
+@pytest.mark.django_db
+class TestProfileByUserId:
+    """Every link to `/social/profile/<id>` has the user's id; the page looked it up as a profile's (4-M7)."""
+
+    @pytest.fixture(autouse=True)
+    def setup(self, db):
+        self.tenant = Tenant.objects.get_or_create(code="VP_T1", defaults={"display_name": "Profile Id Tenant"})[0]
+        elsewhere = Tenant.objects.get_or_create(code="VP_T2", defaults={"display_name": "Elsewhere"})[0]
+
+        def make(name, role="VIEWER", tenant=self.tenant):
+            return User.objects.create_user(username=name, password="x", role=role, tenant=tenant)
+
+        self.user, self.other = make("vpuser", "ADMIN"), make("vpother")
+        self.soul, self.foreign = make("vpsoul", "SOUL"), make("vpforeign", tenant=elsewhere)
+        self.client = _jwt_client(self.user, self.tenant)
+
+    def test_an_officer_who_never_opened_theirs_is_shown_and_no_row_is_made(self):
+        resp = self.client.get(f"{BASE}/profiles/{self.other.pk}/")
+        assert resp.status_code == status.HTTP_200_OK
+        assert resp.data["username"] == "vpother"
+        assert not UserProfile.objects.filter(user=self.other).exists()
+
+    def test_souls_other_halls_and_ids_nobody_has_are_404(self):
+        for pk in (self.soul.pk, self.foreign.pk, 999999, 10 ** 15):
+            assert self.client.get(f"{BASE}/profiles/{pk}/").status_code == status.HTTP_404_NOT_FOUND, pk
+
+    def test_the_posts_of_one_author(self):
+        mine = Post.objects.create(author=self.user, content="mine", visibility="PUBLIC", tenant=self.tenant)
+        Post.objects.create(author=self.other, content="theirs", visibility="PUBLIC", tenant=self.tenant)
+        rows = self.client.get(f"{BASE}/posts/", {"author": self.user.pk}).data["results"]
+        assert [str(row["id"]) for row in rows] == [str(mine.pk)]
+        assert self.client.get(f"{BASE}/posts/", {"author": "abc"}).status_code == status.HTTP_400_BAD_REQUEST

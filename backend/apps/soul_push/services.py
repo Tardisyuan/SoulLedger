@@ -371,11 +371,17 @@ def record_chat_message(account, conversation, event_id, sender_name):
 SOCIAL_WARNED_EVENT = "SOCIAL_WARNED"
 
 
+def _circle_landing(post_id=None):
+    """朋友圈的处置落在那条帖子;没有帖子可看的(禁言、帖子已删、账号被警告)落在朋友圈,不是「此生」(4-S7)。
+    老版本 App 不认识 `Circle`,照旧落在此生。"""
+    return {"screen": "CirclePost", "post_id": str(post_id)} if post_id else {"screen": "Circle"}
+
+
 def record_social_warning(user_id, report_id, target_type, reason, post_id=None):
     """被警告的若是灵魂(有本世账号),给它记一条带理由的推送;官员、已转世的:不记;没有设备的照记一行历史(NO_DEVICE)。
 
     `target_type` 是举报对象(POST / COMMENT / USER),决定锁屏说「帖子」「评论」还是「账号」。
-    `post_id`:帖子本身,或评论所在的帖子 —— 点推送打开它(作者看得到自己被隐藏的帖子);账号被举报时为 None,落在「此生」。"""
+    `post_id`:帖子本身,或评论所在的帖子 —— 点推送打开它(作者看得到自己被隐藏的帖子);账号被举报时为 None,落在朋友圈。"""
     from apps.soul_accounts.models import SoulAccount
 
     account = SoulAccount.objects.filter(user_id=user_id, retired_at__isnull=True).first()
@@ -383,7 +389,7 @@ def record_social_warning(user_id, report_id, target_type, reason, post_id=None)
         return []
     kind = f"social_warned_{target_type.lower()}"
     return _record(account, SOCIAL_WARNED_EVENT, None, kind, f"warn:{report_id}"[:120],
-                   {"screen": "CirclePost", "post_id": str(post_id)} if post_id else {"screen": "Life"},
+                   _circle_landing(post_id),
                    params=lambda locale: {"reason": reason})
 
 
@@ -397,7 +403,7 @@ def record_content_moderated(user_id, target_type, target_id, action, post_id=No
     """作者若是灵魂(有本世账号),记一条「你的帖子 / 评论被隐藏 / 删除 / 通过 / 恢复」;官员、已转世的:不记。
 
     `target_type` 是 POST / COMMENT。`post_id`:帖子本身,或评论所在的帖子 —— 点推送打开它;
-    帖子已不在(被删的就是它,或评论所在的帖子已删)时为 None,落在「此生」。
+    帖子已不在(被删的就是它,或评论所在的帖子已删)时为 None,落在朋友圈。
     dedupe 带时间戳:同一条内容可以先隐藏、再恢复、再隐藏,每次都要推。
 
     `reason_code`(`ReportReason`)只对隐藏 / 删除有意义:有就换成 `content_*_reason`,`{{reason}}` 是
@@ -417,7 +423,7 @@ def record_content_moderated(user_id, target_type, target_id, action, post_id=No
         params = reason_params
     return _record(account, CONTENT_MODERATED_EVENT, "social_review", kind,
                    f"moderated:{target_id}:{action}:{timezone.now().timestamp()}"[:120],
-                   {"screen": "CirclePost", "post_id": str(post_id)} if post_id else {"screen": "Life"},
+                   _circle_landing(post_id),
                    params=params)
 
 
@@ -435,7 +441,7 @@ def record_social_muted(user_id, mute, days):
         return []
     reason = (mute.reason or "").strip()
     kind = "social_muted_reason" if reason else "social_muted"
-    return _record(account, SOCIAL_MUTED_EVENT, None, kind, f"mute:{mute.pk}"[:120], {"screen": "Life"},
+    return _record(account, SOCIAL_MUTED_EVENT, None, kind, f"mute:{mute.pk}"[:120], _circle_landing(),
                    params=lambda locale: {"days": str(days), **({"reason": reason} if reason else {})})
 
 
