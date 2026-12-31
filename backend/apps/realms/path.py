@@ -26,12 +26,21 @@ before that hook had their first station written once, by the one-off
 the recorded death date — never from `created_at`.
 """
 from django.db import transaction
-from django.db.models import Max
+from django.db.models import Count, Max, OuterRef, Subquery
+from django.db.models.functions import Coalesce
 from django.utils import timezone
 
 from apps.core.civilization import Civilization
 from apps.realms.models import Realm, SoulPathEntry
 from apps.souls.models import Soul
+
+
+def held_now():
+    """Annotation on a `Realm` queryset: how many souls are in it now (entries not left). A subquery per realm and not
+    a join: the join read every entry ever made there."""
+    open_here = SoulPathEntry.all_objects.filter(realm=OuterRef("pk"), left_at__isnull=True)
+    return Coalesce(Subquery(open_here.order_by().values("realm").annotate(n=Count("pk")).values("n")), 0)
+
 
 #: 地府十殿的界域代码前缀(apps/actors/mythology/realms.py)。
 COURT_PREFIX = "DY_COURT_"

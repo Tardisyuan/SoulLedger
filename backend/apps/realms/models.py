@@ -307,6 +307,8 @@ class SoulPathEntry(models.Model):
         verbose_name_plural = "Soul path entries"
         indexes = [
             models.Index(fields=["tenant", "soul"]),
+            # Who is in a realm now (`path.held_now`), without the years of entries already left.
+            models.Index(fields=["realm"], name="soulpath_realm_open_idx", condition=models.Q(left_at__isnull=True)),
         ]
         constraints = [
             models.UniqueConstraint(fields=["soul", "sequence"], name="soulpath_unique_sequence"),

@@ -15,7 +15,7 @@ from rest_framework import serializers
 from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
 
-from apps.core.pagination import TotalOrderPagination
+from apps.core.pagination import CappedCountPagination, TotalOrderPagination
 from apps.social import interactions
 from apps.social import media as post_media
 from apps.social import moderation as mod
@@ -95,7 +95,7 @@ class SoulSocialView(SoulAPIView):
     # now the global handler's: `SocialError` is an `apps.core.problems.Refusal`.)
 
     def paginate(self, queryset, serializer_class):
-        paginator = TotalOrderPagination()
+        paginator = CappedCountPagination()  # a hall's feed only grows; the app reads `next`, nobody reads the total
         page = paginator.paginate_queryset(queryset, self.request, view=self)
         data = serializer_class(page, many=True, context={"viewer": self.request.user}).data
         return paginator.get_paginated_response(data)

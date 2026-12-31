@@ -3361,7 +3361,7 @@ export interface paths {
         /**
          * @description 案台一屏,一个请求:此前是四个 `GET /judgment/?group=…`、`queue-counts`(筛与不筛各一)和 `hall-stats`。
          *     范围、筛选、计数都调 `/judgment/` 的同一组函数(`JudgmentFilter`、`group_q`、`queue_counts_of`、
-         *     `hall_stats.overview`),所以三处的数不会对不上;四组出自同一个快照,服务端互斥,不用前端再去重。
+         *     `hall_stats.month_done_pct`),所以三处的数不会对不上;四组出自同一个快照,服务端互斥,不用前端再去重。
          */
         get: operations["v1_dossiers_desk_retrieve"];
         put?: never;

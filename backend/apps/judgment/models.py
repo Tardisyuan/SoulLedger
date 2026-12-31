@@ -578,6 +578,9 @@ class Judgment(ArchivableMixin, AuditUserFields, models.Model):
             models.Index(fields=["tenant", "concluded_at"], name="judgment_tenant_concluded_idx",
                          condition=models.Q(is_final=True, is_deleted=False)),
             models.Index(fields=["tenant", "owner_org"], name="judgment_tenant_owner_idx"),
+            # 城隍处的件(`AT_CITY_GOD`),queue-counts 每次都数;历年案件九成九带着「已移送」。
+            models.Index(fields=["tenant"], name="judgment_at_city_god_idx",
+                         condition=models.Q(city_god_status__in=["PENDING", "RETURNED"], is_deleted=False)),
             # 案卷台与 queue-counts(`views.PENDING` / `group_q`,按 `created_at` 排)。部分索引:只收未结案件,
             # 大小随待办数而不随历年案件数 —— 结案**不清** `claimed_by`(见上),全表索引里「我的」会扫到本人
             # 历年全部案件。`city_god_status` 不进条件:城隍处的件数少,在索引上再筛即可。

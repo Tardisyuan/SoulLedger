@@ -12,8 +12,6 @@
 """
 from functools import cache
 
-from django.db.models import Count, Q
-
 from apps.core.problems import Refusal
 from apps.disposition.services import DispositionService as D
 from apps.judgment.models import (
@@ -25,6 +23,7 @@ from apps.judgment.models import (
     hears_again,
 )
 from apps.realms.models import RETIRED_REALM_CODES, Realm, SoulPathEntry
+from apps.realms.path import held_now
 from apps.souls.models import Civilization, Soul
 
 #: 刑期上界就是列的上界(`Disposition.sentence_years` 是 IntegerField;
@@ -90,7 +89,7 @@ def _tenant_realms(judgment):
             tenant_id=judgment.tenant_id, civilization=case_civilization(judgment), is_deleted=False,
         )
         .exclude(realm_code__in=RETIRED_REALM_CODES)  # 不再使用的界域不进选单(审查 L)
-        .annotate(occupancy=Count("path_entries", filter=Q(path_entries__left_at__isnull=True)))
+        .annotate(occupancy=held_now())
         .order_by("order", "tier", "realm_code")
     )
 
