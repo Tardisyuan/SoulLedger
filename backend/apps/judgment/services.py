@@ -8,6 +8,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.actors.models import Actor
+from apps.core.dates import hall_today
 from apps.core.problems import Refusal
 from apps.core.request_local import get_current_user
 from apps.core.shard_reads import write_alias_of
@@ -914,7 +915,7 @@ class JudgmentService:
                 fields.update(kind=JudgmentKind.AMENDMENT, amends_plan_id=plan.pk)
             was_alive = soul.current_state == SoulState.ALIVE
             if was_alive:
-                fields.update(soul.opening_fields(timezone.now().date()))
+                fields.update(soul.opening_fields(hall_today(soul.tenant)))
             elif fields.get("kind", JudgmentKind.ORIGINAL) == JudgmentKind.ORIGINAL:
                 fields.update(_withdrawn_case_stations(soul))
             # Callers name the civilization; one that does not gets the soul's (a blank one fails judgment/0054's CHECKs).

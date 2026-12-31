@@ -19,22 +19,17 @@ docs/ 里没有审判期限:地府的七七斋期是《十王经》的时间表,
 ponytail: 等满一百年自己渡河的没有写入经过,起点仍是开案那一刻;要精确就让两个读法都从 `acheron.crosses_on` 起算。
 """
 from datetime import datetime, time, timedelta
-from zoneinfo import ZoneInfo
 
 from django.db.models import DateTimeField, ExpressionWrapper, F, Q
 from django.utils import timezone
 
+from apps.core.dates import hall_zone
 from apps.judgment.claims import ferry_barred, ferry_barred_q
 from apps.judgment.models import AT_CITY_GOD, DUAT_BARRED, NOT_CONCLUDED_Q
 from apps.tenants.models import Tenant
 
 #: queryset 上的别名:起点加上已结束的待定。过期 = 它早于 `now - 天数`。
 DUE_BASE = "deadline_base"
-
-
-def _hall_tz(judgment) -> ZoneInfo:
-    tenant = judgment.tenant if judgment.tenant_id is not None else None
-    return ZoneInfo(tenant.hall_timezone if tenant is not None else "UTC")
 
 
 def refresh_claimable_since(judgment, now=None) -> bool:
@@ -49,7 +44,7 @@ def refresh_claimable_since(judgment, now=None) -> bool:
         if new is None or new > now:  # 第一次可认领,或原定的 held_until 被提前了
             new = now
         if judgment.held_until is not None:
-            held = datetime.combine(judgment.held_until, time.min, tzinfo=_hall_tz(judgment))
+            held = datetime.combine(judgment.held_until, time.min, tzinfo=hall_zone(judgment.tenant))
             new = max(new, held)
     if new == judgment.claimable_since:
         return False
@@ -96,4 +91,4 @@ def overdue_q(queryset, now=None) -> Q:
         if days is not None:
             per_hall |= Q(tenant_id=tenant.pk, **{f"{DUE_BASE}__lt": now - timedelta(days=days)})
     ticking = Q(deferred_at__isnull=True, claimable_since__isnull=False)
-    return NOT_CONCLUDED_Q & ticking & per_hall & ~ferry_barred_q(timezone.localdate(), queryset)
+    return NOT_CONCLUDED_Q & ticking & per_hall & ~ferry_barred_q(queryset)

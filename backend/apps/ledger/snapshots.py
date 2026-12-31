@@ -1,13 +1,13 @@
 """余额月快照:写(定时任务 / 管理命令)与读(仪表盘「较上月」)。
 
-月份按 UTC 切(`TIME_ZONE = "UTC"`),与 `apps/ledger/journal.py` 切月的口径一致。
+日与月按殿的时区切(用户 2027-01-01),与 `apps/ledger/journal.py` 切月的口径一致。
 模型与「为什么不回填」见 `apps.ledger.models.BalanceSnapshot`。
 """
 from datetime import date, timedelta
 
 from django.db.models import Count, F, Sum
-from django.utils import timezone
 
+from apps.core.dates import hall_today
 from apps.disposition.models import Disposition
 from apps.ledger.models import BalanceSnapshot, SoulCensusSnapshot
 from apps.soul_assist.eval_identities import without_eval_soul
@@ -24,7 +24,7 @@ def previous_month(day: date) -> date:
 
 def snapshot_tenant(tenant, *, today: date | None = None) -> BalanceSnapshot:
     """覆盖 `tenant` 当月那一行。余额式子与 `LedgerOverviewStatsView` 的平均余额同一个。"""
-    today = today or timezone.now().date()
+    today = today or hall_today(tenant)
     agg = without_eval_soul(Soul.objects.filter(tenant=tenant)).aggregate(
         n=Count("id"), total=Sum(F("merit_score") - F("demerit_score")),
     )
@@ -36,12 +36,12 @@ def snapshot_tenant(tenant, *, today: date | None = None) -> BalanceSnapshot:
     return row
 
 
-def previous_month_average(snapshots, *, today: date | None = None) -> float | None:
-    """`snapshots`(调用方已按租户划界)里上个月的加权平均余额;没有快照或没有灵魂时 None。
+def previous_month_average(snapshots, tenant=None, *, today: date | None = None) -> float | None:
+    """`snapshots`(调用方已按租户划界)里上个月(`tenant` 的时区,没有殿按 UTC)的加权平均余额;没有快照或没有灵魂时 None。
 
     不四舍五入:「较上月」的差要用两边的原值相减再取一位,否则差会带两次舍入误差。
     """
-    today = today or timezone.now().date()
+    today = today or hall_today(tenant)
     agg = snapshots.filter(month=previous_month(today)).aggregate(
         n=Sum("soul_count"), total=Sum("balance_total"),
     )
@@ -56,7 +56,7 @@ CENSUS_RETENTION_DAYS = 731
 
 def census_tenant(tenant, *, today: date | None = None) -> SoulCensusSnapshot:
     """覆盖 `tenant` 当天的普查行:按状态、文明、界域各数一遍。幂等(键是 tenant + day)。"""
-    today = today or timezone.now().date()
+    today = today or hall_today(tenant)
     by_state = {
         r["current_state"]: r["n"]
         for r in without_eval_soul(Soul.objects.filter(tenant=tenant)).values("current_state").annotate(n=Count("id"))

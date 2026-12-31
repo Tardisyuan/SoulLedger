@@ -227,7 +227,7 @@ export type LedgerRecalculation = Schemas["LedgerRecalculateResult"];
 /** One category's weight inside the month. Null for VIEWER under a search (the sums are then the named souls' scores). */
 export type LedgerJournalCategory = Schemas["LedgerJournalCategory"];
 
-/** One MERIT / DEMERIT record of the month. `day` is the UTC date the month was cut on — group by it, never by
+/** One MERIT / DEMERIT record of the month. `day` is the hall's date the month was cut on — group by it, never by
  *  the browser's local date. `weight` is null for VIEWER. */
 export type LedgerJournalRow = Schemas["LedgerJournalRow"];
 

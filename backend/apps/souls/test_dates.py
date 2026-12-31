@@ -11,12 +11,16 @@ rules are the replacement signal, so the tests that matter most are the ones
 where a wrong answer would be worse than no rule — the BCE spans, where
 naive subtraction is off by one because there is no year 0.
 """
+import datetime
+
+import pytest
+
 from apps.souls.dates import (
     ALIVE_STATE,
     ERROR,
     MAX_PLAUSIBLE_LIFESPAN_YEARS,
     WARNING,
-    check_birth_date,
+    check_not_future,
     check_record_date,
     check_soul_dates,
     check_term_start,
@@ -98,19 +102,15 @@ class TestSoulRules:
         """Most souls in the system have no death date. That is not an error."""
         assert check_soul_dates((1943, 5, 2), (None, None, None)) == []
 
-    def test_a_birth_is_refused_only_when_it_is_certainly_later_than_today(self):
-        import datetime
-
-        from django.utils import timezone
-
-        today = timezone.localdate()
-        tomorrow = today + datetime.timedelta(days=1)
-        assert _codes(check_birth_date((2999, None, None))) == ["birth_in_future"]
-        assert _codes(check_birth_date((tomorrow.year, tomorrow.month, tomorrow.day))) == ["birth_in_future"]
-        assert check_birth_date((today.year, today.month, today.day)) == []
-        assert check_birth_date((today.year, None, None)) == []  # "some time this year"
-        assert check_birth_date((-612, None, None)) == []
-        assert check_birth_date((None, None, None)) == []
+    @pytest.mark.parametrize("kind", ["birth", "death", "event"])
+    def test_a_date_is_refused_only_when_it_is_certainly_later_than_today(self, kind):
+        today = datetime.date(2027, 3, 31)
+        assert _codes(check_not_future(kind, (2999, None, None), today)) == [f"{kind}_in_future"]
+        assert _codes(check_not_future(kind, (2027, 4, 1), today)) == [f"{kind}_in_future"]
+        assert check_not_future(kind, (2027, 3, 31), today) == []
+        assert check_not_future(kind, (2027, None, None), today) == []  # "some time this year"
+        assert check_not_future(kind, (-612, None, None), today) == []
+        assert check_not_future(kind, (None, None, None), today) == []
 
     def test_death_before_birth_is_an_error(self):
         problems = check_soul_dates((2019, None, None), (1943, None, None))

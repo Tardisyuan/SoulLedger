@@ -609,7 +609,8 @@
           "death_before_birth": "Death before birth",
           "implausible_lifespan": "Implausible lifespan",
           "event_before_birth": "Event before birth",
-          "event_after_death": "Event after death"
+          "event_after_death": "Event after death",
+          "death_in_future": "The death date cannot be after today"
         }
       },
       "delete_to_recycle_bin": "Moved to the recycle bin",
@@ -775,7 +776,8 @@
         "implausible_lifespan": "Implausible lifespan",
         "duplicate_in_file": "Duplicate of an earlier row",
         "duplicate_existing": "Already exists",
-        "invalid_characters": "Contains characters that cannot be saved"
+        "invalid_characters": "Contains characters that cannot be saved",
+        "death_in_future": "Death date is in the future"
       },
       "file_codes": {
         "file_too_large": "File is too large",
@@ -2194,7 +2196,8 @@
           "pair": "Give a count and a clause together, or neither",
           "count_min": "Count must be a whole number, 1 or more",
           "unknown_enum": "Not one of the allowed values",
-          "category_side": "This category does not fit the chosen side; pick another"
+          "category_side": "This category does not fit the chosen side; pick another",
+          "date_future": "The date cannot be after today"
         }
       }
     },
@@ -4899,8 +4902,8 @@
       "cooldown_hint": "Days after the last final rejection before a soul may apply again; 0 to 365, empty uses the default of 30",
       "cooldown_invalid": "Enter a whole number from 0 to 365",
       "rebirth_quota_title": "Rebirth quota",
-      "rebirth_quota_body": "The most rebirths each path may take in a month. Leave blank for no limit. When a path is full, souls wait among those awaiting rebirth until next month or until the limit is raised. With a limit, half the places go by waiting order and half open on the 1st for souls to take in the App.",
-      "rebirth_quota_body_single": "The most rebirths this hall may take in a month. Leave blank for no limit. When it is full, souls wait among those awaiting rebirth until next month or until the limit is raised. With a limit, half the places go by waiting order and half open on the 1st for souls to take in the App.",
+      "rebirth_quota_body": "The most rebirths each path may take in a month. Leave blank for no limit. When a path is full, souls wait among those awaiting rebirth until next month or until the limit is raised. With a limit, half the places go by waiting order and half open on the 1st at 20:00 (this hall's time) for souls to take in the App.",
+      "rebirth_quota_body_single": "The most rebirths this hall may take in a month. Leave blank for no limit. When it is full, souls wait among those awaiting rebirth until next month or until the limit is raised. With a limit, half the places go by waiting order and half open on the 1st at 20:00 (this hall's time) for souls to take in the App.",
       "rebirth_quota_single_row": "Rebirths a month",
       "rebirth_quota_unlimited": "No limit",
       "rebirth_quota_limit_col": "Monthly limit",

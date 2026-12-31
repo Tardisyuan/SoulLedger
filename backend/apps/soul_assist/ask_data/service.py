@@ -9,8 +9,9 @@ import json
 import time
 
 from django.db import connections
-from django.utils import timezone
 
+from apps.core.dates import hall_today
+from apps.core.tenant import request_tenant
 from apps.soul_assist import features
 from apps.soul_assist.ask_data import evals, executor, gate, schema
 from apps.soul_assist.redact import data_block
@@ -62,7 +63,7 @@ def run_sql(sql, tenant_id, *, using=None) -> dict:
 def generate(request, question, *, today=None, conn=None):
     """召回 → 模型 → SQL(回复里没有就是 None)。模型不可用抛 `features.FeatureUnavailableError`。"""
     found = schema.recall(question)
-    facts = {"today": (today or timezone.localdate()).isoformat(), "tables": schema.describe(found.tables)}
+    facts = {"today": (today or hall_today(request_tenant(request))).isoformat(), "tables": schema.describe(found.tables)}
     done = features.complete("ask_data", request, system=SYSTEM, facts=json.dumps(facts, ensure_ascii=False),
                              prompt=data_block("question", question[:MAX_QUESTION]), conn=conn)
     return evals.extract_sql(done.text)

@@ -187,6 +187,11 @@ def test_a_future_birth_is_a_cell_error_on_birth_date(world):
     assert _errors(r) == [{("birth_date", "birth_in_future")}]
 
 
+def test_a_future_death_is_a_cell_error_on_death_date(world):
+    r = _post(world["client"], PREVIEW, HEADER + _row(death_date="2999"))
+    assert ("death_date", "death_in_future") in _errors(r)[0]
+
+
 def test_cross_tenant_commit_is_refused_and_writes_nothing(world):
     r = _post(world["client"], COMMIT, HEADER + _row(name="Sennedjem", civilization="EGYPTIAN"))
     assert r.status_code == 422

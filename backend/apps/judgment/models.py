@@ -10,6 +10,7 @@ from django.db.models import F
 from django.utils import timezone
 
 from apps.core.archive import ArchivableMixin
+from apps.core.dates import hall_today
 from apps.core.models import AuditUserFields
 from apps.judgment import snapshot
 from apps.realms.cosmology import ACQUIT_TO_REBIRTH, REHEAR, outcome_of
@@ -338,7 +339,7 @@ class JudgmentCaseCounter(models.Model):
     def next_number(cls, tenant) -> str:
         """发下一个号。必须在写入案子的同一个事务里调(`Judgment.save` 这样做)。"""
         prefix = case_number_prefix(tenant)
-        year = timezone.localdate().year
+        year = hall_today(tenant).year
         return format_case_number(prefix, year, cls.bump(f"{prefix}-{year}"))
 
 

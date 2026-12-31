@@ -204,7 +204,7 @@ civilization. Anything displayed to a user should come from `reading`. See
 | POST | /reincarnation/reborn/ | Rebirth a soul and complete it at once (`reincarnation.reborn`) |
 | POST | /reincarnation/drink-soup/ | 孟婆汤 (`{"soul_id": "..."}`, `reincarnation.manage`) |
 
-A path with a monthly limit gives half its places by waiting order (a daily job) and opens half on the 1st at 12:00 UTC:
+A path with a monthly limit gives half its places by waiting order (a daily job) and opens half on the 1st at 20:00 by the hall's clock (`Tenant.hall_timezone`):
 the soul takes one with `POST /me/rebirth-applications/seat/`, and reads its state in `seat` of
 `GET /me/rebirth-applications/`. A held place is not taken back; after 7 days the hall is reminded. `reborn` answers
 409 `rebirth_quota_full` when nothing is left and `rebirth_seat_required` when souls ahead in line come first.

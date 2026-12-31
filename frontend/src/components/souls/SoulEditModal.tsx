@@ -247,7 +247,12 @@ function SoulEditForm({ isOpen, onClose, soul, onUpdated }: SoulEditModalProps) 
             label={t("souls.death")}
             type="date"
             value={deathDate}
-            onChange={(e) => setDeathDate(e.target.value)}
+            onChange={(e) => {
+              setDeathDate(e.target.value)
+              clearFieldError('death_date')
+            }}
+            max={localDateString()}
+            error={getError('death_date')}
             disabled={updateMutation.isPending || deathIsFixed}
             description={deathIsFixed ? t("souls.form.death_date_fixed") : undefined}
           />

@@ -108,6 +108,7 @@ export function TudiRegisterDeathDialog({ soul, tudi, onClose }: Props) {
     },
   });
 
+  const inFuture = deathDate > localDateString();
   const subtitle = chosen ? [chosen.name, chosen.city_god_name].filter(Boolean).join(" · ") : "";
   return (
     <BaseModal
@@ -124,7 +125,7 @@ export function TudiRegisterDeathDialog({ soul, tudi, onClose }: Props) {
             variant="primary"
             data-testid="tudi-register-submit"
             loading={register.isPending}
-            disabled={!tudiId || !soulId || !deathDate}
+            disabled={!tudiId || !soulId || !deathDate || inFuture}
             onClick={() => {
               setRefusal(null);
               register.mutate();
@@ -175,6 +176,8 @@ export function TudiRegisterDeathDialog({ soul, tudi, onClose }: Props) {
           label={t("earthGods.death_date")}
           required
           value={deathDate}
+          max={localDateString()}
+          error={inFuture ? t("souls.detail.date_problems.codes.death_in_future") : null}
           onChange={(e) => setDeathDate(e.target.value)}
         />
         <TextField

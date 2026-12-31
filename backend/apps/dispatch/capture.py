@@ -27,6 +27,7 @@ from django.db.models import Q
 from django.utils import timezone
 from rest_framework.exceptions import APIException
 
+from apps.core.dates import hall_today, per_hall_q
 from apps.dispatch.models import OPEN_CAPTURE, CaptureEscort, CaptureStatus, CaptureWarrant
 from apps.souls.models import Civilization, DeathDateError, Soul, SoulState
 
@@ -59,9 +60,8 @@ def suggested_escort(soul) -> str:
     return CaptureEscort.NIUTOU_MAMIAN if soul.karmic_balance < 0 else CaptureEscort.WUCHANG
 
 
-def lifespan_ended_q(today=None) -> Q:
-    """阳寿(完整的公元日期)已到:≤ 今天。没登记阳寿的不算。"""
-    today = today or timezone.localdate()
+def lifespan_ended_q(today) -> Q:
+    """阳寿(完整的公元日期)已到:≤ `today`(殿的今天)。没登记阳寿的不算。"""
     y, m, d = today.year, today.month, today.day
     return (Q(fated_death_year__isnull=False, fated_death_month__isnull=False, fated_death_day__isnull=False)
             & (Q(fated_death_year__lt=y) | Q(fated_death_year=y, fated_death_month__lt=m)
@@ -71,7 +71,7 @@ def lifespan_ended_q(today=None) -> Q:
 def due_souls(souls):
     """`souls`(调用方已按租户过滤)里阳寿已到、还在世、没有未了结勾魂牒的地府灵魂。"""
     open_ids = CaptureWarrant.objects.filter(status__in=OPEN_CAPTURE).values("soul_id")
-    return (souls.filter(lifespan_ended_q(), _diyu_q(), current_state=SoulState.ALIVE).exclude(pk__in=open_ids)
+    return (souls.filter(per_hall_q(lifespan_ended_q), _diyu_q(), current_state=SoulState.ALIVE).exclude(pk__in=open_ids)
             .order_by("fated_death_year", "fated_death_month", "fated_death_day", "name"))
 
 
@@ -95,7 +95,7 @@ def issue(soul, escort=None) -> CaptureWarrant:
             raise CaptureRefused("not_diyu", "Only a soul of Diyu is fetched by the ghost escorts.")
         if locked.current_state != SoulState.ALIVE:
             raise CaptureRefused("not_alive", f"The soul is {locked.current_state}, not alive.")
-        if not Soul.all_objects.filter(lifespan_ended_q(), pk=locked.pk).exists():
+        if not Soul.all_objects.filter(lifespan_ended_q(hall_today(locked.tenant)), pk=locked.pk).exists():
             raise CaptureRefused("lifespan_not_ended", "The soul's fated date has not come (or is not recorded).")
         if CaptureWarrant.objects.filter(soul=locked, status__in=OPEN_CAPTURE).exists():
             raise CaptureRefused("warrant_open", "This soul already has an open capture warrant.")
@@ -153,7 +153,7 @@ def hand_over(pk, location: str = "") -> CaptureWarrant:
         soul = Soul.all_objects.get(pk=warrant.soul_id)
         token = _handing_over.set(True)
         try:
-            judgment = soul.die(death_date=timezone.localdate(warrant.captured_at), location=location,
+            judgment = soul.die(death_date=hall_today(soul.tenant, warrant.captured_at), location=location,
                                 account_origin="OFFICER", city_god=warrant.city_god)
         except DeathDateError as exc:  # 拘到那天与生年对不上(F-DEATH-05):答 400,不是 500
             raise CaptureRefused("invalid_death_date", str(exc), status=400) from exc

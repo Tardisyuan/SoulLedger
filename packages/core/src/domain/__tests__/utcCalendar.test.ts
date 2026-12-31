@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { datePresetStart, utcDaysAgo, utcMonth } from "../dates";
+import { datePresetStart, localMonth, utcDaysAgo } from "../dates";
 
 // 2026-06-30 23:59 UTC is already 1 July east of Greenwich: a local-field reading would say 2026-07 / 07-01.
 const EDGE = new Date(Date.UTC(2026, 5, 30, 23, 59));
 
-describe("the backend's calendar is UTC", () => {
-  it("utcMonth reads the UTC month", () => {
-    expect(utcMonth(EDGE)).toBe("2026-06");
-    expect(utcMonth(new Date(Date.UTC(2026, 6, 1, 0, 0)))).toBe("2026-07");
+describe("the calendar helpers", () => {
+  it("localMonth reads the device's month, not UTC's", () => {
+    expect(localMonth(new Date(2026, 6, 1, 0, 30))).toBe("2026-07");
+    expect(localMonth(new Date(2026, 5, 30, 23, 59))).toBe("2026-06");
   });
   it("utcDaysAgo counts whole 24 h days back from now, as a UTC day", () => {
     expect(utcDaysAgo(0, EDGE)).toBe("2026-06-30");

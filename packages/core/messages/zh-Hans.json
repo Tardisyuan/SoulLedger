@@ -609,7 +609,8 @@
           "death_before_birth": "死亡早于出生",
           "implausible_lifespan": "寿命不合理",
           "event_before_birth": "事件早于出生",
-          "event_after_death": "事件晚于死亡"
+          "event_after_death": "事件晚于死亡",
+          "death_in_future": "死亡日期不能晚于今天"
         }
       },
       "delete_to_recycle_bin": "已移至回收站",
@@ -775,7 +776,8 @@
         "implausible_lifespan": "寿命不合理",
         "duplicate_in_file": "与文件中前面的行重复",
         "duplicate_existing": "与已有灵魂重复",
-        "invalid_characters": "含有无法保存的字符"
+        "invalid_characters": "含有无法保存的字符",
+        "death_in_future": "死亡日期在未来"
       },
       "file_codes": {
         "file_too_large": "文件太大",
@@ -2194,7 +2196,8 @@
           "pair": "次数与条款须同时填写,或同时留空",
           "count_min": "次数须是不小于 1 的整数",
           "unknown_enum": "取值不在可选范围内",
-          "category_side": "这个类别与所选的功或过不符，请换一类"
+          "category_side": "这个类别与所选的功或过不符，请换一类",
+          "date_future": "日期不能晚于今天"
         }
       }
     },
@@ -4899,8 +4902,8 @@
       "cooldown_hint": "最近一次终局驳回之后这么多天内不能再申请;0 到 365,留空用默认 30 天",
       "cooldown_invalid": "请填 0 到 365 之间的整数",
       "rebirth_quota_title": "转生配额",
-      "rebirth_quota_body": "每道每月最多办几次转生。留空 = 不限。某道满了，灵魂留在原处等候转生，下月或调高后再办。有上限时，一半按等候先后发，一半每月 1 日开放给灵魂在 App 里抢。",
-      "rebirth_quota_body_single": "每月最多办几次转生。留空 = 不限。满了，灵魂留在原处等候转生，下月或调高后再办。有上限时，一半按等候先后发，一半每月 1 日开放给灵魂在 App 里抢。",
+      "rebirth_quota_body": "每道每月最多办几次转生。留空 = 不限。某道满了，灵魂留在原处等候转生，下月或调高后再办。有上限时，一半按等候先后发，一半每月 1 日 20:00（本殿时间）开放给灵魂在 App 里抢。",
+      "rebirth_quota_body_single": "每月最多办几次转生。留空 = 不限。满了，灵魂留在原处等候转生，下月或调高后再办。有上限时，一半按等候先后发，一半每月 1 日 20:00（本殿时间）开放给灵魂在 App 里抢。",
       "rebirth_quota_single_row": "每月转生",
       "rebirth_quota_unlimited": "不限",
       "rebirth_quota_limit_col": "每月上限",

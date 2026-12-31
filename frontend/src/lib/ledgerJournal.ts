@@ -1,17 +1,16 @@
 import type { LedgerJournalRow } from "@soulledger/core/api";
-import { utcMonth } from "@soulledger/core/domain/dates";
+import { localMonth } from "@soulledger/core/domain/dates";
 import { BCP47_FOR_LOCALE, type Locale } from "@soulledger/core/config/locale";
 import { signedNumber } from "@soulledger/core/domain/signedNumber";
 
 /** Pure helpers of the 功过总账 page (app/ledger/page.tsx). */
 
-/** `YYYY-MM` of the current month in UTC — the backend cuts months in UTC. */
-export const currentMonth = utcMonth;
+/** `YYYY-MM` of the current month — the backend cuts months in the hall's time zone. */
+export const currentMonth = localMonth;
 
 export function shiftMonth(month: string, by: number): string {
   const [y, m] = month.split("-").map(Number);
-  const d = new Date(Date.UTC(y, m - 1 + by, 1));
-  return currentMonth(d);
+  return new Date(Date.UTC(y, m - 1 + by, 1)).toISOString().slice(0, 7);
 }
 
 /** `2026-12` as a heading: 「2026年12月」, "December 2026". */

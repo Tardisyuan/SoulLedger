@@ -7,7 +7,6 @@ from typing import TYPE_CHECKING
 
 from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
-from django.utils import timezone
 
 from apps.core.archive import ArchivableMixin
 from apps.core.civilization import (  # noqa: F401  re-exported
@@ -16,9 +15,10 @@ from apps.core.civilization import (  # noqa: F401  re-exported
     UNKNOWN_CIVILIZATION,
     Civilization,
 )
+from apps.core.dates import hall_today
 from apps.core.models import AuditUserFields
 from apps.souls import acheron
-from apps.souls.dates import ERROR, check_soul_dates, parse_historical_date, to_legacy_date
+from apps.souls.dates import ERROR, check_not_future, check_soul_dates, parse_historical_date, to_legacy_date
 from apps.souls.querysets import SoulManager, SoulQuerySet
 
 if TYPE_CHECKING:  # the annotation on Soul.die only; judgment imports souls, so not at runtime
@@ -29,7 +29,7 @@ logger = logging.getLogger(__name__)
 
 class DeathDateError(ValueError):
     """The death `Soul.die` would record contradicts the soul's birth (`apps.souls.dates.check_soul_dates`).
-    `code`: that check's own (`death_before_birth`, `implausible_lifespan`)."""
+    `code`: that check's own (`death_before_birth`, `implausible_lifespan`), or `death_in_future`."""
 
     def __init__(self, message, code=None):
         super().__init__(message)
@@ -764,8 +764,7 @@ class Soul(ArchivableMixin, AuditUserFields, models.Model):
             # `death_year` is the column. A year of 0 is a real year in this
             # project's convention, so the test is `is None`, not falsiness.
             if new_state == SoulState.JUDGING and locked_soul.death_year is None:
-                from django.utils import timezone as tz
-                locked_soul.death_date = tz.now().date()
+                locked_soul.death_date = hall_today(locked_soul.tenant)
 
             # Apply any extra field updates (e.g. death_date, origin_location from die())
             #
@@ -883,7 +882,7 @@ class Soul(ArchivableMixin, AuditUserFields, models.Model):
             return parse_historical_date(death_date)
         if self.death_year is not None:
             return self.death_year, self.death_month, self.death_day
-        today = timezone.now().date()
+        today = hall_today(self.tenant)
         return today.year, today.month, today.day
 
     def die(self, death_date=None, location: str = "", account_origin: str = "OFFICER",
@@ -900,7 +899,8 @@ class Soul(ArchivableMixin, AuditUserFields, models.Model):
         # (`transition_to` 补)。此前没给也写成今天,已录的死亡日被覆盖,阳寿、防腐、衰减的锚点跟着错。
         # 跨日期规则查的是最终落库的那一天,所以在这里查,不在各个入口各查一遍。
         died = self.effective_death_date(death_date)
-        errors = [p for p in check_soul_dates((self.birth_year, self.birth_month, self.birth_day), died)
+        errors = [p for p in (*check_not_future("death", died, hall_today(self.tenant)),
+                              *check_soul_dates((self.birth_year, self.birth_month, self.birth_day), died))
                   if p.severity == ERROR]
         if errors:
             raise DeathDateError(" ".join(p.message for p in errors), errors[0].code)
@@ -1066,7 +1066,7 @@ class Soul(ArchivableMixin, AuditUserFields, models.Model):
         died = to_legacy_date(self.death_year, self.death_month, self.death_day)
         fated = to_legacy_date(self.fated_death_year, self.fated_death_month, self.fated_death_day)
         released = (GrievanceStatus.UPHELD, GrievanceStatus.UPHELD_LATE, GrievanceStatus.DELIVERED)
-        today = timezone.localdate()
+        today = hall_today(self.tenant)
         cases = Judgment.objects.select_for_update(of=("self",)).filter(
             OPEN_Q, soul=self, kind=JudgmentKind.ORIGINAL)
         for case in cases:
@@ -1104,7 +1104,7 @@ class Soul(ArchivableMixin, AuditUserFields, models.Model):
         from apps.judgment.models import Judgment, JudgmentKind  # cycle: judgment.models imports this module
 
         new = self.ferry_passage
-        left_the_bank = waited and not acheron.waiting(self, timezone.localdate())
+        left_the_bank = waited and not acheron.waiting(self, hall_today(self.tenant))
         if old == new and not left_the_bank:
             return
         cases = list(Judgment.objects.select_for_update(of=("self",)).filter(

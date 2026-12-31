@@ -31,6 +31,7 @@ from django.db.models.functions import Cast, Coalesce, ExtractDay, ExtractMonth,
 from django.db.models.lookups import GreaterThanOrEqual
 from django.utils import timezone
 
+from apps.core.dates import hall_today
 from apps.core.shard_reads import soul_ids
 
 logger = logging.getLogger(__name__)
@@ -173,7 +174,7 @@ def reopen_if_term_extended(disposition, today: datetime.date | None = None) -> 
     )
     if term_end(start, disposition.sentence_years) is None:
         return False
-    if term_has_ended(start, disposition.sentence_years, today or timezone.localdate(), disposition.lost_days):
+    if term_has_ended(start, disposition.sentence_years, today or hall_today(disposition.tenant), disposition.lost_days):
         return False
     disposition.expired_at = None
     return True
@@ -195,7 +196,7 @@ def serving(disposition, today: datetime.date | None = None) -> bool:
     刑满才能转世)。没记刑期(`sentence_years` 为空)的没有期满日可等,不算受刑中 —— 执行即服完,照旧。"""
     if not disposition.is_executed or disposition.is_eternal or disposition.expired_at is not None:
         return False
-    has_end, ended = _term_ended(disposition, today or timezone.localdate())
+    has_end, ended = _term_ended(disposition, today or hall_today(disposition.tenant))
     return has_end and not ended
 
 
@@ -203,7 +204,7 @@ def releasable(disposition, today: datetime.date | None = None) -> bool:
     """官员可以「期满释放」:已执行、不是永久、还没记期满,期满日已到。与每日检查同一条判定。"""
     if not disposition.is_executed or disposition.is_eternal or disposition.expired_at is not None:
         return False
-    has_end, ended = _term_ended(disposition, today or timezone.localdate())
+    has_end, ended = _term_ended(disposition, today or hall_today(disposition.tenant))
     return has_end and ended
 
 
@@ -309,7 +310,7 @@ def expire_for_tenant(tenant, today: datetime.date | None = None) -> dict:
     from apps.disposition.models import Disposition
 
     if today is None:
-        today = timezone.localdate()
+        today = hall_today(tenant)
     now = timezone.now()
 
     due = [
@@ -356,7 +357,7 @@ def hold_term_while_lost(soul, old_state, new_state, now=None) -> None:
     """失踪与召回时刑期的停与走(用户 2026-10-25 决定)。由 `Soul.transition_to` 在同一事务里调。
 
     标记失踪(→ LOST):这一世在服、未期满的处置记下 `lost_since`。召回(LOST →):把
-    失踪起到今天的天数(本地日期相减)加进 `lost_days`,清掉 `lost_since`。此前就已失踪、
+    失踪起到今天的天数(殿的日期相减)加进 `lost_days`,清掉 `lost_since`。此前就已失踪、
     没有 `lost_since` 的存量行召回时不顺延 —— 不知道从哪天算起,不猜。
     """
     from apps.disposition.models import Disposition
@@ -371,8 +372,8 @@ def hold_term_while_lost(soul, old_state, new_state, now=None) -> None:
     if new_state == SoulState.LOST:
         running.update(lost_since=now)
         return
-    today = timezone.localdate(now)
+    today = hall_today(soul.tenant, now)
     for row in running.filter(lost_since__isnull=False).select_for_update():
-        row.lost_days += max((today - timezone.localdate(row.lost_since)).days, 0)
+        row.lost_days += max((today - hall_today(soul.tenant, row.lost_since)).days, 0)
         row.lost_since = None
         row.save(update_fields=["lost_days", "lost_since"])

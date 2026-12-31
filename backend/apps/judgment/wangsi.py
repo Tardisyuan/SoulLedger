@@ -31,6 +31,7 @@ payload:judgment_id、status、冤情等级;提出另带 via(officer / soul)。�
 from django.db import transaction
 from django.utils import timezone
 
+from apps.core.dates import hall_today
 from apps.judgment.claims import ClaimRefusedError, _lock
 from apps.judgment.models import GRIEVANCE_RELEASE_LEVELS, GrievanceStatus, Judgment
 
@@ -40,7 +41,7 @@ class WangsiRefusedError(ClaimRefusedError):
 
 
 def is_held(judgment: Judgment) -> bool:
-    return bool(judgment.untimely and judgment.held_until and judgment.held_until > timezone.localdate())
+    return bool(judgment.untimely and judgment.held_until and judgment.held_until > hall_today(judgment.tenant))
 
 
 def _assert_held(judgment: Judgment) -> None:

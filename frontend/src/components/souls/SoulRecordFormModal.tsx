@@ -47,6 +47,13 @@ const FIELD_KEYS = [
   "category", "description", "weight", "event_date", "occurrence_count", "statute", "statute_clause",
   "life_stage", "evidence_source", "evidence_note",
 ] as const;
+/** 事件日期一定晚于今天(只填到年 / 月的,同一年 / 月不算)。月、日没填是 0。 */
+function isAfterToday(year: number, month: number, day: number): boolean {
+  const now = new Date();
+  const [y, m, d] = [now.getFullYear(), now.getMonth() + 1, now.getDate()];
+  return year > y || (year === y && (month > m || (month === m && day > d)));
+}
+
 type Errors = Partial<Record<FieldKey, string>> & { general?: string };
 
 /** 后端稳定的错误码 → 文案键。码在校验问题每条 `errors` 的 `code`;不认识的码退回后端原文。 */
@@ -56,6 +63,7 @@ function messageKeyOf(field: string, code: string | undefined): string | null {
   if (code === "clause_count_pair") return "ledger.book.form.err.pair";
   if (field === "occurrence_count" && code === "min_value") return "ledger.book.form.err.count_min";
   if (field === "weight" && (code === "min_value" || code === "max_value")) return "ledger.book.form.weight_range";
+  if (code === "event_in_future") return "ledger.book.form.err.date_future";
   if (code === "invalid_choice") return "ledger.book.form.err.unknown_enum";
   return null;
 }
@@ -181,6 +189,7 @@ function SoulRecordForm({ isOpen, onClose, soulId, civilization, record, soulSta
       if (!y || (d && !m)) next.event_date = t("ledger.book.form.err.date_order");
       else if (!Number.isInteger(yn) || yn === 0 || (m && !(Number.isInteger(mn) && mn >= 1 && mn <= 12))
         || (d && !(Number.isInteger(dn) && dn >= 1 && dn <= 31))) next.event_date = t("ledger.book.form.err.date_invalid");
+      else if (isAfterToday(yn, mn, dn)) next.event_date = t("ledger.book.form.err.date_future");
     }
     if (count.trim() && !clause) next.statute_clause = t("ledger.book.form.count_needs_clause");
     if (!count.trim() && clause) next.occurrence_count = t("ledger.book.form.clause_needs_count");

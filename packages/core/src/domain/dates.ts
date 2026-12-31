@@ -180,7 +180,7 @@ export function formatStamp(iso: string | null | undefined): string | null {
 
 /**
  * Held in 枉死城 right now (第五十一批): the judgment is untimely and its fated date is still ahead. The same
- * rule as the server's claim guard (`held_until > localdate()`), so a held row never offers a claim the server
+ * rule as the server's claim guard (`held_until > hall_today(tenant)`), so a held row never offers a claim the server
  * would refuse. Here rather than beside `judgmentApi` so screens whose tests stub that module keep the real rule.
  */
 export function isHeldUntilFatedDate(j: { held_until?: string | null }, now: Date = new Date()): boolean {
@@ -205,18 +205,17 @@ export function localDateString(d: Date = new Date()): string {
   return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 }
 
-/*
- * The backend's calendar is UTC (`backend/config/settings.py` `TIME_ZONE = "UTC"`; month quotas start at
- * `timezone.localtime()`'s month, which is UTC). A filter or a title that must agree with what the server
- * counts uses these, never the device's local fields (audit 2026-11-26 §2.2: four copies, two of them
- * mixing a local `setDate` with a UTC `toISOString` day in one computation).
+/**
+ * `YYYY-MM` of `now` by the officer's own clock. The server cuts months in the hall's time zone (user 2027-01-01);
+ * an officer's device is in it.
  */
-const DAY_MS = 86_400_000;
-
-/** `YYYY-MM` of `now` in UTC: the month the backend is counting. */
-export function utcMonth(now: Date = new Date()): string {
-  return `${now.getUTCFullYear()}-${pad2(now.getUTCMonth() + 1)}`;
+export function localMonth(now: Date = new Date()): string {
+  return localDateString(now).slice(0, 7);
 }
+
+/* The moderation list and the audit presets count back in UTC days (audit 2026-11-26 §2.2: four copies, two of
+ * them mixing a local `setDate` with a UTC `toISOString` day in one computation). */
+const DAY_MS = 86_400_000;
 
 /** `YYYY-MM-DD`: the UTC day `days` × 24 h before `now`. */
 export function utcDaysAgo(days: number, now: Date | number = new Date()): string {

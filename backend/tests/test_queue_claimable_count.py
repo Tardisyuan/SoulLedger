@@ -58,9 +58,8 @@ class TestClaimableCount:
         assert data["claimable_count"] + data["held_count"] == data["unclaimed"]
 
     def test_the_count_and_the_claim_refusal_read_one_rule(self, world, cases):  # noqa: F811
-        today = timezone.localdate()
         everything = Judgment.all_objects.all()
-        by_count = set(everything.filter(claims.held_q(today, everything)).values_list("pk", flat=True))
+        by_count = set(everything.filter(claims.held_q(everything)).values_list("pk", flat=True))
         by_claim = {j.pk for j in cases.values() if _held_by_rule(j)}
         assert by_count == by_claim
         assert {n for n, j in cases.items() if j.pk in by_count} == {
