@@ -323,7 +323,8 @@ class DispositionViewSet(CodenameViewSetMixin, TenantQuerySetMixin, DataScopeVie
             # unconditionally after having already saved `is_executed` -- the
             # record said "executed" while the soul had not moved, and this
             # view answered 200.
-            return problem(status.HTTP_409_CONFLICT, None,
+            lost = disposition.soul.current_state == SoulState.LOST
+            return problem(status.HTTP_409_CONFLICT, "soul_lost" if lost else "soul_not_disposed",
                            f"当前状态 {disposition.soul.current_state} 不允许执行该处置；"
                         f"处置未被标记为已执行",
                            soul_state=disposition.soul.current_state)

@@ -7,6 +7,7 @@ from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from apps.core.field_permissions import SoulFieldRulesMixin
+from apps.core.locale import locale_from_context
 from apps.core.tenant_fields import tenant_scoped
 from apps.reincarnation.models import SIX_PATHS, RebirthForm, Reincarnation
 from apps.reincarnation.seats import held_until
@@ -124,6 +125,16 @@ class ReincarnationSerializer(serializers.ModelSerializer):
     #: 从前跨文明转生的那一行,投生到的殿(转生只在本文明,用户 2027-01-01);别的行为 null。
     to_hall = serializers.SerializerMethodField()
 
+    #: `target_realm` in the reader's language: the realm of the life left behind. Null when this row links no
+    #: disposition for it.
+    target_realm_name = serializers.SerializerMethodField()
+
+    def get_target_realm_name(self, obj) -> str | None:
+        realm = obj.disposition.destination_realm if obj.disposition is not None else None
+        if realm is None or realm.realm_code != obj.target_realm:
+            return None
+        return realm.get_localized_name(locale_from_context(self.context))
+
     @extend_schema_field(TargetHallSerializer(allow_null=True))
     def get_to_hall(self, obj):
         hall = obj.to_tenant if obj.to_tenant_id != obj.from_tenant_id else None
@@ -135,7 +146,7 @@ class ReincarnationSerializer(serializers.ModelSerializer):
     class Meta:
         model = Reincarnation
         fields = [
-            "id", "soul", "soul_name", "soul_code", "civilization", "disposition", "target_realm",
+            "id", "soul", "soul_name", "soul_code", "civilization", "disposition", "target_realm", "target_realm_name",
             "rebirth_form", "rebirth_continent", "cycle_count", "previous_realm", "new_identity",
             "notes", "reincarnated_at", "to_hall",
         ]

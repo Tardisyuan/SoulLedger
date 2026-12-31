@@ -62,7 +62,8 @@ def _state_conflict(soul, target_state):
 # So the one way to rebirth a soul over HTTP is `reborn`. `reincarnation.complete` stays seeded (removing
 # a codename is a grant migration) but no route asks for it any more.
 class ReincarnationViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUserViewSetMixin, viewsets.ReadOnlyModelViewSet):
-    queryset = Reincarnation.objects.select_related("soul", "disposition", "tenant", "from_tenant", "to_tenant").all()
+    queryset = Reincarnation.objects.select_related(
+        "soul", "disposition__destination_realm", "tenant", "from_tenant", "to_tenant").all()
     serializer_class = ReincarnationSerializer
     permission_classes = [TenantPermission, CodenamePermission]
     # read / manage plus the named actions. `reborn` is ADMIN only (MODERATOR too until 2026-11-07); `drink_soup` is any
