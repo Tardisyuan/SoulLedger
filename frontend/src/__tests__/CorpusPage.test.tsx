@@ -22,9 +22,10 @@ jest.mock("@soulledger/core/api", () => ({
   judgmentApi: { statutes: jest.fn(), list: jest.fn() },
 }));
 
-// The page asks judgment.read (as the API does); a judge who may read but not cite.
+const mockPermissions = { current: ["judgment.read"] };
+// The page asks judgment.read or ledger.manage (as the API does); a judge who may read but not cite.
 jest.mock("@/src/contexts/TenantContext", () => ({
-  useTenant: () => ({ user: { id: 1, role: "JUDGE", permissions: ["judgment.read"] }, permissionsReady: true }),
+  useTenant: () => ({ user: { id: 1, role: "JUDGE", permissions: mockPermissions.current }, permissionsReady: true }),
 }));
 
 // `?code=` deep link (ClauseLink). Empty by default: no query string.
@@ -106,6 +107,7 @@ async function open(query: string) {
 beforeEach(() => {
   jest.clearAllMocks();
   mockQuery.current = "";
+  mockPermissions.current = ["judgment.read"];
   // Two pages, so the walk over `next` is exercised.
   mockedStatutes.mockImplementation((params: Record<string, string>) =>
     Promise.resolve({
@@ -119,6 +121,18 @@ beforeEach(() => {
 });
 
 describe("loading the corpus", () => {
+  it("opens for whoever keeps the ledger without judgment.read (a guardian cites articles), and for nobody else", async () => {
+    mockPermissions.current = ["ledger.manage"];
+    const { unmount } = renderPage();
+    expect(await screen.findByTestId("corpus-reading")).toBeInTheDocument();
+    unmount();
+    mockedStatutes.mockClear();
+    mockPermissions.current = ["soul.read"];
+    renderPage();
+    expect(screen.queryByTestId("corpus-reading")).toBeNull();
+    expect(mockedStatutes).not.toHaveBeenCalled();
+  });
+
   it("walks every page of the list endpoint in code order", async () => {
     renderPage();
     await screen.findByTestId("corpus-reading");

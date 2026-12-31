@@ -5,9 +5,12 @@ officer app's item detail (to say whether the buttons should be there at all).
 
     already_handled     the node is no longer PENDING; `handled_by` names who
     deadline_passed     the node's timeout fired (auto-rejected, or re-routed)
+    signed_elsewhere    炼狱复核 / 封圣审查: this user decided another stop of the flow (2-R10)
     permission_changed  the node is still open but this user no longer fills it
 """
 from __future__ import annotations
+
+from apps.workflow import stand_in
 
 
 def person(user) -> dict | None:
@@ -38,6 +41,8 @@ def block_for(node, user) -> tuple[str, dict] | None:
         return "already_handled", {"handled_by": handled_by(node)}
     if check_permission(user, "workflow.approve") and node.can_approve(user):
         return None
+    if user.pk in stand_in.signed_elsewhere(node):
+        return "signed_elsewhere", {}
     if node.timed_out_at is not None:
         return "deadline_passed", {}
     return "permission_changed", {}

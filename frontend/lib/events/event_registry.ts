@@ -57,6 +57,8 @@ const EVENT_REGISTRY: Record<string, Record<string, EventHandler>> = {
     SOUL_CREATED: handleSoulCreated,
     STATE_CHANGED: handleSoulStateChanged,
     RECORD_ADDED: handleSoulEvent,
+    // 超度回向由另一名官员确认或不予确认(backend/apps/judgment/late_records.py::decide_dedication)。
+    DEDICATION_DECIDED: handleSoulEvent,
     JUDGMENT_INITIATED: handleSoulEvent,
     JUDGMENT_CONCLUDED: handleSoulEvent,
     // The sealing judge took the seal back before any approver acted: its disposition is voided (weighing.withdraw_conclusion).
@@ -352,7 +354,7 @@ export const BACKEND_EVENT_TYPES = [
   // missing from this list, from EVENT_REGISTRY.soul and from all three
   // bundles -- and `detectEventDrift()` uses THIS list as its picture of the
   // backend, so the detector was structurally unable to see its own gap.
-  "SETTLEMENT_CORRECTED", "STATE_CHANGED", "RECORD_ADDED",
+  "SETTLEMENT_CORRECTED", "STATE_CHANGED", "RECORD_ADDED", "DEDICATION_DECIDED",
   "JUDGMENT_INITIATED", "JUDGMENT_CONCLUDED", "JUDGMENT_CONCLUSION_WITHDRAWN",
   "DISPOSITION_CREATED", "DISPOSITION_EXPIRED", "REINCARNATION_TRIGGERED", "REINCARNATION_COMPLETED", "REBIRTH_ARRIVED", "KARMA_RECALCULATED",
   "DISPOSITION_EXECUTED", "CROSS_JUDGMENT_CONVENED", "CROSS_JUDGMENT_ENDED",
@@ -427,13 +429,14 @@ export const BACKEND_EVENT_TYPES = [
 type BackendEventType = (typeof BACKEND_EVENT_TYPES)[number];
 
 /**
- * 「灵魂事件」页(/events)事件类型下拉的六个大类(第三十七批 W-13,组名 `events.groups.<key>`)。
+ * 「灵魂事件」页(/events)事件类型下拉的五个大类(第三十七批 W-13,组名 `events.groups.<key>`)。
  * 只收会记在灵魂时间线上的类型;社交、通知、调度失败没有灵魂,不写 SoulEvent。
  * `eventGroups.test.ts` 守着:时间线上的每个类型恰在一组里,组里没有后端没有的类型。
+ * `NEVER_WRITTEN_EVENTS` 不列:选了只会是空页(调拨的进展记作 STATE_CHANGED)。
  */
 export const SOUL_EVENT_GROUPS = {
   lifecycle: [
-    "SOUL_CREATED", "STATE_CHANGED", "KARMA_RECALCULATED", "SETTLEMENT_CORRECTED", "RECORD_ADDED",
+    "SOUL_CREATED", "STATE_CHANGED", "KARMA_RECALCULATED", "SETTLEMENT_CORRECTED", "RECORD_ADDED", "DEDICATION_DECIDED",
     "JUDGMENT_INITIATED", "CITY_GOD_RECEIVED", "CITY_GOD_RETURNED", "CITY_GOD_SENT_ON", "DUAT_PASSAGE_CHANGED",
     "FERRY_PASSAGE_CHANGED",
     "OFFICER_HANDOVER", "CAPTURE_WARRANT_ISSUED", "SOUL_CAPTURED", "CAPTURE_HANDED_OVER",
@@ -446,8 +449,7 @@ export const SOUL_EVENT_GROUPS = {
     "PURGATORY_ASCENDED", "SOUL_CANONIZED", "HERESY_TRIAL_DECIDED",
   ],
   workflow: ["WORKFLOW_CREATED", "WORKFLOW_ASSIGNED", "WORKFLOW_APPROVED", "WORKFLOW_REJECTED", "WORKFLOW_TERMINATED"],
-  dispatch: ["DISPATCH_CREATED", "DISPATCH_APPROVED", "DISPATCH_REJECTED", "DISPATCH_EXECUTED", "DISPATCH_STATUS_CHANGED"],
-  death_sync: ["DEATH_SYNC_RECEIVED", "DEATH_SYNC_PROCESSED"],
+  death_sync: ["DEATH_SYNC_PROCESSED"],
   account: [
     "SOUL_ACCOUNT_CREATED", "SOUL_ACCOUNT_RETIRED", "REBIRTH_APPLICATION_SUBMITTED", "REBIRTH_STATUS_CHANGED",
     "REBIRTH_CROSS_CIV_DECIDED", "COOLDOWN_SHORTENING_REQUESTED", "COOLDOWN_SHORTENING_DECIDED",
@@ -458,6 +460,12 @@ export const SOUL_EVENT_GROUPS = {
     "SENTENCE_REQUEST_DECIDED", "SENTENCE_PLAN_COMPLETED", "SENTENCE_PLAN_CANCELLED",
   ],
 } as const satisfies Record<string, readonly BackendEventType[]>;
+
+/** `EventType` 里留着、但没有任何路径写入的类型(backend/apps/events/models.py)。 */
+export const NEVER_WRITTEN_EVENTS: readonly BackendEventType[] = [
+  "DISPATCH_CREATED", "DISPATCH_APPROVED", "DISPATCH_REJECTED", "DISPATCH_EXECUTED", "DISPATCH_STATUS_CHANGED",
+  "DEATH_SYNC_RECEIVED",
+];
 
 export type SoulEventGroup = keyof typeof SOUL_EVENT_GROUPS;
 

@@ -59,6 +59,9 @@ END_REASON_TERMINATED = "ADMIN_TERMINATED"
 #: The judge who sealed an original case withdrew the seal before any approver acted (`weighing.withdraw_conclusion`,
 #: user 2026-11-14). CANCELLED for the same reason as a termination: nobody refused the case.
 END_REASON_WITHDRAWN = "SEAL_WITHDRAWN"  # end_reason is varchar(20)
+#: A merit or demerit record filed after the seal changed what the verdict was read from; the case went back to the
+#: judge (`judgment/late_records.py`, user 2026-12-31). CANCELLED: nobody refused it.
+END_REASON_READING_CHANGED = "READING_CHANGED"
 
 
 def judgment_deciding(queryset):
@@ -1629,6 +1632,15 @@ class ApprovalNode(AuditUserFields, models.Model):
         return f"{self.workflow.soul.name} - {self.node_name} ({self.status})"
 
     @property
+    def timeout_effect(self) -> str:
+        """What this stop's timeout does when it fires: its `timeout_action`, except that a clock never refuses a flow
+        that decides a judgment (`timeouts._fire` says why) -- there AUTO_REJECT goes up instead."""
+        if (self.timeout_action == TimeoutAction.AUTO_REJECT and self.workflow.case_type != CaseType.APPEAL
+                and (self.workflow.decides_judgment or self.workflow.case_type == CaseType.HERESY_TRIAL)):
+            return TimeoutAction.ESCALATE.value
+        return self.timeout_action or ""
+
+    @property
     def designates_approver(self) -> bool:
         """True when this node names *who* must decide it.
 
@@ -1683,8 +1695,8 @@ class ApprovalNode(AuditUserFields, models.Model):
         tenant-exemption (``apps/core/tenant.py``) is about which rows a user
         may *see*, and approving in another actor's name is an authorization
         decision, not a visibility one. ONE EXCEPTION (user 2026-12-30): a deity
-        nobody acts as is decided by an administrator who reaches the hall
-        (``stand_in.py``) — a FINAL stop can be neither advanced nor escalated,
+        nobody acts as, or a stop of ADMIN in a hall that has none, is decided
+        by an administrator who reaches the hall (``stand_in.py``) — a FINAL stop can be neither advanced nor escalated,
         so without it no original case ever finished.
 
         **A node that designates nobody answers False, and that is now a
@@ -1737,6 +1749,9 @@ class ApprovalNode(AuditUserFields, models.Model):
 
             if cosign.is_pending_cosigner(self, user):
                 return True
+        # 炼狱复核 / 封圣审查: a different person at every stop (2-R10).
+        if user.pk in stand_in.signed_elsewhere(self):
+            return False
         # 会签: the user must hold a slot that has not signed yet. The node's
         # own approver columns are not consulted — the signers are the
         # designation.
@@ -1750,12 +1765,13 @@ class ApprovalNode(AuditUserFields, models.Model):
                 return False  # designates nobody — nobody satisfies it
             if getattr(user, "actor_id", None) == self.approver_actor_id:
                 return True
-            return stand_in.may_stand_in(self, self.approver_actor_id, user)
+            return stand_in.may_stand_in(self, user, actor_id=self.approver_actor_id)
 
         if self.approver_type == "ROLE":
             if not self.approver_role:
                 return False
-            return getattr(user, "role", None) == self.approver_role
+            return (getattr(user, "role", None) == self.approver_role
+                    or stand_in.may_stand_in(self, user, role=self.approver_role))
 
         # SYSTEM, and any approver_type added later without a branch here.
         return False

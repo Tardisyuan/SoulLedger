@@ -20,7 +20,11 @@ class EventType(models.TextChoices):
     # correction of a data-entry error, and the timeline must not render it
     # as if the soul had walked the normal DISPOSED->SETTLED path backwards.
     SETTLEMENT_CORRECTED = "SETTLEMENT_CORRECTED"
+    # 一条功过入簿(apps/judgment/late_records.py::file_record)。payload:record_id、record_type、category,
+    # 落印之后补记的再带 late_reason;不带分值。
     RECORD_ADDED = "RECORD_ADDED"
+    # 超度回向由另一名官员确认(从此计分)或不予确认。payload:record_id、decision(CONFIRMED / REFUSED)、reason。
+    DEDICATION_DECIDED = "DEDICATION_DECIDED"
     JUDGMENT_INITIATED = "JUDGMENT_INITIATED"
     JUDGMENT_CONCLUDED = "JUDGMENT_CONCLUDED"
     # 落印的判官在第一位审批人动手之前撤回了这一印(2026-11-14,apps/judgment/weighing.py::withdraw_conclusion)。
@@ -43,6 +47,8 @@ class EventType(models.TextChoices):
     WORKFLOW_TERMINATED = "WORKFLOW_TERMINATED"
 
     # Dispatch events
+    # 这五个从没有路径写入:调拨的进展记作 STATE_CHANGED(`payload.action`)。成员留着,旧的订阅与接口参数仍合法;
+    # 网页的事件筛选不列(`frontend/lib/events/event_registry.ts`)。下面的 DEATH_SYNC_RECEIVED 同理。
     DISPATCH_CREATED = "DISPATCH_CREATED"
     DISPATCH_APPROVED = "DISPATCH_APPROVED"
     DISPATCH_REJECTED = "DISPATCH_REJECTED"

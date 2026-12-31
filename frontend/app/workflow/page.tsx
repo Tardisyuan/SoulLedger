@@ -8,6 +8,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { workflowApi } from "@soulledger/core/api";
 import { workflowKeys } from "@soulledger/core/query_keys";
 import { useI18n } from "@/src/contexts/I18nContext";
+import { useTenant } from "@/src/contexts/TenantContext";
 import { useToast } from "@/src/contexts/ToastContext";
 import { LazyWorkflowEditor } from "@/src/components/charts/LazyWorkflowEditor";
 import { ListSkeleton } from "@/components/ui/skeleton";
@@ -44,6 +45,12 @@ import { workflowTemplatesQuery } from "@soulledger/core/hooks/sharedQueries";
 const ROW_SELECTED = "bg-[color-mix(in_oklch,oklch(var(--color-ink))_7%,transparent)] border-[oklch(var(--color-line))] shadow-[inset_3px_0_0_oklch(var(--color-ink))] text-[oklch(var(--color-ink))]";
 const ROW_IDLE = "bg-[oklch(var(--color-surface-1))] border-[oklch(var(--color-line))] text-[oklch(var(--color-ink-muted))] hover:bg-[oklch(var(--color-surface-2))]";
 
+/** 已下架的内置模板:不再列出来给人挑。配置留着 —— 用它们建过的模板还要靠它找英文名。 */
+const RETIRED_PRESETS: ReadonlySet<TemplateKey> = new Set([
+  "CHINESE_ABYSS", "CHINESE_REINCARNATION", "CHINESE_EMERGENCY", "EUROPEAN_HELL_CIRCLE", "EUROPEAN_EMERGENCY",
+  "EGYPTIAN_TRIALS", "EGYPTIAN_EMERGENCY",
+]);
+
 export default function WorkflowPage() {
   // `useSearchParams` 要在 Suspense 里(静态预渲染时它会挂起)。
   // 页级门(rbac-web L-1):模板与实例接口都要 workflow.read。
@@ -60,7 +67,10 @@ function WorkflowPageContent() {
   const { t, locale } = useI18n();
   const { showToast } = useToast();
 
-  const [selectedTemplate, setSelectedTemplate] = useState<TemplateKey>("CHINESE_ROUTINE");
+  // 本殿的文明(分管一个文明的管理员:那个文明);系统管理员没有,四个文明都列。
+  const { user } = useTenant();
+  const myCiv = user?.tenant?.civilization ?? user?.civilization ?? null;
+  const [picked, setSelectedTemplate] = useState<TemplateKey | null>(null);
   const [editingTemplateId, setEditingTemplateId] = useState<string | null>(null);
   const [editingTemplateData, setEditingTemplateData] = useState<TemplatePreviewData | null>(null);
   const [viewingTemplate, setViewingTemplate] = useState<TemplatePreviewData | null>(null);
@@ -107,18 +117,20 @@ function WorkflowPageContent() {
     onError: () => showToast(t("workflow.delete_error"), "error"),
   });
 
-  const currentTemplate = WORKFLOW_TEMPLATES[selectedTemplate];
 
   // Group templates by civilization
   const templatesByCiv = useMemo(() => {
     const groups: Record<string, { key: TemplateKey; name: string; description: string }[]> = {};
     for (const [key, template] of Object.entries(WORKFLOW_TEMPLATES)) {
       const civ = template.civilization;
+      if (RETIRED_PRESETS.has(key) || (myCiv && civ !== myCiv)) continue;
       if (!groups[civ]) groups[civ] = [];
       groups[civ].push({ key: key as TemplateKey, name: template.name, description: template.description });
     }
     return groups;
-  }, []);
+  }, [myCiv]);
+  const selectedTemplate = picked ?? Object.values(templatesByCiv)[0]?.[0]?.key ?? "CHINESE_ROUTINE";
+  const currentTemplate = WORKFLOW_TEMPLATES[selectedTemplate];
 
   const tabs = [
     { key: "existing", label: t("workflow.existing") },

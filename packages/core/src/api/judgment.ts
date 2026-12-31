@@ -261,8 +261,10 @@ export interface JudgmentDetail extends Judgment {
   cited_deadly_sins?: string[];
   /** 实际做了终裁的那一位(Actor 的 id):审批流程里已决定的终审节点;没走到终审为 null(GR-5)。 */
   final_review_by?: string | null;
-  /** 审批被驳回 / 撤回 / 取消的原审:结论不作数、没有判决文书,`retrial` 是重新审的那一案;否则 null。 */
-  voided?: Schemas["JudgmentVoided"] | null;
+  /** 审批被驳回 / 撤回 / 取消、或落印后读数变了(READING_CHANGED)的原审:结论不作数、没有判决文书,`retrial` 是重新审的那一案;否则 null。 */
+  voided?: (Omit<Schemas["JudgmentVoided"], "ending"> & { ending: Schemas["JudgmentVoided"]["ending"] | "READING_CHANGED" }) | null;
+  /** 开案后(重审案:上一次落印后)新增的计分功过条数;已结案恒为 0。 */
+  records_since_opening?: number;
   /** 判决文书读的处置(炼狱第几层、六道建议);没有处置为 null。 */
   disposition?: Schemas["JudgmentDispositionSummary"] | null;
   /** 欧洲:按已采信的罪此刻落不了的裁决 → 拒绝码(`sentence_plan.errors.*`);没有是空的。 */
@@ -673,6 +675,8 @@ export interface QueueLedgerRecord {
   original_weight: number;
   effective_weight: number;
   recorded_at: string;
+  /** 超度回向的确认:PENDING / REFUSED 不计分(`recordCounts`)。 */
+  confirmation?: string;
 }
 
 export interface QueuePriorCycle {

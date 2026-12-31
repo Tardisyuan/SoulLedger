@@ -1,10 +1,10 @@
 "use client";
 
 import { useId, useState } from "react";
-import { problemErrors, responseStatus } from "@soulledger/core/api/client";
+import { problemErrors, responseCode, responseStatus } from "@soulledger/core/api/client";
 import type { LedgerRecord } from "@soulledger/core/api/ledger";
 import type { SoulRecordEntry } from "@soulledger/core/api/souls";
-import { useAddSoulRecord, useUpdateSoulRecord } from "@soulledger/core/hooks/useSouls";
+import { RECORD_REFUSALS, useAddSoulRecord, useUpdateSoulRecord } from "@soulledger/core/hooks/useSouls";
 import { useAllStatutes } from "@soulledger/core/hooks/useStatutes";
 import { Button } from "@/src/components/ui/Button";
 import { SelectField, TextAreaField, TextField } from "@/src/components/ui/Field";
@@ -26,7 +26,7 @@ import { civKey } from "@soulledger/core/domain/sentenceNodeStates";
  *
  * 超度回向(第五十一批 D-1):不另开入口,类别选它弹层就地变形 —— 功过锁成功德;「证据来源」
  * 换成必填的「来源(谁 · 何种法事)」(写进 `evidence_note`,也作事目);日期改称「法事日期」;
- * 加一句说明。灵魂不在审判中 / 受刑中(后端只收 JUDGING / DISPOSED)时这一项置灰、写原因,不隐藏。
+ * 加一句说明,并说明要另一名官员确认才计分。灵魂不在审判中 / 受刑中(后端只收 JUDGING / DISPOSED)时这一项置灰、写原因,不隐藏。
  */
 
 const RECORD_TYPES = ["MERIT", "DEMERIT"] as const;
@@ -42,10 +42,10 @@ const DEDICATION_STATES = ["JUDGING", "DISPOSED"];
 
 type FieldKey =
   | "category" | "description" | "weight" | "event_date" | "occurrence_count" | "statute"
-  | "statute_clause" | "life_stage" | "evidence_source" | "evidence_note";
+  | "statute_clause" | "life_stage" | "evidence_source" | "evidence_note" | "late_reason";
 const FIELD_KEYS = [
   "category", "description", "weight", "event_date", "occurrence_count", "statute", "statute_clause",
-  "life_stage", "evidence_source", "evidence_note",
+  "life_stage", "evidence_source", "evidence_note", "late_reason",
 ] as const;
 type Errors = Partial<Record<FieldKey, string>> & { general?: string };
 
@@ -63,6 +63,10 @@ function messageKeyOf(field: string, code: string | undefined): string | null {
 /** 400 校验问题的 `errors`:认得的码译成当前语言,否则用原文;认得的字段落到字段下(每个字段第一条),
  *  其余(整份的)落到表单顶上。 */
 export function recordFormErrorsOf(error: unknown, t: (key: string) => string): Errors {
+  // 整份被拒的稳定码:落印后补记要写理由(落到那一框),其余写在表单顶上。
+  const code = responseCode(error);
+  if (code === "late_reason_required") return { late_reason: t("ledger.book.form.err.late_reason_required") };
+  if (code && RECORD_REFUSALS.includes(code)) return { general: t(`ledger.book.form.err.${code}`) };
   if (responseStatus(error) !== 400) return {};
   const out: Errors = {};
   for (const e of problemErrors(error)) {
@@ -128,6 +132,9 @@ function SoulRecordForm({ isOpen, onClose, soulId, civilization, record, soulSta
     record?.evidence_note || (record?.category === "DEDICATION" ? record.description : "")
   );
   const [sinGravity, setSinGravity] = useState(record?.sin_gravity ?? "");
+  // 案子落印之后补记 / 修改要写理由。表单不知道案子到了哪一步,由后端的 `late_reason_required` 叫它出现。
+  const [lateReason, setLateReason] = useState(record?.late_reason ?? "");
+  const [lateAsked, setLateAsked] = useState(Boolean(record?.late_reason));
   const [errors, setErrors] = useState<Errors>({});
   const [saved, setSaved] = useState<SoulRecordEntry | null>(null);
 
@@ -185,6 +192,7 @@ function SoulRecordForm({ isOpen, onClose, soulId, civilization, record, soulSta
     if (count.trim() && !clause) next.statute_clause = t("ledger.book.form.count_needs_clause");
     if (!count.trim() && clause) next.occurrence_count = t("ledger.book.form.clause_needs_count");
     if (clause && !code) next.statute = t("common.field_required");
+    if (lateAsked && !lateReason.trim()) next.late_reason = t("ledger.book.form.err.late_reason_required");
     setErrors(next);
     if (Object.keys(next).length > 0) return;
 
@@ -200,6 +208,7 @@ function SoulRecordForm({ isOpen, onClose, soulId, civilization, record, soulSta
       evidence_source: evidenceSource,
       evidence_note: evidenceNote.trim(),
       ...(hasGravity ? { sin_gravity: sinGravity } : {}),
+      ...(lateAsked ? { late_reason: lateReason.trim() } : {}),
       ...(dateTouched || (!record && dateYear.trim())
         ? {
             event_date: dateYear.trim()
@@ -213,7 +222,11 @@ function SoulRecordForm({ isOpen, onClose, soulId, civilization, record, soulSta
         if (res.data.statute_snapshot) setSaved(res.data);
         else onClose();
       },
-      onError: (error: unknown) => setErrors(recordFormErrorsOf(error, t)),
+      onError: (error: unknown) => {
+        const refused = recordFormErrorsOf(error, t);
+        if (refused.late_reason) setLateAsked(true);
+        setErrors(refused);
+      },
     };
     if (record) update.mutate({ id: soulId, recordId: record.id, data }, handlers);
     else add.mutate({ id: soulId, data }, handlers);
@@ -306,7 +319,7 @@ function SoulRecordForm({ isOpen, onClose, soulId, civilization, record, soulSta
         </div>
         {dedication ? (
           <p data-testid="dedication-body" className="m-0 text-xs text-[oklch(var(--color-ink-muted))]">
-            {t(civKey(t, "souls.dedication.body", civilization))}
+            {t(civKey(t, "souls.dedication.body", civilization))} {t("souls.dedication.needs_confirmation")}
           </p>
         ) : (
           <TextAreaField
@@ -447,6 +460,19 @@ function SoulRecordForm({ isOpen, onClose, soulId, civilization, record, soulSta
             error={errors.evidence_note}
           />
         </div>
+        )}
+        {lateAsked && (
+          <TextAreaField
+            label={t("ledger.book.form.late_reason")}
+            description={t("ledger.book.form.late_reason_hint")}
+            required
+            rows={2}
+            maxLength={500}
+            value={lateReason}
+            onChange={(e) => { setLateReason(e.target.value); clear("late_reason"); }}
+            disabled={pending}
+            error={errors.late_reason}
+          />
         )}
       </form>
     </BaseModal>

@@ -339,6 +339,7 @@
       "SOUL_DIED": "记录身故",
       "STATE_CHANGED": "状态变更",
       "RECORD_ADDED": "记录添加",
+      "DEDICATION_DECIDED": "回向确认",
       "JUDGMENT_INITIATED": "审判开始",
       "JUDGMENT_CONCLUDED": "审判结束",
       "JUDGMENT_CONCLUSION_WITHDRAWN": "判官撤回落印",
@@ -473,6 +474,19 @@
       },
       "not_eligible_by_civ": {
         "cn": "只能登给审判中或受刑中的灵魂。{{name}}现在是「{{state}}」。"
+      },
+      "needs_confirmation": "录入后要由另一名判官或管理员确认，确认之前不计分。",
+      "state_pending": "待确认 · 不计分",
+      "state_refused": "未获确认 · 不计分",
+      "confirm": "确认计分",
+      "refuse": "不予确认",
+      "confirm_late_hint": "案子已落印，确认也要写理由；会通知落印的判官",
+      "refuse_hint": "必填；会告诉录入的官员",
+      "confirmed_done": "已确认，开始计分",
+      "refused_done": "已记下，这条不计分",
+      "err": {
+        "already_decided": "这条回向已经有人处理过了",
+        "own_request": "自己录的回向要由别人确认"
       }
     },
     "life_stages": {
@@ -923,7 +937,8 @@
         "not_diyu": "只有地府的亡魂走十三站。",
         "alive": "在世的灵魂不在路上。",
         "reason_required": "往回挪要写理由。",
-        "soul_settled": "这个灵魂已终局，不能再挪站。"
+        "soul_settled": "这个灵魂已终局，不能再挪站。",
+        "still_on_trial": "案子还没判，不能挪过酆都城。"
       },
       "move_title": "挪站 · {{name}}",
       "move_current": "现在：第 {{n}} 站 · {{station}}",
@@ -936,6 +951,7 @@
       "now_card": "现在 · 第 {{n}} 站",
       "state_passed": "已过",
       "state_ahead": "未到",
+      "state_skipped": "没有经过",
       "reason_required_mark": "必填",
       "reason_hint_back": "往回挪要写理由。",
       "reason_hint_forward": "往前挪可以不写。",
@@ -1180,7 +1196,10 @@
     "restore_missing_roles": "不能恢复：此审批流模板引用的角色已不存在（{{roles}}）。请先恢复或重建这些角色。",
     "search": "搜索名称、删除理由、删除人或原位置",
     "all_types": "全部类型",
-    "no_match": "没有符合筛选的条目"
+    "no_match": "没有符合筛选的条目",
+    "duplicate_title": "已有同名同生辰的灵魂",
+    "duplicate_message": "删除之后，殿里又登记了同名、同生辰的灵魂。恢复「{{name}}」会留下两份。仍要恢复吗？",
+    "duplicate_confirm": "仍要恢复"
   },
   "permissions": {
     "title": "权限管理",
@@ -1680,7 +1699,12 @@
         "unconnected_exit": "□ 端点 = 出口未连 · 从端点拖到节点即连上 · 也可在右侧下拉里选"
       },
       "hall_select_label": "所属殿",
-      "hall_required": "先选这个模板用在哪座殿，再保存。"
+      "hall_required": "先选这个模板用在哪座殿，再保存。",
+      "publish_unstaffed": "不能发布：{{nodes}} 没有人能审。请换审批人，或先给本殿配上这个角色的官员",
+      "replace_title": "发布后会换掉现在的流程",
+      "replace_built_in": "新开的这类审批会改用这个模板，不再用内置的「{{name}}」。已经在走的审批不受影响。",
+      "replace_template": "现在启用的「{{name}}」会停用，新开的这类审批改用这个模板。已经在走的审批不受影响。",
+      "replace_confirm": "换掉并发布"
     },
     "templates": "流程模板",
     "select_template": "选择模板进行编辑",
@@ -1756,7 +1780,9 @@
         "five_heinous_must_fail": "这件审判犯五逆却判了通过：不能批准。",
         "no_successor": "这一站后面没有可去的站，流程不能再推进。",
         "final_review_required": "推进不能越过终审：终审要由审批人判。",
-        "own_sealed_case": "这件案子的判决是你落印的，推进与越级要由别人来做。"
+        "own_sealed_case": "这件案子的判决是你落印的，推进与越级要由别人来做。",
+        "signed_elsewhere": "你已经审过这条流程的另一站：每一站要由不同的人来审。",
+        "no_approver": "这一站没有指定审批人，谁都不能审。请用「越级推进」把流程推到下一站，并在模板里给这一站配上审批人。"
       },
       "not_your_stop": "这一站不由你裁决，这里只能查看。",
       "end_stop": "流程已到结束节点，这里没有裁决。",
@@ -1892,7 +1918,8 @@
         "purgatory_review_not_serving": "这个灵魂此刻不在炼狱服刑，不能发起炼狱复核",
         "canonization_not_in_heaven": "只有已在天国、归本殿管的灵魂才能发起封圣审查",
         "already_canonized": "这个灵魂已经封圣",
-        "heresy_trial_no_open_case": "这个灵魂没有未结的原审，不能发起异端审判"
+        "heresy_trial_no_open_case": "这个灵魂没有未结的原审，不能发起异端审判",
+        "purgatory_review_too_early": "这个灵魂还没服满炼狱刑期的十分之一，暂时不能发起炼狱复核"
       }
     },
     "filter": {
@@ -2196,9 +2223,16 @@
           "pair": "次数与条款须同时填写,或同时留空",
           "count_min": "次数须是不小于 1 的整数",
           "unknown_enum": "取值不在可选范围内",
-          "category_side": "这个类别与所选的功或过不符，请换一类"
-        }
-      }
+          "category_side": "这个类别与所选的功或过不符，请换一类",
+          "late_reason_required": "案子已经落印，再记功过要写理由",
+          "heart_already_weighed": "心已经称过，这一世的功过不能再增改。",
+          "admitted_in_concluded_case": "这一条已被结案的判决采信，不能改。要更正，请另补一条并写明理由。",
+          "soul_archived": "灵魂已归档，只能看。要修改，先取消归档。"
+        },
+        "late_reason": "补记理由",
+        "late_reason_hint": "案子已落印，判决不变。理由写进账页，并通知落印的判官。"
+      },
+      "late_shown": "落印后补记 · {{reason}}"
     },
     "series_effective": "现值",
     "series_decayed": "已衰减",
@@ -2596,7 +2630,8 @@
       "rule_error": "采信未能保存",
       "not_current_life": "这件审判不属于灵魂当前这一世，证据不在此列出",
       "empty": "这一世没有功过记录",
-      "reason_shown": "理由：{{reason}}"
+      "reason_shown": "理由：{{reason}}",
+      "records_since_opening": "开案后新增 {{n}} 条功过，落判前请先看过。"
     },
     "draft": {
       "saved_at": "已自动保存 {{time}}",
@@ -3652,7 +3687,10 @@
     "soul_on_sentence_plan_by_civ": {
       "cn": "这个灵魂的受刑计划正在进行，调拨按计划走"
     },
-    "propose_needs_hall": "调拨由灵魂所在的殿提出。你的账号不属于任何殿，请让那座殿的官员发起。"
+    "propose_needs_hall": "调拨由灵魂所在的殿提出。你的账号不属于任何殿，请让那座殿的官员发起。",
+    "return_home_can_force": "灵魂在那边的审判已经超过期限，仍未结案。可以强制召回：那边的案件作废，灵魂立即回到原属殿。",
+    "return_home_force": "强制召回",
+    "soul_has_pending_judgment": "来源殿正在审理这个灵魂的案子，要先结案或撤案才能调拨"
   },
   "crossJudgments": {
     "title": "跨域审判",
@@ -7180,11 +7218,11 @@
     },
     "cross_judgment_concluded": {
       "title": "跨域审判已结案",
-      "body": "跨域审判「{{title}}」已结案，结论：通过。"
+      "body": "跨域审判「{{title}}」已结束，会审结论：通过。灵魂的去处以原审判的判决为准。"
     },
     "cross_judgment_concluded_fail": {
       "title": "跨域审判已结案",
-      "body": "跨域审判「{{title}}」已结案，结论：不过。"
+      "body": "跨域审判「{{title}}」已结束，会审结论：不过。"
     },
     "cross_judgment_cancelled": {
       "title": "跨域审判已取消",
@@ -7286,6 +7324,22 @@
       "title": "审批被驳回，已重开新案",
       "body": "你落印的案件 {{case}}（{{soul}}）审批最终被驳回，已重开新案 {{retrial}}，打开查看。"
     },
+    "late_record_filed": {
+      "title": "落印后补记了功过",
+      "body": "{{by}} 在案件 {{case}} 落印后补记了灵魂「{{soul}}」的功过，判决不变。理由：{{reason}}"
+    },
+    "late_record_returned": {
+      "title": "读数已变，案子退回重审",
+      "body": "{{by}} 在案件 {{case}} 落印后补记了灵魂「{{soul}}」的功过，读数已变，审批已停，新案 {{retrial}} 等你重审。理由：{{reason}}"
+    },
+    "dedication_pending": {
+      "title": "超度回向待确认",
+      "body": "{{by}} 为灵魂「{{soul}}」录了一条超度回向，要另一名官员确认才计分。"
+    },
+    "dedication_refused": {
+      "title": "超度回向未获确认",
+      "body": "{{by}} 没有确认你为灵魂「{{soul}}」录的超度回向，不计分。理由：{{reason}}"
+    },
     "appeal_awaiting_decision": {
       "title": "申诉待你作结论",
       "body": "灵魂「{{soul}}」对案件 {{case}} 的申诉已走完审批，判定成立，等你作出结论。"
@@ -7373,6 +7427,18 @@
     "workflow_finished_rejected": {
       "title": "你发起的审批被驳回",
       "body": "你为灵魂「{{soul}}」发起的审批流「{{workflow}}」最终被驳回。"
+    },
+    "dispatch_approval_withdrawn": {
+      "title": "调拨的批准已撤回",
+      "body": "{{target}} 撤回了对调拨灵魂「{{soul}}」的批准，这次调拨作废，灵魂仍在本殿。理由：{{reason}}"
+    },
+    "dispatch_arrived_for_judgment": {
+      "title": "有灵魂移交到本殿待审",
+      "body": "灵魂「{{soul}}」已移交到本殿，尚未受审。请在灵魂详情页开案。"
+    },
+    "judgment_voided_by_recall": {
+      "title": "案件因灵魂被召回而作废",
+      "body": "灵魂「{{soul}}」的审判超过期限仍未结案，{{tenant}}已强制召回灵魂，你手上的案件作废。理由：{{reason}}"
     },
     "judgment_flow_ended_for_you": {
       "title": "审批流程被结束",
@@ -8711,7 +8777,8 @@
         "deadline_passed": "时限已过",
         "permission_changed": "权限已变",
         "network": "网络错误",
-        "other": "服务器没有接受"
+        "other": "服务器没有接受",
+        "signed_elsewhere": "你已经审过这条流程的另一站，这一站要由别人来审"
       },
       "requester": "发起人",
       "approve_body": {
@@ -9122,6 +9189,7 @@
       "title": "归档「{{name}}」",
       "read_only": "归档的记录只能看。要修改，先取消归档。",
       "reason": "理由 · 选填，记入审计日志",
+      "reason_required": "理由 · 必填，记入审计日志",
       "confirm": "归档",
       "done": "已归档",
       "failed": "没能归档，请重试",
@@ -9184,7 +9252,6 @@
     "groups": {
       "lifecycle": "灵魂生命周期",
       "workflow": "审批",
-      "dispatch": "调拨",
       "death_sync": "死亡同步",
       "account": "灵魂账号与转生",
       "punishment": "去处计划",
@@ -9709,8 +9776,10 @@
       "hint": {
         "city_god": "没有兜底城隍，出身地对不上的亡者开不了案",
         "judge": "邀请一位判官来办案",
-        "soul": "登记第一名亡者"
-      }
+        "soul": "登记第一名亡者",
+        "admin": "还没有殿管理员，转生和申诉的终审先由系统管理员代办"
+      },
+      "admin": "殿管理员"
     }
   },
   "earthGods": {
@@ -10768,6 +10837,7 @@
         "sealed_note_retry": "不是终局：已另开一案再审。",
         "hint_retry": "选定去处、写好判词后落印。落印后不进审批，另开一案再审。",
         "voided_withdrawn": "已撤回",
+        "voided_reading_changed": "读数已变",
         "voided_rejected": "已驳回",
         "voided_cancelled": "审批已取消",
         "voided_note": "这份落印没有走完审批，不再作数，也没有判决文书。",

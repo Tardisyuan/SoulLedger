@@ -123,6 +123,7 @@ type Verdict = NodeDecisionBody["verdict"];
 
 const CODED_REFUSALS = [
   "escalate_past_final", "five_heinous_must_fail", "no_successor", "final_review_required", "own_sealed_case",
+  "signed_elsewhere", "no_approver",
 ] as const;
 
 function codedRefusal(err: unknown, t: (key: string) => string): string | null {
@@ -336,7 +337,9 @@ export default function WorkflowDetailPage() {
   const step = decisionStepPosition(sortedNodes, currentNode?.id);
   const deadline = nodeDeadline(currentNode);
   const distance = deadline ? deadlineDistance(deadline, Date.now(), t) : null;
-  const deadlineLine = deadline ? deadlineKeys(currentNode?.timeout_action) : null;
+  // What the clock does here, not what the template asked for: a judgment's flow is never refused by it.
+  const timeoutEffect = currentNode?.timeout_effect ?? currentNode?.timeout_action;
+  const deadlineLine = deadline ? deadlineKeys(timeoutEffect) : null;
   // 殿名:当前节点的殿(A1「酆都 · 第三殿」);已结束、没有当前节点就写规制司。
   const hall = useHall(courtLabel(t, currentNode?.court_code, locale) || t("plaque.office.rules"));
   usePlaque({
@@ -661,7 +664,7 @@ export default function WorkflowDetailPage() {
                     data-testid="workflow-deadline"
                     data-overdue={distance?.overdue ? "" : undefined}
                     className={`font-mono text-xs ${
-                      distance?.overdue && currentNode.timeout_action !== "AUTO_REJECT"
+                      distance?.overdue && timeoutEffect !== "AUTO_REJECT"
                         ? "text-[oklch(var(--color-warning))]"
                         : "text-[oklch(var(--color-ink-muted))]"
                     }`}

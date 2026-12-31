@@ -6,18 +6,23 @@ import logging
 
 from django.db import DatabaseError, transaction
 
+from apps.audit.models import AuditAction
+from apps.audit.signals import write_audit_row
+from apps.authentication.models import User
 from apps.core.problems import Refusal
+from apps.core.tenant import is_admin
 from apps.judgment import claims
 from apps.judgment.models import Judgment, case_civilization
 from apps.realms.cosmology import no_appeal_code
 from apps.soul_accounts import rebirth
 from apps.souls.models import Civilization
-from apps.workflow import cosign, decision_codes, stand_in, subjects
+from apps.workflow import cosign, countersign, decision_codes, stand_in, subjects
 from apps.workflow.models import (
     ApprovalNode,
     ApprovalWorkflow,
     ApprovalWorkflowStatus,
     CaseType,
+    NodeKind,
     NodeStatus,
     NodeType,
     VerdictRefusedError,
@@ -601,8 +606,6 @@ class WorkflowService:
         signer resolves exactly as a one-person node with that label would, and
         the approver preview can show each one by calling the same method.
         """
-        from apps.workflow.models import NodeKind
-
         kind = node_def.get("kind") or NodeKind.APPROVAL
         if kind not in NodeKind.values:
             kind = NodeKind.APPROVAL
@@ -971,35 +974,16 @@ class WorkflowService:
 
     @staticmethod
     def designated_users(node, tenant_id):
-        """The active accounts `node` designates: its actor's users (with none, who stands in: `stand_in.deciders`),
-        or its role's holders in the workflow's tenant. None for SYSTEM."""
-        from django.db.models import Q
-
-        from apps.authentication.models import User
-        from apps.workflow.models import NodeKind
-
-        if node.segment_id is not None:
-            # 第四十三批: a segment's stations are held by its own realm's officers, not the workflow's tenant's.
-            tenant_id = node.segment.tenant_id
+        """The active accounts `node` designates: its actor's users, or its role's holders in the hall the stop is in
+        (a segment's: its own realm's); with none of those, who stands in (`stand_in.deciders`). None for SYSTEM."""
         if node.kind == NodeKind.COUNTERSIGN:
             # The slots that have not signed yet — the people still owed.
-            signed = {s["signer"] for s in node.signatures_json or []}
-            q, named = Q(pk__in=[]), []
-            for index, slot in enumerate(node.signers_json or []):
-                if index in signed:
-                    continue
-                if slot.get("approver_type") == "ACTOR" and slot.get("approver_actor_id"):
-                    named += [u.pk for u in stand_in.deciders(node, slot["approver_actor_id"])]
-                elif slot.get("approver_type") == "ROLE" and slot.get("approver_role"):
-                    q |= Q(role=slot["approver_role"], tenant_id=tenant_id)
-            return User.objects.filter(q | Q(pk__in=named), is_active=True)
-        if node.approver_type == "ACTOR" and node.approver_actor_id:
-            return stand_in.deciders(node, node.approver_actor_id)
-        elif node.approver_type == "ROLE" and node.approver_role:
-            qs = User.objects.filter(role=node.approver_role, tenant_id=tenant_id)
-        else:
-            return User.objects.none()
-        return qs.filter(is_active=True).exclude(pk__in=stand_in.recused_ids(node.workflow))
+            owed = [u.pk for _index, slot in countersign.open_slots(node)
+                    for u in stand_in.deciders(node, **countersign.named(slot))]
+            return User.objects.filter(pk__in=owed)
+        return stand_in.deciders(node, **countersign.named(
+            {"approver_type": node.approver_type, "approver_actor_id": node.approver_actor_id,
+             "approver_role": node.approver_role}))
 
     @classmethod
     def notify_designated(cls, workflow, node, *, kind: str, category: str | None = None, **extra) -> int:
@@ -1099,8 +1083,7 @@ def decide(workflow: ApprovalWorkflow, user, verdict: str, *, node_id=None, note
         if not node.can_approve(user):
             if not node.designates_approver:
                 raise DecisionRefusedError(
-                    "该节点未指定审批人（approver_type=SYSTEM 或 approver_actor 为空），"
-                    "无人满足其身份条件；请为节点配置审批人，或使用越级推进（escalate）留痕推进",
+                    "这一站没有指定审批人，谁都不能审。请用「越级推进」把流程推到下一站，并在模板里给这一站配上审批人。",
                     "no_approver", status=403)
             raise DecisionRefusedError("只有该节点指定的审批人可以审批。",
                                        decision_codes.block_for(node, user)[0], status=403)
@@ -1121,6 +1104,8 @@ def decide(workflow: ApprovalWorkflow, user, verdict: str, *, node_id=None, note
         if not passing and not notes.strip() and not for_soul:
             raise DecisionRefusedError("驳回必须写理由。", "reason_required")
 
+        standing_in = _stands_in(node, user)  # asked before: the decision itself fills the stop
+
         # 决定与给灵魂的理由同一事务(申请状态的同步在 `complete_node` 的 `_finish` 里,也在这个事务里)。
         try:
             success = workflow.complete_node(node.id, verdict, notes, user=user)
@@ -1135,6 +1120,11 @@ def decide(workflow: ApprovalWorkflow, user, verdict: str, *, node_id=None, note
             # and the real error reaches this request.
             node.refresh_from_db()
             WorkflowService.record_events(workflow, node=node)
+            if standing_in:
+                write_audit_row(
+                    tenant=workflow.tenant, user=user, action=AuditAction.EXECUTE, resource="workflow.stand_in",
+                    resource_id=str(workflow.pk), description=f"代办:{node.node_name} — 殿里没有能办这一站的人"[:500],
+                    changes={"node": str(node.pk), "node_name": node.node_name, "verdict": verdict})
     if not success:
         # Under the locks only a refusal `complete_node` makes itself lands here (a countersign user holding no
         # unsigned slot, a verdict-free path it declines).
@@ -1145,6 +1135,17 @@ def decide(workflow: ApprovalWorkflow, user, verdict: str, *, node_id=None, note
     # Whoever the workflow moved on to hears about it.
     node.refresh_from_db()
     WorkflowService.announce(workflow, node=node)
+
+
+def _stands_in(node, user) -> bool:
+    """`user`, who may decide `node`, does so for want of anybody the stop names (`stand_in`), not as that officer."""
+    if not is_admin(user) or cosign.is_pending_cosigner(node, user):
+        return False
+    slots = [slot for _index, slot in countersign.open_slots(node)] if node.kind == NodeKind.COUNTERSIGN else [
+        {"approver_type": node.approver_type, "approver_actor_id": node.approver_actor_id,
+         "approver_role": node.approver_role}]
+    at_home = user.tenant_id == stand_in.hall_of(node)
+    return not any(countersign.matches(s, user) and (at_home or s.get("approver_type") == "ACTOR") for s in slots)
 
 
 def _lost_race(node) -> DecisionRefusedError:

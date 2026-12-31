@@ -45,6 +45,8 @@ export interface KarmaRow extends BaseRow {
   category_code: string;
   type: "MERIT" | "DEMERIT";
   isMilestone: boolean;
+  /** 超度回向的确认(`DedicationTag`);普通功过是空串。 */
+  confirmation?: string;
 }
 
 export interface MarkerRow extends BaseRow {
@@ -159,6 +161,7 @@ export function buildKarmaRows(records: LedgerRecord[]): KarmaRow[] {
       category_code: r.category,
       type: r.type === "MERIT" ? "MERIT" : "DEMERIT",
       isMilestone: r.is_milestone,
+      confirmation: r.confirmation,
     };
   });
 }

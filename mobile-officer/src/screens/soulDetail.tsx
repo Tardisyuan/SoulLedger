@@ -35,7 +35,7 @@ import { noteOpened } from "../recentOpened";
 import { hallLabel } from "../rules";
 import { useSession } from "../session";
 import { GUTTER, Notice, OneLine, SectionLabel, Txt, family, radius, space, useI18n, useRemote, useTheme, Press, typeScale } from "../shared";
-import { SOUL_PAGE, deedScore, eventDetail, karmaView, planStops, signed, soulTabs, type SoulTab } from "../soulView";
+import { SOUL_PAGE, dedicationState, deedScore, eventDetail, karmaView, planStops, signed, soulTabs, type SoulTab } from "../soulView";
 import { ServingFact } from "./servingFact";
 
 const NO_PERMISSIONS: string[] = [];
@@ -424,6 +424,7 @@ function KarmaTab({ soul }: { soul: Soul }) {
           </View>
           {g.rows.map((r) => {
             const source = r.evidence_source ? enumLabel("souls.evidence_sources", r.evidence_source) : null;
+            const uncounted = dedicationState(r);
             const when = r.event_date ? dateText(r.event_date, locale) : formatWhen(r.recorded_at).slice(0, 10);
             const kind = t(civKey(t, r.record_type === "DEMERIT" ? "officer_app.soul.demerit_short" : "officer_app.soul.merit_short", soul.civilization));
             return (
@@ -441,8 +442,14 @@ function KarmaTab({ soul }: { soul: Soul }) {
                   <OneLine variant="caption" tone="muted">
                     {[when, source ? t("officer_app.soul.source", { source: source.state === "known" ? source.label : r.evidence_source! }) : null].filter(Boolean).join(" · ")}
                   </OneLine>
+                  {uncounted ? (
+                    <Txt testID={`soul-karma-uncounted-${r.id}`} variant="caption" tone="muted">{t(uncounted)}</Txt>
+                  ) : null}
+                  {r.late_reason ? (
+                    <Txt testID={`soul-karma-late-${r.id}`} variant="caption" tone="muted">{t("ledger.book.late_shown", { reason: r.late_reason })}</Txt>
+                  ) : null}
                 </View>
-                <OneLine variant="value" tone={r.record_type === "DEMERIT" ? "neg" : "pos"} style={{ fontSize: typeScale.md.fontSize }}>{deedScore(r)}</OneLine>
+                <OneLine variant="value" tone={uncounted ? "muted" : r.record_type === "DEMERIT" ? "neg" : "pos"} style={{ fontSize: typeScale.md.fontSize }}>{deedScore(r)}</OneLine>
               </View>
             );
           })}

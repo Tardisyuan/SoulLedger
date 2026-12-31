@@ -87,7 +87,7 @@ deliberately not kept here.
 | `auth/` | officer | login / officer-login / refresh / logout / profile, password reset, email verification, two-step `auth/mfa/*` (verify, status, setup, confirm, complete, recovery-codes, disable), own `sessions/`, `admin/sessions/` (`session.manage`), `impersonate/`, `login-logs/` |
 | `users/` | officer (`user.manage`) | user management, `reset_password`, `reset-mfa`, deactivate (+ batch), roles, invite, CSV import/export |
 | `tenants/` | officer | halls (tenants): `{code}/`, `{code}/settings/`, `{code}/mfa-roles/`, `{code}/seal-glyphs/` |
-| `souls/` | officer | souls, records, `die`, `transition`, `station`, import/export, `batch-recycle` |
+| `souls/` | officer | souls, records, `die`, `transition`, `station`, import/export, `batch-recycle`; delete, archive and `batch-recycle` need a `reason` |
 | `judgment/` | officer | judgments, `statutes/`, queue, draft, precedents, citations, `negative-confessions/`, `city-gods/`, `city-god-cases/`, `wangsi/`, `appeals/`, `handover/` |
 | `disposition/` | officer | dispositions (`execute`, `archive`, export) |
 | `ledger/` | officer | ledger balance / journal / stats (formerly `karma`) |
@@ -118,8 +118,10 @@ deliberately not kept here.
 | POST | /souls/ | Create soul |
 | GET | /souls/{id}/ | Get soul detail |
 | PUT | /souls/{id}/ | Update soul |
-| DELETE | /souls/{id}/ | Delete soul |
-| POST | /souls/{id}/station/ | 地府十三站: move the soul to `{"station": "<DiyuStation>"}` (`soul.transition`; may move backwards). 409 `not_diyu` / `alive`. Answers the soul |
+| DELETE | /souls/{id}/ | Delete soul (to the recycle bin; `reason` required, 400 `reason_required`) |
+| POST | /souls/{id}/station/ | 地府十三站: move the soul to `{"station": "<DiyuStation>"}` (`soul.transition`; may move backwards). 409 `not_diyu` / `alive` / `still_on_trial` (past 酆都城 while on trial). Answers the soul |
+| POST | /souls/{id}/add_record/ | File a merit / demerit record (`ledger.manage`). After the case is sealed it needs `late_reason` (400 `late_reason_required`); an Egyptian heart already weighed takes none (409 `heart_already_weighed`) |
+| POST | /souls/{id}/records/{record_id}/confirm/ | An officer other than the one who entered a dedication confirms it (`{"decision": "CONFIRM" \| "REFUSE", "reason"}`, `judgment.execute`); it scores only once confirmed. 409 `already_decided`, 403 `own_request` |
 
 Soul fields added 2026-10-28 (`backend/apps/souls/models.py`, `serializers.py`):
 `diyu_station` (read-only; written only by `apps/souls/stations.py` and the station action),

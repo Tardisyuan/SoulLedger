@@ -82,9 +82,14 @@ def test_an_archived_soul_is_readable_and_nothing_else(cn_tenant, cn_admin):
     Soul.all_objects.filter(pk=soul.pk).update(is_archived=True)
     for read in ("karma", "records", "path"):
         assert cn_admin.get(f"/api/v1/souls/{soul.pk}/{read}/").status_code == 200, read
-    assert _patch(cn_admin, soul, name="改").status_code == 404
+    res = _patch(cn_admin, soul, name="改")
+    assert (res.status_code, res.data["code"]) == (409, "soul_archived"), res.data
     record = {"record_type": "MERIT", "category": "CHARITY", "description": "d", "weight": 1}
-    assert cn_admin.post(f"/api/v1/souls/{soul.pk}/add_record/", record, format="json").status_code == 404
+    res = cn_admin.post(f"/api/v1/souls/{soul.pk}/add_record/", record, format="json")
+    assert (res.status_code, res.data["code"]) == (409, "soul_archived"), res.data
+    # A soul that does not exist, or is another hall's, is still simply not found.
+    assert cn_admin.post("/api/v1/souls/00000000-0000-0000-0000-000000000000/add_record/", record,
+                         format="json").status_code == 404
     listed = cn_admin.get("/api/v1/souls/").data["results"]
     assert str(soul.pk) not in {str(row["id"]) for row in listed}
 

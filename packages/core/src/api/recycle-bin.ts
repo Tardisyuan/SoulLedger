@@ -44,8 +44,12 @@ export interface RestoreResponse {
 
 export const recycleBinApi = {
   list: () => api.get<RecycleBinListResponse>("/recycle-bin/"),
-  restore: (cascadeId: string) =>
-    api.post<RestoreResponse>("/recycle-bin/restore/", { cascade_id: cascadeId }),
+  /** 400 `duplicate_soul`:殿里已又登记了同名同生辰的灵魂;`allowDuplicate` 仍要恢复。 */
+  restore: (cascadeId: string, allowDuplicate = false) =>
+    api.post<RestoreResponse>("/recycle-bin/restore/", {
+      cascade_id: cascadeId,
+      ...(allowDuplicate && { allow_duplicate: true }),
+    }),
   hardDelete: (entityType: string, id: string | number) =>
     api.post<void>("/recycle-bin/hard-delete/", { entity_type: entityType, id }),
 };

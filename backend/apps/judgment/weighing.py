@@ -70,7 +70,8 @@ def weighed_verdict(judgment, reading: dict) -> str:
 
 def rehearings_before(judgment) -> int:
     """How many cases before this one, along `retrial_of`, ended in "hear it again" (a wavering scale, RETRY). A case
-    withdrawn or refused in approval and heard again is not one of them: nobody asked for another hearing there."""
+    withdrawn, refused in approval or undone by a changed reading (`late_records.py`) and heard again is not one of
+    them: its judge asked for no other hearing, and its verdict is the one that was sealed."""
     count, at = 0, judgment.retrial_of_id
     while at is not None:
         row = Judgment.all_objects.filter(pk=at).select_related("tenant").first()
@@ -188,11 +189,13 @@ def _claim_for(retrial, officer) -> None:
 def voided(judgment) -> dict | None:
     """The sealed original whose approval flow ended without passing, or None: `{"ending", "retrial"}`.
 
-    ending: WITHDRAWN (the judge took the seal back), REJECTED (a station refused it), CANCELLED (its merged
+    ending: WITHDRAWN (the judge took the seal back), READING_CHANGED (a record filed after the seal,
+    `late_records.py`), REJECTED (a station refused it), CANCELLED (its merged
     cross-realm bench was cancelled). Its conclusion does not stand, so it has no verdict document (user 2026-12-29);
     `retrial` is the case that hears it again, None when none was opened (`reweigh_after_rejection`). An early death
     has no flow; the lead who took its mark back (`withdraw_conclusion`) left a retrial, and that says it."""
     from apps.workflow.models import (  # registry: workflow.models reaches this module back through its hooks
+        END_REASON_READING_CHANGED,
         END_REASON_WITHDRAWN,
         ApprovalWorkflowStatus,
     )
@@ -205,7 +208,8 @@ def voided(judgment) -> dict | None:
             or not flow.decides_judgment
             or flow.status not in (ApprovalWorkflowStatus.CANCELLED, ApprovalWorkflowStatus.REJECTED)):
         return None
-    ending = "WITHDRAWN" if flow.end_reason == END_REASON_WITHDRAWN else str(flow.status)
+    ending = {END_REASON_WITHDRAWN: "WITHDRAWN", END_REASON_READING_CHANGED: "READING_CHANGED"}.get(
+        flow.end_reason, str(flow.status))
     return {"ending": ending,
             "retrial": Judgment.objects.filter(retrial_of_id=judgment.pk).order_by("-created_at").first()}
 
@@ -239,6 +243,15 @@ def tell_starter(flow) -> None:
 def has_retrial(judgment) -> bool:
     """A case opened to hear this one again (`retrial_of`) and not withdrawn."""
     return Judgment.objects.filter(retrial_of_id=judgment.pk).exists()
+
+
+def stands(judgment) -> bool:
+    """Whether this concluded case still decides anything: not one that called for a new hearing (RETRY, a wavering
+    scale), not one whose approval ended without passing, not one already heard again."""
+    if judgment.kind != JudgmentKind.ORIGINAL:
+        return True
+    return not (hears_again(case_civilization(judgment), judgment.verdict)
+                or voided(judgment) is not None or has_retrial(judgment))
 
 
 def reweigh_after_rejection(flow, because: str = "REJECTED") -> Judgment | None:
@@ -304,7 +317,8 @@ def _hear_again(judgment, because) -> Judgment | None:
     # A system void, not a deletion: out of the recycle bin and never restorable (user 2026-10-27).
     plan_ids = list(SentencePlan.all_objects.filter(origin_judgment_id=judgment.pk, is_deleted=False)
                     .values_list("pk", flat=True))
-    why = {"REJECTED": "weighing_rejected", "WITHDRAWN": "seal_withdrawn"}.get(because, "approval_cancelled")
+    why = {"REJECTED": "weighing_rejected", "WITHDRAWN": "seal_withdrawn",
+           "READING_CHANGED": "reading_changed"}.get(because, "approval_cancelled")
     why = f"{why}:{judgment.pk}"
     void = system_void(SentenceNode.all_objects.filter(plan_id__in=plan_ids, is_deleted=False), why)
     system_void(SentencePlan.all_objects.filter(pk__in=plan_ids), why, void)

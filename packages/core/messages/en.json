@@ -339,6 +339,7 @@
       "SOUL_DIED": "Death recorded",
       "STATE_CHANGED": "State changed",
       "RECORD_ADDED": "Deed recorded",
+      "DEDICATION_DECIDED": "Dedication decided",
       "JUDGMENT_INITIATED": "Judgment opened",
       "JUDGMENT_CONCLUDED": "Judgment concluded",
       "JUDGMENT_CONCLUSION_WITHDRAWN": "Seal withdrawn by the judge",
@@ -473,6 +474,19 @@
       },
       "not_eligible_by_civ": {
         "cn": "Only for souls being judged or serving a sentence. {{name}} is {{state}} now."
+      },
+      "needs_confirmation": "Another judge or an administrator must confirm it after entry; it does not count until then.",
+      "state_pending": "Awaiting confirmation · not counted",
+      "state_refused": "Not confirmed · not counted",
+      "confirm": "Confirm",
+      "refuse": "Do not confirm",
+      "confirm_late_hint": "The case is sealed, so confirming needs a reason too; the judge who sealed it is notified",
+      "refuse_hint": "Required; the officer who entered it will see it",
+      "confirmed_done": "Confirmed; it counts now",
+      "refused_done": "Noted; this entry does not count",
+      "err": {
+        "already_decided": "This dedication has already been decided",
+        "own_request": "You entered this dedication; someone else must confirm it"
       }
     },
     "life_stages": {
@@ -923,7 +937,8 @@
         "not_diyu": "Only a soul of Diyu walks the thirteen stations.",
         "alive": "A living soul is not on the road.",
         "reason_required": "A reason is needed to move back.",
-        "soul_settled": "This soul is settled; its station can no longer be moved."
+        "soul_settled": "This soul is settled; its station can no longer be moved.",
+        "still_on_trial": "The case is still open; the soul cannot move past Fengdu City yet."
       },
       "move_title": "Move station · {{name}}",
       "move_current": "Now: station {{n}} · {{station}}",
@@ -936,6 +951,7 @@
       "now_card": "Now · station {{n}}",
       "state_passed": "passed",
       "state_ahead": "ahead",
+      "state_skipped": "Not visited",
       "reason_required_mark": "Required",
       "reason_hint_back": "Moving back needs a reason.",
       "reason_hint_forward": "Optional when moving forward.",
@@ -1180,7 +1196,10 @@
     "restore_missing_roles": "Cannot restore: this workflow template names roles that no longer exist ({{roles}}). Restore or recreate them first.",
     "search": "Search name, reason, deleted by or location",
     "all_types": "All types",
-    "no_match": "Nothing matches these filters"
+    "no_match": "Nothing matches these filters",
+    "duplicate_title": "A soul with this name and birth date exists",
+    "duplicate_message": "Since the deletion, another soul with the same name and birth date was registered here. Restoring “{{name}}” leaves two. Restore it anyway?",
+    "duplicate_confirm": "Restore anyway"
   },
   "permissions": {
     "title": "Permission Management",
@@ -1680,7 +1699,12 @@
         "unconnected_exit": "□ Open end = exit not connected · drag from it to a node to connect · or pick a target on the right"
       },
       "hall_select_label": "Hall",
-      "hall_required": "Choose which hall this template is for, then save."
+      "hall_required": "Choose which hall this template is for, then save.",
+      "publish_unstaffed": "Cannot publish: nobody can decide {{nodes}}. Choose another approver, or add an officer with that role to this hall first",
+      "replace_title": "Publishing replaces the current workflow",
+      "replace_built_in": "New approvals of this type will use this template instead of the built-in “{{name}}”. Approvals already running are not affected.",
+      "replace_template": "“{{name}}”, in use now, will be turned off and new approvals of this type will use this template. Approvals already running are not affected.",
+      "replace_confirm": "Replace and publish"
     },
     "templates": "Workflow Templates",
     "select_template": "Select a template to edit",
@@ -1756,7 +1780,9 @@
         "five_heinous_must_fail": "This judgment is passed on one of the five heinous crimes: it cannot be approved.",
         "no_successor": "There is no stop after this one, so the workflow cannot advance.",
         "final_review_required": "Advancing cannot pass the final review: it has to be decided by its approver.",
-        "own_sealed_case": "You sealed the verdict in this case, so someone else has to advance or escalate it."
+        "own_sealed_case": "You sealed the verdict in this case, so someone else has to advance or escalate it.",
+        "signed_elsewhere": "You already decided another stop of this workflow: each stop needs a different person.",
+        "no_approver": "This stop names no approver, so nobody can decide it. Escalate to move the workflow on, and set an approver for this stop in the template."
       },
       "not_your_stop": "This stop is not yours to decide; you can only view it.",
       "end_stop": "The workflow has reached its end node; there is nothing to decide here.",
@@ -1892,7 +1918,8 @@
         "purgatory_review_not_serving": "This soul is not serving a term in purgatory now, so it cannot have a purgatory review",
         "canonization_not_in_heaven": "Only a soul of this hall that is already in heaven can have a canonization review",
         "already_canonized": "This soul has already been canonized",
-        "heresy_trial_no_open_case": "This soul has no open original case, so it cannot have a heresy trial"
+        "heresy_trial_no_open_case": "This soul has no open original case, so it cannot have a heresy trial",
+        "purgatory_review_too_early": "This soul has not yet served a tenth of its term in purgatory, so a review cannot start yet"
       }
     },
     "filter": {
@@ -2196,9 +2223,16 @@
           "pair": "Give a count and a clause together, or neither",
           "count_min": "Count must be a whole number, 1 or more",
           "unknown_enum": "Not one of the allowed values",
-          "category_side": "This category does not fit the chosen side; pick another"
-        }
-      }
+          "category_side": "This category does not fit the chosen side; pick another",
+          "late_reason_required": "The case is sealed; a record filed now needs a reason",
+          "heart_already_weighed": "The heart has been weighed; this life’s records can no longer be added to or changed.",
+          "admitted_in_concluded_case": "A concluded verdict rests on this entry, so it cannot be changed. To correct it, add another entry with a reason.",
+          "soul_archived": "This soul is archived and read-only. Unarchive it to make changes."
+        },
+        "late_reason": "Reason for the late entry",
+        "late_reason_hint": "The case is sealed and its verdict stands. The reason is kept in the book and sent to the judge who sealed it."
+      },
+      "late_shown": "Filed after the seal · {{reason}}"
     },
     "series_effective": "Effective",
     "series_decayed": "Decayed away",
@@ -2596,7 +2630,8 @@
       "rule_error": "The ruling was not saved",
       "not_current_life": "This judgment is from an earlier life; its evidence is not listed here",
       "empty": "No merit or demerit records in this life",
-      "reason_shown": "Reason: {{reason}}"
+      "reason_shown": "Reason: {{reason}}",
+      "records_since_opening": "Records added since the case opened: {{n}}. Read them before you rule."
     },
     "draft": {
       "saved_at": "Autosaved {{time}}",
@@ -3652,7 +3687,10 @@
     "soul_on_sentence_plan_by_civ": {
       "cn": "This soul has a sentence plan in progress; its dispatches follow the plan"
     },
-    "propose_needs_hall": "A dispatch is proposed by the hall the soul is in. Your account belongs to no hall; ask an officer of that hall."
+    "propose_needs_hall": "A dispatch is proposed by the hall the soul is in. Your account belongs to no hall; ask an officer of that hall.",
+    "return_home_can_force": "The judgment there is past its deadline and still open. You can recall the soul by force: the case there is voided and the soul comes home at once.",
+    "return_home_force": "Recall by force",
+    "soul_has_pending_judgment": "The sending hall is already handling this soul’s case; it has to be concluded or withdrawn before the dispatch"
   },
   "crossJudgments": {
     "title": "Cross-Realm Judgment",
@@ -7180,11 +7218,11 @@
     },
     "cross_judgment_concluded": {
       "title": "Cross-realm judgment concluded",
-      "body": "The cross-realm judgment {{title}} has concluded: passed."
+      "body": "The cross-realm judgment {{title}} has ended; the bench passed it. Where the soul goes is decided by the original judgment."
     },
     "cross_judgment_concluded_fail": {
       "title": "Cross-realm judgment concluded",
-      "body": "The cross-realm judgment {{title}} failed."
+      "body": "The cross-realm judgment {{title}} has ended; the bench did not pass it."
     },
     "cross_judgment_cancelled": {
       "title": "Cross-realm judgment cancelled",
@@ -7286,6 +7324,22 @@
       "title": "Approval refused, new case opened",
       "body": "The case you sealed, {{case}} ({{soul}}), was refused in approval. A new case, {{retrial}}, is open."
     },
+    "late_record_filed": {
+      "title": "Record filed after your seal",
+      "body": "{{by}} filed a merit or demerit record for {{soul}} after case {{case}} was sealed. The verdict stands. Reason: {{reason}}"
+    },
+    "late_record_returned": {
+      "title": "The reading changed; the case is back",
+      "body": "{{by}} filed a merit or demerit record for {{soul}} after case {{case}} was sealed. The reading changed, so its approval was stopped and a new case, {{retrial}}, awaits you. Reason: {{reason}}"
+    },
+    "dedication_pending": {
+      "title": "Dedication awaiting confirmation",
+      "body": "{{by}} entered a dedication of merit for {{soul}}. It counts only once another officer confirms it."
+    },
+    "dedication_refused": {
+      "title": "Dedication not confirmed",
+      "body": "{{by}} did not confirm the dedication you entered for {{soul}}; it does not count. Reason: {{reason}}"
+    },
     "appeal_awaiting_decision": {
       "title": "Appeal awaiting your decision",
       "body": "The appeal of {{soul}} on case {{case}} has passed every station and stands. It awaits your decision."
@@ -7373,6 +7427,18 @@
     "workflow_finished_rejected": {
       "title": "The flow you started was refused",
       "body": "The approval flow {{workflow}} you started for soul {{soul}} was refused."
+    },
+    "dispatch_approval_withdrawn": {
+      "title": "Dispatch approval withdrawn",
+      "body": "{{target}} withdrew its approval to receive soul {{soul}}. The dispatch is void and the soul stays in your hall. Reason: {{reason}}"
+    },
+    "dispatch_arrived_for_judgment": {
+      "title": "A soul has arrived for judgment",
+      "body": "Soul {{soul}} has been handed over to your hall and has not been judged. Open a case from the soul’s page."
+    },
+    "judgment_voided_by_recall": {
+      "title": "Case voided: the soul was recalled",
+      "body": "The judgment of soul {{soul}} was past its deadline, so {{tenant}} has recalled the soul and your case is void. Reason: {{reason}}"
     },
     "judgment_flow_ended_for_you": {
       "title": "Approval flow ended",
@@ -8711,7 +8777,8 @@
         "deadline_passed": "The deadline has passed",
         "permission_changed": "Your permissions changed",
         "network": "Network error",
-        "other": "The server didn’t accept it"
+        "other": "The server didn’t accept it",
+        "signed_elsewhere": "You already decided another stop of this workflow, so someone else must decide this one"
       },
       "requester": "the requester",
       "approve_body": {
@@ -9122,6 +9189,7 @@
       "title": "Archive “{{name}}”",
       "read_only": "Archived records are read-only. Unarchive to edit.",
       "reason": "Reason · optional, kept in the audit log",
+      "reason_required": "Reason · required, kept in the audit log",
       "confirm": "Archive",
       "done": "Archived",
       "failed": "Couldn’t archive, please try again",
@@ -9184,7 +9252,6 @@
     "groups": {
       "lifecycle": "Soul lifecycle",
       "workflow": "Approvals",
-      "dispatch": "Dispatch",
       "death_sync": "Death sync",
       "account": "Soul accounts & rebirth",
       "punishment": "Placement plans",
@@ -9709,8 +9776,10 @@
       "hint": {
         "city_god": "Without a default one, a soul from a place no City God covers cannot have a case",
         "judge": "Invite a judge to hear cases",
-        "soul": "Register the first soul"
-      }
+        "soul": "Register the first soul",
+        "admin": "With no hall administrator, a system administrator decides the final review of rebirths and appeals"
+      },
+      "admin": "Hall administrator"
     }
   },
   "earthGods": {
@@ -10768,6 +10837,7 @@
         "sealed_note_retry": "Not a final outcome: a new case is open to hear it again.",
         "hint_retry": "Choose a destination and write the verdict, then seal it. It does not go to approval; a new case opens to hear it again.",
         "voided_withdrawn": "Withdrawn",
+        "voided_reading_changed": "Reading changed",
         "voided_rejected": "Refused in approval",
         "voided_cancelled": "Approval cancelled",
         "voided_note": "This seal did not get through approval. It no longer stands and has no verdict document.",

@@ -648,16 +648,17 @@ class EvidenceAdmissionService:
     @classmethod
     def admitted_in_concluded_case(cls, record) -> bool:
         """Whether a concluded case of this soul's life weighed `record` as evidence: a merit / demerit record of
-        the case's soul and life, on the books when the verdict came, and not ruled not-admitted there. Such a record
+        the case's soul and life, on the books when the verdict came (a dedication: confirmed by then), and not ruled
+        not-admitted there. A case whose conclusion no longer holds (`weighing.stands`) decided nothing. Such a record
         is part of a decided case and no longer edited (user 2026-10-29, item 19); a wrong one is corrected through
         reopening or a settlement correction."""
-        if record.record_type not in cls.SCORED_TYPES:
+        if record.record_type not in cls.SCORED_TYPES or not record.counts:
             return False
         cases = Judgment.all_objects.filter(
             soul_id=record.soul_id, cycle=record.cycle, verdict__isnull=False, is_deleted=False,
-        ).exclude(concluded_at__lt=record.create_time)
+        ).exclude(concluded_at__lt=record.confirmation_decided_at or record.create_time)
         refused = EvidenceAdmission.objects.filter(record=record, admitted=False).values("judgment_id")
-        return cases.exclude(pk__in=refused).exists()
+        return any(weighing.stands(case) for case in cases.exclude(pk__in=refused))
 
     @staticmethod
     def not_admitted_ids(judgment):

@@ -169,6 +169,16 @@ describe("tabs by permission", () => {
 });
 
 describe("功过 and 事件 paging", () => {
+  it("a dedication nobody confirmed yet says it does not count, a late entry says why; an ordinary row says neither", async () => {
+    mockRecords.mockResolvedValue({ data: [{ ...record(1), category: "DEDICATION", confirmation: "PENDING" }, { ...record(2), late_reason: "亲属事后来报" }, record(3)] });
+    await openSoul();
+    fireEvent.press(screen.getByTestId("soul-tab-karma"));
+    expect((await screen.findByTestId("soul-karma-uncounted-r1")).props.children).toBe("待确认 · 不计分");
+    expect(screen.getByTestId("soul-karma-late-r2").props.children).toBe("落印后补记 · 亲属事后来报");
+    expect(screen.queryByTestId("soul-karma-uncounted-r3")).toBeNull();
+    expect(screen.queryByTestId("soul-karma-late-r3")).toBeNull();
+  });
+
   it("功过: 20 at a time from the one unpaged array, 已显示 20 / 25, then the rest and no button", async () => {
     mockRecords.mockResolvedValue({ data: Array.from({ length: 25 }, (_, i) => record(i)) });
     await openSoul();

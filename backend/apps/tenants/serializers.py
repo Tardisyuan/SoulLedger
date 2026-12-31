@@ -271,7 +271,7 @@ class HallSetupGapsSerializer(serializers.Serializer):
     """One row of `GET /tenants/setup-gaps/` (`apps/tenants/setup_gaps.py`); a hall with nothing missing has no row."""
 
     code = serializers.CharField()
-    missing = serializers.ListField(child=serializers.ChoiceField(choices=["city_god", "judge", "soul"]))
+    missing = serializers.ListField(child=serializers.ChoiceField(choices=["city_god", "judge", "admin", "soul"]))
 
 
 class HallViewStartSerializer(serializers.Serializer):

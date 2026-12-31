@@ -78,7 +78,7 @@ EMERGENCY_TEMPLATES = import_module(MIGRATION).EMERGENCY_TEMPLATES
 #: empty `nodes_json` is deliberately ignored there.
 NODES = [{
     "id": "n1", "node_name": "紧急受理", "node_type": "APPEAL",
-    "court_code": "酆都", "approver_role": "", "approver_type": "ROLE",
+    "court_code": "酆都", "approver_role": "ADMIN", "approver_type": "ROLE",
     "node_order": 1,
 }]
 
@@ -120,7 +120,7 @@ def _post_template(client, *, priority, case_type=CaseType.SPECIAL):
     and the engine builds only from the published graph. Returns the POST."""
     response = _save_template(client, priority=priority, case_type=case_type)
     if response.status_code == 201:
-        published = client.post(f"{TEMPLATES}/{response.data['id']}/publish/")
+        published = client.post(f"{TEMPLATES}/{response.data['id']}/publish/", {"confirm": True}, format="json")
         assert published.status_code == 200, published.data
     return response
 

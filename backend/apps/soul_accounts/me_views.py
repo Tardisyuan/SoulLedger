@@ -353,7 +353,7 @@ def build_lives(account, *, past: bool):
     from apps.disposition.models import Disposition
     from apps.judgment.models import Judgment
     from apps.reincarnation.models import Reincarnation
-    from apps.souls.record_models import RecordType, SoulRecord
+    from apps.souls.record_models import COUNTED_Q, RecordType, SoulRecord
 
     soul = account.soul
     cycle_filter = {"cycle__lt": account.cycle} if past else {"cycle": account.cycle}
@@ -368,7 +368,7 @@ def build_lives(account, *, past: bool):
                 life[key].append(row)
 
     put("records", SoulRecord.objects.filter(
-        soul=soul, record_type__in=[RecordType.MERIT, RecordType.DEMERIT], **cycle_filter).order_by("recorded_at"))
+        COUNTED_Q, soul=soul, record_type__in=[RecordType.MERIT, RecordType.DEMERIT], **cycle_filter).order_by("recorded_at"))
     put("judgments", Judgment.objects.filter(soul=soul, **cycle_filter).select_related("judge").order_by("created_at"))
     put("dispositions", Disposition.objects.filter(soul=soul, **cycle_filter)
         .select_related("destination_realm").order_by("created_at"))

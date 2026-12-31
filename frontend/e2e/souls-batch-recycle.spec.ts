@@ -1,4 +1,4 @@
-import { test, expect, setupAuthenticatedPage, SOULS } from "./fixtures";
+import { test, expect, setupAuthenticatedPage, SOULS, zh } from "./fixtures";
 
 /**
  * /souls batch bar (规范 v1 §3.1「有接口」): POST /souls/batch-recycle/, all
@@ -21,9 +21,10 @@ test.describe("Souls batch recycle", () => {
     await expect(dialog).toContainText("将 2 个灵魂移入回收站？");
     await expect(dialog).toContainText("会移入回收站，不会真的抹去");
     expect(api.countOf("POST", "/souls/batch-recycle/")).toBe(0);
+    await dialog.getByLabel(zh("records.archive.reason_required")).fill("录重了");
     await dialog.getByRole("button", { name: "移入回收站" }).click();
 
-    await expect.poll(() => api.lastCall("POST", "/souls/batch-recycle/")?.body).toEqual({ ids: [SOULS[0].id, SOULS[1].id] });
+    await expect.poll(() => api.lastCall("POST", "/souls/batch-recycle/")?.body).toEqual({ ids: [SOULS[0].id, SOULS[1].id], reason: "录重了" });
     await expect(dialog).toBeHidden();
     await expect(bar(page)).toHaveCount(0);
   });
@@ -39,6 +40,7 @@ test.describe("Souls batch recycle", () => {
     await page.getByRole("checkbox", { name: `选择「${SOULS[1].name}」` }).check();
     await bar(page).getByRole("button", { name: "移入回收站" }).click();
     const dialog = page.getByRole("dialog");
+    await dialog.getByLabel(zh("records.archive.reason_required")).fill("录重了");
     await dialog.getByRole("button", { name: "移入回收站" }).click();
 
     const alert = dialog.getByRole("alert");

@@ -188,7 +188,9 @@ def test_the_target_hall_withdraws_its_approval_and_the_sender_is_told(world, dj
     record = DispatchRecord.all_objects.get(pk=record.pk)
     assert record.status == DispatchStatus.CANCELLED and record.decision_reason == REASON
     assert SoulEvent.objects.filter(soul=world["soul"], payload__action="DISPATCH_CANCELLED").exists()
-    assert UserNotification.objects.filter(user=world["mod_a"], related_id=str(record.pk)).exists()
+    note = UserNotification.objects.get(user=world["mod_a"], related_id=str(record.pk))
+    # 撤回批准不是驳回(走查 2 小 11):列表写「已取消」,通知此前却说「被驳回」。
+    assert "撤回" in note.message and "驳回" not in note.title + note.message and REASON in note.message
     again = world["client_b"].post(url, {"reason": REASON}, format="json")
     assert again.status_code == 409 and again.data["code"] == "not_cancellable"
 

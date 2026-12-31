@@ -8,7 +8,8 @@
 的账:期初取余额(衰减后)、本期取原值,差额无处可去。所以四柱全用原值,并在
 页面上写明。
 
-只有 MERIT / DEMERIT 两类记入;JUDGMENT / DISPOSITION 是证据行,没有收支方向。
+只有 MERIT / DEMERIT 两类记入;JUDGMENT / DISPOSITION 是证据行,没有收支方向。还没确认、或没被确认的回向
+不记入(`COUNTED_Q`)—— 它没有计分。
 
 月份边界按 `settings.TIME_ZONE`(UTC)切。每行带一个同样按 UTC 切的 `day`,前端
 按它分组 —— 前端若按浏览器时区自己切日,午夜附近的一条会落进与月份边界不一致的
@@ -26,7 +27,7 @@ from django.utils import timezone
 
 from apps.core.shard_reads import soul_ids
 from apps.core.tenant import scope_to_tenant
-from apps.souls.record_models import RecordCategory, RecordType, SoulRecord
+from apps.souls.record_models import COUNTED_Q, RecordCategory, RecordType, SoulRecord
 
 MONTH_RE = re.compile(r"^(\d{4})-(0[1-9]|1[0-2])$")
 PAGE_SIZE = 20
@@ -88,7 +89,7 @@ def journal_records(request, *, month: str, civilization: str = "", category: st
     start, end = month_bounds(month)
 
     qs = scope_to_tenant(
-        SoulRecord.objects.filter(record_type__in=(RecordType.MERIT, RecordType.DEMERIT))
+        SoulRecord.objects.filter(COUNTED_Q, record_type__in=(RecordType.MERIT, RecordType.DEMERIT))
         .exclude(soul_id__in=soul_ids(is_deleted=True)),  # by id, not a join (PREP-stage5 M3)
         request,
     )

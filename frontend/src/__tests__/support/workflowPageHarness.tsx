@@ -59,7 +59,7 @@ export const mockT = jest.fn((key: string) => key);
 
 /** Mutable stand-in for the signed-in user; assign `mockSession.user` in a test
  *  to change who the page thinks is looking at it. Reset before every test. */
-export const mockSession: { user: { role: string; permissions?: string[] } | null } = {
+export const mockSession: { user: { role: string; permissions?: string[]; tenant?: { civilization: string } } | null } = {
   user: { role: "ADMIN" },
 };
 

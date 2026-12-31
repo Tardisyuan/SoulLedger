@@ -1,4 +1,5 @@
 import { CIVILIZATION_SHORT_CODES } from "@soulledger/core/config/civilizations";
+import { DIYU_BRANCHES } from "@soulledger/core/domain/diyuStations";
 
 /**
  * 冥界地图(规范 v4 第七批 S07 / 第八批第 3 条):Design 交付的四张 SVG(`public/v4/maps/`,文明 × 深浅)
@@ -194,10 +195,9 @@ export function diyuVisits(
 ): MapVisit[] {
   const at = stations.indexOf(station ?? "");
   if (at < 0) return [];
-  const branches = new Set(["EIGHTEEN_HELLS", "LOTUS_TERRACE"]);
   const visits: MapVisit[] = stations
     .slice(0, at)
-    .filter((s) => !branches.has(s))
+    .filter((s) => !DIYU_BRANCHES.has(s))
     .map((id) => ({ id, current: false }));
   const courts = path.filter((p) => p.realm_code?.startsWith("DY_COURT_"));
   const inCourt = station === "FENGDU_CITY" && courts.some((c) => c.left_at === null);

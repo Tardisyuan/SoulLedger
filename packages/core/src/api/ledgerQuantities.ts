@@ -270,3 +270,7 @@ export const QUANTITY_ALIASES: readonly QuantityAlias[] = [
   { reading: { kind: "BALANCE", field: "demerit" }, summary: "demerit_score", inheritance: "inherited_demerit" },
   { reading: { kind: "BALANCE", field: "balance" }, summary: "karmic_balance", inheritance: null },
 ];
+
+/** 这一条是否计分:待确认(PENDING)与未获确认(REFUSED)的回向不计。与后端 `SoulRecord.counts` 同一条规则。 */
+export const recordCounts = (r: { confirmation?: string }): boolean =>
+  r.confirmation !== "PENDING" && r.confirmation !== "REFUSED";

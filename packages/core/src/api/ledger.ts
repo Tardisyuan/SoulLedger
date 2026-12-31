@@ -199,7 +199,18 @@ export const READING_KINDS_AGREE: KindsAgree<LedgerReading["kind"], LedgerReadin
  * `statute_snapshot`: the statute as it read the day it was cited, null = 没引。The two weights are null for a reader
  * the scores are withheld from (`apps/souls/serializers.py::ledger_body_for`: VIEWER, P-02, or a FieldPermission rule).
  */
-export type LedgerRecord = Schemas["LedgerRecordSummary"];
+export type LedgerRecord = Schemas["LedgerRecordSummary"] & RecordConfirmation;
+
+/**
+ * 超度回向的确认:录的人(`confirmation_asked_by`)之外的一名官员确认才计分。"" = 不用确认的普通功过。
+ * `late_reason`:案子落印之后补记的理由,"" = 不是补记。
+ */
+export interface RecordConfirmation {
+  confirmation: string;
+  confirmation_note: string;
+  confirmation_asked_by: number | null;
+  late_reason: string;
+}
 
 /** `SoulRecord.statute_snapshot`(apps/judgment/snapshot.record_snapshot):引用时冻结的律条。 */
 export type StatuteSnapshot = Schemas["StatuteSnapshot"];

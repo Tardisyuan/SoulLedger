@@ -33,7 +33,7 @@ def _threshold(node) -> int:
     return max(1, min(k, n)) if n else 0
 
 
-def _matches(slot: dict, user) -> bool:
+def matches(slot: dict, user) -> bool:
     if slot.get("approver_type") == "ACTOR":
         actor_id = slot.get("approver_actor_id")
         return actor_id is not None and str(getattr(user, "actor_id", None)) == str(actor_id)
@@ -48,18 +48,29 @@ def designates_anybody(node) -> bool:
         s.get("approver_actor_id") or s.get("approver_role")) for s in node.signers_json or [])
 
 
+def open_slots(node) -> list[tuple[int, dict]]:
+    """The slots nobody has signed yet, with their indexes."""
+    signed = {s["signer"] for s in node.signatures_json or []}
+    return [(index, slot) for index, slot in enumerate(node.signers_json or []) if index not in signed]
+
+
+def named(slot: dict) -> dict:
+    """What a slot names, as `stand_in` takes it: a deity, a role, or neither."""
+    kind = slot.get("approver_type")
+    return {"actor_id": slot.get("approver_actor_id") if kind == "ACTOR" else None,
+            "role": slot.get("approver_role") if kind == "ROLE" else None}
+
+
 def open_slot(node, user) -> int | None:
     """The index of the first unsigned slot `user` fills, or None.
 
     A user who has already signed any slot of this node gets None: one person
     is one signature, even when two slots name the same role.
     """
-    signed = {s["signer"] for s in node.signatures_json or []}
     if any(str(s.get("user_id")) == str(user.pk) for s in node.signatures_json or []):
         return None
-    for index, slot in enumerate(node.signers_json or []):
-        if index not in signed and (_matches(slot, user) or (
-                slot.get("approver_type") == "ACTOR" and stand_in.may_stand_in(node, slot.get("approver_actor_id"), user))):
+    for index, slot in open_slots(node):
+        if matches(slot, user) or stand_in.may_stand_in(node, user, **named(slot)):
             return index
     return None
 

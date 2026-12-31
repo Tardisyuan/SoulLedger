@@ -383,8 +383,15 @@ class SoulRecordSerializer(serializers.ModelSerializer):
             # V5 structure: article link (snapshot taken by save, read-only
             # here), life stage, and where the record came from.
             "statute", "statute_snapshot", "life_stage", "evidence_source", "evidence_note",
+            # 落印之后补记 / 修改的理由;落印之前写的不收(`apps/judgment/late_records.py`)。
+            "late_reason",
+            # 回向的确认(`POST …/records/{id}/confirm/`);PENDING / REFUSED 不计分。
+            "confirmation", "confirmation_asked_by", "confirmation_decided_by", "confirmation_decided_at",
+            "confirmation_note",
         ]
-        read_only_fields = ["id", "recorded_at", "cycle", "statute_snapshot"]
+        read_only_fields = ["id", "recorded_at", "cycle", "statute_snapshot", "confirmation",
+                            "confirmation_asked_by", "confirmation_decided_by", "confirmation_decided_at",
+                            "confirmation_note"]
         extra_kwargs = {
             # PositiveIntegerField maps to min_value=0; a count of 0 occasions
             # is not a record of anything.
@@ -407,6 +414,13 @@ class SoulRecordSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError({
                 "statute": f"{statute.code} belongs to another hall's statute book, not this soul's.",
             }, code="statute_other_hall")
+
+    def validate_record_type(self, value):
+        """The API files deeds. JUDGMENT / DISPOSITION rows score nothing and mislead the ledger (walk 3-小10); a row
+        that already is one may be edited without changing its type."""
+        if value not in (RecordType.MERIT, RecordType.DEMERIT) and value != getattr(self.instance, "record_type", None):
+            raise serializers.ValidationError("Only merit and demerit records are entered by hand.")
+        return value
 
     def validate_category(self, value):
         """改判补偿 is written only by an amended appeal (apps/judgment/appeals.py), never by hand, and a
@@ -1255,7 +1269,7 @@ class SoulBatchRecycleSerializer(serializers.Serializer):
     # Same column the single delete writes (SoftDeleteMixin.delete_reason,
     # max_length=500) — bounded here because PostgreSQL enforces the width
     # and SQLite does not.
-    reason = serializers.CharField(max_length=500, required=False, default="", allow_blank=True)
+    reason = serializers.CharField(max_length=500)
 
     def validate_ids(self, value):
         # Refused rather than de-duplicated: a duplicate means the caller's
@@ -1387,6 +1401,14 @@ class SoulImportFileErrorSerializer(ProblemSerializer):
     columns = serializers.ListField(child=serializers.CharField(), required=False)
     max_rows = serializers.IntegerField(required=False)
     max_bytes = serializers.IntegerField(required=False)
+
+
+class DedicationDecisionSerializer(serializers.Serializer):
+    """`POST /souls/{id}/records/{record_id}/confirm/`."""
+
+    decision = serializers.ChoiceField(choices=["CONFIRM", "REFUSE"])
+    # 不予确认必填;案子已落印时确认也必填(补记的理由,录的时候写过就不用再写)。
+    reason = StrictTextField(max_length=500, allow_blank=True, default="")
 
 
 class SoulStationMoveSerializer(serializers.Serializer):

@@ -5,7 +5,7 @@ import { formatListDate } from "@soulledger/core/domain/dates";
 import { MissingValue } from "@/src/components/ui/DomainValue";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { Figure } from "@/src/components/ledger/QuantityFigure";
-import { SUMMARY_QUANTITIES } from "@soulledger/core/api/ledgerQuantities";
+import { SUMMARY_QUANTITIES, recordCounts } from "@soulledger/core/api/ledgerQuantities";
 import { civKey } from "@soulledger/core/domain/sentenceNodeStates";
 // Karma reads as a signed ledger, so the sign is part of the value, not decoration.
 import { signedNumber, signedTone } from "@soulledger/core/domain/signedNumber";
@@ -152,7 +152,7 @@ export function LedgerPanel({ ledger, civilization }: { ledger: QueueLedger; civ
       <DataGrid<QueueLedgerRecord>
         caption={t("judgment.queue.ledger")}
         columns={columns}
-        data={ledger.records.filter((row) => row.type === "MERIT" || row.type === "DEMERIT")}
+        data={ledger.records.filter((row) => (row.type === "MERIT" || row.type === "DEMERIT") && recordCounts(row))}
         keyExtractor={(row, i) => row.id ?? String(i)}
         emptyMessage={t("judgment.queue.ledger_empty")}
       />

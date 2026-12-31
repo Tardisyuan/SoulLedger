@@ -3,6 +3,7 @@ Serializers for workflow app.
 """
 from datetime import timedelta
 
+from django.db import transaction
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
@@ -22,6 +23,7 @@ from apps.workflow.models import (
 )
 from apps.workflow.node_shape import normalize_template_node
 from apps.workflow.segments import PHASES
+from apps.workflow.versioning import draft_of, in_service, save_draft, take_service, working_nodes
 
 
 class TemplateSignerSerializer(serializers.Serializer):
@@ -228,14 +230,10 @@ class WorkflowTemplateSerializer(serializers.ModelSerializer):
         return obj.published_version.number if obj.published_version_id else None
 
     def get_draft_version(self, obj) -> int | None:
-        from apps.workflow.versioning import draft_of
-
         draft = draft_of(obj) if obj.pk else None
         return draft.number if draft else None
 
     def to_representation(self, instance):
-        from apps.workflow.versioning import working_nodes
-
         data = super().to_representation(instance)
         data["nodes"] = WorkflowTemplateNodeSerializer(
             working_nodes(instance), many=True
@@ -262,8 +260,6 @@ class WorkflowTemplateSerializer(serializers.ModelSerializer):
         return attrs
 
     def _save_nodes(self, template, nodes):
-        from apps.workflow.versioning import save_draft
-
         request = self.context.get("request")
         save_draft(template, nodes, user=getattr(request, "user", None))
 
@@ -276,10 +272,25 @@ class WorkflowTemplateSerializer(serializers.ModelSerializer):
 
     def update(self, instance, validated_data):
         nodes = validated_data.pop("nodes_json", None)
-        template = super().update(instance, validated_data)
-        if nodes is not None:
-            self._save_nodes(template, nodes)
+        confirm = WorkflowTemplateConfirmSerializer(data=self.initial_data)
+        confirm.is_valid(raise_exception=True)
+        served = (in_service(instance), instance.civilization, instance.case_type)
+        with transaction.atomic():
+            template = super().update(instance, validated_data)
+            # Switched on, or moved to another case type, it takes another flow's place as a publish does.
+            if served != (in_service(template), template.civilization, template.case_type):
+                take_service(template, was_in_service=False, confirmed=confirm.validated_data["confirm"])
+            if nodes is not None:
+                self._save_nodes(template, nodes)
         return template
+
+
+class WorkflowTemplateConfirmSerializer(serializers.Serializer):
+    """`POST /workflow/templates/{id}/publish/`."""
+
+    confirm = serializers.BooleanField(
+        required=False, default=False,
+        help_text="已看过 409 `replaces_active` 列出的流程,确认换成这一份。")
 
 
 class WorkflowTemplateVersionSerializer(serializers.ModelSerializer):
@@ -596,6 +607,8 @@ class ApprovalNodeSerializer(serializers.ModelSerializer):
     cosigners = serializers.SerializerMethodField()
     waiting_on_cosigner = serializers.SerializerMethodField()
     # 第四十三批: which realm's segment (its order, 1 = this realm) and the station's number inside it.
+    #: What the timeout does here: `timeout_action`, but ESCALATE where an AUTO_REJECT is not a clock's to give.
+    timeout_effect = serializers.CharField(read_only=True)
     segment_order = serializers.IntegerField(source="segment.order", read_only=True, allow_null=True, default=None)
     order_in_segment = serializers.SerializerMethodField()
     jump_target_of = serializers.SerializerMethodField()
@@ -706,6 +719,7 @@ class ApprovalNodeSerializer(serializers.ModelSerializer):
             "decision_history",
             "timeout_hours",
             "timeout_action",
+            "timeout_effect",
             "timeout_role",
             "activated_at",
             "timed_out_at",
