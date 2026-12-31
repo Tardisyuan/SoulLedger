@@ -197,7 +197,7 @@ DC="docker compose -f docker-compose.yml -f docker-compose.production.yml"
 | `sync_permissions`(先 `--dry-run`) | 每次部署后 | 安全:只补缺失的权限码名,不碰已有行(`perm/management/commands/sync_permissions.py`) |
 | `snapshot_balances` | 带 `ledger` 0002 的那次部署,跑一次 | 安全,覆盖当月一行,不补更早月份(下文 部署后一节) |
 | 创建第一个管理员 | 首次 | `createsuperuser` 创建的用户 `role` **不是** `ADMIN`,是默认的 `VIEWER`、不绑殿(`role` 默认值 `apps/authentication/models.py` 的 `UserRole.VIEWER`;代码里没有任何地方读 `is_superuser`)。建完要把它的 `role` 改成 `ADMIN`(不绑殿即全局管理员)。公开注册 `/auth/register/` 已于 2026-10-27 删除。`seed_dev_users` 只在 `DEBUG=True` 下可用,**不是**生产建号的办法 |
-| 第二位系统管理员 | 首次上线后尽早;**在任的至少保留两位** | 系统管理员在界面和接口里都不能指派。只有一位时,那一位丢了验证器和恢复码、或忘了密码而邮箱没验证,就没有人能在界面上救回来(个人中心会一直提醒)。先建账号:`shell -c "from apps.authentication.models import User; User.objects.create_user('<用户名>', '<邮箱>', role='SYSTEM_ADMIN')"`,再给它密码:`$DC exec -e SYSTEM_ADMIN_USERNAME=<用户名> backend python manage.py bootstrap_system_admin`(随机密码只显示一次,首次登录须改)。种子里的 `sysadmin` 没有邮箱,也要补上并验证 |
+| 第二位系统管理员 | 首次上线后尽早;**在任的至少保留两位** | 系统管理员在界面和接口里都不能指派。只有一位时,那一位丢了验证器和恢复码、或忘了密码而邮箱没验证,就没有人能在界面上救回来(个人中心会一直提醒)。先建账号:`shell -c "from apps.authentication.models import User; User.objects.create_user('<用户名>', '<邮箱>', role='SYSTEM_ADMIN')"`,再给它密码:`$DC exec -e SYSTEM_ADMIN_USERNAME=<用户名> -e SYSTEM_ADMIN_PASSWORD_FILE= -e SYSTEM_ADMIN_PASSWORD= backend python manage.py bootstrap_system_admin`(两个密码变量清空,免得和第一位用同一个密码;随机密码只显示一次,首次登录须改)。种子里的 `sysadmin` 没有邮箱,也要补上并验证 |
 | `reset_officer_mfa` / `bootstrap_system_admin --reset` | 系统管理员丢了验证器 / 忘了密码 | 只能在服务器上跑;前者关掉两步验证,后者换一个新密码 |
 | `setup_matrix`(开聊天后) | 见 §1.4 | 幂等 |
 | `create_api_key <名称> --tenant CN_DIYU`(死亡同步外部系统) | 按需 | 正常运维命令,密钥只显示一次(**输出格式:未核实**) |
