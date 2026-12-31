@@ -12,6 +12,7 @@ from rest_framework.response import Response
 from apps.actors.models import Actor
 from apps.core.exports import export_csv
 from apps.core.idempotency import idempotent
+from apps.core.locale import in_request_language
 from apps.core.permissions import CodenamePermission
 from apps.core.problems import Problem, ProblemSerializer, problem
 from apps.core.request_local import clear_current_user, set_current_request, set_current_user
@@ -92,6 +93,12 @@ def hide_others_drafts(qs, user):
     if is_tenant_exempt(user):
         return qs
     return qs.exclude(Q(status=DispatchStatus.DRAFT) & ~Q(dispatched_by=user))
+
+
+#: `_not_target_or_403`'s verbs, as the Chinese refusal says them.
+_TARGET_ONLY_ZH = {
+    "approve": "批准这份调拨", "reject": "驳回这份调拨", "execute": "执行这份调拨", "withdraw approval of": "撤回这份调拨的批准",
+}
 
 
 class DispatchRecordViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUserViewSetMixin, viewsets.ModelViewSet):
@@ -324,7 +331,8 @@ class DispatchRecordViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUs
         if not reaches_hall(request.user, record.source_tenant_id):
             tenant = self._requester_tenant(request)
             if tenant is None or record.source_tenant_id != tenant.pk:
-                return problem(status.HTTP_403_FORBIDDEN, None, "Only the proposing tenant may edit this dispatch")
+                return problem(status.HTTP_403_FORBIDDEN, None, in_request_language(
+                    "只有发起殿能改这份调拨。", "Only the hall that proposed this dispatch can edit it."))
         # 目标殿据以批准的理由,批准 / 执行之后不能再改(RBAC 严查 2026-10-29 L2)。ADMIN 也一样。
         if record.status not in (DispatchStatus.DRAFT, DispatchStatus.PROPOSED):
             return problem(status.HTTP_409_CONFLICT, "reason_locked",
@@ -339,16 +347,20 @@ class DispatchRecordViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUs
     @staticmethod
     def _not_target_or_403(request, record, verb):
         """批准 / 驳回 / 执行只给目标殿。无殿 ADMIN 视为满足(决定 25,与 `cancel`、`create` 一致)。"""
+        only_target = in_request_language(
+            f"只有目标殿能{_TARGET_ONLY_ZH[verb]}。", f"Only the target hall can {verb} this dispatch.",
+        )
         # 绑殿 ADMIN 不算:它在别殿的提案上仍是第三方,不能借 ADMIN 身份替目标殿拍板。
         if reaches_hall(request.user, record.target_tenant_id):  # SYSTEM_ADMIN; civilization ADMIN of the target
             return None
         if is_hall_less_admin(request.user):
-            return problem(403, None, f"Only target tenant can {verb} dispatch")
+            return problem(403, None, only_target)
         tenant = getattr(request, "tenant", None)
         if record.source_tenant != tenant and record.target_tenant != tenant:
-            return problem(403, None, "Not authorized to modify this dispatch")
+            return problem(403, None, in_request_language(
+                "这份调拨与你的殿无关。", "This dispatch does not involve your hall."))
         if record.target_tenant != tenant:
-            return problem(403, None, f"Only target tenant can {verb} dispatch")
+            return problem(403, None, only_target)
         return None
 
     def _requester_tenant(self, request):

@@ -29,6 +29,8 @@ import datetime
 import re
 from typing import NamedTuple
 
+from apps.core.locale import in_request_language
+
 _LEGACY_STR_RE = re.compile(r"^(-?\d{1,6})-(\d{1,2})-(\d{1,2})$")
 
 
@@ -55,21 +57,25 @@ def validate_historical_date(year, month, day) -> None:
     if not isinstance(year, int) or isinstance(year, bool):
         raise ValueError(f"year must be an integer, got {year!r}")
     if year == 0:
-        raise ValueError(
+        raise ValueError(in_request_language(
+            "没有公元 0 年。公元前用负数:-1 是公元前 1 年,-612 是公元前 612 年。",
             "year 0 does not exist — there is no year between 1 BCE and 1 CE. "
-            "Use signed years instead, e.g. -1 = 1 BCE, -612 = 612 BCE."
-        )
+            "Use signed years instead, e.g. -1 = 1 BCE, -612 = 612 BCE.",
+        ))
     if month is None:
         if day is not None:
             raise ValueError("day requires month")
         return
     if not isinstance(month, int) or isinstance(month, bool) or not (1 <= month <= 12):
-        raise ValueError(f"month must be between 1 and 12, got {month!r}")
+        raise ValueError(in_request_language(
+            f"月份只能是 1 到 12,填的是 {month}。", f"month must be between 1 and 12, got {month!r}"))
     if day is None:
         return
     max_day = calendar.monthrange(_astronomical_year(year), month)[1]
     if not isinstance(day, int) or isinstance(day, bool) or not (1 <= day <= max_day):
-        raise ValueError(f"day must be between 1 and {max_day} for month {month}, got {day!r}")
+        raise ValueError(in_request_language(
+            f"{month} 月只有 {max_day} 天,填的是 {day}。",
+            f"day must be between 1 and {max_day} for month {month}, got {day!r}"))
 
 
 def parse_historical_date(value):
@@ -105,7 +111,8 @@ def parse_historical_date(value):
     elif isinstance(value, str):
         m = _LEGACY_STR_RE.match(value.strip())
         if not m:
-            raise ValueError(f"unrecognised date string: {value!r}")
+            raise ValueError(in_request_language(
+                f"看不懂的日期「{value}」,请写成 年-月-日。", f"unrecognised date string: {value!r}"))
         year, month, day = int(m.group(1)), int(m.group(2)), int(m.group(3))
 
     else:

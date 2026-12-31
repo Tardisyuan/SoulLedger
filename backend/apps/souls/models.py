@@ -16,6 +16,7 @@ from apps.core.civilization import (  # noqa: F401  re-exported
     Civilization,
 )
 from apps.core.dates import hall_today
+from apps.core.locale import in_request_language
 from apps.core.models import AuditUserFields
 from apps.souls import acheron
 from apps.souls.dates import ERROR, check_not_future, check_soul_dates, parse_historical_date, to_legacy_date
@@ -415,7 +416,8 @@ class Soul(ArchivableMixin, AuditUserFields, models.Model):
         # Enforce tenant requirement on creation
         if is_new and self.tenant_id is None:
             from django.core.exceptions import ValidationError
-            raise ValidationError("Tenant is required when creating a Soul.")
+            raise ValidationError(in_request_language(
+                "先进入一座殿,再登记灵魂。", "Choose a hall before registering a soul."), code="no_tenant")
         # 停用的殿不收新灵魂(2026-10-25 用户决定):数据都留着,只是不再登记。
         if is_new and not self.tenant.is_active:
             from django.core.exceptions import ValidationError
