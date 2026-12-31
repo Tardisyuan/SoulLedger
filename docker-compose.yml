@@ -120,7 +120,9 @@ services:
   # pushes). AOF fsync once a second: a crash loses at most ~1 s of enqueues.
   redis:
     image: redis:7-alpine
-    command: redis-server --appendonly yes --appendfsync everysec
+    # noeviction: db 0 holds lockouts and locks. Full, Redis refuses writes and says so; without a limit it grew until
+    # the container was killed.
+    command: redis-server --appendonly yes --appendfsync everysec --maxmemory 192mb --maxmemory-policy noeviction
     volumes:
       - redis_data:/data
     restart: unless-stopped

@@ -15,6 +15,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import TokenError
 
+from apps.authentication.throttles import RefreshThrottle
 from apps.core.cache import count_in_window
 from apps.core.idempotency import idempotent
 from apps.core.problems import ProblemSerializer, problem
@@ -215,6 +216,7 @@ def finish_first_step(account, soul_code, *, rate_keys, ip, user_agent, device_t
 class SoulRefreshView(APIView):
     authentication_classes = []
     permission_classes = [AllowAny]
+    throttle_classes = [RefreshThrottle]
 
     @extend_schema(request=SoulRefreshRequestSerializer,
                    responses={200: SoulTokenPairSerializer, 401: SoulErrorSerializer})

@@ -22,7 +22,7 @@ services:
           memory: 1g
 
   redis:
-    command: redis-server --appendonly yes --appendfsync everysec --requirepass ${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}
+    command: redis-server --appendonly yes --appendfsync everysec --maxmemory 192mb --maxmemory-policy noeviction --requirepass ${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}
     environment:
       # redis-cli reads it: the base healthcheck then authenticates.
       REDISCLI_AUTH: ${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}

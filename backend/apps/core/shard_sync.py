@@ -390,7 +390,8 @@ def _on_write(sender, using="default", **kwargs):
     conn = transaction.get_connection(using)
     if conn.in_atomic_block and any(func is _enqueue for _, func, _ in conn.run_on_commit):
         return  # already queued for this transaction
-    transaction.on_commit(_enqueue, using=using)
+    # robust: the write is committed; Redis being away must not answer 503 to it. The ten-minute run copies it.
+    transaction.on_commit(_enqueue, using=using, robust=True)
 
 
 def _copy_hall(sender, instance, using="default", raw=False, **kwargs):

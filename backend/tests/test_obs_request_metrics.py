@@ -14,6 +14,7 @@ from unittest import mock
 
 import pytest
 from celery.signals import task_postrun
+from django.conf import settings
 from django.test import override_settings
 
 from apps.core import health, obs
@@ -109,8 +110,10 @@ def test_a_flush_is_one_pipeline_into_the_total_and_the_hour_bucket(monkeypatch)
     obs.record_request("GET", "health/", 200, 5)
     assert obs.flush() is True
     keys = {c[1] for c in calls if c[0] == "hincrby"}
-    assert obs.TOTAL_KEY in keys and any(k.startswith("obs:h:") for k in keys)
-    assert ("hincrby", obs.TOTAL_KEY, "http|GET|health/|2xx", 1) in calls
+    names = {k.removeprefix(f"{settings.CACHE_KEY_PREFIX}:")[:6] for k in keys}
+    assert names == {"obs:to", "obs:h:", "obs:d:"} and not any(k.startswith("obs:") for k in keys)
+    assert {c[2] for c in calls if c[0] == "expire"} == {48 * 3600, 35 * 24 * 3600}
+    assert ("hincrby", obs.key(obs.TOTAL_KEY), "http|GET|health/|2xx", 1) in calls
     assert calls[-1] == ("execute",) and sum(c[0] == "execute" for c in calls) == 1
     assert obs.pending() == {}
 

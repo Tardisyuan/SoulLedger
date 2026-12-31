@@ -16,6 +16,7 @@ from django.core.cache import caches
 from django.core.cache.backends.base import DEFAULT_TIMEOUT
 from django.core.cache.backends.redis import RedisCache
 from django.utils.connection import ConnectionProxy
+from django.utils.functional import cached_property
 
 logger = logging.getLogger(__name__)
 
@@ -32,19 +33,39 @@ def _redis_errors():
     return (RedisError, OSError)
 
 
-class FailOpenRedisCache(RedisCache):
+_clients: dict = {}
+
+
+class SharedPoolRedisCache(RedisCache):
+    """`RedisCache` on one connection pool per process. Django builds a cache object per thread or async context, so
+    under daphne every request built its own pool and opened (and dropped) its own connection to Redis. redis-py's
+    pool is thread-safe and notices a fork."""
+
+    @property
+    def _pool_key(self):
+        return tuple(self._servers), repr(sorted(self._options.items()))
+
+    @cached_property
+    def _cache(self):
+        return _clients.setdefault(self._pool_key, self._class(self._servers, **self._options))
+
+
+#: {pool key: monotonic time until which Redis is left alone}. Per process, like the pool: kept on the cache object,
+#: every request after an outage began paid the timeout again.
+_down_until: dict = {}
+
+
+class FailOpenRedisCache(SharedPoolRedisCache):
     """`RedisCache` whose failures are misses: get -> default, writes -> dropped (logged, then quiet for
     RETRY_COOLDOWN). Only for the `data` alias; state must not fail open."""
 
-    _down_until = 0.0
-
     def _guard(self, fallback, method, *args, **kwargs):
-        if time.monotonic() < self._down_until:
+        if time.monotonic() < _down_until.get(self._pool_key, 0.0):
             return fallback
         try:
             return getattr(super(), method)(*args, **kwargs)
         except _redis_errors() as e:
-            self._down_until = time.monotonic() + RETRY_COOLDOWN
+            _down_until[self._pool_key] = time.monotonic() + RETRY_COOLDOWN
             logger.warning("data cache unavailable (%s: %s); serving uncached for %ss", type(e).__name__, e,
                            RETRY_COOLDOWN)
             return fallback
@@ -77,8 +98,8 @@ class FailOpenRedisCache(RedisCache):
         return self._guard(False, "touch", key, timeout, version)
 
 
-def count_in_window(cache, key, timeout):
-    """One more in a sliding window -> the new count. `add` + `incr`, atomic in Redis: a read, then `set(n + 1)`, let
+def count_in_window(cache, key, timeout, sliding=True):
+    """One more in a window -> the new count. Sliding: each one pushes the end back; else it runs from the first. `add` + `incr`, atomic in Redis: a read, then `set(n + 1)`, let
     parallel failures all read the same n and spend one try between them."""
     cache.add(key, 0, timeout=timeout)
     try:
@@ -86,6 +107,8 @@ def count_in_window(cache, key, timeout):
     except ValueError:  # expired between the two calls
         cache.add(key, 1, timeout=timeout)
         n = 1
-    # Each one pushes the end of the window back.
-    cache.touch(key, timeout)
+    # n == 1 also in a fixed window: Django's `incr` is EXISTS then INCR, and a key that expires between the two is
+    # made anew without a TTL -- a count that never ends, i.e. a lockout for good.
+    if sliding or n == 1:
+        cache.touch(key, timeout)
     return n

@@ -256,9 +256,22 @@ class TestDockerConfiguration:
         types = re.search(r"^\s*gzip_types ([^;]+);", content, re.M).group(1).split()
         assert re.search(r"^    gzip on;", content, re.M) and "gzip_proxied any;" in content
         assert "application/json" in types and "text/event-stream" not in types and "*" not in types
-        for opening in ("location /api/v1/auth/ {", "location ~ ^/api/v1/(soul-auth|me/mfa|me/device-login)/ {"):
+        for opening in ("location /api/v1/auth/ {", "location ~ ^/api/v1/auth/(login|", "location ~ ^/api/v1/(soul-auth|me/mfa|me/device-login)/ {"):
             block = content[content.index(opening):]
             assert "gzip off;" in block[:block.index("}")], opening
+
+    def test_nginx_holds_only_the_routes_that_can_be_guessed_at_to_five_a_minute(self):
+        """All of /api/v1/auth/ was: a few officers behind one address, each opening the web app, got 503s."""
+        import re
+
+        from apps.authentication.urls import urlpatterns
+
+        content = _read(NGINX_CONF)
+        [block] = re.findall(r"location ~ (\S+) \{[^}]*zone=login_limit", content)
+        limited = {str(p.pattern) for p in urlpatterns if re.match(block, f"/api/v1/auth/{p.pattern}")}
+        assert {"login/", "officer-login/", "officer-device-login/", "password-help/", "reset-password/",
+                "set-new-password/", "officer-reset/request/", "officer-reset/confirm/", "officer-invite/accept/",
+                "mfa/verify/", "mfa/complete/"} == limited
 
     def test_nginx_quotes_a_location_regex_that_has_braces(self):
         """nginx ends an unquoted directive at `{`: `[0-9a-f-]{36}` unquoted is `unknown directive "36}..."` and nginx

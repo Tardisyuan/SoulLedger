@@ -35,6 +35,7 @@ logger = logging.getLogger(__name__)
 from apps.audit.models import AuditAction
 from apps.audit.signals import create_batch_audit_log
 from apps.authentication.models import UserRole, is_assignable_role
+from apps.authentication.throttles import RefreshThrottle
 from apps.core.cache import count_in_window as _count
 from apps.core.csv_safe import csv_safe
 from apps.core.exports import record_export
@@ -1103,6 +1104,7 @@ class RefreshView(TokenRefreshView):
     issued for 30 days again rather than for SimpleJWT's default 7.
     """
     permission_classes = [AllowAny]
+    throttle_classes = [RefreshThrottle]
     serializer_class = TokenRefreshSerializer
 
     def post(self, request, *args, **kwargs):
@@ -1485,16 +1487,10 @@ def set_new_password(request):
     # Counting alone would leave a live code and let the attacker wait out the
     # counter; deleting forces a new request, which is itself rate-limited.
     #
-    # The counter is bumped BEFORE the code is compared, with `cache.add` + `cache.incr`
-    # (atomic in Redis). Reading it, comparing, then writing `tries + 1` let N parallel
+    # The counter is bumped BEFORE the code is compared, atomically. Reading it, comparing, then writing `tries + 1` let N parallel
     # guesses all read the same value and spend one try between them.
     attempts_key = f"pwd_reset_tries:{email}"
-    cache.add(attempts_key, 0, timeout=300)  # `timeout` is the code's own TTL: the counter must outlive it
-    try:
-        tries = cache.incr(attempts_key)
-    except ValueError:  # expired between the two calls
-        cache.add(attempts_key, 1, timeout=300)
-        tries = 1
+    tries = _count(cache, attempts_key, 300, sliding=False)  # 300 s is the code's own TTL: the counter must outlive it
     if tries > MAX_RESET_CODE_ATTEMPTS:
         cache.delete(f"pwd_reset:{email}")
         cache.delete(attempts_key)

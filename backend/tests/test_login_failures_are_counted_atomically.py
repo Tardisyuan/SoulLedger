@@ -57,3 +57,11 @@ def test_a_key_that_expires_between_the_two_calls_starts_again_and_keeps_an_end(
     store.incr.side_effect = ValueError
     assert count_in_window(store, "k", 9) == 1
     store.touch.assert_called_once_with("k", 9)
+
+
+def test_a_fixed_window_keeps_its_first_end_but_never_loses_it():
+    """Django's `incr` is EXISTS then INCR: a key that expired between them comes back as 1 with no TTL at all."""
+    store = mock.Mock()
+    store.incr.side_effect = [1, 2]
+    assert [count_in_window(store, "k", 9, sliding=False) for _ in range(2)] == [1, 2]
+    store.touch.assert_called_once_with("k", 9)

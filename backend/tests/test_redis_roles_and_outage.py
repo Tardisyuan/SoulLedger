@@ -6,15 +6,18 @@ Before: the Django cache, the channel layer and the permission keys all lived in
 went through DRF's default throttles, whose cache call raised on a dead Redis -> 500 for everything.
 """
 import copy
+import threading
 import time
 import uuid
 from urllib.parse import urlsplit, urlunsplit
 
 import pytest
 from django.core.cache import caches
+from django.core.cache.backends.redis import RedisCache
 from django.test import override_settings
 from rest_framework.test import APIClient
 
+from apps.core import cache as core_cache
 from tests.soul_account_support import officer_client
 
 #: Nothing listens on port 1: refused at once, so these tests do not wait out a timeout.
@@ -35,7 +38,7 @@ def test_state_and_data_are_separate_databases_each_with_a_prefix_and_a_short_ti
     prod = _production()
     c = prod.CACHES
     assert set(c) == {"default", "data"}
-    assert c["default"]["BACKEND"] == "django.core.cache.backends.redis.RedisCache", "state must not fail open"
+    assert c["default"]["BACKEND"] == "apps.core.cache.SharedPoolRedisCache", "state must not fail open"
     assert c["data"]["BACKEND"] == "apps.core.cache.FailOpenRedisCache"
     for alias in c:
         assert c[alias]["KEY_PREFIX"], alias
@@ -106,7 +109,39 @@ def redis_down():
         c[alias]["LOCATION"] = DEAD
     with override_settings(CACHES=c):
         yield
-    throttling._fail_open_until[0] = 0.0  # the fail-open cooldown must not outlive this test
+    throttling._fail_open_until[0] = 0.0  # neither fail-open cooldown must outlive this test
+    core_cache._down_until.clear()
+
+
+def test_every_thread_uses_one_connection_pool(local_state_and_data):
+    """Django keeps cache objects per thread or async context; under daphne that is one per request."""
+    state, *_ = local_state_and_data
+    pools = []
+    threads = [threading.Thread(target=lambda: pools.append(caches["default"]._cache.get_client().connection_pool))
+               for _ in range(3)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert len(pools) == 3 and {id(p) for p in pools} == {id(state._cache.get_client().connection_pool)}
+
+
+def test_an_outage_is_paid_once_not_once_per_request(redis_down, monkeypatch):
+    calls = []
+    monkeypatch.setattr(RedisCache, "get", lambda self, *a: calls.append(1) or (_ for _ in ()).throw(OSError("down")))
+    for _ in range(3):  # three requests: three cache objects
+        assert core_cache.FailOpenRedisCache(DEAD, {}).get("k", "miss") == "miss"
+    assert calls == [1]
+
+
+def test_a_write_to_control_survives_a_redis_that_cannot_queue_the_sync(db, monkeypatch, django_capture_on_commit_callbacks):
+    from apps.core import shard_sync
+
+    monkeypatch.setattr(shard_sync, "shard_aliases", lambda: ["cn"])
+    monkeypatch.setattr(shard_sync.cache, "add", lambda *a, **k: (_ for _ in ()).throw(OSError("down")))
+    with django_capture_on_commit_callbacks(execute=True) as callbacks:  # raises here unless `robust`
+        shard_sync._on_write(sender=None)
+    assert len(callbacks) == 1
 
 
 def test_a_normal_get_succeeds_while_redis_is_down(redis_down, judge):

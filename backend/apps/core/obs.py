@@ -7,7 +7,9 @@
 
 * 键写进缓存那个库(`REDIS_URL`),不写 broker 那个(`CELERY_BROKER_URL`)。
 * `obs:total`:单调递增,`/metrics/` 当 Prometheus counter 导出。
-* `obs:h:<yyyymmddHH>`(UTC):同样的字段按小时分桶,留 35 天 —— 给 28 天 SLO 窗口用,不需要 Prometheus。
+* `obs:h:<yyyymmddHH>`(UTC)按小时分桶留 48 小时,`obs:d:<yyyymmdd>` 按天分桶留 35 天(28 天 SLO 窗口用,
+  不需要 Prometheus)。按小时留 35 天是 840 个散列,每个几千个字段,都在不许淘汰的那个库里。
+* 每个键前面都有 `CACHE_KEY_PREFIX`:两个部署共用一个 Redis 时各数各的。
 * Redis 不可用:丢掉这一批计数,只记一次 warning,之后 RETRY_COOLDOWN 秒内不再尝试。度量绝不让请求失败。
 * `incr` 只动内存,从任何上下文(含 async 的 WebSocket consumer)调用都安全;
   会碰网络的只有 `maybe_flush` / `flush`,只在同步的地方调(中间件、Celery 信号、`/metrics/`)。
@@ -30,7 +32,8 @@ BUCKETS_MS = (100, 250, 400, 500, 800, 1500, 3000)
 FLUSH_EVERY = 100
 FLUSH_SECONDS = 10.0
 RETRY_COOLDOWN = 30.0
-HOUR_TTL_SECONDS = 35 * 24 * 3600
+HOUR_TTL_SECONDS = 48 * 3600
+DAY_TTL_SECONDS = 35 * 24 * 3600
 TOTAL_KEY = "obs:total"
 SEP = "|"
 
@@ -82,6 +85,12 @@ def pending() -> dict:
         return dict(_pending)
 
 
+def key(name: str) -> str:
+    from django.conf import settings
+
+    return f"{settings.CACHE_KEY_PREFIX}:{name}"
+
+
 def _redis():
     global _client, _client_url
     import redis
@@ -106,13 +115,15 @@ def flush() -> bool:
         return True
     if time.monotonic() < _down_until:
         return False
-    hour_key = "obs:h:" + datetime.now(UTC).strftime("%Y%m%d%H")
+    now = datetime.now(UTC)
+    total, hour, day = key(TOTAL_KEY), key(f"obs:h:{now:%Y%m%d%H}"), key(f"obs:d:{now:%Y%m%d}")
     try:
         pipe = _redis().pipeline(transaction=False)
         for field, n in batch.items():
-            pipe.hincrby(TOTAL_KEY, field, n)
-            pipe.hincrby(hour_key, field, n)
-        pipe.expire(hour_key, HOUR_TTL_SECONDS)
+            for bucket in (total, hour, day):
+                pipe.hincrby(bucket, field, n)
+        pipe.expire(hour, HOUR_TTL_SECONDS)
+        pipe.expire(day, DAY_TTL_SECONDS)
         pipe.execute()
     except Exception:
         # ponytail: 丢这一批(≤ 10 秒的计数)而不是攒着重试;要零丢失时改成合并回 _pending,并按小时记账。
@@ -132,7 +143,7 @@ def maybe_flush() -> None:
 
 def read_totals() -> dict:
     """所有进程刷进 Redis 的累计值,`{field: int}`。Redis 不可用时抛出,由调用方决定怎么报。"""
-    raw = _redis().hgetall(TOTAL_KEY)
+    raw = _redis().hgetall(key(TOTAL_KEY))
     return {k.decode(): int(v) for k, v in raw.items()}
 
 

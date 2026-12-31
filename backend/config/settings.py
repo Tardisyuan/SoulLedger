@@ -408,6 +408,8 @@ REST_FRAMEWORK = {
         # `throttle_classes` 的视图不受它影响。默认值依据:重页面一次加载 ≤ 10 个请求,
         # 正常官员持续 ≲ 60 次/分钟,取约 10 倍;用 API_USER_THROTTLE_RATE 调整。
         "user": os.getenv("API_USER_THROTTLE_RATE", "600/minute"),
+        # 续期,按账号计(apps/authentication/throttles.py::RefreshThrottle):一个出口地址后面可以有几百人。
+        "refresh": "30/minute",
         "password_reset": "3/5minute",
         # 「忘记密码」→ 通知本殿管理员(apps/authentication/views.py::password_help_request)。
         "password_help": "5/hour",
@@ -587,7 +589,7 @@ CACHE_KEY_PREFIX = os.getenv("CACHE_KEY_PREFIX", DATABASES["default"].get("NAME"
 _REDIS_CACHE_OPTIONS = {"socket_timeout": REDIS_SOCKET_TIMEOUT, "socket_connect_timeout": REDIS_SOCKET_TIMEOUT}
 CACHES = {
     "default": {
-        "BACKEND": "django.core.cache.backends.redis.RedisCache",
+        "BACKEND": "apps.core.cache.SharedPoolRedisCache",
         "LOCATION": REDIS_URL,
         "KEY_PREFIX": CACHE_KEY_PREFIX,
         "OPTIONS": _REDIS_CACHE_OPTIONS,
@@ -606,6 +608,8 @@ CELERY_BROKER_URL = os.getenv("CELERY_BROKER_URL", "redis://localhost:6379/1")
 CELERY_RESULT_BACKEND = os.getenv("CELERY_RESULT_BACKEND", "redis://localhost:6379/2")
 CELERY_ACCEPT_CONTENT = ["json"]
 CELERY_TASK_SERIALIZER = "json"
+# Nothing reads a task's result (a run's outcome is its TaskRun row); each one was a key in Redis for a day.
+CELERY_TASK_IGNORE_RESULT = True
 CELERY_RESULT_SERIALIZER = "json"
 CELERY_TIMEZONE = "UTC"
 CELERY_BEAT_SCHEDULER = "django_celery_beat.schedulers:DatabaseScheduler"

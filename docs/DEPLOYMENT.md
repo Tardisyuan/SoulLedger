@@ -867,7 +867,7 @@ backend / celery / celery-beat 共用本机构建的 `soulledger-backend` 镜像
     这时 Host 是 `backend`,要加进 `ALLOWED_HOSTS`。生产的 HTTPS 跳转对 `/metrics/` 豁免(同 `/health/`)。
     推荐用 token:compose 网络里的来源地址会随容器重建变化。
   - 两类值:抓取时现算的 gauge;以及 counter / 直方图 —— 每个进程(daphne、每个 Celery 子进程)在内存里累加,
-    满 100 个请求或每 10 秒刷进 Redis(`REDIS_URL` 那个库的 `obs:total`,另按小时 `obs:h:<yyyymmddHH>` 留 35 天),
+    满 100 个请求或每 10 秒刷进 Redis(`REDIS_URL` 那个库的 `obs:total`,另按小时留 48 小时、按天留 35 天),
     抓取时读 Redis(`backend/apps/core/obs.py`)。Redis 挂了丢的是最近一批计数,请求不受影响:
 
     | 指标 | 含义 |

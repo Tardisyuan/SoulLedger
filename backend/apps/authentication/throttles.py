@@ -12,7 +12,30 @@ declared here and referenced by nothing — `LoginView.post` has always used its
 own cache counter (5 attempts / 15 minutes per IP), which is stricter, so the
 class was a second, dead answer to a question already answered (BP-14).
 """
-from apps.core.throttling import ClientIPRateThrottle
+from rest_framework.throttling import SimpleRateThrottle
+from rest_framework_simplejwt.exceptions import TokenBackendError
+from rest_framework_simplejwt.settings import api_settings
+from rest_framework_simplejwt.state import token_backend
+
+from apps.authentication.refresh_cookie import REFRESH_COOKIE
+from apps.core.throttling import ClientIPIdentMixin, ClientIPRateThrottle, FailOpenMixin
+
+
+class RefreshThrottle(FailOpenMixin, ClientIPIdentMixin, SimpleRateThrottle):
+    """Refresh, per account: a phone carrier puts thousands of souls behind one address, and the anonymous limit (60 a
+    minute per address) then signed some of them out. The account is read from a token whose signature holds, so
+    nobody can spend another's budget; anything else is counted by address."""
+
+    scope = "refresh"
+
+    def get_cache_key(self, request, view):
+        raw = request.data.get("refresh") if isinstance(request.data, dict) else None
+        raw = raw or request.COOKIES.get(REFRESH_COOKIE)
+        try:
+            ident = f"u{token_backend.decode(raw)[api_settings.USER_ID_CLAIM]}" if isinstance(raw, str) else None
+        except (TokenBackendError, KeyError):
+            ident = None
+        return self.cache_format % {"scope": self.scope, "ident": ident or self.get_ident(request)}
 
 
 class PasswordResetThrottle(ClientIPRateThrottle):

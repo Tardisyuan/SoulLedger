@@ -5,6 +5,8 @@ Uses Redis INCR for atomic counter operations.
 from django.core.cache import cache
 from rest_framework.throttling import BaseThrottle
 
+from apps.core.cache import count_in_window
+
 
 class ApiKeyRateThrottle(BaseThrottle):
     """
@@ -55,17 +57,8 @@ class ApiKeyRateThrottle(BaseThrottle):
 
         cache_key = self.get_cache_key(request, view)
 
-        # `add` then `incr`: atomic in Redis, and neither moves the expiry -- the window runs from the first call.
-        # (Was a `django_redis` branch that could never import here, falling back every time to `get` + `set`,
-        # whose `set` restarted the window on every call: a caller that kept calling was never let through again.)
-        if cache.add(cache_key, 1, period):
-            count = 1
-        else:
-            try:
-                count = cache.incr(cache_key)
-            except ValueError:  # expired between the two calls
-                cache.add(cache_key, 1, period)
-                count = 1
+        # A fixed window: it runs from the first call, so a caller that keeps calling is let through again.
+        count = count_in_window(cache, cache_key, period, sliding=False)
 
         if count > limit:
             self._wait = period

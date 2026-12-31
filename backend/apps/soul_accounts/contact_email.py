@@ -29,6 +29,7 @@ from apps.authentication.user_admin import (
     MAX_RESET_REQUESTS_PER_ADDRESS,
     RESET_REQUEST_WINDOW_SECONDS,
 )
+from apps.core.cache import count_in_window
 from apps.core.problems import ProblemSerializer, problem
 from apps.soul_accounts import mfa
 from apps.soul_accounts import services as svc
@@ -58,16 +59,6 @@ def self_service(account):
 def _keys(account):
     base = f"soul_email_change:{account.pk}"
     return {"proof": f"{base}:proof", "code": f"{base}:code", "tries": f"{base}:tries", "sent": f"{base}:sent"}
-
-
-def _bump(key, timeout):
-    """原子加一(Redis 上是);两步之间键刚好过期时从 1 重新数。"""
-    cache.add(key, 0, timeout=timeout)
-    try:
-        return cache.incr(key)
-    except ValueError:
-        cache.add(key, 1, timeout=timeout)
-        return 1
 
 
 def _refuse(code, http_status, detail, **extra):
@@ -199,7 +190,7 @@ class MeContactEmailView(SoulAPIView):
         email = body.validated_data["email"].strip()
         if email.lower() == (account.soul.contact_email or "").lower():
             return _refuse("email_unchanged", status.HTTP_400_BAD_REQUEST, "和现在的联系邮箱相同。")
-        if _bump(keys["sent"], RESET_REQUEST_WINDOW_SECONDS) > MAX_RESET_REQUESTS_PER_ADDRESS:
+        if count_in_window(cache, keys["sent"], RESET_REQUEST_WINDOW_SECONDS, sliding=False) > MAX_RESET_REQUESTS_PER_ADDRESS:
             return _refuse("rate_limited", status.HTTP_429_TOO_MANY_REQUESTS, "请求过于频繁，请稍后再试")
         code = f"{secrets.randbelow(900000) + 100000:06d}"
         cache.set(keys["code"], {"email": email, "code": code}, timeout=CODE_SECONDS)
@@ -246,7 +237,7 @@ class MeContactEmailConfirmView(SoulAPIView):
         if not pending:
             return _refuse("reset_code_expired", status.HTTP_400_BAD_REQUEST, "验证码已过期,请重新获取")
         # 先计数再比较(与 set_new_password 同一个理由:并发的猜测不能共用一次)。
-        tries = _bump(keys["tries"], CODE_SECONDS)
+        tries = count_in_window(cache, keys["tries"], CODE_SECONDS, sliding=False)
         if tries > MAX_RESET_CODE_ATTEMPTS:
             cache.delete_many([keys["code"], keys["tries"]])
             return _refuse("reset_code_attempts_exceeded", status.HTTP_429_TOO_MANY_REQUESTS,

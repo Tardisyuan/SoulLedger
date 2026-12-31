@@ -25,6 +25,7 @@ from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
 
 from apps.audit.models import AuditAction
 from apps.audit.signals import write_audit_row
+from apps.core.cache import count_in_window
 from apps.core.client_ip import get_client_ip
 
 from .mail import MailNotSentError, fill, send_neutral_mail
@@ -185,14 +186,8 @@ def _audit(user, description, *, request=None, changes=None, ip=None, ua=""):
 
 
 def _take(key: str, limit: int) -> bool:
-    """One use of an hourly budget; False when it is spent. `add` + `incr` is atomic in Redis, where
-    `get` then `set(n + 1)` let parallel requests all read the same count."""
-    cache.add(key, 0, timeout=_HOUR)
-    try:
-        return cache.incr(key) <= limit
-    except ValueError:  # expired between the two calls
-        cache.add(key, 1, timeout=_HOUR)
-        return True
+    """One use of an hourly budget; False when it is spent."""
+    return count_in_window(cache, key, _HOUR, sliding=False) <= limit
 
 
 def send_reset_mail_if_eligible(identifier: str, ip=None, ua="", retrying=False) -> bool:
