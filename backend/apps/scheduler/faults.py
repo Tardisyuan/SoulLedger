@@ -10,7 +10,7 @@ from django.utils import timezone
 
 from apps.authentication.mail import mail_fault
 from apps.death_sync.models import WebhookConfig
-from apps.events.models import EventWebhookStatus
+from apps.events.models import UNDELIVERED, EventWebhookStatus
 from apps.notifications import messages
 from apps.notifications.models import NotificationType, UserNotification, notify_user
 from apps.scheduler.services import REMIND_EVERY, fault_recipients, hall_names, ops_alert
@@ -36,8 +36,11 @@ def _tell(kind, tenant, related_id, now=None, *, related_resource, **params) -> 
 
 
 def tell_webhook_gave_up(webhook, now=None) -> int:
-    """The host only: a webhook address may carry a token in its path or query."""
-    lost = webhook.event_deliveries.filter(status=EventWebhookStatus.ABANDONED, redelivered_at__isnull=True).count()
+    """The host only: a webhook address may carry a token in its path or query. Nothing is said while nothing is left
+    to redeliver: only a test event failed, or every lost one is already on its way again."""
+    lost = webhook.event_deliveries.filter(UNDELIVERED).count()
+    if not lost:
+        return 0
     return _tell("webhook_gave_up", webhook.tenant, str(webhook.pk), now, related_resource="webhook",
                  host=urlsplit(webhook.url).hostname or "-", count=lost)
 

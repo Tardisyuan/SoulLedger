@@ -256,6 +256,14 @@ class EventWebhookStatus(models.TextChoices):
     ABANDONED = "ABANDONED", "Abandoned after max retries"
 
 
+#: 「发测试事件」的事件名。不是 `EventType` 的成员:没有业务发布它,订阅清单里也不出现。
+WEBHOOK_TEST_EVENT = "WEBHOOK_TEST"
+
+#: 没有送到、也还没重投的真实事件:「全部重投」投的是这些,故障提醒数的也是这些(测试事件不算)。
+UNDELIVERED = models.Q(status=EventWebhookStatus.ABANDONED, redelivered_at__isnull=True) & ~models.Q(
+    event_type=WEBHOOK_TEST_EVENT)
+
+
 class EventWebhookDelivery(AuditUserFields, models.Model):
     """一条 EventBus webhook 投递的记录 —— 而不只是一次即发即忘的 HTTP 调用。
 

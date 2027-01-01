@@ -167,6 +167,38 @@ def test_giving_up_tells_the_administrators_once_a_day_until_it_delivers(hall):
     assert faults.remind(timezone.now() + timedelta(hours=60)) == 0
 
 
+@pytest.mark.parametrize("extra", [{"event_type": "WEBHOOK_TEST"}, {"redelivered_at": "now"}])
+def test_nothing_is_said_while_nothing_is_left_to_redeliver(hall, extra):
+    """R6 小1:只有测试事件失败、或都已重投还没结果时,从前天天提醒「有 0 条没有送到,可以全部重投」。"""
+    from django.utils import timezone
+
+    from apps.notifications.models import UserNotification
+    from apps.scheduler import faults
+
+    row = _delivery(hall, status=EventWebhookStatus.ABANDONED, attempt=4)
+    EventWebhookDelivery.objects.filter(pk=row.pk).update(
+        **{k: timezone.now() if v == "now" else v for k, v in extra.items()})
+    assert faults.tell_webhook_gave_up(hall["hook"]) == 0 and faults.remind() == 0
+    lost = [_delivery(hall, status=EventWebhookStatus.ABANDONED, attempt=4) for _ in range(2)]
+    assert faults.remind() == len(faults.fault_recipients(hall["tenant"].pk)) > 0
+    note = UserNotification.objects.filter(params__kind="webhook_gave_up").first()
+    assert note.params["count"] == len(lost)
+
+
+@pytest.mark.parametrize("field", ["is_active", "is_deleted"])
+def test_a_delivery_row_says_when_its_webhook_is_off(hall, field):
+    """R6 小2:停用或已删的端点,页面据此不再给「重投」。"""
+    row = _delivery(hall, status=EventWebhookStatus.ABANDONED, attempt=4)
+
+    def active():
+        rows = hall["admin"].get(DELIVERIES_URL).data["results"]
+        return next(r["webhook_active"] for r in rows if str(r["id"]) == str(row.pk))
+
+    assert active() is True
+    type(hall["hook"]).objects.filter(pk=hall["hook"].pk).update(**{field: field == "is_deleted"})
+    assert active() is False
+
+
 def test_mail_that_cannot_leave_is_told_to_the_system_administrators(db, monkeypatch):
     """6-M2 / 6-D2。收件地址本身被拒不算发信故障。"""
     import smtplib

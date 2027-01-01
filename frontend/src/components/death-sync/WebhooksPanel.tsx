@@ -27,7 +27,7 @@ import { problemFieldErrors, responseCode } from "@soulledger/core/api/client";
 
 const WEBHOOKS_QUERY = ["death-sync", "webhooks"] as const;
 const DELIVERIES_QUERY = ["death-sync", "webhook-deliveries"] as const;
-/** The event name of a 「发测试事件」 delivery (`apps/death_sync/views.py::WEBHOOK_TEST_EVENT`); not an `EventType`. */
+/** The event name of a 「发测试事件」 delivery (`apps/events/models.py::WEBHOOK_TEST_EVENT`); not an `EventType`. */
 const TEST_EVENT = "WEBHOOK_TEST";
 const DELIVERY_TONE: Record<WebhookDeliveryStatus, BadgeTone> = {
   PENDING: "neutral",
@@ -551,7 +551,7 @@ function DeliveriesSection({ webhook, onClear }: { webhook: AdminWebhook | null;
               {row.error ? <DeliveryError error={row.error} /> : <MissingValue kind="inapplicable" />}
             </td>
             <td className="px-3 py-2 text-right whitespace-nowrap">
-              {(row.status === "FAILED" || row.status === "ABANDONED") && !row.redelivered_at && (
+              {(row.status === "FAILED" || row.status === "ABANDONED") && !row.redelivered_at && row.webhook_active && (
                 <Button
                   type="button"
                   variant="ghost"

@@ -44,7 +44,7 @@ from apps.death_sync.serializers import (
 )
 from apps.death_sync.throttling import ApiKeyRateThrottle
 from apps.events.handlers.webhook_handler import WEBHOOK_EVENTS, WebhookHandler
-from apps.events.models import EventWebhookDelivery, EventWebhookStatus
+from apps.events.models import UNDELIVERED, WEBHOOK_TEST_EVENT, EventWebhookDelivery, EventWebhookStatus
 from apps.events.tasks import attempt_ceiling
 
 logger = logging.getLogger(__name__)
@@ -576,10 +576,6 @@ class AdminWebhookViewSet(
                         status=status.HTTP_201_CREATED)
 
 
-#: 「发测试事件」的事件名。不是 `EventType` 的成员:没有业务发布它,订阅清单里也不出现。
-WEBHOOK_TEST_EVENT = "WEBHOOK_TEST"
-
-
 def _record_and_enqueue(webhook, *, domain, event_type, payload_json):
     """手动发起的一条投递:与 `WebhookHandler` 同样先写行、提交后入队(入队失败留在 PENDING,兜底任务会捡)。"""
     delivery = EventWebhookDelivery.objects.create(
@@ -658,9 +654,7 @@ class AdminWebhookDeliveryViewSet(viewsets.ReadOnlyModelViewSet):
         body = RedeliverAllSerializer(data=request.data)
         body.is_valid(raise_exception=True)
         rows = self.get_queryset().filter(
-            status=EventWebhookStatus.ABANDONED, redelivered_at__isnull=True,
-            webhook__is_active=True, webhook__is_deleted=False,
-        ).exclude(event_type=WEBHOOK_TEST_EVENT)
+            UNDELIVERED, webhook__is_active=True, webhook__is_deleted=False)
         if webhook := body.validated_data.get("webhook"):
             rows = rows.filter(webhook_id=webhook)
         with transaction.atomic():

@@ -98,6 +98,7 @@ function delivery(over: Record<string, unknown> = {}) {
     create_time: "2026-10-08T02:00:00Z",
     update_time: "2026-10-08T02:00:00Z",
     redelivered_at: null,
+    webhook_active: true,
     ...over,
   };
 }
@@ -349,6 +350,13 @@ describe("what 2027-01-01 decided", () => {
     expect(deathSyncApi.deleteWebhook).not.toHaveBeenCalled();
     fireEvent.click(within(dialog).getByRole("button", { name: tZh("common.delete") }));
     await waitFor(() => expect(deathSyncApi.deleteWebhook).toHaveBeenCalledWith("w1"));
+  });
+
+  it("offers no redelivery to a webhook that is off or deleted: the server refuses it", async () => {
+    deathSyncApi.webhookDeliveries.mockResolvedValue(page([delivery({ status: "ABANDONED", webhook_active: false })]));
+    renderRoute();
+    await screen.findByText("RuntimeError: HTTP 502");
+    expect(screen.queryByRole("button", { name: tZh("death_sync.webhooks.redeliver") })).toBeNull();
   });
 
   it("redelivers all, says how many, and offers no second redelivery of one row", async () => {
