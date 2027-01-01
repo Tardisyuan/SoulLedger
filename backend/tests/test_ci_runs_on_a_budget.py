@@ -126,6 +126,10 @@ def test_the_sharded_group_runs_in_its_own_job_on_postgresql():
     assert not [a for a in args if a.startswith("tests/")], command
     # Under xdist (2026-11-16): serially the group took 35+ minutes on PostgreSQL.
     assert args[args.index("-n") + 1] == "auto" and "worksteal" in args, command
+    # Five databases a worker: the default 64 lock slots ran out ("out of shared memory", 2026-12-30).
+    steps = _runs("backend-sharded")
+    (raised,) = [i for i, r in enumerate(steps) if "max_locks_per_transaction = 1024" in r and "docker restart" in r]
+    assert raised < steps.index(next(r for r in steps if command in r))
 
 
 def test_the_synapse_integration_runs_against_a_started_synapse_and_a_skip_fails_it():

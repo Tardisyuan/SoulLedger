@@ -261,6 +261,17 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/setup-python-locked
+      # Each worker holds five databases, and a flush locks every table in one: the default 64 slots
+      # ran out ("out of shared memory", red 2026-12-30 to 2027-01-01). A service takes no server
+      # arguments and the setting needs a restart.
+      - name: Give PostgreSQL enough lock slots
+        run: |
+          docker exec "$PG" psql -U soulledger -d soulledger_test -c "ALTER SYSTEM SET max_locks_per_transaction = 1024"
+          docker restart "$PG"
+          timeout 60 sh -c 'until docker exec "$PG" pg_isready -h 127.0.0.1 -U soulledger; do sleep 1; done'
+          test "$(docker exec "$PG" psql -U soulledger -d soulledger_test -tAc 'SHOW max_locks_per_transaction')" = 1024
+        env:
+          PG: ${{ job.services.postgres.id }}
       - name: Sharded group
         run: |
           cd backend
