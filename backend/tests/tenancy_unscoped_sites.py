@@ -298,6 +298,7 @@ SITES = [
     ('apps/workflow/subjects.py', 'SoulPathEntry.all_objects', 1, 'PK', 'CONTEXT', "the soul's own open path entry, by soul_id of a soul the caller already holds"),
     ('apps/workflow/subjects.py', 'Judgment.all_objects', 1, 'PK', 'CONTEXT', "the soul's own open original case, by soul_id and its tenant_id"),
     ('apps/realms/models.py', 'Realm.all_objects', 1, 'FILTERED', 'CONTEXT', 'explicit tenant (by id or code) filter; falls back only to hall-less rows (tenant IS NULL)'),
+    ('apps/reincarnation/seats.py', 'Soul.all_objects', 1, 'PK', 'CONTEXT', "grab: the signed-in soul's own row by pk, before any lock; read again under Soul.lock"),
     ('apps/reincarnation/seats.py', 'Tenant.objects', 1, 'LOCK', 'CONTROL', "locks the soul's own hall row by pk for the rebirth quota count (Tenant has no tenant column; the lookup names exactly one row)"),
     ('apps/reincarnation/tasks.py', 'Tenant.objects', 1, 'PK', 'CONTROL', "the one hall the job row names, by its pk (Tenant has no tenant column)"),
     ('apps/scheduler/faults.py', 'UserNotification.all_objects', 1, 'FILTERED', 'CONTROL', '_tell: filtered to one recipient (user=...) and one fault; only asks whether that person was already told, deleted notices included'),
