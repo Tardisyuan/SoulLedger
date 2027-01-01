@@ -76,7 +76,7 @@ def test_a_run_cut_off_by_the_soft_limit_saves_a_cursor_and_the_next_run_resumes
     from celery.exceptions import SoftTimeLimitExceeded
 
     tenant = Tenant.objects.create(code="LDG_CURSOR", display_name="Cursor")
-    pks = sorted(Soul.objects.create(name=f"游{i}", tenant=tenant).pk for i in range(5))
+    pks = sorted(Soul.objects.create(name=f"游{i}", tenant=tenant, merit_score=5).pk for i in range(5))
     seen = []
 
     def cut_at_third(soul):
@@ -100,3 +100,44 @@ def test_a_run_cut_off_by_the_soft_limit_saves_a_cursor_and_the_next_run_resumes
     seen.clear()
     recalculate_tenant_ledgers(str(tenant.pk))
     assert seen == pks
+
+
+@pytest.mark.django_db
+def test_the_page_comparison_finds_exactly_the_souls_a_full_recalculation_would_change():
+    """The daily task skips a soul on `needing_recalculation`'s word: it must agree with the locked path for every
+    kind of soul -- living, dead, BCE, a past life, unconfirmed and neutral records, inherited scores, a mark."""
+    from apps.souls.record_models import Confirmation
+
+    tenant = Tenant.objects.create(code="LDG_AGREE", display_name="Agree")
+    eras = [{}, {"birth_year": 1900, "death_year": 1950}, {"birth_year": -700, "death_year": -612, "death_month": 2}]
+    for i in range(24):
+        soul = Soul.objects.create(name=f"同{i}", tenant=tenant, inherited_merit=i % 5, **eras[i % 3])
+        for k in range(i % 4):
+            SoulRecord.objects.create(
+                soul=soul, record_type=("MERIT", "DEMERIT", "MERIT")[k], description="事", weight=7 * (k + 1) + i,
+                event_year=(None, 1920, -650)[(i + k) % 3], cycle=99 if i % 7 == 0 else soul.life_index,
+                confirmation=Confirmation.PENDING if i % 11 == 0 else "")
+        Soul.all_objects.filter(pk=soul.pk).update(**(
+            {"demerit_score": 3} if i % 6 == 1 else {"needs_ledger_recalculation": True} if i % 6 == 2 else {}))
+    souls = list(Soul.objects.filter(tenant=tenant))
+    found = LedgerService.needing_recalculation(souls)
+    wrote = set()
+    for soul in souls:
+        before = Soul.all_objects.values_list("merit_score", "demerit_score", "needs_ledger_recalculation").get(pk=soul.pk)
+        LedgerService.recalculate_soul_ledger(soul)
+        after = Soul.all_objects.values_list("merit_score", "demerit_score", "needs_ledger_recalculation").get(pk=soul.pk)
+        if after != before:
+            wrote.add(soul.pk)
+    assert found == wrote
+    assert 0 < len(found) < len(souls), "the sample must hold both kinds"
+
+
+@pytest.mark.django_db
+def test_an_unchanged_page_costs_a_few_queries_however_many_souls(django_assert_max_num_queries):
+    tenant = Tenant.objects.create(code="LDG_FLAT", display_name="Flat")
+    for i in range(30):
+        soul = Soul.objects.create(name=f"平{i}", tenant=tenant, birth_year=1900, death_year=1950)
+        for _ in range(2):
+            SoulRecord.objects.create(soul=soul, record_type="MERIT", description="善举", weight=10, event_year=1920)
+    with django_assert_max_num_queries(8):
+        assert recalculate_tenant_ledgers(str(tenant.pk))["updated"] == 30

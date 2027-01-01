@@ -23,8 +23,10 @@ class TestRecalculateTenantLedgersIsolation:
     def setup(self, db):
         self.tenant_a = Tenant.objects.create(code="LDG_TEN_A", display_name="Tenant A")
         self.tenant_b = Tenant.objects.create(code="LDG_TEN_B", display_name="Tenant B")
-        self.soul_a = Soul.objects.create(name="Soul A", tenant=self.tenant_a, birth_year=1900, death_year=1950)
-        self.soul_b = Soul.objects.create(name="Soul B", tenant=self.tenant_b, birth_year=1900, death_year=1950)
+        self.soul_a = Soul.objects.create(name="Soul A", tenant=self.tenant_a, birth_year=1900, death_year=1950,
+                                          merit_score=5)  # no record says so: both recalculations would write
+        self.soul_b = Soul.objects.create(name="Soul B", tenant=self.tenant_b, birth_year=1900, death_year=1950,
+                                          merit_score=5)
 
     def test_only_recalculates_souls_belonging_to_the_given_tenant(self):
         with patch("apps.ledger.services.LedgerService.recalculate_soul_ledger") as mock_recalc:

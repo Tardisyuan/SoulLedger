@@ -211,6 +211,47 @@ class LedgerService:
         return original_weight * math.exp(-rate * years)
 
     @classmethod
+    def _scores(cls, soul: Soul, records) -> tuple[int, int]:
+        """(merit, demerit) as stored: `records` (this life's, counted) decayed, on top of what the last life
+        handed down."""
+        anchor = cls._get_decay_anchor(soul)
+        rate = cls._decay_rate_for(soul)
+        merit, demerit = soul.inherited_merit, soul.inherited_demerit
+        for r in records:
+            years = cls._get_record_age_years(r.event_year, r.event_month, r.event_day, r.recorded_at, anchor)
+            effective_weight = cls._decay_weight(r.weight, years, rate)
+            if r.record_type == "MERIT":
+                merit += effective_weight
+            elif r.record_type == "DEMERIT":
+                demerit += effective_weight
+        return round(merit), round(demerit)
+
+    @classmethod
+    def needing_recalculation(cls, souls) -> set:
+        """Pks of `souls` whose recalculation would write: marked ones, and ones whose scores differ from the stored.
+
+        Read without a lock, two queries for the whole list. A record written meanwhile recalculates its soul itself
+        (`SoulRecord.save`), so nothing is missed. A soul whose sum raises is included: the locked path raises the
+        same and the caller reports it.
+        """
+        from django.db.models import Prefetch, prefetch_related_objects
+
+        souls = list(souls)
+        prefetch_related_objects(
+            souls, Prefetch("records", queryset=SoulRecord.objects.filter(COUNTED_Q), to_attr="_counted_records"),
+            Prefetch("reincarnations", to_attr="_rebirths"))  # their number is `life_index`, a query per soul
+        out = set()
+        for soul in souls:
+            try:
+                scores = cls._scores(soul, [r for r in soul._counted_records if r.cycle == len(soul._rebirths)])
+                same = scores == (soul.merit_score, soul.demerit_score)
+            except (ArithmeticError, TypeError, ValueError):
+                same = False
+            if soul.needs_ledger_recalculation or not same:
+                out.add(soul.pk)
+        return out
+
+    @classmethod
     def recalculate_soul_ledger(cls, soul: Soul) -> dict:
         """
         Recalculate merit/demerit totals with time decay from all records.
@@ -262,26 +303,7 @@ class LedgerService:
             # This life's records on top of what the last one handed down.
             # Summing every life here is how a rebirth's carry-over used to be
             # overwritten by the first deed after it.
-            records = soul.current_life_records().filter(COUNTED_Q)
-            anchor = cls._get_decay_anchor(soul)
-            rate = cls._decay_rate_for(soul)
-
-            merit = soul.inherited_merit
-            demerit = soul.inherited_demerit
-
-            for r in records:
-                years = cls._get_record_age_years(
-                    r.event_year, r.event_month, r.event_day, r.recorded_at, anchor
-                )
-                effective_weight = cls._decay_weight(r.weight, years, rate)
-
-                if r.record_type == "MERIT":
-                    merit += effective_weight
-                elif r.record_type == "DEMERIT":
-                    demerit += effective_weight
-
-            soul.merit_score = round(merit)
-            soul.demerit_score = round(demerit)
+            soul.merit_score, soul.demerit_score = cls._scores(soul, soul.current_life_records().filter(COUNTED_Q))
 
             # Unchanged scores: no save, no event (user decision 2026-11-14, reversing the 2026-10-10 reading for
             # this path). Decay is continuous and the scores are rounded, so on most days most souls do not move;

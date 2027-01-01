@@ -21,7 +21,11 @@ from apps.scheduler.registry import time_limits
 logger = logging.getLogger(__name__)
 
 
-def _souls_in_pk_pages(qs, size: int = 500):
+#: Souls read, and compared with their records, at a time.
+PAGE = 500
+
+
+def _souls_in_pk_pages(qs, size: int = PAGE):
     """Yield `qs` page by page in primary-key order, one bounded query per page.
 
     Not `.iterator()`: production runs with DISABLE_SERVER_SIDE_CURSORS (pgbouncer transaction pooling), and
@@ -67,30 +71,37 @@ def recalculate_tenant_ledgers(tenant_id: str):
     # ponytail: cursor lives in the cache; a flushed cache restarts from the head (the pre-fix behaviour, once).
     cursor_key = _cursor_key(tenant_id)
     cursor = cache.get(cursor_key)
-    souls = Soul.objects.filter(tenant_id=tenant_id)
-    order = (_souls_in_pk_pages(souls) if cursor is None else
+    souls = Soul.objects.filter(tenant_id=tenant_id).select_related("tenant")
+    order = iter(_souls_in_pk_pages(souls) if cursor is None else
              itertools.chain(_souls_in_pk_pages(souls.filter(pk__gt=cursor)),
                              _souls_in_pk_pages(souls.filter(pk__lte=cursor))))
     last_done = None
     try:
         updated = 0
         failed = []
-        for soul in order:
-            # A soul whose recalculation fails (today: its KARMA_RECALCULATED event could not be written, which
-            # rolls that soul's new scores back) is logged with the original exception, counted and reported;
-            # the other souls still run, and the next run retries it.
-            # The soft limit must not be swallowed as "this soul failed" -- it would leave the loop running into
-            # the hard kill 60 s later, with no cursor saved.
-            try:
-                LedgerService.recalculate_soul_ledger(soul)
-            except SoftTimeLimitExceeded:
-                raise
-            except Exception:
-                logger.exception("ledger recalculation: soul %s of tenant %s failed", soul.pk, tenant.code)
-                failed.append(str(soul.pk))
-            else:
-                updated += 1
-            last_done = soul.pk
+        # A page at a time: one query finds the souls whose scores would change, and only those are locked and
+        # recalculated. Most nights that is few of them; a lock and a sum per soul was most of the run's hours.
+        while page := list(itertools.islice(order, PAGE)):
+            changing = LedgerService.needing_recalculation(page)
+            for soul in page:
+                # A soul whose recalculation fails (today: its KARMA_RECALCULATED event could not be written, which
+                # rolls that soul's new scores back) is logged with the original exception, counted and reported;
+                # the other souls still run, and the next run retries it.
+                # The soft limit must not be swallowed as "this soul failed" -- it would leave the loop running into
+                # the hard kill 60 s later, with no cursor saved.
+                try:
+                    if soul.pk in changing:
+                        LedgerService.recalculate_soul_ledger(soul)
+                except SoftTimeLimitExceeded:
+                    raise
+                except Exception:
+                    logger.exception("ledger recalculation: soul %s of tenant %s failed", soul.pk, tenant.code)
+                    failed.append(str(soul.pk))
+                else:
+                    updated += 1
+                last_done = soul.pk
+            # Every page, not only at the soft limit: a worker stopped by a deployment is killed without a word.
+            cache.set(cursor_key, last_done, timeout=None)
         cache.delete(cursor_key)
         return {"tenant": tenant.code, "updated": updated, "failed": failed,
                 "timestamp": timezone.now().isoformat()}
