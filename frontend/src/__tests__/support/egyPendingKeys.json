@@ -510,6 +510,7 @@
   "scheduler.system.pushes",
   "scheduler.system.queue_batch",
   "scheduler.system.queue_celery",
+  "scheduler.system.queue_outbound",
   "scheduler.system.queues",
   "scheduler.system.redis",
   "scheduler.system.redis_unlimited",

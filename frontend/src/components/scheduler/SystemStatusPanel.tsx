@@ -10,6 +10,7 @@ import { MONO, MUTED, SUBTLE, Section, count } from "@/src/components/assist-adm
 
 const QUEUE_LABELS: Record<string, string> = {
   celery: "scheduler.system.queue_celery",
+  outbound: "scheduler.system.queue_outbound",
   batch: "scheduler.system.queue_batch",
 };
 const mb = (bytes: number) => count(Math.round(bytes / 1024 / 1024));

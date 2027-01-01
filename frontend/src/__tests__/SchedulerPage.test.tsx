@@ -743,7 +743,7 @@ describe("remembered job filter", () => {
 describe("system status tab", () => {
   const STATUS = {
     redis: { used: 160 * 1024 * 1024, limit: 192 * 1024 * 1024, percent: 83 },
-    queues: [{ name: "celery", waiting: 3 }, { name: "batch", waiting: 612 }],
+    queues: [{ name: "celery", waiting: 3 }, { name: "outbound", waiting: 4 }, { name: "batch", waiting: 612 }],
     requests: [
       { hour: "2027-01-02T09:00:00Z", total: 100, errors: 0, slow: 4 },
       { hour: "2027-01-02T10:00:00Z", total: 50, errors: 7, slow: 1 },
@@ -774,6 +774,7 @@ describe("system status tab", () => {
     expect(screen.getAllByText(over)).toHaveLength(2); // Redis and the batch queue
     expect(container.querySelector('[data-row="batch"]')).toHaveTextContent(over);
     expect(container.querySelector('[data-row="celery"]')).not.toHaveTextContent(over);
+    expect(container.querySelector('[data-row="outbound"]')).toHaveTextContent(tZh("scheduler.system.queue_outbound"));
     expect(screen.getByText(tZh("scheduler.system.redis_used", { used: "160", limit: "192" }))).toBeInTheDocument();
     expect(screen.getByText(tZh("scheduler.system.requests_sum", { total: "150", errors: "7", slow: "5", ms: "800" }))).toBeInTheDocument();
     expect(container.querySelectorAll("[data-hour]")).toHaveLength(2);
