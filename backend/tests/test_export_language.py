@@ -2,10 +2,13 @@
 import csv
 import io
 import json
+import re
 from pathlib import Path
 
 import pytest
 
+from apps.actors.models import Actor
+from apps.authentication.models import User
 from apps.core import export_labels
 from apps.judgment.models import Judgment, Verdict
 from apps.souls.models import Soul, SoulState
@@ -71,6 +74,32 @@ def test_headings_and_enums_follow_the_screen(client):
 def test_a_hall_is_named_not_coded(client, cn_tenant):
     rows = _file(client, "/api/v1/users/export_csv/", "zh-Hans")
     assert {row["殿"] for row in rows} == {cn_tenant.hall_name_in("zh-Hans")} != {cn_tenant.code}
+
+
+def test_the_courts_are_the_screens_table():
+    source = (PACKS.parent / "src" / "domain" / "courts.ts").read_text(encoding="utf-8")
+    theirs = {slug: set(re.findall(r'"([^"]+)"', spellings)) for slug, spellings in
+              re.findall(r'^  (\w+): \{ en: "[^"]+", spellings: \[([^\]]+)\]', source, re.M)}
+    assert {slug: set(words) for slug, words in export_labels.COURTS.items()} == theirs
+    for which, locale in enumerate(("zh-Hans", "en")):
+        assert {slug: words[which] for slug, words in export_labels.COURTS.items()} == _at(_pack(locale), "workflow.court")
+    assert export_labels.court("本殿自定", "en") == "本殿自定"
+
+
+@pytest.mark.django_db
+def test_the_judge_and_the_court_are_in_the_readers_language(api_client, cn_admin_user, cn_tenant):
+    """R1-N5, and 「天堂」 beside the screens' 「天国」 (R2-M13)."""
+    king = Actor.objects.create(name="转轮王", name_zh="转轮王", name_en="King Zhuanlun", civilization="CHINESE",
+                                role="JUDGE", tenant=cn_tenant)
+    clerk = User.objects.create_user(username="clerk", display_name="崔某", role="JUDGE", tenant=cn_tenant)
+    for name, court, signed in (("甲", "第十殿", {"judge": king}), ("乙", "天堂", {"concluded_by": clerk})):
+        soul = Soul.objects.create(name=name, tenant=cn_tenant, current_state=SoulState.JUDGING)
+        Judgment.objects.create(soul=soul, civilization=soul.civilization, court=court, tenant=cn_tenant, **signed)
+    client = sign_in(api_client, cn_admin_user)
+    en = {row["Soul"]: (row["Judge"], row["Court"]) for row in _file(client, CASES, "en")}
+    assert en == {"甲": ("King Zhuanlun", "Tenth Court"), "乙": ("崔某", "Heaven")}
+    zh = {row["灵魂"]: (row["判官"], row["法庭"]) for row in _file(client, CASES, "zh-Hans")}
+    assert zh == {"甲": ("转轮王", "第十殿"), "乙": ("崔某", "天国")}
 
 
 def test_purgatory_is_said_the_way_the_civilization_says_it():

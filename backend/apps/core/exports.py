@@ -66,6 +66,7 @@ def csv_file(request, *, columns, filename, resource):
     def write(cells, civilization=None):
         writer.writerow([
             halls.get(value, value) if name in HALL_COLUMNS
+            else export_labels.court(value, locale) if name == "Court"
             else export_labels.cell(value, column=name, resource=resource, locale=locale, civilization=civilization)
             for name, value in zip(columns, cells, strict=True)
         ])

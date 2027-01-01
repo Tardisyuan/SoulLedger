@@ -70,6 +70,7 @@ from apps.judgment.serializers import (
     JudgmentDraftConflictSerializer,
     JudgmentDraftSerializer,
     JudgmentDraftWriteSerializer,
+    JudgmentExportSerializer,
     JudgmentHallStatsSerializer,
     JudgmentListSerializer,
     JudgmentPrecedentSerializer,
@@ -274,7 +275,7 @@ class JudgmentViewSet(JudgmentAIActionsMixin, NegativeConfessionActionsMixin, Ca
         return export_csv(
             request,
             qs=self.filter_queryset(self.get_queryset()),
-            serializer_class=JudgmentListSerializer,
+            serializer_class=JudgmentExportSerializer,
             columns=[
                 ("Case ID", "id"), ("Case Number", "case_number"), ("Soul", "soul_name", "name"),
                 ("Civilization", "civilization"), ("Judge", "judge_name"), ("Court", "court"),
