@@ -4,8 +4,8 @@ GET  /perm/roles/<id>/members/  持这个角色的人(主角色与兼任都算),
 POST /perm/roles/<id>/members/  一批人授为主角色或兼任,或移除兼任。
 
 规则不在这里另写一份:每个人都过 `assign_roles` 那一套(`role_assignment_refusal`:角色存在、ADMIN 不兼任、
-不授高于自己的、绑殿 ADMIN 不任命 ADMIN;换了角色就办不下去的在途的事要先到用户页移交、最后一名在任殿管理员不能降级,
-这两样整批 409)。被改的人收到通知。批里有另一位 ADMIN 时,先过 `_admin_target_refusal`(只许无殿 ADMIN 且带
+不授高于自己的、绑殿 ADMIN 不任命 ADMIN;换了角色就办不下去的在途的事要先到用户页移交、最后一名在任殿管理员不能降级
+(同一批里的几位管理员不能互相顶替),这两样整批 409)。被改的人收到通知。批里有另一位 ADMIN 时,先过 `_admin_target_refusal`(只许无殿 ADMIN 且带
 自己的两步验证码,与 `assign_roles` 同一条;审计 2026-11-11 P-01),被拒整批不动。人从 `scope_to_tenant` 后的用户里找,所以绑殿 ADMIN 只碰得到本殿,
 别殿的 id 与不存在的一样答 `not_found`。任何一人被拒,整批不动 —— 拒绝清单逐人列出。
 审计:每个被改的人一条通用 UPDATE 行(User 的 post_save 信号,事务提交时写,带 role / extra_roles 的前后值),
@@ -96,7 +96,7 @@ def _holders(request, name):
     if search:
         qs = qs.filter(
             Q(username__icontains=search) | Q(email__icontains=search)
-            | Q(first_name__icontains=search) | Q(last_name__icontains=search)
+            | Q(display_name__icontains=search) | Q(first_name__icontains=search) | Q(last_name__icontains=search)
         )
     rows = [u for u in qs.order_by("username") if u.role == name or name in (u.extra_roles or [])]
     return sorted(rows, key=lambda u: u.role != name)  # main-role holders first, stable by username
@@ -182,7 +182,7 @@ def role_members(request, pk):
                                  "detail": refusal[0]})
                 continue
             lost = _work_lost_by_role(user, new_role, extras)
-            if lost or (new_role != "ADMIN" and _is_last_hall_admin(user)):
+            if lost or (new_role != "ADMIN" and _is_last_hall_admin(user, leaving=ids)):
                 http = status.HTTP_409_CONFLICT
                 refusals.append({"user_id": uid, "username": user.username,
                                  "code": "officer_has_open_work" if lost else "last_hall_admin",

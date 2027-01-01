@@ -703,6 +703,7 @@ class OpenWorkSerializer(serializers.Serializer):
     appeals_returned_to_pool = serializers.IntegerField()
     city_gods = serializers.ListField(child=serializers.CharField())
     letters = serializers.IntegerField()
+    sentence_requests = serializers.IntegerField()
 
 
 class OfficerHasOpenWorkSerializer(ProblemSerializer):
@@ -722,7 +723,7 @@ class UserManagementSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ['id', 'username', 'email', 'first_name', 'last_name', 'role', 'tenant', 'civilization', 'organization', 'position', 'actor', 'is_active', 'create_time', 'avatar', 'is_eval_identity', 'extra_roles', 'mfa', 'invite_pending', 'invite_expired', 'password_reset_pending']
+        fields = ['id', 'username', 'display_name', 'email', 'first_name', 'last_name', 'role', 'tenant', 'civilization', 'organization', 'position', 'actor', 'is_active', 'create_time', 'avatar', 'is_eval_identity', 'extra_roles', 'mfa', 'invite_pending', 'invite_expired', 'password_reset_pending']
         read_only_fields = ['id', 'create_time', 'extra_roles', 'civilization']
 
     # 担任神祇:审批流程的站点指名神祇,这里说这个账号是哪一位(`ApprovalNode.can_approve`)。

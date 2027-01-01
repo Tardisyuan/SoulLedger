@@ -422,6 +422,27 @@ def test_when_the_original_judge_is_gone_the_halls_lead_decides(cn, eg, eu, mod)
     assert officer_client(mod).post(url, {"decision": "REJECT", "reason": "不重开"}, format="json").status_code == 200
 
 
+def test_a_judge_given_another_role_no_longer_holds_up_the_request(cn, eg, eu, mod):
+    """recheck-5 中1: same road as deactivated or moved away. The handover preview names it while it still waits for them."""
+    p, url = _reopen_filed(cn, eg, eu)
+    original = plan.officer("be1_demoted", "JUDGE", cn)
+    plan.judged_by(p, original)
+    admin = officer_client(mod)
+    preview = admin.post("/api/v1/judgment/handover/preview/", {"from": original.pk}, format="json")
+    assert preview.status_code == 200 and preview.data["sentence_requests"] == 1, preview.data
+    assert admin.post(url, {"decision": "REJECT", "reason": "x"}, format="json").status_code == 403
+
+    # Nothing to hand over for the request alone: the change goes through, and the hall's lead may decide.
+    changed = admin.post(f"/api/v1/users/{original.pk}/assign_roles/", {"role": "VIEWER"}, format="json")
+    assert changed.status_code == 200, changed.data
+    after = admin.post("/api/v1/judgment/handover/preview/", {"from": original.pk}, format="json")
+    assert after.data["sentence_requests"] == 0
+    colleague = officer_client(plan.officer("be1_colleague3", "JUDGE", cn))
+    assert colleague.post(url, {"decision": "REJECT", "reason": "x"}, format="json").status_code == 403
+    assert officer_client(original).post(url, {"decision": "REJECT", "reason": "x"}, format="json").status_code == 403
+    assert admin.post(url, {"decision": "REJECT", "reason": "不重开"}, format="json").status_code == 200
+
+
 # ── item 21 codes, not role names ────────────────────────────────────────────
 
 
