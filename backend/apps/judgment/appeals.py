@@ -13,7 +13,8 @@
   (有人认领之后撤回的算一次,没人认领时撤回的不算;用户 2027-01-01);同一时刻至多一份没有结论的。
   结案时初始密码还没交到灵魂手里的,30 天从交付那天算(`deadline`)。
 * 复核人不能是作出原判的官员:结案人(`Judgment.concluded_by`)或认领人(`claimed_by`);上诉的申诉流程里同样,
-  任何一站都不由他们决定(`workflow/stand_in.py::recused_ids`)。
+  任何一站都不由他们决定(`workflow/stand_in.py::recused_ids`)。判过「维持原判」的人同样:不审站,也不作结论
+  (用户 2027-01-01,`barred`;拒绝码 `upheld_on_review`)。
 * 结论:维持(UPHELD)或改判(AMENDED)。改判时受刑计划未执行的部分改按新裁决
   (`apps/sentence_plan/requests.amend_for_appeal`),已执行的每一站记一笔补偿功德(`COMPENSATION`)——
   只在改轻时、且灵魂还在那一世时(review 2026-11-01 #9)。埃及的改判同样要天平同意(`weighing.weigh`)。
@@ -92,6 +93,18 @@ def rounds_used(judgment):
 def original_officers(judgment):
     """作出原判的官员:不能复核这件审判的申诉。"""
     return {pk for pk in (judgment.concluded_by_id, judgment.claimed_by_id) if pk is not None}
+
+
+def upheld_by(judgment) -> set:
+    """复核这件审判时判过「维持原判」的官员(或驳回申诉流程的那位)。"""
+    return set(JudgmentAppeal.all_objects.filter(
+        judgment_id=judgment.pk, status=AppealStatus.UPHELD, is_deleted=False, reviewer__isnull=False,
+    ).values_list("reviewer_id", flat=True))
+
+
+def barred(judgment) -> set:
+    """不能再碰这件审判的申诉的人:原判官员,与判过维持原判的(用户 2027-01-01:审站与作结论都不行)。"""
+    return original_officers(judgment) | upheld_by(judgment)
 
 
 def _lock_judgment(pk):
@@ -267,7 +280,7 @@ def file(account, judgment_id, *, reason, evidence="", escalate=False):
         # 走流程的由流程通知第一站;一次复核要有人认领。反复提交又撤回的,一天内只通知全殿一次(复查 2 新6)。
         if not escalate and not _told_today(judgment):
             officers = [u.pk for u in holders_or_hall_less_admins(appeal.tenant_id, "judgment.execute")
-                        if u.pk not in original_officers(judgment)]
+                        if u.pk not in barred(judgment)]
             _notify(officers, "appeal_filed", appeal, judgment, visible=judgment)
     return appeal
 
@@ -384,11 +397,11 @@ def on_ladder_finished(workflow, status, end_reason=""):
         return
     last = workflow.nodes.filter(decided_at__isnull=False).order_by("-decided_at").first()
     if status == ApprovalWorkflowStatus.COMPLETED and not end_reason:
-        # 走完:复核人是终审那位(`_final_approver`)。他是原判官员(`original_officers`)、已停用或不能办案时置空,
+        # 走完:复核人是终审那位(`_final_approver`)。他是原判官员或判过维持原判(`barred`)、已停用或不能办案时置空,
         # 由管理员认领(`claim_refusal`)。两种都通知要作结论的人。
         judgment = Judgment.all_objects.get(pk=appeal.judgment_id)
         final = _final_approver(workflow)
-        reviewer = final if _can_judge(final) and final.pk not in original_officers(judgment) else None
+        reviewer = final if _can_judge(final) and final.pk not in barred(judgment) else None
         appeal.reviewer = reviewer
         appeal.claimed_at = timezone.now() if reviewer is not None else None
         appeal.save(update_fields=["reviewer", "claimed_at"])
@@ -396,7 +409,7 @@ def on_ladder_finished(workflow, status, end_reason=""):
             _notify([reviewer.pk], "appeal_awaiting_decision", appeal, judgment)
         else:
             admins = [u.pk for u in holders_or_hall_less_admins(appeal.tenant_id, ASSIGN_CODENAME)
-                      if u.pk not in original_officers(judgment)]
+                      if u.pk not in barred(judgment)]
             _notify(admins, "appeal_awaiting_claim", appeal, judgment, visible=judgment)
         return
     appeal.reviewer_id = last.approver_id if last is not None else None
@@ -468,6 +481,10 @@ def claim_refusal(appeal, user):
     if user.pk in original_officers(appeal.judgment):
         return AppealRefusedError("The officer who decided the judgment cannot review its appeal.",
                                   "original_judge", status=403)
+    # 第一份申诉之前没有别的结论:队列里逐行问 `can_claim`,不为它们各查一次。
+    if appeal.round > 1 and user.pk in upheld_by(appeal.judgment):
+        return AppealRefusedError("The officer who upheld the judgment on review cannot review it again.",
+                                  "upheld_on_review", status=403)
     if appeal.reviewer_id == user.pk:
         return None
     done = granted(appeal)
@@ -507,7 +524,7 @@ def must_amend(appeal) -> bool:
 
 
 def claim(appeal_id, user):
-    """认领复核。原判官员 → 403 `original_judge`;别人已认领 → 409 `already_claimed`;走完的申诉只收终审人与管理员
+    """认领复核。原判官员 → 403 `original_judge`;判过维持原判的 → 403 `upheld_on_review`;别人已认领 → 409 `already_claimed`;走完的申诉只收终审人与管理员
     → 403 `not_final_judge`;重复认领自己的 → 不写。"""
     with transaction.atomic():
         appeal = _lock_appeal(appeal_id)

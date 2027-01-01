@@ -125,9 +125,9 @@ REGISTRY: tuple[JobSpec, ...] = (
     # 转世名额(用户 2027-01-01,apps/reincarnation/seats.py):按等候先后的那一半(开抢满 7 天后连同没抢走的)发给排在最前的灵魂,再催办占满 7 天
     # 还没办的。每天 00:10(UTC)。开抢是殿的时区每月 1 日 20:00;那之前这一条在每个时区都已在殿的 1 日跑过一次,所以先发排队的。幂等,漏跑一天由第二天补上。
     JobSpec("reincarnation.rebirth_seats_for_tenant", TENANT, "10 0 * * *", max_runtime=1800, critical=True),
-    # 转生名额开抢提醒(用户 2027-01-01,apps/reincarnation/seats.py::announce_opening):殿的时区每月 1 日 20:00,与开抢同一刻。
+    # 转生名额开抢提醒(用户 2027-01-01,apps/reincarnation/seats.py::announce_opening):殿的时区每月 1 日 19:50,候场页开的那一刻(开抢前 10 分钟,`PREQUEUE`)。
     # 一个月对一份申请只推一次,重跑不重发。
-    JobSpec("reincarnation.announce_grab_for_tenant", TENANT, "0 20 1 * *", max_runtime=1800, hall_time=True),
+    JobSpec("reincarnation.announce_grab_for_tenant", TENANT, "50 19 1 * *", max_runtime=1800, hall_time=True),
     # 余额月快照(apps/ledger/snapshots.py):仪表盘「平均余额 · 较上月」的上月那一半。
     # 每天覆盖当月那一行,所以过去的月份留下的是它最后一天 23:55(殿的时区)的值;漏跑一天
     # 只是那个月停在前一天。一条聚合查询加一次 upsert。

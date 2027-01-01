@@ -27,6 +27,8 @@ export type AppStackParams = {
   /** 受刑 1c. `landing`: opened from a tapped sentence push — the stations it names are marked 「新」 once. */
   Sentence: { landing?: SentenceLanding } | undefined;
   NewApplication: undefined;
+  /** 抢转生名额的候场页。`position`:按等候先后排第几,没抢到时还说得出;`nextOpening`:下一次开抢(本月的已经开了)。 */
+  SeatRoom: { position: number | null; nextOpening: string | null };
   /** 审判申诉的表单(第五十二批 A-2),从本世 › 审判那件卡片的「申诉 ›」进。 */
   // One definition, in the screen: two copies drifted twice in one day (stations, then civilization).
   JudgmentAppeal: JudgmentAppealParams;

@@ -2,7 +2,7 @@
 
 四类,各自复用原有的写入规则:
 * 认领中的审判 —— `claims._apply_reassign`(与改派同一个函数);接手人要能办案(`claims.is_assignable`)。
-* 复核中的申诉 —— 换复核人。接手人是那件审判的原判官员(`appeals.original_officers`)时不能接,
+* 复核中的申诉 —— 换复核人。接手人是那件审判的原判官员、或判过它维持原判(`appeals.barred`)时不能接,
   那一件**退回待复核**(复核人清空,任何能复核的人都可以认领),在预览里单独计数。
 * 城隍名下的官员 —— 交出人从每位城隍的 `officers` 里移走,接手人加进去。
 * 经办的书信 —— 未关闭、经办人是交出人的会话改标给接手人;接手人要能回信(`soul_inbox.reply`,与「标给同僚」同一条规则)。
@@ -22,7 +22,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.judgment import claims
-from apps.judgment.appeals import granted, may_conclude_granted, original_officers
+from apps.judgment.appeals import barred, granted, may_conclude_granted
 from apps.judgment.claims import ClaimRefusedError
 from apps.judgment.models import OPEN_APPEAL_STATUSES, OPEN_Q, AppealStatus, CityGod, Judgment, JudgmentAppeal
 from apps.sentence_plan.requests import awaiting_judge
@@ -64,7 +64,7 @@ def _letters(source, tenant_id):
 
 
 def _target_takes_appeal(appeal, target, can_judge) -> bool:
-    return (can_judge and target.pk not in original_officers(Judgment.all_objects.get(pk=appeal.judgment_id))
+    return (can_judge and target.pk not in barred(Judgment.all_objects.get(pk=appeal.judgment_id))
             and (not granted(appeal) or may_conclude_granted(appeal, target)))
 
 

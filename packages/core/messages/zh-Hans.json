@@ -5911,6 +5911,7 @@
       "soup_not_taken": "还没饮孟婆汤，殿里登记饮汤后才能排队和抢名额",
       "not_in_line": "现在还不能排名额，请写信给殿司",
       "rebirth_grab_not_open": "本月还没到开抢时间",
+      "rebirth_grab_prequeue": "还没开抢，正在候场",
       "rebirth_grab_full": "本月可以抢的名额已经抢完",
       "rebirth_queue_only": "这一道的名额现在只按等候先后发，不用抢",
       "rebirth_grab_busy": "抢的人太多，请再点一次",
@@ -7041,11 +7042,22 @@
       "queue_left": "按等候先后的名额还剩 {{n}} 个",
       "grab_left": "可以抢的名额还剩 {{n}} 个",
       "grab": "抢一个名额",
-      "grabbing": "正在抢…",
-      "waiting": "前面还有 {{n}} 位，约 {{s}} 秒后轮到你。请留在这一页。",
-      "waiting_gate": "人很多，正在排队。请留在这一页。",
-      "grabbed": "抢到了，名额已留给你",
-      "next_open": "下次开抢：{{date}}"
+      "next_open": "下次开抢：{{date}}",
+      "room_title": "抢转生名额",
+      "enter_room": "进候场",
+      "opens_in": "离开抢还有",
+      "prequeue_rule": "你已在候场。开抢时，候场里的人一起抽签排号，早进不占先；开抢后才来的排在后面。",
+      "prequeue_leave": "可以先离开：开抢后 5 分钟内回到这一页，照样有你的号。",
+      "numbering": "正在排号…",
+      "ahead_label": "排在你前面",
+      "ahead": "{{n}} 位",
+      "estimate_seconds": "约 {{n}} 秒后轮到你",
+      "estimate_minutes": "约 {{n}} 分钟后轮到你",
+      "left_tight": "名额还剩 {{n}} 个，轮到你之前可能已经抢完",
+      "line_leave": "离开或断网，号保留 5 分钟；回到这一页接着排。",
+      "reconnecting": "连不上，正在重试。你的号会保留 5 分钟。",
+      "still_in_line": "另一半名额按等候先后发，你仍排在第 {{n}} 位。",
+      "back": "回到转生申请"
     },
     "update_available": {
       "title": "有新版本",
@@ -7105,8 +7117,8 @@
       "body": "本月的转生名额已按等候先后留给你，等殿里办理。打开灵魂簿查看。"
     },
     "rebirth_grab_open": {
-      "title": "转生名额开抢了",
-      "body": "本月开放的转生名额现在可以抢，先到先得。打开灵魂簿去抢。"
+      "title": "转生名额 10 分钟后开抢",
+      "body": "现在可以进候场页。开抢时抽签排号，早进不占先；开抢后才来的排在后面。打开灵魂簿进入。"
     },
     "stop_served": {
       "title": "这一站已结束",
@@ -9930,6 +9942,7 @@
       "plan_busy": "去处计划正在重审、永久挂起，或有请求等原判官决定，现在不能改判。",
       "already_claimed": "这份申诉已由其他官员认领",
       "original_judge": "你作出了原判，不能复核",
+      "upheld_on_review": "你判过维持原判，这份申诉要由别人来审、来作结论",
       "not_reviewer": "只有认领的复核人能作出结论",
       "appeal_closed": "这份申诉已有结论或已撤回",
       "verdict_unchanged": "新裁决和原判相同。要维持，请选「维持原判」。",

@@ -493,7 +493,11 @@ class MeRebirthApplicationsView(SoulAPIView):
 
 
 class MeRebirthSeatView(SoulAPIView):
-    """Take one of this month's open rebirth places. The state is `seat` of `GET rebirth-applications/`."""
+    """Take one of this month's open rebirth places. The state is `seat` of `GET rebirth-applications/`.
+
+    While the soul waits the answer is 409, to be asked again after `retry_after` seconds: `rebirth_grab_prequeue`
+    (numbers are drawn at `opens_at`) or `rebirth_grab_busy` (`ahead`, `left`, `wait_seconds`; none of the three when
+    nginx answers)."""
 
     closed_while_lost = True
 

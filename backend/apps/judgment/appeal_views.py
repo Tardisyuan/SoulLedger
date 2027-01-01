@@ -100,6 +100,8 @@ class JudgmentAppealSerializer(_AppealBase):
     deadline = serializers.SerializerMethodField()
     #: 请求者此刻能认领(或接手)吗:与 `claim/` 同一条规则。
     can_claim = serializers.SerializerMethodField()
+    #: 请求者自己判过这件审判「维持原判」:审站、认领、作结论都不行(403 `upheld_on_review`)。
+    upheld_by_me = serializers.SerializerMethodField()
     #: 申诉流程已走完、判定成立:只能改轻,不能「维持」(`decide/` 409 `appeal_granted`)。
     must_amend = serializers.SerializerMethodField()
 
@@ -107,7 +109,7 @@ class JudgmentAppealSerializer(_AppealBase):
         model = JudgmentAppeal
         fields = (*_AppealBase.FIELDS, "soul", "soul_name", "reviewer", "reviewer_name", "claimed_at",
                   "judgment_notes", "original_officer_ids", "deadline",
-                  "can_claim", "must_amend")
+                  "can_claim", "upheld_by_me", "must_amend")
         read_only_fields = fields
 
     @extend_schema_field(serializers.DateTimeField(allow_null=True))
@@ -118,6 +120,10 @@ class JudgmentAppealSerializer(_AppealBase):
         user = getattr(self.context.get("request"), "user", None)
         return (user is not None and user.is_authenticated and obj.reviewer_id != user.pk
                 and check_permission(user, "judgment.execute") and appeals.claim_refusal(obj, user) is None)
+
+    def get_upheld_by_me(self, obj) -> bool:
+        user = getattr(self.context.get("request"), "user", None)
+        return user is not None and obj.round > 1 and user.pk in appeals.upheld_by(obj.judgment)
 
     def get_must_amend(self, obj) -> bool:
         return appeals.must_amend(obj)

@@ -26,5 +26,5 @@ def rebirth_seats_for_tenant(tenant_id: str):
 
 @shared_task(name="reincarnation.announce_grab_for_tenant", **time_limits("reincarnation.announce_grab_for_tenant"))
 def announce_grab_for_tenant(tenant_id: str):
-    """The month's open places can be taken from now on: push it to the souls in line (`seats.announce_opening`)."""
+    """The waiting room for the month's open places is open: push it to the souls in line (`seats.announce_opening`)."""
     return _in_hall(tenant_id, lambda hall: {"told": seats.announce_opening(hall)})

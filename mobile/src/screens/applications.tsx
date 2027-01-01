@@ -3,8 +3,6 @@ import {
   rejectionReasonOf,
   soulApi,
   soulCodeMessage,
-  soulErrorCode,
-  rebirthGrabWait,
   soulErrorMessage,
   type DesiredRebirthForm,
   type MeRebirthApplication,
@@ -16,8 +14,8 @@ import { fetchFailureOf } from "@soulledger/core/api/client";
 import { realmLabel } from "@soulledger/core/config/civilizations";
 import { hasSixPaths } from "@soulledger/core/domain/sixPaths";
 import { useNavigation, type NavigationProp } from "@react-navigation/native";
-import { useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { AccessibilityInfo, Animated, StyleSheet, View } from "react-native";
+import { useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { Animated, StyleSheet, View } from "react-native";
 
 import { Icon } from "@soulledger/mobile-ui/src/emblems";
 import { useToast } from "@soulledger/mobile-ui/src/feedback";
@@ -123,67 +121,29 @@ export function EligibilityCard({
  * The month's rebirth places (user 2027-01-01): half by waiting order, half opened on the 1st to be taken here. A held
  * place is said first; without one, the number in line, what is left, and the button. The server decides (`can_grab`).
  * `grab_left` null = nothing is opened to be taken (any more) this month: no button. `limit` null = the path has no
- * limit: no line, only what the soul still waits for.
+ * limit: no line, only what the soul still waits for. Taking one happens on its own page (`SeatRoomScreen`), which opens
+ * ten minutes before the places do.
  */
-export function SeatCard({ seat: given, onChanged }: { seat: MeRebirthSeat; onChanged: () => void }) {
+export function SeatCard({ seat }: { seat: MeRebirthSeat }) {
   const theme = useTheme();
   const { t } = useI18n();
-  const toast = useToast();
-  const [busy, setBusy] = useState(false);
-  const [wait, setWait] = useState<ReturnType<typeof rebirthGrabWait>>(null);
-  // Told that the places are gone, the card says so itself: everybody reading the list again in that second doubled the
-  // load of the opening. A fresh `given` takes over.
-  const [full, setFull] = useState<MeRebirthSeat | null>(null);
-  const seat: MeRebirthSeat = full === given ? { ...given, can_grab: false, grab_left: 0, reason: "rebirth_grab_full" } : given;
-  const here = useRef(true);
+  const navigation = useNavigation<NavigationProp<AppStackParams>>();
+  // The button comes up on time without asking: not every phone reloads in the same second.
+  const [now, setNow] = useState(Date.now);
+  const shut = seat.reason === "rebirth_grab_not_open" && (seat.grab_left ?? 0) > 0;
+  const roomAt = shut && seat.room_opens_at ? Date.parse(seat.room_opens_at) : Infinity;
+  const opensAt = shut && seat.opens_at ? Date.parse(seat.opens_at) : Infinity;
   useEffect(() => {
-    here.current = true;
-    return () => void (here.current = false);
-  }, []);
-  /** Stays in the waiting room until the server says yes or no. Leaving the page gives the number up. */
-  const ask = async () => {
-    for (;;) {
-      try {
-        return await soulApi.grabRebirthSeat();
-      } catch (e) {
-        const next = rebirthGrabWait(e);
-        if (!next) throw e;
-        setWait(next);
-        // Up to a second more, so that a batch does not come back in the same instant.
-        await new Promise((resolve) => setTimeout(resolve, (next.seconds + Math.random()) * 1000));
-        if (!here.current) return null;
-      }
-    }
-  };
-  const grab = async () => {
-    setBusy(true);
-    let isFull = false;
-    try {
-      if (await ask()) toast(t("soul_app.seat.grabbed"));
-    } catch (e) {
-      const m = soulErrorMessage(e);
-      isFull = soulErrorCode(e) === "rebirth_grab_full";
-      // The card itself turns to "all taken": a toast that stays until closed would outlive it, beside a place held later.
-      if (isFull) {
-        setFull(given);
-        AccessibilityInfo.announceForAccessibility(t(m.key, m.params));
-      } else toast(t(m.key, m.params), "failure");
-    } finally {
-      setBusy(false);
-      setWait(null);
-      if (here.current && !isFull) onChanged();
-    }
-  };
-  // A page open at the opening gets its button without asking: not every phone reloads in the same second.
-  const opening = seat.reason === "rebirth_grab_not_open" ? seat.opens_at : null;
-  const [opened, setOpened] = useState<string | null>(null);
-  useEffect(() => {
-    const ms = opening ? Date.parse(opening) - Date.now() : Infinity;
-    if (!(ms < 3_600_000)) return;
-    const timer = setTimeout(() => setOpened(opening), Math.max(0, ms));
+    const next = now < roomAt ? roomAt : opensAt;
+    const ms = next - Date.now();
+    if (now >= opensAt || !(ms < 3_600_000)) return;
+    const timer = setTimeout(() => setNow(Date.now()), Math.max(0, ms));
     return () => clearTimeout(timer);
-  }, [opening]);
-  const canGrab = seat.can_grab || (opening !== null && opened === opening && (seat.grab_left ?? 0) > 0);
+  }, [now, roomAt, opensAt]);
+  const waitingRoom = now >= roomAt && now < opensAt;
+  const canGrab = seat.can_grab || now >= roomAt;
+  const enter = () =>
+    navigation.navigate("SeatRoom", { position: seat.position, nextOpening: seat.can_grab ? seat.opens_at : null });
   const why = !canGrab && seat.reason ? soulCodeMessage(seat.reason) : null;
   return (
     <Block testID="rebirth-seat">
@@ -212,23 +172,16 @@ export function SeatCard({ seat: given, onChanged }: { seat: MeRebirthSeat; onCh
                 <View style={styles.gap10}>
                   <Button
                     testID="grab-seat"
-                    title={t(busy ? "soul_app.seat.grabbing" : "soul_app.seat.grab")}
-                    onPress={() => void grab()}
-                    disabled={!canGrab || busy}
+                    title={t(waitingRoom ? "soul_app.seat.enter_room" : "soul_app.seat.grab")}
+                    onPress={enter}
+                    disabled={!canGrab}
                     reasonTestID="grab-reason"
                     reason={why ? t(why.key, why.params) : undefined}
                   />
                 </View>
               </>
             )}
-            {wait ? (
-              <Txt testID="seat-waiting" variant="caption" style={styles.gap4} accessibilityLiveRegion="polite">
-                {wait.ahead === null
-                  ? t("soul_app.seat.waiting_gate")
-                  : t("soul_app.seat.waiting", { n: String(wait.ahead), s: String(wait.seconds) })}
-              </Txt>
-            ) : null}
-            {!canGrab && seat.opens_at && Date.parse(seat.opens_at) > Date.now() ? (
+            {!canGrab && seat.opens_at && Date.parse(seat.opens_at) > now ? (
               <Txt testID="seat-opens" variant="caption" tone="muted" style={styles.gap4}>
                 {t("soul_app.seat.next_open", { date: formatStamp(seat.opens_at) ?? "" })}
               </Txt>
@@ -320,7 +273,7 @@ export function ApplicationsScreen({ landed }: { landed?: boolean } = {}) {
       ) : (
         <FadeIn>
           <ResidenceNote />
-          {list.data.seat ? <SeatCard seat={list.data.seat} onChanged={() => void list.reload()} /> : null}
+          {list.data.seat ? <SeatCard seat={list.data.seat} /> : null}
           <EligibilityCard list={list.data} onApply={() => navigation.navigate("NewApplication")} onChanged={() => void list.reload()} landed={landed} />
           {/* No terminal-cosmology variant: the civilizations without rebirth have no 转生 tab (v4; removed 2026-11-06). */}
           {list.data.results.length === 0 ? (

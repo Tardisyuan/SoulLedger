@@ -63,8 +63,9 @@ def upheld_by_ids(workflow) -> set:
     judgment = _reviewed(workflow) if workflow.case_type == "APPEAL" else None
     if judgment is None:
         return set()
-    return set(judgment.appeals.filter(status="UPHELD", is_deleted=False, reviewer__isnull=False)
-               .values_list("reviewer_id", flat=True))
+    from apps.judgment.appeals import upheld_by  # cycle: appeals -> workflow -> here
+
+    return upheld_by(judgment)
 
 
 def recused_ids(workflow) -> set:

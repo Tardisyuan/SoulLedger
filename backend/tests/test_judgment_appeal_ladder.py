@@ -279,7 +279,7 @@ def test_a_granted_appeal_cannot_be_upheld_nor_made_heavier(case, final_judge, d
 def test_a_released_granted_appeal_is_not_open_to_any_other_judge(case, final_judge):
     appeal = _completed(case, final_judge)
     assert officer_client(final_judge).post(f"{HALL}{appeal.pk}/release/").status_code == 200
-    other = officer_client(case["reviewer"])
+    other = officer_client(sp.officer("third", "JUDGE", case["judgment"].tenant))
     assert other.get(f"{HALL}{appeal.pk}/").data["can_claim"] is False
     refused = other.post(f"{HALL}{appeal.pk}/claim/")
     assert refused.status_code == 403 and refused.data["code"] == "not_final_judge", refused.data
@@ -295,7 +295,8 @@ def test_an_administrator_finishes_for_a_final_judge_who_left(case, final_judge)
     assert officer_client(lead).post(f"{HALL}{appeal.pk}/claim/").data["code"] == "already_claimed"
     final_judge.is_active = False
     final_judge.save()
-    assert officer_client(case["reviewer"]).post(f"{HALL}{appeal.pk}/claim/").data["code"] == "not_final_judge"
+    third = sp.officer("third", "JUDGE", case["judgment"].tenant)
+    assert officer_client(third).post(f"{HALL}{appeal.pk}/claim/").data["code"] == "not_final_judge"
     client = officer_client(lead)
     assert client.get(f"{HALL}{appeal.pk}/").data["can_claim"] is True
     assert client.post(f"{HALL}{appeal.pk}/claim/").status_code == 200
@@ -329,9 +330,11 @@ def test_handing_over_a_granted_appeal_to_another_judge_puts_it_back(case, final
     from apps.judgment import handover
 
     appeal = _completed(case, final_judge)
-    assert handover._target_takes_appeal(appeal, case["reviewer"], True) is False
+    assert handover._target_takes_appeal(appeal, sp.officer("third", "JUDGE", case["judgment"].tenant), True) is False
     lead = sp.officer("lead", "ADMIN", case["judgment"].tenant)
     assert handover._target_takes_appeal(appeal, lead, True) is True
+    JudgmentAppeal.all_objects.filter(judgment=case["judgment"], status="UPHELD").update(reviewer=lead)
+    assert handover._target_takes_appeal(appeal, lead, True) is False  # the lead upheld it once
 
 
 @pytest.mark.parametrize("code, sin, lighter", [
@@ -352,3 +355,20 @@ def test_the_other_civilizations_each_leave_a_way_to_close(db, code, sin, lighte
                                   weight=100, **({"sin_gravity": sin} if sin != "heavy" else {}))
     judgment.verdict = "FAILED"
     assert appeals.lighter_verdicts(judgment) == lighter
+
+
+def test_who_upheld_the_judgment_does_not_conclude_its_granted_appeal(case, final_judge):
+    """User 2027-01-01. Mutation: drop the `upheld_by` check in `claim_refusal` -> the claim is a 200."""
+    _upheld_once(case)
+    lead = case["reviewer"]
+    lead.role = "ADMIN"  # may conclude any granted appeal whose final judge cannot
+    lead.save(update_fields=["role"])
+    appeal = _escalate(case).data["id"]
+    _drive(JudgmentAppeal.all_objects.get(pk=appeal).workflow, ["PASSED"] * 4, final_judge)
+    JudgmentAppeal.all_objects.filter(pk=appeal).update(reviewer=None, claimed_at=None)
+    client = officer_client(lead)
+    assert client.get(f"{HALL}{appeal}/").data["upheld_by_me"] is True
+    refused = client.post(f"{HALL}{appeal}/claim/")
+    assert (refused.status_code, refused.data["code"]) == (403, "upheld_on_review")
+    other = sp.officer("w2_other_lead", "ADMIN", case["soul"].tenant)
+    assert officer_client(other).post(f"{HALL}{appeal}/claim/").status_code == 200

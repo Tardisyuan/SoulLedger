@@ -1,5 +1,4 @@
 import { NavigationContainer } from "@react-navigation/native";
-import { ToastProvider } from "@soulledger/mobile-ui/src/feedback";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-native";
 import { useState, type ReactNode } from "react";
 import { StyleSheet } from "react-native";
@@ -160,19 +159,19 @@ describe("applying", () => {
 describe("rebirth places this month (2027-01-01)", () => {
   const seat = {
     rebirth_form: "HUMAN", held: null, held_until: null, limit: 4, position: 3, queue_left: 1, grab_left: 2,
-    opens_at: "2027-02-01T12:00:00Z", can_grab: true, reason: null,
+    opens_at: "2027-02-01T12:00:00Z", room_opens_at: "2027-02-01T11:50:00Z", can_grab: true, reason: null,
   };
   const list = (over: object | null) => ({
     status: 200,
     data: { can_apply: false, reason: "application_approved", cooldown_until: null, results: [], seat: over && { ...seat, ...over } },
   });
 
-  it("says the number in line and takes a place", async () => {
-    const calls = stubApi({ "/me/rebirth-applications/": list({}), "POST /me/rebirth-applications/seat/": { status: 200, data: { ...seat, held: "GRAB" } } });
+  it("says the number in line; the button opens the page where a place is taken", async () => {
+    stubApi({ "/me/rebirth-applications/": list({}) });
     wrap(<ApplicationsScreen />);
     expect((await screen.findByTestId("seat-position")).props.children).toBe("你排在第 3 位");
     fireEvent.press(screen.getByTestId("grab-seat"));
-    await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
+    expect(mockNavigate).toHaveBeenCalledWith("SeatRoom", { position: 3, nextOpening: seat.opens_at });
   });
 
   it("cannot be pressed before the opening, and says when it opens", async () => {
@@ -183,38 +182,8 @@ describe("rebirth places this month (2027-01-01)", () => {
     expect(screen.getByTestId("seat-opens")).toBeTruthy();
   });
 
-  it("waits in the room, says how many are ahead, and goes in by itself", async () => {
-    const calls = stubApi({
-      "POST /me/rebirth-applications/seat/": [
-        { status: 409, data: { code: "rebirth_grab_busy", ahead: 42, retry_after: 1 } },
-        { status: 409, data: { code: "rebirth_grab_busy", retry_after: 1 } },
-        { status: 200, data: { ...seat, held: "GRAB" } },
-      ],
-    });
-    const onChanged = jest.fn();
-    wrap(<SeatCard seat={seat as never} onChanged={onChanged} />);
-    fireEvent.press(screen.getByTestId("grab-seat"));
-    expect(await screen.findByText(zh("soul_app.seat.waiting", { n: "42", s: "1" }))).toBeTruthy();
-    expect(await screen.findByText(zh("soul_app.seat.waiting_gate"), {}, { timeout: 3000 })).toBeTruthy();
-    await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1), { timeout: 3000 });
-    expect(screen.queryByTestId("seat-waiting")).toBeNull();
-    expect(calls.filter((c) => c.method === "POST")).toHaveLength(3);
-  }, 10_000);
-
-  it("told that the places are gone, the card changes where it is and the list is not read again", async () => {
-    stubApi({ "POST /me/rebirth-applications/seat/": { status: 409, data: { code: "rebirth_grab_full" } } });
-    const onChanged = jest.fn();
-    wrap(<ToastProvider><SeatCard seat={seat as never} onChanged={onChanged} /></ToastProvider>);
-    fireEvent.press(screen.getByTestId("grab-seat"));
-    expect(await screen.findByText(zh("soul_app.seat.grab_left", { n: "0" }))).toBeTruthy();
-    expect(screen.getByTestId("grab-seat").props.accessibilityState.disabled).toBe(true);
-    expect(screen.getByTestId("grab-reason").props.children).toBe(zh("soul_app.errors.rebirth_grab_full"));
-    expect(screen.getAllByText(zh("soul_app.errors.rebirth_grab_full"))).toHaveLength(1); // no toast saying it again
-    expect(onChanged).not.toHaveBeenCalled();
-  });
-
   it("once the open half is over there is no button and no count to take, only the line", () => {
-    wrap(<SeatCard seat={{ ...seat, can_grab: false, grab_left: null, opens_at: null, reason: "rebirth_queue_only" } as never} onChanged={jest.fn()} />);
+    wrap(<SeatCard seat={{ ...seat, can_grab: false, grab_left: null, opens_at: null, reason: "rebirth_queue_only" } as never} />);
     expect(screen.getByTestId("seat-position")).toBeTruthy();
     expect(screen.getByTestId("seat-reason").props.children).toBe(zh("soul_app.errors.rebirth_queue_only"));
     expect(screen.queryByTestId("grab-seat")).toBeNull();
@@ -227,36 +196,27 @@ describe("rebirth places this month (2027-01-01)", () => {
     ["waiting_for_hall", "waiting_for_hall"],
   ])("a path without a limit says what is still needed: %s", (reason, key) => {
     const open = { ...seat, limit: null, position: null, queue_left: null, grab_left: null, opens_at: null, can_grab: false, reason };
-    wrap(<SeatCard seat={open as never} onChanged={jest.fn()} />);
+    wrap(<SeatCard seat={open as never} />);
     expect(screen.getByTestId("seat-next").props.children).toBe(zh(`soul_app.seat.${key}`));
     expect(screen.getByText(zh("soul_app.seat.next_title"))).toBeTruthy();
     expect(screen.queryByTestId("grab-seat")).toBeNull();
   });
 
-  it("leaving the page leaves the waiting room", async () => {
-    const calls = stubApi({
-      "POST /me/rebirth-applications/seat/": { status: 409, data: { code: "rebirth_grab_busy", ahead: 1, retry_after: 1 } },
-    });
-    const view = wrap(<SeatCard seat={seat as never} onChanged={jest.fn()} />);
-    fireEvent.press(screen.getByTestId("grab-seat"));
-    await screen.findByTestId("seat-waiting");
-    view.unmount();
-    await new Promise((resolve) => setTimeout(resolve, 2200));
-    expect(calls.filter((c) => c.method === "POST")).toHaveLength(1);
-  });
-
-  it("a page open at the opening gets its button without asking the server", () => {
-    jest.useFakeTimers({ now: Date.parse(seat.opens_at) - 60_000 });
+  it("a page left open gets the waiting page's button ten minutes before, and the other one at the opening", () => {
+    jest.useFakeTimers({ now: Date.parse(seat.room_opens_at) - 60_000 });
     try {
-      const onChanged = jest.fn();
-      const shut = { ...seat, can_grab: false, reason: "rebirth_grab_not_open" } as never;
-      wrap(<SeatCard seat={shut} onChanged={onChanged} />);
-      const off = () => screen.getByTestId("grab-seat").props.accessibilityState?.disabled;
+      wrap(<SeatCard seat={{ ...seat, can_grab: false, reason: "rebirth_grab_not_open" } as never} />);
+      const button = () => screen.getByTestId("grab-seat").props;
       act(() => jest.advanceTimersByTime(59_000));
-      expect(off()).toBe(true);
+      expect(button().accessibilityState?.disabled).toBe(true);
       act(() => jest.advanceTimersByTime(1_100));
-      expect(off()).toBeFalsy();
-      expect(onChanged).not.toHaveBeenCalled();
+      expect(button().accessibilityState?.disabled).toBeFalsy();
+      expect(button().accessibilityLabel).toBe(zh("soul_app.seat.enter_room"));
+      expect(screen.queryByTestId("grab-reason")).toBeNull();
+      act(() => jest.advanceTimersByTime(600_000));
+      expect(button().accessibilityLabel).toBe(zh("soul_app.seat.grab"));
+      fireEvent.press(screen.getByTestId("grab-seat"));
+      expect(mockNavigate).toHaveBeenCalledWith("SeatRoom", { position: 3, nextOpening: null });
     } finally {
       jest.useRealTimers();
     }

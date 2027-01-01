@@ -641,6 +641,8 @@ class MeRebirthSeatSerializer(serializers.Serializer):
     grab_left = serializers.IntegerField(allow_null=True)
     #: The next time open places are released; null = this path's never are.
     opens_at = serializers.DateTimeField(allow_null=True)
+    #: From then on `seat/` takes the soul into the waiting room (409 `rebirth_grab_prequeue`), before `opens_at`.
+    room_opens_at = serializers.DateTimeField(allow_null=True)
     can_grab = serializers.BooleanField()
     reason = serializers.ChoiceField(
         choices=["soup_not_taken", "not_in_line", "rebirth_grab_not_open", "rebirth_grab_full", "rebirth_queue_only",

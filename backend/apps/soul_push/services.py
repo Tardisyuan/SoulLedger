@@ -531,7 +531,7 @@ def record_export_ready(account, export):
                    {"screen": "DataExport"})
 
 
-#: 转生名额开抢(apps/reincarnation/seats.py::announce_opening)。**不经事件总线**:只是提醒,灵魂身上什么也没变。
+#: 转生名额的候场页开了(apps/reincarnation/seats.py::announce_opening)。**不经事件总线**:只是提醒,灵魂身上什么也没变。
 #: dedupe 用申请 id + 月份:一个月只提醒一次,任务重跑不重推。
 REBIRTH_GRAB_OPEN_EVENT = "REBIRTH_GRAB_OPEN"
 

@@ -365,6 +365,7 @@ class ProblemCode(StrEnum):
     REBIRTH_GRAB_BUSY = "rebirth_grab_busy"
     REBIRTH_GRAB_FULL = "rebirth_grab_full"
     REBIRTH_GRAB_NOT_OPEN = "rebirth_grab_not_open"
+    REBIRTH_GRAB_PREQUEUE = "rebirth_grab_prequeue"
     REBIRTH_NOT_APPLICABLE = "rebirth_not_applicable"
     REBIRTH_NOT_APPROVED = "rebirth_not_approved"
     REBIRTH_PATH_CONSENT_REQUIRED = "rebirth_path_consent_required"

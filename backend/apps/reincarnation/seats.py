@@ -11,16 +11,21 @@ A held place is three columns on the approved `RebirthApplication` (`seat_month`
 table: one application is one soul's one life. The rebirth moves it to the `Reincarnation` row (`quota_month` /
 `quota_source`), so a place of January used in February still counts against January.
 
-WHO GETS A PLACE is decided in PostgreSQL, under the hall's row lock. Redis only keeps the waiting room
-before it (`_enter`): whoever presses gets a number, the numbers go in a batch at a time, and those beyond the places
-left are told at once that they are gone. So a crowd does not queue on that lock holding the connections everybody else
-needs. Without Redis the crowd queues there and the count is as right.
+WHO GETS A PLACE is decided in PostgreSQL, under the hall's row lock. Redis only keeps the waiting room before it
+(`_enter`), so that a crowd does not queue on that lock holding the connections everybody else needs. Without Redis the
+crowd queues there, first come first served, and the count is as right.
+
+THE ORDER IN THE ROOM (user 2027-01-01). It opens `PREQUEUE` before the places do. Whoever is in it at the opening gets
+a random number, so neither a fast line nor an early alarm buys a place; whoever comes later queues after them in the
+order they came. A number is kept `KEEP_SECONDS` after its soul last asked. The numbers go in a batch at a time, and
+once no place is left everybody is told so.
 
 LOCK ORDER: soul, then hall. Never lock another soul while holding a hall row, so the daily allotment takes one
 transaction per soul.
 """
 import datetime
 import math
+import secrets
 
 from django.conf import settings
 from django.db import transaction
@@ -48,6 +53,7 @@ SEAT_REFUSALS = {
     "rebirth_seat_held": "The soul already holds a place.",
     "rebirth_path_unlimited": "This path has no limit this month; no place is needed.",
     "rebirth_grab_not_open": "This month's open places are not released yet.",
+    "rebirth_grab_prequeue": "The soul is in the waiting room; numbers are drawn at `opens_at`, ask again in `retry_after` seconds.",
     "rebirth_grab_full": "This month's open places are all taken.",
     "rebirth_queue_only": "This path's places go by waiting order now; none is open to be taken.",
     "rebirth_grab_busy": "Places are left and others are before the soul; ask again in `retry_after` seconds.",
@@ -58,9 +64,13 @@ HOLD = datetime.timedelta(days=7)
 BATCH_SECONDS = 5
 #: Souls in one batch at most: about what the hall's lock serves in that time (measured 2027-01-01).
 BATCH = 100
-#: A number lapses when its soul has not asked for this long; an empty room starts again at 1.
-ROOM_SECONDS = 60
-#: The longest a waiting soul is told to stay quiet: well inside `ROOM_SECONDS`.
+#: The waiting room opens this long before the places do.
+PREQUEUE = datetime.timedelta(minutes=10)
+#: A number lapses when its soul has not asked for this long.
+KEEP_SECONDS = 300
+#: The room itself outlives its numbers; an empty one starts again at 1.
+ROOM_SECONDS = KEEP_SECONDS + 60
+#: The longest a waiting soul is told to stay quiet.
 MAX_WAIT = 20
 #: A line longer than this is numbered once every `LINE_SECONDS` and read from Redis: counting those ahead costs more
 #: the longer the line, and at the opening everybody in it looks.
@@ -89,6 +99,11 @@ def next_opening(hall):
     if timezone.now() < first:
         return first
     return (first + datetime.timedelta(days=32)).replace(day=1)
+
+
+def room_opens_at(hall):
+    """When this month's waiting room opens, past or not."""
+    return grab_opens_at(hall) - PREQUEUE
 
 
 def queue_only(hall, limit) -> bool:
@@ -208,7 +223,7 @@ def state_of(soul, application=None) -> dict | None:
         return None
     form, limit = application.desired_form, services.quota_of(soul.tenant).get(application.desired_form)
     nothing = {"rebirth_form": form, "held": None, "held_until": None, "limit": limit, "position": None,
-               "queue_left": None, "grab_left": None, "opens_at": None, "can_grab": False, "reason": None}
+               "queue_left": None, "grab_left": None, "opens_at": None, "room_opens_at": None, "can_grab": False, "reason": None}
     if application.seat_month is not None:
         return {**nothing, "held": application.seat_source, "held_until": held_until(application)}
     no_soup = _soup_missing(soul)
@@ -227,8 +242,9 @@ def state_of(soul, application=None) -> dict | None:
         reason = "rebirth_grab_not_open"
     elif free["grab"] <= 0:
         reason = "rebirth_grab_full"
+    opens = next_opening(soul.tenant) if limit > 1 else None
     return {**nothing, "position": position, "queue_left": free["queue"], "grab_left": None if by_queue else free["grab"],
-            "opens_at": next_opening(soul.tenant) if limit > 1 else None, "can_grab": reason is None, "reason": reason}
+            "opens_at": opens, "room_opens_at": opens and opens - PREQUEUE, "can_grab": reason is None, "reason": reason}
 
 
 def _may_grab(soul):
@@ -249,53 +265,98 @@ def _open_limit(hall, form) -> int:
         raise SeatRefused("rebirth_path_unlimited")
     if queue_only(hall, limit):
         raise SeatRefused("rebirth_queue_only")
-    if timezone.now() < grab_opens_at(hall):
+    if timezone.now() < room_opens_at(hall):
         raise SeatRefused("rebirth_grab_not_open")
     return limit
 
 
-def _enter(hall, form, limit, soul) -> str:
-    """Past the waiting room, or `rebirth_grab_busy` with how many are `ahead`, or `rebirth_grab_full`. Being let in is no
-    place, only leave to ask for one. A soul that was let in and never came leaves its place to the next batch."""
-    room = f"rebirth-room:{hall.pk}:{form}"
+def _ticket(room, soul, seconds) -> int | None:
+    """The soul's place in the order of coming, kept `seconds` from now. None = no Redis."""
     mine = f"{room}:{soul.pk}"
-    now = timezone.now().timestamp()
-    if data_cache.add(f"{room}:{int(now // BATCH_SECONDS)}", 1, BATCH_SECONDS * 2):  # one caller opens the door for all
-        places = left(hall, form, limit)["grab"]
-        batch = min(places, BATCH)
-        # Never ahead of the numbers given out: quiet minutes do not add up to one big batch.
-        gone_in = min(data_cache.get(f"{room}:in") or 0, data_cache.get(f"{room}:given") or 0)
-        data_cache.set(f"{room}:in", gone_in + batch, ROOM_SECONDS)
-        data_cache.set(f"{room}:later", places - batch, ROOM_SECONDS)
-        data_cache.touch(f"{room}:given", ROOM_SECONDS)
-    number = data_cache.get(mine)
-    if number is None:
-        data_cache.add(f"{room}:given", 0, ROOM_SECONDS)
+    ticket = data_cache.get(mine)
+    if ticket is None:
+        data_cache.add(f"{room}:given", 0, seconds + 60)
         try:
-            number = data_cache.incr(f"{room}:given")
+            ticket = data_cache.incr(f"{room}:given")
         except ValueError:  # evicted between the two calls
-            number = None
+            return None
+    if ticket is not None:
+        data_cache.set(mine, ticket, seconds)
+        data_cache.touch(f"{room}:given", seconds + 60)
+    return ticket
+
+
+def _draw(room) -> tuple[int, int, int]:
+    """(early, step, shift): how many came before the opening, and the shuffle that turns their tickets into numbers.
+    Drawn by the first to ask after it, before any later ticket is given out."""
+    draw = data_cache.get(f"{room}:draw")
+    if draw is None:
+        early = data_cache.get(f"{room}:given") or 0
+        step, shift = 1, 0
+        if early:
+            shift = secrets.randbelow(early)
+            while math.gcd(step := secrets.randbelow(early) + 1, early) != 1:
+                pass
+        draw = (early, step, shift)
+        if not data_cache.add(f"{room}:draw", draw, ROOM_SECONDS):
+            draw = data_cache.get(f"{room}:draw") or draw
+    return draw
+
+
+def _open_door(room, hall, form, limit, now):
+    """Once every `BATCH_SECONDS`, by whoever asks first: count the places again and let the next batch in."""
+    bucket = int(now // BATCH_SECONDS)
+    if not data_cache.add(f"{room}:{bucket}", 1, BATCH_SECONDS * 2):
+        return
+    places = left(hall, form, limit)["grab"]
+    given = data_cache.get(f"{room}:given") or 0
+    gone_in = given  # no place left: nobody waits any more, and one that comes back goes to whoever asks next
+    if places:
+        missed = min(bucket - (data_cache.get(f"{room}:at") or bucket - 1), MAX_WAIT // BATCH_SECONDS)
+        # Never ahead of the numbers given out: quiet minutes do not add up to one big batch.
+        gone_in = min(data_cache.get(f"{room}:in") or 0, given) + missed * min(places, BATCH)
+    data_cache.set_many({f"{room}:in": gone_in, f"{room}:left": places, f"{room}:at": bucket}, ROOM_SECONDS)
+    data_cache.touch(f"{room}:given", ROOM_SECONDS)
+    data_cache.touch(f"{room}:draw", ROOM_SECONDS)
+
+
+def _enter(hall, form, limit, soul) -> str:
+    """Past the waiting room, or the refusal that says what to wait for: the opening (`rebirth_grab_prequeue`), its turn
+    (`rebirth_grab_busy`: how many are `ahead`, the places `left`, `wait_seconds` by now's pace), or nothing any more
+    (`rebirth_grab_full`). Being let in is no place, only leave to ask for one. A soul that was let in and never came
+    leaves its place to the next batch.
+
+    ponytail: every ask comes through Django, and nginx lets 20 a second through (`grab_limit`). Beyond some thousands at
+    one opening many keep hearing "busy" from nginx without a number; then publish the number being served as a cached
+    file the App reads, and let only those whose turn it is ask here."""
+    room = f"rebirth-room:{hall.pk}:{form}"
+    opens = grab_opens_at(hall)
+    now = timezone.now().timestamp()
+    early = opens.timestamp() - now
+    if early > 0:
+        _ticket(room, soul, math.ceil(early) + KEEP_SECONDS)
+        # The order is drawn, so nobody gains by being back first: spread them over one batch.
+        raise SeatRefused("rebirth_grab_prequeue", opens_at=opens,
+                          retry_after=math.ceil(early) + secrets.randbelow(BATCH_SECONDS + 1))
+    came_early, step, shift = _draw(room)
+    _open_door(room, hall, form, limit, now)
+    places = data_cache.get(f"{room}:left")  # None: the first batch is being counted this moment, or no Redis
+    if places == 0:
+        data_cache.delete(f"{room}:{soul.pk}")
+        raise SeatRefused("rebirth_grab_full")
+    number = _ticket(room, soul, KEEP_SECONDS)
     if number is None:  # no Redis, no waiting room
         return room
+    if number <= came_early:
+        number = (step * number + shift) % came_early + 1
     ahead = number - (data_cache.get(f"{room}:in") or 0)
     if ahead <= 0:
-        data_cache.delete(mine)
+        data_cache.delete(f"{room}:{soul.pk}")
         return room
-    later = data_cache.get(f"{room}:later")  # None: the first batch is being counted this moment
-    if later is not None and ahead > later:
-        data_cache.delete(mine)
-        _bump(f"{room}:given", -1)  # a number nobody holds would keep later souls waiting for it
-        raise SeatRefused("rebirth_grab_full")
-    data_cache.set(mine, number, ROOM_SECONDS)
-    wait = 1 if later is None else BATCH_SECONDS - now % BATCH_SECONDS + (ahead - 1) // BATCH * BATCH_SECONDS
-    raise SeatRefused("rebirth_grab_busy", ahead=ahead, retry_after=min(math.ceil(wait), MAX_WAIT))
-
-
-def _bump(key, by):
-    try:
-        data_cache.incr(key, by)
-    except ValueError:
-        pass  # the room has emptied since
+    wait = 1
+    if places is not None:
+        wait = math.ceil(BATCH_SECONDS - now % BATCH_SECONDS) + (ahead - 1) // min(places, BATCH) * BATCH_SECONDS
+    raise SeatRefused("rebirth_grab_busy", ahead=ahead, left=places, wait_seconds=wait, retry_after=min(wait, MAX_WAIT))
 
 
 def grab(soul_id) -> dict:
@@ -311,14 +372,31 @@ def grab(soul_id) -> dict:
             services.assert_may_be_reborn(soul)
             hall = soul.tenant = _lock_hall(soul)
             limit = _open_limit(hall, application.desired_form)
-            if left(hall, application.desired_form, limit)["grab"] <= 0:
+            free = left(hall, application.desired_form, limit)["grab"]
+            if free <= 0:
                 raise SeatRefused("rebirth_grab_full")
             _hold(application, soul, SeatSource.GRAB)
     except Exception as refused:
-        if getattr(refused, "code", None) != "rebirth_grab_full":
-            _bump(f"{room}:in", 1)  # the next in line goes in instead
+        if getattr(refused, "code", None) == "rebirth_grab_full":
+            _sold_out(room)
+        else:
+            _let_one_more_in(room)
         raise
+    if free == 1:
+        _sold_out(room)
     return state_of(soul, application)
+
+
+def _sold_out(room):
+    """Those waiting hear it now, not when the places are counted again."""
+    data_cache.set(f"{room}:left", 0, ROOM_SECONDS)
+
+
+def _let_one_more_in(room):
+    try:
+        data_cache.incr(f"{room}:in")
+    except ValueError:
+        pass  # the room has emptied since
 
 
 def _why_not(soul, hall, application, form):
@@ -394,9 +472,9 @@ def allot_for_tenant(hall) -> int:
 
 
 def announce_opening(hall) -> int:
-    """Tell every soul in line for a path with open places that they can be taken now (user 2027-01-01). Once a month
+    """Tell every soul in line for a path with open places that the waiting room is open (user 2027-01-01). Once a month
     for an application, so a second run tells nobody. A phone that turned rebirth notices off gets none."""
-    if timezone.now() < grab_opens_at(hall):
+    if timezone.now() < room_opens_at(hall):
         return 0
     month, told = _month(hall), 0
     for form, limit in services.quota_of(hall).items():

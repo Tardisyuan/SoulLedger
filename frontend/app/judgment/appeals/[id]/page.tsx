@@ -134,12 +134,14 @@ function AppealReviewContent({ id }: { id: string }) {
     ? t("appeals.error.ladder_running")
     : original
       ? t("appeals.claim_disabled_original")
-      : over && appeal.workflow && appeal.can_claim === false
-        ? t("appeals.error.not_final_judge") // 走完的申诉只收终审官员与管理员
-        : null;
+      : appeal.upheld_by_me
+        ? t("appeals.error.upheld_on_review")
+        : over && appeal.workflow && appeal.can_claim === false
+          ? t("appeals.error.not_final_judge") // 走完的申诉只收终审官员与管理员
+          : null;
   // 待终审:流程还停在终审节点(running),或已走完且有复核人(on_ladder_finished 记下的终审官员)。走完而没有复核人时走上面的认领。
   const awaiting = appeal.status === "IN_REVIEW" && awaitingFinal(appeal.ladder) && (running || !!appeal.reviewer);
-  const finalReason = running ? t("appeals.error.ladder_running") : mine ? null : t("appeals.error.not_final_judge");
+  const finalReason = running ? t("appeals.error.ladder_running") : mine ? null : t(appeal.upheld_by_me ? "appeals.error.upheld_on_review" : "appeals.error.not_final_judge");
   const filed = (
     <PageSection title={t("appeals.file")}>
       <Row label={t("appeals.col.filed_at")}>

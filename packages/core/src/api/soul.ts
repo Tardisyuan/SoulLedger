@@ -529,6 +529,7 @@ export const SOUL_ERROR_CODES = [
   "soup_not_taken",
   "not_in_line",
   "rebirth_grab_not_open",
+  "rebirth_grab_prequeue",
   "rebirth_grab_full",
   "rebirth_queue_only",
   "rebirth_grab_busy",
@@ -573,13 +574,35 @@ export function soulErrorCode(error: unknown): string | null {
   return axios.isAxiosError(error) ? responseCode(error) : null;
 }
 
-/** `rebirth_grab_busy`: how long the waiting room wants quiet, and how many are ahead (`null`: refused before it, by nginx). */
-export function rebirthGrabWait(error: unknown): { ahead: number | null; seconds: number } | null {
-  if (!axios.isAxiosError(error) || responseCode(error) !== "rebirth_grab_busy") return null;
-  const { ahead, retry_after } = error.response?.data as { ahead?: unknown; retry_after?: unknown };
+/** What the waiting room for rebirth places says (`apps/reincarnation/seats.py::_enter`). */
+export interface RebirthGrabWait {
+  /** Before the opening (`rebirth_grab_prequeue`): when the numbers are drawn. */
+  opensAt: string | null;
+  /** How many go in before this soul; `null` before the opening, and when nginx answered for a crowd. */
+  ahead: number | null;
+  /** Places left at the last count. */
+  left: number | null;
+  /** Seconds until its turn, by now's pace. */
+  estimate: number;
+  /** Ask again after this many. */
+  seconds: number;
+}
+
+/** The soul is to wait and ask again; `null` = any other failure. */
+export function rebirthGrabWait(error: unknown): RebirthGrabWait | null {
+  if (!axios.isAxiosError(error)) return null;
+  const code = responseCode(error);
+  if (code !== "rebirth_grab_busy" && code !== "rebirth_grab_prequeue") return null;
+  const body = error.response?.data as Record<string, unknown>;
+  const count = (key: string) => (typeof body[key] === "number" ? body[key] : null);
+  // The room opens ten minutes before the places do: no wait is longer than a quarter of an hour.
+  const seconds = Math.min(count("retry_after") || 3, 900);
   return {
-    ahead: typeof ahead === "number" ? ahead : null,
-    seconds: typeof retry_after === "number" && retry_after > 0 ? Math.min(retry_after, 30) : 3,
+    opensAt: code === "rebirth_grab_prequeue" && typeof body.opens_at === "string" ? body.opens_at : null,
+    ahead: count("ahead"),
+    left: count("left"),
+    estimate: count("wait_seconds") ?? seconds,
+    seconds,
   };
 }
 

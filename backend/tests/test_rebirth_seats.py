@@ -81,6 +81,8 @@ def test_the_open_half_opens_at_its_hour_and_one_soul_holds_one(cn_tenant, at):
     at(OPEN - datetime.timedelta(seconds=1))
     state = client.get(LIST).data["seat"]
     assert state["reason"] == "rebirth_grab_not_open" and state["opens_at"].startswith("2027-03-01T12:00")
+    assert state["room_opens_at"].startswith("2027-03-01T11:50")
+    at(OPEN - seats.PREQUEUE - datetime.timedelta(seconds=1))
     assert client.post(SEAT).data["code"] == "rebirth_grab_not_open"
     at(OPEN)
     assert client.post(SEAT).status_code == 200
@@ -123,21 +125,102 @@ def test_a_soul_refused_inside_lets_the_next_one_in(cn_tenant, at, monkeypatch):
     assert second.post(SEAT).status_code == 200
 
 
+def _asks(client):
+    data = client.post(SEAT).data
+    return data.get("held") or (data["code"].removeprefix("rebirth_grab_"), data.get("ahead"))
+
+
+def _after(seconds):
+    return OPEN + datetime.timedelta(seconds=seconds)
+
+
 def test_the_waiting_room_goes_in_by_number(cn_tenant, at, monkeypatch):
-    """Three places, one goes in at a time: 乙 and 丙 wait in the order they asked, 丁 is told at once."""
+    """One goes in at a time: 乙, 丙 and 丁 wait in the order they asked; when the places are gone all hear it."""
     monkeypatch.setattr(seats, "BATCH", 1)
     first, second, third, fourth = (_approved(cn_tenant, n, d)[1] for d, n in enumerate("甲乙丙丁", 1))
     _limit(cn_tenant, 6)
-    assert first.post(SEAT).status_code == 200
-    told = [c.post(SEAT).data for c in (second, third, third)]
-    assert [(d["code"], d["ahead"]) for d in told] == [("rebirth_grab_busy", 1), *[("rebirth_grab_busy", 2)] * 2]
-    assert told[0]["retry_after"] == seats.BATCH_SECONDS and told[1]["retry_after"] == seats.BATCH_SECONDS * 2
-    assert fourth.post(SEAT).data["code"] == "rebirth_grab_full"
-    at(OPEN + datetime.timedelta(seconds=seats.BATCH_SECONDS))
-    assert third.post(SEAT).data["ahead"] == 1  # asks first, still after 乙
-    assert second.post(SEAT).status_code == 200
-    at(OPEN + datetime.timedelta(seconds=2 * seats.BATCH_SECONDS))
-    assert third.post(SEAT).status_code == 200
+    assert _asks(first) == "GRAB"
+    told = [c.post(SEAT).data for c in (second, third, third, fourth)]
+    assert [(d["code"], d["ahead"]) for d in told] == [("rebirth_grab_busy", n) for n in (1, 2, 2, 3)]
+    assert [d["wait_seconds"] for d in told] == [5, 10, 10, 15] and told[0]["left"] == 3
+    at(_after(5))
+    assert _asks(third) == ("busy", 1)  # asks first, still after 乙
+    assert _asks(second) == "GRAB"
+    at(_after(10))
+    assert _asks(third) == "GRAB"  # the last place: 丁 need not wait for the next count
+    assert _asks(fourth) == ("full", None)
+
+
+def test_who_came_before_the_opening_is_shuffled_and_who_came_after_queues_behind(cn_tenant, at, monkeypatch):
+    """User 2027-01-01. Mutations: drop the shuffle -> always 1, 2, 3; draw it after the ticket is given -> 丁, who came
+    at the opening, is shuffled in with the early ones."""
+    monkeypatch.setattr(seats, "BATCH", 1)
+    *early, late = (_approved(cn_tenant, n, d)[1] for d, n in enumerate("甲乙丙丁", 1))
+    _limit(cn_tenant, 20)
+    at(OPEN - seats.PREQUEUE)
+    told = [c.post(SEAT).data for c in early]
+    assert {d["code"] for d in told} == {"rebirth_grab_prequeue"} and "ahead" not in told[0]
+    assert all(600 <= d["retry_after"] <= 600 + seats.BATCH_SECONDS for d in told)
+    draws = iter([1, 1])  # shift 1, then step 2: tickets 1, 2, 3 become numbers 1, 3, 2
+    monkeypatch.setattr(seats.secrets, "randbelow", lambda n: next(draws))
+    at(OPEN)
+    assert _asks(late) == ("busy", 3)  # first to ask at the opening, and the fourth number
+    assert [_asks(c) for c in early] == ["GRAB", ("busy", 2), ("busy", 1)]
+
+
+def test_every_early_soul_gets_a_number_of_its_own():
+    from apps.core.cache import data_cache
+
+    firsts = set()
+    for n in (1, 2, 3, 7, 12):
+        for turn in range(20):
+            room = f"test-draw-{n}-{turn}"
+            data_cache.delete(f"{room}:draw")
+            data_cache.set(f"{room}:given", n, 60)
+            early, step, shift = seats._draw(room)
+            numbers = [(step * ticket + shift) % early + 1 for ticket in range(1, n + 1)]
+            assert sorted(numbers) == list(range(1, n + 1))
+            if n == 7:
+                firsts.add(numbers[0])
+    assert len(firsts) > 2  # 20 draws of 7 landing on one or two values: about once in 10^9
+
+
+def test_a_number_is_kept_for_five_minutes(cn_tenant, at, monkeypatch):
+    """The cache runs on the real clock, so what is read here is how long it is asked to keep the number."""
+    from apps.core.cache import data_cache
+
+    soul, client = _approved(cn_tenant, "甲", 1)
+    _limit(cn_tenant, 4)
+    kept = []
+
+    class Spy:
+        def __getattr__(self, name):
+            return getattr(data_cache, name)
+
+        def set(self, key, value, seconds):
+            if key.endswith(str(soul.pk)):
+                kept.append(seconds)
+            return data_cache.set(key, value, seconds)
+
+    monkeypatch.setattr(seats, "data_cache", Spy())
+    at(OPEN - datetime.timedelta(minutes=4))
+    assert _asks(client) == ("prequeue", None)
+    monkeypatch.setattr(seats, "_open_door", lambda *a: None)
+    at(OPEN)
+    assert _asks(client) == ("busy", 1)
+    assert kept == [240 + 300, 300] and seats.ROOM_SECONDS > 300
+
+
+def test_one_soul_waiting_alone_moves_on_at_the_pace_it_was_told(cn_tenant, at, monkeypatch):
+    """Mutation: let one batch in however long nobody asked -> after 20 seconds three are still before it."""
+    monkeypatch.setattr(seats, "BATCH", 1)
+    clients = [_approved(cn_tenant, n, d)[1] for d, n in enumerate("甲乙丙丁戊", 1)]
+    _limit(cn_tenant, 20)
+    for client in clients:
+        answer = client.post(SEAT)
+    assert (answer.data["ahead"], answer.data["retry_after"]) == (4, 20)
+    at(_after(20))
+    assert _asks(clients[-1]) == "GRAB"
 
 
 def test_a_soul_that_left_the_waiting_room_holds_nobody_up(cn_tenant, at, monkeypatch):
@@ -175,7 +258,7 @@ def test_a_long_line_is_numbered_once(cn_tenant, at, monkeypatch):
 
 def test_without_redis_the_count_is_as_right(cn_tenant, at, monkeypatch):
     class Down:  # what `FailOpenRedisCache` answers during an outage
-        get = add = decr = incr = staticmethod(lambda *a, **k: None)
+        get = set = add = incr = staticmethod(lambda *a, **k: None)
 
     monkeypatch.setattr(seats, "data_cache", Down)
     first, second = _two_in_line(cn_tenant)
@@ -309,9 +392,9 @@ def test_the_opening_is_pushed_once_to_the_souls_in_line(cn_tenant, at):
     assert (given.soul.name, given.data["screen"]) == ("甲", "Applications")
 
     sent = PushDelivery.objects.filter(kind="rebirth_grab_open")
-    at(OPEN - datetime.timedelta(seconds=1))
+    at(OPEN - seats.PREQUEUE - datetime.timedelta(seconds=1))
     assert seats.announce_opening(cn_tenant) == 0 and not sent.exists()
-    at(OPEN)
+    at(OPEN - seats.PREQUEUE)
     assert announce_grab_for_tenant(str(cn_tenant.pk)) == {"told": 2}
     assert announce_grab_for_tenant(str(cn_tenant.pk)) == {"told": 0}
     assert sorted(row.soul.name for row in sent) == ["丙", "乙"]
@@ -418,17 +501,17 @@ def test_with_a_place_on_its_own_path_a_written_reason_is_enough(cn_tenant, admi
 
 
 def test_who_arrives_while_the_door_is_being_opened_still_gets_the_place(cn_tenant, at):
-    """Red on real PostgreSQL once (2027-01-01): of two at the same moment one reads "busy", the other "full"."""
+    """Red on real PostgreSQL once (2027-01-01): of two at the same moment one was told "busy", the other "full"."""
     from apps.core.cache import data_cache
 
-    (_, first), (_, second) = (_approved(cn_tenant, name, day) for name, day in (("甲", 1), ("乙", 2)))
-    _limit(cn_tenant, 2)
+    first, second = _two_in_line(cn_tenant)
     door = f"rebirth-room:{cn_tenant.pk}:HUMAN:{int(OPEN.timestamp() // seats.BATCH_SECONDS)}"
     data_cache.set(door, 1, 10)  # somebody else is counting the places
-    assert first.post(SEAT).data["code"] == "rebirth_grab_busy"
+    told = first.post(SEAT).data
+    assert (told["code"], told["left"], told["retry_after"]) == ("rebirth_grab_busy", None, 1)
     data_cache.delete(door)
-    assert second.post(SEAT).data["code"] == "rebirth_grab_full"
-    assert first.post(SEAT).status_code == 200
+    assert _asks(second) == ("busy", 1)
+    assert _asks(first) == "GRAB" and _asks(second) == ("full", None)
 
 
 @pytest.mark.skipif(connection.vendor == "sqlite", reason="Requires real row-level locking (select_for_update)")

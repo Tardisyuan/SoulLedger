@@ -27,7 +27,7 @@ const appeal = (over = {}) => ({
     compensations: [], workflow: "w1", workflow_number: "WF-1", workflow_status: "COMPLETED", workflow_name: "申诉", workflow_name_en: "Appeal",
     ladder: { current: null, total: 1, stations: [{ order: 1, node: "n1", name: "终审", name_en: "", is_final: true, state: "AWAITING_FINAL", note: null }] },
     soul: "s1", soul_name: "李", reviewer: 1, reviewer_name: "酆都", claimed_at: null, judgment_notes: "", original_officer_ids: [9], deadline: null,
-    can_claim: false, must_amend: true, ...over,
+    can_claim: false, upheld_by_me: false, must_amend: true, ...over,
   },
 });
 const open = async () => {
@@ -70,6 +70,16 @@ it("放回待认领的走完申诉:不是终审官员的认领键是灰的", asy
   await open();
   expect(await screen.findByTestId("appeal-claim")).toBeDisabled();
   expect(screen.getByTestId("appeal-claim-reason")).toHaveTextContent(tZh("appeals.error.not_final_judge"));
+});
+
+it.each([
+  ["一次复核", { status: "PENDING", reviewer: null, workflow: null, workflow_status: null, ladder: null }, "appeal-claim"],
+  ["走完的申诉", { reviewer: 7 }, "appeal-final"],
+])("判过维持原判的人:%s的键是灰的,说的是这条原因", async (_name, over, id) => {
+  mockGet.mockResolvedValue(appeal({ upheld_by_me: true, ...over }));
+  await open();
+  expect(await screen.findByTestId(id === "appeal-final" ? "appeal-final-decide" : id)).toBeDisabled();
+  expect(screen.getByTestId(`${id}-reason`)).toHaveTextContent(tZh("appeals.error.upheld_on_review"));
 });
 
 describe("作结论被拒", () => {

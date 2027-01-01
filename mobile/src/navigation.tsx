@@ -48,6 +48,7 @@ import {
   ApplicationsScreen,
   NewApplicationScreen,
 } from "./screens/applications";
+import { SeatRoomScreen } from "./screens/seatRoom";
 import type { AppStackParams } from "./navTypes";
 import { ChangePasswordScreen, LoginScreen, type LoginParams } from "./screens/auth";
 import { ForgotPasswordScreen } from "./screens/forgotPassword";
@@ -474,6 +475,13 @@ export function RootNavigator() {
               component={NewApplicationScreen}
               options={({ navigation }) => ({
                 header: () => <AppHeader title={t("soul_app.applications.new")} onBack={navigation.goBack} />,
+              })}
+            />
+            <Stack.Screen
+              name="SeatRoom"
+              component={SeatRoomScreen}
+              options={({ navigation }) => ({
+                header: () => <AppHeader title={t("soul_app.seat.room_title")} onBack={navigation.goBack} />,
               })}
             />
             <Stack.Screen

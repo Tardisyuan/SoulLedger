@@ -42,4 +42,4 @@ export function appealRefusalMessage(err: unknown, t: T, civilization?: string |
 }
 
 /** 这份申诉已经不归这个人作结论:弹层关掉、刷新。别的拒绝(连同断网)留在弹层里说,已写的意见不丢。 */
-export const APPEAL_GONE_CODES = ["not_found", "already_claimed", "original_judge", "not_reviewer", "appeal_closed", "not_final_judge", "ladder_running"];
+export const APPEAL_GONE_CODES = ["not_found", "already_claimed", "original_judge", "upheld_on_review", "not_reviewer", "appeal_closed", "not_final_judge", "ladder_running"];

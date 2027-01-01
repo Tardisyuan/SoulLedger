@@ -13519,8 +13519,12 @@ paths:
   /api/v1/me/rebirth-applications/seat/:
     post:
       operationId: v1_me_rebirth_applications_seat_create
-      description: Take one of this month's open rebirth places. The state is `seat`
-        of `GET rebirth-applications/`.
+      description: |-
+        Take one of this month's open rebirth places. The state is `seat` of `GET rebirth-applications/`.
+
+        While the soul waits the answer is 409, to be asked again after `retry_after` seconds: `rebirth_grab_prequeue`
+        (numbers are drawn at `opens_at`) or `rebirth_grab_busy` (`ahead`, `left`, `wait_seconds`; none of the three when
+        nginx answers).
       tags:
       - v1
       security:
@@ -34237,6 +34241,9 @@ components:
         can_claim:
           type: boolean
           readOnly: true
+        upheld_by_me:
+          type: boolean
+          readOnly: true
         must_amend:
           type: boolean
           readOnly: true
@@ -34267,6 +34274,7 @@ components:
       - soul
       - soul_name
       - status
+      - upheld_by_me
       - workflow
       - workflow_name
       - workflow_name_en
@@ -38109,6 +38117,10 @@ components:
           type: string
           format: date-time
           nullable: true
+        room_opens_at:
+          type: string
+          format: date-time
+          nullable: true
         can_grab:
           type: boolean
         reason:
@@ -38127,6 +38139,7 @@ components:
       - queue_left
       - reason
       - rebirth_form
+      - room_opens_at
     MeRebirthSeatReasonEnum:
       enum:
       - soup_not_taken
@@ -46050,6 +46063,7 @@ components:
       - rebirth_grab_busy
       - rebirth_grab_full
       - rebirth_grab_not_open
+      - rebirth_grab_prequeue
       - rebirth_not_applicable
       - rebirth_not_approved
       - rebirth_path_consent_required
@@ -46659,6 +46673,7 @@ components:
         * `rebirth_grab_busy` - rebirth_grab_busy
         * `rebirth_grab_full` - rebirth_grab_full
         * `rebirth_grab_not_open` - rebirth_grab_not_open
+        * `rebirth_grab_prequeue` - rebirth_grab_prequeue
         * `rebirth_not_applicable` - rebirth_not_applicable
         * `rebirth_not_approved` - rebirth_not_approved
         * `rebirth_path_consent_required` - rebirth_path_consent_required

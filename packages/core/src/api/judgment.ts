@@ -949,6 +949,7 @@ export const APPEAL_ERROR_CODES = [
   "plan_busy",
   "already_claimed",
   "original_judge",
+  "upheld_on_review",
   "not_reviewer",
   "appeal_closed",
   "verdict_unchanged",

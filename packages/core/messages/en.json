@@ -5911,6 +5911,7 @@
       "soup_not_taken": "You have not taken Meng Po’s soup yet. Once the hall records it, you can wait in line and take a place",
       "not_in_line": "You cannot wait for a place right now. Please write to the hall",
       "rebirth_grab_not_open": "This month’s places are not open yet",
+      "rebirth_grab_prequeue": "Not open yet; you are in the waiting page",
       "rebirth_grab_full": "This month’s open places are all taken",
       "rebirth_queue_only": "This path’s places go by waiting order now; there is nothing to take",
       "rebirth_grab_busy": "Many are asking right now. Please try again.",
@@ -7041,11 +7042,22 @@
       "queue_left": "{{n}} left by waiting order",
       "grab_left": "{{n}} left to take",
       "grab": "Take a place",
-      "grabbing": "Taking a place…",
-      "waiting": "{{n}} ahead of you, about {{s}} seconds. Please stay on this page.",
-      "waiting_gate": "Many are asking. You are waiting to get in; please stay on this page.",
-      "grabbed": "Done: the place is held for you",
-      "next_open": "Next opening: {{date}}"
+      "next_open": "Next opening: {{date}}",
+      "room_title": "Take a rebirth place",
+      "enter_room": "Enter the waiting page",
+      "opens_in": "Opens in",
+      "prequeue_rule": "You are in. At the opening everyone waiting here draws a number, so coming early is no advantage; whoever comes later waits behind.",
+      "prequeue_leave": "You may leave: come back to this page within 5 minutes after the opening and your number is still yours.",
+      "numbering": "Getting your number…",
+      "ahead_label": "Ahead of you",
+      "ahead": "{{n}}",
+      "estimate_seconds": "Your turn in about {{n}} seconds",
+      "estimate_minutes": "Your turn in about {{n}} minute(s)",
+      "left_tight": "{{n}} left to take; they may be gone before your turn",
+      "line_leave": "If you leave or lose the connection, your number is kept for 5 minutes. Come back to this page to go on.",
+      "reconnecting": "No connection; trying again. Your number is kept for 5 minutes.",
+      "still_in_line": "The other half goes by waiting order, and you are still number {{n}} in line.",
+      "back": "Back to rebirth applications"
     },
     "update_available": {
       "title": "A new version is available",
@@ -7105,8 +7117,8 @@
       "body": "A rebirth place this month is held for you by waiting order. Open Soul Ledger to see it."
     },
     "rebirth_grab_open": {
-      "title": "Rebirth places are open",
-      "body": "This month’s open rebirth places can be taken now, first come, first served. Open Soul Ledger to take one."
+      "title": "Rebirth places open in 10 minutes",
+      "body": "You can enter the waiting page now. Numbers are drawn at the opening, so coming early is no advantage; whoever comes after it waits behind. Open Soul Ledger to enter."
     },
     "stop_served": {
       "title": "This stop is over",
@@ -9930,6 +9942,7 @@
       "plan_busy": "The placement plan is being retried, held indefinitely, or has a request awaiting the original judge; it can’t be changed now.",
       "already_claimed": "Another officer has already claimed this appeal",
       "original_judge": "You made the original ruling and can’t review it",
+      "upheld_on_review": "You upheld this verdict on review, so someone else must review and decide this appeal",
       "not_reviewer": "Only the officer who claimed it can decide",
       "appeal_closed": "This appeal has already been decided or withdrawn",
       "verdict_unchanged": "The new verdict is the same as the original. To keep it, choose Uphold the verdict.",
