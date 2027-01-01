@@ -40,6 +40,7 @@ from apps.events.services import EventService
 from apps.judgment.models import OPEN_Q, Judgment, JudgmentKind
 from apps.ledger.services import REBIRTH_CAPABLE_CIVILIZATIONS
 from apps.notifications import messages
+from apps.notifications.fanout import notify_later
 from apps.perm.checker import holders
 from apps.reincarnation.services import ReincarnationService
 from apps.sentence_plan.models import (
@@ -90,24 +91,11 @@ def notify_judges(tenant_ids, kind, params, related_id, related_resource="Senten
     """站内通知:存 zh-Hans(推送与兜底),读时按请求语言重渲染(apps/notifications/messages.py)。
     文案只带灵魂名、文明代码、节点序号 —— 不带审判 id、裁决、理由。
 
-    **提交之后才发。** 事件总线吞掉处理器的异常,但失败的 INSERT 已把事务标成回滚,
-    于是最先退出的 `atomic()` 会静默回滚自己那一段、外层却照常提交(G4 守卫抓到的半成状态)。
-    收件人在回调里才算(提交后的权限状态,比提交前的更准);`tenant_ids`/`params` 在此先拷贝,
-    它们是调用方此刻的值,不随之后的改动变。
+    **提交之后才发**,是本事务里写下的一件后台工作(`notify_later`);收件人在那时才算(提交后的权限状态)。
     """
-    from django.db import transaction
-
-    tenant_ids, params = set(tenant_ids), dict(params)
-
-    def send():
-        title, body = messages.render(messages.DEFAULT_LOCALE, messages.kind_for(kind.upper(), params) or kind, params)
-        for user in judges_of(tenant_ids):
-            EventService.notify_user(
-                user, title=title, message=body, notification_type=kind.upper(),
-                related_resource=related_resource, related_id=str(related_id), params=params,
-            )
-
-    transaction.on_commit(send)
+    notify_later(halls=tenant_ids, codename=JUDGE_PERMISSION, notification_type=kind.upper(),
+                 kind=messages.kind_for(kind.upper(), params) or kind, params=params,
+                 related_resource=related_resource, related_id=related_id)
 
 
 def record_event(soul, event_type, payload, *, tenant_id=None):

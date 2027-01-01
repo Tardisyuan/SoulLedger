@@ -101,6 +101,9 @@ class UserNotification(AuditUserFields, models.Model):
     # 不进 API:序列化器用它渲染 title / message,客户端看到的仍是那两个字段。
     params = models.JSONField(default=dict, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    #: What this notice is about, where writing it twice must not show it twice: the job that writes it
+    #: (apps/scheduler/jobs.py), or the day, the case or the invitation (`notify_user(once=...)`).
+    dedupe_key = models.CharField(max_length=160, null=True, blank=True, editable=False)
 
     class Meta:
         ordering = ["-created_at"]
@@ -111,6 +114,10 @@ class UserNotification(AuditUserFields, models.Model):
             models.Index(fields=["user", "created_at"]),
             # 铃铛与收件箱「未读」页(`?is_read=false`,按 `-created_at`)。
             models.Index(fields=["user", "created_at"], name="notif_unread_idx", condition=models.Q(is_read=False)),
+        ]
+        constraints = [
+            models.UniqueConstraint(fields=["user", "dedupe_key"], name="notif_once_per_user_and_key",
+                                    condition=models.Q(dedupe_key__isnull=False, is_deleted=False)),
         ]
 
     def __str__(self):
@@ -140,6 +147,7 @@ def notify_user(
     related_resource: str = None,
     related_id: str = None,
     params: dict = None,
+    once: str = None,
 ) -> None:
     """
     Publish a notification event to EventBus.
@@ -161,6 +169,7 @@ def notify_user(
         notification_type: Type of notification (choices from NotificationType)
         related_resource: Optional resource type (e.g., 'workflow', 'judgment')
         related_id: Optional resource UUID
+        once: A key; a user who already has a notice with it gets neither the row nor the push again
     """
     from apps.events.event_bus import event_bus
 
@@ -179,6 +188,7 @@ def notify_user(
             "related_resource": related_resource,
             "related_id": related_id,
             "params": params or {},
+            "once": once,
         },
         tenant_code=tenant_code,
         permission="notification.read",

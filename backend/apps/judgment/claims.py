@@ -467,26 +467,12 @@ def tell_holder(judgment: Judgment, holder_id, actor, kind: str, reason: str = "
 
 def notify_after_commit(user_ids, notification_type: str, kind: str, resource_id, params: dict, *,
                         related_resource: str = "judgment", visible=None) -> None:
-    """提交之后给 `user_ids` 里在职的各发一条站内通知,文案是 `kind`(`messages.VARIANTS` 里登记过的)。
+    """给 `user_ids` 里在职的各发一条站内通知(写在本事务里的一件后台工作,提交之后发),文案是 `kind`(`messages.VARIANTS` 里登记过的)。
     `visible`:给了就只发给数据范围看得到这一行的人(按码名选出来的一群人;点了名的那一位不用问)。"""
-    params = {**params, "kind": kind}
-    resource_id = str(resource_id)
+    from apps.notifications.fanout import notify_later
 
-    def send():
-        from apps.authentication.models import User
-        from apps.events.services import EventService
-        from apps.notifications import messages
-        from apps.perm.data_scope import visible_to  # cycle: data_scope reads this app's models
-
-        title, body = messages.render(messages.DEFAULT_LOCALE, kind, params)
-        cache = {}
-        for user in User.objects.filter(pk__in=user_ids, is_active=True):
-            if visible is not None and not visible_to(user, visible, cache):
-                continue
-            EventService.notify_user(user, title=title, message=body, notification_type=notification_type,
-                                     related_resource=related_resource, related_id=resource_id, params=params)
-
-    transaction.on_commit(send)
+    notify_later(user_ids, notification_type=notification_type, kind=kind, params={**params, "kind": kind},
+                 related_resource=related_resource, related_id=resource_id, visible=visible)
 
 
 def batch(pks, operation: str, user, *, target=None, reason: str = "", may_override: bool = False) -> list[Judgment]:
@@ -607,8 +593,7 @@ def request_reassign(judgment: Judgment, actor, reason: str = "") -> list:
     """
     from apps.authentication.models import User
     from apps.core.tenant import hall_less_admins_q
-    from apps.events.services import EventService
-    from apps.notifications import messages
+    from apps.notifications.fanout import notify_later
 
     active = User.objects.filter(is_active=True).exclude(pk=actor.pk).order_by("pk")
     recipients = (list(active.filter(role="ADMIN", tenant_id=judgment.tenant_id))
@@ -624,10 +609,6 @@ def request_reassign(judgment: Judgment, actor, reason: str = "") -> list:
     judgment.reassign_requested_by = actor
     judgment.reassign_reason = reason[:500]
     _save(judgment, "reassign_requested_at", "reassign_requested_by", "reassign_reason")
-    title, body = messages.render(messages.DEFAULT_LOCALE, kind, params)
-    for admin in recipients:
-        EventService.notify_user(
-            admin, title=title, message=body, notification_type="JUDGMENT_REASSIGN_REQUESTED",
-            related_resource="judgment", related_id=str(judgment.pk), params=params,
-        )
+    notify_later(recipients, notification_type="JUDGMENT_REASSIGN_REQUESTED", kind=kind, params=params,
+                 related_resource="judgment", related_id=judgment.pk)
     return recipients

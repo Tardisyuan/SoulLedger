@@ -226,32 +226,36 @@ def test_the_automatic_return_when_a_stop_is_served_is_all_or_nothing(cn, eg, dj
     _guard("return_auto", soul.pk, release, TABLES["return_auto"], django_capture_on_commit_callbacks)
 
 
-# Tables each path writes inside its transaction, measured by the dry run (notifications come later, on_commit, so
-# they are not steps of the path; audit rows are, see below). That includes the joint add/conclude notifications:
-# they ran in the transaction until `tests/test_dispatch_notifications_after_commit.py`, and a failed
+# Tables each path writes inside its transaction, measured by the dry run (the notices themselves come later, in a
+# worker; the row that asks for them is a step, `scheduler_queuedjob`, and so are audit rows, see below). That
+# includes the joint add/conclude notifications: they ran in the transaction until
+# `tests/test_dispatch_notifications_after_commit.py`, and a failed
 # notification INSERT then rolled the participant / conclusion back silently (the guard read that as "clean").
 #: `audit_auditlog` is a write step of every path since 2026-11-19: the generic rows of the models a path saves go in
 #: with the business write (`apps/audit/signals.py::_write_row`), so the loop below injects a failure at them too and
 #: asserts the whole path rolled back. Before, they were on_commit callbacks -- never a write step here.
 _AUDIT = {"audit_auditlog"}
+#: The notices of the path, asked for in the same transaction (`apps/scheduler/jobs.py`).
+_JOBS = {"scheduler_queuedjob"}
+#: The soul's name and hall kept on its cases and flows (`apps/souls/quoted.py`).
+_QUOTED = {"judgment_judgment", "workflow_approvalworkflow"}
 #: `soul_accounts_soulaccount`: the account's `soul_tenant` follows the soul (`soul_directory.accounts_follow`).
 _EXEC = {"dispatch_dispatchrecord", "events_soulevent", "realms_soulpathentry", "soul_accounts_soulaccount",
-         "souls_soul"} | _AUDIT
+         "souls_soul"} | _AUDIT | _JOBS | _QUOTED
 _PLAN = {"sentence_plan_sentencenode"}
 TABLES = {
     "execute": _EXEC,
     "execute_plan": _EXEC | _PLAN | {"disposition_disposition"},
     "return_manual": _EXEC | _PLAN | {"disposition_disposition", "sentence_plan_sentenceplan"},
     "return_auto": _EXEC | _PLAN | {"sentence_plan_sentenceplan", "disposition_disposition"},
-    "joint_add": {"dispatch_crosstenantjudgmentparticipant"} | _AUDIT,
-    "joint_submit": {"dispatch_crosstenantjudgmentparticipant"} | _AUDIT,
-    "joint_activate": {"dispatch_crosstenantjudgment", "events_soulevent"} | _AUDIT,
-    "joint_conclude": {"dispatch_crosstenantjudgment", "events_soulevent"} | _AUDIT,
+    "joint_add": {"dispatch_crosstenantjudgmentparticipant"} | _AUDIT | _JOBS,
+    "joint_submit": {"dispatch_crosstenantjudgmentparticipant"} | _AUDIT | _JOBS,
+    "joint_activate": {"dispatch_crosstenantjudgment", "events_soulevent"} | _AUDIT | _JOBS,
+    "joint_conclude": {"dispatch_crosstenantjudgment", "events_soulevent"} | _AUDIT | _JOBS,
     "reopen_decide": {"events_soulevent", "judgment_judgment", "judgment_judgmentcasecounter",
                       "sentence_plan_sentenceplan",
-                      "sentence_plan_sentenceplanrequest"} | _AUDIT,
-    "reopen_conclude": _EXEC | _PLAN | {"sentence_plan_sentenceplan", "disposition_disposition",
-                                         "judgment_judgment"},
+                      "sentence_plan_sentenceplanrequest"} | _AUDIT | _JOBS,
+    "reopen_conclude": _EXEC | _PLAN | {"sentence_plan_sentenceplan", "disposition_disposition"},
 }
 
 

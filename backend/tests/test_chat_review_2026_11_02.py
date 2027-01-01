@@ -21,6 +21,7 @@ from apps.chat import inbox, services, tasks
 from apps.chat.matrix import MatrixError
 from apps.chat.models import ChatImage, Conversation, ConversationKind, InboxOfficerState
 from apps.officer_app import todo
+from apps.scheduler.tasks import run_job
 from apps.soul_accounts import services as accounts
 from apps.souls.models import Soul
 from apps.tenants.overview import hall_row
@@ -358,12 +359,12 @@ def test_conversations_close_in_the_retiring_transaction(cn_tenant, matrix, monk
     """提交之前就关了;Synapse 那一半提交之后才入队。变异:关会话挪回 on_commit → with 里那条断言红。"""
     a, _, _, _, cid = _friends(cn_tenant)
     queued = []
-    monkeypatch.setattr(tasks.deactivate_matrix_task, "delay", lambda *args: queued.append(args))
+    monkeypatch.setattr(services, "deactivate_matrix_job", lambda **args: queued.append(args))
     with django_capture_on_commit_callbacks(execute=True):
         accounts.retire_account_for_rebirth(a.soul, a.cycle)
         assert Conversation.objects.get(pk=cid).closed_at is not None
         assert queued == []
-    assert queued == [(a.pk, [Conversation.objects.get(pk=cid).pk])]
+    assert queued == [{"account_id": str(a.pk), "conversation_ids": [str(Conversation.objects.get(pk=cid).pk)]}]
 
 
 @pytest.mark.django_db
@@ -387,10 +388,10 @@ def test_a_failed_enqueue_leaves_the_conversations_closed(cn_tenant, matrix, mon
     """注销不被 Synapse 那一半拖累。留下的一方由 `sync_rooms` 补降权(`silenced_at` 仍为空)。"""
     a, _, _, _, cid = _friends(cn_tenant)
 
-    def broken(*args):
+    def broken(*args, **kwargs):
         raise ConnectionError("broker down")
 
-    monkeypatch.setattr(tasks.deactivate_matrix_task, "delay", broken)
+    monkeypatch.setattr(run_job, "apply_async", broken)
     with django_capture_on_commit_callbacks(execute=True):
         accounts.retire_account_for_rebirth(a.soul, a.cycle)
     row = Conversation.objects.get(pk=cid)
@@ -452,7 +453,7 @@ def test_two_syncs_of_one_room_write_levels_one_at_a_time(cn_tenant, matrix, mon
 def _mute_with_a_dead_queue(user, tenant, monkeypatch, capture):
     from apps.social import moderation
 
-    def broken(*args):
+    def broken(*args, **kwargs):
         raise ConnectionError("broker down")
 
     with monkeypatch.context() as patched:

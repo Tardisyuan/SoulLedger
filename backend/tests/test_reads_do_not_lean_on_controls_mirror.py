@@ -318,11 +318,9 @@ def test_s1_system_admin_exports_under_write_cut_and_leaves_one_audit_row(world,
 
 
 @sharded
-def test_s2_the_credential_sweeps_of_a_hall_of_no_known_civilization_write_each_row_on_its_master(world):
-    """A hall of UNKNOWN civilization reads and writes control. Its list's sweeps (`expire_due_credentials`) are not
-    scoped to it: in its context they updated control's mirror of a write-cut civilization's credential, and the
-    guard refused it (ControlMirrorWrite, a 500). Now the sweep is split per master: the due credential is voided on
-    its master, control's mirror is not written."""
+def test_s2_the_credential_sweep_writes_each_row_on_its_master_and_the_list_writes_nothing(world):
+    """The sweep (`expire_due_credentials`, run by `scheduler.sweep_jobs`) is split per master: the due credential is
+    voided on its master, control's mirror is not written (ControlMirrorWrite). The list only reads."""
     from apps.core.shard_reads import control_mirror_writes
     from apps.soul_accounts.models import CredentialStatus, InitialCredential
     from apps.tenants.models import Tenant
@@ -342,7 +340,12 @@ def test_s2_the_credential_sweeps_of_a_hall_of_no_known_civilization_write_each_
     assert r.status_code == 200, r.content[:300]
     assert r.json()["results"] == [], r.json()  # another civilization's credential is not this hall's
     master = _only_on_its_master_or_mirrored(InitialCredential, row.pk)
-    assert InitialCredential._base_manager.using(master).get(pk=row.pk).status == CredentialStatus.VOID
+    stored = InitialCredential._base_manager.using(master)
+    assert stored.get(pk=row.pk).status != CredentialStatus.VOID
+    from apps.scheduler.tasks import sweep_jobs
+
+    sweep_jobs()
+    assert stored.get(pk=row.pk).status == CredentialStatus.VOID
     mirror = InitialCredential._base_manager.using("default").get(pk=row.pk)
     assert mirror.status == row.status and mirror.secret == row.secret, "control's mirror was written"
 

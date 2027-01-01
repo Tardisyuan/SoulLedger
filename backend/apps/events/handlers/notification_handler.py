@@ -30,6 +30,17 @@ class NotificationHandler(DomainEventHandler):
         return envelope.domain == "notification"
 
     def handle(self, envelope: EventEnvelope) -> None:
+        from apps.scheduler.jobs import running
+
+        try:
+            self._write(envelope)
+        except Exception:
+            job = running.get()
+            if job is not None:
+                job.notice_lost = True  # the registry swallows this; the job must be tried again
+            raise
+
+    def _write(self, envelope: EventEnvelope) -> None:
         """
         Handle a NOTIFICATION event.
 
@@ -38,6 +49,7 @@ class NotificationHandler(DomainEventHandler):
         """
         from apps.authentication.models import User
         from apps.notifications.models import NotificationType, UserNotification
+        from apps.scheduler.jobs import running
 
         # Support both flat payload and nested {"notification": {...}} format
         payload = envelope.payload
@@ -69,15 +81,27 @@ class NotificationHandler(DomainEventHandler):
             return
 
         # Create the notification record
-        notification = UserNotification.objects.create(
-            user=user,
-            title=title[:200],  # Ensure max length
-            message=message,
-            notification_type=notification_type,
-            related_resource=related_resource,
-            related_id=related_id,
-            params=params,
-        )
+        fields = {
+            "title": title[:200],  # Ensure max length
+            "message": message,
+            "notification_type": notification_type,
+            "related_resource": related_resource,
+            "related_id": related_id,
+            "params": params,
+        }
+        once = notif_data.pop("once", None)  # ours, not the client's
+        job = running.get()
+        if once is None and job is not None:
+            once = f"{job.pk}:{notification_type}:{params.get('kind', '')}:{related_id or ''}"
+        if once is None:
+            notification = UserNotification.objects.create(user=user, **fields)
+        else:
+            # `all_objects`: a notice the reader has deleted since is still one they had.
+            notification, created = UserNotification.all_objects.get_or_create(
+                user=user, dedupe_key=once, defaults=fields)
+            if not created:
+                payload["_suppressed"] = True
+                return
 
         # The row's id goes into the payload the WebSocketHandler will send.
         #

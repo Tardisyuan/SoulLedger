@@ -71,14 +71,3 @@ def sync_rooms_task(soul_id):
     soul = Soul.all_objects.filter(pk=soul_id).first()
     if soul is not None:
         services.sync_rooms_quietly(soul)
-
-
-@shared_task(name="chat.deactivate_matrix", ignore_result=True)
-def deactivate_matrix_task(account_id, conversation_ids):
-    """转世停用账号的 Synapse 那一半(`services.deactivate_matrix_side`)。"""
-    from apps.chat import services
-    from apps.soul_accounts.models import SoulAccount
-
-    account = SoulAccount.objects.filter(pk=account_id).first()  # no soul join: control's mirror of it lags the shard (soul_accounts.views.scoped_accounts)
-    if account is not None:
-        services.deactivate_matrix_side(account, conversation_ids)

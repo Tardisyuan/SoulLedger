@@ -296,7 +296,8 @@ def test_password_help_skips_a_user_manager_who_cannot_see_the_account(cn_tenant
 
 
 @pytest.mark.django_db
-def test_a_timeout_failure_skips_a_hall_admin_who_cannot_see_the_workflow(cn_tenant, monkeypatch):
+def test_a_timeout_failure_skips_a_hall_admin_who_cannot_see_the_workflow(
+        cn_tenant, monkeypatch, django_capture_on_commit_callbacks):
     from apps.workflow import timeouts
     from tests.test_workflow_timeout_and_reject_to import _node, _workflow
 
@@ -310,6 +311,7 @@ def test_a_timeout_failure_skips_a_hall_admin_who_cannot_see_the_workflow(cn_ten
     sp.officer("b5_wf_out", role, cn_tenant, organization=theirs)
     flow = _workflow(cn_tenant, [_node(1), _node(2)])
     Soul.objects.filter(pk=flow.soul_id).update(owner_org=mine)
-    timeouts._tell_admins(flow.pk, flow.current_node_id)
+    with django_capture_on_commit_callbacks(execute=True):
+        timeouts._tell_admins(flow.pk, flow.current_node_id)
     assert "b5_wf_in" in told
     assert "b5_wf_out" not in told

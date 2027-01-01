@@ -8,15 +8,23 @@ import time
 
 import pytest
 from django.conf import settings
+from django.test import TestCase
 from rest_framework.test import APIClient
 
 from apps.authentication.models import User
 from apps.judgment import claims
 from apps.notifications.models import UserNotification
 from tests.conftest import sign_in
-from tests.test_judgment_claim import _case, _post, world  # noqa: F401
+from tests.test_judgment_claim import _case, world  # noqa: F401
+from tests.test_judgment_claim import _post as _post_uncommitted
 
 TYPE = "JUDGMENT_REASSIGN_REQUESTED"
+
+
+def _post(*args):
+    """The request with its commit: the notices are a job (apps/scheduler/jobs.py)."""
+    with TestCase.captureOnCommitCallbacks(execute=True):
+        return _post_uncommitted(*args)
 
 
 def _ask(client, case):

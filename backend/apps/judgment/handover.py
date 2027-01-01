@@ -205,13 +205,6 @@ def _notify_after_commit(target, actor, source, moved):
               "from": source.display_name or source.username, "judgments": len(moved["judgments"]),
               "appeals": len(moved["appeals"]), "city_gods": len(moved["city_gods"]),
               "letters": len(moved["letters"])}
+    from apps.notifications.fanout import notify_later
 
-    def send():
-        from apps.events.services import EventService
-        from apps.notifications import messages
-
-        title, body = messages.render(messages.DEFAULT_LOCALE, "officer_handover_received", params)
-        EventService.notify_user(target, title=title, message=body, notification_type="JUDGMENT_CLAIM_CHANGED",
-                                 related_resource="", related_id="", params=params)
-
-    transaction.on_commit(send)
+    notify_later([target], notification_type="JUDGMENT_CLAIM_CHANGED", params=params, related_resource="", related_id="")

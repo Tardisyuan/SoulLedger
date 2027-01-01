@@ -14,7 +14,10 @@ written by celery signal receivers in the worker process (signals.py). Plain
 model for the same reason, and because the audit signal machinery on every
 insert would double the write cost of every run for rows nobody edits.
 """
+import uuid
+
 from django.conf import settings
+from django.core.serializers.json import DjangoJSONEncoder
 from django.db import models, transaction
 from django.utils import timezone
 
@@ -159,3 +162,47 @@ class TaskRun(models.Model):
                 return False
             self.save(update_fields=fields)
         return True
+
+
+class JobState(models.TextChoices):
+    QUEUED = "QUEUED", "Queued"
+    RUNNING = "RUNNING", "Running"
+    DONE = "DONE", "Done"
+    FAILED = "FAILED", "Failed"
+
+
+class QueuedJob(models.Model):
+    """One piece of work to do after a commit (a mail, a push, a round of notices), written in the transaction that
+    asks for it: `apps/scheduler/jobs.py`. The broker carries the row's id only, so a lost message loses nothing.
+
+    In the control database whichever hall asked: every business transaction includes control's, and the notices and
+    accounts the jobs write are there too. `hall_id` is a bare id, for the audit rows a job writes."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    task = models.CharField(max_length=100)
+    #: Ids and message parameters. Never a password, a code, a token or a link that carries one. Emptied when DONE.
+    args = models.JSONField(default=dict, blank=True, encoder=DjangoJSONEncoder)
+    dedupe_key = models.CharField(max_length=200, null=True, blank=True)
+    hall_id = models.BigIntegerField(null=True, blank=True)
+    state = models.CharField(max_length=10, choices=JobState.choices, default=JobState.QUEUED)
+    attempts = models.PositiveSmallIntegerField(default=0)
+    claim_token = models.UUIDField(null=True, blank=True)
+    claimed_at = models.DateTimeField(null=True, blank=True)
+    next_at = models.DateTimeField(default=timezone.now)
+    last_error = models.CharField(max_length=200, blank=True, default="")
+    created_at = models.DateTimeField(default=timezone.now, editable=False)
+    finished_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        indexes = [
+            models.Index(fields=["next_at"], name="queuedjob_due", condition=models.Q(state="QUEUED")),
+            models.Index(fields=["claimed_at"], name="queuedjob_claimed", condition=models.Q(state="RUNNING")),
+            models.Index(fields=["finished_at"], name="queuedjob_finished"),
+        ]
+        constraints = [
+            models.UniqueConstraint(fields=["dedupe_key"], name="queuedjob_one_open_per_key",
+                                    condition=models.Q(state__in=["QUEUED", "RUNNING"])),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.task} {self.state} {self.pk}"

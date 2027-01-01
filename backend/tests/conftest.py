@@ -29,10 +29,7 @@ def _clear_tenant_context():
 #: in production. `tests/test_mail_is_sent_by_a_worker.py` re-patches `.delay` to pin what the request enqueues.
 _MAIL_TASKS = (
     ("apps.authentication.tasks", "send_reset_code_mail"),
-    ("apps.authentication.tasks", "send_account_letter"),
     ("apps.soul_accounts.tasks", "send_contact_email_code"),
-    ("apps.soul_accounts.tasks", "send_contact_email_changed"),
-    ("apps.soul_accounts.tasks", "send_credential"),
 )
 
 
@@ -43,6 +40,11 @@ def _mail_tasks_run_in_place():
 
     tasks = [getattr(importlib.import_module(module), name) for module, name in _MAIL_TASKS]
     patches = [mock.patch.object(task, "delay", side_effect=task.run) for task in tasks]
+    # And every `QueuedJob` (apps/scheduler/jobs.py), when the transaction that wrote it commits. A retry waits for its
+    # time, as in production: `jobs.run` does not claim it.
+    from apps.scheduler.tasks import run_job
+
+    patches.append(mock.patch.object(run_job, "apply_async", side_effect=lambda args, **_: run_job.run(*args)))
     for p in patches:
         p.start()
     yield

@@ -59,6 +59,7 @@ from apps.judgment import handover
 from apps.judgment.handover import HandoverRefusedError
 from apps.notifications import categories as notification_categories
 from apps.perm.filters import DataScopeFilter
+from apps.scheduler.jobs import enqueue
 
 from . import account_notices, mfa, officer_invite, refresh_cookie, signin_sessions
 from .login_identity import failed_login_subject, username_taken
@@ -1759,7 +1760,6 @@ def password_help_request(request):
     """
     from apps.core.client_ip import get_client_ip
 
-    from .tasks import notify_password_help
     from .throttles import PasswordHelpThrottle
 
     too_frequent = problem(status.HTTP_429_TOO_MANY_REQUESTS, None, "请求过于频繁，请稍后再试")
@@ -1778,16 +1778,10 @@ def password_help_request(request):
     # usernames one client can try, which is what an enumerator needs; a
     # username counter bounded only the account's real owner.
 
-    args = (username, get_client_ip(request), request.META.get("HTTP_USER_AGENT", "")[:500])
-    try:
-        notify_password_help.delay(*args)
-    except Exception:
-        # Broker down. Run it here rather than drop a request the page is
-        # about to tell the operator was delivered. This path is taken for
-        # every username alike, so it discloses nothing about any one of them
-        # beyond "the broker is down".
-        logger.warning("password help: enqueue failed, running inline", exc_info=False)
-        notify_password_help.run(*args)
+    # One row for every username alike, and the worker reads the user table (apps/scheduler/jobs.py). With the broker
+    # down the row waits for the sweep, so nothing the page says was delivered is dropped.
+    enqueue("authentication.notify_password_help", username=username, ip_address=get_client_ip(request),
+            user_agent=request.META.get("HTTP_USER_AGENT", "")[:500])
 
     return Response(PASSWORD_HELP_ACCEPTED)
 

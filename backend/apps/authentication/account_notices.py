@@ -3,19 +3,12 @@
 - 还能登录的人:站内通知 `ACCOUNT_CHANGED`(账号安全类,不能关),邮件走通知自己的邮件通道。
 - 登录不了的人(停用、删除、密码被重置):站内看不到,有邮箱的直接发一封邮件(`tasks.send_account_letter`)。
 
-自己改自己不发。全部在提交之后发:业务回滚就没有这回事;通知或队列出错不影响已经做成的事。
+自己改自己不发。全部是业务事务里写下的后台工作(`scheduler/jobs.py`),提交之后才发:业务回滚就没有这回事。
 """
-import logging
-
-from django.db import transaction
-
-from apps.notifications.messages import DEFAULT_LOCALE, render
-from apps.notifications.models import NotificationType, notify_user
+from apps.notifications.fanout import notify_later
+from apps.notifications.models import NotificationType
 from apps.perm.models import Role
-
-from .tasks import send_account_letter
-
-logger = logging.getLogger(__name__)
+from apps.scheduler.jobs import enqueue
 
 #: 内置角色的名字,语言包 `users.roles` 的副本(镜像里没有 `packages/`;`tests/test_walk2_officer_accounts.py` 钉住一致)。
 ROLE_NAMES = {
@@ -41,28 +34,13 @@ def _role_params(user) -> dict:
     return {"role": zh, "role_en": en, "role_egy": en}
 
 
-def _after_commit(send):
-    def run():
-        try:
-            send()
-        except Exception:
-            logger.exception("account change notice could not be sent")
-
-    transaction.on_commit(run)
-
-
 def tell(user, kind, *, actor, **params):
     """站内一条(邮件由通知的邮件通道跟着发)。`kind` 是 `messages.py` 里 `account_*` 的一种。"""
     if actor is None or user.pk == actor.pk or not user.is_active:
         return
-    params = {"kind": kind, "by": actor.display_name or actor.username, **params}
-
-    def send():
-        title, body = render(DEFAULT_LOCALE, kind, params)
-        notify_user(user, title=title, message=body, notification_type=NotificationType.ACCOUNT_CHANGED,
-                    related_resource="user", related_id=str(user.pk), params=params)
-
-    _after_commit(send)
+    notify_later([user], notification_type=NotificationType.ACCOUNT_CHANGED, kind=kind,
+                 params={"kind": kind, "by": actor.display_name or actor.username, **params},
+                 related_resource="user", related_id=user.pk)
 
 
 def tell_roles(user, *, actor):
@@ -72,7 +50,7 @@ def tell_roles(user, *, actor):
 def letter(user, kind, *, actor):
     """登录不了的人只收得到信。没有邮箱的收不到 —— 由管理员当面说。`kind` 是 `officer_reset.MESSAGES` 的一种。"""
     if user.email and (actor is None or user.pk != actor.pk):
-        _after_commit(lambda: send_account_letter.delay(user.pk, kind))
+        enqueue("authentication.send_account_letter", user_id=user.pk, kind=kind)
 
 
 def tell_mfa_now_required(tenant, roles, *, actor) -> int:

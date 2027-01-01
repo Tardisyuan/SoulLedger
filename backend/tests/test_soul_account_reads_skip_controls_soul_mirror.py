@@ -127,13 +127,13 @@ def reset_code_mail(hall, admin, account, mailoutbox):
 
 
 def deactivate_matrix(hall, admin, account):
-    """chat/tasks.py `deactivate_matrix_task`: the retired account's Matrix side is stopped, not skipped."""
+    """chat/services.py `deactivate_matrix_job`: the retired account's Matrix side is stopped, not skipped."""
     from apps.chat import services
-    from apps.chat.tasks import deactivate_matrix_task
+    from apps.scheduler import jobs
 
     seen = []
     with mock.patch.object(services, "deactivate_matrix_side", lambda a, ids: seen.append(a.soul.soul_code)):
-        deactivate_matrix_task.apply(args=[str(account.pk), []]).get()
+        jobs.run(jobs.enqueue("chat.deactivate_matrix", account_id=account.pk, conversation_ids=[]).pk)
     assert seen == [_soul_code(account)]
 
 

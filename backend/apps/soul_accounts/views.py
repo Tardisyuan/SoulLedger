@@ -21,7 +21,7 @@ from rest_framework.views import APIView
 
 from apps.core.permissions import CodenamePermission, TenantPermission
 from apps.core.problems import problem
-from apps.core.shard_reads import CONTROL_ALIAS, cut_over, with_fanout, write_cut
+from apps.core.shard_reads import with_fanout
 from apps.core.tenant import may_act_for_hall, scope_to_tenant
 from apps.core.viewsets import CodenameViewSetMixin
 from apps.perm.filters import DataScopeFilter
@@ -238,6 +238,9 @@ class InitialCredentialViewSet(CodenameViewSetMixin, mixins.ListModelMixin, mixi
         queryset = super().filter_queryset(queryset)
         if self.action == "list" and self.request.query_params.get("reset_due") == "true":
             return svc.undelivered_initial_passwords(queryset, until=timezone.now())
+        if self.action == "list" and self.request.query_params.get("status"):
+            # Expired, and not voided yet by the job that does it (`scheduler.sweep_jobs`): in no open list.
+            return queryset.exclude(svc.due_to_expire(timezone.now()))
         return queryset
 
     @extend_schema(parameters=[OpenApiParameter(
@@ -246,20 +249,11 @@ class InitialCredentialViewSet(CodenameViewSetMixin, mixins.ListModelMixin, mixi
         return super().list(request, *args, **kwargs)
 
     def get_queryset(self):
-        changed = svc.expire_due_credentials() + svc.release_stalled_credentials()
         # 回收站里的灵魂不上待交付列表,也看不了明文、打不了交付单(只隐藏,凭据状态不动;恢复后原样回来)。
         # Every leg (stage 3): a credential lives with its soul's current hall, and the home hall lists it --
         # another civilization's, while the soul resides there.
         qs = with_fanout(InitialCredential.objects.filter(soul__is_deleted=False).select_related(
             "soul", "account__user", "revealed_by", "delivered_by"))
-        lagging = set(cut_over()) - set(write_cut())
-        if lagging and (changed or with_fanout(svc.credentials_awaiting_housekeeping()).exists()):
-            # The sweeps write a row on its master: control for a civilization read from its shard but not yet
-            # written there (stage 3), whose shard has their result only after the next sync. Until then the list
-            # reads the rows where they were written, not the shard's stale QUEUED / open ones. Once every read-cut
-            # civilization writes to its shard the shards are the masters and the list reads them: control's copy
-            # is a mirror stage 5 deletes (PREP-stage5 M9).
-            qs = qs.using(CONTROL_ALIAS)
         return DataScopeFilter.through_soul(self.request, scope_to_tenant(qs, self.request, field="soul__home_tenant"))
 
     @extend_schema(request=None, responses={200: RevealedCredentialSerializer, 409: SoulErrorSerializer,

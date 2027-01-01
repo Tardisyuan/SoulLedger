@@ -67,6 +67,7 @@ class ScheduledJobViewSet(CodenameViewSetMixin, viewsets.ReadOnlyModelViewSet):
         "partial_update": ["scheduler.manage"],
         "run": ["scheduler.manage"],
         "rebuild": ["scheduler.manage"],
+        "system_status": ["scheduler.read"],
     }
     queryset = ScheduledJob.objects.select_related("periodic_task", "periodic_task__crontab", "tenant")
     serializer_class = ScheduledJobSerializer

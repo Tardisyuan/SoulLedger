@@ -32,3 +32,20 @@ def prune_runs():
     from apps.scheduler.services import prune_runs as _prune
 
     return {"deleted": _prune()}
+
+
+@shared_task(name="scheduler.run_job", ignore_result=True)
+def run_job(job_id):
+    """One `QueuedJob` (apps/scheduler/jobs.py). A failure is on the row, not on this task."""
+    from apps.scheduler import jobs
+
+    jobs.run(job_id)
+
+
+@shared_task(name="scheduler.sweep_jobs", **time_limits("scheduler.sweep_jobs"))
+def sweep_jobs():
+    from apps.scheduler import jobs
+    from apps.soul_accounts import services as soul_accounts
+
+    expired, released = soul_accounts.expire_due_credentials(), soul_accounts.release_stalled_credentials()
+    return {**jobs.sweep(), "credentials_expired": expired, "credentials_released": released}

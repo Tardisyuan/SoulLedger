@@ -13,6 +13,7 @@ import uuid
 from django.conf import settings
 from django.db import models
 from django.db.models import Q
+from django.utils import timezone
 
 from apps.death_sync.fields import EncryptedCharField
 from apps.reincarnation.models import RebirthForm
@@ -97,6 +98,8 @@ class CredentialStatus(models.TextChoices):
 
 #: 明文还可能在库里的状态。
 SECRET_BEARING_STATUSES = (CredentialStatus.QUEUED, CredentialStatus.PENDING)
+#: 过期就作废的状态。
+EXPIRING_STATUSES = (*SECRET_BEARING_STATUSES, CredentialStatus.REVEALED)
 
 
 class InitialCredential(models.Model):
@@ -132,6 +135,10 @@ class InitialCredential(models.Model):
     class Meta:
         ordering = ["-created_at"]
         indexes = [models.Index(fields=["status", "created_at"])]
+
+    @property
+    def is_due_to_expire(self) -> bool:
+        return self.status in EXPIRING_STATUSES and self.expires_at <= timezone.now()
 
 
 class RebirthApplicationStatus(models.TextChoices):

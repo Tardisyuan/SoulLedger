@@ -81,6 +81,9 @@ DC="docker compose -f docker-compose.yml -f docker-compose.production.yml"
 - **worker 不在,找回密码验证码、灵魂联系邮箱验证码与初始密码邮件都不发**(2026-10-30 起由 worker 发,请求只入队;见 下文「邮件」)。
 - **worker 进程数写死为 2**(`--concurrency=2 --max-memory-per-child=200000`,`docker-compose.yml`):默认是「每个 CPU 一个子进程」,每个子进程是一整个 Django,8 核主机就是 9 个进程挤在 512m 里。算术(2026-10-31 在 unRAID 的门禁容器里实测空闲 worker,同一份依赖):主进程 RSS 167 MB、每个子进程 RSS 136 MB;按 PSS(共享页只算一份)三个进程合计约 267 MB,容器 cgroup 289 MiB。子进程涨过 200000 KiB(约 195 MB)RSS 时做完当前任务就被换掉,所以最坏约 100 + 2 × 160 ≈ 420 MB PSS < 512m,而不是整个容器被 OOM 杀掉。**空闲值是实测,忙时没量过**,上线后 `docker stats` 看一次;要加并发先加内存上限,每个子进程按 150 MB 算。
 - **三个 worker,各读一条队列(2027-01-02)。** `celery` 读 `celery` 队列(发信、每几分钟一次的扫描),`celery-batch` 读 `batch` 队列(每晚重算、清理、评测、资料导出;一次一个),`celery-outbound` 读 `outbound` 队列(推送、租户 webhook、Matrix:对方服务器可能一直不答,单独放,不挡邮件;量大时加的也是它)。分法在 `apps/scheduler/registry.py::route_task`。**三个都要起**:少一个,它那条队列就没人读。只想起一个 worker 时命令里去掉 `-Q`,它三条都读。三个都挂 `media_files`:导出文件由 worker 写、由 backend 发。
+- **提交之后要做的一次性工作有一张表(`scheduler_queuedjob`,在控制库)。** 账号信、邀请信、初始密码、官员推送、Matrix 退登与停用、发给一群人的站内通知:
+  在业务的同一个事务里写一行,消息里只有行 id(`apps/scheduler/jobs.py`)。broker 断了、消息丢了、worker 做到一半死了,定时任务
+  `scheduler.sweep_jobs`(每 5 分钟)再送;失败的退避重试 10 次(约 4 小时),还不成标 `FAILED`、写错误日志。做完(或标 `FAILED`)30 天后由同一个任务删。
 - 二者都 `depends_on: backend: service_healthy`(`docker-compose.yml:126-128,134-136`):backend 里 `migrate` 没跑完它们不起。
 - **beat 只起一个**,见第 7 节。
 
@@ -514,9 +517,10 @@ DC="docker compose -f docker-compose.yml -f docker-compose.production.yml"
   都回同一个响应(不让它变成「这个邮箱注册过没有」的探针),所以**发信失败不会在界面上显出来**,
   上线后要真发一次验证。
 - **必须有 celery worker 在跑,否则这些邮件不发(2026-10-30 起)。** 找回密码验证码、灵魂改联系邮箱的验证码与改后通知、
-  灵魂初始密码都改成「业务提交后入队 celery 任务,worker 发信」(`apps/authentication/tasks.py`、`apps/soul_accounts/tasks.py`)。
-  消息里只有 id 或随机 token,验证码与明文不进 broker。只有 **broker 连不上**(入队抛错)时才就地发;broker 在、worker 不在,
-  任务就躺在队列里:找回密码那条在缓存里只留 5 分钟,过期即作废;初始密码那行停在待交付,官员可在界面上「重试」(同步发)。
+  灵魂初始密码都由 worker 发(`apps/authentication/tasks.py`、`apps/soul_accounts/tasks.py`、`apps/scheduler/jobs.py`)。
+  消息里只有 id 或随机 token,验证码与明文不进 broker。**验证码**两种只有 broker 连不上(入队抛错)时才就地发;broker 在、worker 不在,
+  任务就躺在队列里,找回密码那条在缓存里只留 5 分钟,过期即作废。**其余的信**在库里有一行,worker 起来后照发;
+  初始密码 10 分钟没发出去会转成待交付,官员可查看、打印,或点「重试」(再排一次,应答里仍是待交付)。
   上线后看 `/metrics/` 的 `soulledger_celery_queue_length`,真发一封找回密码验证码确认收到。
 
 ## 灵魂端推送(Expo Push Service)

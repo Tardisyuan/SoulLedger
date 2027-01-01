@@ -207,6 +207,9 @@ REGISTRY: tuple[JobSpec, ...] = (
     # run is noticed within one period of its own max_runtime; two indexed
     # UPDATEs, so the frequency costs nothing.
     JobSpec("scheduler.reap_stale_runs", GLOBAL, "*/5 * * * *", max_runtime=240),
+    # Work written with a business change and not done yet (apps/scheduler/jobs.py): the message was lost, or the worker
+    # died with it. The same run closes expired and stalled initial passwords, which the list used to do on every GET.
+    JobSpec("scheduler.sweep_jobs", GLOBAL, "*/5 * * * *", max_runtime=240),
     # Every 15 minutes, deliberately coarser than reap: overdue is measured
     # with a 10-minute grace anyway, and each detection is a notification.
     JobSpec("scheduler.check_overdue", GLOBAL, "*/15 * * * *", max_runtime=240),
@@ -244,8 +247,9 @@ BATCH_MIN_RUNTIME = 600
 BATCH_TASKS = frozenset({"soul_assist.run_eval", "soul_accounts.build_data_export"})
 #: Calls to other people's servers, each able to wait out its 10 s timeout: one dead webhook address used to hold both
 #: slots the reset-code mail needs (2027-01-02).
-OUTBOUND_TASKS = frozenset({"events.deliver_webhook", "soul_push.send", "officer_app.send_todo_push",
-                            "chat.sync_rooms", "chat.deactivate_matrix"})
+#: The last three are job keys, not Celery tasks: one task runs every job, in the queue of the job's key (jobs.py).
+OUTBOUND_TASKS = frozenset({"events.deliver_webhook", "soul_push.send", "chat.sync_rooms",
+                            "officer_app.send_todo_push", "chat.deactivate_matrix", "chat.end_matrix_sessions"})
 #: Long by its time limit, but due at a minute: it must not wait behind a clean-up in the batch queue.
 PROMPT_TASKS = frozenset({"reincarnation.announce_grab_for_tenant"})
 

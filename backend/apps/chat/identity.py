@@ -24,8 +24,9 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
-from apps.chat.matrix import MatrixError, get_client
+from apps.chat.matrix import MatrixNotConfiguredError, get_client
 from apps.chat.models import ChatIdentity
+from apps.scheduler.jobs import enqueue
 
 logger = logging.getLogger(__name__)
 
@@ -83,16 +84,19 @@ def end_matrix_sessions(account):
 
     仍登录着的设备(包括改密的这一台)下次 `/sync` 收到 401,App 拿一张新凭据重新登录(`chat.tsx`)——
     凭据要后端会话有效才给,所以只有被结束的那几台回不来。没开过聊天、或聊天没部署时什么都不做。
-    ponytail: 提交后在请求里同步调 Synapse(两次 HTTP);Synapse 不在时只记一条 warning,令牌留到下次结束会话。"""
-    localpart = ChatIdentity.objects.filter(account=account, deactivated_at__isnull=True).values_list(
+    写在调用方的事务里的一件后台工作(`scheduler/jobs.py`):Synapse 不在时退避重试。"""
+    if ChatIdentity.objects.filter(account=account, deactivated_at__isnull=True).exists():
+        enqueue("chat.end_matrix_sessions", account_id=account.pk)
+
+
+def logout_everywhere(account_id):
+    """后台工作。已停用的 Matrix 用户没有令牌可删。"""
+    localpart = ChatIdentity.objects.filter(account_id=account_id, deactivated_at__isnull=True).values_list(
         "localpart", flat=True).first()
     if localpart is None:
         return
 
-    def run():
-        try:
-            get_client().logout_user(localpart)
-        except MatrixError as exc:  # 含 MatrixNotConfiguredError
-            logger.warning("chat: could not end the Matrix sessions of %s: %s", localpart, type(exc).__name__)
-
-    transaction.on_commit(run)
+    try:
+        get_client().logout_user(localpart)
+    except MatrixNotConfiguredError:
+        pass

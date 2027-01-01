@@ -45,14 +45,12 @@ CONVERSATIONS = "/api/v1/me/chat/conversations/"
 
 @pytest.fixture
 def synapse(settings, monkeypatch):
-    # The room power-level sync and the Matrix deactivation are celery tasks since facb7293; run `.delay` in
-    # place, as `chat_support.matrix` does. This file then ran nowhere, so the mute step's 403 went
+    # The room power-level sync is a celery task since facb7293; run `.delay` in place, as `chat_support.matrix` does
+    # (the Matrix deactivation is a job, which conftest runs in place). This file then ran nowhere, so the mute step's 403 went
     # unasserted until CI's synapse job (2026-10-31: it read 200).
     from apps.chat import tasks
 
     monkeypatch.setattr(tasks.sync_rooms_task, "delay", lambda *a, **k: tasks.sync_rooms_task.run(*a, **k))
-    monkeypatch.setattr(tasks.deactivate_matrix_task, "delay",
-                        lambda *a, **k: tasks.deactivate_matrix_task.run(*a, **k))
     settings.MATRIX_ENABLED = True
     settings.MATRIX_CLIENT = "apps.chat.matrix.SynapseClient"
     settings.MATRIX_INTERNAL_URL = URL

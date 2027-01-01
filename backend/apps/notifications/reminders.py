@@ -4,11 +4,11 @@
 * `tell_overdue_judges`:审判超过期限,另外告诉认领它的判官,一件案子一次;
 * `tell_missing`:灵魂被标记失踪,告诉殿管理员与原判官。
 
-三种都是 `SYSTEM` 通知,文案键在 `messages.SYSTEM_KINDS`。重跑不重发:先查这个人有没有收过同一条。
+三种都是 `SYSTEM` 通知,文案键在 `messages.SYSTEM_KINDS`。重跑不重发:每条有自己的键(`notify_user(once=...)`),库里同一人
+同一键只有一行。
 """
 from datetime import timedelta
 
-from django.db import transaction
 from django.utils import timezone
 
 from apps.authentication.models import User
@@ -21,6 +21,7 @@ from apps.events.services import EventService
 from apps.judgment.deadline import overdue_q, with_due_base
 from apps.judgment.models import OPEN_Q, Judgment
 from apps.notifications import messages
+from apps.notifications.fanout import notify_later
 from apps.notifications.models import UserNotification
 from apps.perm.checker import holders_or_hall_less_admins
 from apps.soul_accounts.models import SoulAccount
@@ -35,10 +36,10 @@ KEY_NOTICE = timedelta(days=7)
 PASSWORD_NOTICE = timedelta(hours=24)
 
 
-def _tell(user, params, related_resource=None, related_id=None):
+def _tell(user, params, related_resource=None, related_id=None, once=None):
     title, body = messages.render(messages.DEFAULT_LOCALE, params["kind"], params)
     EventService.notify_user(user=user, title=title, message=body, notification_type="SYSTEM", params=params,
-                             related_resource=related_resource, related_id=related_id)
+                             related_resource=related_resource, related_id=related_id, once=once)
 
 
 def hall_admins(tenant_id) -> list:
@@ -91,7 +92,7 @@ def send_digest(tenant) -> int:
         if UserNotification.objects.filter(user=user, notification_type="SYSTEM", params__kind=params["kind"],
                                            params__date=params["date"], params__hall=tenant.code).exists():
             continue
-        _tell(user, params)
+        _tell(user, params, once=f"digest:{tenant.code}:{params['date']}")
         sent += 1
     return sent
 
@@ -108,21 +109,14 @@ def tell_overdue_judges(tenant) -> int:
     fresh = [c for c in cases if (c.claimed_by_id, str(c.pk)) not in told]
     for case in fresh:
         _tell(judges[case.claimed_by_id], {"kind": "judgment_overdue", "soul": case.soul.name},
-              related_resource="judgment", related_id=str(case.pk))
+              related_resource="judgment", related_id=str(case.pk), once=f"judgment_overdue:{case.pk}")
     return len(fresh)
 
 
 def tell_missing(soul) -> None:
     """标记失踪的事务里调;提交之后才发。"""
-
-    def send():
-        case = (Judgment.objects.filter(soul_id=soul.pk, cycle=soul.life_index, verdict__isnull=False)
-                .select_related("concluded_by", "claimed_by").order_by("-concluded_at").first())
-        judge = (case.concluded_by or case.claimed_by) if case else None
-        people = {user.pk: user for user in hall_admins(soul.tenant_id)}
-        if judge is not None and judge.is_active:
-            people.setdefault(judge.pk, judge)
-        for user in people.values():
-            _tell(user, {"kind": "soul_missing", "soul": soul.name}, related_resource="soul", related_id=str(soul.pk))
-
-    transaction.on_commit(send)
+    case = (Judgment.objects.filter(soul_id=soul.pk, cycle=soul.life_index, verdict__isnull=False)
+            .select_related("concluded_by", "claimed_by").order_by("-concluded_at").first())
+    judge = (case.concluded_by or case.claimed_by) if case else None
+    notify_later({*hall_admins(soul.tenant_id), *([judge] if judge is not None else [])}, notification_type="SYSTEM",
+                 params={"kind": "soul_missing", "soul": soul.name}, related_resource="soul", related_id=soul.pk)

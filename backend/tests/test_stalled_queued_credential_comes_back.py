@@ -8,6 +8,7 @@ from datetime import timedelta
 import pytest
 from django.utils import timezone
 
+from apps.scheduler.tasks import sweep_jobs
 from apps.soul_accounts import services as svc
 from apps.soul_accounts.models import AccountOrigin, CredentialStatus, InitialCredential
 from tests.soul_account_support import dead_soul, officer_client
@@ -28,6 +29,7 @@ def test_a_stalled_queued_credential_is_listed_as_pending_and_can_be_retried(cn_
     fresh = _queued(cn_tenant, "刚入队的魂", timedelta(seconds=5))
     client = officer_client(admin_user)
 
+    sweep_jobs()
     rows = client.get("/api/v1/soul-accounts/credentials/", {"status": "PENDING"}).data["results"]
     assert str(stalled.pk) in {r["id"] for r in rows}
     assert str(fresh.pk) not in {r["id"] for r in rows}

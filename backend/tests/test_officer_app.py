@@ -374,7 +374,7 @@ def test_an_unregistered_device_is_switched_off(cn_tenant, judge_user, push_on):
 def test_a_new_node_for_a_role_queues_a_push_for_the_officers_with_devices(
         cn_tenant, judge_user, monkeypatch, django_capture_on_commit_callbacks):
     sent = []
-    monkeypatch.setattr(push.send_todo_push, "delay", lambda ids, target=None: sent.append((list(ids), target)))
+    monkeypatch.setattr(push, "send_todo_push", lambda user_id, target=None: sent.append(([user_id], target)))
     push.register_device(judge_user, TOKEN, "IOS")
     User.objects.create_user(username="no_device", password="x", role="JUDGE", tenant=cn_tenant)
     wf, node = _plain_workflow(cn_tenant)

@@ -26,7 +26,7 @@ from apps.events.models import EventType, SoulEvent  # SoulEvent: read only (rec
 from apps.events.services import EventService
 from apps.judgment.deadline import past_term_even_if_deferred
 from apps.judgment.models import Judgment
-from apps.notifications import messages
+from apps.notifications.fanout import notify_later
 from apps.org.models import Organization
 from apps.org.ownership import tenant_root
 from apps.perm.checker import check_permission, holders, holders_or_hall_less_admins
@@ -35,6 +35,7 @@ from apps.realms.path import SoulPathService
 from apps.sentence_plan.models import SentenceNode
 from apps.sentence_plan.requests import PlanChangeRefusedError, append_cross_stops
 from apps.sentence_plan.services import (
+    JUDGE_PERMISSION,
     SentencePlanService,
     hall_params,
     in_progress_plan,
@@ -59,13 +60,8 @@ def _holders(tenants, codename):
 def _notify_localized(users, notification_type, params, record_id):
     """一条分语言的调度通知给这些人:库里存 zh-Hans 渲染的标题 / 正文(WebSocket 推送与未知语言的兜底)
     和 `params`,读的时候按请求语言重渲染(`apps/notifications/messages.py`)。`related_*` 指向这次移交。"""
-    kind = messages.kind_for(notification_type, params)
-    title, body = messages.render(messages.DEFAULT_LOCALE, kind, params)
-    for user in users:
-        EventService.notify_user(
-            user, title=title, message=body, notification_type=notification_type,
-            related_resource="DispatchRecord", related_id=record_id, params=params,
-        )
+    notify_later(users, notification_type=notification_type, params=params,
+                 related_resource="DispatchRecord", related_id=record_id)
 
 
 def tell_other_halls(halls, actor, kind, *, soul, hall, record_id):
@@ -73,7 +69,8 @@ def tell_other_halls(halls, actor, kind, *, soul, hall, record_id):
     管理员动的手:两殿都告诉。`{{tenant}}` 是灵魂去(或离开)的那一殿。走 `DISPATCH_APPROVED` 的变体,不另立通知类型。"""
     others = [h for h in halls if h.pk != getattr(actor, "tenant_id", None)]
     params = {"soul": soul.name, "kind": kind, **hall_params([hall.code])}
-    _after_commit(lambda: _notify_localized(_holders(others, "dispatch.read"), "DISPATCH_APPROVED", params, record_id))
+    notify_later(halls=others, codename="dispatch.read", notification_type="DISPATCH_APPROVED", params=params,
+                 related_resource="DispatchRecord", related_id=record_id)
 
 
 def tell_receiving_judges(soul, hall):
@@ -82,41 +79,23 @@ def tell_receiving_judges(soul, hall):
     if soul.current_state != "JUDGING":
         return
     params = {"soul": soul.name, "kind": "dispatch_arrived_for_judgment"}
-    title, body = messages.render(messages.DEFAULT_LOCALE, "dispatch_arrived_for_judgment", params)
-    soul_pk = str(soul.pk)
-
-    def send():
-        for user in judges_of({hall.pk}):
-            # 指向灵魂,不指向调拨记录:判官没有 `dispatch.read`,点进去是 403。
-            EventService.notify_user(user, title=title, message=body, notification_type="DISPATCH_APPROVED",
-                                     related_resource="soul", related_id=soul_pk, params=params)
-
-    _after_commit(send)
+    # 指向灵魂,不指向调拨记录:判官没有 `dispatch.read`,点进去是 403。
+    notify_later(halls=[hall], codename=JUDGE_PERMISSION, notification_type="DISPATCH_APPROVED", params=params,
+                 related_resource="soul", related_id=soul.pk)
 
 
 def _tell_reopened(case, soul_name, holder_id):
     """Whoever held the withdrawn case, if still an officer of the hall; else everyone there who can judge."""
     judges = judges_of({case.tenant_id})
     params = {"soul": soul_name, "kind": "judgment_reopened_on_return"}
-    title, body = messages.render(messages.DEFAULT_LOCALE, "judgment_reopened_on_return", params)
-    for user in [u for u in judges if u.pk == holder_id] or judges:
-        EventService.notify_user(
-            user, title=title, message=body, notification_type="JUDGMENT_CLAIM_CHANGED",
-            related_resource="judgment", related_id=str(case.pk), params=params)
+    notify_later([u for u in judges if u.pk == holder_id] or judges, notification_type="JUDGMENT_CLAIM_CHANGED",
+                 params=params, related_resource="judgment", related_id=case.pk)
 
 
 def _tell_recalled(holder_id, params):
     """超期的案子随强制召回作废:告诉手里拿着它的那位官员。案子已删、灵魂已走,没有可点开的页。"""
     params = {**params, "kind": "judgment_voided_by_recall"}
-    title, body = messages.render(messages.DEFAULT_LOCALE, "judgment_voided_by_recall", params)
-
-    def send():
-        holder = User.objects.filter(pk=holder_id, is_active=True).first()
-        if holder is not None:
-            EventService.notify_user(holder, title=title, message=body, notification_type="JUDGMENT_CLAIM_CHANGED",
-                                     params=params)
-
-    _after_commit(send)
+    notify_later([holder_id], notification_type="JUDGMENT_CLAIM_CHANGED", params=params)
 
 
 def _decider(actor):
@@ -271,15 +250,6 @@ def _untouched(case):
     """还没人动过:未认领、未援引律条、未定证据、未记否定告白。"""
     return (case.claimed_by_id is None and not case.citations.exists() and not case.evidence_admissions.exists()
             and not case.negative_confessions.exists())
-
-
-def _after_commit(send):
-    """站内通知提交之后才发(与 `sentence_plan.services.notify_judges` 同一处理,`eff2a32c`)。
-
-    事件总线吞掉处理器的异常,但失败的通知 INSERT 已把事务标成回滚:最先退出的 `atomic()`
-    静默回滚自己那一段、调用方却拿到「成功」的返回值。回调里失败只丢这一条通知。
-    收件人在回调里才查(提交后的状态)。不在事务里时 `on_commit` 立刻执行,行为不变。"""
-    transaction.on_commit(send)
 
 
 def _on_source_master(source):
@@ -541,12 +511,7 @@ class DispatchService:
         soul_name, source = dispatch_record.soul.name, _hall("source", dispatch_record.source_tenant)
         record_id = str(dispatch_record.id)
 
-        def send():
-            _notify_localized(
-                target_users, "DISPATCH_PROPOSED", {"soul": soul_name, **source}, record_id,
-            )
-
-        _after_commit(send)
+        _notify_localized(target_users, "DISPATCH_PROPOSED", {"soul": soul_name, **source}, record_id)
         from apps.officer_app.push import notify_users  # lazy: tests patch it at its source
 
         notify_users(target_users, target={"kind": "reassignment", "id": str(dispatch_record.id)})
@@ -629,10 +594,7 @@ class DispatchService:
                 params["kind"] = "dispatch_approval_withdrawn"
         record_id = str(dispatch_record.id)
 
-        def send():
-            _notify_localized(target_users, notification_type, params, record_id)
-
-        _after_commit(send)
+        _notify_localized(target_users, notification_type, params, record_id)
 
     @staticmethod
     def check_executable(dispatch_record, soul):
@@ -831,13 +793,7 @@ class DispatchService:
         soul_name, source = dispatch_record.soul.name, _hall("source", dispatch_record.source_tenant)
         record_id = str(dispatch_record.id)
 
-        def send():
-            _notify_localized(
-                target_users, "DISPATCH_CANCELLED",
-                {"soul": soul_name, **source, "reason": reason}, record_id,
-            )
-
-        _after_commit(send)
+        _notify_localized(target_users, "DISPATCH_CANCELLED", {"soul": soul_name, **source, "reason": reason}, record_id)
 
     RETURN_ON_DISPOSITION = "DISPOSITION_EXECUTED"
     RETURN_MANUAL = "MANUAL"
@@ -928,7 +884,7 @@ class DispatchService:
         reopened = JudgmentService.reopen_on_return(locked)
         if reopened is not None:
             case, holder_id = reopened
-            _after_commit(lambda: _tell_reopened(case, locked.name, holder_id))
+            _tell_reopened(case, locked.name, holder_id)
 
     @staticmethod
     def end_residence(soul, *, actor, trigger, reason="", then_advance=False, force=False):
@@ -1064,17 +1020,9 @@ class DispatchService:
         """存下 zh-Hans 文本(WebSocket 推送与兜底),读时按请求语言重渲染(apps/notifications/messages.py)。
         只带灵魂名与未结案件数,**不带**审判 id、判决或任何案情。"""
         params = {"soul": soul.name, "count": open_count}
-        title, body = messages.render(messages.DEFAULT_LOCALE, "dispatch_return_blocked", params)
-
-        def send():
-            for user in DispatchService.return_blocked_recipients(soul):
-                EventService.notify_user(
-                    user, title=title, message=body, notification_type="DISPATCH_RETURN_BLOCKED",
-                    related_resource="DispatchRecord" if dispatch_id else "soul",
-                    related_id=dispatch_id or str(soul.pk), params=params,
-                )
-
-        _after_commit(send)
+        notify_later(DispatchService.return_blocked_recipients(soul), notification_type="DISPATCH_RETURN_BLOCKED",
+                     params=params, related_resource="DispatchRecord" if dispatch_id else "soul",
+                     related_id=dispatch_id or soul.pk)
 
 
 def _seat_actor_roles():
@@ -1196,22 +1144,8 @@ class CrossTenantJudgmentService:
         target_users = _holders([judgment.initiating_tenant], "cross_judgment.read")
         # 存 zh-Hans 与 params,读时按请求语言重渲染(apps/notifications/messages.py);此前是写死的英文加租户代码。
         params = {"title": judgment.title, **hall_params([participant_tenant.code])}
-        title, joined = messages.render(messages.DEFAULT_LOCALE, messages.kind_for("CROSS_JUDGMENT_INVITED", params), params)
-        judgment_id = str(judgment.id)
-
-        def send():
-            for user in target_users:
-                EventService.notify_user(
-                    user,
-                    title=title,
-                    message=joined,
-                    notification_type="CROSS_JUDGMENT_INVITED",
-                    related_resource="CrossTenantJudgment",
-                    related_id=judgment_id,
-                    params=params,
-                )
-
-        _after_commit(send)
+        notify_later(target_users, notification_type="CROSS_JUDGMENT_INVITED", params=params,
+                     related_resource="CrossTenantJudgment", related_id=judgment.pk)
         if participant_tenant.pk != judgment.initiating_tenant_id:
             CrossTenantJudgmentService._notify_halls(
                 judgment, [participant_tenant], "CROSS_JUDGMENT_INVITED",
@@ -1430,22 +1364,8 @@ class CrossTenantJudgmentService:
     @staticmethod
     def _notify_halls(judgment, tenants, notification_type, params):
         """经事件总线,事务提交后发。存 zh-Hans 与 params,读时按请求语言重渲染(apps/notifications/messages.py)。"""
-        title, message = messages.render(messages.DEFAULT_LOCALE, messages.kind_for(notification_type, params), params)
-        judgment_id = str(judgment.id)
-
-        def send():
-            for user in _holders(tenants, "cross_judgment.read"):
-                EventService.notify_user(
-                    user,
-                    title=title,
-                    message=message,
-                    notification_type=notification_type,
-                    related_resource="CrossTenantJudgment",
-                    related_id=judgment_id,
-                    params=params,
-                )
-
-        _after_commit(send)
+        notify_later(halls=tenants, codename="cross_judgment.read", notification_type=notification_type, params=params,
+                     related_resource="CrossTenantJudgment", related_id=judgment.pk)
 
     @staticmethod
     @transaction.atomic()

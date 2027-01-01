@@ -13,6 +13,7 @@ from unittest.mock import patch
 import pytest
 from django.core import mail
 from django.core.cache import cache
+from django.test import TestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
@@ -173,7 +174,8 @@ class TestConfirm:
         uid, token = _link_params()
         mail.outbox.clear()
 
-        res = _confirm(uid, token)
+        with TestCase.captureOnCommitCallbacks(execute=True):
+            res = _confirm(uid, token)
 
         assert res.status_code == 200
         officer.refresh_from_db()
@@ -249,6 +251,11 @@ class TestVerification:
         client.credentials(HTTP_AUTHORIZATION=f"Bearer {RefreshToken.for_user(user).access_token}")
         return client
 
+    def _send(self, officer):
+        """The request with its commit: the mail is a job (apps/scheduler/jobs.py)."""
+        with TestCase.captureOnCommitCallbacks(execute=True):
+            return self._client(officer).post(SEND_VERIFY)
+
     def _unverified(self, officer):
         officer.email_verified_address = ""
         officer.email_verified_at = None
@@ -256,7 +263,7 @@ class TestVerification:
 
     def test_send_then_click_verifies(self, officer):
         self._unverified(officer)
-        assert self._client(officer).post(SEND_VERIFY).status_code == 200
+        assert self._send(officer).status_code == 200
         body = mail.outbox[0].body
         uid, token = re.search(r"/verify-email\?uid=([^&\s]+)&token=([^\s]+)", body).groups()
         res = APIClient().post(VERIFY, {"uid": uid, "token": token}, format="json")
@@ -268,7 +275,7 @@ class TestVerification:
 
     def test_a_verify_link_is_not_a_reset_link(self, officer):
         self._unverified(officer)
-        self._client(officer).post(SEND_VERIFY)
+        self._send(officer)
         uid, token = re.search(r"/verify-email\?uid=([^&\s]+)&token=([^\s]+)", mail.outbox[0].body).groups()
         officer.email_verified_address = officer.email
         officer.save(update_fields=["email_verified_address"])
@@ -276,7 +283,7 @@ class TestVerification:
 
     def test_verify_link_for_an_old_address_does_not_verify_the_new_one(self, officer):
         self._unverified(officer)
-        self._client(officer).post(SEND_VERIFY)
+        self._send(officer)
         uid, token = re.search(r"/verify-email\?uid=([^&\s]+)&token=([^\s]+)", mail.outbox[0].body).groups()
         officer.email = "swapped@example.com"
         officer.save(update_fields=["email"])

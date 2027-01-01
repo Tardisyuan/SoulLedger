@@ -2,13 +2,16 @@
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.authentication.models import User
 from apps.core import obs
 from apps.notifications.models import UserNotification
 from apps.scheduler import faults, system_status
+from apps.scheduler.models import JobState, QueuedJob
 from apps.tenants.models import Tenant
+from tests.conftest import sign_in
 
 pytestmark = pytest.mark.django_db
 URL = "/api/v1/scheduler/jobs/system-status/"
@@ -17,7 +20,7 @@ MB = 1024 * 1024
 
 def _client(user):
     client = APIClient()
-    client.force_authenticate(user)
+    sign_in(client, user)
     return client
 
 
@@ -86,3 +89,10 @@ def test_a_source_that_does_not_answer_is_not_an_alert_and_not_a_zero(monkeypatc
     settings.REDIS_URL = settings.CELERY_BROKER_URL = "redis://127.0.0.1:1/0"
     assert system_status.redis_memory() is None
     assert system_status.requests_by_hour() is None
+
+
+def test_work_given_up_after_every_attempt_is_told(quiet):
+    job = QueuedJob.objects.create(task="workflow.announce", state=JobState.FAILED, finished_at=timezone.now())
+    assert system_status.problems() == [("jobs_given_up", "jobs", {"count": 1})]
+    QueuedJob.objects.filter(pk=job.pk).update(finished_at=timezone.now() - timedelta(days=2))
+    assert system_status.problems() == []

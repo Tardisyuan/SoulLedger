@@ -40,7 +40,7 @@ def _quiet_cache():
 @pytest.fixture
 def sent(monkeypatch):
     calls = []
-    monkeypatch.setattr(push.send_todo_push, "delay", lambda ids, target=None: calls.append((list(ids), target)))
+    monkeypatch.setattr(push, "send_todo_push", lambda user_id, target=None: calls.append(([user_id], target)))
     return calls
 
 

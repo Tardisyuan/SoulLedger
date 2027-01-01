@@ -5372,6 +5372,7 @@
       "scheduler_prune_runs": "清理过期执行记录",
       "sharding_sync_shards": "同步各文明分库",
       "sharding_relay_outbox": "补投跨文明待送消息",
+      "scheduler_sweep_jobs": "补做没送到的后台工作",
       "soul_push_sweep": "灵魂推送:重新入队与查回执",
       "officer_app_check_receipts": "官员推送:查回执",
       "workflow_process_timeouts_for_tenant": "处理审批超时",
@@ -8004,6 +8005,10 @@
     "error_rate_high": {
       "title": "出错的请求偏多",
       "body": "最近一到两小时有 {{count}} 个请求出错，占 {{percent}}%。请查看后端日志；详情见「定时任务」页的「系统状态」。"
+    },
+    "jobs_given_up": {
+      "title": "后台工作没做成",
+      "body": "有 {{count}} 件后台工作（推送、邮件或通知）试了多次仍没做成，已停止重试。请在后端日志里搜 given up。"
     }
   },
   "social_moderation": {

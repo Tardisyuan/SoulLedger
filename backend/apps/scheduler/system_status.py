@@ -5,6 +5,9 @@ import logging
 from datetime import UTC, datetime, timedelta
 
 from django.conf import settings
+from django.utils import timezone
+
+from apps.scheduler.models import JobState, QueuedJob
 
 logger = logging.getLogger(__name__)
 
@@ -104,4 +107,7 @@ def problems():
     total, errors = sum(r["total"] for r in recent), sum(r["errors"] for r in recent)
     if errors >= ERROR_MIN and 100 * errors >= ERROR_PERCENT * total:
         found.append(("error_rate_high", "requests", {"percent": round(100 * errors / total), "count": errors}))
+    given_up = QueuedJob.objects.filter(state=JobState.FAILED, finished_at__gt=timezone.now() - timedelta(days=1)).count()
+    if given_up:
+        found.append(("jobs_given_up", "jobs", {"count": given_up}))
     return found

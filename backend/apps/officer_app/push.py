@@ -5,8 +5,8 @@
 
 **为什么不走灵魂端的 PushDelivery 记录 / 退避**:那一套服务「灵魂的通知历史」(App 里有个
 历史列表读它),官员端没有这个列表 —— 官员台的通知中心读 `UserNotification`。所以这里只做
-一次尽力发送;Expo 报告设备未注册时停用该设备 —— 立即的 ticket 错误当场停用,
-ticket 成功的留一行 `OfficerPushDelivery`,`check_receipts` 满 15 分钟后查回执,同样停用。celery 重试覆盖瞬时失败。
+一次发送,没发成的退避重试;Expo 报告设备未注册时停用该设备 —— 立即的 ticket 错误当场停用,
+ticket 成功的留一行 `OfficerPushDelivery`,`check_receipts` 满 15 分钟后查回执,同样停用。
 
 触发点(「有东西落进四组之一」):`WorkflowService.announce`(新节点轮到某人,含转生申请)、
 `DispatchService._notify_target_tenant`(调拨提案)、`rebirth.request_cooldown_shortening`
@@ -21,8 +21,10 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from apps.authentication import signin_sessions
+from apps.notifications.fanout import notify_later
 from apps.officer_app import todo
 from apps.officer_app.models import OfficerPushDelivery, OfficerPushDevice
+from apps.scheduler.jobs import enqueue
 from apps.scheduler.registry import time_limits
 from apps.soul_push.expo import RECEIPT_BATCH, PushRequestError, PushTransientError, get_sender
 from apps.soul_push.models import PushStatus
@@ -93,19 +95,8 @@ def _tell_previous_owner(previous_user_id, was_active, device, user):
         return
     previous_id, device_id = previous.pk, str(device.pk)
 
-    def send():
-        from apps.events.services import EventService
-        from apps.notifications import messages
-
-        recipient = User.objects.select_related("tenant").filter(pk=previous_id, is_active=True).first()
-        if recipient is None:
-            return
-        params = {"kind": "push_device_claimed"}
-        title, body = messages.render(messages.DEFAULT_LOCALE, params["kind"], params)
-        EventService.notify_user(recipient, title=title, message=body, params=params, notification_type="SYSTEM",
-                                 related_resource="officer_push_device", related_id=device_id)
-
-    transaction.on_commit(send)
+    notify_later([previous_id], notification_type="SYSTEM", params={"kind": "push_device_claimed"},
+                 related_resource="officer_push_device", related_id=device_id)
 
 
 def unregister_device(user, token):
@@ -114,7 +105,7 @@ def unregister_device(user, token):
 
 
 def notify_users(users, target=None):
-    """提交后(若在事务里)给这些人各发一次计数推送。0 件的人不发。
+    """给这些人各发一次计数推送:每人一件后台工作(`scheduler/jobs.py`),写在调用方的事务里,提交之后发。0 件的人不发。
 
     `target` = `{"kind", "id"}`:触发这次推送的那一条(最新落进待办的)。随推送带给 App,点开直接落到那一条的详情;
     锁屏上仍只有计数,`data` 里不含人名、案由、灵魂。"""
@@ -122,17 +113,10 @@ def notify_users(users, target=None):
     if not ids:
         return
 
-    def _enqueue():
-        try:
-            # 没有任何已登记设备就不入队 —— 绝大多数工作流写入都落在这条上。
-            ids_with_devices = list(OfficerPushDevice.objects.filter(
-                user_id__in=ids, is_active=True).values_list("user_id", flat=True).distinct())
-            if ids_with_devices:
-                send_todo_push.delay(ids_with_devices, target)
-        except Exception:  # noqa: BLE001 — 推送是派生物,不能拖垮业务写入
-            logger.exception("officer_app: 入队推送失败")
-
-    transaction.on_commit(_enqueue)
+    # 没有任何已登记设备就不入队 —— 绝大多数工作流写入都落在这条上。
+    for user_id in OfficerPushDevice.objects.filter(
+            user_id__in=ids, is_active=True).order_by("user_id").values_list("user_id", flat=True).distinct():
+        enqueue("officer_app.send_todo_push", user_id=user_id, target=target)
 
 
 def _locale(user):
@@ -216,19 +200,14 @@ def check_receipts_task():
     return check_receipts()
 
 
-@shared_task(name="officer_app.send_todo_push", bind=True, max_retries=3)
-def send_todo_push(self, user_ids, target=None):
+def send_todo_push(user_id, target=None):
+    """后台工作:一个人的那一次推送。`PushTransientError` 由 `jobs.run` 退避重试;Expo 拒绝的请求重试也没用。"""
     from apps.authentication.models import User
 
-    later = []
-    for user in User.objects.filter(pk__in=user_ids, is_active=True).exclude(role="SOUL"):
-        try:
-            send_to_user(user, target=target)
-        except PushTransientError:
-            later.append(user.pk)
-        except PushRequestError:
-            logger.warning("officer_app: Expo 拒绝了整批请求(用户 %s)", user.pk)
-        except Exception:  # noqa: BLE001 — 一个人失败不拖累其余
-            logger.exception("officer_app: 给用户 %s 推送失败", user.pk)
-    if later:
-        raise self.retry(args=[later, target], countdown=60)
+    user = User.objects.filter(pk=user_id, is_active=True).exclude(role="SOUL").first()
+    if user is None:
+        return
+    try:
+        send_to_user(user, target=target)
+    except PushRequestError:
+        logger.warning("officer_app: Expo 拒绝了整批请求(用户 %s)", user.pk)

@@ -106,6 +106,9 @@ def _email_pending(users):
             continue
         if kind_for(notification.notification_type, notification.params) in NOT_MAILED_KINDS:
             continue
+        row = _claim(notification)
+        if row is None:
+            continue
         locale = email_locale(user)
         subject, text, title, body = render_email(notification, locale)
         try:
@@ -114,19 +117,29 @@ def _email_pending(users):
                 to=[user.email], locale=locale,
             )
         except Exception as exc:  # noqa: BLE001 — 一封失败不拦下一封;原因记在行上
-            _record(notification, sent=False, error=str(exc)[:300])
+            _record(row, sent=False, error=str(exc)[:300])
             failed += 1
         else:
-            _record(notification, sent=True, error="")
+            _record(row, sent=True, error="")
             sent += 1
     return sent, failed
 
 
-def _record(notification, *, sent, error):
-    row = getattr(notification, "email", None) or NotificationEmail(notification=notification, attempts=0)
-    row.sent, row.error, row.tried_at = sent, error, timezone.now()
-    row.attempts += 1
-    row.save()
+def _claim(notification):
+    """The attempt is on record before the letter leaves: of two runs at once one sends, and a run that dies in
+    mid-send is a failed attempt (tried again after its wait, `MAX_TRIES` in all), not a letter nobody knows about."""
+    row, now = getattr(notification, "email", None), timezone.now()
+    if row is None:
+        row, created = NotificationEmail.objects.get_or_create(
+            notification=notification, defaults={"sent": False, "attempts": 1, "tried_at": now})
+        return row if created else None
+    won = NotificationEmail.objects.filter(pk=row.pk, sent=False, attempts=row.attempts).update(
+        attempts=row.attempts + 1, tried_at=now)
+    return row if won else None
+
+
+def _record(row, *, sent, error):
+    NotificationEmail.objects.filter(pk=row.pk).update(sent=sent, error=error, tried_at=timezone.now())
 
 
 def _close_for_inactive(**scope):

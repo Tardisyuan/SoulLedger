@@ -41,6 +41,8 @@ logger = logging.getLogger(__name__)
 
 PROOF_SECONDS = 600
 CODE_SECONDS = 300
+#: The old address waits in the cache for its notice: as long as the job may go on trying (scheduler/jobs.py).
+CHANGED_NOTICE_SECONDS = 6 * 3600
 
 
 def mask(value):
@@ -258,10 +260,8 @@ class MeContactEmailConfirmView(SoulAPIView):
                   changes={"contact_email_changed_by_soul": True})
         cache.delete_many(list(keys.values()))
         if old:
-            from django.db import transaction
+            from apps.scheduler.jobs import enqueue
 
-            from apps.soul_accounts.tasks import send_contact_email_changed
-
-            cache.set(_changed_key(account.pk), {"to": old, "email": mask(new)}, timeout=CODE_SECONDS)
-            transaction.on_commit(lambda: _enqueue(send_contact_email_changed, account.pk))
+            cache.set(_changed_key(account.pk), {"to": old, "email": mask(new)}, timeout=CHANGED_NOTICE_SECONDS)
+            enqueue("soul_accounts.send_contact_email_changed", account_id=account.pk)
         return Response(status_of(account))

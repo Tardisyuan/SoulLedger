@@ -24,9 +24,11 @@ from django.utils.crypto import constant_time_compare
 from django.utils.http import base36_to_int
 
 from apps.core.problems import Refusal
+from apps.scheduler.jobs import enqueue
 
 from .account_notices import letter, role_name
 from .login_identity import username_taken
+from .mail import MailNotSentError
 from .models import User, UserRole, is_assignable_role
 from .officer_reset import ResetRefusedError, _audit, _link, _send, locked_user_from_uid, user_from_uid
 from .passwords import end_push_registrations, end_sessions, set_officer_password, weak_password_reasons
@@ -142,21 +144,30 @@ def create_invitee(email, role, tenant, *, username="", display_name=""):
 
 
 def stamp_and_send(user, *, actor):
-    """记下这次邀请的时间与邀请人,提交后发信(账号回滚就不发);发不出去只记日志 —— 管理员可以再点一次重发。"""
+    """记下这次邀请的时间与邀请人,邀请信是同一事务里写下的后台工作(账号回滚就不发);发不出去会退避重试,管理员也可以再点
+    一次重发。"""
     user.invited_at, user.invited_by = timezone.now(), actor
     user.save(update_fields=["invited_at", "invited_by"])
-    inviter = actor.display_name or actor.username
+    enqueue("authentication.send_invite", user_id=user.pk)
+
+
+def send_invite(user_id) -> bool:
+    """后台工作。链接在这里才生成,不进队列;已经接受了、停用或删掉的不发。"""
+    user = User.objects.select_related("tenant", "invited_by").filter(pk=user_id).first()
+    if user is None or not user.email or not is_pending(user):
+        return False
+    actor = user.invited_by
+    inviter = (actor.display_name or actor.username) if actor else ""
     facts = {"hall": user.tenant.hall_names if user.tenant_id else {"zh-Hans": "", "en": ""},
              "role": {locale: role_name(user.role, locale) for locale in ("zh-Hans", "en")},
              "inviter": {"zh-Hans": inviter, "en": inviter}}
 
-    def send():
-        try:
-            _send(user, "invite", _link("/accept-invite", user, invite_tokens), facts)
-        except Exception:
-            logger.error("officer invite mail could not be sent", exc_info=False)
-
-    transaction.on_commit(send)
+    try:
+        _send(user, "invite", _link("/accept-invite", user, invite_tokens), facts)
+    except Exception:
+        logger.error("officer invite mail could not be sent", exc_info=False)
+        raise MailNotSentError("officer invite") from None
+    return True
 
 
 def invite(email, role, tenant, *, actor, username="", display_name="", request=None) -> tuple[User, bool]:

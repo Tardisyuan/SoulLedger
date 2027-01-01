@@ -14,9 +14,10 @@ from apps.core.tenant import is_admin
 from apps.judgment import claims
 from apps.judgment.models import Judgment, case_civilization
 from apps.realms.cosmology import no_appeal_code
+from apps.scheduler.jobs import enqueue
 from apps.soul_accounts import rebirth
 from apps.souls.models import Civilization
-from apps.workflow import cosign, countersign, decision_codes, stand_in, subjects
+from apps.workflow import cosign, countersign, decision_codes, notices, stand_in, subjects
 from apps.workflow.models import (
     ApprovalNode,
     ApprovalWorkflow,
@@ -802,16 +803,11 @@ class WorkflowService:
                 picked_by=picked_by, ruled_skips=ruled_skips, manually_started=manually_started,
             )
 
-        # The notification half, after commit, not "outside the atomic block above": `conclude_judgment(create_workflow=True)` calls
-        # this from inside the judgment's own transaction. A notification INSERT that fails there is swallowed
-        # by the event bus but marks that transaction for rollback, so the conclusion is lost silently
-        # (same defect as `eff2a32c`; tests/test_dispatch_notifications_after_commit.py). Outside any
-        # transaction `on_commit` runs at once.
-        transaction.on_commit(lambda: cls.announce(workflow, created=True))
-        if cross is not None:
-            from apps.workflow import segments
-
-            transaction.on_commit(lambda: segments.notify_pick_tasks(workflow.pk))
+            # The notification half: jobs of this transaction, done after the outermost one commits
+            # (`conclude_judgment(create_workflow=True)` calls this from inside the judgment's own).
+            notices.announce_later(workflow)
+            if cross is not None:
+                enqueue("workflow.notify_pick_tasks", workflow_id=workflow.pk)
         return workflow
 
     @classmethod
@@ -1123,6 +1119,7 @@ def decide(workflow: ApprovalWorkflow, user, verdict: str, *, node_id=None, note
             # and the real error reaches this request.
             node.refresh_from_db()
             WorkflowService.record_events(workflow, node=node)
+            notices.announce_later(workflow, node=node)  # whoever the workflow moved on to hears about it
             if standing_in:
                 write_audit_row(
                     tenant=workflow.tenant, user=user, action=AuditAction.EXECUTE, resource="workflow.stand_in",
@@ -1135,9 +1132,6 @@ def decide(workflow: ApprovalWorkflow, user, verdict: str, *, node_id=None, note
         if node.status != NodeStatus.PENDING:
             raise _lost_race(node)
         raise DecisionRefusedError("Failed to complete node")
-    # Whoever the workflow moved on to hears about it.
-    node.refresh_from_db()
-    WorkflowService.announce(workflow, node=node)
 
 
 def _stands_in(node, user) -> bool:

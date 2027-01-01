@@ -35,18 +35,19 @@ EDGE = ("chat", "social", "notifications", "soul_push", "officer_app")
 BASELINE = {
     "apps/judgment/attachments.py -> apps.social.media": 1,
     "apps/judgment/handover.py -> apps.chat.models": 2,
-    "apps/dispatch/services.py -> apps.notifications": 1,
+    "apps/dispatch/services.py -> apps.notifications.fanout": 1,
     "apps/dispatch/services.py -> apps.officer_app.push": 1,
-    "apps/judgment/city_gods.py -> apps.notifications": 1,
-    "apps/judgment/claims.py -> apps.notifications": 2,
-    "apps/judgment/handover.py -> apps.notifications": 1,
+    "apps/judgment/city_gods.py -> apps.notifications.fanout": 1,
+    "apps/judgment/claims.py -> apps.notifications.fanout": 2,
+    "apps/judgment/handover.py -> apps.notifications.fanout": 1,
     "apps/judgment/wangsi.py -> apps.officer_app.push": 1,
     "apps/sentence_plan/services.py -> apps.notifications": 1,
-    "apps/workflow/segments.py -> apps.notifications": 1,
+    "apps/sentence_plan/services.py -> apps.notifications.fanout": 1,
+    "apps/workflow/segments.py -> apps.notifications.fanout": 1,
     "apps/workflow/segments.py -> apps.officer_app.push": 1,
     "apps/workflow/services.py -> apps.notifications": 1,
     "apps/workflow/services.py -> apps.officer_app.push": 1,
-    "apps/workflow/timeouts.py -> apps.notifications": 1,
+    "apps/workflow/timeouts.py -> apps.notifications.fanout": 1,
 }
 
 

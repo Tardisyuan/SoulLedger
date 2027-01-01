@@ -16,6 +16,8 @@ from django.db import connection
 from django.test.utils import CaptureQueriesContext
 
 from apps.authentication import tasks as auth_tasks
+from apps.scheduler.models import QueuedJob
+from apps.scheduler.tasks import run_job
 from apps.soul_accounts import tasks as soul_tasks
 from tests.soul_account_support import ready_soul
 
@@ -92,14 +94,16 @@ def test_an_initial_password_is_enqueued_by_credential_id_after_commit(cn_tenant
     from apps.souls.models import Soul
 
     soul = Soul.objects.create(name="入队之魂", tenant=cn_tenant, contact_email="cred@example.org", current_state="JUDGING")
-    with mock.patch.object(soul_tasks.send_credential, "delay") as delay:
+    with mock.patch.object(run_job, "apply_async") as send:
         with django_capture_on_commit_callbacks(execute=False) as callbacks:
             svc.provision_account(soul, AccountOrigin.DEATH_SYNC)
-        assert delay.call_count == 0, "enqueued before the transaction committed"
+        assert send.call_count == 0, "enqueued before the transaction committed"
         for callback in callbacks:  # the list is filled when the capture block exits
             callback()
     credential = InitialCredential.objects.get(soul=soul)
-    delay.assert_called_once_with(credential.pk)
+    job = QueuedJob.objects.get(task="soul_accounts.send_credential")
+    assert job.args == {"credential_id": str(credential.pk)}
+    send.assert_called_once_with(args=[str(job.pk)], countdown=None)
     assert mail.outbox == []
 
 

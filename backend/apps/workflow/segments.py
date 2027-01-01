@@ -20,7 +20,7 @@
 * 再提醒一次:召集殿的人,每段一小时一次。
 
 每一次选站 / 加减站带该段的 `version`,与库里不同就拒(`segment_changed`),不覆盖别人刚做的选择。
-状态改动都在调用方的事务里;通知与推送在 `transaction.on_commit` 之后发。
+状态改动都在调用方的事务里;通知与推送是同一事务里写下的后台工作(`scheduler/jobs.py`),提交之后发。
 """
 import logging
 from datetime import timedelta
@@ -31,6 +31,7 @@ from django.utils import timezone
 
 from apps.core.problems import Refusal
 from apps.core.viewer import sees
+from apps.scheduler.jobs import enqueue
 from apps.workflow.models import (
     AUTOMATIC_KINDS,
     RESTORABLE_SKIPS,
@@ -381,7 +382,7 @@ def append_foreign(workflow, realm):
         return None
     order = max(workflow.segments.values_list("order", flat=True), default=1) + 1
     segment = _foreign_segment(workflow, realm, order)
-    transaction.on_commit(lambda: notify_segment(workflow.pk, segment.pk))
+    enqueue("workflow.notify_segment", workflow_id=workflow.pk, segment_id=segment.pk)
     return segment
 
 
@@ -585,7 +586,7 @@ def pick(workflow_id, order, user, *, skip_node_ids, version, reason="", request
         if segment.state == SegmentState.PICKED and started(segment, workflow):
             raise SegmentRefusedError("This segment has started; change stations instead", "segment_started", status=409)
         resumed = _apply_pick(workflow, segment, user, {str(i) for i in skip_node_ids}, reason, now, default=False)
-        transaction.on_commit(lambda: _after_pick(workflow.pk, resumed))
+        _after_pick(workflow, resumed)
     return workflow, segment
 
 
@@ -609,11 +610,8 @@ def use_default(workflow_id, order, user, reason, request=None):
             "soul": workflow.soul.name, "by": _name(user) or "-", "added": segment.nodes.count(), "skipped": 0,
             "reason": reason.strip()}
 
-        def after():
-            _tell(recipients, "workflow_nodes_adjusted", params, workflow, push=False)
-            _after_pick(workflow.pk, resumed)
-
-        transaction.on_commit(after)
+        _tell(recipients, "workflow_nodes_adjusted", params, workflow, push=False)
+        _after_pick(workflow, resumed)
     return workflow, segment
 
 
@@ -690,7 +688,7 @@ def adjust(workflow_id, user, *, restore_node_ids, skip_node_ids, reason, versio
         told = {u.pk: u for n in ordered for u in WorkflowService.designated_users(n, workflow.tenant_id)}
         params = {"soul": workflow.soul.name, "by": _name(user) or "-", "added": ", ".join(added) or "-",
                   "skipped": ", ".join(skipped) or "-", "reason": reason.strip()}
-        transaction.on_commit(lambda: _tell(told.values(), "workflow_nodes_adjusted", params, workflow, push=False))
+        _tell(told.values(), "workflow_nodes_adjusted", params, workflow, push=False)
     return workflow, segment
 
 
@@ -711,7 +709,7 @@ def remind(workflow_id, order, user, request=None):
                                  retry_after=int(wait.total_seconds()) + 1)
         segment.last_reminded_at = now
         segment.save(update_fields=["last_reminded_at"])
-        transaction.on_commit(lambda: notify_segment(workflow.pk, segment.pk))
+        enqueue("workflow.notify_segment", workflow_id=workflow.pk, segment_id=segment.pk)
     return segment
 
 
@@ -792,28 +790,20 @@ def on_cross_cancelled(workflow, cross, user, reason):
     workflow.save()
     if withdrawn:
         params = {"soul": workflow.soul.name, "title": cross.title}
-
-        def after():
-            for tenant_id in withdrawn:
-                _tell(pick_recipients(tenant_id), "workflow_pick_withdrawn", params, workflow, push=False)
-
-        transaction.on_commit(after)
+        for tenant_id in withdrawn:
+            _tell(pick_recipients(tenant_id), "workflow_pick_withdrawn", params, workflow, push=False)
 
 
 # ── 通知 ────────────────────────────────────────────────────────────────
 
 
 def _tell(users, kind, params, workflow, push=True):
-    """站内通知(WORKFLOW_ASSIGNED 的一个变体,读时按语言重渲染)+ 官员端推送(落到「待我选站」)。提交之后调。"""
-    from apps.events.services import EventService
-    from apps.notifications import messages
+    """站内通知(WORKFLOW_ASSIGNED 的一个变体,读时按语言重渲染)+ 官员端推送(落到「待我选站」)。都是后台工作,提交之后发。"""
+    from apps.notifications.fanout import notify_later
 
     users = list(users)
-    params = {**params, "kind": kind}
-    title, body = messages.render(messages.DEFAULT_LOCALE, kind, params)
-    for user in users:
-        EventService.notify_user(user, title=title, message=body, notification_type="WORKFLOW_ASSIGNED",
-                                 related_resource="workflow", related_id=str(workflow.pk), params=params)
+    notify_later(users, notification_type="WORKFLOW_ASSIGNED", kind=kind, params={**params, "kind": kind},
+                 related_resource="workflow", related_id=workflow.pk)
     if push and users:
         from apps.officer_app.push import notify_users
 
@@ -855,18 +845,12 @@ def notify_segment(workflow_id, segment_id):
           {"soul": workflow.soul.name, **_realm_params(before.tenant if before else workflow.tenant)}, workflow)
 
 
-def notify_waiting(workflow_id, segment_id):
-    """到门口时提醒一次(`ApprovalWorkflow._stop_at_gate`,提交之后)。"""
-    notify_segment(workflow_id, segment_id)
-
-
-def _after_pick(workflow_id, resumed):
+def _after_pick(workflow, resumed):
     """选站之后:流程若因此从门口继续,告诉新的当前站的审批人。"""
-    if not resumed:
-        return
-    from apps.workflow.services import WorkflowService
+    if resumed:
+        from apps.workflow.notices import announce_later
 
-    WorkflowService.announce(ApprovalWorkflow._base_manager.get(pk=workflow_id))
+        announce_later(workflow)
 
 
 def remind_due(tenant, now=None):

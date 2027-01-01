@@ -54,8 +54,9 @@ SITES = [
     ("apps/dispatch/views.py", 3, "CIVILIZATION",
      "DispatchRecordViewSet.get_queryset: either party in its civilization ‖ create: the source hall is "
      "its civilization's ‖ CrossTenantJudgmentViewSet.get_queryset: initiator or a participant in it"),
-    ("apps/scheduler/views.py", 2, "SYSTEM_ONLY",
-     "partial_update: switching off a task souls wait on ‖ rebuild: re-syncs every hall's scheduled rows"),
+    ("apps/scheduler/views.py", 3, "SYSTEM_ONLY",
+     "partial_update: switching off a task souls wait on ‖ rebuild: re-syncs every hall's scheduled rows ‖ "
+     "system_status: Redis, queues and request counts are every hall's"),
     ("apps/social/moderation_views.py", 1, "SYSTEM_ONLY",
      "copy word list: copying between halls is cross-civilization configuration"),
     ("apps/social/moderation_views.py", 1, "CIVILIZATION",

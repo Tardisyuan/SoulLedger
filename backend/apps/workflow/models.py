@@ -548,7 +548,7 @@ class ApprovalWorkflow(AuditUserFields, models.Model):
                         self.save(update_fields=["updated_at"])
                         if not cosign.owes_signatures(node):
                             # The last co-signature: the station is its approver's again. Nothing else tells them.
-                            transaction.on_commit(lambda: self._tell_approver_signed(node, user))
+                            self._tell_approver_signed(node, user)
                         return True
                 elif cosign.blocks_approval(node, user, passed):
                     return False
@@ -718,7 +718,6 @@ class ApprovalWorkflow(AuditUserFields, models.Model):
         PENDING and cannot be entered twice without a return re-opening it —
         which is capped — so the loop below is finite.
         """
-        from django.db import transaction
 
         while True:
             # 第四十三批: a node of a realm's segment that realm has not picked yet is not entered. The flow
@@ -748,8 +747,7 @@ class ApprovalWorkflow(AuditUserFields, models.Model):
                     status=NodeStatus.SKIPPED, decided_at=now)
                 node = later
                 continue
-            notified = node
-            transaction.on_commit(lambda n=notified: self._send_notify_node(n))
+            self._send_notify_node(node)
             successor = self._pass_successor(node)
             if successor is BRANCH_SKIPPED:
                 self._finish(ApprovalWorkflowStatus.REJECTED, now, end_reason=END_REASON_BRANCH_SKIPPED)
@@ -762,9 +760,9 @@ class ApprovalWorkflow(AuditUserFields, models.Model):
         self._make_current(node, now)
 
     def _send_notify_node(self, node: "ApprovalNode") -> None:
-        from apps.workflow.services import WorkflowService
+        from apps.workflow.notices import notify_designated_later  # cycle: notices imports this module
 
-        WorkflowService.notify_designated(self, node, kind="workflow_node_passed")
+        notify_designated_later(self, node, kind="workflow_node_passed")
 
     def _make_current(self, node: "ApprovalNode", now) -> None:
         """Point the flow at `node` and start its timeout clock.
@@ -805,16 +803,14 @@ class ApprovalWorkflow(AuditUserFields, models.Model):
     def _stop_at_gate(self, segment: "WorkflowSegment", now) -> None:
         """Stand at `segment`'s gate: no current node, still IN_PROGRESS. The realm is told once on arrival
         (after commit); the daily reminder is `segments.remind_due`."""
-        from django.db import transaction
+        from apps.scheduler.jobs import enqueue
 
         self.current_node = None
         self.status = ApprovalWorkflowStatus.IN_PROGRESS
         if segment.gate_reached_at is None:
             WorkflowSegment.objects.filter(pk=segment.pk).update(gate_reached_at=now, last_reminded_at=now)
             segment.gate_reached_at = segment.last_reminded_at = now
-            from apps.workflow import segments
-
-            transaction.on_commit(lambda: segments.notify_waiting(self.pk, segment.pk))
+            enqueue("workflow.notify_segment", workflow_id=self.pk, segment_id=segment.pk)
 
     def _finish(self, status: str, now, end_reason: str = "") -> None:
         if self.status in TERMINAL_WORKFLOW_STATUSES:
@@ -881,10 +877,9 @@ class ApprovalWorkflow(AuditUserFields, models.Model):
             weighing.tell_sealer(self, retrial)
 
     def _tell_approver_signed(self, node, signer) -> None:
-        from apps.workflow.services import WorkflowService  # cycle: services imports this module
+        from apps.workflow.notices import notify_designated_later  # cycle: notices imports this module
 
-        WorkflowService.notify_designated(self, node, kind="workflow_cosigners_signed",
-                                          by=signer.display_name or signer.username)
+        notify_designated_later(self, node, kind="workflow_cosigners_signed", by=signer.display_name or signer.username)
 
     def _fail_target(self, node: "ApprovalNode") -> "ApprovalNode | None":
         """Where `on_fail` jumps, or None (the FAIL then ends the flow REJECTED).

@@ -5372,6 +5372,7 @@
       "scheduler_prune_runs": "Prune old run history",
       "sharding_sync_shards": "Sync the civilization shards",
       "sharding_relay_outbox": "Deliver pending cross-civilization messages",
+      "scheduler_sweep_jobs": "Send again background work that was not done",
       "soul_push_sweep": "Soul push: requeue and fetch receipts",
       "officer_app_check_receipts": "Officer push: fetch receipts",
       "workflow_process_timeouts_for_tenant": "Process approval-node timeouts",
@@ -8004,6 +8005,10 @@
     "error_rate_high": {
       "title": "Many requests are failing",
       "body": "{{count}} requests failed in the last one to two hours, {{percent}}% of all. Check the backend log; see System status on the Scheduled tasks page."
+    },
+    "jobs_given_up": {
+      "title": "Background work was given up",
+      "body": "{{count}} pieces of background work (push, mail or notices) failed every attempt and are no longer tried. Search the backend log for: given up."
     }
   },
   "social_moderation": {

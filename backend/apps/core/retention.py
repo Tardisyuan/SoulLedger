@@ -8,6 +8,7 @@ What is deliberately NOT here:
   * unread `UserNotification` -- an unread notice is still an open item for someone; only read ones age out.
   * `PENDING` webhook deliveries -- `events.retry_pending_webhooks` still owns them.
   * `QUEUED` / `SENDING` push deliveries -- the push sweep owns them.
+  * background jobs (`scheduler.QueuedJob`) -- the job sweep prunes the finished ones.
   * judgments, souls, accounts and everything else that is the business record (owner, 2026-10-30: keep).
 
 Deletes are `_raw_delete` in batches (see apps/audit/retention.py: `.delete()` would write an audit row per

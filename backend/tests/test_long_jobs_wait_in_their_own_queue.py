@@ -5,7 +5,7 @@ import re
 import pytest
 import yaml
 
-from apps.scheduler import registry
+from apps.scheduler import jobs, registry
 from config.celery import app
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -33,9 +33,9 @@ def test_calls_to_outside_servers_do_not_wait_with_the_mail(name):
     assert _queue(name) == registry.OUTBOUND_QUEUE
 
 
-def test_the_routed_names_are_real_tasks():
+def test_the_routed_names_are_real_tasks_or_jobs():
     app.loader.import_default_modules()
-    assert set(app.tasks) >= registry.BATCH_TASKS | registry.OUTBOUND_TASKS | registry.PROMPT_TASKS
+    assert set(app.tasks) | set(jobs.HANDLERS) >= registry.BATCH_TASKS | registry.OUTBOUND_TASKS | registry.PROMPT_TASKS
 
 
 def test_every_queue_has_a_worker_in_compose_and_every_worker_has_the_media():

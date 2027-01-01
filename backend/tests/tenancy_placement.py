@@ -98,6 +98,7 @@ PLACEMENT = {
     'social.SocialMute': ('SHARD', 'tenant', 'own tenant column'),
     'social.SocialInteraction': ('SHARD', 'tenant', 'own tenant column'),
     'social.ModerationScore': ('SHARD', 'tenant', 'own tenant column'),
+    'scheduler.QueuedJob': ('CONTROL', None, 'no tenant column and no foreign-key chain to a hall: global'),
     'scheduler.ScheduledJob': ('SHARD', 'tenant', 'own tenant column'),
     'scheduler.TaskRun': ('SHARD', 'tenant', 'own tenant column'),
     'soul_accounts.SoulAccount': ('CONTROL', None, "decision 2026-11-15: the soul's login identity, looked up globally by code / e-mail before any hall is known (D1); SoulAccount.soul becomes a bare id in 1B"),

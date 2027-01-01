@@ -246,9 +246,10 @@ class EventService:
         related_resource: str = None,
         related_id: str = None,
         params: dict = None,
+        once: str = None,
     ) -> None:
         """
-        Publish a notification event via EventBus.
+        Publish a notification event via EventBus. `once`: a key; who already has a notice with it gets none again.
 
         Business modules should call this instead of notify_user() directly.
         The EventBus routes to NotificationHandler which creates the record,
@@ -273,6 +274,7 @@ class EventService:
                 "related_resource": related_resource,
                 "related_id": related_id,
                 "params": params or {},
+                "once": once,
             }},
             domain="notification",
             tenant_code=tenant_code,

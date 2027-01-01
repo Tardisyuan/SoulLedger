@@ -31,7 +31,7 @@ def colleague(cn_tenant):
 def test_the_designated_approver_adds_a_colleague_and_it_is_audited_and_notified(
         cn_tenant, judge_user, colleague, push_on, monkeypatch, django_capture_on_commit_callbacks):  # noqa: F811
     sent = []
-    monkeypatch.setattr(push.send_todo_push, "delay", lambda ids, target=None: sent.append((list(ids), target)))
+    monkeypatch.setattr(push, "send_todo_push", lambda user_id, target=None: sent.append(([user_id], target)))
     push.register_device(colleague, TOKEN, "IOS")
     wf, node = _plain_workflow(cn_tenant)
     with django_capture_on_commit_callbacks(execute=True):

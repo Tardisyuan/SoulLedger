@@ -791,6 +791,12 @@ class InitialCredentialSerializer(serializers.ModelSerializer):
     def get_email_not_synced(self, obj):
         return login_email_not_synced(obj.account)
 
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        if instance.is_due_to_expire:
+            data["status"] = "VOID"  # expired: `scheduler.sweep_jobs` writes it within 5 minutes
+        return data
+
 
 class RevealedCredentialSerializer(serializers.Serializer):
     soul_code = serializers.CharField()

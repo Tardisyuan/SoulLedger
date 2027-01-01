@@ -50,7 +50,7 @@ from apps.chat.grant import KEY as GRANT_KEY
 from apps.chat.grant import secret as grant_secret
 from apps.chat.grant import sign as sign_grant
 from apps.chat.identity import deactivate_identity, display_name, ensure_identity
-from apps.chat.matrix import ROOM_EVENT_LEVELS, MatrixError, get_client, login_jwt
+from apps.chat.matrix import ROOM_EVENT_LEVELS, MatrixError, MatrixNotConfiguredError, get_client, login_jwt
 from apps.chat.models import ChatBlock, ChatIdentity, Conversation, ConversationKind
 from apps.core.problems import Refusal
 from apps.core.shard_reads import with_fanout
@@ -443,20 +443,28 @@ def close_conversations_for_account(account):
 def deactivate_matrix_side(account, conversation_ids):
     """转世停用的 Synapse 那一半(停 Matrix 用户 = 离开它的所有房间,再把关闭的房间降权)。
 
-    聊天没启用、或 Synapse 暂时不可达时**不阻断转世**:账号本身已经登不进来了
-    (`SoulJWTAuthentication` 认 `retired_at`),Matrix 侧留一条日志等人工或下次调用。
+    不在转世的请求里做,所以**不阻断转世**:账号本身已经登不进来了(`SoulJWTAuthentication` 认 `retired_at`)。
+    聊天没启用时什么都不做;Synapse 不可达时抛 `MatrixError`,后台工作退避重试。
     """
     try:
-        identity = deactivate_identity(account)
-    except MatrixError as exc:
-        logger.warning("chat: 停用 Matrix 用户失败 account=%s: %s", account.pk, exc)
-        identity = None
-    silence_closed(conversation_ids)
-    return identity
+        return deactivate_identity(account)
+    except MatrixNotConfiguredError:
+        return None
+    finally:
+        silence_closed(conversation_ids)
+
+
+def deactivate_matrix_job(account_id, conversation_ids):
+    """转世停用账号的后台工作(`scheduler/jobs.py`)。"""
+    from apps.soul_accounts.models import SoulAccount
+
+    account = SoulAccount.objects.filter(pk=account_id).first()  # no soul join: control's mirror of it lags the shard (soul_accounts.views.scoped_accounts)
+    if account is not None:
+        deactivate_matrix_side(account, conversation_ids)
 
 
 def deactivate_for_account(account):
-    """库内先关会话,再(同步)停 Matrix 用户。signals 走拆开的两半:第二半进 celery。"""
+    """库内先关会话,再(同步)停 Matrix 用户。signals 走拆开的两半:第二半是后台工作。"""
     return deactivate_matrix_side(account, close_conversations_for_account(account))
 
 

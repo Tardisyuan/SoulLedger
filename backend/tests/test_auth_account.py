@@ -11,8 +11,9 @@ from unittest.mock import patch
 
 import pytest
 from django.conf import settings
-from django.db import connection
+from django.db import connection, transaction
 from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
 from rest_framework_simplejwt.token_blacklist.models import OutstandingToken
 from rest_framework_simplejwt.utils import datetime_from_epoch
 
@@ -22,6 +23,9 @@ from apps.authentication.tokens import REMEMBER_CLAIM, RefreshToken
 from apps.authentication.views import PASSWORD_HELP_ACCEPTED
 from apps.core.problems import field_errors, without_instance
 from apps.notifications.models import NotificationType, UserNotification
+from apps.scheduler import jobs
+from apps.scheduler.models import QueuedJob
+from apps.scheduler.tasks import run_job
 from apps.tenants.models import Tenant
 from tests.soul_account_support import officer_client
 
@@ -251,8 +255,9 @@ def _recipients(user):
 @pytest.fixture
 def eager():
     """Run the task in-process, the way the worker would."""
-    with patch.object(tasks.notify_password_help, "delay", side_effect=tasks.notify_password_help.run) as delay:
-        yield delay
+    with patch.object(tasks, "notify_password_help", side_effect=tasks.notify_password_help) as job, \
+            patch.object(transaction, "on_commit", side_effect=lambda run, **_: run()):
+        yield job
 
 
 @pytest.mark.django_db
@@ -271,18 +276,18 @@ class TestPasswordHelpNeverSaysWhetherAnAccountExists:
         request path must not touch the user table at all, so a known and an
         unknown username cost the same statements."""
         runs = {}
-        with patch.object(tasks.notify_password_help, "delay") as delay:
-            for username in ("cn_judge", "nobody_here"):
-                with CaptureQueriesContext(connection) as queries:
-                    _ask(api_client, username, ip=f"10.1.0.{len(runs) + 1}")
-                runs[username] = [q["sql"] for q in queries.captured_queries]
+        for username in ("cn_judge", "nobody_here"):
+            with CaptureQueriesContext(connection) as queries:
+                _ask(api_client, username, ip=f"10.1.0.{len(runs) + 1}")
+            runs[username] = [q["sql"] for q in queries.captured_queries]
         assert len(runs["cn_judge"]) == len(runs["nobody_here"])
         user_table = connection.ops.quote_name("authentication_user")
         touched = [sql for sql in runs["cn_judge"] + runs["nobody_here"] if "authentication_user" in sql or user_table in sql]
         assert touched == []
         # Both enqueued, with the same shape.
-        assert [call.args[0] for call in delay.call_args_list] == ["cn_judge", "nobody_here"]
-        assert [len(call.args) for call in delay.call_args_list] == [3, 3]
+        jobs_written = list(QueuedJob.objects.filter(task="authentication.notify_password_help").order_by("created_at"))
+        assert [job.args["username"] for job in jobs_written] == ["cn_judge", "nobody_here"]
+        assert [set(job.args) for job in jobs_written] == [{"username", "ip_address", "user_agent"}] * 2
 
     def test_there_is_no_per_username_limit(self, api_client, cast, eager):
         """One username from many clients: every request is accepted and every
@@ -304,7 +309,7 @@ class TestPasswordHelpNeverSaysWhetherAnAccountExists:
         assert known.status_code == 429
         assert (known.status_code, without_instance(known)) == (unknown.status_code, without_instance(unknown))
         # Refused before the worker: the sixth request named nobody to anyone.
-        assert [call.args[0] for call in eager.call_args_list] == [f"user_{i}" for i in range(5)]
+        assert [call.kwargs["username"] for call in eager.call_args_list] == [f"user_{i}" for i in range(5)]
 
     def test_per_ip_throttle(self, api_client, cast, eager):
         codes = [_ask(api_client, f"user_{i}", ip="10.5.0.1").status_code for i in range(6)]
@@ -312,9 +317,12 @@ class TestPasswordHelpNeverSaysWhetherAnAccountExists:
         # Another client is unaffected.
         assert _ask(api_client, "user_x", ip="10.5.0.2").status_code == 200
 
-    def test_a_down_broker_still_delivers(self, api_client, cast):
-        with patch.object(tasks.notify_password_help, "delay", side_effect=ConnectionError("broker down")):
+    def test_a_down_broker_still_delivers(self, api_client, cast, eager):
+        with patch.object(run_job, "apply_async", side_effect=ConnectionError("broker down")):
             assert _ask(api_client, "cn_judge").data == PASSWORD_HELP_ACCEPTED
+        assert _recipients(cast["judge"]) == set()
+        QueuedJob.objects.update(next_at=timezone.now() - jobs.STALE_QUEUED)
+        jobs.sweep()
         assert _recipients(cast["judge"]) == {"cn_admin", "cn_admin_2"}
 
     def test_blank_username_is_a_400_without_counting(self, api_client, cast, eager):
@@ -367,7 +375,7 @@ class TestPasswordHelpReachesTheRightAdministrators:
 
         pack = MESSAGES[locale]
         to_admin = pack["password_help_requested"]["body"].replace("{{username}}", "cn_judge")
-        tasks.notify_password_help.run("cn_judge")
+        tasks.notify_password_help("cn_judge")
         expected = {"cn_admin": to_admin, "cn_admin_2": to_admin}
         users = {"cn_admin": cast["cn_admin"], "cn_admin_2": cast["cn_admin_2"], "cn_mod": cast["cn_moderator"]}
         for name, body in {**expected, "cn_mod": None}.items():
@@ -382,7 +390,7 @@ class TestPasswordHelpReachesTheRightAdministrators:
 
     def test_the_global_admin_fallback_gets_the_admin_text(self, django_user_model, cast):
         _user(django_user_model, "gr_judge", tenant=_tenant("GR_HADES"))
-        tasks.notify_password_help.run("gr_judge")
+        tasks.notify_password_help("gr_judge")
         note = UserNotification.objects.get(user=cast["global_admin"])
         assert "kind" not in note.params and "用户管理" in note.message
 
@@ -394,12 +402,12 @@ class TestPasswordHelpReachesTheRightAdministrators:
         hades = _tenant("GR_HADES")
         _user(django_user_model, "gr_mod", role="MODERATOR", tenant=hades)
         asker = _user(django_user_model, "gr_judge", tenant=hades)
-        tasks.notify_password_help.run("gr_judge")
+        tasks.notify_password_help("gr_judge")
         # GR_HADES is GREEK: no Greek civilization ADMIN in the cast, so SYSTEM_ADMIN only - not cn_civ / eu_civ.
         assert _recipients(asker) == GLOBAL
 
     def test_a_moderator_asking_is_not_their_own_recipient(self, api_client, cast):
-        tasks.notify_password_help.run("cn_mod")
+        tasks.notify_password_help("cn_mod")
         assert _recipients(cast["cn_moderator"]) == {"cn_admin", "cn_admin_2"}
 
     def test_the_notification_names_the_account_and_renders_per_locale(self, api_client, cast, eager):
@@ -417,13 +425,13 @@ class TestPasswordHelpReachesTheRightAdministrators:
     def test_the_text_says_someone_asked_as_the_account_not_that_the_account_asked(self, cast):
         """The requester is unverified: anyone can type a username on the sign-in
         page. So the text says 「有人以账号……请求」, never 「cn_judge 请求」."""
-        tasks.notify_password_help.run("cn_judge")
+        tasks.notify_password_help("cn_judge")
         for note in UserNotification.objects.all():
             assert note.message.startswith("有人在登录页以账号「cn_judge」请求重设密码。"), note.message
 
     def test_the_request_context_is_hall_role_and_the_24h_count(self, cast):
-        tasks.notify_password_help.run("cn_judge")
-        tasks.notify_password_help.run("cn_judge")
+        tasks.notify_password_help("cn_judge")
+        tasks.notify_password_help("cn_judge")
         client = officer_client(cast["cn_admin"])
         listed = client.get("/api/v1/notifications/", HTTP_ACCEPT_LANGUAGE="zh-Hans").data
         rows = listed["results"] if isinstance(listed, dict) else listed
@@ -440,9 +448,9 @@ class TestPasswordHelpReachesTheRightAdministrators:
 
         from django.utils import timezone
 
-        tasks.notify_password_help.run("cn_judge")
+        tasks.notify_password_help("cn_judge")
         AuditLog.objects.filter(resource="password_help").update(timestamp=timezone.now() - timedelta(hours=25))
-        tasks.notify_password_help.run("cn_judge")
+        tasks.notify_password_help("cn_judge")
         newest = UserNotification.objects.filter(user=cast["cn_admin"]).order_by("-pk").first()
         assert newest.params["count_24h"] == 1
 
@@ -478,30 +486,30 @@ class TestPasswordHelpReachesTheRightAdministrators:
 
     def test_a_tenant_without_admins_falls_back_to_the_global_admins(self, api_client, django_user_model, cast):
         lonely = _user(django_user_model, "gr_judge", tenant=_tenant("GR_HADES"))
-        tasks.notify_password_help.run("gr_judge")
+        tasks.notify_password_help("gr_judge")
         assert _recipients(lonely) == GLOBAL
 
     def test_a_tenant_without_admins_falls_back_to_its_civilization_admin_too(self, django_user_model, cast):
         """The fallback for a hall reaches that hall's civilization ADMIN (`hall_less_admins_q`), never another's."""
         _user(django_user_model, "gr_civ", role="ADMIN", tenant=None, civilization="GREEK")
         lonely = _user(django_user_model, "gr_judge", tenant=_tenant("GR_HADES"))
-        tasks.notify_password_help.run("gr_judge")
+        tasks.notify_password_help("gr_judge")
         assert _recipients(lonely) == GLOBAL | {"gr_civ"}
 
     def test_an_admin_asking_is_not_their_own_recipient(self, api_client, cast):
         # Only SYSTEM_ADMIN and the civilization ADMIN may act on another administrator (audit P-01, flow-walk
         # F-ADM-04, §7.5), so a hall ADMIN's request reaches them — not the other ADMIN of the same hall.
-        tasks.notify_password_help.run("cn_admin")
+        tasks.notify_password_help("cn_admin")
         assert _recipients(cast["cn_admin"]) == GLOBAL | {"cn_civ"}
 
     def test_a_global_admin_asking_reaches_the_other_global_admins(self, django_user_model, cast):
         _user(django_user_model, "root_2", role="SYSTEM_ADMIN", tenant=None)
-        tasks.notify_password_help.run("root")
+        tasks.notify_password_help("root")
         assert _recipients(cast["global_admin"]) == {"root_2", SEEDED_SYSTEM_ADMIN}
 
     def test_a_civilization_admin_asking_reaches_the_system_admins_only(self, cast):
         """A civilization ADMIN has no hall: only SYSTEM_ADMIN may reset it - not another civilization's ADMIN."""
-        tasks.notify_password_help.run("cn_civ")
+        tasks.notify_password_help("cn_civ")
         assert _recipients(cast["cn_civ_admin"]) == GLOBAL
 
 

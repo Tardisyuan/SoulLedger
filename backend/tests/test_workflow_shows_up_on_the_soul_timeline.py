@@ -157,7 +157,8 @@ def test_the_timeline_has_no_workflow_events_before_anything_happens(soul, cn_te
 
 
 @pytest.mark.django_db
-def test_the_approver_of_the_next_node_is_notified(judge_client, soul, cn_tenant):
+def test_the_approver_of_the_next_node_is_notified(
+        judge_client, soul, cn_tenant, django_capture_on_commit_callbacks):
     """指派通知。`notify_workflow_assigned` 此前同样零调用者 ——
     **没有任何审批人被告知有任务等着他**。"""
     from apps.actors.models import Actor
@@ -177,11 +178,12 @@ def test_the_approver_of_the_next_node_is_notified(judge_client, soul, cn_tenant
     nodes[1].save()
 
     before = UserNotification.objects.filter(user=approver).count()
-    judge_client.post(
-        f"/api/v1/workflows/{workflow.id}/approve_node/",
-        {"verdict": "PASSED"},
-        format="json",
-    )
+    with django_capture_on_commit_callbacks(execute=True):
+        judge_client.post(
+            f"/api/v1/workflows/{workflow.id}/approve_node/",
+            {"verdict": "PASSED"},
+            format="json",
+        )
 
     after = UserNotification.objects.filter(user=approver).count()
     assert after == before + 1, (

@@ -27,6 +27,7 @@ from apps.audit.models import AuditAction
 from apps.audit.signals import write_audit_row
 from apps.core.cache import count_in_window
 from apps.core.client_ip import get_client_ip
+from apps.scheduler.jobs import enqueue
 
 from .login_identity import login_account
 from .mail import MailNotSentError, fill, send_neutral_mail
@@ -278,10 +279,7 @@ def confirm_reset(uid, token, new_password, *, request=None) -> User:
         MfaRememberedDevice.objects.filter(user=user).delete()
         _audit(user, "官员通过邮箱链接重置密码", request=request,
                changes={"password_reset": True, "sessions_revoked": True, "mfa_devices_cleared": True})
-    try:
-        _send(user, "changed")
-    except Exception:
-        logger.error("officer password changed notice could not be sent", exc_info=False)
+        enqueue("authentication.send_account_letter", user_id=user.pk, kind="changed")
     return user
 
 
@@ -289,7 +287,7 @@ def confirm_reset(uid, token, new_password, *, request=None) -> User:
 
 
 def send_verification(user) -> bool:
-    """给资料页的邮箱发验证链接。已验证 / 无邮箱返回 False;超过频率抛 `ResetRefusedError('rate_limited')`。"""
+    """给资料页的邮箱发验证链接(后台工作)。已验证 / 无邮箱返回 False;超过频率抛 `ResetRefusedError('rate_limited')`。"""
     if not user.email or user.email_verified:
         return False
     address = hashlib.sha256(user.email.strip().lower().encode()).hexdigest()
@@ -298,7 +296,20 @@ def send_verification(user) -> bool:
         f"officer_verify_mails:{user.pk}", MAX_VERIFY_MAILS_PER_HOUR
     ):
         raise ResetRefusedError("rate_limited", "请求过于频繁，请稍后再试")
-    _send(user, "verify", _link("/verify-email", user, verify_tokens))
+    enqueue("authentication.send_verification", user_id=user.pk)
+    return True
+
+
+def send_verification_mail(user_id) -> bool:
+    """后台工作。链接在这里才生成,不进队列;发到本人此刻的邮箱。"""
+    user = User.objects.filter(pk=user_id, is_active=True).exclude(email="").first()
+    if user is None or user.email_verified:
+        return False
+    try:
+        _send(user, "verify", _link("/verify-email", user, verify_tokens))
+    except Exception:
+        logger.error("officer verification mail could not be sent", exc_info=False)
+        raise MailNotSentError("officer verification") from None
     return True
 
 

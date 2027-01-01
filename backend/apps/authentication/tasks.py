@@ -75,9 +75,8 @@ PASSWORD_HELP_CODENAME = "user.manage"
 PASSWORD_HELP_COUNT_WINDOW = timedelta(hours=24)
 
 
-@shared_task(name="authentication.notify_password_help")
 def notify_password_help(username, ip_address=None, user_agent=""):
-    """「忘记密码」: tell the account's administrators and realm leads, and write it down.
+    """「忘记密码」: tell the account's administrators and realm leads, and write it down. A job (scheduler/jobs.py).
 
     WHY THE LOOKUP HAPPENS HERE AND NOT IN THE VIEW. `password_help_request`
     enqueues this for every username it is given — known, unknown, inactive —
@@ -188,9 +187,8 @@ def send_officer_reset_mail(self, identifier, ip_address=None, user_agent=""):
     return send_reset_mail_if_eligible(identifier, ip=ip_address, ua=user_agent, retrying=self.request.retries > 0)
 
 
-@shared_task(name="authentication.send_account_letter", bind=True, **MAIL_RETRY)
-def send_account_letter(self, user_id, kind):
-    """停用、删除、管理员重置密码:本人登录不了,站内看不到,发一封邮件(`account_notices.letter`)。删除的也要发,所以 `all_objects`。"""
+def send_account_letter(user_id, kind):
+    """后台工作(`scheduler/jobs.py`)。停用、删除、管理员重置密码、密码已修改:本人登录不了,站内看不到,发一封邮件(`account_notices.letter`)。删除的也要发,所以 `all_objects`。"""
     import logging
 
     from .models import User
@@ -232,7 +230,8 @@ def notify_expired_invites():
         params = {"kind": "officer_invite_expired", "email": user.email}
         title, body = render(DEFAULT_LOCALE, "officer_invite_expired", params)
         notify_user(user.invited_by, title=title, message=body, notification_type=NotificationType.SYSTEM,
-                    related_resource="officer_invite", related_id=str(user.pk), params=params)
+                    related_resource="officer_invite", related_id=str(user.pk), params=params,
+                    once=f"invite_expired:{user.pk}:{expires_at(user).isoformat()}")
         told += 1
     return {"notified": told}
 

@@ -28,6 +28,7 @@ from apps.core.shard_reads import with_fanout
 from apps.core.tenant import SOUL_ROLE, is_hall_less_admin
 from apps.soul_accounts.delivery import pick_delivery
 from apps.soul_accounts.models import (
+    EXPIRING_STATUSES,
     SECRET_BEARING_STATUSES,
     CredentialStatus,
     DeviceLoginRevokeReason,
@@ -272,27 +273,21 @@ def _issue_credential(account, soul):
         secret=password,
     )
     if delivery is not None:
-        transaction.on_commit(lambda: _enqueue_credential(credential.pk))
+        _enqueue_credential(credential)
     return credential
 
 
-def _enqueue_credential(credential_id):
-    """提交后入队(perf-audit A4,2026-10-30):SMTP 不再压在开号 / 重置的请求上。消息里只有行 id,明文在库里。
-    broker 连不上就地发(改之前的做法),行照旧停在 QUEUED / PENDING,不丢。"""
-    from apps.soul_accounts import tasks
+def _enqueue_credential(credential):
+    """在调用方的事务里写下一件后台工作(`scheduler/jobs.py`):参数只有行 id,明文在库里。同一份凭据同时只排一件。"""
+    from apps.scheduler.jobs import enqueue
 
-    try:
-        tasks.send_credential.delay(credential_id)
-    except Exception:
-        logger.warning("soul credential %s: enqueue failed, sending inline", credential_id, exc_info=False)
-        send_credential(credential_id)
+    enqueue("soul_accounts.send_credential", credential_id=credential.pk, dedupe_key=f"credential:{credential.pk}")
 
 
 def send_credential(credential_id):
-    """发送一条 QUEUED / PENDING 凭据。成功 → SENT 并抹掉明文;失败 → PENDING。
+    """后台工作:发送一条 QUEUED / PENDING 凭据。成功 → SENT 并抹掉明文;失败 → PENDING(官员看得见,可查看 / 重试),不自动再发。
 
-    持锁发送(开号后由 celery 任务 `soul_accounts.send_credential` 调;官员「重试」仍在请求里同步调)。持锁是为了「只发一次」:提交后回调与官员的「重试」并发时,
-    后到的那个看见 SENT 直接返回。
+    持锁发送,只在 worker 里。持锁是为了「只发一次」:与官员的「查看」并发时,后到的那个看见新状态直接返回。
     """
     with transaction.atomic():
         credential = (
@@ -332,29 +327,19 @@ def _expire_if_due(credential) -> bool:
     """过期就作废并抹明文;返回「是否已过期」(包括先前已被作废的过期行)。"""
     if credential.expires_at > timezone.now():
         return False
-    if credential.status in (
-        CredentialStatus.QUEUED, CredentialStatus.PENDING, CredentialStatus.REVEALED
-    ):
+    if credential.is_due_to_expire:
         credential.status = CredentialStatus.VOID
         credential.secret = ""
         credential.save(update_fields=["status", "secret"])
     return credential.status == CredentialStatus.VOID
 
 
-def _due_to_expire(now):
-    return Q(expires_at__lte=now,
-             status__in=[CredentialStatus.QUEUED, CredentialStatus.PENDING, CredentialStatus.REVEALED])
+def due_to_expire(now):
+    return Q(expires_at__lte=now, status__in=EXPIRING_STATUSES)
 
 
 def _stalled(now):
     return Q(status=CredentialStatus.QUEUED, created_at__lte=now - QUEUED_STALL_AFTER, expires_at__gt=now)
-
-
-def credentials_awaiting_housekeeping():
-    """The rows the two sweeps below would change right now. Empty after they ran -- on control; a cut-over shard
-    still has them until the next sync (`InitialCredentialViewSet.get_queryset` reads control then)."""
-    now = timezone.now()
-    return InitialCredential.objects.filter(_due_to_expire(now) | _stalled(now))
 
 
 def undelivered_initial_passwords(credentials, *, after=None, until):
@@ -390,8 +375,8 @@ def _on_every_master(update):
 
 
 def expire_due_credentials():
-    """把过期还带着明文的行作废。列表接口每次调用 —— 明文不因为没人来看就一直躺着。"""
-    return _on_every_master(lambda: InitialCredential.objects.filter(_due_to_expire(timezone.now())).update(
+    """把过期还带着明文的行作废。`scheduler.sweep_jobs` 每 5 分钟调一次 —— 明文不因为没人来看就一直躺着。"""
+    return _on_every_master(lambda: InitialCredential.objects.filter(due_to_expire(timezone.now())).update(
         status=CredentialStatus.VOID, secret=""))
 
 
@@ -401,7 +386,7 @@ QUEUED_STALL_AFTER = timedelta(minutes=10)
 
 
 def release_stalled_credentials():
-    """停住的 QUEUED → PENDING(进待交付,可查看 / 重试 / 打印),与 `expire_due_credentials` 一样由列表接口每次调用。
+    """停住的 QUEUED → PENDING(进待交付,可查看 / 重试 / 打印),与 `expire_due_credentials` 一样由定时任务调用。
     worker 之后若照常取到这条,`send_credential` 对 PENDING 照发,只是同一个密码可能既被发出也被当面交付。"""
     return _on_every_master(lambda: InitialCredential.objects.filter(_stalled(timezone.now())).update(
         status=CredentialStatus.PENDING, last_error="QueueStalled"))
@@ -485,12 +470,14 @@ def print_slip(credential_id, *, actor, request=None):
 
 
 def retry_credential(credential_id, *, actor, request=None):
-    credential = InitialCredential.objects.select_related("soul__tenant").get(pk=credential_id)
-    if credential.status != CredentialStatus.PENDING:
-        raise SoulAccountError("只有待交付项可以重试发送。", "credential_not_pending", 409)
-    credential = send_credential(credential.pk)
-    audit("EXECUTE", credential.soul, f"重试发送初始密码 → {credential.status}", actor=actor,
-          request=request, resource_id=credential.pk)
+    """排一次重发;应答里它仍是 PENDING,发出之后列表里变成 SENT。"""
+    with transaction.atomic():
+        credential = InitialCredential.objects.select_related("soul__tenant").get(pk=credential_id)
+        if credential.status != CredentialStatus.PENDING:
+            raise SoulAccountError("只有待交付项可以重试发送。", "credential_not_pending", 409)
+        _enqueue_credential(credential)
+        audit("EXECUTE", credential.soul, "重试发送初始密码(已排队)", actor=actor,
+              request=request, resource_id=credential.pk)
     return credential
 
 
@@ -804,8 +791,7 @@ def _tell_officers_provisioning_failed(soul):
     """开号失败不回滚死亡,但不能只留一行日志:通知灵魂原属租户的在职 ADMIN(该租户没有就通知
     全局 ADMIN,与 `judgment.claims.request_reassign` 同一条退路),外加当下操作的官员。
 
-    站内通知提交之后才发(与 `dispatch` / `sentence_plan` 同一处理,`eff2a32c`、`43f039db`):失败的
-    通知 INSERT 会把外层事务标成回滚。注册在失败的保存点之外 —— 保存点里注册的回调会随它回滚而丢掉。
+    通知是外层事务里的一件后台工作,写在失败的保存点之外 —— 保存点里写的会随它回滚而丢掉。
     """
     from apps.core.request_local import get_current_user
 
@@ -819,23 +805,7 @@ def _tell_officers_provisioning_failed(soul):
     actor = get_current_user()
     if actor is not None and getattr(actor, "is_authenticated", False) and actor.role != SOUL_ROLE:
         recipient_ids.add(actor.pk)
-    soul_id, soul_name = str(soul.pk), soul.name
+    from apps.notifications.fanout import notify_later
 
-    def send():
-        from apps.events.services import EventService
-        from apps.notifications import messages
-
-        params = {"kind": "soul_account_provisioning_failed", "soul": soul_name, "command": "backfill_soul_accounts"}
-        title, body = messages.render(messages.DEFAULT_LOCALE, params["kind"], params)
-        for user in User.objects.filter(pk__in=recipient_ids, is_active=True).select_related("tenant").order_by("pk"):
-            EventService.notify_user(
-                user,
-                title=title,
-                message=body,
-                params=params,
-                notification_type="SYSTEM",
-                related_resource="soul",
-                related_id=soul_id,
-            )
-
-    transaction.on_commit(send)
+    notify_later(recipient_ids, notification_type="SYSTEM", related_resource="soul", related_id=soul.pk, params={
+        "kind": "soul_account_provisioning_failed", "soul": soul.name, "command": "backfill_soul_accounts"})

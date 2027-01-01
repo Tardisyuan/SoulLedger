@@ -95,7 +95,7 @@ def process_due(now=None, tenant_id=None) -> dict:
 def process_due_for_tenant(tenant, now=None) -> dict:
     """`process_due` for one tenant, under that tenant's contextvar so the audit
     rows an AUTO_REJECT writes (apps.audit.signals) carry the tenant — celery
-    has no TenantMiddleware. The `_tell` on_commit callbacks fire inside it too."""
+    has no TenantMiddleware. The notices are jobs, and carry the hall with them."""
     from apps.tenants.managers import clear_current_tenant, set_current_tenant
 
     set_current_tenant(tenant)
@@ -107,7 +107,7 @@ def process_due_for_tenant(tenant, now=None) -> dict:
 
 def _record_failure(workflow_pk, node_pk, now, exc) -> None:
     """The timeout of `node_pk` could not be applied: write `timed_out_at` and a `timeout_failed` entry, in a
-    transaction of its own (the failed one is gone), and tell the hall's administrators after commit."""
+    transaction of its own (the failed one is gone), and tell the hall's administrators."""
     if node_pk is None:
         return
     try:
@@ -122,14 +122,14 @@ def _record_failure(workflow_pk, node_pk, now, exc) -> None:
                 "error": type(exc).__name__, "code": getattr(exc, "code", None),
             }]
             node.save(update_fields=["timed_out_at", "decision_history"])
-            transaction.on_commit(lambda: _tell_admins(workflow_pk, node_pk))
+            _tell_admins(workflow_pk, node_pk)
     except Exception:
         logger.exception("workflow timeout: could not record the failure on node %s", node_pk)
 
 
 def _tell_admins(workflow_pk, node_pk) -> None:
-    from apps.events.services import EventService
-    from apps.notifications import messages
+    from apps.notifications.fanout import notify_later
+    from apps.perm.checker import holders_or_hall_less_admins
     from apps.workflow.services import WorkflowService
 
     workflow = ApprovalWorkflow._base_manager.select_related("soul").get(pk=workflow_pk)
@@ -138,16 +138,9 @@ def _tell_admins(workflow_pk, node_pk) -> None:
     params = {"soul": workflow.soul.name, "workflow": workflow.workflow_name, "node": node.node_name,
               "workflow_en": workflow.workflow_name_en, "node_en": node.node_name_en,
               "kind": kind, "category": "approval_timeout"}
-    title, message = messages.render(messages.DEFAULT_LOCALE, kind, params)
-    from apps.perm.checker import holders_or_hall_less_admins
-    from apps.perm.data_scope import visible_to
-
-    cache = {}
-    for user in holders_or_hall_less_admins(workflow.tenant_id, "workflow.update"):
-        if not visible_to(user, workflow, cache):  # 数据范围(B5):殿管理员的范围看不到这条流程就不收
-            continue
-        EventService.notify_user(user=user, title=title, message=message, notification_type="WORKFLOW_ASSIGNED",
-                                 **WorkflowService.notice_target(workflow), params=params)
+    # 数据范围(B5):殿管理员的范围看不到这条流程就不收
+    notify_later(holders_or_hall_less_admins(workflow.tenant_id, "workflow.update"), kind=kind, params=params,
+                 notification_type="WORKFLOW_ASSIGNED", **WorkflowService.notice_target(workflow), visible=workflow)
 
 
 def _fire(workflow_pk, now) -> str | None:
@@ -223,18 +216,17 @@ def _fire(workflow_pk, now) -> str | None:
             workflow.refresh_from_db()
             WorkflowService.record_events(workflow, node=node)  # a rebirth application follows in `_finish`
 
-        transaction.on_commit(lambda: _tell(workflow, node, action))
+        _tell(workflow, node, action)
     return action
 
 
 def _tell(workflow, node, action) -> None:
-    from apps.workflow.services import WorkflowService
+    from apps.workflow import notices
 
     if action == TimeoutAction.AUTO_REJECT:
-        workflow.refresh_from_db()
-        WorkflowService.announce(workflow, node=node)
+        notices.announce_later(workflow, node=node)
         return
-    WorkflowService.notify_designated(
+    notices.notify_designated_later(
         workflow,
         node,
         category="approval_timeout",

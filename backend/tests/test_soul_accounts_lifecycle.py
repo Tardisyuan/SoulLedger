@@ -151,11 +151,13 @@ def test_a_send_failure_lands_in_pending_and_retry_sends(cn_tenant, admin_user, 
     assert credential.last_error == "ConnectionRefusedError" and credential.attempts == 1
 
     settings.EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
-    response = officer_client(admin_user).post(f"/api/v1/soul-accounts/credentials/{credential.pk}/retry/")
-    assert response.status_code == 200 and response.data["status"] == "SENT"
+    with django_capture_on_commit_callbacks(execute=True):
+        response = officer_client(admin_user).post(f"/api/v1/soul-accounts/credentials/{credential.pk}/retry/")
+        # A worker sends it (apps/scheduler/jobs.py); the answer does not wait for the mail server.
+        assert response.status_code == 200 and response.data["status"] == "PENDING"
     assert len(mail.outbox) == 1
     credential.refresh_from_db()
-    assert credential.secret == ""
+    assert credential.status == CredentialStatus.SENT and credential.secret == ""
 
 
 class BrokenBackend:
