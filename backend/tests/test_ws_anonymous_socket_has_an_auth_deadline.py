@@ -44,3 +44,31 @@ async def test_a_socket_that_authenticates_in_time_stays_open(monkeypatch):
     await comm.send_json_to({"type": "heartbeat"})
     assert await comm.receive_json_from(timeout=5) == {"type": "pong"}
     await comm.disconnect()
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.asyncio
+@pytest.mark.parametrize("token_in_query", [True, False])
+async def test_an_old_socket_is_closed_with_a_code_the_client_reconnects_on(monkeypatch, token_in_query):
+    """The channel layer forgets a group 24 h after the join; a socket older than that hears nothing."""
+    from config.asgi import application
+
+    monkeypatch.setattr(consumers, "MAX_AGE_SECONDS", DEADLINE)
+    judge, _, tenant = await _make_users()
+    token = await _make_token(judge, tenant.code)
+    comm = WebsocketCommunicator(application, f"/ws/notifications/{'?token=' + token if token_in_query else ''}")
+    connected, _ = await comm.connect()
+    assert connected
+    if not token_in_query:
+        await comm.send_json_to({"type": "auth", "token": token})
+    assert (await comm.receive_json_from(timeout=10))["type"] == "connected"
+    assert await comm.receive_output(timeout=5) == {"type": "websocket.close", "code": consumers.WS_CLOSE_MAX_AGE}
+    assert consumers.WS_CLOSE_MAX_AGE != 4001
+    await comm.disconnect()
+
+
+def test_a_socket_is_closed_before_the_channel_layer_forgets_it(settings):
+    from channels_redis.core import RedisChannelLayer
+
+    assert RedisChannelLayer(hosts=["redis://127.0.0.1:1"]).group_expiry > consumers.MAX_AGE_SECONDS
+    assert "group_expiry" not in str(settings.CHANNEL_LAYERS), "set there: compare with that value"

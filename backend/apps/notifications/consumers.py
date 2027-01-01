@@ -34,6 +34,13 @@ logger = logging.getLogger(__name__)
 #: (one round trip); ten seconds leaves room for a slow phone, and a client that misses it simply reconnects.
 AUTH_DEADLINE_SECONDS = 10
 
+#: An authenticated socket is closed after this long and the client connects again. The channel layer forgets a group
+#: membership 24 hours after it was made (channels_redis `group_expiry`), and this consumer joins only once: an older
+#: socket stays open, answers heartbeats and receives nothing.
+MAX_AGE_SECONDS = 12 * 3600
+#: Any code but 4001 makes the client reconnect (packages/core/src/ws/client.ts).
+WS_CLOSE_MAX_AGE = 4003
+
 
 class NotificationConsumer(AsyncWebsocketConsumer):
     """
@@ -78,10 +85,14 @@ class NotificationConsumer(AsyncWebsocketConsumer):
         if not getattr(self.user, "is_authenticated", False):
             await self.close(code=4001)
 
-    def _cancel_auth_deadline(self):
-        deadline = getattr(self, "_auth_deadline", None)
-        if deadline is not None and not deadline.done():
-            deadline.cancel()
+    async def _close_when_old(self):
+        await asyncio.sleep(MAX_AGE_SECONDS)
+        await self.close(code=WS_CLOSE_MAX_AGE)
+
+    def _cancel_timer(self, name):
+        timer = getattr(self, name, None)
+        if timer is not None and not timer.done():
+            timer.cancel()
 
     def _count_open(self):
         # `soulledger_ws_connections` on /metrics/ is opened − closed (apps/core/obs.py; memory only here,
@@ -93,7 +104,8 @@ class NotificationConsumer(AsyncWebsocketConsumer):
 
     async def disconnect(self, close_code):
         """Leave all joined groups."""
-        self._cancel_auth_deadline()
+        self._cancel_timer("_auth_deadline")
+        self._cancel_timer("_max_age")
         if getattr(self, "_ws_counted", False):
             self._ws_counted = False
             obs.incr("ws", "close")
@@ -129,7 +141,7 @@ class NotificationConsumer(AsyncWebsocketConsumer):
                 await self.close(code=4001)
                 return
 
-            self._cancel_auth_deadline()
+            self._cancel_timer("_auth_deadline")
             self.user = user
             self.tenant = getattr(user, "tenant", None)
             # Write the identity back into the scope, and the permissions INTO
@@ -282,6 +294,7 @@ class NotificationConsumer(AsyncWebsocketConsumer):
         if tenant_code:
             self.tenant_group = ChannelNaming.tenant_group(tenant_code)
             await self.channel_layer.group_add(self.tenant_group, self.channel_name)
+        self._max_age = asyncio.ensure_future(self._close_when_old())
 
     async def _send_connected(self):
         """Send connection confirmation with context."""
