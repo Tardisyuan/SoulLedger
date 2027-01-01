@@ -550,10 +550,12 @@ def test_a_same_civilization_dispatch_sends_nothing_and_writes_what_one_database
             writes = _writes_during(lambda: DispatchService.execute(DispatchRecord.all_objects.get(pk=record.pk),
                                                                      "executor"))
             runs[tuple(civs)] = [t for _, t in writes]
-            # The soul's account is a control row in both forms: `soul_tenant` follows the soul (0017).
-            assert {a for a, t in writes if t != "soul_accounts_soulaccount"} == {
+            # Control rows in both forms: the soul's account (`soul_tenant` follows the soul, 0017) and the notices
+            # queued in this transaction, which holds control too and commits it last.
+            control = {"soul_accounts_soulaccount", "scheduler_queuedjob"}
+            assert {a for a, t in writes if t not in control} == {
                 "default" if not civs else "civ_greek"}, writes
-            assert {a for a, t in writes if t == "soul_accounts_soulaccount"} == {"default"}, writes
+            assert {(a, t) for a, t in writes if t in control} == {("default", t) for t in control}, writes
             assert not any(ShardOutbox._base_manager.using(a).exists() for a in settings.DATABASES)
         _rollback(points)
     assert runs[()] == runs[("GREEK",)]

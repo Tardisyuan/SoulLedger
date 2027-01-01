@@ -54,13 +54,13 @@ def _write(alias, soul_pk, name, hall_code):
 
 def requote(soul_pks=None):
     """Every row of these souls (None: of every soul), on every database, compared with its soul. Returns how many were
-    rewritten. Idempotent."""
+    rewritten. Idempotent. The shards too while sharding is still off: their copies are already filled by then."""
     from apps.core.shard_reads import CONTROL_ALIAS, with_fanout
     from apps.core.shard_sync import shard_aliases
     from apps.souls.models import Soul
 
     written = 0
-    for alias in [CONTROL_ALIAS, *(shard_aliases() if settings.SHARDED else ())]:
+    for alias in [CONTROL_ALIAS, *shard_aliases()]:
         for label in QUOTED:
             model = apps.get_model(label)
             columns = list(QUOTED[label].values())
