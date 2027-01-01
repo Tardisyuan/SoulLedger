@@ -151,7 +151,7 @@ def rule_for(event_type, payload, account):
         # 退回用那条 SoulEvent 的 id —— 由 `SoulPushHandler` 从 AuditHandler 写下的行放进 `_event_id`,一次回归只有一条。
         key = payload.get("dispatch_id") or payload.get("_event_id")
         return ("residence", RESIDENCE_ACTIONS[action], f"residence:{key}:{action}", {"screen": "Life"}) if key else None
-    if event_type == "STATE_CHANGED" and payload.get("term_held_days") and payload.get("_event_id"):
+    if event_type == "STATE_CHANGED" and payload.get("term_held_days") and payload.get("term_end") and payload.get("_event_id"):
         # 失踪期间刑期不走,召回后期满日往后推(`expiry.hold_term_while_lost`)。
         return ("judgment", "term_extended", f"term-extended:{payload['_event_id']}", {"screen": "Life"})
     if event_type in SENTENCE_EVENTS:
@@ -383,7 +383,10 @@ def record_for_event(event_type, payload, tenant_code):
     if rule is None:
         return []
     wording = sentence_wording(rule[1], payload, account.soul.home_civilization) if rule[1].startswith(("sentence_", "stop_")) else None
-    return _record(account, event_type, *rule, wording=wording)
+    params = None
+    if rule[1] == "term_extended":  # 顺延几天、新的期满日,写在推送里(用户 2027-01-01)
+        params = lambda _locale: {"days": str(payload["term_held_days"]), "date": payload["term_end"]}  # noqa: E731
+    return _record(account, event_type, *rule, params=params, wording=wording)
 
 
 #: 新书信(apps/chat):私聊的新消息、殿司给灵魂的回信。**不经事件总线** ——
@@ -440,7 +443,7 @@ def record_content_moderated(user_id, target_type, target_id, action, post_id=No
     """作者若是灵魂(有本世账号),记一条「你的帖子 / 评论被隐藏 / 删除 / 通过 / 恢复」;官员、已转世的:不记。
 
     `target_type` 是 POST / COMMENT。`post_id`:帖子本身,或评论所在的帖子 —— 点推送打开它;
-    帖子已不在(被删的就是它,或评论所在的帖子已删)时为 None,落在朋友圈。
+    作者看不见那条帖子(已删、被隐藏)时为 None,落在朋友圈(`moderation._openable_post`)。
     dedupe 带时间戳:同一条内容可以先隐藏、再恢复、再隐藏,每次都要推。
 
     `reason_code`(`ReportReason`)只对隐藏 / 删除有意义:有就换成 `content_*_reason`,`{{reason}}` 是

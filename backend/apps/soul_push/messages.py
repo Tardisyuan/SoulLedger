@@ -6,7 +6,7 @@
 逐字钉住 —— 改了一边另一边不跟,测试红。
 
 推送出现在锁屏上,旁人看得见。2026-09-18 用户决定**区分批准 / 驳回**,但文案仍然
-**不含**驳回理由原文、转生去向、判决内容、暂居去向、新身份、密码;具体内容要打开灵魂簿(登录后)才看得到。
+**不含**驳回理由原文、转生去向、判决内容、暂居去向、新身份、密码(刑期顺延写明天数与新期满日,用户 2027-01-01);具体内容要打开灵魂簿(登录后)才看得到。
 """
 DEFAULT_LOCALE = "zh-Hans"
 
@@ -27,7 +27,7 @@ MESSAGES = {
         "rebirth_seat_given": {"title": "轮到你转生了", "body": "本月的转生名额已按等候先后留给你，等殿里办理。打开灵魂簿查看。"},
         "rebirth_grab_open": {"title": "转生名额开抢了", "body": "本月开放的转生名额现在可以抢，先到先得。打开灵魂簿去抢。"},
         "stop_served": {"title": "这一站已结束", "body": "你在这一站的期限已满，打开灵魂簿查看。", "title_by_civ": {"eu": {"PURGATORY": "涤罪期已满"}}, "body_by_civ": {"eu": {"PURGATORY": "你在这一层的涤罪期已满，打开灵魂簿查看。"}}},
-        "term_extended": {"title": "期满日往后推了", "body": "你失踪的那些天不计入刑期，期满日已往后推。打开灵魂簿查看。"},
+        "term_extended": {"title": "期满日往后推了", "body": "你失踪的那些天不计入刑期。期满日顺延 {{days}} 天，新的期满日是 {{date}}。"},
         "cooldown_shortening_approved": {"title": "缩短冷却申请已批准", "body": "你的缩短冷却申请已批准，打开灵魂簿查看新的冷却截止。"},
         "cooldown_shortening_rejected": {"title": "缩短冷却申请被驳回", "body": "你的缩短冷却申请被驳回，打开灵魂簿查看理由。"},
         "judgment_rehearing": {"title": "案子要再审一次", "body": "你的案子还没有定论，要再审一次。打开灵魂簿查看。"},
@@ -92,7 +92,7 @@ MESSAGES = {
         "rebirth_seat_given": {"title": "Your turn for rebirth", "body": "A rebirth place this month is held for you by waiting order. Open Soul Ledger to see it."},
         "rebirth_grab_open": {"title": "Rebirth places are open", "body": "This month’s open rebirth places can be taken now, first come, first served. Open Soul Ledger to take one."},
         "stop_served": {"title": "This stop is over", "body": "Your time at this stop is over. Open Soul Ledger to see it.", "title_by_civ": {"eu": {"PURGATORY": "Cleansing time over"}}, "body_by_civ": {"eu": {"PURGATORY": "Your cleansing time on this terrace is over. Open Soul Ledger to see it."}}},
-        "term_extended": {"title": "Your end date moved later", "body": "The days you were missing do not count toward your term, so it now ends later. Open Soul Ledger to see it."},
+        "term_extended": {"title": "Your end date moved later", "body": "The days you were missing do not count toward your term. It ends {{days}} day(s) later, on {{date}}."},
         "cooldown_shortening_approved": {
             "title": "Cooldown shortening approved",
             "body": "Your request to shorten the cooldown was approved. Open Soul Ledger to see the new end date.",

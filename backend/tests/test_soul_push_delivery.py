@@ -141,7 +141,8 @@ def test_what_is_and_is_not_pushed(cn_tenant, enqueued):  # noqa: F811
 
     EventService.log(soul, "SENTENCE_NODE_COMPLETED", {"node_id": "n-1", "status": "COMPLETED"})
     EventService.log(soul, "SENTENCE_NODE_COMPLETED", {"node_id": "n-2", "status": "ETERNAL"})
-    EventService.log(soul, "STATE_CHANGED", {"old_state": "LOST", "new_state": "DISPOSED", "term_held_days": 3})
+    EventService.log(soul, "STATE_CHANGED", {"old_state": "LOST", "new_state": "DISPOSED", "term_held_days": 3,
+                                             "term_end": "2059-05-16"})
     EventService.log(soul, "REBIRTH_PATH_PROPOSED", {
         "application_id": "e", "from_form": "HUMAN", "to_form": "ANIMAL", "proposed_at": "2027-01-01T00:00:00"})
     for app_id, new in (("a", "APPROVED"), ("b", "REJECTED"), ("c", "APPEAL_REJECTED"), ("d", "TERMINATED")):
@@ -156,6 +157,8 @@ def test_what_is_and_is_not_pushed(cn_tenant, enqueued):  # noqa: F811
     assert set(PushDelivery.objects.values_list("title", flat=True)) == {
         "处置已执行", "这一站已结束", "期满日往后推了", "审判有了结论", "转生申请已批准", "转生申请被驳回", "申诉被驳回",
         "转生申请被终止", "殿里请你改一道转生"}
+    extended = PushDelivery.objects.get(kind="term_extended").body
+    assert "顺延 3 天" in extended and "2059-05-16" in extended
 
 
 def test_an_event_claiming_another_tenant_pushes_nothing(cn_tenant, eu_tenant, enqueued):  # noqa: F811

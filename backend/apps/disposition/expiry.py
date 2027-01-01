@@ -404,30 +404,36 @@ def expire_for_tenant(tenant, today: datetime.date | None = None) -> dict:
     return {"tenant": tenant.code, "expired": expired, "failed": failed, "today": today.isoformat()}
 
 
-def hold_term_while_lost(soul, old_state, new_state, now=None) -> int:
+def hold_term_while_lost(soul, old_state, new_state, now=None) -> dict:
     """失踪与召回时刑期的停与走(用户 2026-10-25 决定)。由 `Soul.transition_to` 在同一事务里调。
 
     标记失踪(→ LOST):这一世在服、未期满的处置记下 `lost_since`。召回(LOST →):把
     失踪起到今天的天数(殿的日期相减)加进 `lost_days`,清掉 `lost_since`。此前就已失踪、
-    没有 `lost_since` 的存量行召回时不顺延 —— 不知道从哪天算起,不猜。返回顺延了几天(没有为 0)。
+    没有 `lost_since` 的存量行召回时不顺延 —— 不知道从哪天算起,不猜。返回写进召回事件的
+    `{"term_held_days": 顺延几天, "term_end": 新的期满日}`,推送(`term_extended`)读它;期满日没变就是空的。
     """
     from apps.disposition.models import Disposition
     if SoulState.LOST not in (old_state, new_state) or old_state == new_state:
-        return 0
+        return {}
     now = now or timezone.now()
     running = Disposition.objects.filter(
         soul_id=soul.pk, tenant_id=soul.tenant_id, is_executed=True, expired_at__isnull=True
     )
     if new_state == SoulState.LOST:
         running.update(lost_since=now)
-        return 0
-    today, held = hall_today(soul.tenant, now), 0
+        return {}
+    today, held = hall_today(soul.tenant, now), {}
     for row in running.filter(lost_since__isnull=False).select_for_update():
         days = max((today - hall_today(soul.tenant, row.lost_since)).days, 0)
         row.lost_days += days
         row.lost_since = None
         row.save(update_fields=["lost_days", "lost_since"])
-        held = max(held, days if row.sentence_years and not row.is_eternal else 0)
+        end = None if row.is_eternal else term_end(
+            effective_term_start((row.term_start_year, row.term_start_month, row.term_start_day), row.executed_at),
+            row.sentence_years, row.lost_days)
+        # 公元前期满的不顺延(`term_end`)。
+        if end is not None and end[0] >= 1 and days > held.get("term_held_days", 0):
+            held = {"term_held_days": days, "term_end": "{:04d}-{:02d}-{:02d}".format(*end)}
     return held
 
 
