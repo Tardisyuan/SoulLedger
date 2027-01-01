@@ -79,6 +79,7 @@ DRIVEN = {
     ("apps/soul_accounts/services.py", "locked = SoulAccount.objects.select_for_update"):
         "reset_credential and rebirth_submit (`_locked_account`)",
     ("apps/soul_accounts/services.py", "SoulAccount.objects.select_for_update(of=(\"self\",)).select_related(\"user\")"): "annihilation",
+    ("apps/social/services.py", "UserProfile.objects.select_for_update"): "follow",
     ("apps/officer_app/push.py", "OfficerPushDevice.objects.select_for_update"): "officer push registration",
     ("apps/authentication/mfa.py", "type(mfa)._default_manager.select_for_update"): "officer two-step setup",
     ("apps/soul_assist/usage.py", "AssistConfig.objects.select_for_update().get(pk=1)"): "assistant monthly cap",
@@ -526,6 +527,32 @@ def test_an_officer_registering_a_push_token_locks_the_device_row(world, locks):
         assert r.status_code == expect, r.content
     _locked_inside(locks, "officer_app.OfficerPushDevice")
     assert OfficerPushDevice.objects.filter(user=officer).count() == 1
+
+
+@sharded
+@pytest.mark.django_db(databases="__all__", transaction=True)
+def test_following_an_officer_locks_both_profiles_and_rolls_back_with_the_shard(world, locks):
+    """`FollowService.follow` (`_recount`) in a Greek hall: the edge is on the shard, the two counters on control."""
+    from apps.social.models import Follow, UserProfile
+    from apps.social.services import FollowService
+
+    hall = world["GREEK"]
+    one, two = _officer(hall, "lk_follower"), _officer(hall, "lk_followed")
+
+    def counts():
+        rows = UserProfile.objects.filter(user__in=[one, two]).values_list("user_id", "following_count", "followers_count")
+        return {user: (following, followers) for user, following, followers in rows if following or followers}
+
+    with _in_hall(hall):
+        with _ShardCommitFails(GREEK) as fails, pytest.raises(DatabaseError):
+            FollowService.follow(one, two, hall)
+        fails.failed()
+        assert counts() == {}, "control's write outlived the shard's failed commit"
+        locks.clear()
+        FollowService.follow(one, two, hall)
+        assert Follow.objects.filter(follower=one, following=two).count() == 1
+    _locked_inside(locks, "social.UserProfile")
+    assert counts() == {one.pk: (1, 0), two.pk: (0, 1)}
 
 
 @sharded
