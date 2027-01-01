@@ -409,6 +409,10 @@ function UsersRoute() {
             >
               {/* 用户名最长 150 字(邀请时取邮箱前缀):截断,全名在提示里,不把后面几列挤出表格(5-小3)。 */}
               <span title={user.username} className="block max-w-44 truncate">{user.username}</span>
+              {/* 顶栏、移交名单里叫的是显示名,按它也搜得到(搜索含显示名)。 */}
+              {user.display_name && user.display_name !== user.username ? (
+                <span title={user.display_name} className="block max-w-44 truncate text-xs font-normal text-[oklch(var(--color-ink-muted))]">{user.display_name}</span>
+              ) : null}
             </td>
             {show("email") && <td title={user.email || undefined} className={cn(WIDE_ONLY, "max-w-44 truncate px-3 py-3 text-[oklch(var(--color-ink-muted))]", (user.username === located || user.id === justMoved) && LOCATED_BG)}>
               {user.email}

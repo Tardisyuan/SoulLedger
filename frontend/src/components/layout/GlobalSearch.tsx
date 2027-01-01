@@ -3,10 +3,11 @@
 import { courtLabel } from "@soulledger/core/domain/courts";
 import { Fragment, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { keepPreviousData, useQuery, type UseQueryResult } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Dialog } from "@base-ui/react/dialog";
 import { Search } from "lucide-react";
-import { judgmentApi, soulsApi, usersApi, type Judgment, type PaginatedResponse, type SoulListItem, type Statute, type User } from "@soulledger/core/api";
+import { judgmentApi, soulsApi, usersApi, type Judgment, type PaginatedResponse, type SoulListItem, type Statute, type Tenant, type User } from "@soulledger/core/api";
+import { useTenantNames } from "@soulledger/core/hooks/useTenants";
 import { citationOf } from "@soulledger/core/config/statuteCitation";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { useTenant } from "@/src/contexts/TenantContext";
@@ -26,7 +27,8 @@ import { openShortcutHelp } from "./ShortcutHelp";
 /**
  * 全局搜索(规范 v3 A8,`docs/design-handoff/v3-pages/A8-search.md`,在 archive/docs 分支)。
  *
- * 五类,顺序写死:案件 → 灵魂 → 律条 → 官员 → 页面。官员只给能管用户的人(5-小8)。前四类各走自己列表接口的 `?search=`,各自返回、
+ * 六类,顺序写死:案件 → 灵魂 → 律条 → 官员 → 殿 → 页面。官员只给能管用户的人,殿只给打得开殿司管理的人(5-小8),
+ * 从「够得着的殿」清单里筛。前四类各走自己列表接口的 `?search=`,各自返回、
  * 各自显示,谁也不等谁;某类 403 整类不出现,其它失败只这一类显示「加载失败 · 重试」。
  * 「页面」从已加载的侧栏菜单里筛,不发请求。没输入时列最近打开的 5 条(按用户存在本地)。
  *
@@ -44,14 +46,15 @@ const LIST_PAGE: Partial<Record<Kind, string>> = { judgment: "/judgment", soul: 
 /** 说明与提示里的案号示例(Design 的原文)。放在代码里而不是语言包:它是一个编号,不是一句话。 */
 const CASE_NUMBER_EXAMPLE = "CN-2026-0042";
 
-type Kind = "command" | "judgment" | "soul" | "statute" | "user" | "page";
-export const GROUP_ORDER: readonly Kind[] = ["command", "judgment", "soul", "statute", "user", "page"];
+type Kind = "command" | "judgment" | "soul" | "statute" | "user" | "hall" | "page";
+export const GROUP_ORDER: readonly Kind[] = ["command", "judgment", "soul", "statute", "user", "hall", "page"];
 const GROUP_LABEL: Record<Kind, string> = {
   command: "cmdk.group.commands",
   judgment: "search.group_judgments",
   soul: "search.group_souls",
   statute: "search.group_statutes",
   user: "search.group_users",
+  hall: "search.group_halls",
   page: "search.group_pages",
 };
 const VIEW_ALL: Partial<Record<Kind, string>> = {
@@ -116,8 +119,8 @@ export function GlobalSearch({ menus }: { menus: readonly SidebarMenu[] }) {
   const { user } = useTenant();
   const router = useRouter();
   // 审判与律条要 judgment.read,灵魂要 soul.read:不持码就不发(rbac-web L-6),那一组也不出现 —— 与 403 时一样。
-  const { hasPermission } = usePermissions();
-  const allowed: Partial<Record<Kind, boolean>> = { judgment: hasPermission("judgment.read"), soul: hasPermission("soul.read"), statute: hasPermission("judgment.read"), user: hasPermission("user.manage") };
+  const { hasPermission, isAdmin } = usePermissions();
+  const allowed: Partial<Record<Kind, boolean>> = { judgment: hasPermission("judgment.read"), soul: hasPermission("soul.read"), statute: hasPermission("judgment.read"), user: hasPermission("user.manage"), hall: isAdmin };
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
   const [term, setTerm] = useState("");
@@ -189,6 +192,14 @@ export function GlobalSearch({ menus }: { menus: readonly SidebarMenu[] }) {
     queryKey: ["global-search", "user", term],
     queryFn: async () => (await usersApi.list({ search: term })).data,
   });
+  // 全部够得着的殿(后端收窄),与各处的殿名对照表同一份;条数不多,在这里筛。
+  const halls = useTenantNames({ enabled: enabled && !!allowed.hall, staleTime: 30_000 });
+  const hallHits = useMemo(() => {
+    const q = term.toLowerCase();
+    const results = (halls.data ?? []).filter((h) =>
+      [h.code, tenantLabel(t, h, locale), h.hall_name, h.hall_name_en, h.display_name, h.display_name_en].some((s) => s?.toLowerCase().includes(q)));
+    return halls.data && { count: results.length, results };
+  }, [halls.data, term, t, locale]);
   const pages = useMemo(() => {
     const q = term.toLowerCase();
     if (!q) return [];
@@ -242,7 +253,7 @@ export function GlobalSearch({ menus }: { menus: readonly SidebarMenu[] }) {
 
   function remote<T>(
     kind: Kind,
-    query: UseQueryResult<PaginatedResponse<T>>,
+    query: { isError: boolean; error: unknown; data?: Pick<PaginatedResponse<T>, "count" | "results">; refetch: () => unknown },
     toOption: (row: T) => Option,
     order: (rows: T[]) => T[] = (rows) => rows
   ): Section {
@@ -340,7 +351,7 @@ export function GlobalSearch({ menus }: { menus: readonly SidebarMenu[] }) {
           };
         }),
         remote<User>("user", users, (u) => {
-          const sub = [u.tenant ? tenantLabel(t, u.tenant, locale) : "", roleLabel(t, u.role)].filter(Boolean).join(" · ");
+          const sub = [u.display_name !== u.username ? u.display_name : "", u.tenant ? tenantLabel(t, u.tenant, locale) : "", roleLabel(t, u.role)].filter(Boolean).join(" · ");
           const href = `/users?username=${encodeURIComponent(u.username)}`;
           return {
             key: `user:${u.id}`,
@@ -349,7 +360,22 @@ export function GlobalSearch({ menus }: { menus: readonly SidebarMenu[] }) {
             node: (
               <span className="min-w-0 flex-1 truncate" title={`${u.username} · ${sub}`}>
                 <Hit text={u.username} q={term} />
-                <span className={`text-sm ${MUTED}`}> · {sub}</span>
+                <span className={`text-sm ${MUTED}`}> · <Hit text={sub} q={term} /></span>
+              </span>
+            ),
+          };
+        }),
+        remote<Tenant>("hall", { isError: halls.isError, error: halls.error, data: hallHits, refetch: halls.refetch }, (h) => {
+          const title = tenantLabel(t, h, locale);
+          const href = `/tenants?hall=${encodeURIComponent(h.code)}`;
+          return {
+            key: `hall:${h.code}`,
+            href,
+            recent: { kind: "hall", id: h.code, href, title, sub: h.code },
+            node: (
+              <span className="min-w-0 flex-1 truncate" title={`${title} · ${h.code}`}>
+                <Hit text={title} q={term} />
+                <span className={`text-sm ${MUTED}`}> · <span className="font-mono"><Hit text={h.code} q={term} /></span>{h.is_active === false ? ` · ${t("tenants.inactive")}` : ""}</span>
               </span>
             ),
           };
@@ -399,7 +425,7 @@ export function GlobalSearch({ menus }: { menus: readonly SidebarMenu[] }) {
   const settled = sections.length > 0 && sections.every((s) => s.state === "hidden" || s.state === "ok") && !pending;
   const noResults = searching && settled && options.length === 0;
   const anyShown = visible.some((s) => s.state === "ok");
-  const busy = searching && anyShown && (pending || judgments.isFetching || souls.isFetching || statutes.isFetching || users.isFetching);
+  const busy = searching && anyShown && (pending || judgments.isFetching || souls.isFetching || statutes.isFetching || users.isFetching || halls.isFetching);
   const announce = searching && !pending
     ? sections
         .filter((s): s is Extract<Section, { state: "ok" }> => s.state === "ok")

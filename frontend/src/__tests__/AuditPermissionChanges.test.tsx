@@ -17,6 +17,7 @@ import { renderWithProviders } from "./support/render";
 
 jest.mock("@soulledger/core/api", () => ({
   auditApi: { timeline: jest.fn(), actions: jest.fn() },
+  permApi: { roles: { list: jest.fn(async () => ({ data: [{ id: 9, name: "WF_CLERK", display_name: "书吏" }] })) } },
 }));
 const { auditApi } = jest.requireMock("@soulledger/core/api") as {
   auditApi: { timeline: jest.Mock; actions: jest.Mock };
@@ -159,6 +160,25 @@ it("names the officer, and shows their role change in role names, not codes (5-U
   // The row is gone and has no name: the id is all there is.
   expect(within(gone).queryByTestId("timeline-subject")).toBeNull();
   expect(gone).toHaveTextContent("#9");
+});
+
+it("a custom role by its display name, and a hall move in words, not column names", async () => {
+  auditApi.timeline.mockResolvedValue({
+    data: [
+      log({ resource: "user", resource_id: "88", resource_label: "lu_pan", changes: { role: ["VIEWER", "WF_CLERK"] } }),
+      log({ resource: "user", resource_id: "89", resource_label: "cui", changes: { tenant: ["CN_W5", "GR_W5"], civilization: ["CHINESE", "GREEK"], reason: "人手" } }),
+    ],
+  });
+  renderRoute();
+  const [officer, moved] = await screen.findAllByTestId("timeline-entry");
+  await waitFor(() => expect(officer).toHaveTextContent(`${tZh("users.roles.VIEWER")} → 书吏`));
+  expect(officer).not.toHaveTextContent("WF_CLERK");
+  const rows = within(moved).getAllByTestId("timeline-change").map((r) => r.textContent);
+  expect(rows).toEqual([
+    `${tZh("users.tenant")}CN_W5 → GR_W5`,
+    `${tZh("audit.timeline.civilization")}${tZh("tenant.civilizations.CHINESE")} → ${tZh("tenant.civilizations.GREEK")}`,
+    `${tZh("users.migrate_civ.reason")}人手`,
+  ]);
 });
 
 it("a create has no before: field names only, hollow dot", async () => {

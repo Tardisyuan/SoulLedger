@@ -7,7 +7,7 @@ import { useEffect } from "react";
  */
 export const RECENT_LIMIT = 10;
 
-export type RecentKind = "judgment" | "soul" | "statute" | "user" | "page";
+export type RecentKind = "judgment" | "soul" | "statute" | "user" | "hall" | "page";
 
 /** 存进本地的一条:只存画这一行要的字,不存整条记录。 */
 export interface RecentItem {

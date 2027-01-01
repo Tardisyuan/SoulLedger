@@ -296,6 +296,13 @@ describe("batch activate / deactivate", () => {
     fireEvent.click(screen.getByLabelText("users.batch.select_row:single1"));
   };
 
+  /** 停用所选 → the confirmation → confirm. */
+  const deactivateSelected = async () => {
+    fireEvent.click(screen.getByRole("button", { name: "users.batch.deactivate" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "users.batch.deactivate" }));
+  };
+
   it("raises a bar that counts the ticked rows, and 启用所选 sends exactly those ids", async () => {
     await tick();
     const bar = screen.getByRole("region", { name: "users.batch.region" });
@@ -308,9 +315,21 @@ describe("batch activate / deactivate", () => {
     await waitFor(() => expect(screen.queryByRole("region", { name: "users.batch.region" })).toBeNull());
   });
 
-  it("停用所选 goes to the deactivate endpoint", async () => {
+  it("停用所选 asks first, with the count; cancelling sends nothing and keeps the selection", async () => {
     await tick();
     fireEvent.click(screen.getByRole("button", { name: "users.batch.deactivate" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("users.batch.deactivate_title:2")).toBeInTheDocument();
+    expect(mockBatchDeactivate).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole("button", { name: "common.cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(mockBatchDeactivate).not.toHaveBeenCalled();
+    expect(screen.getByRole("region", { name: "users.batch.region" })).toBeInTheDocument();
+  });
+
+  it("停用所选 goes to the deactivate endpoint", async () => {
+    await tick();
+    await deactivateSelected();
     await waitFor(() => expect(mockBatchDeactivate).toHaveBeenCalledWith(["2", "3"]));
     expect(mockBatchActivate).not.toHaveBeenCalled();
   });
@@ -320,7 +339,7 @@ describe("batch activate / deactivate", () => {
       data: { updated: 1, held: [], skipped: [{ id: "1", username: "yama", reason: "admin_account" }, { id: "77", username: "", reason: "not_found" }] },
     });
     await tick();
-    fireEvent.click(screen.getByRole("button", { name: "users.batch.deactivate" }));
+    await deactivateSelected();
     await waitFor(() => expect(mockToast).toHaveBeenCalledWith("users.batch.done_partial:1,2", "info"));
     expect(within(screen.getByRole("list", { name: "users.batch.skipped_region" })).getAllByRole("listitem").map((r) => r.textContent)).toEqual([
       "users.batch.skipped_row:yama,users.batch.skipped_reason.admin_account",
@@ -331,7 +350,7 @@ describe("batch activate / deactivate", () => {
   it("a failed batch toasts, and keeps the selection", async () => {
     mockBatchDeactivate.mockRejectedValue(new Error("500"));
     await tick();
-    fireEvent.click(screen.getByRole("button", { name: "users.batch.deactivate" }));
+    await deactivateSelected();
     await waitFor(() => expect(mockToast).toHaveBeenCalledWith("users.batch.failed", "error"));
     expect(screen.getByRole("region", { name: "users.batch.region" })).toBeInTheDocument();
   });
@@ -341,7 +360,7 @@ describe("batch activate / deactivate", () => {
     mockBatchDeactivate.mockResolvedValue({ data: { updated: 1, held: [
       { id: "7", username: "lu", open_work: work(1) }, { id: "8", username: "bao", open_work: work(3) }] } });
     await tick();
-    fireEvent.click(screen.getByRole("button", { name: "users.batch.deactivate" }));
+    await deactivateSelected();
     await waitFor(() => expect(mockToast).toHaveBeenCalledWith("users.batch.open_work_partial:1,2", "info"));
     expect(mockToast).not.toHaveBeenCalledWith(expect.stringContaining("users.batch.done"), expect.anything());
     expect(mockToast).not.toHaveBeenCalledWith("users.batch.failed", "error");
@@ -354,7 +373,7 @@ describe("batch activate / deactivate", () => {
     mockBatchDeactivate.mockResolvedValue({ data: { updated: 0, held: [
       { id: "7", username: "lu", open_work: { judgments: 1, appeals: 0, appeals_returned_to_pool: 0, city_gods: [], letters: 0 } }] } });
     await tick();
-    fireEvent.click(screen.getByRole("button", { name: "users.batch.deactivate" }));
+    await deactivateSelected();
     await waitFor(() => expect(mockToast).toHaveBeenCalledWith("users.batch.open_work:1", "info"));
     expect(mockToast).not.toHaveBeenCalledWith(expect.stringContaining("open_work_partial"), expect.anything());
   });

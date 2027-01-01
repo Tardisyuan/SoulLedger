@@ -1,5 +1,7 @@
 "use client";
-import { useState } from "react";
+import { Suspense, useState } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { useTenant } from "@/src/contexts/TenantContext";
 import { usePermissions } from "@/src/hooks/usePermissions";
@@ -29,6 +31,8 @@ function TenantsPageContent() {
   const { t, locale } = useI18n();
   usePlaque({ hall: useHall(t("plaque.office.rules")) });
   const { user } = useTenant();
+  // `?hall=<代号>`:全局搜索点开的那一殿,只列它一行。
+  const located = useSearchParams().get("hall") ?? "";
   const [page, setPage] = useState(1);
   const [editingSeal, setEditingSeal] = useState<Tenant | null>(null);
   const [editingSettings, setEditingSettings] = useState<Tenant | null>(null);
@@ -44,8 +48,11 @@ function TenantsPageContent() {
   const mayToggle = (tenant: Tenant) => isSystemAdmin || (isCivilizationAdmin && ownsHall(tenant.code, tenant.civilization));
 
   const { data, isLoading, isError, error: listError, refetch } = useQuery({
-    queryKey: tenantKeys.page(page),
-    queryFn: () => tenantsApi.list({ page }).then((r) => r.data),
+    queryKey: located ? [...tenantKeys.all, "one", located] : tenantKeys.page(page),
+    queryFn: async () => {
+      if (!located) return (await tenantsApi.list({ page })).data;
+      return { count: 1, next: null, previous: null, results: [(await tenantsApi.get(located)).data] };
+    },
     enabled: !!user,
   });
 
@@ -74,6 +81,11 @@ function TenantsPageContent() {
         ) : undefined
       }
     >
+      {located ? (
+        <Link href="/tenants" className="tap mb-2 inline-block text-sm text-[oklch(var(--color-accent-ink))] underline underline-offset-2">
+          {t("tenants.show_all")}
+        </Link>
+      ) : null}
       {/* 单元格不折行:手机宽度上中文会被挤成一字一行,放不下由表格自己横滚。 */}
       {/* 账页(规范 v1 §2):卡片列换成表格 —— 名称、编号(等宽)、状态徽章。
           加载 / 失败 / 空三种状态交给 DataTable:失败时是「! 加载失败」加重试,
@@ -195,7 +207,9 @@ function SealGlyphsCell({ tenant }: { tenant: Tenant }) {
 export default function TenantsPage() {
   return (
     <RequireAdmin fallback={<PermissionDenied wholeCivilization />}>
-      <TenantsPageContent />
+      <Suspense fallback={null}>
+        <TenantsPageContent />
+      </Suspense>
     </RequireAdmin>
   );
 }

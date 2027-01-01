@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { auditApi, type AuditTimelineEntry } from "@soulledger/core/api";
 import { useI18n } from "@/src/contexts/I18nContext";
-import { roleLabel } from "@/src/lib/domainNames";
+import { roleLabel, tenantLabel } from "@/src/lib/domainNames";
+import { useRoles } from "@soulledger/core/hooks/usePermissionMatrix";
 import { usePlaque } from "@/src/components/plaque/Plaque";
 import { useHall } from "@/src/components/plaque/useHall";
 import { usePermissions } from "@/src/hooks/usePermissions";
@@ -51,24 +52,32 @@ function changeRows(changes: AuditTimelineEntry["changes"]): ChangeRow[] {
 
 type T = (key: string, params?: Record<string, string>) => string;
 
-/** 官员的三项写成人话的字段名;别的字段照旧是列名。 */
+/** 官员的这几项写成人话的字段名;别的字段照旧是列名。 */
 const FIELD_LABELS: Record<string, string> = {
   role: "users.role",
   extra_roles: "audit.timeline.extra_roles",
   organization: "audit.timeline.organization",
+  tenant: "users.tenant",
+  civilization: "audit.timeline.civilization",
+  reason: "users.migrate_civ.reason",
 };
 
-function show(value: unknown, field: string, t: T): ReactNode {
+/** 角色代码 → 名字(自定义角色读角色表的显示名,已删的才剩代码)。 */
+type RoleName = (code: string) => string;
+
+function show(value: unknown, field: string, t: T, roleName: RoleName): ReactNode {
   if (value === null || value === undefined) return <MissingValue kind="unrecorded" />;
-  if (field === "role" && typeof value === "string") return roleLabel(t, value);
+  if (field === "role" && typeof value === "string") return roleName(value);
+  if (field === "tenant" && typeof value === "string") return tenantLabel(t, { code: value });
+  if (field === "civilization" && typeof value === "string") return <DomainEnum namespace="tenant.civilizations" value={value} />;
   if (field === "extra_roles" && Array.isArray(value)) {
-    return value.length ? value.map((v) => roleLabel(t, String(v))).join(" · ") : t("audit.timeline.no_extra_roles");
+    return value.length ? value.map((v) => roleName(String(v))).join(" · ") : t("audit.timeline.no_extra_roles");
   }
   if (Array.isArray(value)) return value.map((v) => (typeof v === "string" ? v : JSON.stringify(v))).join(", ");
   return typeof value === "string" ? value : JSON.stringify(value);
 }
 
-function TimelineEntry({ log }: { log: AuditTimelineEntry }) {
+function TimelineEntry({ log, roleName }: { log: AuditTimelineEntry; roleName: RoleName }) {
   const { t, formatDate } = useI18n();
   const isCreate = log.action === "CREATE";
   const rows = changeRows(log.changes);
@@ -77,7 +86,7 @@ function TimelineEntry({ log }: { log: AuditTimelineEntry }) {
   const isOfficer = log.resource === "user";
   // 名字在前(5-U7):角色给角色名,官员给用户名,菜单给菜单名。那一行已经不在的才只剩编号。
   const isRole = log.resource === "role" || log.resource === "rolepermission";
-  const subject = log.resource_label ? (isRole ? roleLabel(t, log.resource_label) : log.resource_label) : "";
+  const subject = log.resource_label ? (isRole ? roleName(log.resource_label) : log.resource_label) : "";
   return (
     <li data-testid="timeline-entry" className="relative pl-6 pb-4 pointer-coarse:pb-6">
       {/* 实心点 = 修改 / 删除 / 其余，空心点 = 新建。方角:规范 v2 A2,状态点不用圆角。 */}
@@ -120,11 +129,11 @@ function TimelineEntry({ log }: { log: AuditTimelineEntry }) {
                 <dd className="min-w-0 break-all font-mono">
                   {r.before !== undefined && (
                     <>
-                      <span className="text-[oklch(var(--color-ink-muted))] line-through">{show(r.before, r.field, t)}</span>
+                      <span className="text-[oklch(var(--color-ink-muted))] line-through">{show(r.before, r.field, t, roleName)}</span>
                       {" → "}
                     </>
                   )}
-                  <span className="text-[oklch(var(--color-ink))]">{show(r.after, r.field, t)}</span>
+                  <span className="text-[oklch(var(--color-ink))]">{show(r.after, r.field, t, roleName)}</span>
                 </dd>
               </div>
             ))}
@@ -162,6 +171,9 @@ function PermissionChangesContent() {
     set(v);
     setLimitStep(0);
   };
+
+  const roles = useRoles();
+  const roleName: RoleName = (code) => roleLabel(t, code, roles.data?.find((r) => r.name === code));
 
   const { data: actionValues = [] } = useQuery({
     ...auditActionsQuery(),
@@ -215,7 +227,7 @@ function PermissionChangesContent() {
             </h2>
             <ol className="ml-1 border-l border-[oklch(var(--color-line))]">
               {day.logs.map((log) => (
-                <TimelineEntry key={log.id} log={log} />
+                <TimelineEntry key={log.id} log={log} roleName={roleName} />
               ))}
             </ol>
           </section>

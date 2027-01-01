@@ -4,10 +4,11 @@
  * 有的地方要有,没有的地方要没有。新建的殿(不在四个种子殿里)按行上的 `civilization` 判。
  */
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { tenantsApi, type Tenant } from "@soulledger/core/api";
+import { tenantsApi, usersApi, type Tenant } from "@soulledger/core/api";
 import TenantsPage from "@/app/tenants/page";
 import { useTenant } from "@/src/contexts/TenantContext";
 import { OfficerInviteDialog } from "@/src/components/users/OfficerInviteDialog";
+import { showToast } from "@/src/components/ui/Toast";
 import { renderWithProviders } from "./support/render";
 import { tZh } from "./support/zhBundle";
 
@@ -22,10 +23,17 @@ jest.mock("@/src/components/impersonation/useImpersonation", () => ({
 jest.mock("@soulledger/core/api", () => ({
   ...jest.requireActual("@soulledger/core/api"),
   tenantsApi: {
-    list: jest.fn(), create: jest.fn(),
+    list: jest.fn(), get: jest.fn(), create: jest.fn(),
     setupGaps: jest.fn(async () => ({ data: [{ code: "CN_NEW_2", missing: ["city_god", "judge"] }] })),
   },
+  usersApi: { invite: jest.fn() },
   permApi: { roles: { list: jest.fn(async () => ({ data: ["SYSTEM_ADMIN", "ADMIN", "GUARDIAN", "SOUL"].map((name) => ({ name, is_builtin: true })) })) } },
+}));
+jest.mock("@/src/components/ui/Toast", () => ({ ...jest.requireActual("@/src/components/ui/Toast"), showToast: jest.fn() }));
+let mockSearch = "";
+jest.mock("next/navigation", () => ({
+  ...jest.requireActual("next/navigation"),
+  useSearchParams: () => new URLSearchParams(mockSearch),
 }));
 jest.mock("@/src/components/layout/MenuGloss", () => ({ MenuGloss: () => null }));
 jest.mock("@/src/components/plaque/Plaque", () => ({
@@ -80,6 +88,39 @@ describe("殿列表:停用 / 启用给谁画", () => {
   it("绑殿 ADMIN:连自己那一殿也没有(后端 403)", async () => {
     asUser("ADMIN", { code: "CN_DIYU" });
     expect(await togglesShown()).toEqual({ CN_DIYU: false, CN_NEW_2: false, EG_DUAT: false, ODD_HALL: false });
+  });
+});
+
+describe("从全局搜索落到一座殿", () => {
+  afterEach(() => { mockSearch = ""; });
+
+  it("?hall= 只列那一殿,并给回到全部的链接;不带时列全部、没有这个链接", async () => {
+    asUser("SYSTEM_ADMIN", null);
+    mockSearch = "hall=EG_DUAT";
+    (tenantsApi.get as jest.Mock).mockResolvedValue({ data: HALLS[2] });
+    renderWithProviders(<TenantsPage />);
+    await screen.findByText("EG_DUAT", { selector: "td" });
+    expect(screen.queryByText("CN_DIYU", { selector: "td" })).toBeNull();
+    expect(tenantsApi.get).toHaveBeenCalledWith("EG_DUAT");
+    expect(screen.getByRole("link", { name: tZh("tenants.show_all") })).toHaveAttribute("href", "/tenants");
+    cleanup();
+    mockSearch = "";
+    await togglesShown();
+    expect(screen.queryByRole("link", { name: tZh("tenants.show_all") })).toBeNull();
+  });
+});
+
+describe("邀请官员:停用的殿", () => {
+  it("409 hall_inactive 说出原因,不是「用户创建失败」", async () => {
+    asUser("ADMIN", { code: "CN_DIYU" });
+    (tenantsApi.list as jest.Mock).mockResolvedValue({ data: { count: 1, results: [HALLS[0]] } });
+    (usersApi.invite as jest.Mock).mockRejectedValue({ isAxiosError: true, response: { status: 409, data: { code: "hall_inactive" } } });
+    renderWithProviders(<OfficerInviteDialog isOpen onClose={jest.fn()} />);
+    await screen.findByRole("option", { name: tZh("users.roles.GUARDIAN") });
+    fireEvent.change(screen.getByLabelText(new RegExp(tZh("users.email"))), { target: { value: "late@example.com" } });
+    fireEvent.click(screen.getByRole("button", { name: tZh("officerInvite.send") }));
+    await waitFor(() => expect(showToast).toHaveBeenCalledWith(tZh("users.refusal.hall_inactive"), "error"));
+    expect(showToast).not.toHaveBeenCalledWith(tZh("users.create_error"), "error");
   });
 });
 
