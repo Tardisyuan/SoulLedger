@@ -525,3 +525,10 @@ class InboxReplyTemplateViewSet(CodenameViewSetMixin, viewsets.ModelViewSet):
         if tenant is None:
             raise serializers.ValidationError({"detail": "模板属于一个殿司;当前请求没有殿司。"})
         serializer.save(tenant=tenant, created_by=self.request.user)
+
+    def destroy(self, request, *args, **kwargs):
+        template = self.get_object()
+        if not template.deletable_by(request.user):
+            return problem(status.HTTP_403_FORBIDDEN, "not_author", "只有建这份模板的人能删。")
+        template.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)

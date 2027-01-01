@@ -492,3 +492,19 @@ def test_reply_templates_crud_and_placeholders(cn_tenant, eu_tenant):
     assert cn.patch(f"{TEMPLATES}{tid}/", {"title": "准许"}, format="json").data["title"] == "准许"
     assert cn.delete(f"{TEMPLATES}{tid}/").status_code == 204
     assert not InboxReplyTemplate.objects.exists()
+
+
+def test_a_reply_template_is_deleted_by_who_wrote_it_until_they_are_gone(cn_tenant):
+    """4-S9:模板硬删、不进回收站。同殿的人能用能改,删不了别人的;建它的人停用后殿里谁都能清。"""
+    writer = _officer(cn_tenant, "writer")
+    mine, other = officer_client(writer), officer_client(_officer(cn_tenant, "other"))
+    tid = mine.post(TEMPLATES, {"title": "收悉", "body": "已收悉。"}, format="json").data["id"]
+    assert [t["can_delete"] for t in mine.get(TEMPLATES).data] == [True]
+    assert [t["can_delete"] for t in other.get(TEMPLATES).data] == [False]
+    refused = other.delete(f"{TEMPLATES}{tid}/")
+    assert (refused.status_code, refused.data["code"]) == (403, "not_author")
+    assert InboxReplyTemplate.objects.filter(pk=tid).exists()
+    assert other.patch(f"{TEMPLATES}{tid}/", {"body": "已收悉,候复。"}, format="json").status_code == 200
+
+    User.objects.filter(pk=writer.pk).update(is_active=False)
+    assert other.delete(f"{TEMPLATES}{tid}/").status_code == 204

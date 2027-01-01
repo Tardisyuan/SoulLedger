@@ -299,14 +299,18 @@ _PLACEHOLDER = re.compile(r"\{\{\s*([^{}]*?)\s*\}\}")
 
 
 class InboxReplyTemplateSerializer(serializers.ModelSerializer):
-    #: 全殿共用,谁都能改、能删:至少看得见是谁建的(4-S9)。
+    #: 全殿共用,谁都能改;删只归建它的人(`deletable_by`,4-S9)。
     created_by_name = serializers.CharField(source="created_by.display_name", read_only=True, default="")
+    can_delete = serializers.SerializerMethodField()
 
     class Meta:
         model = InboxReplyTemplate
-        fields = ["id", "title", "body", "created_by_name", "created_at", "updated_at"]
+        fields = ["id", "title", "body", "created_by_name", "can_delete", "created_at", "updated_at"]
         read_only_fields = ["id", "created_at", "updated_at"]
         extra_kwargs = {"body": {"max_length": 4000, "help_text": "占位符只有 `{{soul_name}}` 与 `{{hall_name}}`。"}}
+
+    def get_can_delete(self, obj) -> bool:
+        return obj.deletable_by(self.context["request"].user)
 
     def validate_title(self, value):
         value = value.strip()

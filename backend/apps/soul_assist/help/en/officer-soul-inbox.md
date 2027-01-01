@@ -12,7 +12,7 @@ questions:
   - "can I cite a statute in a reply"
 ---
 Hall inbox: letters souls write to this hall. Folders: "All letters", "Open", "Closed", "Awaiting reply", "Replied", "Drafts", "Archived", "Handed to me"; below them are per-hall folders under "By hall", one for each hall you have letters from. Unread, archived and draft are per officer.
-- Reading needs the soul inbox read permission; "Send", "Save draft", "Hand to a colleague…", "Take back", and reply templates need the soul inbox reply permission. A closed conversation cannot be replied to. Reply templates are shared by the hall, show who wrote them, and no two in one hall may have the same title.
+- Reading needs the soul inbox read permission; "Send", "Save draft", "Hand to a colleague…", "Take back", and reply templates need the soul inbox reply permission. A closed conversation cannot be replied to. Reply templates are shared by the hall, show who wrote them, and no two in one hall may have the same title. Anyone in the hall may edit one; only its writer may delete it, or anyone in the hall once that writer is deactivated or has moved away.
 - Archiving affects only you; a new letter from the soul brings the conversation back out of the archive.
 - While writing a reply, typing a slash opens "cite a statute": search the statutes and insert a citation into the reply; it is offered only to officers with the judgment read permission.
 For how many letters are in each folder, use the inbox_counts tool; it names no souls.

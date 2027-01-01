@@ -253,6 +253,11 @@ class InboxReplyTemplate(models.Model):
     def __str__(self):
         return self.title
 
+    def deletable_by(self, user) -> bool:
+        """建它的人;那人已停用、已调离本殿或没有记下是谁,殿里有回复权的都能删(硬删,不进回收站)。"""
+        author = self.created_by
+        return author is None or author.pk == user.pk or not author.is_active or author.tenant_id != self.tenant_id
+
 
 #: 书信图片存在 MEDIA_ROOT/private/ 之下:nginx 与 DEBUG 路由都不公开这个前缀,
 #: 文件只经 `GET /api/v1/chat-images/<id>/?t=<签名>`(`apps/chat/images.py`)。
