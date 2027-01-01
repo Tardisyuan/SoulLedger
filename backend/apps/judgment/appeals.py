@@ -264,11 +264,21 @@ def file(account, judgment_id, *, reason, evidence="", escalate=False):
             _start_ladder(appeal, judgment, soul)
         _event(soul, "JUDGMENT_APPEAL_FILED", appeal, escalated=escalate,
                workflow_id=str(appeal.workflow_id) if appeal.workflow_id else None)
-        if not escalate:  # 走流程的由流程通知第一站;一次复核要有人认领
+        # 走流程的由流程通知第一站;一次复核要有人认领。反复提交又撤回的,一天内只通知全殿一次(复查 2 新6)。
+        if not escalate and not _told_today(judgment):
             officers = [u.pk for u in holders_or_hall_less_admins(appeal.tenant_id, "judgment.execute")
                         if u.pk not in original_officers(judgment)]
             _notify(officers, "appeal_filed", appeal, judgment, visible=judgment)
     return appeal
+
+
+def _told_today(judgment) -> bool:
+    """The hall was told of an appeal on this judgment within a day, and the soul took it back before anyone claimed it.
+    ponytail: a soul that refiles every day before the last one is a day old keeps the hall untold; the appeal is in
+    the queue all the same. Read the notices instead if that matters."""
+    return JudgmentAppeal.all_objects.filter(
+        judgment_id=judgment.pk, status=AppealStatus.WITHDRAWN, claimed_at__isnull=True,
+        created_at__gte=timezone.now() - timedelta(days=1)).exists()
 
 
 def _notify(user_ids, kind, appeal, judgment, visible=None):

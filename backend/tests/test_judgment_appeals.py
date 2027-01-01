@@ -470,6 +470,20 @@ def test_a_new_appeal_is_told_to_the_officers_who_may_claim_it(case, django_capt
     assert case["reviewer"].username in told and case["decider"].username not in told
 
 
+def test_refiling_a_withdrawn_appeal_does_not_tell_the_hall_again(case, django_capture_on_commit_callbacks):
+    """复查 2 新6:没人认领时提交、撤回、再提交,全殿只收一条;过了一天再提交照常通知。"""
+    with django_capture_on_commit_callbacks(execute=True):
+        for _ in range(2):
+            filed = _file(case)
+            assert filed.status_code == 201, filed.data
+            assert case["client"].post(f"{MINE}{filed.data['id']}/withdraw/").status_code == 200
+    assert _appeal_notices("appeal_filed").count(case["reviewer"].username) == 1
+    JudgmentAppeal.all_objects.update(created_at=timezone.now() - timedelta(days=2))
+    with django_capture_on_commit_callbacks(execute=True):
+        assert _file(case).status_code == 201
+    assert _appeal_notices("appeal_filed").count(case["reviewer"].username) == 2
+
+
 def test_withdrawing_an_appeal_tells_only_the_officer_who_claimed_it(case, django_capture_on_commit_callbacks):
     appeal_id = _file(case).data["id"]
     assert officer_client(case["reviewer"]).post(f"{HALL}{appeal_id}/claim/").status_code == 200

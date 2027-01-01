@@ -903,7 +903,11 @@ export default function JudgmentDetailPage({ params }: PageProps) {
           )}
           {/* 埃及称心:四十二条否定告白逐条记录(2026-10-28)。不称心的案子组件自己不画。 */}
           {judgment.judgment_method === "HEART_WEIGHING" && (
-            <NegativeConfessionPanel judgmentId={judgment.id} canRecord={canEditCase} />
+            <NegativeConfessionPanel
+              judgmentId={judgment.id}
+              canRecord={canEditGrounds}
+              claimFirst={!isFinal && canEditCase && !judgment.claimed_by}
+            />
           )}
         </>
       ),

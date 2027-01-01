@@ -249,19 +249,20 @@ WITHDRAWN_FOR_DISPATCH = "移交他殿:尚未有人办理的审判随移交撤�
 
 
 class SoulHasPendingJudgmentError(ValueError):
-    """源殿这个灵魂未结案的审判已经有人在办(已认领、已援引律条或已定证据):手动移交拒绝(用户 2026-11-11)。
+    """源殿这个灵魂未结案的审判已经有人在办(已认领、已援引律条、已定证据或已记告白):手动移交拒绝(用户 2026-11-11)。
     还没人动过的那件(登记死亡时自动开的)在执行时随移交撤案,不拒(同日用户改定)。视图答 409(`http_status`)并带 `code`。"""
 
     code = "soul_has_pending_judgment"
     http_status = 409
 
     def __init__(self):
-        super().__init__("The soul's judgment in this hall is already being handled (claimed, citing statutes or with evidence decided); conclude or withdraw it before dispatching")
+        super().__init__("The soul's judgment in this hall is already being handled (claimed, citing statutes, with evidence decided or denials heard); conclude or withdraw it before dispatching")
 
 
 def _untouched(case):
-    """还没人动过:未认领、未援引律条、未定证据。"""
-    return (case.claimed_by_id is None and not case.citations.exists() and not case.evidence_admissions.exists())
+    """还没人动过:未认领、未援引律条、未定证据、未记否定告白。"""
+    return (case.claimed_by_id is None and not case.citations.exists() and not case.evidence_admissions.exists()
+            and not case.negative_confessions.exists())
 
 
 def _after_commit(send):

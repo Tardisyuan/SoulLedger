@@ -156,7 +156,7 @@ and the soul's `baptism` is `UNBAPTISED` / `BEFORE_CHRIST`, 2026-11-13).
 | GET/POST | /judgment/{id}/citations/ | The statutes a judgment is founded on / cite one (`{"statute": "<uuid>", "note": ""}`) |
 | DELETE | /judgment/{id}/citations/{statute_id}/ | Withdraw a citation from an unconcluded judgment |
 | GET | /judgment/{id}/negative-confessions/ | Egyptian: the 42 denials of a weighed case with what was heard, plus a tally (`judgment.read`, unpaginated) |
-| PUT | /judgment/{id}/negative-confessions/{ordinal}/ | Record one denial (`{"truthful": true\|false\|null, "note": ""}`, `judgment.execute`). 400 `not_weighed`, 404 `unknown_clause`, 409 `concluded`. Answers the whole listing |
+| PUT | /judgment/{id}/negative-confessions/{ordinal}/ | Record one denial (`{"truthful": true\|false\|null, "note": ""}`, `judgment.execute`). 400 `not_weighed`, 404 `unknown_clause`, 409 `concluded`, 409 `not_claimed` while nobody holds the case. Answers the whole listing |
 | POST | /judgment/{id}/reopen-cancelled/ | Reopen a case held by a cancelled approval flow (`judgment.assign`) |
 | POST | /judgment/wangsi/{id}/grievance/ | 枉死城: file a grievance (`{"plea": ""}`, `wangsi.execute`). 409 `not_pending` / `not_in_wangsi` / `grievance_open` |
 | POST | /judgment/wangsi/{id}/decide/ | Review it (`{"upheld": bool, "note": ""}`, `wangsi.execute`, and a 城隍 officer of the case or `wangsi.manage`, else 403 `not_city_god_officer`). 409 `no_grievance_filed` / `grievance_not_major`; upheld on a major/severe grievance clears `held_until` |

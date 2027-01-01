@@ -2919,7 +2919,8 @@
         "concluded": "已结案，告白记录不能再改。",
         "not_weighed": "这件案子不称心，没有否定告白。",
         "unknown_clause": "本殿没有这一位判官。",
-        "generic": "没有记下，请重试。"
+        "generic": "没有记下，请重试。",
+        "not_claimed": "先认领这件案子，才能记告白。"
       },
       "only_unrecorded": "只看未记",
       "not_seeded": "告白条目还没有导入"

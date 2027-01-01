@@ -2919,7 +2919,8 @@
         "concluded": "The case is concluded; the confession record can’t be changed.",
         "not_weighed": "This case is not weighed and hears no denials.",
         "unknown_clause": "This hall has no such assessor.",
-        "generic": "Not recorded; please try again."
+        "generic": "Not recorded; please try again.",
+        "not_claimed": "Claim this case before recording its denials."
       },
       "only_unrecorded": "Unrecorded only",
       "not_seeded": "The confession list hasn’t been imported yet"

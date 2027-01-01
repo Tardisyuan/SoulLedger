@@ -161,6 +161,7 @@
   "judgment.claim.first_to_cite",
   "judgment.claim.heresy_trial_open",
   "judgment.claim.refused.claim_limit",
+  "judgment.confessions.errors.not_claimed",
   "judgment.desk.confirm_body_retry",
   "judgment.desk.to_retrial",
   "judgment.detail.conclude_success_retry",

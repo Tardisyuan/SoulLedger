@@ -93,6 +93,9 @@ class NegativeConfessionActionsMixin:
         serializer = NegativeConfessionWriteSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         claims.assert_may_edit(judgment, request, "negative_confession")
+        if judgment.is_open and judgment.claimed_by_id is None:
+            # 与引用律条同一条(用户 2027-01-01):没人办的案子不收办案的记录。
+            raise confessions.ConfessionRefusedError("Claim this case before recording its denials.", "not_claimed", status=409)
         # A custom action is not `perform_*`: set the author for AuditUserFields, as `rule_evidence` does.
         set_current_user(request.user)
         set_current_request(request)

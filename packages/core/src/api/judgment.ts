@@ -245,7 +245,7 @@ export type NegativeConfessionList = Schemas["NegativeConfessionList"];
 export type NegativeConfessionRow = Schemas["NegativeConfessionRow"];
 export type NegativeConfessionWrite = Schemas["NegativeConfessionWrite"];
 /** 记一条被拒时有文案的 `code`(`judgment.confessions.errors.<code>`)。 */
-export const CONFESSION_ERROR_CODES = ["concluded", "not_weighed", "unknown_clause"] as const;
+export const CONFESSION_ERROR_CODES = ["concluded", "not_claimed", "not_weighed", "unknown_clause"] as const;
 export type JudgmentDraft = Schemas["JudgmentDraft"];
 /** 409 body of `saveDraft`: `draft_conflict` carries what beat you in `current`. */
 export type JudgmentDraftConflict = Schemas["JudgmentDraftConflict"];
