@@ -145,7 +145,11 @@ describe("全局搜索", () => {
     const view = renderSearch();
     await open();
     await search("走查");
-    const hit = await waitFor(() => options().find((o) => o.getAttribute("data-option-key") === "hall:CN_W5")!);
+    const hit = await waitFor(() => {
+      const found = options().find((o) => o.getAttribute("data-option-key") === "hall:CN_W5");
+      if (!found) throw new Error("hall not listed yet");
+      return found;
+    });
     expect(hit.textContent).toContain("CN_W5");
     expect(hit.textContent).toContain(tZh("tenants.inactive"));
     expect(options().some((o) => o.getAttribute("data-option-key") === "hall:GR_W5")).toBe(false);

@@ -299,7 +299,7 @@ describe("batch activate / deactivate", () => {
   /** 停用所选 → the confirmation → confirm. */
   const deactivateSelected = async () => {
     fireEvent.click(screen.getByRole("button", { name: "users.batch.deactivate" }));
-    const dialog = await screen.findByRole("dialog");
+    const dialog = await screen.findByRole("alertdialog");
     fireEvent.click(within(dialog).getByRole("button", { name: "users.batch.deactivate" }));
   };
 
@@ -318,11 +318,11 @@ describe("batch activate / deactivate", () => {
   it("停用所选 asks first, with the count; cancelling sends nothing and keeps the selection", async () => {
     await tick();
     fireEvent.click(screen.getByRole("button", { name: "users.batch.deactivate" }));
-    const dialog = await screen.findByRole("dialog");
+    const dialog = await screen.findByRole("alertdialog");
     expect(within(dialog).getByText("users.batch.deactivate_title:2")).toBeInTheDocument();
     expect(mockBatchDeactivate).not.toHaveBeenCalled();
     fireEvent.click(within(dialog).getByRole("button", { name: "common.cancel" }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(mockBatchDeactivate).not.toHaveBeenCalled();
     expect(screen.getByRole("region", { name: "users.batch.region" })).toBeInTheDocument();
   });

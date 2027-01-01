@@ -36,9 +36,9 @@ const row = (over: Partial<HallOverviewRow> = {}): HallOverviewRow => ({
   judgments: { at_city_god: 5, held: 2, claimed: 14, unclaimed: 6 },
   rebirth_quota: [
     { rebirth_form: "DIVINE", limit: 20, used: 18, held: 2 },
-    { rebirth_form: "HUMAN", limit: 20, used: 20 },
-    { rebirth_form: "ANIMAL", limit: null, used: 4 },
-    { rebirth_form: "HUNGRY_GHOST", limit: null, used: 0 },
+    { rebirth_form: "HUMAN", limit: 20, used: 20, held: 0 },
+    { rebirth_form: "ANIMAL", limit: null, used: 4, held: 0 },
+    { rebirth_form: "HUNGRY_GHOST", limit: null, used: 0, held: 0 },
   ],
   open_appeals: 4,
   ...over,

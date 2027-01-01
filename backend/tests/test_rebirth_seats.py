@@ -230,7 +230,7 @@ def test_what_nobody_took_goes_by_waiting_order_a_week_after_the_opening(cn_tena
 
 def test_the_hall_may_give_the_leftovers_to_the_front_of_the_line(cn_tenant, at):
     """The open half is the App's for a week; after it the officer need not wait for the daily allotment."""
-    first, second = (_approved(cn_tenant, name, day)[0] for name, day in (("甲", 1), ("乙", 2)))
+    _, second, _ = (_approved(cn_tenant, name, day)[0] for name, day in (("甲", 1), ("乙", 2), ("丙", 3)))
     _limit(cn_tenant, 2)
     assert seats.allot_for_tenant(cn_tenant) == 1
     with pytest.raises(seats.SeatRefused):

@@ -2505,7 +2505,7 @@ paths:
       operationId: v1_auth_officer_invite_accept_create
       description: |-
         POST /api/v1/auth/officer-invite/accept/ — 邀请信里的链接:uid + token + 自己定的密码(规则在 officer_invite.py)。
-        无效 / 过期 / 已用一律 400 `invite_link_invalid`。成功后用新密码登录。
+        无效 / 过期 / 已用一律 400 `invite_link_invalid`;殿停用着 409 `hall_inactive`。成功后用新密码登录。
       tags:
       - v1
       requestBody:
@@ -2530,6 +2530,12 @@ paths:
                 $ref: '#/components/schemas/DetailResponse'
           description: ''
         '400':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/OfficerResetRefusal'
+          description: ''
+        '409':
           content:
             application/problem+json:
               schema:
@@ -17698,8 +17704,8 @@ paths:
     patch:
       operationId: v1_scheduler_jobs_partial_update
       description: |-
-        Change enabled / cron / timezone. Switching a critical job off is SYSTEM_ADMIN's (403
-        `critical_job`). Never edits the shared CrontabSchedule
+        Change enabled / cron / timezone. On a critical job anything but switching it back on is
+        SYSTEM_ADMIN's (403 `critical_job`): a schedule can stop it as well as the switch can. Never edits the shared CrontabSchedule
         row in place: it get_or_creates the schedule the new fields describe and
         re-points this PeriodicTask at it, so the other rows sharing the old
         schedule keep theirs.
@@ -31902,6 +31908,11 @@ components:
         webhook_url:
           type: string
           readOnly: true
+        webhook_active:
+          type: boolean
+          readOnly: true
+          description: 'False once the webhook is disabled or deleted: nothing can
+            be redelivered.'
         domain:
           type: string
           readOnly: true
@@ -31953,6 +31964,7 @@ components:
       - status
       - update_time
       - webhook
+      - webhook_active
       - webhook_url
     EventWebhookDeliveryStatusEnum:
       enum:
@@ -32914,6 +32926,9 @@ components:
         letters_kept:
           type: integer
           description: 操作人不持 soul_inbox.reply:这些书信不移交,留在交出人名下
+        sentence_requests:
+          type: integer
+          description: 等交出人批的受刑请求:不移交,他停用、调离或不再有审判权后由本殿持 judgment.assign 的人批
         problems:
           type: array
           items:
@@ -32926,6 +32941,7 @@ components:
       - letters
       - letters_kept
       - problems
+      - sentence_requests
     HandoverPreviewProblemsEnum:
       enum:
       - target_cannot_judge
@@ -33201,6 +33217,9 @@ components:
           type: string
           readOnly: true
           default: ''
+        can_delete:
+          type: boolean
+          readOnly: true
         created_at:
           type: string
           format: date-time
@@ -33211,6 +33230,7 @@ components:
           readOnly: true
       required:
       - body
+      - can_delete
       - created_at
       - created_by_name
       - id
@@ -37904,12 +37924,16 @@ components:
       - not_in_line
       - rebirth_grab_not_open
       - rebirth_grab_full
+      - rebirth_queue_only
+      - waiting_for_hall
       type: string
       description: |-
         * `soup_not_taken` - soup_not_taken
         * `not_in_line` - not_in_line
         * `rebirth_grab_not_open` - rebirth_grab_not_open
         * `rebirth_grab_full` - rebirth_grab_full
+        * `rebirth_queue_only` - rebirth_queue_only
+        * `waiting_for_hall` - waiting_for_hall
     MeRecord:
       type: object
       properties:
@@ -39955,11 +39979,13 @@ components:
       enum:
       - ok
       - expired
+      - hall_inactive
       - invalid
       type: string
       description: |-
         * `ok` - ok
         * `expired` - expired
+        * `hall_inactive` - hall_inactive
         * `invalid` - invalid
     OfficerPushToken:
       type: object
@@ -40131,8 +40157,9 @@ components:
       - uid
     OfficerResetRefusal:
       type: object
-      description: 'Doc-only. `code`: rate_limited / reset_link_invalid / verify_link_invalid
-        / invite_link_invalid / weak_password.'
+      description: |-
+        Doc-only. `code`: rate_limited / reset_link_invalid / verify_link_invalid / invite_link_invalid / weak_password /
+        hall_inactive (409, accepting an invitation into a closed hall).
       properties:
         type:
           type: string
@@ -40168,6 +40195,7 @@ components:
       - verify_link_invalid
       - invite_link_invalid
       - weak_password
+      - hall_inactive
       type: string
       description: |-
         * `rate_limited` - rate_limited
@@ -40175,6 +40203,7 @@ components:
         * `verify_link_invalid` - verify_link_invalid
         * `invite_link_invalid` - invite_link_invalid
         * `weak_password` - weak_password
+        * `hall_inactive` - hall_inactive
     OfficerResetRequest:
       type: object
       properties:
@@ -40329,12 +40358,15 @@ components:
             type: string
         letters:
           type: integer
+        sentence_requests:
+          type: integer
       required:
       - appeals
       - appeals_returned_to_pool
       - city_gods
       - judgments
       - letters
+      - sentence_requests
     OperationEnum:
       enum:
       - claim
@@ -43082,6 +43114,9 @@ components:
           type: string
           readOnly: true
           default: ''
+        can_delete:
+          type: boolean
+          readOnly: true
         created_at:
           type: string
           format: date-time
@@ -45790,6 +45825,7 @@ components:
       - rebirth_path_not_proposed
       - rebirth_path_same
       - rebirth_path_unlimited
+      - rebirth_queue_only
       - rebirth_quota_full
       - rebirth_seat_held
       - rebirth_seat_required
@@ -46390,6 +46426,7 @@ components:
         * `rebirth_path_not_proposed` - rebirth_path_not_proposed
         * `rebirth_path_same` - rebirth_path_same
         * `rebirth_path_unlimited` - rebirth_path_unlimited
+        * `rebirth_queue_only` - rebirth_queue_only
         * `rebirth_quota_full` - rebirth_quota_full
         * `rebirth_seat_held` - rebirth_seat_held
         * `rebirth_seat_required` - rebirth_seat_required
@@ -48682,7 +48719,7 @@ components:
         critical:
           type: boolean
           readOnly: true
-          description: Only SYSTEM_ADMIN may switch it off.
+          description: Only SYSTEM_ADMIN may switch it off or change its schedule.
         next_run_at:
           type: string
           format: date-time
@@ -53986,6 +54023,10 @@ components:
             only.
           pattern: ^[\w.@+-]+$
           maxLength: 150
+        display_name:
+          type: string
+          description: Display name shown in the navbar (e.g. 系统管理员)
+          maxLength: 100
         email:
           title: Email address
           oneOf:
@@ -54262,6 +54303,10 @@ components:
         username:
           type: string
           readOnly: true
+        display_name:
+          type: string
+          readOnly: true
+          default: ''
         bio:
           type: string
         avatar:
@@ -54280,6 +54325,7 @@ components:
           readOnly: true
       required:
       - avatar
+      - display_name
       - followers_count
       - following_count
       - id
