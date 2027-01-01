@@ -1,6 +1,6 @@
 /** Design batch 68 六: a row that leaves a list fades for `rowOut` (160) in its place, then is gone; 80 under reduce motion. */
 import { act, render, screen } from "@testing-library/react-native";
-import { AccessibilityInfo, Text } from "react-native";
+import { AccessibilityInfo, Animated, Text } from "react-native";
 
 import { RowOut, useLeavingRows, withLeaving } from "@soulledger/mobile-ui/src/leavingRows";
 import { motion } from "@soulledger/mobile-ui/src/theme";
@@ -32,6 +32,17 @@ it("keeps its place for 160, out of reach, then goes", async () => {
   expect(drawn()).toEqual(["a", "b", "c"]);
   await wait(1);
   expect(drawn()).toEqual(["a", "c"]);
+});
+
+it("it fades to nothing over that time (one fade, started); seen on an iOS 27 simulator 2027-01-01", () => {
+  const start = jest.fn();
+  const timing = jest.spyOn(Animated, "timing").mockReturnValue({ start, stop: jest.fn(), reset: jest.fn() } as never);
+  render(<List rows={["a", "b"]} />);
+  expect(timing).not.toHaveBeenCalled();
+  screen.rerender(<List rows={["a"]} />);
+  expect(timing).toHaveBeenCalledTimes(1);
+  expect(timing.mock.calls[0][1]).toMatchObject({ toValue: 0, duration: 160 });
+  expect(start).toHaveBeenCalledTimes(1);
 });
 
 it("the last row fades too; one that comes back is a row again", async () => {
