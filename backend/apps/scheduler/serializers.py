@@ -5,6 +5,7 @@ warnings.py` fails the build on any field drf-spectacular has to type as
 `string`, and the generated client in packages/core is only as right as this.
 """
 from celery.schedules import crontab
+from django.utils import timezone
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
@@ -59,7 +60,7 @@ class ScheduledJobSerializer(serializers.ModelSerializer):
     timezone = serializers.SerializerMethodField()
     description_key = serializers.SerializerMethodField()
     max_runtime_seconds = serializers.SerializerMethodField()
-    critical = serializers.SerializerMethodField(help_text="Only SYSTEM_ADMIN may switch it off.")
+    critical = serializers.SerializerMethodField(help_text="Only SYSTEM_ADMIN may switch it off or change its schedule.")
     next_run_at = serializers.SerializerMethodField()
     last_run = serializers.SerializerMethodField()
     overdue = serializers.SerializerMethodField()
@@ -162,6 +163,8 @@ class ScheduledJobUpdateSerializer(serializers.Serializer):
             if _runs_closer_than(schedule, MIN_INTERVAL_MINUTES):
                 raise serializers.ValidationError(
                     {"cron": f"runs must be at least {MIN_INTERVAL_MINUTES} minutes apart"}, code="cron_too_frequent")
+            if services.next_cron_fire(schedule, timezone.now()) is None:  # 30 February
+                raise serializers.ValidationError({"cron": "does not run within a year"}, code="cron_never_runs")
             attrs["_cron"] = merged
         return attrs
 

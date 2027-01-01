@@ -5346,7 +5346,7 @@
     },
     "flags": {
       "disabled": "Disabled",
-      "critical": "Only the system administrator can switch it off",
+      "critical": "Only the system administrator can switch it off or change its schedule",
       "overdue": "Overdue",
       "overdue_detail": "Due at {{time}}; no run has been recorded since",
       "failures": "{{count}} failures in a row",
@@ -5419,7 +5419,8 @@
       "preview_none": "Will not run within a year",
       "saved": "Schedule saved",
       "save_failed": "Save failed",
-      "too_frequent": "Runs must be at least 5 minutes apart"
+      "too_frequent": "Runs must be at least 5 minutes apart",
+      "never_runs": "Does not run within a year; change the schedule"
     },
     "runs": {
       "title": "Run history · {{job}}",
@@ -7552,6 +7553,10 @@
     "scheduled_task_disabled": {
       "title": "Scheduled task still switched off",
       "body": "{{hall}}: scheduled task {{task}} has been switched off for {{days}} days. If that is not intended, switch it back on from the Scheduled tasks page."
+    },
+    "scheduled_task_never_runs": {
+      "title": "Scheduled task will never run as scheduled",
+      "body": "{{hall}}: scheduled task {{task}} is switched on, but its current schedule does not run within a year. Change the schedule on the Scheduled tasks page."
     },
     "webhook_gave_up": {
       "title": "Webhook deliveries given up",

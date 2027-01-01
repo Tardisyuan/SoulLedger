@@ -95,8 +95,10 @@ export function ScheduleEditorModal({ job, jobName, onClose }: Props) {
       onClose();
     } catch (error) {
       const failure = classifySchedulerError(error);
-      if (problemFieldCodes(error).cron?.includes("cron_too_frequent")) {
-        setFieldErrors({ cron: [t("scheduler.editor.too_frequent")] });
+      const refused = problemFieldCodes(error).cron ?? [];
+      const reason = refused.includes("cron_too_frequent") ? "too_frequent" : refused.includes("cron_never_runs") ? "never_runs" : null;
+      if (reason) {
+        setFieldErrors({ cron: [t(`scheduler.editor.${reason}`)] });
         setAdvanced(true);
         return;
       }

@@ -376,6 +376,9 @@ describe("a critical task (6-D3)", () => {
     renderPage();
     expect(await screen.findByRole("switch")).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByText(tZh("scheduler.flags.critical"), { exact: false })).toBeInTheDocument();
+    // A schedule can stop it as well (30 February), so that is not theirs either — also while it is off.
+    expect(screen.getByRole("button", { name: tZh("scheduler.actions.edit") })).toBeDisabled();
+    expect(screen.getByRole("button", { name: tZh("scheduler.actions.run_now") })).toBeEnabled();
   });
 
   it("can be switched back on by them, and off by SYSTEM_ADMIN", async () => {
@@ -383,12 +386,23 @@ describe("a critical task (6-D3)", () => {
     schedulerApi.jobs.mockResolvedValue({ data: [job({ critical: true, enabled: false })] });
     const { unmount } = renderPage();
     expect(await screen.findByRole("switch")).not.toHaveAttribute("aria-disabled");
+    expect(screen.getByRole("button", { name: tZh("scheduler.actions.edit") })).toBeDisabled();
     unmount();
     asAdmin();
     schedulerApi.jobs.mockResolvedValue({ data: [job(critical)] });
     renderPage();
     expect(await screen.findByRole("switch")).not.toHaveAttribute("aria-disabled");
+    expect(screen.getByRole("button", { name: tZh("scheduler.actions.edit") })).toBeEnabled();
+    expect(screen.queryByText(tZh("scheduler.flags.critical"), { exact: false })).toBeNull();
   });
+});
+
+it("the switch is read out by the task's name, not its code", async () => {
+  asAdmin();
+  schedulerApi.jobs.mockResolvedValue({ data: [job()] });
+  renderPage();
+  const name = tZh("scheduler.actions.toggle", { job: tZh("scheduler.jobs.ledger_recalculate_tenant") });
+  expect(await screen.findByRole("switch", { name })).toBeInTheDocument();
 });
 
 it("a fault notice opens the task it is about: `?job=` shows that task's runs", async () => {
@@ -459,6 +473,15 @@ describe("schedule editor", () => {
     expect(mockShowToast).not.toHaveBeenCalledWith(tZh("scheduler.editor.save_failed"), "error");
     // Still open: the operator has something to fix.
     expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("a schedule that never comes round is refused in the reader's words", async () => {
+    schedulerApi.updateJob.mockRejectedValue(http(400, { code: "invalid", errors: [{ field: "cron", code: "cron_never_runs", detail: "does not run within a year" }] }));
+    const dialog = await openEditor();
+    fireEvent.change(within(dialog).getByLabelText(tZh("scheduler.editor.minute")), { target: { value: "45" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: tZh("common.save") }));
+    expect(await within(dialog).findByText(tZh("scheduler.editor.never_runs"), { exact: false })).toHaveAttribute("role", "alert");
+    expect(within(dialog).queryByText("does not run within a year", { exact: false })).toBeNull();
   });
 
   it("puts a 400 timezone error on the timezone field", async () => {

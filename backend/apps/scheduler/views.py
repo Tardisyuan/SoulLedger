@@ -77,8 +77,8 @@ class ScheduledJobViewSet(CodenameViewSetMixin, viewsets.ReadOnlyModelViewSet):
 
     @extend_schema(request=ScheduledJobUpdateSerializer, responses={200: ScheduledJobSerializer, 403: ProblemSerializer})
     def partial_update(self, request, pk=None):
-        """Change enabled / cron / timezone. Switching a critical job off is SYSTEM_ADMIN's (403
-        `critical_job`). Never edits the shared CrontabSchedule
+        """Change enabled / cron / timezone. On a critical job anything but switching it back on is
+        SYSTEM_ADMIN's (403 `critical_job`): a schedule can stop it as well as the switch can. Never edits the shared CrontabSchedule
         row in place: it get_or_creates the schedule the new fields describe and
         re-points this PeriodicTask at it, so the other rows sharing the old
         schedule keep theirs."""
@@ -89,9 +89,9 @@ class ScheduledJobViewSet(CodenameViewSetMixin, viewsets.ReadOnlyModelViewSet):
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
 
-        if data.get("enabled") is False and job.spec is not None and job.spec.critical and not is_tenant_exempt(request.user):
+        if data != {"enabled": True} and job.spec is not None and job.spec.critical and not is_tenant_exempt(request.user):
             return problem(status.HTTP_403_FORBIDDEN, "critical_job",
-                           "only the system administrator may switch this task off: souls wait on it")
+                           "only the system administrator may switch this task off or change its schedule: souls wait on it")
 
         before = {**current_cron, "timezone": str(pt.crontab.timezone) if pt.crontab_id else None, "enabled": pt.enabled}
         with transaction.atomic():

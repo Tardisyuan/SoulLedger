@@ -5346,7 +5346,7 @@
     },
     "flags": {
       "disabled": "已停用",
-      "critical": "只有系统管理员能停用",
+      "critical": "只有系统管理员能停用或改调度",
       "overdue": "超时未跑",
       "overdue_detail": "应于 {{time}} 运行，至今没有执行记录",
       "failures": "连续失败 {{count}} 次",
@@ -5419,7 +5419,8 @@
       "preview_none": "一年内不会运行",
       "saved": "调度已保存",
       "save_failed": "保存失败",
-      "too_frequent": "两次运行至少要隔 5 分钟"
+      "too_frequent": "两次运行至少要隔 5 分钟",
+      "never_runs": "一年内不会运行，请改调度"
     },
     "runs": {
       "title": "执行记录 · {{job}}",
@@ -7552,6 +7553,10 @@
     "scheduled_task_disabled": {
       "title": "定时任务一直停用着",
       "body": "{{hall}}的定时任务「{{task}}」已停用 {{days}} 天。不是有意停用的话，请到「定时任务」页重新启用。"
+    },
+    "scheduled_task_never_runs": {
+      "title": "定时任务按现在的调度不会运行",
+      "body": "{{hall}}的定时任务「{{task}}」开着，但按现在的调度一年内不会运行。请到「定时任务」页改调度。"
     },
     "webhook_gave_up": {
       "title": "Webhook 送不出去，已放弃",

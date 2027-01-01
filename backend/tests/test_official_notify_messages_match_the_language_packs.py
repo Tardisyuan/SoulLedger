@@ -20,7 +20,8 @@ REGISTRATION_KINDS = {"death_sync_retry_failed"}
 CROSS_JUDGMENT_KINDS = {"cross_judgment_joined", "cross_judgment_seated", "cross_judgment_convened",
                         "cross_judgment_concluded", "cross_judgment_concluded_fail", "cross_judgment_cancelled"}
 #: 主语是一个定时任务。
-TASK_KINDS = {"scheduled_task_failed", "scheduled_task_overdue", "scheduled_task_disabled"}
+TASK_KINDS = {"scheduled_task_failed", "scheduled_task_overdue", "scheduled_task_disabled",
+              "scheduled_task_never_runs"}
 #: 主语是一个对外地址(Webhook 的主机名);整个系统的发信没有主语。
 HOST_KINDS = {"webhook_gave_up"}
 #: 没有单独的主语:给灵魂本人的转生申请 / 缩短冷却结果(状态已在句子里),和助手花费上限的提醒。

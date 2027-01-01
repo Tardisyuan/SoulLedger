@@ -72,6 +72,7 @@ MESSAGES = {
         "scheduled_task_failed": {"title": "定时任务失败", "body": "{{hall}}的定时任务「{{task}}」运行失败（{{error}}），已连续失败 {{count}} 次。详情见运行记录。"},
         "scheduled_task_overdue": {"title": "定时任务没有运行", "body": "{{hall}}的定时任务「{{task}}」应在 {{expected_at}} 运行，至今没有运行记录。"},
         "scheduled_task_disabled": {"title": "定时任务一直停用着", "body": "{{hall}}的定时任务「{{task}}」已停用 {{days}} 天。不是有意停用的话，请到「定时任务」页重新启用。"},
+        "scheduled_task_never_runs": {"title": "定时任务按现在的调度不会运行", "body": "{{hall}}的定时任务「{{task}}」开着，但按现在的调度一年内不会运行。请到「定时任务」页改调度。"},
         "webhook_gave_up": {"title": "Webhook 送不出去，已放弃", "body": "{{hall}}发往 {{host}} 的 Webhook 重试后仍失败，有 {{count}} 条没有送到。对方恢复后，可以到 Webhook 页全部重投。"},
         "mail_not_sent": {"title": "邮件发不出去", "body": "系统邮件发送失败：{{error}}。提醒邮件会自动再试，验证码与重设密码邮件不会；请检查邮件服务。"},
         "soul_account_provisioning_failed": {"title": "灵魂账号开通失败", "body": "灵魂「{{soul}}」已登记死亡,但灵魂账号没有开成。请运行 {{command}} 补开。"},
@@ -206,6 +207,7 @@ MESSAGES = {
         "scheduled_task_failed": {"title": "Scheduled task failed", "body": "{{hall}}: scheduled task {{task}} failed ({{error}}), {{count}} in a row. The run record has the details."},
         "scheduled_task_overdue": {"title": "Scheduled task did not run", "body": "{{hall}}: scheduled task {{task}} was due at {{expected_at}}; no run has been recorded since."},
         "scheduled_task_disabled": {"title": "Scheduled task still switched off", "body": "{{hall}}: scheduled task {{task}} has been switched off for {{days}} days. If that is not intended, switch it back on from the Scheduled tasks page."},
+        "scheduled_task_never_runs": {"title": "Scheduled task will never run as scheduled", "body": "{{hall}}: scheduled task {{task}} is switched on, but its current schedule does not run within a year. Change the schedule on the Scheduled tasks page."},
         "webhook_gave_up": {"title": "Webhook deliveries given up", "body": "{{hall}}: deliveries to the webhook at {{host}} still failed after every retry; {{count}} did not arrive. Once the other side is back, redeliver them all from the Webhooks page."},
         "mail_not_sent": {"title": "Mail cannot be sent", "body": "System mail is failing: {{error}}. Reminder mail is retried; codes and password-reset mail are not. Check the mail service."},
         "soul_account_provisioning_failed": {"title": "Soul account could not be opened", "body": "Soul {{soul}} is registered as dead, but its soul account was not opened. Run {{command}} to open it."},
@@ -467,7 +469,8 @@ VARIANTS = {
                                  "late_record_filed", "late_record_returned",
                                  "dedication_pending", "dedication_refused"},
     "appeal_awaiting_decision": {"appeal_awaiting_claim", "appeal_filed", "appeal_withdrawn"},
-    "scheduled_task_failed": {"scheduled_task_overdue", "scheduled_task_disabled", "webhook_gave_up", "mail_not_sent"},
+    "scheduled_task_failed": {"scheduled_task_overdue", "scheduled_task_disabled", "scheduled_task_never_runs",
+                              "webhook_gave_up", "mail_not_sent"},
 }
 
 

@@ -47,7 +47,7 @@ export const JOB_ROW_GRID = "lg:col-span-full lg:grid lg:grid-cols-subgrid lg:it
 interface Props {
   job: ScheduledJob;
   canManage: boolean;
-  /** Only SYSTEM_ADMIN may switch a critical task off; switching it back on is any manager's. */
+  /** Only SYSTEM_ADMIN may switch a critical task off or change its schedule; switching it back on is any manager's. */
   isSystemAdmin: boolean;
   onToggle: (job: ScheduledJob) => void;
   onRun: (job: ScheduledJob) => void;
@@ -81,7 +81,8 @@ export function SchedulerJobRow({ job, canManage, isSystemAdmin, onToggle, onRun
                   time: `${pad2(preset.hour)}:${pad2(preset.minute)}`,
                 })
               : t("scheduler.editor.presets.custom");
-  const keepOn = job.critical && job.enabled && !isSystemAdmin;
+  const jobName = useJobName();
+  const reserved = job.critical && !isSystemAdmin;
   const last = job.last_run;
   const lastDuration = last?.duration_ms == null ? null : durationParts(last.duration_ms);
   const label = "lg:hidden text-2xs uppercase text-[oklch(var(--color-ink-subtle))]";
@@ -102,7 +103,7 @@ export function SchedulerJobRow({ job, canManage, isSystemAdmin, onToggle, onRun
         </p>
         <div className="flex flex-wrap gap-1">
           {!job.enabled && <Badge tone="neutral" glyph="○">{t("scheduler.flags.disabled")}</Badge>}
-          {canManage && keepOn && <Badge tone="neutral" glyph="·">{t("scheduler.flags.critical")}</Badge>}
+          {canManage && reserved && <Badge tone="neutral" glyph="·">{t("scheduler.flags.critical")}</Badge>}
           {job.overdue && (
             <Badge
               tone="warning"
@@ -156,8 +157,8 @@ export function SchedulerJobRow({ job, canManage, isSystemAdmin, onToggle, onRun
         {canManage && (
           <Switch
             checked={job.enabled}
-            label={t("scheduler.actions.toggle", { job: job.task_name })}
-            disabled={togglePending || keepOn}
+            label={t("scheduler.actions.toggle", { job: jobName(job) })}
+            disabled={togglePending || (reserved && job.enabled)}
             onChange={() => onToggle(job)}
           />
         )}
@@ -167,7 +168,7 @@ export function SchedulerJobRow({ job, canManage, isSystemAdmin, onToggle, onRun
           </Button>
         )}
         {canManage && (
-          <Button type="button" size="sm" variant="ghost" onClick={() => onEdit(job)}>
+          <Button type="button" size="sm" variant="ghost" disabled={reserved} onClick={() => onEdit(job)}>
             {t("scheduler.actions.edit")}
           </Button>
         )}

@@ -685,6 +685,32 @@ def test_a_job_left_switched_off_is_mentioned_after_three_days(db, admin_user):
     assert job.disabled_alerted_at is None
 
 
+@pytest.mark.django_db
+def test_a_job_on_a_schedule_that_never_comes_round_is_mentioned_like_a_stopped_one(db, admin_user):
+    """R6-N2:开着、却停在 2 月 30 日的旧行,不算超时也不算停用,从前永远没有提醒。"""
+    now = timezone.now()
+    job = _job("tests.scheduler_ok")
+    never = CrontabSchedule.objects.create(minute="0", hour="3", day_of_month="30", month_of_year="2", timezone="UTC")
+    daily = job.periodic_task.crontab_id
+    inbox = UserNotification.objects.filter(user=admin_user, params__kind="scheduled_task_never_runs")
+
+    def scheduled(crontab_id, when):
+        PeriodicTask.objects.filter(pk=job.periodic_task_id).update(crontab_id=crontab_id, date_changed=when)
+
+    scheduled(never.pk, now - timedelta(days=2))
+    assert services.alert_unrecovered(now) == 0
+    scheduled(never.pk, now - timedelta(days=4))
+    assert services.alert_unrecovered(now) == 1
+    assert services.alert_unrecovered(now + timedelta(hours=1)) == 0
+    assert services.alert_unrecovered(now + timedelta(days=3)) == 1
+    assert inbox.count() == 2 and "一年内不会运行" in inbox.first().message
+    assert not UserNotification.objects.filter(params__kind="scheduled_task_disabled").exists()
+    scheduled(daily, now - timedelta(days=4))
+    assert services.alert_unrecovered(now + timedelta(days=9)) == 0
+    job.refresh_from_db()
+    assert job.disabled_alerted_at is None
+
+
 def test_a_run_may_last_longer_than_an_int_of_milliseconds():
     """6-M5:26 天 = 2 246 400 000 毫秒,32 位整数写不进去(SQLite 不管,PostgreSQL 报错),收尾任务从此每次都抛。"""
     from django.db import models
