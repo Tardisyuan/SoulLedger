@@ -300,7 +300,7 @@ export function dispatchStatusLine(
   return { glyph, key: `dispatch.states.${record.status}`, reason };
 }
 
-/** States said in their own words (`officer_app.confirm.reasons`) rather than as 「已由某人处理」. */
+/** States said in their own words (officer_app confirm reasons) rather than as 「已由某人处理」. */
 const OWN_WORDS = ["deadline_passed", "permission_changed", "signed_elsewhere", "original_judge"] as const;
 
 /** The note on a detail whose item someone else already settled; `null` when it is still ours. */
