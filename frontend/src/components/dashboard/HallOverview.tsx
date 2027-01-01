@@ -13,6 +13,7 @@ import { judgmentKeys } from "@soulledger/core/query_keys";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { useTenant } from "@/src/contexts/TenantContext";
 import { useToast } from "@/src/contexts/ToastContext";
+import { useOfflineRefusal } from "@/src/hooks/useOfflineRefusal";
 import { usePermissions } from "@/src/hooks/usePermissions";
 import { useImpersonation } from "@/src/components/impersonation/useImpersonation";
 import { useShellCommands, type ShellCommand } from "@/src/lib/shellCommands";
@@ -152,12 +153,13 @@ function HeroCard({ stats, loading, failed }: { stats?: JudgmentHallStats; loadi
     onError: () => showToast(t("common.error"), "error"),
   });
 
+  const refuseOffline = useOfflineRefusal();
   const commands = useMemo<ShellCommand[]>(
     () => [
       { id: "overview.claim_next", label: t("overview.claim_next"), run: () => claimNext() },
-      { id: "overview.open_queue", label: t("overview.open_queue"), run: () => router.push("/judgment") },
+      { id: "overview.open_queue", label: t("overview.open_queue"), run: () => { if (!refuseOffline()) router.push("/judgment"); } },
     ],
-    [t, router, claimNext],
+    [t, router, claimNext, refuseOffline],
   );
   useShellCommands(commands);
 

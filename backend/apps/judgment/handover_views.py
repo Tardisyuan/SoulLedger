@@ -40,6 +40,8 @@ class HandoverPreviewSerializer(serializers.Serializer):
     city_gods = serializers.ListField(child=serializers.CharField())
     letters = serializers.IntegerField()
     letters_kept = serializers.IntegerField(help_text="操作人不持 soul_inbox.reply:这些书信不移交,留在交出人名下")
+    sentence_requests = serializers.IntegerField(
+        help_text="等交出人批的受刑请求:不移交,他停用、调离或不再有审判权后由本殿持 judgment.assign 的人批")
     problems = serializers.ListField(child=serializers.ChoiceField(["target_cannot_judge", "target_cannot_reply", "target_out_of_scope"]))
 
 

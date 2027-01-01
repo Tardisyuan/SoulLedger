@@ -89,7 +89,7 @@ class SentencePlanRequestSerializer(serializers.ModelSerializer):
     # 不给 `decided_by`:审批人不公开,只显示角色(设计稿 Q10;与转生申请同一规则)。`awaiting` 也只说角色。
     #: 当前用户此刻能不能决定它(`requests.can_decide`);页面按它给按钮,不自己拼条件。
     can_decide = serializers.SerializerMethodField()
-    #: 等谁决定:原审判官,或(他不在职、没有记录、就是提出的人时)原属殿的管理员。已决定 / 撤回的为 null。
+    #: 等谁决定:原审判官,或(他不在职、不再有审判权、没有记录、就是提出的人时)原属殿的管理员。已决定 / 撤回的为 null。
     awaiting = serializers.SerializerMethodField()
 
     def get_can_decide(self, obj) -> bool:

@@ -8,7 +8,8 @@
   另外只接受「还没有可用密码」的账号:一个已经设过密码的人,旧邀请链接永远无效。
 - 有效期 7 天(`INVITE_TIMEOUT`),与重置的 1 小时分开:邀请信常常隔几天才被打开。从 `User.invited_at` 算,过期的在
   用户列表标「已过期」、可以重发;过期当天告诉邀请人(`tasks.notify_expired_invites`,5-U4)。
-- 邀请信写明所属殿、角色、邀请人(5-小17)。停用的殿不能邀请(5-U1,视图里拦)。
+- 邀请信写明所属殿、角色、邀请人(5-小17)。停用的殿不能邀请(5-U1,视图里拦);停用之前发出的邀请,停用期间也不能
+  接受(`hall_inactive`,2027-01-01 用户决定),殿重新启用后同一链接照样可用,有效期照旧。
 - 设好密码 = 邮箱已验证(点链接就是证明),之后忘记密码能走邮箱重置。
 - 同一殿里对同一邮箱再邀请一次 = 重发(还没接受时),角色以最后一次为准(2026-12-31 用户决定);邮箱已属于别的账号 → `email_taken`。
 - 批量导入(`UserViewSet.import_csv`)里不写密码而写了邮箱的行,也走这里发邀请。
@@ -90,6 +91,11 @@ def is_pending(user) -> bool:
 def awaits_reset(user) -> bool:
     """登录过的人,密码被管理员重置了、还没用设置链接重设。不是「待接受邀请」(5-小13)。"""
     return is_pending(user) and user.last_login is not None
+
+
+def _waits_for_hall(user) -> bool:
+    """从没登录过的被邀请人,所属殿停用着:现在不能接受。登录过的官员重设密码不受影响(在办的照常办,5-U1)。"""
+    return user.last_login is None and user.tenant_id is not None and not user.tenant.is_active
 
 
 def expires_at(user):
@@ -222,14 +228,14 @@ def issue_setup_link(user, *, actor, request=None) -> tuple[str, int]:
 
 
 def link_state(uid, token) -> str:
-    """打开邀请 / 设置链接时先问一句(5-小1),不必填完两遍密码才知道不能用:`ok` / `expired` / `invalid`。
-    令牌的签名对得上才说得出「过期」,别的一律 `invalid`,所以拿不到令牌的人问不出账号在不在。"""
+    """打开邀请 / 设置链接时先问一句(5-小1),不必填完两遍密码才知道不能用:`ok` / `expired` / `hall_inactive` / `invalid`。
+    令牌的签名对得上才说得出「过期」「殿已停用」,别的一律 `invalid`,所以拿不到令牌的人问不出账号在不在。"""
     user = user_from_uid(uid)
     if user is None or not is_pending(user):
         return "invalid"
     for generator in (invite_tokens, setup_tokens):
         if generator.check_token(user, token):
-            return "ok"
+            return "hall_inactive" if _waits_for_hall(user) else "ok"
         if generator.is_expired(user, token):
             return "expired"
     return "invalid"
@@ -243,6 +249,8 @@ def accept(uid, token, new_password, *, request=None) -> User:
         invited = user is not None and invite_tokens.check_token(user, token)
         if user is None or not is_pending(user) or not (invited or setup_tokens.check_token(user, token)):
             raise ResetRefusedError("invite_link_invalid", "邀请链接无效或已过期,请联系管理员重新邀请")
+        if _waits_for_hall(user):
+            raise ResetRefusedError("hall_inactive", "该殿已停用,重新启用后这个链接仍可使用")
         reasons = weak_password_reasons(new_password, user)
         if reasons:
             raise ResetRefusedError("weak_password", " ".join(r["message"] for r in reasons), reasons)

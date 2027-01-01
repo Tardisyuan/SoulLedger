@@ -31,13 +31,17 @@ RESET_REQUEST_WINDOW_SECONDS = 300
 
 
 def _open_work(user):
-    """交接预览(不带接手人)的件数;一件都没有、或不是某个殿的官员,返回 None。"""
+    """交接预览(不带接手人)的件数;一件都没有、或不是某个殿的官员,返回 None。
+    等他批的受刑请求(`sentence_requests`)一并列出,但只有它们时不算:不用交接,他走后自动由本殿能改派的人批。"""
     if user.role == 'SOUL' or user.tenant_id is None or not user.is_active:
         return None
     counts = handover.preview(user, None, user.tenant_id)
     counts.pop('problems')
-    total = sum(len(v) if isinstance(v, list) else v for v in counts.values())
-    return counts if total else None
+    return counts if _to_hand_over(counts) else None
+
+
+def _to_hand_over(counts) -> bool:
+    return any(n for kind, n in counts.items() if kind != 'sentence_requests')
 
 
 def _open_work_refusal(open_work):
@@ -48,7 +52,7 @@ def _open_work_refusal(open_work):
 #: 每一类在途的事要哪把权限码才办得下去(与交接时接手人要持的相同;城隍名下的官员见 `city_god_views`)。
 _WORK_NEEDS = {
     'judgments': 'judgment.execute', 'appeals': 'judgment.execute', 'appeals_returned_to_pool': 'judgment.execute',
-    'city_gods': 'city_god.execute', 'letters': handover.LETTER_PERMISSION,
+    'city_gods': 'city_god.execute', 'letters': handover.LETTER_PERMISSION, 'sentence_requests': 'judgment.execute',
 }
 
 
@@ -61,7 +65,7 @@ def _work_lost_by_role(user, new_role, extras):
     if work is None:
         return None
     counts = {kind: n if _WORK_NEEDS[kind] in lost else ([] if isinstance(n, list) else 0) for kind, n in work.items()}
-    return counts if any(counts.values()) else None
+    return counts if _to_hand_over(counts) else None
 
 
 def _role_change_refusal(request, user, new_role, extras, handover_to=None):
@@ -81,15 +85,16 @@ def _role_change_refusal(request, user, new_role, extras, handover_to=None):
     return None
 
 
-def _is_last_hall_admin(user) -> bool:
+def _is_last_hall_admin(user, leaving=()) -> bool:
     """停用 / 降级 / 删除 / 移走这位之后,他那一殿就没有在任的殿管理员了(4-D4)。在事务里调:锁住本殿全部在任管理员的行
-    (按 pk),两位管理员同时互相停用也只成一个。还没接受邀请的不算在任,撤掉他们不拦;密码被重置、还没重设的不能顶替别人。"""
+    (按 pk),两位管理员同时互相停用也只成一个。还没接受邀请的不算在任,撤掉他们不拦;密码被重置、还没重设的不能顶替别人。
+    `leaving`:同一批里也要降级的人的 id,他们不能互相顶替。"""
     if user.role != 'ADMIN' or user.tenant_id is None or not user.is_active:
         return False
     if not user.has_usable_password() and user.last_login is None:
         return False
     admins = User.objects.select_for_update().filter(tenant_id=user.tenant_id, role='ADMIN', is_active=True).order_by('pk')
-    return not any(u.pk != user.pk and u.has_usable_password() for u in admins)
+    return not any(u.pk != user.pk and u.pk not in leaving and u.has_usable_password() for u in admins)
 
 
 def _last_hall_admin_refusal(user):

@@ -9,6 +9,9 @@
   **操作人自己也要持 `soul_inbox.reply`**(用户 2026-10-29 第 22 条):`judgment.assign` 管案子,不管殿司收件箱;
   没有这把码就只移交其余三类,书信留在交出人名下,响应的 `letters_kept` 写明留下了几封。
 
+等交出人批的受刑请求(`sentence_requests`)只在预览里数出来,不移交:它由原判官本人批,他停用、调离或换了角色不再有
+审判权之后,自动落到本殿持 `judgment.assign` 的人(`sentence_plan.requests.awaited_judge`)。
+
 预览(`preview`)只数,不写;提交(`commit`)在一个事务里重新按行锁读一遍再写 —— 预览之后已结案、已被别人改派的不再动。
 接手人不能办案而手上有审判 / 申诉,或不能回信而手上有书信,或接手人的数据范围看不到其中某件审判 / 申诉
 (`target_out_of_scope`,数据范围 B3a),预览带 `problems`,提交 409 `handover_blocked`。
@@ -22,6 +25,7 @@ from apps.judgment import claims
 from apps.judgment.appeals import granted, may_conclude_granted, original_officers
 from apps.judgment.claims import ClaimRefusedError
 from apps.judgment.models import OPEN_APPEAL_STATUSES, OPEN_Q, AppealStatus, CityGod, Judgment, JudgmentAppeal
+from apps.sentence_plan.requests import awaiting_judge
 
 LETTER_PERMISSION = "soul_inbox.reply"
 
@@ -105,6 +109,7 @@ def preview(source, target, tenant_id, actor=None) -> dict:
         "appeals_returned_to_pool": returned,
         "city_gods": sorted(_city_gods(source, tenant_id).values_list("name", flat=True)),
         "letters": letters,
+        "sentence_requests": awaiting_judge(source, tenant_id).count(),
         "problems": problems,
     }
     if actor is not None:

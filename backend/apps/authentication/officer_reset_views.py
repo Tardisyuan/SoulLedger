@@ -51,7 +51,7 @@ class OfficerLinkCheckSerializer(serializers.Serializer):
 
 
 class OfficerLinkStateSerializer(serializers.Serializer):
-    state = serializers.ChoiceField(choices=["ok", "expired", "invalid"])
+    state = serializers.ChoiceField(choices=["ok", "expired", "hall_inactive", "invalid"])
 
 
 class EmailVerifySerializer(serializers.Serializer):
@@ -60,10 +60,12 @@ class EmailVerifySerializer(serializers.Serializer):
 
 
 class OfficerResetRefusalSerializer(ProblemSerializer):
-    """Doc-only. `code`: rate_limited / reset_link_invalid / verify_link_invalid / invite_link_invalid / weak_password."""
+    """Doc-only. `code`: rate_limited / reset_link_invalid / verify_link_invalid / invite_link_invalid / weak_password /
+    hall_inactive (409, accepting an invitation into a closed hall)."""
 
     code = serializers.ChoiceField(
-        choices=["rate_limited", "reset_link_invalid", "verify_link_invalid", "invite_link_invalid", "weak_password"]
+        choices=["rate_limited", "reset_link_invalid", "verify_link_invalid", "invite_link_invalid", "weak_password",
+                 "hall_inactive"]
     )
     retry_after = serializers.IntegerField(required=False)
     # `weak_password` only: one `errors` item per validator, `field: new_password`, each with Django's stable code.
@@ -71,7 +73,8 @@ class OfficerResetRefusalSerializer(ProblemSerializer):
 
 def _refusal(exc: ResetRefusedError):
     extra = {"errors": reason_errors(exc.reasons)} if exc.reasons else {}
-    return _reset_refusal(exc.message, exc.code, status.HTTP_400_BAD_REQUEST, **extra)
+    http = status.HTTP_409_CONFLICT if exc.code == "hall_inactive" else status.HTTP_400_BAD_REQUEST
+    return _reset_refusal(exc.message, exc.code, http, **extra)
 
 
 def _run_reset_mail(*args):
@@ -191,7 +194,8 @@ def email_verify(request):
 
 @extend_schema(
     request=OfficerResetConfirmSerializer,
-    responses={200: DetailResponseSerializer, 400: OfficerResetRefusalSerializer, 429: OfficerResetRefusalSerializer},
+    responses={200: DetailResponseSerializer, 400: OfficerResetRefusalSerializer, 409: OfficerResetRefusalSerializer,
+               429: OfficerResetRefusalSerializer},
 )
 @api_view(["POST"])
 @authentication_classes([])  # a stale token in the tab must not turn a public page into a 401
@@ -199,7 +203,7 @@ def email_verify(request):
 @throttle_classes([])
 def officer_invite_accept(request):
     """POST /api/v1/auth/officer-invite/accept/ — 邀请信里的链接:uid + token + 自己定的密码(规则在 officer_invite.py)。
-    无效 / 过期 / 已用一律 400 `invite_link_invalid`。成功后用新密码登录。"""
+    无效 / 过期 / 已用一律 400 `invite_link_invalid`;殿停用着 409 `hall_inactive`。成功后用新密码登录。"""
     wait = _throttle_wait(request, [AnonRateThrottle()])
     if wait is not None:
         return _rate_limited(wait)

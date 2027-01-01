@@ -6,6 +6,7 @@ import { useBatchSetUsersActive } from "@soulledger/core/hooks/useUsers";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { showToast } from "@/src/components/ui/Toast";
 import { Button } from "@/src/components/ui/Button";
+import { ConfirmDialog } from "@/src/components/ui/Modal";
 import { BATCH_BAR, type DataTableSelection } from "@/components/ui/data-table";
 
 /**
@@ -56,6 +57,7 @@ export function UserBatchBar({ selection, onHeld, onSkipped }: {
 }) {
   const { t } = useI18n();
   const batch = useBatchSetUsersActive();
+  const [confirming, setConfirming] = useState(false);
   const count = selection.ids.size;
   if (count === 0) return null;
 
@@ -82,6 +84,7 @@ export function UserBatchBar({ selection, onHeld, onSkipped }: {
           selection.clear();
         },
         onError: () => showToast(t("users.batch.failed"), "error"),
+        onSettled: () => setConfirming(false),
       }
     );
 
@@ -99,12 +102,22 @@ export function UserBatchBar({ selection, onHeld, onSkipped }: {
       <Button type="button" variant="inverse" size="sm" onClick={() => run(true)} disabled={batch.isPending}>
         {t("users.batch.activate")}
       </Button>
-      <Button type="button" variant="inverse" size="sm" onClick={() => run(false)} disabled={batch.isPending}>
+      <Button type="button" variant="inverse" size="sm" onClick={() => setConfirming(true)} disabled={batch.isPending}>
         {t("users.batch.deactivate")}
       </Button>
       <Button type="button" variant="inverse" size="sm" onClick={selection.clear} disabled={batch.isPending}>
         {t("users.batch.clear")}
       </Button>
+      {/* 停用会让每个人当场下线并收到信,与单个停用同一个确认框;启用可逆,不问。 */}
+      <ConfirmDialog
+        isOpen={confirming}
+        title={t("users.batch.deactivate_title", { n: String(count) })}
+        message={t("users.batch.deactivate_body")}
+        confirmText={t("users.batch.deactivate")}
+        confirmLoading={batch.isPending}
+        onCancel={() => setConfirming(false)}
+        onConfirm={() => run(false)}
+      />
     </div>
   );
 }

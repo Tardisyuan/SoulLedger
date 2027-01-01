@@ -13,6 +13,7 @@ type Schemas = components["schemas"];
  */
 export type User = Required<Omit<Schemas["UserManagement"], "extra_roles">> & {
   readonly extra_roles: string[];
+  readonly display_name?: string;
   /** 邀请发出 7 天还没接受,链接已失效;`invite_pending` 仍为 true。 */
   readonly invite_expired?: boolean;
   /** 登录过的人,密码被管理员重置了还没重设(不是待接受邀请)。 */
@@ -121,7 +122,8 @@ export function officerRefusalOf(error: unknown): OfficerRefusal | null {
 }
 
 /** 200 of POST /judgment/handover/preview/. `appeals` excludes `appeals_returned_to_pool`; `city_gods` are names;
- *  `letters_kept`: 操作人不持 soul_inbox.reply 时不移交、留在交出人名下的书信(不计入 `letters`)。 */
+ *  `letters_kept`: 操作人不持 soul_inbox.reply 时不移交、留在交出人名下的书信(不计入 `letters`)。
+ *  `sentence_requests`: 等交出人批的受刑请求,不移交。 */
 export type HandoverPreview = Schemas["HandoverPreview"];
 
 /** 200 of POST /judgment/handover/: what actually moved. */

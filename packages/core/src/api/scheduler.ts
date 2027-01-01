@@ -28,7 +28,7 @@ export type TaskRunSummary = Omit<Schemas["TaskRunSummary"], keyof RunEnums> & R
 export type ScheduledJob = Omit<Schemas["ScheduledJob"], "scope" | "last_run"> & {
   readonly scope: ScheduledJobScope;
   readonly last_run: TaskRunSummary | null;
-  /** 只有系统管理员能停用(403 `critical_job`):处置期满、审批超时、名额分配等。 */
+  /** 只有系统管理员能停用或改调度(403 `critical_job`):处置期满、审批超时、名额分配等。 */
   readonly critical: boolean;
 };
 

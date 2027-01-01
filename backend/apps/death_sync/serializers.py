@@ -292,15 +292,19 @@ class EventWebhookDeliverySerializer(serializers.ModelSerializer):
     """
 
     webhook_url = serializers.CharField(source="webhook.url", read_only=True)
+    webhook_active = serializers.SerializerMethodField(help_text="False once the webhook is disabled or deleted: nothing can be redelivered.")
 
     class Meta:
         model = EventWebhookDelivery
         fields = [
-            "id", "webhook", "webhook_url", "domain", "event_type", "status",
+            "id", "webhook", "webhook_url", "webhook_active", "domain", "event_type", "status",
             "attempt", "response_status", "error", "delivered_at",
             "create_time", "update_time", "redelivered_at",
         ]
         read_only_fields = fields
+
+    def get_webhook_active(self, obj) -> bool:
+        return obj.webhook.is_active and not obj.webhook.is_deleted
 
 
 class RedeliverAllSerializer(serializers.Serializer):

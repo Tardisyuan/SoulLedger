@@ -36,6 +36,8 @@ export type AdminWebhookUpdate = Partial<Pick<AdminWebhook, "url" | "events" | "
 export type WebhookDelivery = components["schemas"]["EventWebhookDelivery"] & {
   /** 这条失败已经重投过(另写了一行);同一条只重投一次。 */
   readonly redelivered_at: string | null;
+  /** false:端点已停用或已删除,重投会被拒(409 `webhook_inactive`)。 */
+  readonly webhook_active: boolean;
 };
 export type WebhookDeliveryStatus = WebhookDelivery["status"];
 

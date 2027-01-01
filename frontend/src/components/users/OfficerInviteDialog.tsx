@@ -13,6 +13,7 @@ import { BaseModal } from "@/src/components/ui/Modal";
 import { Button } from "@/src/components/ui/Button";
 import { SelectField, TextField } from "@/src/components/ui/Field";
 import { showToast } from "@/src/components/ui/Toast";
+import { toastRefusal } from "@/src/components/users/SecondFactorPrompt";
 import { usePermissions } from "@/src/hooks/usePermissions";
 import { SYSTEM_ADMIN_ROLE_NAME } from "@soulledger/core/api/perm";
 
@@ -65,7 +66,7 @@ export function OfficerInviteDialog({ isOpen, onClose, hall = "", initialRole = 
       } else if (problemFieldErrors(error).email) {
         setErrors({ email: t("officerInvite.error.email_invalid") });
       } else {
-        showToast(t("users.create_error"), "error");
+        toastRefusal(t, error, t("users.create_error"));
       }
     },
   });

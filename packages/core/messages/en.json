@@ -3118,7 +3118,35 @@
       "grant_updated": "Changed a permission of role {{role}}",
       "role_permissions": "Changed the permissions of role {{role}}",
       "role_scope": "Changed the data scope of role {{role}}",
-      "role_copied": "Created role {{role}} as a copy of {{source}}"
+      "role_copied": "Created role {{role}} as a copy of {{source}}",
+      "officer_reinvited": "An administrator resent the officer invite to {{email}}",
+      "officer_invited": "An administrator invited {{email}} as an officer",
+      "officer_password_reset_by_admin": "An administrator reset the officer’s password: the old one no longer works, every device is signed out, and a one-time link valid for 24 hours was issued",
+      "officer_invite_accepted": "Set a password from the invite link",
+      "officer_setup_link_used": "Set a password from the administrator’s link",
+      "officer_reset_requested": "Asked for a password reset by e-mail; the letter was sent",
+      "officer_reset_done": "Reset the password from the e-mailed link",
+      "officer_password_changed": "Changed the password; other devices are signed out",
+      "officer_email_verified": "Verified the e-mail address",
+      "officer_password_help": "{{name}} asked for help with a forgotten password; officers told: {{n}}",
+      "officer_device_signed_out": "Signed out a device: {{device}}",
+      "officer_other_devices_signed_out": "Signed out all other devices ({{n}})",
+      "officer_session_ended": "Signed {{name}} out of a device: {{device}}",
+      "officer_sessions_ended": "Signed {{name}} out of every device ({{n}})",
+      "device_login_on": "Turned on fingerprint sign-in on this phone",
+      "device_login_off": "Turned off fingerprint sign-in on this phone",
+      "device_login_ended_password": "Fingerprint sign-in ended: the password was changed or reset",
+      "device_login_ended_signed_out": "Fingerprint sign-in ended: the device was signed out",
+      "device_login_ended_deactivated": "Fingerprint sign-in ended: the account was deactivated",
+      "mfa_on": "Turned on two-step verification",
+      "mfa_off": "Turned off two-step verification",
+      "mfa_codes_renewed": "Generated new recovery codes; the old ones no longer work",
+      "mfa_reset_by_admin": "Reset two-step verification · Reason: {{reason}}",
+      "mfa_locked": "Two-step verification failed {{n}} times in a row; locked for {{minutes}} min",
+      "mfa_failed": "Two-step verification failed",
+      "mfa_recovery_used": "Passed two-step verification with a recovery code",
+      "push_device_taken": "The push device was registered by another account ({{from}} → {{to}})",
+      "officer_batch": "Activated or deactivated {{n}} accounts in a batch"
     },
     "filter_hall": "By hall",
     "all_halls": "All halls",
@@ -3167,7 +3195,8 @@
       "failed": "Couldn’t load permission changes, please try again",
       "extra_roles": "Additional roles",
       "organization": "Unit",
-      "no_extra_roles": "None"
+      "no_extra_roles": "None",
+      "civilization": "Civilization"
     },
     "stats": {
       "scope_hall": "All history for this hall · {{count}} entries",
@@ -3850,7 +3879,7 @@
     "title": "User Management",
     "create_user": "Create User",
     "edit_user": "Edit User",
-    "search_placeholder": "Search username or email…",
+    "search_placeholder": "Search username, display name or email…",
     "all_roles": "All Roles",
     "no_users": "No users found",
     "active": "Active",
@@ -3933,7 +3962,9 @@
         "target_outranks_caller": "Holds more permissions than you",
         "already_active": "Already active",
         "already_inactive": "Already inactive"
-      }
+      },
+      "deactivate_title": "Deactivate the {{n}} selected accounts?",
+      "deactivate_body": "Every device signed in to these accounts is signed out at once and they can’t sign in again; those with an e-mail get a letter. Anyone still holding open work is left active. You can activate them again at any time."
     },
     "reset_password": {
       "action": "Reset password",
@@ -4321,12 +4352,13 @@
     "others_unaffected": "The other groups are not affected",
     "exact_case": "Exact case number",
     "no_results_title": "Nothing found for “{{q}}”",
-    "no_results_body": "Souls are found by name; cases by the start of a case number, ID or soul name, e.g. {{example}}; articles by text or source; officers by username or e-mail.",
+    "no_results_body": "Souls are found by name; cases by the start of a case number, ID or soul name, e.g. {{example}}; articles by text or source; officers by username, display name or e-mail; halls by name or code.",
     "hint": "The first few characters of a case number are enough; a full one, e.g. {{example}}, comes first.",
     "footer_new_tab": "new tab",
     "announce_group": "{{group}}: {{n}}",
     "group_users": "Officers",
-    "view_all_users": "View all {{n}} accounts →"
+    "view_all_users": "View all {{n}} accounts →",
+    "group_halls": "Halls"
   },
   "shortcuts": {
     "title": "Keyboard shortcuts",
@@ -5145,7 +5177,8 @@
       "security": "Security",
       "wangsi_refile_days": "Days before a grievance may be filed again",
       "wangsi_refile_hint": "After a grievance is not upheld, the soul waits this many days; 0 to 365, empty uses the default of 7"
-    }
+    },
+    "show_all": "Show all halls"
   },
   "table": {
     "empty": "No data",
@@ -5313,7 +5346,7 @@
     },
     "flags": {
       "disabled": "Disabled",
-      "critical": "Only the system administrator can switch it off",
+      "critical": "Only the system administrator can switch it off or change its schedule",
       "overdue": "Overdue",
       "overdue_detail": "Due at {{time}}; no run has been recorded since",
       "failures": "{{count}} failures in a row",
@@ -5386,7 +5419,8 @@
       "preview_none": "Will not run within a year",
       "saved": "Schedule saved",
       "save_failed": "Save failed",
-      "too_frequent": "Runs must be at least 5 minutes apart"
+      "too_frequent": "Runs must be at least 5 minutes apart",
+      "never_runs": "Does not run within a year; change the schedule"
     },
     "runs": {
       "title": "Run history · {{job}}",
@@ -7526,6 +7560,10 @@
       "title": "Scheduled task still switched off",
       "body": "{{hall}}: scheduled task {{task}} has been switched off for {{days}} days. If that is not intended, switch it back on from the Scheduled tasks page."
     },
+    "scheduled_task_never_runs": {
+      "title": "Scheduled task will never run as scheduled",
+      "body": "{{hall}}: scheduled task {{task}} is switched on, but its current schedule does not run within a year. Change the schedule on the Scheduled tasks page."
+    },
     "webhook_gave_up": {
       "title": "Webhook deliveries given up",
       "body": "{{hall}}: deliveries to the webhook at {{host}} still failed after every retry; {{count}} did not arrive. Once the other side is back, redeliver them all from the Webhooks page."
@@ -8192,7 +8230,7 @@
       "request_closed": "This request has already been handled",
       "not_home": "Only the home civilization can do this",
       "not_requester": "Only the civilization that filed it can withdraw it",
-      "not_original_judge": "This request is decided by the original judge; when they are no longer on duty, or filed it themselves, by an officer of the home hall who can reassign cases",
+      "not_original_judge": "This request is decided by the original judge; when they are no longer on duty, can no longer judge, or filed it themselves, by an officer of the home hall who can reassign cases",
       "own_request": "You filed this request, so another officer decides it",
       "node_not_pending": "A stop to be removed has already begun",
       "eternal_not_last": "An eternal term must be the last stop",
@@ -10007,7 +10045,8 @@
     "result_letters_kept": "{{n}} letters were not handed over and stay with the outgoing officer (you cannot reply to letters).",
     "role_prompt": "{{name}} holds open work the new role can’t handle. Hand it over before changing the role? Everything they have open moves together.",
     "submit_and_role_n": "Hand over {{n}} and change the role",
-    "role_toast": "Handed over and updated {{name}}’s role"
+    "role_toast": "Handed over and updated {{name}}’s role",
+    "sentence_requests": "{{n}} sentence-plan requests also wait for {{name}} and are not handed over. Once {{name}} is deactivated, moved or can no longer judge, an officer of this hall who can reassign cases decides them."
   },
   "officerInvite": {
     "action": "Invite an officer",
@@ -10051,7 +10090,9 @@
     "reset_invalid_body": "It has expired or was already used. Ask your administrator to reset your password again.",
     "expired_title": "This link has expired",
     "expired_body": "Ask the administrator who invited you (named in the letter) to press “Resend invite” in the user list.",
-    "reset_expired_body": "Ask your hall’s administrator to reset your password again."
+    "reset_expired_body": "Ask your hall’s administrator to reset your password again.",
+    "hall_inactive_title": "This hall is closed",
+    "hall_inactive_body": "The hall that invited you is closed, so the invite can’t be accepted for now. Once the hall reopens, this same link works until it expires. If in doubt, ask the administrator who invited you (named in the letter)."
   },
   "mengpoSoup": {
     "title": "Meng Po’s soup",
@@ -10149,7 +10190,7 @@
       },
       "admin": "Hall administrator"
     },
-    "deactivate_no_officers": "no new officers can be invited or created.",
+    "deactivate_no_officers": "no new officers can be invited or created, and invites already sent can’t be accepted until it reopens.",
     "in_hand_intro": "Still in hand; it all carries on after closing:",
     "in_hand_judgments": "{{n}} open judgments",
     "in_hand_todo": "{{n}} approvals, transfers, letters and the like waiting",

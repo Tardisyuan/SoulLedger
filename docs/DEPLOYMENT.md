@@ -440,6 +440,8 @@ DC="docker compose -f docker-compose.yml -f docker-compose.production.yml"
   新建租户时由 `Tenant` 的 post_save 自动补行,不用等下次启动。
 - 页面 `/scheduler`(权限码 `scheduler.read` / `scheduler.manage`,默认只 ADMIN)可以
   启停、改 cron、手动运行、看执行记录;「重建」等于再跑一遍上面的命令。
+  灵魂等着的任务(registry 里 `critical=True`)停用和改调度只许系统管理员(403 `critical_job`),重新启用不限;
+  一年内不会运行的 cron(如 2 月 30 日)一律 400。
 - 执行记录(`scheduler_taskrun`)保留 `SCHEDULER_RUN_RETENTION_DAYS`(默认 30)天,失败(FAILURE)
   与丢失(LOST)的保留 `SCHEDULER_FAILED_RUN_RETENTION_DAYS`(默认 365)天;每个
   任务至少留 `SCHEDULER_RUN_KEEP_MIN`(默认 20)条;卡死的 RUNNING 超过任务的 max_runtime、
@@ -447,7 +449,7 @@ DC="docker compose -f docker-compose.yml -f docker-compose.production.yml"
   `scheduler.reap_stale_runs` 标成 LOST;worker 重启时它名下遗留的 RUNNING 也标 LOST。
 - 审计日志(`AuditLog`)默认保留 `AUDIT_LOG_RETENTION_DAYS`(默认 365)天,登录日志(`LoginLog`)保留
   `LOGIN_LOG_RETENTION_DAYS`(默认 180)天,由定时清理任务按租户删除过期行。**判决、处置(含受刑计划)、调拨(含联审)、
-  权限变更与永久删除灵魂的清单永久保留**,不受这个天数管(用户 2027-01-01;`apps/audit/retention.py`)。设为 `0`(或留空)表示
+  权限变更(含官员的角色、兼任、机构)与永久删除灵魂的清单永久保留**,不受这个天数管(用户 2027-01-01;`apps/audit/retention.py`)。设为 `0`(或留空)表示
   不清理;**升级到这个默认值后第一轮清理会删掉早于窗口的旧行**,要保留更久先在环境里设大或设 0。
 - **beat 只能起一个实例。** 两个 beat 读同一张调度表，会把每个任务派发两次。compose 里 `celery-beat`
   只有一份，**不要** `docker compose up --scale celery-beat=2`,也不要在另一台机器上对同一个库再起 beat。
@@ -740,7 +742,7 @@ curl -s -o /dev/null -w '%{http_code}\n' https://example.com/_matrix/key/v2/serv
 | `BACKUP_RETENTION_DAYS` | 本机 `./backups/` 保留天数 | 30 |
 | `BACKUP_OFFSITE_REMOTE` | rclone 目标(`s3:bucket/soulledger`、`sftp-box:/srv/sl-backups`…)。设了就在每次备份后 `rclone copy`;启动时自动 `apk add rclone` | 不设 = 无异地副本 |
 | `BACKUP_OFFSITE_RETENTION_DAYS` | 异地超过这么多天的 `soulledger_*` 被 `rclone delete --min-age` 删掉;`0` = 永不删(交给对象存储的生命周期规则) | 90 |
-| `OPS_ALERT_WEBHOOK_URL` | 告警出口。备份 / 恢复演练失败、定时任务失败、逾期、停用超过 3 天,webhook 放弃投递与邮件发不出去都 POST `{"text": …, "content": …}`(Slack / Mattermost 读 `text`,Discord 读 `content`) | 不设 = 只打印 / 只站内通知 |
+| `OPS_ALERT_WEBHOOK_URL` | 告警出口。备份 / 恢复演练失败、定时任务失败、逾期、停用(或调度不会再运行)超过 3 天,webhook 放弃投递与邮件发不出去都 POST `{"text": …, "content": …}`(Slack / Mattermost 读 `text`,Discord 读 `content`) | 不设 = 只打印 / 只站内通知 |
 
 - **异地目标还没定**(用户 2026-10-30:先不定)。没设 `BACKUP_OFFSITE_REMOTE` 时备份只在本机 `./backups/`,机器坏了备份一起坏。
 - rclone 的远端配置放在 compose 目录的 `./rclone/rclone.conf`(只读挂进容器,已在 `.gitignore`),

@@ -72,6 +72,26 @@ describe("/accept-invite", () => {
     expect(screen.queryByLabelText(/acceptInvite\.new_password/)).toBeNull();
   });
 
+  it("a closed hall is said at once, with no password form", async () => {
+    window.history.pushState({}, "", "/accept-invite?uid=abc&token=tok-12345678");
+    check.mockResolvedValue({ data: { state: "hall_inactive" } });
+    render(<AcceptInvitePage />);
+    expect(await screen.findByText("acceptInvite.hall_inactive_title")).toBeInTheDocument();
+    expect(screen.queryByTestId("accept-invite-form")).toBeNull();
+    expect(screen.queryByTestId("accept-invite-invalid")).toBeNull();
+  });
+
+  it("a hall closed while the form was open: the submit's 409 says the same", async () => {
+    window.history.pushState({}, "", "/accept-invite?uid=abc&token=tok-12345678");
+    accept.mockRejectedValue({ response: { status: 409, data: { code: "hall_inactive" } } });
+    render(<AcceptInvitePage />);
+    fireEvent.change(await screen.findByLabelText(/acceptInvite\.new_password/), { target: { value: "Str0ng-enough-pass!" } });
+    fireEvent.change(screen.getByLabelText(/acceptInvite\.confirm_password/), { target: { value: "Str0ng-enough-pass!" } });
+    fireEvent.click(screen.getByRole("button", { name: "acceptInvite.submit" }));
+    expect(await screen.findByTestId("accept-invite-hall-inactive")).toBeInTheDocument();
+    expect(screen.queryByTestId("accept-invite-form")).toBeNull();
+  });
+
   it("lists every reason a weak password is refused for", async () => {
     window.history.pushState({}, "", "/accept-invite?uid=abc&token=tok-12345678");
     accept.mockRejectedValue({ response: { status: 400, data: { code: "weak_password", errors: [{ field: "new_password", code: "too_short", detail: "x" }, { field: "new_password", code: "numeric", detail: "x" }] } } });
@@ -126,6 +146,14 @@ describe("OfficerHandoverDialog", () => {
     await pickTarget();
     expect(await screen.findByTestId("handover-blocked")).toHaveTextContent("officerHandover.problem.target_cannot_judge(bob)");
     expect(screen.getByTestId("handover-submit")).toBeDisabled();
+  });
+
+  it("names the sentence-plan requests that wait for the source, and does not count them as handed over", async () => {
+    preview.mockResolvedValue({ data: { judgments: 2, appeals: 0, appeals_returned_to_pool: 0, city_gods: [], letters: 0, sentence_requests: 1, problems: [] } });
+    renderDialog();
+    await pickTarget();
+    expect(await screen.findByTestId("handover-sentence-requests")).toHaveTextContent("officerHandover.sentence_requests(1,alice)");
+    expect(screen.getByTestId("handover-submit")).toHaveTextContent("officerHandover.submit_n(2)");
   });
 
   it("shows the empty sentence, not a table of zeros, when nothing is open", async () => {

@@ -3118,7 +3118,35 @@
       "grant_updated": "改了角色「{{role}}」的权限",
       "role_permissions": "改了角色「{{role}}」的权限",
       "role_scope": "改了角色「{{role}}」的数据范围",
-      "role_copied": "照着「{{source}}」新建了角色「{{role}}」"
+      "role_copied": "照着「{{source}}」新建了角色「{{role}}」",
+      "officer_reinvited": "管理员给 {{email}} 重发了官员邀请",
+      "officer_invited": "管理员邀请 {{email}} 当官员",
+      "officer_password_reset_by_admin": "管理员重置了官员的密码：旧密码作废，所有设备已退出，发出 24 小时内有效、只能用一次的设置链接",
+      "officer_invite_accepted": "通过邀请链接设置了密码",
+      "officer_setup_link_used": "通过管理员发的设置链接设置了密码",
+      "officer_reset_requested": "申请用邮箱重置密码，重置信已发出",
+      "officer_reset_done": "通过邮箱里的链接重置了密码",
+      "officer_password_changed": "修改了密码，其他设备已退出",
+      "officer_email_verified": "验证了邮箱",
+      "officer_password_help": "{{name}} 忘记密码求助，已通知 {{n}} 位能管理用户的官员",
+      "officer_device_signed_out": "退出了登录设备：{{device}}",
+      "officer_other_devices_signed_out": "退出了其他全部登录设备（{{n}} 台）",
+      "officer_session_ended": "强制退出了 {{name}} 的登录设备：{{device}}",
+      "officer_sessions_ended": "强制退出了 {{name}} 的全部登录设备（{{n}} 台）",
+      "device_login_on": "在这部手机上开启了指纹登录",
+      "device_login_off": "在这部手机上关闭了指纹登录",
+      "device_login_ended_password": "指纹登录失效：密码已修改或被重置",
+      "device_login_ended_signed_out": "指纹登录失效：登录设备已退出",
+      "device_login_ended_deactivated": "指纹登录失效：账号曾被停用",
+      "mfa_on": "开启了两步验证",
+      "mfa_off": "关闭了两步验证",
+      "mfa_codes_renewed": "重新生成了恢复码，旧码作废",
+      "mfa_reset_by_admin": "重置了两步验证 · 理由：{{reason}}",
+      "mfa_locked": "两步验证连续 {{n}} 次不通过，锁定 {{minutes}} 分钟",
+      "mfa_failed": "两步验证不通过",
+      "mfa_recovery_used": "用恢复码通过了两步验证",
+      "push_device_taken": "推送设备改由另一个账号登记（{{from}} → {{to}}）",
+      "officer_batch": "批量启用或停用了 {{n}} 个账号"
     },
     "filter_hall": "按殿",
     "all_halls": "全部殿",
@@ -3167,7 +3195,8 @@
       "failed": "没能载入权限变更，请重试",
       "extra_roles": "兼任角色",
       "organization": "机构",
-      "no_extra_roles": "没有兼任"
+      "no_extra_roles": "没有兼任",
+      "civilization": "文明"
     },
     "stats": {
       "scope_hall": "本殿全部历史 · 共 {{count}} 条",
@@ -3850,7 +3879,7 @@
     "title": "用户管理",
     "create_user": "新建用户",
     "edit_user": "编辑用户",
-    "search_placeholder": "搜索用户名或邮箱…",
+    "search_placeholder": "搜索用户名、显示名或邮箱…",
     "all_roles": "所有角色",
     "no_users": "暂无用户",
     "active": "启用",
@@ -3933,7 +3962,9 @@
         "target_outranks_caller": "对方的权限比你高",
         "already_active": "本来就是启用的",
         "already_inactive": "本来就是停用的"
-      }
+      },
+      "deactivate_title": "停用所选的 {{n}} 个账号？",
+      "deactivate_body": "这些账号的所有设备立即下线，之后不能登录；有邮箱的会收到一封信。手上还有在途的事的人不会停用。随时可以再启用。"
     },
     "reset_password": {
       "action": "重置密码",
@@ -4321,12 +4352,13 @@
     "others_unaffected": "其余几类不受影响",
     "exact_case": "案号完全一致",
     "no_results_title": "没有找到「{{q}}」",
-    "no_results_body": "灵魂按姓名搜；案件按案号开头几位、编号或灵魂姓名搜，例如 {{example}}；律条按条文、出处搜；官员按用户名、邮箱搜。",
+    "no_results_body": "灵魂按姓名搜；案件按案号开头几位、编号或灵魂姓名搜，例如 {{example}}；律条按条文、出处搜；官员按用户名、显示名、邮箱搜；殿按名称、代号搜。",
     "hint": "案号可以只输开头几位；输完整的（例如 {{example}}）会排在第一个。",
     "footer_new_tab": "新标签页",
     "announce_group": "{{group}} {{n}} 条",
     "group_users": "官员",
-    "view_all_users": "查看全部 {{n}} 个账号 →"
+    "view_all_users": "查看全部 {{n}} 个账号 →",
+    "group_halls": "殿"
   },
   "shortcuts": {
     "title": "键盘快捷键",
@@ -5145,7 +5177,8 @@
       "security": "安全",
       "wangsi_refile_days": "枉死申诉再提间隔（天）",
       "wangsi_refile_hint": "申诉判不属实之后，隔这么多天才能再提；0 到 365，留空用默认 7 天"
-    }
+    },
+    "show_all": "显示全部殿"
   },
   "table": {
     "empty": "暂无数据",
@@ -5313,7 +5346,7 @@
     },
     "flags": {
       "disabled": "已停用",
-      "critical": "只有系统管理员能停用",
+      "critical": "只有系统管理员能停用或改调度",
       "overdue": "超时未跑",
       "overdue_detail": "应于 {{time}} 运行，至今没有执行记录",
       "failures": "连续失败 {{count}} 次",
@@ -5386,7 +5419,8 @@
       "preview_none": "一年内不会运行",
       "saved": "调度已保存",
       "save_failed": "保存失败",
-      "too_frequent": "两次运行至少要隔 5 分钟"
+      "too_frequent": "两次运行至少要隔 5 分钟",
+      "never_runs": "一年内不会运行，请改调度"
     },
     "runs": {
       "title": "执行记录 · {{job}}",
@@ -7526,6 +7560,10 @@
       "title": "定时任务一直停用着",
       "body": "{{hall}}的定时任务「{{task}}」已停用 {{days}} 天。不是有意停用的话，请到「定时任务」页重新启用。"
     },
+    "scheduled_task_never_runs": {
+      "title": "定时任务按现在的调度不会运行",
+      "body": "{{hall}}的定时任务「{{task}}」开着，但按现在的调度一年内不会运行。请到「定时任务」页改调度。"
+    },
     "webhook_gave_up": {
       "title": "Webhook 送不出去，已放弃",
       "body": "{{hall}}发往 {{host}} 的 Webhook 重试后仍失败，有 {{count}} 条没有送到。对方恢复后，可以到 Webhook 页全部重投。"
@@ -8192,7 +8230,7 @@
       "request_closed": "这条请求已被处理",
       "not_home": "只有原属文明能这样做",
       "not_requester": "只有提出方能撤回",
-      "not_original_judge": "这项请求由原判官本人决定；原判官不在职，或请求就是原判官提的，由原属殿能改派案子的官员决定",
+      "not_original_judge": "这项请求由原判官本人决定；原判官不在职、不再有审判权，或请求就是原判官提的，由原属殿能改派案子的官员决定",
       "own_request": "这项请求是你提的，要由别的官员决定",
       "node_not_pending": "要减的站已经开始",
       "eternal_not_last": "永久刑期只能排在最后一站",
@@ -10007,7 +10045,8 @@
     "result_letters_kept": "{{n}} 封书信没有移交，仍在交出人名下（你没有回信权限）。",
     "role_prompt": "{{name}}手上有新角色办不了的事。改角色前先移交？手上所有在途的事会一起移交。",
     "submit_and_role_n": "移交 {{n}} 件并改角色",
-    "role_toast": "已移交并更新{{name}}的角色"
+    "role_toast": "已移交并更新{{name}}的角色",
+    "sentence_requests": "另有 {{n}} 个受刑计划请求等{{name}}批，不随案子移交。{{name}}停用、调离或不再有审判权后，由本殿能改派案子的官员批。"
   },
   "officerInvite": {
     "action": "邀请官员",
@@ -10051,7 +10090,9 @@
     "reset_invalid_body": "链接已过期或已用过。请联系管理员再重置一次。",
     "expired_title": "这个链接已过期",
     "expired_body": "请联系邀请你的管理员（邀请信里写了是谁），请对方在用户列表里点「重发邀请」。",
-    "reset_expired_body": "请联系本殿管理员，再重置一次密码。"
+    "reset_expired_body": "请联系本殿管理员，再重置一次密码。",
+    "hall_inactive_title": "该殿已停用",
+    "hall_inactive_body": "邀请你的殿现在停用，暂时不能接受邀请。殿重新启用后，在有效期内用同一个链接就能设置密码；有疑问请联系邀请你的管理员（邀请信里写了是谁）。"
   },
   "mengpoSoup": {
     "title": "孟婆汤",
@@ -10149,7 +10190,7 @@
       },
       "admin": "殿管理员"
     },
-    "deactivate_no_officers": "不能再邀请或新建官员。",
+    "deactivate_no_officers": "不能再邀请或新建官员，已发出的邀请也要等重新启用后才能接受。",
     "in_hand_intro": "手上还有这些，停用后照常办完：",
     "in_hand_judgments": "没审完的案件 {{n}} 件",
     "in_hand_todo": "等人处理的审批、调拨、来信等 {{n}} 件",

@@ -278,8 +278,8 @@ def trigger_manual(job: ScheduledJob, user) -> TaskRun:
 # Health: next run and overdue
 # ---------------------------------------------------------------------------
 
-def next_fire_after(periodic_task: PeriodicTask, reference):
-    """The first time this row's schedule fires strictly after `reference`.
+def next_cron_fire(schedule, reference):
+    """The first time this celery crontab fires strictly after `reference`.
 
     Uses celery's *parsed* crontab (the `minute` / `hour` / `day_of_week` /
     `day_of_month` / `month_of_year` sets on the TzAwareCrontab, so "*/5" and
@@ -291,28 +291,32 @@ def next_fire_after(periodic_task: PeriodicTask, reference):
     2026-09-17 when the full suite ran at 23:5x Asia/Shanghai and the tz test
     went red. A day-by-day search over the parsed sets has no such assumption.
 
-    Bounded: 367 days is enough for any month/day-of-month combination that
-    exists; a cron that never matches (e.g. Feb 30) returns None.
+    Bounded: None when it does not fire within 367 days -- never (30 February), or
+    not this year (29 February).
     """
+    tz = getattr(schedule, "tz", None) or ZoneInfo("UTC")
+    local = reference.astimezone(tz)
+    hours, minutes = sorted(schedule.hour), sorted(schedule.minute)
+    for day_offset in range(367):
+        day = local.date() + timedelta(days=day_offset)
+        if (
+            day.month not in schedule.month_of_year
+            or day.day not in schedule.day_of_month
+            or (day.isoweekday() % 7) not in schedule.day_of_week  # celery: Sunday == 0
+        ):
+            continue
+        for hour in hours:
+            for minute in minutes:
+                candidate = datetime(day.year, day.month, day.day, hour, minute, tzinfo=tz)
+                if candidate > local:
+                    return candidate.astimezone(ZoneInfo("UTC"))
+    return None
+
+
+def next_fire_after(periodic_task: PeriodicTask, reference):
+    """The first time this row's schedule fires strictly after `reference`; None when it does not within a year."""
     if periodic_task.crontab_id is not None:
-        schedule = periodic_task.crontab.schedule
-        tz = getattr(schedule, "tz", None) or ZoneInfo("UTC")
-        local = reference.astimezone(tz)
-        hours, minutes = sorted(schedule.hour), sorted(schedule.minute)
-        for day_offset in range(367):
-            day = local.date() + timedelta(days=day_offset)
-            if (
-                day.month not in schedule.month_of_year
-                or day.day not in schedule.day_of_month
-                or (day.isoweekday() % 7) not in schedule.day_of_week  # celery: Sunday == 0
-            ):
-                continue
-            for hour in hours:
-                for minute in minutes:
-                    candidate = datetime(day.year, day.month, day.day, hour, minute, tzinfo=tz)
-                    if candidate > local:
-                        return candidate.astimezone(ZoneInfo("UTC"))
-        return None
+        return next_cron_fire(periodic_task.crontab.schedule, reference)
     if periodic_task.interval_id is not None:
         return reference + periodic_task.interval.schedule.run_every
     return None
@@ -477,7 +481,8 @@ def alert_overdue(now=None) -> int:
 
 
 def alert_unrecovered(now=None) -> int:
-    """Once a day: the jobs whose last run still failed. Every 3 days: the jobs someone switched off and left off."""
+    """Once a day: the jobs whose last run still failed. Every 3 days: the jobs someone switched off and left off,
+    and the ones left on a schedule that never comes round (30 February): switched on, never overdue, never run."""
     now = now or timezone.now()
     alerted = 0
     failing = ScheduledJob.objects.filter(
@@ -487,17 +492,22 @@ def alert_unrecovered(now=None) -> int:
         job.save(update_fields=["last_alerted_at"])
         _tell_failed(job, job.runs.filter(status=RunStatus.FAILURE).order_by("-queued_at").first())
         alerted += 1
-    # `date_changed`: the save that switched it off, or any later edit.
     since = now - DISABLED_REMIND_AFTER
-    off = ScheduledJob.objects.filter(periodic_task__enabled=False, periodic_task__date_changed__lte=since).filter(
-        Q(disabled_alerted_at__isnull=True) | Q(disabled_alerted_at__lte=since))
-    for job in off.select_related("periodic_task", "tenant"):
+    for job in ScheduledJob.objects.select_related("periodic_task__crontab", "periodic_task__interval", "tenant"):
+        pt = job.periodic_task
+        if pt.enabled and next_fire_after(pt, now) is not None:
+            if job.disabled_alerted_at is not None:
+                job.disabled_alerted_at = None
+                job.save(update_fields=["disabled_alerted_at"])
+            continue
+        # `date_changed`: the save that stopped it, or any later edit.
+        if pt.date_changed > since or (job.disabled_alerted_at is not None and job.disabled_alerted_at > since):
+            continue
         job.disabled_alerted_at = now
         job.save(update_fields=["disabled_alerted_at"])
-        _notify(job, "scheduled_task_disabled", days=(now - job.periodic_task.date_changed).days)
+        _notify(job, "scheduled_task_never_runs" if pt.enabled else "scheduled_task_disabled",
+                days=(now - pt.date_changed).days)
         alerted += 1
-    ScheduledJob.objects.filter(periodic_task__enabled=True, disabled_alerted_at__isnull=False).update(
-        disabled_alerted_at=None)
     return alerted
 
 

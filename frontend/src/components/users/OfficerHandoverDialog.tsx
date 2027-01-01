@@ -19,8 +19,8 @@ import { Button } from "@/src/components/ui/Button";
 import { SelectField } from "@/src/components/ui/Field";
 import { showToast } from "@/src/components/ui/Toast";
 
-/** 预览里一共有几件会动:申诉退回待复核的那几件也算(它们换了复核人,只是清空)。 */
-export function previewTotal(p: Omit<HandoverPreview, "problems" | "letters_kept">): number {
+/** 预览里一共有几件会动:申诉退回待复核的那几件也算(它们换了复核人,只是清空);等他批的受刑请求不移交,不算。 */
+export function previewTotal(p: Omit<HandoverPreview, "problems" | "letters_kept" | "sentence_requests">): number {
   return p.judgments + p.appeals + p.appeals_returned_to_pool + p.city_gods.length + p.letters;
 }
 
@@ -32,6 +32,8 @@ const name = (u: { display_name?: string; username?: string }) => u.display_name
  * 有 `problems`(或提交时真收到 409)= 少见的真阻断,danger 框、接手人描红、提交置灰;全 0 = `empty`、提交置灰。
  * 提交按钮写总件数。结果写实际件数:比预览少才有 `result_fewer`,有申诉回池才有 `result_pool`。
  * 操作人不持 soul_inbox.reply 时后端只移交其余三类,`letters_kept` 封书信留在交出人名下:预览与结果各说一句。
+ *
+ * 等交出人批的受刑请求(`sentence_requests`)也不移交:他停用、调离或不再有审判权后由本殿能改派案子的人批,预览说一句。
  *
  * 不带 `from`:从审判队列进来(持 judgment.assign 的殿主,rbac-web M-7),交出人也在下拉里选。
  * 人选来自 `GET /judgment/handover/officers/`(judgment.assign,本殿在职官员),不是 `users/`(ADMIN + user.manage)。
@@ -252,6 +254,12 @@ export function OfficerHandoverDialog({ from, onClose, deactivate = false, chang
           <p className="text-sm text-[oklch(var(--color-ink))]" data-testid="handover-letters-kept">
             <span aria-hidden="true">! </span>
             {t("officerHandover.letters_kept", { n: String(preview.letters_kept), name: source ? name(source) : "" })}
+          </p>
+        )}
+        {preview && !previewQuery.isFetching && (preview.sentence_requests ?? 0) > 0 && (
+          <p className="text-sm text-[oklch(var(--color-ink))]" data-testid="handover-sentence-requests">
+            <span aria-hidden="true">! </span>
+            {t("officerHandover.sentence_requests", { n: String(preview.sentence_requests), name: source ? name(source) : "" })}
           </p>
         )}
         {preview && !previewQuery.isFetching && total === 0 && problems.length === 0 && (

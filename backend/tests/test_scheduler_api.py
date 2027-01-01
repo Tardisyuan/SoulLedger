@@ -246,13 +246,32 @@ def test_only_system_admin_switches_a_critical_job_off(api_client, judge_with_ma
     assert (refused.status_code, refused.data["code"]) == (403, "critical_job")
     assert PeriodicTask.objects.get(pk=job.periodic_task_id).enabled is True
     assert api_client.get(url, **_bearer(judge_with_manage)).data["critical"] is True
-    # 改时刻、重新启用照旧;不关键的任务照旧能停。
-    assert api_client.patch(url, {"hour": "4"}, format="json", **_bearer(judge_with_manage)).status_code == 200
+    # 改调度同样能让它停下(R6-N2:2 月 30 日),所以也只许系统管理员;夹在「启用」里一起发也不行。
+    for body in ({"hour": "4"}, {"timezone": "Asia/Tokyo"}, {"month_of_year": "1", "day_of_month": "1"},
+                 {"enabled": True, "hour": "4"}):
+        refused = api_client.patch(url, body, format="json", **_bearer(judge_with_manage))
+        assert (refused.status_code, refused.data["code"]) == (403, "critical_job"), body
+    assert api_client.patch(url, {"hour": "4"}, format="json", **_bearer(admin_user)).status_code == 200
+    # 重新启用照旧;不关键的任务照旧能停。
     assert api_client.patch(url, {"enabled": False}, format="json", **_bearer(admin_user)).status_code == 200
     assert api_client.patch(url, {"enabled": True}, format="json", **_bearer(judge_with_manage)).status_code == 200
     plain = f"{JOBS}{synced['cn'].pk}/"
     assert api_client.get(plain, **_bearer(judge_with_manage)).data["critical"] is False
     assert api_client.patch(plain, {"enabled": False}, format="json", **_bearer(judge_with_manage)).status_code == 200
+
+
+@pytest.mark.django_db
+def test_a_schedule_that_never_comes_round_is_refused_for_everyone(api_client, admin_user, judge_with_manage, synced):
+    """R6-N2:2 月 30 日从前存得进去,「启用」为真、下次运行为空,不算超时也不算停用。变异:去掉 `cron_never_runs` → 红。"""
+    url = f"{JOBS}{synced['cn'].pk}/"
+    before = PeriodicTask.objects.get(pk=synced["cn"].periodic_task_id).crontab_id
+    for user in (admin_user, judge_with_manage):
+        resp = api_client.patch(url, {"day_of_month": "30", "month_of_year": "2"}, format="json", **_bearer(user))
+        assert resp.status_code == 400, resp.content
+        assert [(e["field"], e["code"]) for e in resp.data["errors"]] == [("cron", "cron_never_runs")]
+    assert PeriodicTask.objects.get(pk=synced["cn"].periodic_task_id).crontab_id == before
+    yearly = api_client.patch(url, {"day_of_month": "1", "month_of_year": "1"}, format="json", **_bearer(judge_with_manage))
+    assert yearly.status_code == 200 and yearly.data["next_run_at"]
 
 
 def test_the_jobs_souls_wait_on_are_the_critical_ones():

@@ -23,6 +23,7 @@ from apps.core.viewsets import CodenameViewSetMixin
 from apps.soul_assist.throttles import OfficerAssistThrottle
 
 from .models import AuditAction, AuditLog
+from .retention import OFFICER_GRANTS
 from .serializers import (
     AuditActionOptionSerializer,
     AuditLogDetailSerializer,
@@ -369,17 +370,14 @@ class AuditLogViewSet(CodenameViewSetMixin, viewsets.ReadOnlyModelViewSet):
         # `rolepermission` row and `menu` every `menubutton` row, so the page had to
         # re-filter what it got and its 「显示更多」 / 500-row cap counted rows it hid.
         # The docstring above is left as is: it is copied into the committed OpenAPI schema.
-        # What an officer may do also follows from their role, extra roles and unit (DECISIONS 5-U7). A `user` row
-        # about anything else (a display name, an e-mail) is not a permission change.
-        officer_grants = Q(resource="user", changes__has_any_keys=["role", "extra_roles", "organization"])
         resource_filter = request.query_params.get('resource')
         if resource_filter == "user":
-            qs = qs.filter(officer_grants)
+            qs = qs.filter(OFFICER_GRANTS)
         elif resource_filter:
             qs = qs.filter(resource=resource_filter)
         else:
             # Default: only permission-related resources
-            qs = qs.filter(Q(resource__in=permission_resources) | officer_grants)
+            qs = qs.filter(Q(resource__in=permission_resources) | OFFICER_GRANTS)
 
         action_filter = request.query_params.get('action')
         if action_filter:
