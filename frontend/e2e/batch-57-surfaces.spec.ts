@@ -406,7 +406,7 @@ test.describe("审判台 · 地府", () => {
 
 test.describe("审判台 · 埃及称心", () => {
   const EG_ID = "e9e9e9e9-e9e9-4e9e-8e9e-e9e9e9e9e9e9";
-  const EG_CASE = { ...OPENED_JUDGMENT, id: EG_ID, case_number: "EG-2026-0001", civilization: "EGYPTIAN", judgment_method: "HEART_WEIGHING" };
+  const EG_CASE = { ...OPENED_JUDGMENT, id: EG_ID, case_number: "EG-2026-0001", civilization: "EGYPTIAN", judgment_method: "HEART_WEIGHING", claimed_by: 1 };
   /** 42 条:§1 如实、§2 不实,其余未记。 */
   function confessions() {
     const items = Array.from({ length: 42 }, (_, i) => {
