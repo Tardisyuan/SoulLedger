@@ -180,14 +180,15 @@ test("393px: the soul entrance fills the screen under a 40px strip, nothing over
 
 test.describe("in English", () => {
   test.use({ locale: "en-US" });
-  // Egypt's Field of Reeds is the one near-full realm in the recordings: its 「◐ nearly full」 sat in a 44px box sized for
+  // The Hall of Two Truths is the one full realm in the recordings (the Field of Reeds was, until an eternal realm lost
+  // its capacity, 2027-01-01): a 「◐ nearly full」 sat in a 44px box sized for
   // 「◐ 将满」 and spilled 35px past the card, so the phone's layout viewport grew to 399 and the door bar ended below the
   // screen. On a phone that shows as innerWidth, not as scrollWidth - innerWidth (the viewport grows to fit), so read both.
   test("393px: the Egyptian realms page does not widen the page", async ({ page }) => {
     await enter(page, "judge_eg");
     await page.goto("/realms");
-    // Near-full or full, whichever the recording holds (2026-11-14: the re-record has Aaru at 11 / 11, so 「■ full」).
-    await expect(page.locator('[data-realm-card="EG_AARU"] [data-load]')).toBeVisible();
+    // Near-full or full, whichever the recording holds (`seed_capacities`).
+    await expect(page.locator('[data-realm-card="EG_HALL_TWO_TRUTHS"] [data-load]')).toBeVisible();
     await page.getByTestId("underworld-map").locator("svg").first().waitFor();
     const { inner, scroll } = await page.evaluate(() => ({ inner: window.innerWidth, scroll: document.documentElement.scrollWidth }));
     expect(inner).toBe(393);

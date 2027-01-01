@@ -82,6 +82,8 @@ export function tourOf(rec: Recording): Tour | null {
   const desk = judgment ? `/judgment/${judgment.id}` : "/desk";
   const flow = rowsNow(rec, "/workflows/").find((w) => w.soul === soul?.id && w.case_type !== "REBIRTH_APPLICATION");
   const flowRoute = flow ? `/workflow/${flow.id}` : "/workflow";
+  // The third stop of 希腊冥界流程 (拉达曼迪斯), as this recording's language names it.
+  const forkName = (flow?.nodes as { node_order: number; node_name: string }[] | undefined)?.find((node) => node.node_order === 3)?.node_name ?? "拉达曼迪斯";
   const decision = "[data-testid='current-decision']";
   const death: TourStep = { n: 1, target: "death", route: soulRoute, css: "[data-testid='soul-state']" };
   const timeline = "main [data-testid='soul-route'], main ol";
@@ -111,7 +113,7 @@ export function tourOf(rec: Recording): Tour | null {
     gr: [
       death,
       { n: 2, target: "ferry", route: soulRoute, css: "[data-testid='soul-ferry-passage'], [data-testid='soul-identity']" },
-      { n: 3, target: "workflow_fork", route: flowRoute, text: "Rhadamanthus", up: "ol, ul" },
+      { n: 3, target: "workflow_fork", route: flowRoute, text: forkName, up: "ol, ul" },
       { n: 4, target: "disposition", route: "/disposition", css: "main section" },
       { n: 5, target: "timeline", route: soulRoute, css: timeline },
       { n: 6, target: "rebirth", route: "/rebirths", text: named },

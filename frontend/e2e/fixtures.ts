@@ -1822,6 +1822,10 @@ export class ApiMock {
     this.on("GET", "/auth/sessions/", [
       { id: "11111111-1111-4111-8111-111111111111", label: "macOS · Safari", method: "password", last_seen_at: "2026-10-15T09:00:00Z", current: true, trusted_until: null },
     ]);
+    // 个人中心「最近登录」: a bare list, newest first.
+    this.on("GET", "/auth/profile/logins/", [
+      { id: 1, user: TEST_USER.id, username: TEST_USER.username, status: "SUCCESS", ip_address: "192.0.2.10", user_agent: "Safari", failure_reason: "", timestamp: "2026-10-15T09:00:00Z" },
+    ]);
     this.on("GET", "/auth/mfa/status/", {
       enabled: false, required: false, confirmed_at: null, last_used_at: null, last_used_method: "", recovery_codes_remaining: 0,
     });

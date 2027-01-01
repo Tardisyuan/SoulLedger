@@ -20,7 +20,7 @@ function localIso(daysAgo: number): string {
 }
 
 /** 列表里的写法:「12月18日」(不是今年时前面还有年份)。 */
-const listDate = (iso: string) => `${Number(iso.slice(5, 7))}月${Number(iso.slice(8, 10))}日`;
+const listDate = (iso: string) => `${iso.slice(0, 4) === String(new Date().getFullYear()) ? "" : `${iso.slice(0, 4)}年`}${Number(iso.slice(5, 7))}月${Number(iso.slice(8, 10))}日`;
 
 const SOUL_ID = SOULS[0].id;
 const SOUL_PATH = `/souls/${SOUL_ID}/`;

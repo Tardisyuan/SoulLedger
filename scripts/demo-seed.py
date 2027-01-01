@@ -1096,10 +1096,10 @@ def write_lives():
 def seed_capacities():
     """Room per station, so /realms draws its occupancy bars (Design batch 25 §五.1, 2026-11-10). The mythology seeding
     leaves `Realm.capacity` empty on purpose (apps/actors/mythology/seeding.py NOT_SEEDED: it is operational, no
-    source gives it); a hall would set it. 12 everywhere, and 11 at the Field of Reeds, where the demo keeps ten
-    souls — one station past 90 %, so the red mark has something to show."""
-    Realm.all_objects.update(capacity=12)
-    Realm.all_objects.filter(realm_code="EG_AARU").update(capacity=11)
+    source gives it); a hall would set it. 12 everywhere but the eternal realms, which have none, and 4 at the
+    Hall of Two Truths, where the demo keeps four souls — one station past 90 %, so the red mark has something to show."""
+    Realm.all_objects.filter(is_eternal=False).update(capacity=12)
+    Realm.all_objects.filter(realm_code="EG_HALL_TWO_TRUTHS").update(capacity=4)
 
 
 def seed_audit(users):

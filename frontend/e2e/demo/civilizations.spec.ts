@@ -146,7 +146,8 @@ test("China: the ten courts, the stations, Meng Po", async ({ page }) => {
 const NO_REBIRTH = /轮回|转世|转生|rebirth|reincarnat/i;
 /** Copy that really does say there is none, and the app's fixed labels that apply to every civilization. */
 // 「不轮回」: the hatched fourth cell of the soul's stage bar (Design batch 25, user 2026-11-10) — it says there is none.
-const SAYS_THERE_IS_NONE = /没有转生|没有转世|无转世|不轮回|no rebirth/i;
+// 「不再转生」: the 去处已定 notice, for a soul whose plan has run out.
+const SAYS_THERE_IS_NONE = /没有转生|没有转世|无转世|不轮回|不再转生|no rebirth/i;
 for (const role of ["judge_eu", "judge_eg"] as Role[]) {
   test.describe(`${role}: its afterlife has no wheel`, () => {
     const rec = recording(role);
@@ -447,7 +448,7 @@ test("Greece: the tour's second step lights the crossing line, the third the jud
   await expect(page.getByTestId("soul-ferry-passage")).toHaveClass(/demo-tour-target/);
   await page.getByTestId("demo-tour-next").click();
   await expect(page).toHaveURL(/\/workflow\//);
-  await expect(page.locator(".demo-tour-target")).toContainText("Rhadamanthus");
+  await expect(page.locator(".demo-tour-target")).toContainText("拉达曼迪斯");
 });
 
 // v4 第十批第 1 条: the band under the cards shows the soul app in a phone, and leads back to the same underworld's judge.
