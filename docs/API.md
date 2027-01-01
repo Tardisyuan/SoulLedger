@@ -151,6 +151,8 @@ and the soul's `baptism` is `UNBAPTISED` / `BEFORE_CHRIST`, 2026-11-13).
 | GET | /judgment/queue-counts/ | Case count per queue group, one query |
 | GET | /judgment/assignable-officers/ | Officers a case can be reassigned to (unpaginated) |
 | POST | /judgment/{id}/request-reassign/ | Ask the case's tenant ADMIN to reassign it (when no one else can take it) |
+| POST | /judgment/{id}/request-rehearing/ | The claimant asks the hall lead to agree to a third or later rehearing (`{"reason": "…"}`, `judgment.execute`). 409 `rehearing_needs_no_consent`, `wavering_used`, `request_pending`, `not_claimed`; 403 `not_claimant` |
+| POST | /judgment/{id}/decide-rehearing/ | Agree or refuse (`{"approve": true\|false, "reason": "…"}`, `judgment.assign`; refusing needs the reason, 400 `reason_required`). 409 `request_closed`. The detail carries `rehearing` |
 | PATCH | /judgment/{id}/draft/ | Autosave verdict text, chosen verdict and draft destination; 409 on a conflicting save |
 | GET | /judgment/{id}/precedents/ | Ranked precedent list (unpaginated, list filters do not apply) |
 | GET/POST | /judgment/{id}/citations/ | The statutes a judgment is founded on / cite one (`{"statute": "<uuid>", "note": ""}`) |
@@ -231,7 +233,9 @@ path, else 400 `rebirth_continent_not_applicable`.
 ### Judgment rules added 2027-01-01
 
 - Rehearing: the Egyptian scale wavers at most once per case (409 `wavering_used`); elsewhere the third rehearing and
-  later need `judgment.assign` (403 `retry_needs_lead`). The new case goes back to the same judge.
+  later need the hall lead's consent (403 `retry_needs_lead`): the claimant asks with `request-rehearing/`, an officer
+  holding `judgment.assign` answers with `decide-rehearing/`, and the claimant seals it. The consent is for that one
+  case. An officer holding `judgment.assign` may seal without asking. The new case goes back to the same judge.
 - Egypt: every denial is heard before the seal (409 `denials_unheard`), and there is no appeal (`no_appeal_in_two_truths`).
   A PASSED judgment is not appealable anywhere (`passed_not_appealable`).
 - `POST judgment/{id}/withdraw-conclusion/` takes a required `reason`; it also undoes an early death marked in error

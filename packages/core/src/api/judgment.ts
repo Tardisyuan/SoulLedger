@@ -271,6 +271,14 @@ export interface JudgmentDetail extends Judgment {
   disposition?: Schemas["JudgmentDispositionSummary"] | null;
   /** 欧洲:按已采信的罪此刻落不了的裁决 → 拒绝码(`sentence_plan.errors.*`);没有是空的。 */
   barred_verdicts?: Schemas["JudgmentDetail"]["barred_verdicts"];
+  /** 第三次起的再审要殿管理员同意(用户 2027-01-01):提请与答复;没提请过、或别的殿在看为 null。 */
+  rehearing?: {
+    state: "PENDING" | "APPROVED" | "REFUSED";
+    requested_at: string;
+    requested_by_name: string | null;
+    reason: string;
+    decision_note: string;
+  } | null;
 }
 
 export interface EvidenceRulingPayload {
@@ -880,6 +888,12 @@ export const judgmentApi = {
    */
   requestReassign: (id: string, reason?: string) =>
     api.post<Schemas["JudgmentReassignRequestResult"]>(`/judgment/${id}/request-reassign/`, reason ? { reason } : {}),
+  /** 提请殿管理员同意再审(第三次起;`barred_verdicts.RETRY === "retry_needs_lead"`)。认领人,理由必填。 */
+  requestRehearing: (id: string, reason: string) =>
+    api.post<Judgment>(`/judgment/${id}/request-rehearing/`, { reason }),
+  /** 同意或驳回(要 `judgment.assign`);驳回要写理由(400 `reason_required`)。 */
+  decideRehearing: (id: string, approve: boolean, reason?: string) =>
+    api.post<Judgment>(`/judgment/${id}/decide-rehearing/`, reason ? { approve, reason } : { approve }),
   defer: (id: string, reason: string) => api.post<Judgment>(`/judgment/${id}/defer/`, { reason }),
   undefer: (id: string, reason?: string) => api.post<Judgment>(`/judgment/${id}/undefer/`, reason ? { reason } : {}),
   batch: (payload: JudgmentBatchPayload) => api.post<JudgmentBatchResult>("/judgment/batch/", payload),

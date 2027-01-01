@@ -2156,7 +2156,7 @@
       "sentence_requests": "去处请求待批",
       "reports": "举报待处理",
       "pick_nodes": "待我选站 · 外域流程",
-      "reassign_requests": "改派请求",
+      "reassign_requests": "改派与再审请求",
       "go_pick": "选站 →",
       "sentence_requests_by_civ": {
         "cn": "受刑请求待批"
@@ -2599,7 +2599,11 @@
         "generic": "操作未能完成",
         "assignee_out_of_scope": "对方的数据范围看不到这条数据",
         "defer_reason_required": "写一句理由，才能放进待定",
-        "claim_limit": "你手上已有 {{limit}} 件未结案的案子，先结掉或放回一件"
+        "claim_limit": "你手上已有 {{limit}} 件未结案的案子，先结掉或放回一件",
+        "rehearing_needs_no_consent": "这件案子再审还不用殿管理员同意",
+        "request_pending": "已经提请过，等殿管理员答复",
+        "request_closed": "这个提请已经有了答复",
+        "reason_required": "驳回要写理由"
       },
       "held_short": "到期后可认领",
       "held": "这桩审判候至 {{date}}：灵魂在枉死城，到那天才能认领。",
@@ -3006,6 +3010,18 @@
       "verdict": "判决",
       "note": "按「落印」当场提交。",
       "back": "返回"
+    },
+    "rehearing": {
+      "ask": "提请再审",
+      "reason": "再审的理由",
+      "waiting": "等殿管理员同意再审：{{name}}，{{time}}",
+      "approved": "殿管理员已同意再审，可以判「重审」并落印。",
+      "refused": "殿管理员没有同意再审。理由：{{reason}}",
+      "approve": "同意",
+      "refuse": "驳回",
+      "refuse_reason": "驳回的理由",
+      "sent": "已提请，等殿管理员答复",
+      "decided": "已答复，提请的判官会收到通知"
     }
   },
   "audit": {
@@ -7823,6 +7839,22 @@
     "judgment_case_reopened_for_you": {
       "title": "案件已重开",
       "body": "{{by}} 重开了你落印的案件 {{soul}}，原结论作废，新案等待审理。"
+    },
+    "judgment_rehearing_requested": {
+      "title": "提请再审",
+      "body": "{{by}} 提请把案件 {{soul}} 再重审一次，要你同意。理由：{{reason}}"
+    },
+    "judgment_rehearing_approved": {
+      "title": "再审已同意",
+      "body": "{{by}} 同意把案件 {{soul}} 再重审一次，现在可以落印。"
+    },
+    "judgment_rehearing_refused": {
+      "title": "再审被驳回",
+      "body": "{{by}} 没有同意把案件 {{soul}} 再重审。理由：{{reason}}"
+    },
+    "judgment_sealed_for_you": {
+      "title": "案件已由别人落印",
+      "body": "你认领的案件 {{soul}} 已由 {{by}} 落印。"
     }
   },
   "social_moderation": {
@@ -8234,7 +8266,7 @@
       "untruthful_confession": "有否定告白记为「不实」：不能判通过。天平还没有摇摆过的，可判天平摇摆，另开一次称量。",
       "five_heinous_must_fail": "罪目是五逆：直入阿鼻，不能判通过。",
       "wavering_used": "天平已经摇摆过一次，这次必须判：不能再重称，也不能退回重审。",
-      "retry_needs_lead": "这件案子已经重审过两次，再重审要由殿管理员落印。",
+      "retry_needs_lead": "这件案子已经重审过两次：再重审要先写理由提请殿管理员同意，同意后再落印。",
       "denials_unheard": "42 条否定告白还没听完，全部记录后才能落印。",
       "heresy_cannot_pass": "这个灵魂登记为否认灵魂不灭，异端成立，不能判通过。",
       "heresy_no_purgatory": "这个灵魂登记为否认灵魂不灭，也没有登记临终悔改：不能判炼狱，只能判不通过。"

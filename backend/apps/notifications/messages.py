@@ -45,6 +45,10 @@ MESSAGES = {
         },
         "judgment_flow_ended_for_you": {"title": "审批流程被结束", "body": "{{by}} 结束了你落印的案件 {{soul}} 的审批流程，处置暂停执行。理由：{{reason}}"},
         "judgment_case_reopened_for_you": {"title": "案件已重开", "body": "{{by}} 重开了你落印的案件 {{soul}}，原结论作废，新案等待审理。"},
+        "judgment_rehearing_requested": {"title": "提请再审", "body": "{{by}} 提请把案件 {{soul}} 再重审一次，要你同意。理由：{{reason}}"},
+        "judgment_rehearing_approved": {"title": "再审已同意", "body": "{{by}} 同意把案件 {{soul}} 再重审一次，现在可以落印。"},
+        "judgment_rehearing_refused": {"title": "再审被驳回", "body": "{{by}} 没有同意把案件 {{soul}} 再重审。理由：{{reason}}"},
+        "judgment_sealed_for_you": {"title": "案件已由别人落印", "body": "你认领的案件 {{soul}} 已由 {{by}} 落印。"},
         "judgment_reassigned_away": {"title": "案件已改派", "body": "{{by}} 把你手上的案件 {{soul}} 改派给了 {{to}}。理由：{{reason}}"},
         "judgment_released_for_you": {"title": "案件已被放回", "body": "{{by}} 替你放回了案件 {{soul}}，它回到了待认领。理由：{{reason}}"},
         "judgment_deferred_for_you": {"title": "案件已放进待定", "body": "{{by}} 把你手上的案件 {{soul}} 放进了待定。理由：{{reason}}"},
@@ -179,6 +183,10 @@ MESSAGES = {
         },
         "judgment_flow_ended_for_you": {"title": "Approval flow ended", "body": "{{by}} ended the approval flow of {{soul}}, a case you sealed; its disposition is on hold. Reason: {{reason}}"},
         "judgment_case_reopened_for_you": {"title": "Case reopened", "body": "{{by}} reopened the case of {{soul}} that you sealed; the earlier verdict is void and a new case is open."},
+        "judgment_rehearing_requested": {"title": "Another hearing requested", "body": "{{by}} asks for your consent to hear the case of {{soul}} again. Reason: {{reason}}"},
+        "judgment_rehearing_approved": {"title": "Another hearing approved", "body": "{{by}} agreed to another hearing of the case of {{soul}}. You may seal it now."},
+        "judgment_rehearing_refused": {"title": "Another hearing refused", "body": "{{by}} did not agree to another hearing of the case of {{soul}}. Reason: {{reason}}"},
+        "judgment_sealed_for_you": {"title": "Case sealed by someone else", "body": "{{by}} sealed the case of {{soul}} that you had claimed."},
         "judgment_reassigned_away": {"title": "Case reassigned", "body": "{{by}} reassigned your case of {{soul}} to {{to}}. Reason: {{reason}}"},
         "judgment_released_for_you": {"title": "Case released", "body": "{{by}} released your case of {{soul}}; it is unclaimed again. Reason: {{reason}}"},
         "judgment_deferred_for_you": {"title": "Case deferred", "body": "{{by}} deferred your case of {{soul}}. Reason: {{reason}}"},
@@ -435,7 +443,9 @@ VARIANTS = {
     # 暂居地结修正审判时要的计划变更,计划那时不收(已有待决请求等):原属殿判官收这一句(apps/dispatch/transfer.py)。
     "sentence_request_pending": {"sentence_request_not_filed"},
     # 请求改派带了理由(手机端必填)就用带「理由」的句子;网页不带理由,旧通知也没有,仍是原句。
-    "judgment_reassign_requested": {"judgment_reassign_requested_with_reason"},
+    "judgment_reassign_requested": {"judgment_reassign_requested_with_reason",
+                                    # 再审第三次起,判官提请殿管理员同意(apps/judgment/rehearing.py)。
+                                    "judgment_rehearing_requested"},
     # 同一个 WORKFLOW_ASSIGNED 还用于知会节点经过、超时提醒 / 转交(`params["category"]` 另管通知类别)。
     # 第四十三批:选站待办、门口等待、逾期、加减站、撤回(apps/workflow/segments.py)也走 WORKFLOW_ASSIGNED。
     "workflow_assigned": {"workflow_node_passed", "workflow_timeout_reminder", "workflow_timeout_escalated",
@@ -461,7 +471,10 @@ VARIANTS = {
                                  # 落印判官:管理员结束了流程、重开了被结束的案(2027-01-01)。
                                  "judgment_flow_ended_for_you", "judgment_case_reopened_for_you",
                                  # 原属殿强制召回,超期的案子作废(同上文件::_tell_recalled)。
-                                 "judgment_voided_by_recall"},
+                                 "judgment_voided_by_recall",
+                                 # 提请再审的答复;别人替认领的判官落了印(2027-01-01)。
+                                 "judgment_rehearing_approved", "judgment_rehearing_refused",
+                                 "judgment_sealed_for_you"},
     "city_god_case_received": {"city_god_case_corrected"},
     "judgment_approval_passed": {"judgment_approval_rejected", "judgment_approval_rejected_reopened",
                                  "late_record_filed", "late_record_returned",

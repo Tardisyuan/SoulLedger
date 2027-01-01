@@ -2156,7 +2156,7 @@
       "sentence_requests": "Placement plan requests",
       "reports": "Reports to review",
       "pick_nodes": "Stations to pick · other realms' flows",
-      "reassign_requests": "Reassign requests",
+      "reassign_requests": "Reassign and rehearing requests",
       "go_pick": "Pick →",
       "sentence_requests_by_civ": {
         "cn": "Sentence plan requests"
@@ -2599,7 +2599,11 @@
         "generic": "The action did not go through",
         "assignee_out_of_scope": "That officer’s data scope cannot see this record",
         "defer_reason_required": "Write a reason to move it to Deferred",
-        "claim_limit": "You already hold {{limit}} open cases; conclude one or put one back first"
+        "claim_limit": "You already hold {{limit}} open cases; conclude one or put one back first",
+        "rehearing_needs_no_consent": "This case needs no consent to be heard again",
+        "request_pending": "Already requested; waiting for the hall administrator",
+        "request_closed": "This request has been answered already",
+        "reason_required": "Say why it is refused"
       },
       "held_short": "Can be claimed after that date",
       "held": "This judgment is held until {{date}}: the soul is in the City of Wrongful Death and can’t be claimed before then.",
@@ -3006,6 +3010,18 @@
       "verdict": "Verdict",
       "note": "Seal sends it at once.",
       "back": "Back"
+    },
+    "rehearing": {
+      "ask": "Ask for another hearing",
+      "reason": "Reason for another hearing",
+      "waiting": "Waiting for the hall administrator to agree to another hearing: {{name}}, {{time}}",
+      "approved": "The hall administrator agreed to another hearing. You may choose Retry and seal it.",
+      "refused": "The hall administrator did not agree to another hearing. Reason: {{reason}}",
+      "approve": "Agree",
+      "refuse": "Refuse",
+      "refuse_reason": "Reason for refusing",
+      "sent": "Request sent to the hall administrator",
+      "decided": "Answered; the judge will be told"
     }
   },
   "audit": {
@@ -7823,6 +7839,22 @@
     "judgment_case_reopened_for_you": {
       "title": "Case reopened",
       "body": "{{by}} reopened the case of {{soul}} that you sealed; the earlier verdict is void and a new case is open."
+    },
+    "judgment_rehearing_requested": {
+      "title": "Another hearing requested",
+      "body": "{{by}} asks for your consent to hear the case of {{soul}} again. Reason: {{reason}}"
+    },
+    "judgment_rehearing_approved": {
+      "title": "Another hearing approved",
+      "body": "{{by}} agreed to another hearing of the case of {{soul}}. You may seal it now."
+    },
+    "judgment_rehearing_refused": {
+      "title": "Another hearing refused",
+      "body": "{{by}} did not agree to another hearing of the case of {{soul}}. Reason: {{reason}}"
+    },
+    "judgment_sealed_for_you": {
+      "title": "Case sealed by someone else",
+      "body": "{{by}} sealed the case of {{soul}} that you had claimed."
     }
   },
   "social_moderation": {
@@ -8234,7 +8266,7 @@
       "untruthful_confession": "A denial was recorded as untrue, so the verdict cannot be Passed. If the scale has not wavered yet, it may waver and weigh again.",
       "five_heinous_must_fail": "The offence is one of the five heinous crimes: the verdict cannot be passed.",
       "wavering_used": "The scale has wavered once already: judge now. It cannot be weighed or heard again.",
-      "retry_needs_lead": "This case has been heard again twice; another rehearing must be sealed by the hall administrator.",
+      "retry_needs_lead": "This case has been heard again twice. Ask the hall administrator first, with a reason; once they agree, you may seal another rehearing.",
       "denials_unheard": "Not all 42 denials have been heard; record every one before sealing.",
       "heresy_cannot_pass": "This soul is recorded as denying immortality: the heresy stands and the verdict cannot be Passed.",
       "heresy_no_purgatory": "This soul is recorded as denying immortality, with no repentance before death on record: not Purgatory, only Failed."

@@ -546,6 +546,18 @@ class Judgment(ArchivableMixin, AuditUserFields, models.Model):
         related_name="reassign_requested_judgments",
     )
     reassign_reason = models.CharField(max_length=500, blank=True, default="")
+    # 再审第三次起提请殿管理员同意(`apps/judgment/rehearing.py`,用户 2027-01-01)。`rehearing_approved`:null 等答复。
+    rehearing_requested_at = models.DateTimeField(null=True, blank=True)
+    rehearing_requested_by = models.ForeignKey(
+        "authentication.User",
+        null=True,
+        blank=True,
+        on_delete=models.DO_NOTHING, db_constraint=False,
+        related_name="rehearing_requested_judgments",
+    )
+    rehearing_request_reason = models.CharField(max_length=500, blank=True, default="")
+    rehearing_approved = models.BooleanField(null=True, blank=True)
+    rehearing_decision_note = models.CharField(max_length=500, blank=True, default="")
     # 滞留:未结案且 30 天无进展。只由定时任务 `judgment.auto_conclude_stale` 用
     # bulk_update 盖章(**不结案**,用户 2026-10-17 决定),此前是往 `notes` 末尾追加一行
     # `[SYSTEM] Flagged as stale`(存量行由 judgment/0037 迁过来)。案子之后**任何一次**

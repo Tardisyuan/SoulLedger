@@ -376,7 +376,7 @@ class JudgmentConclusionService:
                     "A cross-realm judgment is open on this case; conclude it before hearing the case again",
                     "retry_with_open_cross", status=409)
 
-            # 再审几次(用户 2027-01-01):埃及的天平只能摇摆一次,别的文明第三次起要殿管理员落这一印。
+            # 再审几次(用户 2027-01-01):埃及的天平只能摇摆一次,别的文明第三次起要殿管理员同意(`rehearing.py`)。
             if wavering or retry:
                 weighing.refuse_rehearing(judgment, by)
 
@@ -486,6 +486,8 @@ class JudgmentConclusionService:
                 judgment.concluded_by = by
                 # 没有殿的管理员(系统管理员、文明管理员)落的印注明「代办」(用户 2027-01-01),按落印那一刻的身份写死。
                 judgment.sealed_on_behalf = is_hall_less_admin(by)
+                # 别人认领着的案子由管理员落了印:认领的判官要知道(复查 2 新13)。
+                claims.tell_holder(judgment, judgment.claimed_by_id, by, "judgment_sealed_for_you")
             # 草稿随结案作废:裁决与发落已经写进结案本身。判词草稿就是 `notes`,
             # 上面已被定稿覆盖;`draft_saved_at` / `draft_version` 是历史,不清。
             judgment.draft_verdict = None

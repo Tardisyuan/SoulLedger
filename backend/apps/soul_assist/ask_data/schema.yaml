@@ -143,6 +143,11 @@ tables:
       - {name: reassign_requested_at, type: timestamptz, granted: false, label: 申请改派时间}
       - {name: reassign_requested_by_id, type: bigint, granted: false, label: 申请改派的人}
       - {name: reassign_reason, type: varchar, granted: false, label: 改派理由(自由文本)}
+      - {name: rehearing_requested_at, type: timestamptz, granted: false, label: 提请再审时间}
+      - {name: rehearing_requested_by_id, type: bigint, granted: false, label: 提请再审的人}
+      - {name: rehearing_request_reason, type: varchar, granted: false, label: 提请再审的理由(自由文本)}
+      - {name: rehearing_approved, type: boolean, granted: false, label: 再审提请是否同意(空 = 等答复)}
+      - {name: rehearing_decision_note, type: varchar, granted: false, label: 再审提请的答复(自由文本)}
       - {name: stale_since, type: timestamptz, granted: true, label: 30 天无进展起(空 = 不算积压), synonyms: [积压, 搁置, 久拖]}
       - {name: concluded_by_id, type: bigint, granted: true, label: 结案的判官(官员用户 id)}
       - {name: sealed_on_behalf, type: boolean, granted: true, label: 由没有殿的管理员代办结案}

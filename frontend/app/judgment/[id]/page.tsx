@@ -100,6 +100,7 @@ import { useArchiveJudgment, useCaseAttachments, useDeferJudgment, useJudgmentNe
 import { ArchiveBanner, ArchiveDialog } from "@/src/components/archive/ArchiveParts";
 import { OwnerOrgField } from "@/src/components/organizations/OwnerOrgField";
 import { DeferDialog, claimRefusalMessage } from "@/src/components/judgment/JudgmentClaimDialogs";
+import { AskRehearingButton, RehearingLine } from "@/src/components/judgment/Rehearing";
 import { ReassignRequestLine, ReassignToButton, ReleaseForButton, reassignRequestShown, releaseForShown } from "@/src/components/judgment/ReassignRequest";
 import {
   EMPTY_REASONS,
@@ -851,6 +852,9 @@ export default function JudgmentDetailPage({ params }: PageProps) {
         </span>
       )}
       {reassignAsked && <ReassignRequestLine judgment={judgment} />}
+      {judgment.rehearing && !isFinal && (
+        <RehearingLine judgmentId={judgment.id} rehearing={judgment.rehearing} canDecide={hasPermission("judgment.assign")} />
+      )}
       {overridingClaim && (
         <span data-testid="desk-claim-override" role="note" className="basis-full text-[oklch(var(--color-ink))]">
           <span aria-hidden="true">! </span>
@@ -1358,6 +1362,9 @@ export default function JudgmentDetailPage({ params }: PageProps) {
                   {t(`sentence_plan.errors.${code}`)}
                 </p>
               ))}
+              {barredByGravity?.RETRY === "retry_needs_lead" && judgment.claimed_by === user?.id && judgment.rehearing?.state !== "PENDING" && (
+                <AskRehearingButton judgmentId={judgment.id} />
+              )}
               {/* 地府的「存疑」与「重审」去处一样(另开一案),差在为什么:写出来(2027-01-01)。 */}
               {judgment.civilization === "CHINESE" && (
                 <p data-testid="hears-again-hint" className="text-xs text-[oklch(var(--color-ink-subtle))]">{t("judgment.detail.hears_again_hint")}</p>

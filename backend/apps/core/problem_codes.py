@@ -581,6 +581,7 @@ class ProblemCode(StrEnum):
     PERMISSION_CHANGED = "permission_changed"
     REBIRTH_BLOCKED = "rebirth_blocked"
     REBUILD_RUNNING = "rebuild_running"
+    REHEARING_NEEDS_NO_CONSENT = "rehearing_needs_no_consent"
     ROLE_FORBIDDEN_PERMISSION = "role_forbidden_permission"
     SENTENCE_IN_PROGRESS = "sentence_in_progress"
     SESSION_UNKNOWN = "session_unknown"

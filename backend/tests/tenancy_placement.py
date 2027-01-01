@@ -208,6 +208,7 @@ SHARD_TO_CONTROL_EDGES = [
     'judgment.Judgment.deleted_by->authentication.User',
     'judgment.Judgment.grievance_filed_by->authentication.User',
     'judgment.Judgment.reassign_requested_by->authentication.User',
+    'judgment.Judgment.rehearing_requested_by->authentication.User',
     'judgment.Judgment.sent_on_by->authentication.User',
     'judgment.Judgment.update_user->authentication.User',
     'judgment.JudgmentAppeal.create_user->authentication.User',

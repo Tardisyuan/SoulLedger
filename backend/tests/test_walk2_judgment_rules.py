@@ -147,6 +147,88 @@ def test_the_third_rehearing_takes_the_hall_lead(cn, judge):
     assert _retrial(at).claimed_by_id == judge.pk  # the case is still its judge's
 
 
+def _third_hearing(hall, judge):
+    at = sp.open_case(hall)[1]
+    for _ in range(2):
+        conclude(at, Verdict.RETRY, "再查", by=judge)
+        at = _retrial(at)
+    return at
+
+
+def _kinds(user):
+    return list(UserNotification.objects.filter(user=user, params__kind__startswith="judgment_rehearing")
+                .order_by("pk").values_list("params__kind", flat=True))
+
+
+def test_the_hall_lead_agrees_and_the_judge_seals_the_third_rehearing(
+        cn, judge, django_capture_on_commit_callbacks):
+    """The judge asks with a reason, is refused with one, asks again, is agreed to, and seals it alone."""
+    at = _third_hearing(cn, judge)
+    lead = sp.officer("w2_lead", "ADMIN", cn)
+    base = f"/api/v1/judgment/{at.pk}/"
+
+    def post(user, action, body):
+        with django_capture_on_commit_callbacks(execute=True):
+            return officer_client(user).post(f"{base}{action}/", body, format="json")
+
+    assert post(judge, "request-rehearing", {"reason": " "}).status_code == 400
+    asked = post(judge, "request-rehearing", {"reason": "证词前后不一"})
+    assert asked.status_code == 200, asked.data
+    assert _kinds(lead) == ["judgment_rehearing_requested"]
+    assert post(judge, "request-rehearing", {"reason": "再催"}).data["code"] == "request_pending"
+    assert post(judge, "decide-rehearing", {"approve": True}).status_code == 403  # not the judge's own to grant
+    waiting = officer_client(lead).get(base).data["rehearing"]
+    assert (waiting["state"], waiting["reason"]) == ("PENDING", "证词前后不一")
+    listed = officer_client(lead).get("/api/v1/judgment/", {"reassign_requested": "true"}).data["results"]
+    assert [row["id"] for row in listed] == [str(at.pk)]
+
+    no_reason = post(lead, "decide-rehearing", {"approve": False})
+    assert (no_reason.status_code, no_reason.data["code"]) == (400, "reason_required")
+    assert post(lead, "decide-rehearing", {"approve": False, "reason": "证据已足"}).status_code == 200
+    assert post(lead, "decide-rehearing", {"approve": True}).data["code"] == "request_closed"
+    at.refresh_from_db()
+    with pytest.raises(WeighingRefusedError) as refused:
+        conclude(at, Verdict.RETRY, "再查", by=judge)
+    assert refused.value.code == "retry_needs_lead"
+
+    assert post(judge, "request-rehearing", {"reason": "新到一份证词"}).status_code == 200
+    assert post(lead, "decide-rehearing", {"approve": True}).status_code == 200
+    assert _kinds(judge) == ["judgment_rehearing_refused", "judgment_rehearing_approved"]
+    at.refresh_from_db()
+    assert conclude(at, Verdict.RETRY, "再查", by=judge)
+    # The consent was for that case alone.
+    with pytest.raises(WeighingRefusedError) as again:
+        conclude(_retrial(at), Verdict.RETRY, "再查", by=judge)
+    assert again.value.code == "retry_needs_lead"
+
+
+def test_a_rehearing_that_needs_no_consent_is_not_asked_for(cn, judge):
+    first = sp.open_case(cn)[1]
+    url = f"/api/v1/judgment/{first.pk}/request-rehearing/"
+    unclaimed = officer_client(judge).post(url, {"reason": "再查"}, format="json")
+    assert (unclaimed.status_code, unclaimed.data["code"]) == (409, "not_claimed")
+    claims.claim(first.pk, judge)
+    early = officer_client(judge).post(url, {"reason": "再查"}, format="json")
+    assert (early.status_code, early.data["code"]) == (409, "rehearing_needs_no_consent")
+
+
+def test_the_claimant_hears_that_someone_else_sealed_the_case(cn, judge, django_capture_on_commit_callbacks):
+    """R2-新13. Sealing one's own case tells nobody."""
+    def sealed_for(user):
+        return UserNotification.objects.filter(user=user, params__kind="judgment_sealed_for_you").count()
+
+    case, own = (sp.open_case(cn)[1] for _ in range(2))
+    for each in (case, own):
+        claims.claim(each.pk, judge)
+        each.refresh_from_db()
+    with django_capture_on_commit_callbacks(execute=True):
+        conclude(own, Verdict.FAILED, "判", by=judge)
+    assert sealed_for(judge) == 0
+    with django_capture_on_commit_callbacks(execute=True):
+        conclude(case, Verdict.FAILED, "判", by=sp.officer("w2_lead", "ADMIN", cn))
+    assert sealed_for(judge) == 1
+
+
 @pytest.mark.parametrize("ending", ["WITHDRAWN", "REJECTED", "READING_CHANGED"])
 def test_only_a_rehearing_the_judge_chose_counts(cn, judge, ending):
     first = sp.open_case(cn)[1]

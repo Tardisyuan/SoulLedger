@@ -34,7 +34,7 @@ import { judgmentApi, soulsApi } from "@soulledger/core/api";
 import { renderWithProviders } from "./support/render";
 
 jest.mock("@soulledger/core/api", () => ({
-  judgmentApi: { get: jest.fn(), conclude: jest.fn(), reassign: jest.fn(), assignableOfficers: jest.fn() },
+  judgmentApi: { get: jest.fn(), conclude: jest.fn(), reassign: jest.fn(), assignableOfficers: jest.fn(), requestRehearing: jest.fn(), decideRehearing: jest.fn() },
   soulsApi: { get: jest.fn() },
 }));
 
@@ -148,5 +148,57 @@ describe("a pending reassign request on the judgment page", () => {
     expect(await screen.findByText("judgment.title", {}, TIMEOUT)).toBeInTheDocument();
     expect(screen.queryByTestId("desk-reassign-request")).toBeNull();
     expect(screen.queryByTestId("desk-reassign-to")).toBeNull();
+  });
+});
+
+/** 再审第三次起要殿管理员同意(用户 2027-01-01):判官提请,等同意时看得到,殿管理员在这一页同意或驳回。 */
+describe("asking the hall lead for another rehearing", () => {
+  const BARRED = { claimed_by: 1, claimed_by_name: "me", barred_verdicts: { RETRY: "retry_needs_lead" } };
+  const PENDING = { state: "PENDING", requested_at: "2027-01-01T09:00:00Z", requested_by_name: "崔判官", reason: "证词不一", decision_note: "" };
+  const fillReason = async (text: string, confirm: string) => {
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: text } });
+    fireEvent.click(within(dialog).getByRole("button", { name: confirm }));
+  };
+
+  it("the claimant asks with a reason", async () => {
+    asUser(1, JUDGE);
+    mockGet.mockResolvedValue({ data: judgment(BARRED) });
+    (judgmentApi.requestRehearing as jest.Mock).mockResolvedValue({ data: judgment(BARRED) });
+    renderPage();
+    fireEvent.click(await screen.findByTestId("rehearing-ask", {}, TIMEOUT));
+    await fillReason("证词不一", "judgment.rehearing.ask");
+    await waitFor(() => expect(judgmentApi.requestRehearing).toHaveBeenCalledWith(ID, "证词不一"));
+  });
+
+  it("waiting: the judge sees it waits and can neither ask again nor answer", async () => {
+    asUser(1, JUDGE);
+    mockGet.mockResolvedValue({ data: judgment({ ...BARRED, rehearing: PENDING }) });
+    renderPage();
+    expect(await screen.findByTestId("desk-rehearing", {}, TIMEOUT)).toHaveTextContent("judgment.rehearing.waiting(崔判官,2027-01-01T09:00:00Z)");
+    expect(screen.queryByTestId("rehearing-ask")).toBeNull();
+    expect(screen.queryByRole("button", { name: "judgment.rehearing.approve" })).toBeNull();
+  });
+
+  it("the lead agrees, or refuses with a reason", async () => {
+    asUser(9, LEAD);
+    mockGet.mockResolvedValue({ data: judgment({ claimed_by: 1, rehearing: PENDING }) });
+    (judgmentApi.decideRehearing as jest.Mock).mockResolvedValue({ data: judgment() });
+    renderPage();
+    const line = await screen.findByTestId("desk-rehearing", {}, TIMEOUT);
+    fireEvent.click(within(line).getByRole("button", { name: "judgment.rehearing.approve" }));
+    await waitFor(() => expect(judgmentApi.decideRehearing).toHaveBeenCalledWith(ID, true, undefined));
+    await waitFor(() => expect(within(line).getByRole("button", { name: "judgment.rehearing.refuse" })).toBeEnabled());
+    fireEvent.click(within(line).getByRole("button", { name: "judgment.rehearing.refuse" }));
+    await fillReason("证据已足", "judgment.rehearing.refuse");
+    await waitFor(() => expect(judgmentApi.decideRehearing).toHaveBeenLastCalledWith(ID, false, "证据已足"));
+  });
+
+  it("refused: the judge reads why and may ask again", async () => {
+    asUser(1, JUDGE);
+    mockGet.mockResolvedValue({ data: judgment({ ...BARRED, rehearing: { ...PENDING, state: "REFUSED", decision_note: "证据已足" } }) });
+    renderPage();
+    expect(await screen.findByTestId("desk-rehearing", {}, TIMEOUT)).toHaveTextContent("judgment.rehearing.refused(证据已足)");
+    expect(screen.getByTestId("rehearing-ask")).toBeInTheDocument();
   });
 });

@@ -259,6 +259,18 @@ export function useReassignJudgment() {
   return useClaimMutation(({ id, to }: { id: string; to: number }) => judgmentApi.reassign(id, to));
 }
 
+/** 再审第三次起:判官提请(理由必填)。 */
+export function useRequestRehearing() {
+  return useClaimMutation(({ id, reason }: { id: string; reason: string }) => judgmentApi.requestRehearing(id, reason));
+}
+
+/** 同意或驳回再审的提请(`judgment.assign`)。 */
+export function useDecideRehearing() {
+  return useClaimMutation(({ id, approve, reason }: { id: string; approve: boolean; reason?: string }) =>
+    judgmentApi.decideRehearing(id, approve, reason)
+  );
+}
+
 export function useDeferJudgment() {
   return useClaimMutation(({ id, reason }: { id: string; reason: string }) => judgmentApi.defer(id, reason));
 }
