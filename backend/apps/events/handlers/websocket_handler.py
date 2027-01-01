@@ -122,3 +122,26 @@ class WebSocketHandler(DomainEventHandler):
 
         except Exception:
             logger.debug("WebSocketHandler: publish failed for %s.%s", envelope.domain, envelope.event_type)
+
+
+#: Timeline events another officer's open page must follow (2027-01-02): until then a case concluded by a colleague
+#: stayed open on screen for as long as nobody reloaded. Not the whole "soul" domain: state changes and recalculations
+#: run to thousands a night and have no list waiting for them.
+CASE_EVENTS = (
+    "JUDGMENT_INITIATED", "JUDGMENT_CONCLUDED", "JUDGMENT_CONCLUSION_WITHDRAWN",
+    "JUDGMENT_APPEAL_FILED", "JUDGMENT_APPEAL_WITHDRAWN", "JUDGMENT_APPEAL_DECIDED",
+    "DISPOSITION_CREATED", "DISPOSITION_EXECUTED", "CROSS_JUDGMENT_CONVENED", "CROSS_JUDGMENT_ENDED",
+    "CITY_GOD_RECEIVED", "CITY_GOD_SENT_ON", "CITY_GOD_RETURNED",
+    "WANGSI_GRIEVANCE_FILED", "WANGSI_GRIEVANCE_UPHELD", "WANGSI_GRIEVANCE_REJECTED", "WANGSI_GRIEVANCE_DELIVERED",
+)
+
+
+class CaseWebSocketHandler(WebSocketHandler):
+    """Sends the ids alone, to those who may read judgments: the timeline payload carries reasons and pleas, and the
+    page asks the API for what it may see anyway."""
+
+    def handle(self, envelope: EventEnvelope) -> None:
+        super().handle(EventEnvelope(
+            event_type=envelope.event_type, domain=envelope.domain, tenant_code=envelope.tenant_code,
+            payload={k: envelope.payload[k] for k in ("soul_id", "judgment_id") if envelope.payload.get(k)},
+            permission="judgment.read", actor=envelope.actor))

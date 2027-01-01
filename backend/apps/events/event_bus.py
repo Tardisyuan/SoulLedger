@@ -191,7 +191,7 @@ class EventBus:
         for the soul's HOME tenant (e.g. a dispatch decision recorded in the hall that sent the soul while it
         resides elsewhere). `AuditHandler` accepts the soul's current or home tenant and raises on anything else.
 
-        `domain`: which handlers fire. "soul" = timeline and soul push only; "dispatch" and "sentence_plan" also
+        `domain`: which handlers fire. "soul" = timeline and soul push (the web socket too for `CASE_EVENTS`); "dispatch" and "sentence_plan" also
         reach the web socket and the tenant's webhooks (`configure_default_handlers`).
         """
         if tenant is None:
@@ -283,7 +283,7 @@ def configure_default_handlers() -> None:
     from apps.events.handlers.notification_handler import NotificationHandler
     from apps.events.handlers.registry import handler_registry
     from apps.events.handlers.webhook_handler import WEBHOOK_DOMAINS, WEBHOOK_TYPES, WebhookHandler
-    from apps.events.handlers.websocket_handler import WebSocketHandler
+    from apps.events.handlers.websocket_handler import CASE_EVENTS, CaseWebSocketHandler, WebSocketHandler
 
     counts = handler_registry.handler_count()
     if counts["total"] > 0:
@@ -324,6 +324,8 @@ def configure_default_handlers() -> None:
     # webhook subscribed to.
     for domain in ("workflow", "notification", "dispatch", "sentence_plan", "deathsync", "social", "scheduler"):
         handler_registry.register_domain(domain, WebSocketHandler())
+    for event_type in CASE_EVENTS:  # of the "soul" domain, these only
+        handler_registry.register(event_type, CaseWebSocketHandler())
 
     # Webhook delivery (filters by tenant internally). Not "notification" (决定 26, 2026-10-29): those are
     # one officer's own inbox — password help, impersonation notices, letters handed over — addressed to a
