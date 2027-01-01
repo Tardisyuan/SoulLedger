@@ -12,6 +12,7 @@ EventEnvelope payload (two supported formats):
 import logging
 
 from apps.events.event_bus import DomainEventHandler, EventEnvelope
+from apps.scheduler.jobs import running
 
 logger = logging.getLogger(__name__)
 
@@ -30,8 +31,6 @@ class NotificationHandler(DomainEventHandler):
         return envelope.domain == "notification"
 
     def handle(self, envelope: EventEnvelope) -> None:
-        from apps.scheduler.jobs import running
-
         try:
             self._write(envelope)
         except Exception:
@@ -49,8 +48,6 @@ class NotificationHandler(DomainEventHandler):
         """
         from apps.authentication.models import User
         from apps.notifications.models import NotificationType, UserNotification
-        from apps.scheduler.jobs import running
-
         # Support both flat payload and nested {"notification": {...}} format
         payload = envelope.payload
         notif_data = payload.get("notification", payload)

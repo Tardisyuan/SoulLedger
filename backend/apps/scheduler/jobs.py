@@ -29,6 +29,8 @@ from apps.audit.retention import BATCH_SIZE, purge_in_batches
 from apps.core.shard_reads import FANOUT, read_context
 from apps.scheduler.models import JobState, QueuedJob
 from apps.scheduler.registry import route_task
+from apps.tenants.managers import get_current_tenant, set_current_tenant
+from apps.tenants.models import Tenant
 
 logger = logging.getLogger(__name__)
 
@@ -85,8 +87,6 @@ class NoticeLostError(Exception):
 def enqueue(task: str, *, dedupe_key: str | None = None, **args) -> QueuedJob:
     """Write the job in the caller's transaction; send it once that commits. `dedupe_key`: while an open job has the
     key, this answers that one instead of writing a second."""
-    from apps.tenants.managers import get_current_tenant
-
     if task not in HANDLERS:
         raise KeyError(task)
     row = {"task": task, "args": args, "hall_id": getattr(get_current_tenant(), "pk", None)}
@@ -103,7 +103,7 @@ def enqueue(task: str, *, dedupe_key: str | None = None, **args) -> QueuedJob:
 
 
 def _send(job_id, task, countdown=None) -> bool:
-    from apps.scheduler.tasks import run_job
+    from apps.scheduler.tasks import run_job  # cycle: tasks imports this module
 
     try:
         run_job.apply_async(args=[str(job_id)], countdown=countdown, **(route_task(task) or {}))
@@ -143,9 +143,6 @@ def run(job_id) -> str | None:
 def _call(job) -> None:
     """The handler, reading every hall (ids may be another civilization's) and with the hall that asked on the audit
     rows, as in the request."""
-    from apps.tenants.managers import get_current_tenant, set_current_tenant
-    from apps.tenants.models import Tenant
-
     handler = import_string(HANDLERS[job.task])
     outer = get_current_tenant()
     job.notice_lost = False

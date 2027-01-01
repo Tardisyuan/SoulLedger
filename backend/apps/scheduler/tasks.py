@@ -8,7 +8,9 @@ covers the other case, a job that beat fires but nothing runs.
 """
 from celery import shared_task
 
+from apps.scheduler import jobs
 from apps.scheduler.registry import time_limits
+from apps.soul_accounts import services as soul_accounts
 
 
 @shared_task(name="scheduler.reap_stale_runs", **time_limits("scheduler.reap_stale_runs"))
@@ -37,15 +39,10 @@ def prune_runs():
 @shared_task(name="scheduler.run_job", ignore_result=True)
 def run_job(job_id):
     """One `QueuedJob` (apps/scheduler/jobs.py). A failure is on the row, not on this task."""
-    from apps.scheduler import jobs
-
     jobs.run(job_id)
 
 
 @shared_task(name="scheduler.sweep_jobs", **time_limits("scheduler.sweep_jobs"))
 def sweep_jobs():
-    from apps.scheduler import jobs
-    from apps.soul_accounts import services as soul_accounts
-
     expired, released = soul_accounts.expire_due_credentials(), soul_accounts.release_stalled_credentials()
     return {**jobs.sweep(), "credentials_expired": expired, "credentials_released": released}

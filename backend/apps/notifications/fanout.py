@@ -1,6 +1,9 @@
 """One notice to many people, as one job (apps/scheduler/jobs.py): the request writes one row, the worker writes the
 notices. Who already has this job's notice gets none again, so a retry finishes the round instead of repeating it."""
+from apps.authentication.models import User
+from apps.events.services import EventService
 from apps.notifications import messages
+from apps.perm.checker import holders
 from apps.scheduler import jobs
 
 
@@ -25,9 +28,6 @@ def fan_out(users, halls, codename, notification_type, kind, params, related_res
     """The job. People who left since are not told."""
     from django.apps import apps
 
-    from apps.authentication.models import User
-    from apps.events.services import EventService
-    from apps.perm.checker import holders
     from apps.perm.data_scope import visible_to  # cycle: data_scope reads the business apps' models
 
     if users is None:

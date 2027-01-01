@@ -13,7 +13,7 @@ def announce_later(workflow, node=None) -> None:
 
 
 def announce(workflow_id, node_id) -> None:
-    from apps.workflow.services import WorkflowService
+    from apps.workflow.services import WorkflowService  # cycle: services imports this module
 
     workflow = ApprovalWorkflow._base_manager.get(pk=workflow_id)
     if str(workflow.current_node_id) == str(node_id):  # else it moved on, and that step has a job of its own
@@ -26,7 +26,7 @@ def notify_designated_later(workflow, node, *, kind, category=None, **extra) -> 
 
 
 def notify_designated(workflow_id, node_id, kind, category, extra) -> None:
-    from apps.workflow.services import WorkflowService
+    from apps.workflow.services import WorkflowService  # cycle: services imports this module
 
     WorkflowService.notify_designated(
         ApprovalWorkflow._base_manager.get(pk=workflow_id), ApprovalNode.objects.get(pk=node_id),

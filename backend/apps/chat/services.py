@@ -57,6 +57,7 @@ from apps.core.shard_reads import with_fanout
 from apps.core.tenant import is_hall_less_admin, may_act_for_hall
 from apps.social import soul_circle as circle
 from apps.social.models import Follow
+from apps.soul_accounts.models import SoulAccount
 from apps.souls.models import SoulState
 
 logger = logging.getLogger(__name__)
@@ -456,8 +457,6 @@ def deactivate_matrix_side(account, conversation_ids):
 
 def deactivate_matrix_job(account_id, conversation_ids):
     """转世停用账号的后台工作(`scheduler/jobs.py`)。"""
-    from apps.soul_accounts.models import SoulAccount
-
     account = SoulAccount.objects.filter(pk=account_id).first()  # no soul join: control's mirror of it lags the shard (soul_accounts.views.scoped_accounts)
     if account is not None:
         deactivate_matrix_side(account, conversation_ids)

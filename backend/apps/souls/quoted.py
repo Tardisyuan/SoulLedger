@@ -16,7 +16,8 @@ from django.apps import apps
 from django.conf import settings
 from django.db import transaction
 
-from apps.core.shard_reads import QUOTED
+from apps.core.shard_reads import CONTROL_ALIAS, QUOTED, with_fanout
+from apps.core.shard_sync import shard_aliases
 
 PAGE = 1000
 
@@ -29,8 +30,7 @@ def _values(label, name, hall_code):
 def quote(row):
     """Called by the row's `save()` when it is new. The soul may be on another database than the one being written; one
     that cannot be read leaves the columns empty for `requote`."""
-    from apps.core.shard_reads import with_fanout
-    from apps.souls.models import Soul
+    from apps.souls.models import Soul  # registry: imported by the judgment and workflow models
 
     label = row._meta.label
     if "soul" in row._state.fields_cache:
@@ -55,9 +55,7 @@ def _write(alias, soul_pk, name, hall_code):
 def requote(soul_pks=None):
     """Every row of these souls (None: of every soul), on every database, compared with its soul. Returns how many were
     rewritten. Idempotent. The shards too while sharding is still off: their copies are already filled by then."""
-    from apps.core.shard_reads import CONTROL_ALIAS, with_fanout
-    from apps.core.shard_sync import shard_aliases
-    from apps.souls.models import Soul
+    from apps.souls.models import Soul  # registry: imported by the judgment and workflow models
 
     written = 0
     for alias in [CONTROL_ALIAS, *shard_aliases()]:

@@ -72,7 +72,7 @@ class SoulsConfig(AppConfig):
         from apps.tenants import soul_directory
 
         soul_directory.connect()
-        from apps.souls import quoted
+        from apps.souls import quoted  # registry: AppConfig.ready
 
         quoted.connect()
         shard_sync.connect_hall_copies()

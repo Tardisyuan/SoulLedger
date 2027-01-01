@@ -7,7 +7,11 @@ from datetime import UTC, datetime, timedelta
 from django.conf import settings
 from django.utils import timezone
 
+from apps.core import obs
+from apps.events.models import EventWebhookDelivery, EventWebhookStatus
 from apps.scheduler.models import JobState, QueuedJob
+from apps.scheduler.services import overdue_jobs
+from apps.soul_push.models import PushDelivery, PushStatus
 
 logger = logging.getLogger(__name__)
 
@@ -52,8 +56,6 @@ def queues():
 def requests_by_hour(hours=24, now=None):
     """[{"hour", "total", "errors", "slow"}], oldest first; None when the counter store does not answer. `slow` leaves
     out the 5xx, which have no latency recorded."""
-    from apps.core import obs
-
     now = (now or datetime.now(UTC)).replace(minute=0, second=0, microsecond=0)
     marks = [now - timedelta(hours=i) for i in reversed(range(hours))]
     try:
@@ -77,11 +79,6 @@ def requests_by_hour(hours=24, now=None):
 
 
 def snapshot():
-    from apps.core import obs
-    from apps.events.models import EventWebhookDelivery, EventWebhookStatus
-    from apps.scheduler.services import overdue_jobs
-    from apps.soul_push.models import PushDelivery, PushStatus
-
     obs.flush()  # this process's own last seconds; the others' arrive within 10 s
     return {
         "redis": redis_memory(),
