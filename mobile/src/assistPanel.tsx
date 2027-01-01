@@ -306,7 +306,7 @@ function Conversation({ assist }: { assist: Assist }) {
                 testID="assist-suggestion"
                 accessibilityRole="button"
                 onPress={() => assist.ask(q)}
-                style={({ pressed }) => [styles.suggestion, { borderColor: t.hair2 }, pressed && { backgroundColor: t.hair }]}
+                style={({ pressed }) => [styles.suggestion, { borderColor: t.faint }, pressed && { backgroundColor: t.hair }]}
               >
                 <Txt style={{ fontFamily: quoteFamily(q) }}>{q}</Txt>
               </Pressable>
@@ -337,7 +337,7 @@ function Conversation({ assist }: { assist: Assist }) {
             setFollow(true);
             scroller.current?.scrollToEnd({ animated: false });
           }}
-          style={[styles.jump, { borderColor: t.hair2, backgroundColor: t.s0 }]}
+          style={[styles.jump, { borderColor: t.faint, backgroundColor: t.s0 }]}
         >
           <Txt variant="label" tone="muted">
             {tr("soul_app.assist.jump_latest")}

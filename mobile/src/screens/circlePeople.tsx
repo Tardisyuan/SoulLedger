@@ -109,7 +109,7 @@ function FollowButton({ following, followedBy, onPress, busy, compact }: { follo
       onPress={onPress}
       style={({ pressed }) => [
         styles.smallFollow,
-        following ? { borderWidth: 1, borderColor: t.hair2 } : { backgroundColor: pressed ? shade(t.ink) : t.ink },
+        following ? { borderWidth: 1, borderColor: t.faint } : { backgroundColor: pressed ? shade(t.ink) : t.ink },
       ]}
     >
       <Txt style={[styles.smallFollowText, { color: following ? t.inkMuted : t.s0 }]}>{label}</Txt>
@@ -755,7 +755,7 @@ const styles = StyleSheet.create({
   countN: { ...typeScale.md },
   reborn: { flexDirection: "row", gap: 12, alignItems: "flex-start", borderWidth: 1, paddingHorizontal: 16, paddingVertical: 12 },
   smallFollow: { minHeight: 34, paddingHorizontal: 12, alignItems: "center", justifyContent: "center" },
-  smallFollowText: { fontSize: typeScale.xs.fontSize },
+  smallFollowText: { fontFamily: family.ui[600], fontSize: typeScale.xs.fontSize },
   listRow: { minHeight: 62, flexDirection: "row", alignItems: "center", gap: 12, borderBottomWidth: 1, paddingVertical: 12 },
   scrim: { flex: 1 },
   sheet: { borderTopWidth: 1, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, overflow: "hidden" },

@@ -233,7 +233,7 @@ function BarButton({ testID, ink, grow, title, caption, label, onPress }: { test
         minHeight: 56,
         borderWidth: 1,
         borderRadius: radius.control,
-        borderColor: ink ? theme.ink : theme.hair2,
+        borderColor: ink ? theme.ink : theme.faint,
         backgroundColor: ink ? theme.ink : "transparent",
         alignItems: "center",
         justifyContent: "center",

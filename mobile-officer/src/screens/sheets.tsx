@@ -185,7 +185,7 @@ export function DecisionSheet({
                   gap: space[2],
                   paddingHorizontal: space[3],
                   borderWidth: 1,
-                  borderColor: theme.hair2,
+                  borderColor: theme.faint,
                   borderRadius: radius.control, // 第五十二批 F1;第五十六批：是按钮，圆角 4(高按触控区 44)
                   backgroundColor: pressed ? theme.hair : undefined,
                 })}

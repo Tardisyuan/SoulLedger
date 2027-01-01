@@ -312,10 +312,10 @@ export function ComposeMediaTray({ uploads, onAdd }: { uploads: Uploads; onAdd: 
                     {tr("soul_app.circle.media.failed")}
                   </AlertTxt>
                   <View testID={`upload-${i}-actions`} style={styles.actions}>
-                    <Press testID={`upload-${i}-retry`} accessibilityRole="button" onPress={() => uploads.retry(it.key)} hitSlop={ACTION_HIT} style={[styles.action, { borderColor: t.hair2 }]}>
+                    <Press testID={`upload-${i}-retry`} accessibilityRole="button" onPress={() => uploads.retry(it.key)} hitSlop={ACTION_HIT} style={[styles.action, { borderColor: t.faint }]}>
                       <Txt variant="label">{tr("soul_app.circle.media.retry")}</Txt>
                     </Press>
-                    <Press testID={`upload-${i}-remove`} accessibilityRole="button" onPress={() => uploads.remove(it.key)} hitSlop={ACTION_HIT} style={[styles.action, { borderColor: t.hair2 }]}>
+                    <Press testID={`upload-${i}-remove`} accessibilityRole="button" onPress={() => uploads.remove(it.key)} hitSlop={ACTION_HIT} style={[styles.action, { borderColor: t.faint }]}>
                       <Txt variant="label">{tr("soul_app.circle.media.remove")}</Txt>
                     </Press>
                   </View>
@@ -328,7 +328,7 @@ export function ComposeMediaTray({ uploads, onAdd }: { uploads: Uploads; onAdd: 
                   onPress={() => uploads.remove(it.key)}
                   // 22pt drawn, 44 to the finger.
                   hitSlop={11}
-                  style={[styles.corner, { backgroundColor: t.s0, borderColor: t.hair2 }]}
+                  style={[styles.corner, { backgroundColor: t.s0, borderColor: t.faint }]}
                 >
                   <Icon name="close" size={12} color={t.ink} />
                 </Press>
@@ -342,7 +342,7 @@ export function ComposeMediaTray({ uploads, onAdd }: { uploads: Uploads; onAdd: 
             accessibilityRole="button"
             accessibilityLabel={tr("soul_app.circle.media.add")}
             onPress={onAdd}
-            style={[styles.tile, styles.add, { width: size, height: size, borderColor: t.hair2 }]}
+            style={[styles.tile, styles.add, { width: size, height: size, borderColor: t.faint }]}
           >
             <Icon name="plus" size={18} color={t.inkMuted} />
             <Txt variant="caption" tone="muted">

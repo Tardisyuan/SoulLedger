@@ -341,7 +341,7 @@ export function ImageButton({ size, onPress, disabled }: { size: number; onPress
       accessibilityState={{ disabled: !!disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [styles.button, { width: size, height: size, borderColor: t.hair2, backgroundColor: pressed ? t.s1 : "transparent" }]}
+      style={({ pressed }) => [styles.button, { width: size, height: size, borderColor: t.faint, backgroundColor: pressed ? t.s1 : "transparent" }]}
     >
       <Icon name="image" size={20} color={t.ink} strokeWidth={1.5} />
     </Pressable>

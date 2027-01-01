@@ -8,6 +8,7 @@ import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { useChat } from "../chat";
+import { RowOut, useLeavingRows } from "@soulledger/mobile-ui/src/leavingRows";
 import { useToast } from "@soulledger/mobile-ui/src/feedback";
 import { useI18n } from "@soulledger/mobile-ui/src/i18n";
 import { Empty, Press, Screen, SectionError, Skeleton, StaleLine, Txt, useLayout, useReloadOnRefocus, useRemote, useTheme } from "@soulledger/mobile-ui/src/ui";
@@ -65,14 +66,19 @@ export function ChatBlocksScreen() {
   };
 
   const rows = blocks.data?.filter((b) => !gone.has(b.id)) ?? null;
+  const shown = useLeavingRows(rows, (b) => b.id);
   return (
     <Screen testID="chat-blocks" refreshing={blocks.loading && rows !== null} onRefresh={() => void blocks.reload()}>
       <StaleLine state={blocks} onRetry={() => void blocks.reload()} />
       {rows ? (
-        rows.length === 0 ? (
+        shown.length === 0 ? (
           <Empty testID="chat-blocks-empty" text={t("soul_app.chat.blocks.empty")} />
         ) : (
-          rows.map((b) => <BlockRow key={b.id} block={b} busy={busy === b.id} onUnblock={() => unblock(b.id)} />)
+          shown.map(({ key, item: b, leaving }) => (
+            <RowOut key={key} leaving={leaving}>
+              <BlockRow block={b} busy={busy === b.id} onUnblock={() => unblock(b.id)} />
+            </RowOut>
+          ))
         )
       ) : blocks.error ? (
         <SectionError testID="chat-blocks-error" onRetry={() => void blocks.reload()} />

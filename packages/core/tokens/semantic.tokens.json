@@ -1308,12 +1308,11 @@
     }
   },
   "text": {
-    "$description": "The type steps (design reference §3, user 2026-11-15), as Tailwind's text steps in globals.css's @theme (`--text-x`, `--text-x--line-height`, `--text-x--font-weight`; a step with no weight declares none) and as `typeScale` (size and line height) for the apps, whose `TYPE` maps each role to a step and a font family. The two clamped display steps (display-lg 56, display-xl 88) are not here: a clamp() is not a DTCG dimension, and no app draws them. The upper-case eyebrow's tracking is no step's: the web's --tracking-label is 0.1em, the apps' eyebrow 0.08em (0.88 at 11), both kept until Design decides (pendingDesign).",
+    "$description": "The type steps (design reference §3, user 2026-11-15), as Tailwind's text steps in globals.css's @theme (`--text-x`, `--text-x--line-height`, `--text-x--font-weight`; a step with no weight declares none) and as `typeScale` (size and line height) for the apps, whose `TYPE` maps each role to a step and a font family. The two clamped display steps (display-lg 56, display-xl 88) are not here: a clamp() is not a DTCG dimension, and no app draws them. The upper-case eyebrow's tracking is no step's: 0.1em in both, the web's --tracking-label and the apps' eyebrow (1.1 at 11; Design batch 68).",
     "$type": "typography",
     "$extensions": {
       "org.soulledger": {
-        "tailwind": true,
-        "pendingDesign": "eyebrow tracking: web 0.1em (--tracking-label) vs apps 0.08em (TYPE.eyebrow)"
+        "tailwind": true
       }
     },
     "2xs": {

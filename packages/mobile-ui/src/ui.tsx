@@ -125,7 +125,7 @@ const WAITS: ReadonlySet<string> = new Set(["skeletonDelay", "skeletonHold", "bu
  * 第五十八批 M3: under reduce motion these keep an 80ms fade — a page or tab, a toast, content after its skeleton.
  * Opacity only: each caller drops its translate under reduce motion. (A sheet moves; it stays 0.)
  */
-export const REDUCED_FADES: readonly (keyof typeof motion)[] = ["fade", "toastIn", "toastOut", "tabFade", "dialogIn", "dialogOut", "reduced"];
+export const REDUCED_FADES: readonly (keyof typeof motion)[] = ["fade", "toastIn", "toastOut", "tabFade", "dialogIn", "dialogOut", "rowOut", "reduced"];
 const STILL: Durations = Object.fromEntries(
   Object.entries(motion).map(([key, ms]) => [
     key,
@@ -612,9 +612,8 @@ export function thumbRef(key: string): (node: View | null) => () => void {
  * RN names a face per weight, so the weight lives here, not in the step. Body is 14/20, the big serif
  * title 32/40; the line under a title is `body` in --sub. Design batch 67: `caption` is 12/16/400, an
  * explanatory sentence; `meta` (12/16/500) a short label or a time. Only the 11pt upper-case Latin
- * eyebrow is tracked; no 12pt text is. letterSpacing is in pt: 0.88 = 0.08em at 11, while the web's label
- * tracking (--tracking-label) is 0.1em. Both are kept as they are until Design picks one (tokens `text`,
- * pendingDesign).
+ * eyebrow is tracked; no 12pt text is. letterSpacing is in pt: 1.1 = 0.1em at 11, the web's --tracking-label
+ * (Design batch 68 一).
  */
 export const TYPE = {
   /** Titles and display text in Noto Serif SC 600 (`family.title`); body and controls stay `ui`. */
@@ -632,9 +631,9 @@ export const TYPE = {
    * What a block of the page is — 11, upper case, always in `muted` (`SectionLabel`). Every
    * section header and form-group label outside the ledger rows. The interface face, not mono:
    * v3 第一批「区块标签：11 号，大写，界面字体（不用等宽）」 overrides the round-7 prototype's
-   * mono `.product-label`; the 0.08em tracking is the prototype's.
+   * mono `.product-label`.
    */
-  eyebrow: { ...typeScale["2xs"], fontFamily: family.ui[500], letterSpacing: 0.88, textTransform: "uppercase" },
+  eyebrow: { ...typeScale["2xs"], fontFamily: family.ui[500], letterSpacing: 1.1, textTransform: "uppercase" },
   /** 令牌 `tai.caption` 12/16/400: a secondary, explanatory sentence (Design batch 67 二). */
   caption: { ...typeScale.xs, fontFamily: family.ui[400] },
   value: { ...typeScale.sm, fontFamily: family.mono[400] },
@@ -1340,13 +1339,13 @@ export function EmblemDivider() {
 // ── inputs ─────────────────────────────────────────────────────────────
 
 /**
- * The focus ring: 2px INK, offset 2 — drawn outside the field so nothing shifts;
- * square, like the field (A2). Ink, not a civilization colour (第三类 F 组, A1): a
- * focused field must not read as a refused one.
+ * The focus ring: 2px, offset 2 — drawn outside the field so nothing shifts. In the
+ * civilization's colour, as the web's (Design batch 68 三): a refused field is told apart
+ * by its own red border and the line of text under it.
  */
 export function FocusRing({ focused, children }: { focused: boolean; children: ReactNode }) {
   const t = useTheme();
-  return <View style={[styles.ring, { borderColor: focused ? t.ink : "transparent" }]}>{children}</View>;
+  return <View style={[styles.ring, { borderColor: focused ? t.plaque : "transparent" }]}>{children}</View>;
 }
 
 /** A1 "按下": a fill darkened toward black by `amount` — contrast with its light text only rises. */
@@ -1393,7 +1392,7 @@ export function RadioMark({ on, disabled }: { on: boolean; disabled?: boolean })
   const t = useTheme();
   return (
     <View style={[styles.radio, disabled ? { borderColor: t.hair, backgroundColor: t.s2 } : { borderColor: on ? t.ink : t.inkSubtle }]}>
-      {on ? <View style={[styles.radioDot, { backgroundColor: disabled ? t.inkSubtle : t.ink }]} /> : null}
+      {on ? <View style={[styles.radioDot, { backgroundColor: disabled ? t.faint : t.ink }]} /> : null}
     </View>
   );
 }
@@ -1469,7 +1468,7 @@ export function Input({
   const [focused, setFocused] = useState(false);
   const [revealed, setRevealed] = useState(false);
   const bad = invalid || !!error;
-  // A1 输入: disabled = s2 ground, hairline, ink3 text, not focusable; error = 2px neg; focus = ink.
+  // A1 输入: disabled = s2 ground, hairline, `faint` text (the web's disabled ink, batch 68 二), not focusable; error = 2px neg; focus = ink.
   const off = rest.editable === false;
   const box = off
     ? { backgroundColor: t.s2, borderColor: t.hair }
@@ -1546,7 +1545,7 @@ export function Input({
                 }}
                 style={[
                   styles.input,
-                  { color: off ? t.inkSubtle : t.ink, fontFamily },
+                  { color: off ? t.faint : t.ink, fontFamily },
                   mono && styles.monoInput,
                   multiline && styles.multiline,
                   style,
@@ -1635,16 +1634,16 @@ export function Button({
   const inert = disabled || busy;
   // A1 按钮, v4 `.btn`: primary = ink under the page's ground (第三十批: 墨色实底 — the civilization's colour is
   // kept to the top line, the seal, the spine and focus); danger = solid neg under `--onNeg`
-  // (dark ink on dark's pink), always with ✕; secondary = ghost, the `--line2` outline. Disabled: s2 ground, ink3
-  // text, same opacity. Busy (第五十八批 M10) keeps its look, its words and its width: it only stops taking presses,
+  // (dark ink on dark's pink), always with ✕; secondary = ghost. Design batch 68 二: its outline and the disabled
+  // text are `faint`, the web's --color-line-strong / --color-disabled-ink (`hair2` is a divider, under 3:1). Busy (第五十八批 M10) keeps its look, its words and its width: it only stops taking presses,
   // and past 160 a line runs along its foot (`BusyLine`). Pressed: fills darken 24%, the ghost takes hair.
   const look = disabled
-    ? { bg: t.s2, border: t.s2, ink: t.inkSubtle, pressed: t.s2 }
+    ? { bg: t.s2, border: t.s2, ink: t.faint, pressed: t.s2 }
     : kind === "primary"
       ? { bg: t.ink, border: t.ink, ink: t.s0, pressed: shade(t.ink) }
       : kind === "danger"
         ? { bg: t.negStrong, border: t.negStrong, ink: t.onNeg, pressed: shade(t.negStrong) }
-        : { bg: "transparent", border: t.hair2, ink: t.ink, pressed: t.hair };
+        : { bg: "transparent", border: t.faint, ink: t.ink, pressed: t.hair };
   return (
     <View style={[styles.buttonWrap, style]}>
       <Pressable
@@ -1778,9 +1777,9 @@ export function SmallButton({ title, onPress, testID }: { title: string; onPress
       accessibilityRole="button"
       onPress={onPress}
       hitSlop={8}
-      style={({ pressed }) => [styles.small, { borderColor: t.inkSubtle }, pressed && { backgroundColor: t.hair }]}
+      style={({ pressed }) => [styles.small, { borderColor: t.faint }, pressed && { backgroundColor: t.hair }]}
     >
-      <Txt variant="meta">
+      <Txt variant="meta" style={styles.smallText}>
         {title}
       </Txt>
     </Pressable>
@@ -2390,7 +2389,7 @@ export const styles = StyleSheet.create({
   iconRow: { flexDirection: "row", gap: space[2], alignItems: "flex-start" },
   iconNudge: { marginTop: 4 },
   buttonWrap: { gap: space[3] },
-  // v4 phone: buttons and rows are 48 high (v3 44), 14 / 500 untracked — one size for all three kinds; radius 4.
+  // v4 phone: buttons and rows are 48 high (v3 44), 14 / 600 untracked (weight: batch 68 四) — one size for all three kinds; radius 4.
   button: {
     minHeight: 48,
     borderWidth: 1,
@@ -2402,12 +2401,13 @@ export const styles = StyleSheet.create({
     paddingHorizontal: space[4],
     paddingVertical: space[2],
   },
-  buttonText: { fontFamily: family.ui[500], ...typeScale.sm, textAlign: "center" },
+  buttonText: { fontFamily: family.ui[600], ...typeScale.sm, textAlign: "center" },
   // M10: the busy line's track, along the button's inner foot.
   busyTrack: { position: "absolute", left: 0, right: 0, bottom: 0, height: touch.topline, overflow: "hidden" },
   notice: { flexDirection: "row", alignItems: "center", gap: space[2], borderWidth: 1, borderRadius: radius.dialog, borderLeftWidth: 3, paddingVertical: space[3], paddingHorizontal: space[3] },
   failed: { flexDirection: "row", alignItems: "center", gap: space[2] },
   failedText: { fontFamily: family.ui[600], ...typeScale.sm },
+  smallText: { fontFamily: family.ui[600] },
   small: { borderWidth: 1, borderRadius: radius.control, paddingHorizontal: space[3], paddingVertical: space[2] },
   screenError: { flex: 1, alignItems: "center", justifyContent: "center", gap: space[4], paddingHorizontal: space[6], paddingVertical: space[7] },
   retry: { alignSelf: "stretch", marginTop: space[1] },
@@ -2433,7 +2433,7 @@ export const styles = StyleSheet.create({
     alignItems: "center",
     columnGap: space[1],
     borderRadius: radius.control,
-    paddingHorizontal: space[3],
+    paddingHorizontal: space[2],
     paddingVertical: space[1],
   },
   badgeWraps: { flexWrap: "wrap" },

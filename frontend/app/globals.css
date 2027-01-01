@@ -243,7 +243,7 @@
   --animate-page-enter-again: page-enter-again var(--transition-duration-base) var(--ease-enter) backwards; /* @kind other */
 
   --animate-row-enter: row-enter var(--transition-duration-settle) var(--ease-enter) both; /* @kind other */
-  --animate-row-exit: row-exit var(--transition-duration-settle) var(--ease-exit) forwards; /* @kind other */
+  --animate-row-exit: row-exit var(--transition-duration-fast) var(--ease-exit) forwards; /* @kind other */
   --animate-row-changed: row-changed var(--transition-duration-highlight) var(--ease-exit) both; /* @kind other */
   /* 全局搜索(规范 v3 A8):第二次起的搜索不换结果、只在输入框下走一条 2px 进度条,前景宽 38% 来回滑。
    * 减少动态效果:上面那条 1ms + 只播一次 —— 播完回到原位,留一段不动的条,仍看得出「在搜」。 */

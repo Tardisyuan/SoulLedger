@@ -59,7 +59,7 @@ export function Choice({
       accessibilityState={{ checked: on, disabled: !!disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={[styles.choice, { borderColor: on ? theme.ink : theme.hair2, backgroundColor: on ? theme.field : "transparent", opacity: disabled ? GONE_OPACITY : 1 }]}
+      style={[styles.choice, { borderColor: on ? theme.ink : theme.faint, backgroundColor: on ? theme.field : "transparent", opacity: disabled ? GONE_OPACITY : 1 }]}
     >
       <View style={[styles.mark, { borderRadius: multi ? radius.control : radius.pill, borderColor: on ? theme.ink : theme.inkSubtle, backgroundColor: on ? theme.ink : "transparent" }]}>
         {on ? <Icon name="check" size={10} color={theme.s0} strokeWidth={2} /> : null}
@@ -175,7 +175,7 @@ export function RejectFields({ open, judgment, choice, onChange }: { open: boole
               {CN_TOP.map((code) => (
                 <Choice key={code} testID={`reject-${code}`} label={t(`judgment.offences.${code}`)} aside={courtName(code)} on={has(code)} onPress={() => pick(code)} />
               ))}
-              <Press testID="reject-more" accessibilityRole="button" onPress={() => setMore(true)} style={[styles.choice, { borderColor: theme.hair2 }]}>
+              <Press testID="reject-more" accessibilityRole="button" onPress={() => setMore(true)} style={[styles.choice, { borderColor: theme.faint }]}>
                 <Txt variant="body" style={{ flex: 1 }}>{t("nav.more")}</Txt>
                 <Txt variant="caption" tone="muted">{t("reject.sheet.cn_more_sub", { n: String(offenceCount) })}</Txt>
                 <Icon name="chevron" size={12} color={theme.inkMuted} />

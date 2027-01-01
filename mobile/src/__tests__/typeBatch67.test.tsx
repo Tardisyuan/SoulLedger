@@ -23,7 +23,7 @@ describe("Design batch 67 type", () => {
   it("no 12pt variant is tracked; only the 11pt upper-case eyebrow keeps 0.08em (the web's --tracking-label is 0.1em; Design to decide)", () => {
     const tracked = Object.entries(TYPE).filter(([, s]) => "letterSpacing" in s && s.letterSpacing);
     expect(tracked.map(([name]) => name)).toEqual(["eyebrow"]);
-    expect(TYPE.eyebrow).toMatchObject({ fontSize: 11, letterSpacing: 0.88, textTransform: "uppercase" });
+    expect(TYPE.eyebrow).toMatchObject({ fontSize: 11, letterSpacing: 1.1, textTransform: "uppercase" });
     expect(TYPE.label).not.toHaveProperty("letterSpacing");
   });
 });

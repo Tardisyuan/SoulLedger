@@ -24,6 +24,7 @@ import { civKey } from "@soulledger/core/domain/sentenceNodeStates";
 import { useCallback, useEffect, useState } from "react";
 import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
 
+import { RowOut, useLeavingRows, type ShownRow } from "@soulledger/mobile-ui/src/leavingRows";
 import { ActionButton, type TabKey } from "./kit";
 import { useSession } from "./session";
 import { Button, HeadMark, HeadTexture, Icon, Input, Loader, Notice, OneLine, SectionLabel, Sheet, Txt, markFits, radius, space, useI18n, useTheme, Press } from "./shared";
@@ -431,14 +432,15 @@ function History({ assist }: { assist: OfficerAssist }) {
       });
   };
 
-  const rows = list.status === "done" ? list.rows : [];
-  const today = rows.filter((c) => isToday(c.last_active_at));
-  const earlier = rows.filter((c) => !isToday(c.last_active_at));
-  const row = (c: OfficerAssistConversation) => {
+  const shown = useLeavingRows(list.status === "done" ? list.rows : null, (c) => c.id);
+  const today = shown.filter(({ item }) => isToday(item.last_active_at));
+  const earlier = shown.filter(({ item }) => !isToday(item.last_active_at));
+  const row = ({ key, item: c, leaving }: ShownRow<OfficerAssistConversation>) => {
     const at = new Date(c.last_active_at);
     const when = isToday(c.last_active_at) ? t("officer_app.assist.time_today", { time: hhmm(at) }) : `${mmdd(at)} ${hhmm(at)}`;
     return (
-      <View key={c.id} testID={`assist-row-${c.id}`} style={[styles.historyRow, { borderBottomColor: theme.hair }]}>
+      <RowOut key={key} leaving={leaving}>
+      <View testID={`assist-row-${c.id}`} style={[styles.historyRow, { borderBottomColor: theme.hair }]}>
         <Press accessibilityRole="button" onPress={() => openOne(c.id)} style={[styles.grow, { gap: space[1], paddingVertical: space[3] }]}>
           <OneLine variant="caption" tone="muted" onPress={() => openOne(c.id)}>{`${pageName(c.screen)} · ${when}`}</OneLine>
           <Txt variant="body" numberOfLines={2}>
@@ -451,6 +453,7 @@ function History({ assist }: { assist: OfficerAssist }) {
           </Txt>
         </Press>
       </View>
+      </RowOut>
     );
   };
 
@@ -487,7 +490,7 @@ function History({ assist }: { assist: OfficerAssist }) {
             <Notice tone="neg" testID="assist-history-failed" onRetry={load}>
               {t("officer_assist.history_failed")}
             </Notice>
-          ) : rows.length === 0 ? (
+          ) : shown.length === 0 ? (
             <Txt testID="assist-history-empty" variant="body" tone="muted">
               {t("officer_assist.history_empty")}
             </Txt>

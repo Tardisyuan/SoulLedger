@@ -9,6 +9,7 @@ import { deviceName } from "@soulledger/core/domain/signInLabels";
 import { useCallback, useRef, useState } from "react";
 import { type ScrollView, View } from "react-native";
 
+import { RowOut, useLeavingRows } from "@soulledger/mobile-ui/src/leavingRows";
 import { formatWhen } from "../format";
 import { ActionButton, Row } from "../kit";
 import { Notice, SmallButton, Txt, space, useI18n, useRemote, useToast } from "../shared";
@@ -25,6 +26,7 @@ export function DevicesScreen({ onBack }: { onBack: () => void }) {
   const scroll = useRef<ScrollView>(null);
   const rows = (data ?? []).filter((s) => !gone.has(s.id));
   const others = rows.filter((s) => !s.current);
+  const shown = useLeavingRows(data ? rows : null, (s) => s.id);
 
   const end = (run: () => Promise<unknown>, key: string, done: () => void) => {
     if (busy) return;
@@ -57,9 +59,9 @@ export function DevicesScreen({ onBack }: { onBack: () => void }) {
           <SmallButton testID="devices-retry" title={t("common.retry")} onPress={() => void reload()} />
         </View>
       ) : null}
-      {rows.map((s) => (
+      {shown.map(({ key, item: s, leaving }) => (
+        <RowOut key={key} leaving={leaving}>
         <Row
-          key={s.id}
           testID={`device-${s.id}`}
           minHeight={64}
           strong={s.current}
@@ -71,6 +73,7 @@ export function DevicesScreen({ onBack }: { onBack: () => void }) {
             )
           }
         />
+        </RowOut>
       ))}
       {others.length > 0 ? (
         asking ? (

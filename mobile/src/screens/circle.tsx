@@ -34,10 +34,11 @@ import * as Haptics from "expo-haptics";
 
 import { AppHeader } from "../chrome";
 import { useCommittedSend } from "../composing";
+import { RowOut, useLeavingRows, type ShownRow } from "@soulledger/mobile-ui/src/leavingRows";
 import { Icon } from "@soulledger/mobile-ui/src/emblems";
 import { Sheet, useToast } from "@soulledger/mobile-ui/src/feedback";
 import { GoneScreen, useGone } from "../gone";
-import { quoteFamily } from "@soulledger/mobile-ui/src/fonts";
+import { family, quoteFamily } from "@soulledger/mobile-ui/src/fonts";
 import { useI18n } from "@soulledger/mobile-ui/src/i18n";
 import { formatStamp, TAG_GLYPH } from "../rules";
 import { radius, touch, GONE_OPACITY, typeScale, GUTTER_PT } from "@soulledger/mobile-ui/src/theme";
@@ -314,17 +315,20 @@ export function PostList({
   const { gutter } = useLayout();
   const navigation = useNavigation<Nav>();
   const gone = useGone();
+  const shown = useLeavingRows(feed.posts, rowKey);
   const pull = usePullRefresh(refreshing, onRefresh);
   return (
     <View style={styles.fill}>
       {pull.frame(
       <FlatList
         testID={testID}
-        data={feed.posts ?? []}
-        keyExtractor={rowKey}
+        data={shown}
+        keyExtractor={shownKey}
         extraData={gone}
-        renderItem={({ item: p }) => (
-          <PostCard post={p} gone={gone.has(`post:${p.id}`)} onPress={gone.has(`post:${p.id}`) ? undefined : () => navigation.navigate("CirclePost", { id: p.id })} onAuthor={noop} />
+        renderItem={({ item: { item: p, leaving } }) => (
+          <RowOut leaving={leaving}>
+            <PostCard post={p} gone={gone.has(`post:${p.id}`)} onPress={gone.has(`post:${p.id}`) ? undefined : () => navigation.navigate("CirclePost", { id: p.id })} onAuthor={noop} />
+          </RowOut>
         )}
         ListHeaderComponent={header}
         ListEmptyComponent={
@@ -369,6 +373,7 @@ export function CircleScreen() {
   const route = useRoute<RouteProp<{ Circle: { pendingId?: string } | undefined }, "Circle">>();
   const [following, setFollowing] = useState(true);
   const feed = useFeed({ following });
+  const shown = useLeavingRows(feed.posts, rowKey);
   const openSoul = useOpenSoul();
   useReloadOnRefocus(feed.reload, { data: feed.posts, error: feed.error });
   const pendingId = route.params?.pendingId;
@@ -451,16 +456,18 @@ export function CircleScreen() {
       {pull.frame(
       <FlatList
         testID="circle-list"
-        data={feed.posts ?? []}
-        keyExtractor={rowKey}
+        data={shown}
+        keyExtractor={shownKey}
         extraData={gone}
-        renderItem={({ item: p }) => (
-          <PostCard
-            post={p}
-            gone={gone.has(`post:${p.id}`)}
-            onPress={gone.has(`post:${p.id}`) ? undefined : () => navigation.navigate("CirclePost", { id: p.id })}
-            onAuthor={() => openSoul(p.author, p.is_mine)}
-          />
+        renderItem={({ item: { item: p, leaving } }) => (
+          <RowOut leaving={leaving}>
+            <PostCard
+              post={p}
+              gone={gone.has(`post:${p.id}`)}
+              onPress={gone.has(`post:${p.id}`) ? undefined : () => navigation.navigate("CirclePost", { id: p.id })}
+              onAuthor={() => openSoul(p.author, p.is_mine)}
+            />
+          </RowOut>
         )}
         ListHeaderComponent={header}
         ListEmptyComponent={empty}
@@ -476,6 +483,7 @@ export function CircleScreen() {
 }
 
 const rowKey = (p: { id: string }) => p.id;
+const shownKey = (r: { key: string }) => r.key;
 
 // ── compose ────────────────────────────────────────────────────────────
 
@@ -895,9 +903,10 @@ export function PostScreen({ id, comment }: { id: string; comment?: string }) {
   const navigation = useNavigation<Nav>();
   const openSoul = useOpenSoul();
   const p = post.data;
-  const listRef = useRef<FlatList<SoulComment>>(null);
+  const listRef = useRef<FlatList<ShownRow<SoulComment>>>(null);
   const reduced = useReducedMotion();
-  const landedAt = comment ? (comments.rows ?? []).findIndex((c) => c.id === comment) : -1;
+  const shownComments = useLeavingRows(p ? comments.rows : null, rowKey);
+  const landedAt = comment ? shownComments.findIndex((c) => c.key === comment) : -1;
   const scrolled = useRef(false);
   const { more: moreComments, loading: commentsLoading } = comments;
   useEffect(() => {
@@ -1005,14 +1014,15 @@ export function PostScreen({ id, comment }: { id: string; comment?: string }) {
         <FlatList
           ref={listRef}
           testID="comments-list"
-          data={p ? (comments.rows ?? []) : []}
-          keyExtractor={rowKey}
+          data={shownComments}
+          keyExtractor={shownKey}
           // Rows are not all measured yet: land near it, the second try (after layout) lands on it.
           onScrollToIndexFailed={(info) => {
             listRef.current?.scrollToOffset({ offset: info.averageItemLength * info.index, animated: false });
             setTimeout(() => listRef.current?.scrollToIndex({ index: info.index, viewPosition: 0.3, animated: false }), 50);
           }}
-          renderItem={({ item: c }) => (
+          renderItem={({ item: { item: c, leaving } }) => (
+            <RowOut leaving={leaving}>
             <LandingWash on={c.id === comment}>
               <CommentRow
                 c={c}
@@ -1034,6 +1044,7 @@ export function PostScreen({ id, comment }: { id: string; comment?: string }) {
                 }
               />
             </LandingWash>
+            </RowOut>
           )}
           ListHeaderComponent={
             !p ? (
@@ -1163,7 +1174,7 @@ const styles = StyleSheet.create({
   sheetBody: { paddingTop: 8, paddingHorizontal: GUTTER_PT, gap: 12 },
   sheetTitle: { flexShrink: 1 },
   lampButton: { minHeight: 46, alignItems: "center", justifyContent: "center", marginTop: 8 },
-  lampButtonText: { fontSize: typeScale.md.fontSize, letterSpacing: 0.6 },
+  lampButtonText: { fontFamily: family.ui[600], fontSize: typeScale.md.fontSize, letterSpacing: 0.6 },
   commentsHead: { paddingTop: 16, paddingBottom: 8 },
   comment: { flexDirection: "row", gap: 12, paddingVertical: 12, borderBottomWidth: 1 },
   commentName: { ...typeScale.sm, flexShrink: 1 },
@@ -1182,5 +1193,5 @@ const styles = StyleSheet.create({
   // 1.8× Android clips the top of a serif first line; with no lineHeight the Huawei drew it 55 tall (2026-11-27).
   commentInput: { flex: 1, minHeight: touch.controlMd, maxHeight: 120, borderWidth: 1, borderRadius: radius.control, paddingHorizontal: 12, paddingVertical: (touch.controlMd - 32 - 2) / 2, fontSize: typeScale.md.fontSize, lineHeight: 32 }, // one empty line = the 48 send key
   send: { minHeight: touch.controlMd, minWidth: 56, paddingHorizontal: 16, alignItems: "center", justifyContent: "center" },
-  sendText: { fontSize: typeScale.sm.fontSize, letterSpacing: 0.6 },
+  sendText: { fontFamily: family.ui[600], fontSize: typeScale.sm.fontSize, letterSpacing: 0.6 },
 });

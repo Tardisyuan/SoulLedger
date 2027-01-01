@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { StyleSheet, TextInput, View } from "react-native";
 import Svg, { G, Path } from "react-native-svg";
 
+import { LeavingRows, RowOut } from "@soulledger/mobile-ui/src/leavingRows";
 import { LOGIN_MARK } from "@soulledger/mobile-ui/src/brandMark";
 import { BrandMark } from "@soulledger/mobile-ui/src/brandMarkView";
 import { useToast } from "@soulledger/mobile-ui/src/feedback";
@@ -428,8 +429,10 @@ export function LoginScreen() {
         ) : picking ? (
           <View testID="login-accounts" style={styles.fields}>
             <View style={[styles.list, { borderColor: theme.hair, backgroundColor: theme.s1 }]}>
-              {accounts.map((a) => (
-                <View key={a.code} style={[styles.listRow, { borderBottomColor: theme.hair }]}>
+              <LeavingRows rows={accounts} keyOf={(a) => a.code}>
+              {(shown) => shown.map(({ key, item: a, leaving }) => (
+                <RowOut key={key} leaving={leaving}>
+                <View style={[styles.listRow, { borderBottomColor: theme.hair }]}>
                   <RememberedCard
                     testID={`account-${a.code}`}
                     compact
@@ -455,7 +458,9 @@ export function LoginScreen() {
                     }
                   />
                 </View>
+                </RowOut>
               ))}
+              </LeavingRows>
               <Press testID="accounts-other" accessibilityRole="button" onPress={() => setTyping(true)} style={styles.other}>
                 <View style={[styles.plus, { borderColor: theme.hair2 }]}>
                   <Txt tone="muted">＋</Txt>

@@ -135,7 +135,7 @@ export function SoulCodeField({
               spellCheck={false}
               autoComplete="email"
               textContentType="username"
-              style={[styles.email, { color: off ? theme.inkSubtle : theme.ink }]}
+              style={[styles.email, { color: off ? theme.faint : theme.ink }]}
             />
           ) : (
             <View style={styles.entry}>
@@ -153,7 +153,7 @@ export function SoulCodeField({
                   </View>
                 ) : (
                   groups.map((g, i) => (
-                    <Txt key={i} testID={`login-soul-code-group-${i}`} style={[styles.digits, { color: off ? theme.inkSubtle : theme.ink }]}>
+                    <Txt key={i} testID={`login-soul-code-group-${i}`} style={[styles.digits, { color: off ? theme.faint : theme.ink }]}>
                       {g}
                     </Txt>
                   ))

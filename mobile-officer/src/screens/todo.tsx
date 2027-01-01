@@ -6,6 +6,7 @@ import { civKey } from "@soulledger/core/domain/sentenceNodeStates";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Share, StyleSheet, View } from "react-native";
 
+import { RowOut, useLeavingRows } from "@soulledger/mobile-ui/src/leavingRows";
 import { discardReply, retryReply, useOutbox, type OutboxEntry } from "../outbox";
 import { MoreRow, useMoreRows } from "../paged";
 import { unassignedShown } from "../todoFacts";
@@ -177,13 +178,16 @@ function TodoGroupRows({
     [kind, size]
   );
   const { rows, more, moreState } = useMoreRows(first, fetchPage);
+  const shown = useLeavingRows(rows, todoKey);
   return (
     <View testID={`todo-group-${kind}`}>
       <View style={{ paddingHorizontal: space[5], paddingVertical: space[3] }}>
         <SectionLabel>{`${label} · ${group.count}`}</SectionLabel>
       </View>
-      {rows!.map((item) => (
-        <TodoRow key={`${item.kind}:${item.id}`} item={item} highlight={highlight?.kind === item.kind && highlight.id === item.id} gone={gone} onOpen={viewOnly ? undefined : (ref) => onOpen(ref, refsOf(rows!))} />
+      {shown.map(({ key, item, leaving }) => (
+        <RowOut key={key} leaving={leaving}>
+        <TodoRow item={item} highlight={highlight?.kind === item.kind && highlight.id === item.id} gone={gone} onOpen={viewOnly ? undefined : (ref) => onOpen(ref, refsOf(rows!))} />
+        </RowOut>
       ))}
       <MoreRow more={more} state={moreState} />
       {viewOnly ? (
@@ -205,14 +209,17 @@ function UnassignedRows({ group, highlight, gone, onOpen }: { group: TodoGroup; 
   const { t } = useI18n();
   const [all, setAll] = useState(false);
   const label = t("officer_app.todo.groups.unassigned_letters");
+  const shown = useLeavingRows(unassignedShown(group.items, false), todoKey);
   if (all) return <TodoGroupRows kind="unassigned_letter" label={label} group={group} highlight={highlight} gone={gone} onOpen={onOpen} />;
   return (
     <View testID="todo-group-unassigned_letter">
       <View style={{ paddingHorizontal: space[5], paddingVertical: space[3] }}>
         <SectionLabel>{`${label} · ${group.count}`}</SectionLabel>
       </View>
-      {unassignedShown(group.items, false).map((item) => (
-        <TodoRow key={`${item.kind}:${item.id}`} item={item} highlight={highlight?.kind === item.kind && highlight.id === item.id} gone={gone} onOpen={onOpen} />
+      {shown.map(({ key, item, leaving }) => (
+        <RowOut key={key} leaving={leaving}>
+          <TodoRow item={item} highlight={highlight?.kind === item.kind && highlight.id === item.id} gone={gone} onOpen={onOpen} />
+        </RowOut>
       ))}
       {group.count > 3 ? (
         <View style={{ padding: space[5], alignItems: "center" }}>
@@ -227,12 +234,13 @@ function UnassignedRows({ group, highlight, gone, onOpen }: { group: TodoGroup; 
 function OutboxRows({ onOpen }: { onOpen: (item: ItemRef) => void }) {
   const { t } = useI18n();
   const theme = useTheme();
+  const shown = useLeavingRows(useOutbox(), (e) => e.id);
   return (
     <>
-      {useOutbox().map((entry) =>
-        entry.state === "queued" ? (
+      {shown.map(({ key, item: entry, leaving }) => (
+        <RowOut key={key} leaving={leaving}>
+        {entry.state === "queued" ? (
           <Row
-            key={entry.id}
             testID={`outbox-row-${entry.id}`}
             glyph="◐"
             strong
@@ -246,9 +254,10 @@ function OutboxRows({ onOpen }: { onOpen: (item: ItemRef) => void }) {
             onPress={() => onOpen({ kind: "letter", id: entry.id })}
           />
         ) : (
-          <OutboxFailure key={entry.id} entry={entry} onOpen={onOpen} />
-        ),
-      )}
+          <OutboxFailure entry={entry} onOpen={onOpen} />
+        )}
+        </RowOut>
+      ))}
     </>
   );
 }
@@ -291,6 +300,8 @@ const FEEDBACK_TAGS: Record<string, string> = {
   app: "soul_inbox.feedback.tags.app",
   other: "soul_inbox.feedback.tags.other",
 };
+
+const todoKey = (item: TodoItem) => `${item.kind}:${item.id}`;
 
 /** The rows a group shows, as what opens them (only the kinds a detail can open). */
 function refsOf(rows: readonly TodoItem[]): ItemRef[] {

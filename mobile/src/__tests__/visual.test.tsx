@@ -16,13 +16,13 @@ import { AccessibilityInfo, Animated, DeviceEventEmitter, Easing, KeyboardAvoidi
 import { LogoutProvider, useAskLogout } from "../logout";
 import { installMobilePlatform, persistentStore } from "@soulledger/mobile-ui/src/platform";
 import { LOCALE_COOKIE } from "@soulledger/core/config/locale";
-import { FONT_ASSETS, quoteFamily, titleFamily } from "@soulledger/mobile-ui/src/fonts";
+import { FONT_ASSETS, family, quoteFamily, titleFamily } from "@soulledger/mobile-ui/src/fonts";
 import { APPLICATION_BADGES, SOUL_STATE_BADGES } from "../rules";
 import { ExpiryBox } from "../screens/auth";
 import { LifeSections } from "../screens/life";
 import { CheckRow, MfaSheet } from "../screens/mfaParts";
 import { RememberedCard } from "@soulledger/mobile-ui/src/rememberedCard";
-import { motion, radius, themeFor } from "@soulledger/mobile-ui/src/theme";
+import { contrastRatio, motion, radius, themeFor } from "@soulledger/mobile-ui/src/theme";
 import {
   Button,
   DataRow,
@@ -74,6 +74,7 @@ describe("the unrecognized-value badge", () => {
 
   it("a known member shows its label only — no raw value beside it, no frame (第三十批 淡染)", () => {
     wrap(<EnumBadge testID="b" namespace="soul_app.status" table={APPLICATION_BADGES} value="REJECTED" />);
+    expect(flat(screen.getByTestId("b")).paddingHorizontal).toBe(8); // batch 68 五: as the web's and the officer app's
     const badge = screen.getByTestId("b");
     expect(within(badge).getByText("已驳回")).toBeTruthy();
     expect(within(badge).queryByText("REJECTED")).toBeNull();
@@ -362,7 +363,7 @@ describe("v2 base components", () => {
     expect(shade("#B3402C")).toBe("#883121");
   });
 
-  it("danger is solid neg.strong under onNeg (v4: dark ink on dark's pink), with a ✕; secondary is a line2 outline with no glyph", () => {
+  it("danger is solid neg.strong under onNeg (v4: dark ink on dark's pink), with a ✕; secondary is a `faint` outline (batch 68) with no glyph", () => {
     wrap(
       <>
         <Button testID="del" kind="danger" title="删除" onPress={jest.fn()} />
@@ -373,17 +374,19 @@ describe("v2 base components", () => {
     expect(flat(screen.getByText("删除")).color).toBe(cn.onNeg);
     expect(cn.onNeg).not.toBe("#FFFFFF");
     expect(hasPath("del")).toBe(true);
-    expect(flat(screen.getByTestId("later"))).toMatchObject({ backgroundColor: "transparent", borderColor: cn.hair2 });
+    expect(flat(screen.getByTestId("later"))).toMatchObject({ backgroundColor: "transparent", borderColor: cn.faint });
+    expect(contrastRatio(cn.faint, cn.s0)).toBeGreaterThanOrEqual(3);
+    expect([flat(screen.getByText("稍后")).fontFamily, flat(screen.getByText("删除")).fontFamily]).toEqual([family.ui[600], family.ui[600]]);
     expect(hasPath("later")).toBe(false);
   });
 
-  it("disabled: s2 ground, ink3 text — the plaque is gone", () => {
+  it("disabled: s2 ground, `faint` text (the web's disabled ink, batch 68), not the second ink", () => {
     wrap(<Button testID="go" title="提交" onPress={jest.fn()} disabled />);
     expect(flat(screen.getByTestId("go")).backgroundColor).toBe(cn.s2);
-    expect(flat(screen.getByText("提交")).color).toBe(cn.inkSubtle);
+    expect(flat(screen.getByText("提交")).color).toBe(cn.faint);
   });
 
-  it("an input in error takes a 2px neg border; a disabled one is s2 with ink3 text", () => {
+  it("an input in error takes a 2px neg border; a disabled one is s2 with `faint` text", () => {
     wrap(
       <>
         <Input testID="bad" label="判词" value="" error="判词不能为空" />
@@ -398,7 +401,19 @@ describe("v2 base components", () => {
     };
     expect(box("bad")).toMatchObject({ borderColor: cn.neg, borderWidth: 2 });
     expect(box("off")).toMatchObject({ backgroundColor: cn.s2, borderColor: cn.hair });
-    expect(flat(screen.getByTestId("off")).color).toBe(cn.inkSubtle);
+    expect(flat(screen.getByTestId("off")).color).toBe(cn.faint);
+  });
+
+  it("batch 68 三: a focused field's ring is the civilization's colour, 2 wide; at rest it has none", () => {
+    wrap(<Input testID="f" label="判词" value="" />);
+    const ring = () => {
+      let node = screen.getByTestId("f").parent;
+      while (node && flat(node).margin !== -4) node = node.parent;
+      return node ? flat(node) : {};
+    };
+    expect(ring()).toMatchObject({ borderWidth: 2, borderColor: "transparent" });
+    fireEvent(screen.getByTestId("f"), "focus", {});
+    expect(ring()).toMatchObject({ borderWidth: 2, borderColor: cn.plaque });
   });
 
   it("a checked radio is a solid-ink dot in a circle; a switch on is solid ink — never the plaque", () => {
@@ -439,7 +454,7 @@ describe("useReducedMotionDurations", () => {
     wrap(<Probe />);
     await act(async () => {});
     const d = read();
-    const fades = ["fade", "toastIn", "toastOut", "tabFade", "dialogIn", "dialogOut", "reduced"];
+    const fades = ["fade", "toastIn", "toastOut", "tabFade", "dialogIn", "dialogOut", "rowOut", "reduced"];
     const waits = ["skeletonDelay", "skeletonHold", "busyDelay"];
     expect(Object.entries(d).filter(([k, v]) => !k.endsWith("Hold") && !fades.includes(k) && !waits.includes(k) && v !== 0)).toEqual([]);
     expect(fades.map((k) => d[k])).toEqual(fades.map(() => 80));

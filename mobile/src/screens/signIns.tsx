@@ -9,6 +9,7 @@ import { useNavigation, type NavigationProp } from "@react-navigation/native";
 import { useCallback, useState } from "react";
 import { StyleSheet, View } from "react-native";
 
+import { RowOut, useLeavingRows } from "@soulledger/mobile-ui/src/leavingRows";
 import { useToast } from "@soulledger/mobile-ui/src/feedback";
 import { family } from "@soulledger/mobile-ui/src/fonts";
 import { radius, PENDING_OPACITY, typeScale, GUTTER_PT } from "@soulledger/mobile-ui/src/theme";
@@ -132,6 +133,7 @@ export function SignInsScreen() {
   };
 
   const rows = devices.data ? [...devices.data].sort((a, b) => Number(b.current) - Number(a.current)).filter((s) => !gone.has(s.id)) : null;
+  const shown = useLeavingRows(rows, (s) => s.id);
   const phone = devices.data?.find((s) => s.current)?.label;
   const others = rows ? rows.filter((s) => !s.current).length : 0;
 
@@ -143,7 +145,11 @@ export function SignInsScreen() {
       </View>
       {rows ? (
         <>
-          {rows.map((s) => <DeviceRow key={s.id} session={s} busy={busy === s.id} onSignOut={() => signOut(s.id)} />)}
+          {shown.map(({ key, item: s, leaving }) => (
+            <RowOut key={key} leaving={leaving}>
+              <DeviceRow session={s} busy={busy === s.id} onSignOut={() => signOut(s.id)} />
+            </RowOut>
+          ))}
           {others > 0 ? (
             <View style={{ paddingHorizontal: gutter, paddingTop: 12 }}>
               <Button testID="sign-out-others" kind="secondary" title={t("profile.devices.sign_out_others")} onPress={() => setAsking(true)} />

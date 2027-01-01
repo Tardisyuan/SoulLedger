@@ -46,6 +46,8 @@ const ALLOWED: Record<string, Kind[]> = {
   // 顶线四形(两个 App 页头都用它)。
   // …and its one run on a refresh of what is on screen (第五十八批 M8): it takes the top line, so it keeps the colour (A9).
   "packages/mobile-ui/src/civHead.tsx :: plaque": ["TOPLINE", "TOPLINE_RUN"],
+  // 输入框的焦点环随文明,与网页一致(第六十八批 三)。
+  "packages/mobile-ui/src/ui.tsx :: plaque": ["FOCUS"],
   // 灵魂端页头:晕光 + 殿印(38)。
   "mobile/src/chrome.tsx :: glow": ["GLOW_TOP_HEAD"],
   "mobile/src/chrome.tsx :: plaque": ["SEAL"],

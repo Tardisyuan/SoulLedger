@@ -80,7 +80,7 @@ export function SealSheet({ open, judgment, onClose, onSealed }: { open: boolean
               accessibilityState={{ checked: on, disabled: !!o.why }}
               disabled={!!o.why}
               onPress={() => setC((prev) => ({ ...prev, verdict: o.verdict }))}
-              style={[styles.option, { borderColor: on ? theme.ink : theme.hair2, borderWidth: on ? 1.5 : 1, opacity: o.why ? GONE_OPACITY : 1 }]}
+              style={[styles.option, { borderColor: on ? theme.ink : theme.faint, borderWidth: on ? 1.5 : 1, opacity: o.why ? GONE_OPACITY : 1 }]}
             >
               <Txt variant="caption" tone="muted" style={styles.ordinal}>
                 {String(i + 1)}
@@ -218,7 +218,7 @@ function HoldToSeal({ judgment, disabled, busy, hint, onSeal }: { judgment: Judg
         }}
         style={[styles.hold, { backgroundColor: disabled ? theme.s2 : theme.ink, opacity: busy ? PENDING_OPACITY : 1 }]}
       >
-        <Txt variant="nav" style={{ color: disabled ? theme.inkSubtle : theme.s0 }}>
+        <Txt variant="nav" style={{ color: disabled ? theme.faint : theme.s0 }}>
           {label}
         </Txt>
       </Pressable>

@@ -205,6 +205,8 @@ export const motion = {
   // grows (height and opacity); the life band compacts.
   tabFade: m.pageChange,
   sectionGrow: m.collapseIn,
+  /** A row leaving a list (`leavingRows.tsx`, the web's ROW_EXIT_MS; Design batch 68). */
+  rowOut: m.rowOut,
   bandCompact: m.bandCompact,
   offlineBar: m.offlineBar,
   // v3 B2 App「下拉刷新」: released, the content goes back (or to the 56 hold) over 160 (第五十九批, was 200).

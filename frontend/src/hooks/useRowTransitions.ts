@@ -59,18 +59,19 @@ export const HIGHLIGHT_MS = 2000;
 /**
  * How long a departed row stays on screen before it is dropped.
  *
- * Matched to `--transition-duration-settle` (240ms). It has to be a number
+ * Matched to `--transition-duration-fast` (160ms; Design batch 68 六, the apps'
+ * `rowOut`). It has to be a number
  * here rather than a class because the row is removed by JavaScript, not by
  * CSS: the exit is a real unmount on a timer, and a timer that is shorter than
  * the fade cuts it off mid-way.
  *
  * NOTE FOR REDUCED MOTION: the CSS collapses to 1ms but this timer does not,
- * so a departed row lingers 240ms either way. That is deliberate and it is the
+ * so a departed row lingers 160ms either way. That is deliberate and it is the
  * conservative choice — the alternative is reading the media query here and
  * having rows vanish instantly for some operators and not others, which makes
  * "did that row leave, or did I misread it" depend on a system setting.
  */
-export const ROW_EXIT_MS = 240;
+export const ROW_EXIT_MS = 160;
 
 const EMPTY: ReadonlySet<string> = new Set();
 

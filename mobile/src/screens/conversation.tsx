@@ -455,7 +455,7 @@ export function ConversationScreen({ id, landed }: { id: string; landed?: boolea
           <Txt variant="body" tone="muted" style={styles.fill}>
             {tr("soul_app.chat.unavailable.banner")}
           </Txt>
-          <Press testID="chat-reconnect" accessibilityRole="button" onPress={chat.reconnect} style={[styles.smallButton, { borderColor: t.hair2 }]}>
+          <Press testID="chat-reconnect" accessibilityRole="button" onPress={chat.reconnect} style={[styles.smallButton, { borderColor: t.faint }]}>
             <Txt variant="meta">
               {tr("soul_app.chat.unavailable.retry")}
             </Txt>
@@ -1083,7 +1083,7 @@ function Dock({
               styles.send,
               { minHeight: size, minWidth: size },
               secondary
-                ? { borderWidth: 1, borderColor: t.hair2, backgroundColor: pressed ? t.s1 : "transparent" }
+                ? { borderWidth: 1, borderColor: t.faint, backgroundColor: pressed ? t.s1 : "transparent" }
                 : { backgroundColor: pressed ? shade(t.ink) : t.ink },
             ]}
           >

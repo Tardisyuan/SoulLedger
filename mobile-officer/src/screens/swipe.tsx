@@ -451,7 +451,7 @@ export function SwipeScreen({ onBack }: { onBack: () => void }) {
               onPressIn={holdIn}
               onLongPress={() => setHeld(true)}
               onPressOut={holdOut}
-              style={[styles.round, { width: 60, height: 60, borderColor: theme.hair2, opacity: canAct ? 1 : 0.4 }]}
+              style={[styles.round, { width: 60, height: 60, borderColor: theme.faint, opacity: canAct ? 1 : 0.4 }]}
             >
               <Svg width={60} height={60} style={StyleSheet.absoluteFill}>
                 <AnimatedCircle
@@ -619,7 +619,7 @@ function RoundButton({
       onPress={onPress}
       style={({ pressed }) => [
         styles.round,
-        { width: size, height: size, borderColor: border ?? fill ?? theme.hair2, backgroundColor: fill ?? "transparent", opacity: disabled ? 0.4 : pressed ? 0.75 : 1 },
+        { width: size, height: size, borderColor: border ?? fill ?? theme.faint, backgroundColor: fill ?? "transparent", opacity: disabled ? 0.4 : pressed ? 0.75 : 1 },
       ]}
     >
       {children}

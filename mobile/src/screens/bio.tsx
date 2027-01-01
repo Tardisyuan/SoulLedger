@@ -54,7 +54,7 @@ export function ForgetNumberSheet({ open, title, bio, onCancel, onConfirm }: { o
     <MfaSheet testID="forget-sheet" open={open} onClose={onCancel} closeLabel={t("soul_app.common.cancel")}>
       <SheetTitle>{title}</SheetTitle>
       <Txt variant="bodyLg">{t("soul_app.accounts.forget_body", { bio })}</Txt>
-      <Press testID="forget-confirm" accessibilityRole="button" onPress={onConfirm} style={[styles.forget, { borderColor: theme.hair2 }]}>
+      <Press testID="forget-confirm" accessibilityRole="button" onPress={onConfirm} style={[styles.forget, { borderColor: theme.faint }]}>
         <Txt variant="bodyLg" style={{ color: theme.negInk }}>
           {t("soul_app.accounts.forget")}
         </Txt>

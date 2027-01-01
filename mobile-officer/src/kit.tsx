@@ -384,7 +384,7 @@ export function ActionButton({
   onPress: () => void;
   kind: "outline" | "ink-outline" | "ink" | "primary";
   busy?: boolean;
-  /** Greyed (s2 ground, ink3 text) and inert; give `accessibilityHint` the reason, as the sentence above it. */
+  /** Greyed (s2 ground, `faint` text) and inert; give `accessibilityHint` the reason, as the sentence above it. */
   disabled?: boolean;
   accessibilityHint?: string;
   testID?: string;
@@ -393,10 +393,10 @@ export function ActionButton({
   const t = useTheme();
   const inert = busy || disabled;
   const look = disabled
-    ? { bg: t.s2, border: t.s2, ink: t.inkSubtle }
+    ? { bg: t.s2, border: t.s2, ink: t.faint }
     : kind === "primary" || kind === "ink"
       ? { bg: t.ink, border: t.ink, ink: t.s0 }
-        : { bg: "transparent", border: kind === "ink-outline" ? t.ink : t.inkSubtle, ink: t.ink };
+        : { bg: "transparent", border: kind === "ink-outline" ? t.ink : t.faint, ink: t.ink };
   return (
     <Press
       testID={testID}
@@ -477,7 +477,7 @@ export function Chip({ label, count, on = false, size = "md", onPress, testID }:
       accessibilityState={{ selected: on }}
       hitSlop={{ top: 4, bottom: 4 }}
       onPress={onPress}
-      style={[styles.chip, size === "lg" && styles.chipLg, { borderColor: on ? t.ink : t.hair2, backgroundColor: on ? t.ink : "transparent" }]}
+      style={[styles.chip, size === "lg" && styles.chipLg, { borderColor: on ? t.ink : t.faint, backgroundColor: on ? t.ink : "transparent" }]}
     >
       <Txt variant="body" numberOfLines={1} style={{ flexShrink: 1, color: on ? t.s0 : t.ink, fontFamily: on ? family.ui[500] : family.ui[400] }}>
         {label}

@@ -16,10 +16,11 @@ import { errorStatus } from "@soulledger/core/api/errors";
 import { judgmentApi, type Judgment, type JudgmentQueueGroup } from "@soulledger/core/api/judgment";
 import { courtLabel } from "@soulledger/core/domain/courts";
 import { formatIsoDay, isDuatBarred, isHeldUntilFatedDate, duatStageNow } from "@soulledger/core/domain/dates";
-import { Fragment, useCallback, useState } from "react";
+import { useCallback, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import Swipeable from "react-native-gesture-handler/Swipeable";
 
+import { LeavingRows, RowOut } from "@soulledger/mobile-ui/src/leavingRows";
 import { FilterChips, RefreshFailed, StateView, Tag, TAG_SHAPE, touch, type TagTone, type ViewState } from "../kit";
 import { readQueueSource, writeQueueSource } from "../memory";
 import { MoreRow, useMoreRows } from "../paged";
@@ -296,13 +297,15 @@ export function QueueTab({
                   )}
                 </View>
               </View>
-              {[...rows.filter((row) => !heldOf(group, rows).includes(row)), ...heldOf(group, rows)].map((row, i, all) => {
-                const held = heldOf(group, rows).includes(row);
+              <LeavingRows rows={[...rows.filter((row) => !heldOf(group, rows).includes(row)), ...heldOf(group, rows)]} keyOf={(row) => row.id}>
+              {(shownRows) => shownRows.map(({ key, item: row, leaving }, i) => {
+                const isHeld = (one: Judgment | undefined) => !!one && heldOf(group, [one]).length > 0;
+                const held = isHeld(row);
                 const tag = deskTag(t, row, group, locale);
                 const action = !canClaim ? null : group === "unclaimed" && !heldBeforeClaim(row) ? "claim" : group === "mine" ? "release" : null;
                 return (
-                  <Fragment key={`${group}:${row.id}`}>
-                  {held && !heldOf(group, rows).includes(all[i - 1]) ? (
+                  <RowOut key={key} leaving={leaving}>
+                  {held && !isHeld(shownRows[i - 1]?.item) ? (
                     // A dashed rule and 「候着的 · N」 at the end of 待认领 (第六十一批 二); no 「· 0」 when there are none.
                     <View testID="desk-held-divider" style={[styles.heldHead, { borderTopColor: theme.hair2 }]}>
                       <Txt variant="caption" style={{ color: theme.faintText }}>
@@ -328,9 +331,10 @@ export function QueueTab({
                         : null
                     }
                   />
-                  </Fragment>
+                  </RowOut>
                 );
               })}
+              </LeavingRows>
               <MoreRow more={more} state={moreState} />
             </View>
           )
@@ -400,7 +404,7 @@ function DeskRow({
           onPress={action.onPress}
           style={[styles.swipeAction, { backgroundColor: action.disabled ? theme.s2 : theme.ink }]}
         >
-          <Txt variant="nav" style={{ color: action.disabled ? theme.inkSubtle : theme.s0 }}>
+          <Txt variant="nav" style={{ color: action.disabled ? theme.faint : theme.s0 }}>
             {action.label}
           </Txt>
         </Press>

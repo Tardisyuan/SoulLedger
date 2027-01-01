@@ -592,7 +592,7 @@ const styles = StyleSheet.create({
   head: { gap: 8, paddingBottom: 16, borderBottomWidth: 3 },
   banner: { gap: 8, borderWidth: 1, borderRadius: radius.dialog, borderLeftWidth: 3, paddingVertical: 12, paddingHorizontal: 12 },
   action: { alignSelf: "flex-start", minHeight: 44, borderWidth: 1, borderRadius: radius.control, justifyContent: "center", paddingHorizontal: 16, marginTop: 4 },
-  actionText: { fontFamily: family.ui[500], ...typeScale.md },
+  actionText: { fontFamily: family.ui[600], ...typeScale.md },
   fieldProblem: { marginLeft: 2, gap: 2 },
   status: { gap: 4, borderWidth: 1, borderRadius: radius.dialog, borderLeftWidth: 3, paddingVertical: 12, paddingHorizontal: 12 },
   field: { gap: 8 },
