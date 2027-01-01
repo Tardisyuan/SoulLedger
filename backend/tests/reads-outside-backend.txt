@@ -95,4 +95,4 @@ tests/test_workflow_preset_case_types.py                         config frontend
 tests/test_workflow_preset_node_types.py                         config packages
 tests/test_workflow_template_cast.py                             config packages
 tests/test_workflow_template_priority.py                         config packages
-tests/test_workflow_template_recycle_bin.py                      packages
+tests/test_workflow_template_recycle_bin.py                      frontend packages
