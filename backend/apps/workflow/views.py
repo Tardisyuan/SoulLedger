@@ -275,9 +275,9 @@ def _hook_refused(exc):
 
 
 def _own_sealed_case():
-    """推进 / 越级 on a case whose verdict the requester sealed: skipping its approvers is not theirs to do."""
+    """推进 / 越级 on a case the requester judged (`sealed_by`): skipping its approvers is not theirs to do."""
     return problem(status.HTTP_403_FORBIDDEN, "own_sealed_case",
-                   "You sealed this verdict, so someone else has to move its approval flow forward.")
+                   "You have judged this case, so someone else has to move its approval flow forward.")
 
 
 class ApprovalWorkflowViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, TenantQuerySetMixin, TenantCreateMixin, AuditUserViewSetMixin, viewsets.ModelViewSet):

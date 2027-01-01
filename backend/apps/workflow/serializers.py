@@ -989,7 +989,7 @@ class ApprovalWorkflowSerializer(serializers.ModelSerializer):
 
     @extend_schema_field(serializers.BooleanField())
     def get_sealed_by_me(self, obj):
-        """The requester sealed the verdict this flow examines, so 推进 / 越级 are refused them (`own_sealed_case`)."""
+        """The requester judged the case this flow examines (`sealed_by`), so 推进 / 越级 are refused them (`own_sealed_case`)."""
         user = getattr(self.context.get("request"), "user", None)
         return user is not None and obj.sealed_by(user)
 

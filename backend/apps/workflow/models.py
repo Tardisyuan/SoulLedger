@@ -1019,9 +1019,10 @@ class ApprovalWorkflow(AuditUserFields, models.Model):
         return True
 
     def sealed_by(self, user) -> bool:
-        """Whether `user` sealed the verdict this flow examines (an appeal's flow: the one appealed): nobody pushes
-        their own case past its approvers (`advance` / `escalate`), an administrator included."""
-        return user.pk is not None and stand_in.concluder_id(self) == user.pk
+        """Whether `user` sealed the verdict this flow examines, or may decide no stop of an appeal's flow
+        (`stand_in.recused_ids`): nobody pushes their own case past its approvers (`advance` / `escalate`), an
+        administrator included."""
+        return user.pk is not None and user.pk in {stand_in.concluder_id(self), *stand_in.recused_ids(self)}
 
     def _lock_and_reload(self):
         """Take this workflow's row lock and re-read it. Call inside atomic()."""

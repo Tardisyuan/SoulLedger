@@ -472,6 +472,10 @@ def test_neither_the_original_judge_nor_who_upheld_it_decides_a_station_of_the_a
     refused = officer_client(reviewer).post(f"/api/v1/workflows/{flow.pk}/approve_node/",
                                             {"node_id": str(node.pk), "verdict": "PASSED"}, format="json")
     assert (refused.status_code, refused.data["code"]) == (403, "upheld_on_review")
+    # Nor do they push it past the stop they may not decide.
+    pushed = officer_client(reviewer).post(f"/api/v1/workflows/{flow.pk}/advance/", {"reason": "催"}, format="json")
+    assert (pushed.status_code, pushed.data["code"]) == (403, "own_sealed_case")
+    assert officer_client(reviewer).get(f"/api/v1/workflows/{flow.pk}/").data["sealed_by_me"] is True
     third = sp.officer("w2_third", "JUDGE", flow.tenant)
     third.actor = deity
     third.save(update_fields=["actor"])
