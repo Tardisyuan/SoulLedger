@@ -333,9 +333,9 @@ describe("the right rail", () => {
     await screen.findByTestId("corpus-reading");
     const rail = screen.getByTestId("corpus-rail");
     expect(rail).not.toHaveTextContent("接口不能按律条查判决");
-    expect(within(rail).getByTestId("corpus-versions")).toHaveTextContent(/^第 1 版自 8月27日 起施行$/);
+    expect(within(rail).getByTestId("corpus-versions")).toHaveTextContent(/^第 1 版自 (2026年)?8月27日 起施行$/);
     await open("VII");
-    expect(screen.getByTestId("corpus-versions")).toHaveTextContent(/^第 3 版自 9月30日 起施行$/);
+    expect(screen.getByTestId("corpus-versions")).toHaveTextContent(/^第 3 版自 (2026年)?9月30日 起施行$/);
     await open("IX · XXVI");
     const miss = screen.getByTestId("corpus-versions");
     expect(miss.querySelector('[data-missing="unrecorded"]')).not.toBeNull();

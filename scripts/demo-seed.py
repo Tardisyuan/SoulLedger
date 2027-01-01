@@ -803,6 +803,10 @@ def seed_walkable_flow(judge):
     「流程完成」. 炼狱复核流程's three stops all go to the role JUDGE (`seed_template`: they name nobody), and the
     European judge sits in 炼狱. Started by hand for a soul already there, as `POST /workflows/start/` does."""
     soul = Soul.all_objects.get(name="Lancelot", tenant=judge.tenant)
+    # A review waits for a tenth of the term, and `execute()` began it today: begin it earlier. `align_term_starts` has
+    # the last word on the recorded day.
+    for term in Disposition.all_objects.filter(soul=soul, is_executed=True, term_start_year__isnull=False):
+        Disposition.all_objects.filter(pk=term.pk).update(term_start_year=term.term_start_year - (term.sentence_years or 0) // 10 - 1)
     flow = WorkflowService.start_workflow(
         soul, case_type=CaseType.PURGATORY_REVIEW, tenant=judge.tenant, notes="炼狱期满,请复核可否升入天国。",
         exclusive=True, picked_by=judge, manually_started=True,
