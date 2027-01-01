@@ -154,6 +154,7 @@ export function failureReasonKey(reason: FailureReason): string {
     case "permission_changed":
     case "signed_elsewhere":
     case "original_judge":
+    case "upheld_on_review":
     case "network":
       return `officer_app.confirm.reasons.${reason}`;
     case "reason_required":
@@ -301,7 +302,7 @@ export function dispatchStatusLine(
 }
 
 /** States said in their own words (officer_app confirm reasons) rather than as 「已由某人处理」. */
-const OWN_WORDS = ["deadline_passed", "permission_changed", "signed_elsewhere", "original_judge"] as const;
+const OWN_WORDS = ["deadline_passed", "permission_changed", "signed_elsewhere", "original_judge", "upheld_on_review"] as const;
 
 /** The note on a detail whose item someone else already settled; `null` when it is still ours. */
 export function handledNotice(detail: Pick<TodoItemDetail, "actionable" | "state" | "handled_by">):

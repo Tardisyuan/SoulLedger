@@ -20,7 +20,7 @@ from apps.core.viewer import sees, viewer_tenant_id
 from apps.disposition.default_terms import MAX_TERM_YEARS
 from apps.disposition.models import Disposition
 from apps.disposition.serializers import DispositionSerializer
-from apps.judgment import deadline, snapshot, sources, wangsi, weighing
+from apps.judgment import deadline, rehearing, snapshot, sources, wangsi, weighing
 from apps.judgment.claims import BATCH_LIMIT, ClaimRefusedError, assert_concludable, ferry_barred, may_edit
 from apps.judgment.models import (
     CitationSnapshotKind,
@@ -182,7 +182,7 @@ class JudgmentSerializer(ArchiveSerializerMixin, FieldPermissionMixin, SoulField
     # 认领 / 暂缓(apps/judgment/claims.py)。全部只读:只有那几个动作能写,它们在行锁下写。
     claimed_by_name = serializers.SerializerMethodField()
     deferred_by_name = serializers.SerializerMethodField()
-    # 落印的官员:判官没有关联神祇(`judge` 为空)时,文书与案卷落他的名字。
+    # 落印的官员。判官没有关联神祇(`judge` 为空)时 `judge_name` 也写他(`to_representation`)。
     concluded_by_name = serializers.SerializerMethodField()
     # 官员端「{name}请求改派」那一行要名字(Design 第四十批 O-a)。
     reassign_requested_by_name = serializers.SerializerMethodField()
@@ -448,6 +448,9 @@ class JudgmentSerializer(ArchiveSerializerMixin, FieldPermissionMixin, SoulField
                           "reassign_requested_by", "reassign_requested_by_name"):
                 if field in data:
                     data[field] = None
+        # 没关联神祇的判官落的印,判官就是落印的人(复查 2 小17):文书、案卷、导出同一个名字。没有殿的管理员代办的不算。
+        if "judge_name" in self.fields and instance.judge_id is None and not instance.sealed_on_behalf:
+            data["judge_name"] = data.get("concluded_by_name")
         return data
 
     def validate_soul(self, value):
@@ -651,6 +654,16 @@ class JudgmentDispositionSummarySerializer(serializers.Serializer):
     suggested_rebirth_form = serializers.CharField(allow_null=True)
 
 
+class JudgmentRehearingSerializer(serializers.Serializer):
+    """`JudgmentDetail.rehearing`:再审的提请与答复。Schema only。"""
+
+    state = serializers.ChoiceField(choices=["PENDING", "APPROVED", "REFUSED"])
+    requested_at = serializers.DateTimeField()
+    requested_by_name = serializers.CharField(allow_null=True)
+    reason = serializers.CharField()
+    decision_note = serializers.CharField(allow_blank=True)
+
+
 class JudgmentDetailSerializer(JudgmentSerializer):
     """`GET /judgment/{id}/` — the list shape plus the evidence rulings and the
     admitted balance. Detail only: the balance walks the soul's ledger, which
@@ -678,11 +691,22 @@ class JudgmentDetailSerializer(JudgmentSerializer):
     disposition = serializers.SerializerMethodField()
     # 开案后新增了几条计分的功过(重审案从上一次落印算起);已结案的恒为 0。主审案卷据此提示(1-U1)。
     records_since_opening = serializers.SerializerMethodField()
+    # 再审第三次起的提请(`apps/judgment/rehearing.py`);没提请过为 null。
+    rehearing = serializers.SerializerMethodField()
 
     class Meta(JudgmentSerializer.Meta):
         fields = [*JudgmentSerializer.Meta.fields, "evidence_admissions", "admitted_balance", "cross_judgment_id",
                   "flow_progress", "cited_deadly_sins", "final_review_by", "voided", "disposition", "barred_verdicts",
-                  "records_since_opening"]
+                  "records_since_opening", "rehearing"]
+
+    @extend_schema_field(JudgmentRehearingSerializer(allow_null=True))
+    def get_rehearing(self, obj):
+        state = rehearing.state(obj)
+        if state is None or not sees(viewer_tenant_id(self.context.get("request")), obj.tenant_id):
+            return None  # 暂居只读:别殿看案子,不看经手官员之间的话(决定 24)
+        return {"state": state, "requested_at": obj.rehearing_requested_at,
+                "requested_by_name": self._user_name(obj.rehearing_requested_by),
+                "reason": obj.rehearing_request_reason, "decision_note": obj.rehearing_decision_note}
 
     def get_records_since_opening(self, obj) -> int:
         if not obj.is_open:
@@ -1017,6 +1041,19 @@ class JudgmentReassignRequestSerializer(serializers.Serializer):
     """`POST /judgment/{id}/request-reassign/` 的输入。理由可省(网页不带);手机端必填后带上,
     随通知的 `params["reason"]` 存下,供审批人读。长度同 `JudgmentDeferSerializer`(列宽 500)。"""
 
+    reason = serializers.CharField(max_length=500, required=False, allow_blank=True, trim_whitespace=True)
+
+
+class JudgmentRehearingRequestSerializer(serializers.Serializer):
+    """`POST /judgment/{id}/request-rehearing/`:提请再审的理由,必填(列宽 500)。"""
+
+    reason = serializers.CharField(max_length=500, allow_blank=False, trim_whitespace=True)
+
+
+class JudgmentRehearingDecisionSerializer(serializers.Serializer):
+    """`POST /judgment/{id}/decide-rehearing/`。驳回时的理由由 `rehearing.decide` 要(400 `reason_required`)。"""
+
+    approve = serializers.BooleanField()
     reason = serializers.CharField(max_length=500, required=False, allow_blank=True, trim_whitespace=True)
 
 

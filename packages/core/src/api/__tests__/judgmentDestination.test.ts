@@ -53,6 +53,11 @@ describe("judgmentApi 「戊 · 发落」", () => {
     ]);
   });
 
+  it("sends the picked reason along, which decides the default realm", async () => {
+    await judgmentApi.destinations("j1", "FAILED", "MURDER");
+    expect(calls[0]).toMatchObject({ params: { candidate_verdict: "FAILED", fail_reason: "MURDER" } });
+  });
+
   it("sends the chosen destination and term with the verdict", async () => {
     await judgmentApi.conclude("j1", { verdict: "FAILED", destination_realm_id: "r5", term_years: 3 });
     expect(calls[0]).toMatchObject({

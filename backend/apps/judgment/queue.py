@@ -55,7 +55,8 @@ class JudgmentFilter(filters.FilterSet):
     # 案卷台的来源(`apps/judgment/sources.py`)。不隐含「未结案」:来源是行本身的属性;案卷台总是同时带 `group`。
     source = filters.ChoiceFilter(choices=sources.CHOICES, method="filter_source")
     # 有人请求改派、还没批的(`reassign_requested_at` 非空;认领人一变服务端就清掉)。隐含「未结案」。
-    # 网页待办条「改派请求」一格与它链到的队列同一个口径。
+    # 提请再审、等殿管理员答复的也在内(`apps/judgment/rehearing.py`,2027-01-01):同一个人办的同一类事。
+    # 网页待办条「待批请求」一格与它链到的队列同一个口径。
     reassign_requested = filters.BooleanFilter(method="filter_reassign_requested")
 
     # 枉死申诉页的两张表(2026-12-31):`held` 此刻押在枉死城的(`wangsi.is_held`,隐含未结案),先到期的在前;
@@ -88,7 +89,8 @@ class JudgmentFilter(filters.FilterSet):
 
     def filter_reassign_requested(self, queryset, name, value):
         pending = queryset.filter(PENDING)
-        asked = Q(reassign_requested_at__isnull=False)
+        asked = (Q(reassign_requested_at__isnull=False)
+                 | Q(rehearing_requested_at__isnull=False, rehearing_approved__isnull=True))
         return pending.filter(asked) if value else pending.exclude(asked)
 
     def filter_source(self, queryset, name, value):

@@ -89,7 +89,7 @@ def _sentence_requests(user):
 
 
 #: What counts as open work. From `_meta` of every model with a key to User (2026-11-16), those with an open state.
-#: Checked and left out: `Judgment.deferred_by` / `reassign_requested_by` / `concluded_by` / `sent_on_by` (an act
+#: Checked and left out: `Judgment.deferred_by` / `reassign_requested_by` / `rehearing_requested_by` / `concluded_by` / `sent_on_by` (an act
 #: done, not work held), `WorkflowSegment.picked_by` (a pick already made), `DispatchRecord.decided_by`,
 #: `CrossTenantJudgment.ended_by`, `CrossTenantJudgmentParticipant.sentence_submitted_by`, `SentencePlanRequest.
 #: decided_by`, `CooldownShorteningRequest.decided_by`, `social.Report.resolved_by` (decisions taken), `Disposition`

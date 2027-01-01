@@ -28,13 +28,14 @@ from apps.core.request_local import clear_current_user, set_current_request, set
 from apps.core.shard_search import ShardOrderingFilter, ShardSearchFilter
 from apps.core.tenant import request_tenant, scope_to_tenant
 from apps.core.viewsets import AuditUserViewSetMixin, CodenameViewSetMixin, DataScopeViewSetMixin
-from apps.disposition.destination import destinations_for
+from apps.disposition.destination import destinations_for, heresy_circle
 from apps.disposition.services import DispositionService
 from apps.judgment import attachments as _attachments  # noqa: F401  (注册 post_delete 收文件的接收器)
-from apps.judgment import claims, script_variants, sources, verdict_pdf, weighing
+from apps.judgment import claims, rehearing, script_variants, sources, verdict_pdf, weighing
 from apps.judgment.ai_views import JudgmentAIActionsMixin
 from apps.judgment.attachment_views import CaseAttachmentActionsMixin
 from apps.judgment.confession_views import NegativeConfessionActionsMixin
+from apps.judgment.fail_reasons import as_reasoned
 from apps.judgment.models import Judgment, JudgmentComment, JudgmentKind, Statute, Verdict
 from apps.judgment.precedents import DEFAULT_LIMIT as DEFAULT_PRECEDENTS
 from apps.judgment.precedents import MAX_LIMIT as MAX_PRECEDENTS
@@ -80,6 +81,8 @@ from apps.judgment.serializers import (
     JudgmentReassignRequestResultSerializer,
     JudgmentReassignRequestSerializer,
     JudgmentReassignSerializer,
+    JudgmentRehearingDecisionSerializer,
+    JudgmentRehearingRequestSerializer,
     JudgmentSerializer,
     StatuteSerializer,
 )
@@ -221,6 +224,9 @@ class JudgmentViewSet(JudgmentAIActionsMixin, NegativeConfessionActionsMixin, Ca
         'assignable_officers': ['judgment.assign'],
         # 「请管理员改派」:名单空了时请 ADMIN 来改派。能办这件案子的人就能为它求助。
         'request_reassign': ['judgment.execute'],
+        # 再审第三次起:判官提请,持改派码的人(默认殿管理员)同意或驳回(用户 2027-01-01)。
+        'request_rehearing': ['judgment.execute'],
+        'decide_rehearing': ['judgment.assign'],
         # 批量:与单件同一码名。`operation=reassign` 在动作体里再要 `judgment.assign` ——
         # 这里是静态表,看不见请求体。
         'batch': ['judgment.execute'],
@@ -734,6 +740,11 @@ class JudgmentViewSet(JudgmentAIActionsMixin, NegativeConfessionActionsMixin, Ca
                 enum=[v.value for v in Verdict],
                 description="The candidate verdict; only realms it can route to are listed.",
             ),
+            OpenApiParameter(
+                "fail_reason", OpenApiTypes.STR, OpenApiParameter.QUERY,
+                description="The reason picked for a FAILED verdict (`fail_reasons` of conclude): a Diyu offence or "
+                            "DENIED_IMMORTALITY decides the default realm and its default term.",
+            ),
         ],
         responses=JudgmentDestinationsSerializer,
     )
@@ -765,7 +776,9 @@ class JudgmentViewSet(JudgmentAIActionsMixin, NegativeConfessionActionsMixin, Ca
         default_term = None
         if judgment.kind == JudgmentKind.ORIGINAL:
             options, not_applicable = destinations_for(judgment, verdict)
-            default = DispositionService.route_realm(judgment.soul, verdict, judgment.judgment_method, judgment=judgment)
+            reasons = [request.query_params.get("fail_reason", "")] if verdict == Verdict.FAILED else []
+            default = heresy_circle(judgment, verdict, reasons) or DispositionService.route_realm(
+                judgment.soul, verdict, judgment.judgment_method, judgment=as_reasoned(judgment, reasons))
             if default is not None and any(r.pk == default.pk for r in options):
                 default_realm_id = default.pk
                 from apps.disposition.default_terms import default_term_years
@@ -902,6 +915,29 @@ class JudgmentViewSet(JudgmentAIActionsMixin, NegativeConfessionActionsMixin, Ca
         override = self._may_override()
         reason = self._reason(request)
         return self._claim_response(lambda pk: claims.undefer(pk, request.user, may_override=override, reason=reason))
+
+    @extend_schema(request=JudgmentRehearingRequestSerializer, responses=_CLAIM_RESPONSES)
+    @action(detail=True, methods=["post"], url_path="request-rehearing")
+    def request_rehearing(self, request, pk=None):
+        """再审第三次起,认领的判官写理由提请殿管理员同意。`{"reason": "…"}` 必填。
+
+        409 `rehearing_needs_no_consent`(还用不着同意)· `wavering_used`(埃及)· `request_pending` · `not_claimed`;
+        403 `not_claimant`。提请人驳回后可以再提。"""
+        body = JudgmentRehearingRequestSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        return self._claim_response(
+            lambda pk: rehearing.request(pk, request.user, body.validated_data["reason"]))
+
+    @extend_schema(request=JudgmentRehearingDecisionSerializer,
+                   responses={**_CLAIM_RESPONSES, 400: JudgmentClaimRefusalSerializer})
+    @action(detail=True, methods=["post"], url_path="decide-rehearing")
+    def decide_rehearing(self, request, pk=None):
+        """殿管理员同意或驳回再审的提请。`{"approve": true|false, "reason": "…"}`,驳回要写理由(400 `reason_required`);
+        没有等着答复的提请 409 `request_closed`。同意后由判官自己落印。"""
+        body = JudgmentRehearingDecisionSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        return self._claim_response(lambda pk: rehearing.decide(
+            pk, request.user, approve=body.validated_data["approve"], reason=body.validated_data.get("reason", "")))
 
     @staticmethod
     def _reason(request) -> str:
@@ -1492,7 +1528,7 @@ class JudgmentViewSet(JudgmentAIActionsMixin, NegativeConfessionActionsMixin, Ca
 
         A weighed (Egyptian) case is sealed only once its 42 denials have all been heard: 409 `denials_unheard`.
         Hearing a case again is limited: 409 `wavering_used` (Egypt, once), 403 `retry_needs_lead` (elsewhere, the
-        third time on, without `judgment.assign`). The new case is claimed for the officer who had this one.
+        third time on, until the hall lead agreed to it -- `request-rehearing` -- or holds the seal). The new case is claimed for the officer who had this one.
         """
         judgment = self.get_object()
         if judgment.is_final:

@@ -83,11 +83,13 @@ export function useDeleteCaseAttachment(id: string) {
 }
 
 /** 「戊 · 发落」's options for one candidate verdict — see `judgmentApi.destinations`. */
-export function useJudgmentDestinations(id: string, verdict: JudgmentVerdict | null | undefined) {
+export function useJudgmentDestinations(id: string, verdict: JudgmentVerdict | null | undefined, failReason?: string) {
   return useQuery({
-    queryKey: judgmentKeys.destinations(id, verdict ?? ""),
+    queryKey: judgmentKeys.destinations(id, verdict ?? "", failReason),
     queryFn: async () => {
-      const res = await judgmentApi.destinations(id, verdict as JudgmentVerdict);
+      const res = await (failReason
+        ? judgmentApi.destinations(id, verdict as JudgmentVerdict, failReason)
+        : judgmentApi.destinations(id, verdict as JudgmentVerdict));
       return res.data;
     },
     enabled: !!id && !!verdict,
@@ -255,6 +257,18 @@ export function useReleaseJudgment() {
 /** Needs `judgment.assign` (by default ADMIN only; MODERATOR held it until 2026-11-07, perm/0035). */
 export function useReassignJudgment() {
   return useClaimMutation(({ id, to }: { id: string; to: number }) => judgmentApi.reassign(id, to));
+}
+
+/** 再审第三次起:判官提请(理由必填)。 */
+export function useRequestRehearing() {
+  return useClaimMutation(({ id, reason }: { id: string; reason: string }) => judgmentApi.requestRehearing(id, reason));
+}
+
+/** 同意或驳回再审的提请(`judgment.assign`)。 */
+export function useDecideRehearing() {
+  return useClaimMutation(({ id, approve, reason }: { id: string; approve: boolean; reason?: string }) =>
+    judgmentApi.decideRehearing(id, approve, reason)
+  );
 }
 
 export function useDeferJudgment() {

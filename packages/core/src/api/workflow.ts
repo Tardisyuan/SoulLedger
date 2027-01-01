@@ -17,15 +17,23 @@ export type ApprovalWorkflowListItem = Required<Schemas["ApprovalWorkflowList"]>
 
 /**
  * ApprovalWorkflowSerializer — GET /workflows/{id}/ and every action that answers with the flow.
- * `end_reason`: RETURN_LIMIT / SOUL_DEVOURED / CROSS_CANCELLED / BRANCH_SKIPPED / CASE_REOPENED / READING_CHANGED, "" otherwise.
+ * `end_reason`: RETURN_LIMIT / SOUL_DEVOURED / CROSS_CANCELLED / BRANCH_SKIPPED / CASE_REOPENED / READING_CHANGED / TERM_SERVED, "" otherwise.
  * `current_node_detail` is null when there is no current node. `blocked_reason`: why this officer may not decide the
  * current stop although its role may be theirs (words: `workflow.detail.refusals`); null = no such reason.
  */
 export type ApprovalWorkflow = Omit<Required<Schemas["ApprovalWorkflow"]>, "current_node_detail" | "nodes" | "segments" | "blocked_reason"> & {
-  readonly blocked_reason?: "signed_elsewhere" | "original_judge" | null;
+  readonly blocked_reason?: "signed_elsewhere" | "original_judge" | "upheld_on_review" | null;
   readonly current_node_detail: ApprovalNode | null;
   readonly nodes: ApprovalNode[];
   readonly segments: WorkflowSegment[];
+  /** The term the verdict under review gave; null when it gave none, or for another realm. `term_reason` is the judge's
+   *  reason for a term over ten times the default. */
+  readonly sentence?: {
+    sentence_years: number | null;
+    default_term_years: number | null;
+    is_eternal: boolean;
+    term_reason: string;
+  } | null;
 };
 
 /** `WorkflowSegment.state` as shown: AWAITING_PICK / PICKED (not started) / RUNNING / DONE / SKIPPED. */
@@ -239,7 +247,10 @@ export type WorkflowCaseTypeOption = Schemas["WorkflowCaseType"];
 
 /** POST approve_node body. WorkflowNodeActionSerializer gives `notes` / `rejection_reason_for_soul` /
  *  `require_reason` defaults, which the unsplit schema shows as required; only `verdict` is. */
-export type NodeDecisionBody = Pick<Schemas["WorkflowNodeAction"], "verdict"> & Partial<Omit<Schemas["WorkflowNodeAction"], "verdict">>;
+export type NodeDecisionBody = Pick<Schemas["WorkflowNodeAction"], "verdict"> & Partial<Omit<Schemas["WorkflowNodeAction"], "verdict">> & {
+  /** 异端审判批准时裁定临终是否悔改;省略 = 不改登记,别的流程忽略。 */
+  denial_repented?: boolean | null;
+};
 
 export const workflowApi = {
   list: (params?: Record<string, string>) => api.get<PaginatedResponse<ApprovalWorkflowListItem>>("/workflows/", { params }),

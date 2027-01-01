@@ -907,7 +907,7 @@
       "UNRECORDED": "Not recorded",
       "YES": "Yes",
       "NO": "No",
-      "help": "Held in life that the soul dies with the body (the Epicureans, Inf. X): when condemned, the sixth circle (heresy), unless a cited sin lies deeper. Not blasphemy, which is the seventh circle."
+      "help": "Held in life that the soul dies with the body (the Epicureans, Inf. X): the verdict can’t be Passed, nor Purgatory unless repentance before death is recorded. When condemned, the sixth circle (heresy), unless a cited sin lies deeper. Not blasphemy, which is the seventh circle."
     },
     "canonized_at": "Canonized on",
     "neutral_in_life": {
@@ -1037,7 +1037,8 @@
       "earthly_paradise": "By way of the Earthly Paradise · drank of Lethe and Eunoë",
       "heresy_upheld": "Ruling: denied the immortality of the soul",
       "heresy_cleared": "Ruling: not proven",
-      "heresy_not_applied": "the verdict was already sealed, so the record was left as it was"
+      "heresy_not_applied": "the verdict was already sealed, so the record was left as it was",
+      "heresy_repented": "repented before death"
     },
     "diyu_station_desc": {
       "TUDI_TEMPLE": "The soul reports first at the Earth God’s temple; the Earth God tells the City God and sends it on its way.",
@@ -1057,6 +1058,13 @@
     "life_label": {
       "this_life": "This life",
       "this_life_prior": "This life · {{m}} earlier lives elsewhere"
+    },
+    "denial_repented": {
+      "label": "Repented before death",
+      "UNRECORDED": "Not recorded",
+      "YES": "Yes",
+      "NO": "No",
+      "help": "Whether the soul took that claim back before dying (Purg. III). Repented, the verdict may be Purgatory, still not Passed; not repented or not recorded, only Failed."
     }
   },
   "common": {
@@ -1827,7 +1835,8 @@
         "own_sealed_case": "You sealed the verdict in this case, so someone else has to advance or escalate it.",
         "signed_elsewhere": "You already decided another stop of this workflow: each stop needs a different person.",
         "no_approver": "This stop names no approver, so nobody can decide it. Escalate to move the workflow on, and set an approver for this stop in the template.",
-        "original_judge": "You made or handled the original ruling, so every stop of this appeal must be decided by someone else."
+        "original_judge": "You made or handled the original ruling, so every stop of this appeal must be decided by someone else.",
+        "upheld_on_review": "You upheld this judgment on review, so you cannot decide its appeal flow: someone else must decide this stop."
       },
       "not_your_stop": "This stop is not yours to decide; you can only view it.",
       "end_stop": "The workflow has reached its end node; there is nothing to decide here.",
@@ -1869,7 +1878,8 @@
         "reason_required": "Give a reason."
       },
       "whose_stop": "This stop is decided by {{who}}; you can only view it.",
-      "terminate_reason_soul_reads": "The soul will read this in the App."
+      "terminate_reason_soul_reads": "The soul will read this in the App.",
+      "denial_repented_hint": "A soul that took the claim back before dying may be sent to Purgatory. Leave it unset to keep what is on record."
     },
     "verdicts": {
       "passed": "Passed",
@@ -1965,7 +1975,8 @@
         "canonization_not_in_heaven": "Only a soul of this hall that is already in heaven can have a canonization review",
         "already_canonized": "This soul has already been canonized",
         "heresy_trial_no_open_case": "This soul has no open original case, so it cannot have a heresy trial",
-        "purgatory_review_too_early": "This soul has not yet served a tenth of its term in purgatory, so a review cannot start yet"
+        "purgatory_review_too_early": "This soul has not yet served a tenth of its term in purgatory, so a review cannot start yet",
+        "heresy_unrepented": "This soul is recorded as denying immortality, with no repentance before death on record, so this approval can’t be started"
       }
     },
     "filter": {
@@ -2172,7 +2183,7 @@
       "sentence_requests": "Placement plan requests",
       "reports": "Reports to review",
       "pick_nodes": "Stations to pick · other realms' flows",
-      "reassign_requests": "Reassign requests",
+      "reassign_requests": "Reassign and rehearing requests",
       "go_pick": "Pick →",
       "sentence_requests_by_civ": {
         "cn": "Sentence plan requests"
@@ -2615,7 +2626,11 @@
         "generic": "The action did not go through",
         "assignee_out_of_scope": "That officer’s data scope cannot see this record",
         "defer_reason_required": "Write a reason to move it to Deferred",
-        "claim_limit": "You already hold {{limit}} open cases; conclude one or put one back first"
+        "claim_limit": "You already hold {{limit}} open cases; conclude one or put one back first",
+        "rehearing_needs_no_consent": "This case needs no consent to be heard again",
+        "request_pending": "Already requested; waiting for the hall administrator",
+        "request_closed": "This request has been answered already",
+        "reason_required": "Say why it is refused"
       },
       "held_short": "Can be claimed after that date",
       "held": "This judgment is held until {{date}}: the soul is in the City of Wrongful Death and can’t be claimed before then.",
@@ -2739,12 +2754,15 @@
       "not_applicable": "not for {{verdict}}",
       "blocked": {
         "needs_unbaptised": "only for a soul recorded as unbaptised",
-        "needs_denied_immortality": "only for a soul recorded as denying immortality",
+        "needs_denied_immortality": "only for a soul recorded as denying immortality and not as having repented it",
         "needs_neutral_life": "only for a soul recorded as neutral in life",
         "needs_baptised": "not for a soul unbaptised or born before Christ; Passed sends it to Limbo"
       },
       "term_reason": "Reason for the long term",
-      "term_reason_hint": "More than ten times this realm’s default of {{n}} years: give the reason; it is kept with the disposition."
+      "term_reason_hint": "More than ten times this realm’s default of {{n}} years: give the reason; it is kept with the disposition.",
+      "term_years": "{{n}} years",
+      "term_by_default": "{{n}} years (default)",
+      "long_term_notice": "The term is {{n}} years, more than ten times the default of {{d}} years here."
     },
     "row_mark": {
       "mine": "Awaiting me"
@@ -2785,7 +2803,8 @@
         "weighing_wavers": "A disposition parked by a wavering scale is not executed: open a new weighing.",
         "approval_flow_required": "An original judgment is concluded through its approval workflow, not directly.",
         "weighing_flow_required": "An Egyptian case is concluded through the weighing flow, not directly."
-      }
+      },
+      "decided_by_denial": "A denial was untrue and the scale has wavered once: {{verdict}}"
     },
     "duat_stage": {
       "EMBALMING": "Being embalmed",
@@ -2932,7 +2951,8 @@
         "concluded": "The case is concluded; the confession record can’t be changed.",
         "not_weighed": "This case is not weighed and hears no denials.",
         "unknown_clause": "This hall has no such assessor.",
-        "generic": "Not recorded; please try again."
+        "generic": "Not recorded; please try again.",
+        "not_claimed": "Claim this case before recording its denials."
       },
       "only_unrecorded": "Unrecorded only",
       "not_seeded": "The confession list hasn’t been imported yet"
@@ -2980,7 +3000,7 @@
       "fail_reason_not_failed": "Reasons and the curability mark go with a Fail verdict only.",
       "fail_reason_note_required": "“Other” needs one line.",
       "fail_reason_note_too_long": "The line can be at most 500 characters.",
-      "fail_reason_contradicts_record": "The soul’s record does not say this, so the verdict cannot say it.",
+      "fail_reason_contradicts_record": "Neither the soul’s record nor the admitted demerits say this, so it can’t be the reason.",
       "greek_account_required": "Choose the account the verdict is written in: Gorgias or Republic.",
       "curability_required": "Add the mark: curable or incurable.",
       "greek_mark_not_applicable": "Only a Greek case takes an account or a curability mark.",
@@ -3017,6 +3037,18 @@
       "verdict": "Verdict",
       "note": "Seal sends it at once.",
       "back": "Back"
+    },
+    "rehearing": {
+      "ask": "Ask for another hearing",
+      "reason": "Reason for another hearing",
+      "waiting": "Waiting for the hall administrator to agree to another hearing: {{name}}, {{time}}",
+      "approved": "The hall administrator agreed to another hearing. You may choose Retry and seal it.",
+      "refused": "The hall administrator did not agree to another hearing. Reason: {{reason}}",
+      "approve": "Agree",
+      "refuse": "Refuse",
+      "refuse_reason": "Reason for refusing",
+      "sent": "Request sent to the hall administrator",
+      "decided": "Answered; the judge will be told"
     }
   },
   "audit": {
@@ -3545,7 +3577,8 @@
       },
       "off_shape": "{{n}} realms have no place on this shape — see the table",
       "no_stops": "No stops recorded yet",
-      "load_failed": "The route failed to load"
+      "load_failed": "The route failed to load",
+      "state_off_road": "Not on this road"
     },
     "table": {
       "col_name": "Name",
@@ -5001,7 +5034,9 @@
       "soul_not_disposed": "The soul is not awaiting its disposition right now, so this cannot be executed.",
       "soul_lost": "The soul is missing; this can be executed once it is found.",
       "plan_in_progress": "The soul is still on its placement plan, which executes this disposition itself."
-    }
+    },
+    "term_reason": "Reason for the long term: {{reason}}",
+    "ended_early_on": "Ended early {{date}}"
   },
   "reincarnation": {
     "form_label": "Rebirth form",
@@ -7340,6 +7375,10 @@
     "judgment_withdrawn": {
       "title": "The earlier verdict was withdrawn",
       "body": "Your verdict has been withdrawn and the case will be heard again. Open Soul Ledger to see it."
+    },
+    "rebirth_ready": {
+      "title": "You may be reborn",
+      "body": "You have no sentence to serve and may apply for rebirth now. Open Soul Ledger to see it."
     }
   },
   "official_notify": {
@@ -7891,6 +7930,26 @@
     "capture_warrant_issued": {
       "title": "A capture warrant to carry out",
       "body": "{{city_god}} issued a capture warrant for {{soul}}; the soul is waiting to be captured."
+    },
+    "judgment_rehearing_requested": {
+      "title": "Another hearing requested",
+      "body": "{{by}} asks for your consent to hear the case of {{soul}} again. Reason: {{reason}}"
+    },
+    "judgment_rehearing_approved": {
+      "title": "Another hearing approved",
+      "body": "{{by}} agreed to another hearing of the case of {{soul}}. You may seal it now."
+    },
+    "judgment_rehearing_refused": {
+      "title": "Another hearing refused",
+      "body": "{{by}} did not agree to another hearing of the case of {{soul}}. Reason: {{reason}}"
+    },
+    "judgment_sealed_for_you": {
+      "title": "Case sealed by someone else",
+      "body": "{{by}} sealed the case of {{soul}} that you had claimed."
+    },
+    "workflow_purgatory_served": {
+      "title": "Purgatory review ended",
+      "body": "{{soul}} has served the term in purgatory and entered heaven. The approval flow {{workflow}} ended with it; there is nothing left to decide."
     }
   },
   "social_moderation": {
@@ -8300,12 +8359,13 @@
       "mortal_sin_unrepented": "The admitted evidence holds an unrepented mortal sin: the verdict can only be Failed.",
       "no_mortal_sin": "Every admitted sin is venial or absolved: not hell. Give Purgatory.",
       "unbaptised_no_purgatory": "This soul is unbaptised or was born before Christ: not Purgatory, which holds those who died in grace. With no heavier sin give Passed (Limbo); otherwise Failed.",
-      "untruthful_confession": "A denial in the negative confession was recorded as untrue: the verdict can’t be Passed. Let the scale waver to weigh again.",
+      "untruthful_confession": "A denial was recorded as untrue, so the verdict cannot be Passed. If the scale has not wavered yet, it may waver and weigh again.",
       "five_heinous_must_fail": "The offence is one of the five heinous crimes: the verdict cannot be passed.",
       "wavering_used": "The scale has wavered once already: judge now. It cannot be weighed or heard again.",
-      "retry_needs_lead": "This case has been heard again twice; another rehearing must be sealed by the hall administrator.",
+      "retry_needs_lead": "This case has been heard again twice. Ask the hall administrator first, with a reason; once they agree, you may seal another rehearing.",
       "denials_unheard": "Not all 42 denials have been heard; record every one before sealing.",
-      "heresy_cannot_pass": "This soul is recorded as denying immortality: the heresy stands and the verdict cannot be Passed."
+      "heresy_cannot_pass": "This soul is recorded as denying immortality: the heresy stands and the verdict cannot be Passed.",
+      "heresy_no_purgatory": "This soul is recorded as denying immortality, with no repentance before death on record: not Purgatory, only Failed."
     },
     "cross": {
       "title": "Placement plan stops",
@@ -9239,7 +9299,8 @@
         "network": "Network error",
         "other": "The server didn’t accept it",
         "signed_elsewhere": "You already decided another stop of this workflow, so someone else must decide this one",
-        "original_judge": "You made or handled the original ruling, so someone else must decide this appeal"
+        "original_judge": "You made or handled the original ruling, so someone else must decide this appeal",
+        "upheld_on_review": "You upheld this judgment on review, so someone else must decide this one"
       },
       "requester": "the requester",
       "approve_body": {
@@ -9883,7 +9944,9 @@
       "five_heinous_must_fail": "The original offence is one of the five heinous crimes: the appeal cannot amend it to passed.",
       "plan_busy_by_civ": {
         "cn": "The sentence plan is being retried, held indefinitely, or has a request awaiting the original judge; it can’t be changed now."
-      }
+      },
+      "heresy_cannot_pass": "This soul is recorded as denying immortality: the amended verdict can’t be Passed.",
+      "heresy_no_purgatory": "This soul is recorded as denying immortality, with no repentance before death on record: the amended verdict can’t be Purgatory."
     },
     "decide": {
       "foreign_title": "Stations abroad from the cross-realm judgment",

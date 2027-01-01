@@ -34,6 +34,11 @@ const REFUSAL_CODES = [
   "assignee_out_of_scope",
   "not_found",
   "permission_denied",
+  // 提请再审与答复(用户 2027-01-01,`components/judgment/Rehearing.tsx`)。
+  "rehearing_needs_no_consent",
+  "request_pending",
+  "request_closed",
+  "reason_required",
 ] as const;
 
 type T = (key: string, params?: Record<string, string>) => string;

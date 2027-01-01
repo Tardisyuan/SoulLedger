@@ -113,6 +113,8 @@ export interface MapStates {
   cells: Map<string, MapState>;
   /** 当前的节点,及其中当前的子格(没有就是 null)。 */
   current: { node: string; cell: string | null } | null;
+  /** 从当前那一站往下还走得到的节点;没有当前站就是 null(不分)。走不到的(芦苇原的灵魂看湮灭)不是「待行」。 */
+  reachable: Set<string> | null;
 }
 
 /**
@@ -162,9 +164,30 @@ export function mapStates(svg: Element, visits: readonly MapVisit[]): MapStates 
       if (/^[a-z]/.test(from) && !nodes.has(from)) nodes.set(from, "walked");
     }
   }
+  // 有码的站没留下记录(埃及二十一道门户不写进 path):到当前这一站只有一条路,它就在这条路上,算走过。
+  for (let at = current?.node; at && at !== start; ) {
+    const from: string[] = into.get(at) ?? [];
+    if (from.length !== 1) break;
+    at = from[0];
+    if (!nodes.has(at)) nodes.set(at, "walked");
+  }
   for (const node of all) if (!nodes.has(node.id)) nodes.set(node.id, "ahead");
   passageStates(svg, nodes);
-  return { nodes, cells, current };
+  return { nodes, cells, current, reachable: current && downstream(into, current.node) };
+}
+
+function downstream(into: ReadonlyMap<string, string[]>, from: string): Set<string> {
+  const found = new Set<string>([from]);
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const [to, sources] of into) {
+      if (!found.has(to) && sources.some((s) => found.has(s))) {
+        found.add(to);
+        grew = true;
+      }
+    }
+  }
+  return found;
 }
 
 /** 没有记录的途经纹饰:它后面那一站走过 / 当前,这段路就走过了;否则没走。 */
@@ -181,7 +204,7 @@ function passageStates(svg: Element, nodes: Map<string, MapState>) {
 /** 世界图(/realms,没有灵魂):全部点亮,没有当前站。 */
 export function worldStates(svg: Element): MapStates {
   const nodes = new Map([...nodesOf(svg), ...passagesOf(svg)].map((n) => [n.id, "walked" as MapState]));
-  return { nodes, cells: new Map(), current: null };
+  return { nodes, cells: new Map(), current: null, reachable: null };
 }
 
 /**

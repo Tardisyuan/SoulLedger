@@ -31,6 +31,7 @@ import { MenuGloss } from "@/src/components/layout/MenuGloss";
 import { formatHistoricalDate } from "@/lib/utils";
 import { formatListDate, formatIsoDay, localDateString } from "@soulledger/core/domain/dates";
 import { termState, type TermState } from "@/src/lib/dispositionTerm";
+import { historicalDateMs } from "@soulledger/core/domain/term";
 import { SoulStateBadge, VerdictBadge as DomainVerdictBadge } from "@/src/components/ui/StatusBadge";
 import { TenantName } from "@/src/components/sentence-plan/sentencePlanDisplay";
 import { PermissionDenied } from "@/src/components/rbac/PermissionDenied";
@@ -206,6 +207,12 @@ function DispositionPageContent() {
       <DomainText value={d.realm_name || d.destination_realm} />
     </span>
   );
+  const termReason = (d: Disposition) =>
+    d.term_reason ? (
+      <span data-testid="disposition-term-reason" className="block text-xs text-[oklch(var(--color-ink-muted))]">
+        {t("disposition.term_reason", { reason: d.term_reason })}
+      </span>
+    ) : null;
   const pager = (section: DispositionSection) => {
     const count = queries[section].data?.count ?? 0;
     if (count <= PAGE_SIZE) return null;
@@ -284,6 +291,7 @@ function DispositionPageContent() {
                   {t("disposition.term_default", { n: String(d.default_term_years) })}
                 </span>
               )}
+              {termReason(d)}
             </span>
             <span className="font-mono text-xs tabular-nums text-[oklch(var(--color-ink-subtle))]">{formatListDate(d.created_at, locale, { time: false })}</span>
             <span className="flex items-center justify-end gap-2">
@@ -318,7 +326,10 @@ function DispositionPageContent() {
           <Row key={d.id} archived={d.is_archived} testId="disposition-running-row" cols="md:grid-cols-[1.3fr_1.1fr_2fr_12rem]">
             {soulLink(d)}
             {realm(d)}
-            <TermBar term={term} />
+            <div className="min-w-0">
+              <TermBar term={term} />
+              {termReason(d)}
+            </div>
             <span className="flex items-center justify-end gap-2 text-right font-mono text-xs tabular-nums text-[oklch(var(--color-ink-muted))]">
               {archivedMark(d)}
               {/* 期满日只在期限条右端写一次。失踪的灵魂刑期停着,写它的状态,不写余天。 */}
@@ -347,14 +358,17 @@ function DispositionPageContent() {
       {/* ── 丙 · 期满(已转世的不在此列):行尾「安排轮回」(规则 15 例外) ── */}
       <Section {...sectionProps("expired")}>
         {expired.map((d) => {
-          const end = formatHistoricalDate(d.term_end ?? null, locale) ?? (d.expired_at ? formatIsoDay(localDateString(new Date(d.expired_at)), locale) : null);
+          const left = d.expired_at ? formatIsoDay(localDateString(new Date(d.expired_at)), locale) : null;
+          // 没服满就结束的(复核升天、召回……):写实际结束的那天,不写将来的期满日。差一天以内是时区,不算提前。
+          const early = !!d.expired_at && !!d.term_end && historicalDateMs(d.term_end) - Date.parse(d.expired_at) > 86_400_000;
+          const end = early ? left : (formatHistoricalDate(d.term_end ?? null, locale) ?? left);
           return (
             <Row key={d.id} archived={d.is_archived} testId="disposition-expired-row" cols="md:grid-cols-[1.3fr_1.3fr_1fr_14rem]">
               {soulLink(d)}
               {realm(d)}
               <span className="font-mono text-xs tabular-nums text-[oklch(var(--color-ink))]">
                 <span aria-hidden="true">◐ </span>
-                {end ? t("disposition.expired_on", { date: end }) : <MissingValue kind="unrecorded" />}
+                {end ? t(early ? "disposition.ended_early_on" : "disposition.expired_on", { date: end }) : <MissingValue kind="unrecorded" />}
               </span>
               <span className="flex items-center justify-end gap-2">
                 {archivedMark(d)}

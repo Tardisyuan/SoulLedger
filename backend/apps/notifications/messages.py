@@ -45,6 +45,10 @@ MESSAGES = {
         },
         "judgment_flow_ended_for_you": {"title": "审批流程被结束", "body": "{{by}} 结束了你落印的案件 {{soul}} 的审批流程，处置暂停执行。理由：{{reason}}"},
         "judgment_case_reopened_for_you": {"title": "案件已重开", "body": "{{by}} 重开了你落印的案件 {{soul}}，原结论作废，新案等待审理。"},
+        "judgment_rehearing_requested": {"title": "提请再审", "body": "{{by}} 提请把案件 {{soul}} 再重审一次，要你同意。理由：{{reason}}"},
+        "judgment_rehearing_approved": {"title": "再审已同意", "body": "{{by}} 同意把案件 {{soul}} 再重审一次，现在可以落印。"},
+        "judgment_rehearing_refused": {"title": "再审被驳回", "body": "{{by}} 没有同意把案件 {{soul}} 再重审。理由：{{reason}}"},
+        "judgment_sealed_for_you": {"title": "案件已由别人落印", "body": "你认领的案件 {{soul}} 已由 {{by}} 落印。"},
         "judgment_reassigned_away": {"title": "案件已改派", "body": "{{by}} 把你手上的案件 {{soul}} 改派给了 {{to}}。理由：{{reason}}"},
         "judgment_released_for_you": {"title": "案件已被放回", "body": "{{by}} 替你放回了案件 {{soul}}，它回到了待认领。理由：{{reason}}"},
         "judgment_deferred_for_you": {"title": "案件已放进待定", "body": "{{by}} 把你手上的案件 {{soul}} 放进了待定。理由：{{reason}}"},
@@ -132,6 +136,7 @@ MESSAGES = {
         "workflow_finished_rejected": {"title": "你发起的审批被驳回", "body": "你为灵魂「{{soul}}」发起的审批流「{{workflow}}」最终被驳回。"},
         # 发了勾魂牒,告诉去拘的守卫(apps/dispatch/capture.py::issue)。
         "capture_warrant_issued": {"title": "有勾魂牒要拘", "body": "{{city_god}}给灵魂「{{soul}}」发了勾魂牒，等待拘到。"},
+        "workflow_purgatory_served": {"title": "炼狱复核已结束", "body": "灵魂「{{soul}}」炼狱刑期已满，已升入天堂。审批流「{{workflow}}」随之结束，不必再批。"},
         "city_god_case_returned": {"title": "城隍退回补正", "body": "{{city_god}}退回了灵魂「{{soul}}」的案子，需要补正资料。经办：{{by}}。批语：{{reason}}"},
         "push_device_claimed": {"title": "推送设备已被另一个账号登记", "body": "这个推送设备已被另一个账号登记，这部手机不再收到待办推送。如果不是本人换的手机，请联系管理员。"},
         "wangsi_grievance_filed": {"title": "枉死城有新申诉", "body": "灵魂「{{soul}}」提出了冤情申诉，等待审核。"},
@@ -182,6 +187,10 @@ MESSAGES = {
         },
         "judgment_flow_ended_for_you": {"title": "Approval flow ended", "body": "{{by}} ended the approval flow of {{soul}}, a case you sealed; its disposition is on hold. Reason: {{reason}}"},
         "judgment_case_reopened_for_you": {"title": "Case reopened", "body": "{{by}} reopened the case of {{soul}} that you sealed; the earlier verdict is void and a new case is open."},
+        "judgment_rehearing_requested": {"title": "Another hearing requested", "body": "{{by}} asks for your consent to hear the case of {{soul}} again. Reason: {{reason}}"},
+        "judgment_rehearing_approved": {"title": "Another hearing approved", "body": "{{by}} agreed to another hearing of the case of {{soul}}. You may seal it now."},
+        "judgment_rehearing_refused": {"title": "Another hearing refused", "body": "{{by}} did not agree to another hearing of the case of {{soul}}. Reason: {{reason}}"},
+        "judgment_sealed_for_you": {"title": "Case sealed by someone else", "body": "{{by}} sealed the case of {{soul}} that you had claimed."},
         "judgment_reassigned_away": {"title": "Case reassigned", "body": "{{by}} reassigned your case of {{soul}} to {{to}}. Reason: {{reason}}"},
         "judgment_released_for_you": {"title": "Case released", "body": "{{by}} released your case of {{soul}}; it is unclaimed again. Reason: {{reason}}"},
         "judgment_deferred_for_you": {"title": "Case deferred", "body": "{{by}} deferred your case of {{soul}}. Reason: {{reason}}"},
@@ -268,6 +277,7 @@ MESSAGES = {
         "workflow_finished_passed": {"title": "The flow you started has passed", "body": "The approval flow {{workflow}} you started for soul {{soul}} has passed every station."},
         "workflow_finished_rejected": {"title": "The flow you started was refused", "body": "The approval flow {{workflow}} you started for soul {{soul}} was refused."},
         "capture_warrant_issued": {"title": "A capture warrant to carry out", "body": "{{city_god}} issued a capture warrant for {{soul}}; the soul is waiting to be captured."},
+        "workflow_purgatory_served": {"title": "Purgatory review ended", "body": "{{soul}} has served the term in purgatory and entered heaven. The approval flow {{workflow}} ended with it; there is nothing left to decide."},
         "city_god_case_returned": {"title": "Case returned for correction", "body": "{{city_god}} returned the case of {{soul}}: the record needs correcting. By {{by}}. Note: {{reason}}"},
         "push_device_claimed": {"title": "Your push device was registered by another account", "body": "This push device was registered by another account and no longer gets to-do pushes. If the phone was not changed by its owner, contact an administrator."},
         "wangsi_grievance_filed": {"title": "New grievance in the City of Wrongful Death", "body": "{{soul}} has filed a grievance, waiting for review."},
@@ -440,13 +450,16 @@ VARIANTS = {
     # 暂居地结修正审判时要的计划变更,计划那时不收(已有待决请求等):原属殿判官收这一句(apps/dispatch/transfer.py)。
     "sentence_request_pending": {"sentence_request_not_filed"},
     # 请求改派带了理由(手机端必填)就用带「理由」的句子;网页不带理由,旧通知也没有,仍是原句。
-    "judgment_reassign_requested": {"judgment_reassign_requested_with_reason"},
+    "judgment_reassign_requested": {"judgment_reassign_requested_with_reason",
+                                    # 再审第三次起,判官提请殿管理员同意(apps/judgment/rehearing.py)。
+                                    "judgment_rehearing_requested"},
     # 同一个 WORKFLOW_ASSIGNED 还用于知会节点经过、超时提醒 / 转交(`params["category"]` 另管通知类别)。
     # 第四十三批:选站待办、门口等待、逾期、加减站、撤回(apps/workflow/segments.py)也走 WORKFLOW_ASSIGNED。
     "workflow_assigned": {"workflow_node_passed", "workflow_timeout_reminder", "workflow_timeout_escalated",
                           "workflow_timeout_failed",
                           # 加签人签完(告诉这一站的审批人)、手动发起的流程走完(告诉发起人)。
                           "workflow_cosigners_signed", "workflow_finished_passed", "workflow_finished_rejected",
+                          "workflow_purgatory_served",  # 炼狱期满升了天堂,在走的复核随之结束
                           "workflow_pick_nodes", "workflow_pick_waiting", "workflow_pick_overdue",
                           "workflow_nodes_adjusted", "workflow_pick_withdrawn"},
     # 执行 / 暂居结束告诉另一殿(apps/dispatch/services.py::tell_other_halls):同一次移交的后续,同一个类型。
@@ -466,7 +479,10 @@ VARIANTS = {
                                  # 落印判官:管理员结束了流程、重开了被结束的案(2027-01-01)。
                                  "judgment_flow_ended_for_you", "judgment_case_reopened_for_you",
                                  # 原属殿强制召回,超期的案子作废(同上文件::_tell_recalled)。
-                                 "judgment_voided_by_recall"},
+                                 "judgment_voided_by_recall",
+                                 # 提请再审的答复;别人替认领的判官落了印(2027-01-01)。
+                                 "judgment_rehearing_approved", "judgment_rehearing_refused",
+                                 "judgment_sealed_for_you"},
     "city_god_case_received": {"city_god_case_corrected", "capture_warrant_issued"},
     "judgment_approval_passed": {"judgment_approval_rejected", "judgment_approval_rejected_reopened",
                                  "late_record_filed", "late_record_returned",

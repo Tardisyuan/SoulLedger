@@ -39,6 +39,11 @@ HALL_COLUMNS = {"From", "To", "Initiating Hall", "Tenant"}
 
 
 def _cell(value):
+    if isinstance(value, dict) and "year" in value:  # a historical date (`souls.dates.to_representation`)
+        if value["year"] is None:
+            return ""
+        parts = [str(abs(value["year"])), *(f"{value[k]:02d}" for k in ("month", "day") if value.get(k))]
+        return "-".join(parts) + (" BCE" if value["year"] < 0 else "")
     # csv_safe is for text; applied to a negative number it would prefix an apostrophe.
     return csv_safe(value) if isinstance(value, str) else ("" if value is None else value)
 

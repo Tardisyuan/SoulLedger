@@ -759,7 +759,7 @@ class ApprovalWorkflowViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, Tenan
         data = serializer.validated_data
         try:
             decide(workflow, request.user, data["verdict"], node_id=data.get("node_id"), notes=data["notes"],
-                   soul_reason=data["rejection_reason_for_soul"])
+                   soul_reason=data["rejection_reason_for_soul"], denial_repented=data["denial_repented"])
         except _hook_refusals() as exc:
             # The last stop of a flow that merged a cross-realm judgment ends that judgment (第四十三批), and it
             # cannot end yet — a participating realm has not filled its sentence stop; or another end-of-flow hook

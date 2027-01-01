@@ -283,6 +283,7 @@ EDGES = {
     'judgment.Judgment.sent_on_by->authentication.User': ('user-other', 'BARE', 'global identity: officer who sent the case on from the city god'),
     'judgment.Judgment.deferred_by->authentication.User': ('user-other', 'BARE', 'global identity: officer who deferred it'),
     'judgment.Judgment.grievance_filed_by->authentication.User': ('user-other', 'BARE', 'global identity: officer who filed the grievance for the soul'),
+    'judgment.Judgment.rehearing_requested_by->authentication.User': ('user-other', 'BARE', 'global identity: officer who asked for another hearing'),
     'judgment.Judgment.reassign_requested_by->authentication.User': ('user-other', 'BARE', 'global identity: officer who asked for a reassignment'),
     'notifications.UserNotification.user->authentication.User': ('user-other', 'DB', 'global identity: the owning account'),
     'authentication.OfficerDeviceLogin.user->authentication.User': ('user-other', 'DB', 'global identity: the owning account'),

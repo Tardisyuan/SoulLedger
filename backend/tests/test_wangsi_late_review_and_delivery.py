@@ -104,6 +104,7 @@ def test_delivery_takes_the_soul_to_the_lotus_terrace_and_concludes_without_a_he
     assert not Disposition.all_objects.filter(judgment_id=case.pk).exists()
     assert [e.payload["status"] for e in _events(soul, "WANGSI_GRIEVANCE_DELIVERED")] == ["DELIVERED"]
     assert not _events(soul, "WANGSI_GRIEVANCE_UPHELD")
+    assert [e.payload["stops"] for e in _events(soul, "SENTENCE_PLAN_COMPLETED")] == [0]  # 推送据此说「可以转生了」(N2)
 
 
 def test_delivery_needs_upheld(cn_tenant, admin_user):

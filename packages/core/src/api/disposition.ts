@@ -73,6 +73,8 @@ export interface Disposition extends ArchiveFields {
   can_release?: boolean;
   /** 这扇门没写刑期时的默认年数(2026-10-29);永久或没有默认为 null。等于 `sentence_years` 时页面标「默认 · 可改」。 */
   default_term_years?: number | null;
+  /** 刑期超过默认十倍时写的理由;没有超过的为空。 */
+  term_reason?: string;
   /** 期满之后轮到什么(2026-12-30):只有 REBIRTH 才「安排轮回」;没期满、或没有可等的为 null。 */
   after_term?: Schemas["Disposition"]["after_term"];
 }

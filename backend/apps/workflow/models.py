@@ -62,6 +62,8 @@ END_REASON_WITHDRAWN = "SEAL_WITHDRAWN"  # end_reason is varchar(20)
 #: A merit or demerit record filed after the seal changed what the verdict was read from; the case went back to the
 #: judge (`judgment/late_records.py`, user 2026-12-31). CANCELLED: nobody refused it.
 END_REASON_READING_CHANGED = "READING_CHANGED"
+#: A purgatory review whose soul served its term out meanwhile and went up (`subjects.end_purgatory_reviews`).
+END_REASON_TERM_SERVED = "TERM_SERVED"
 
 
 def judgment_deciding(queryset):
@@ -1745,7 +1747,7 @@ class ApprovalNode(AuditUserFields, models.Model):
         user_tenant_id = getattr(user, "tenant_id", None)
         if self.segment_id is not None and user_tenant_id is not None and user_tenant_id != self.segment.tenant_id:
             return False
-        # 申诉流程一律回避原判官(用户 2027-01-01),加签、会签、按角色的站也一样。
+        # 申诉流程一律回避原判官与判「维持原判」的复核人(用户 2027-01-01),加签、会签、按角色的站也一样。
         if user.pk in stand_in.recused_ids(self.workflow):
             return False
         # 加签: a co-signer who has not signed yet may act on the node.

@@ -91,6 +91,34 @@ def test_an_established_heresy_does_not_pass():
         D.refuse_against_gravity(_soul(denied_immortality=denied), Verdict.PASSED)
 
 
+@pytest.mark.parametrize("repented", [None, False])
+def test_an_unrepented_heresy_has_no_purgatory(repented):
+    """User 2027-01-01 (Inf. X, CCC 1030): only FAILED is left, and it goes to the sixth circle."""
+    soul = _soul(denied_immortality=True, denial_repented=repented)
+    assert _refused(soul, Verdict.PURGATORY) == "heresy_no_purgatory"
+    D.refuse_against_gravity(soul, Verdict.FAILED)
+    assert D._route_to_realm(soul, Verdict.FAILED) == D.EU_HELL_CIRCLES[D.EU_HERESY_CIRCLE]
+
+
+def test_a_repented_heresy_may_be_purged_but_does_not_pass():
+    """Purg. III. Nothing of the sixth circle is left: not the road there, not the exemption from `no_mortal_sin`."""
+    soul = _soul(denied_immortality=True, denial_repented=True)
+    D.refuse_against_gravity(soul, Verdict.PURGATORY)
+    assert _refused(soul, Verdict.PASSED) == "heresy_cannot_pass"
+    assert D._route_to_realm(soul, Verdict.FAILED) != D.EU_HELL_CIRCLES[D.EU_HERESY_CIRCLE]
+    _demerit(soul, SinGravity.VENIAL)
+    assert _refused(soul, Verdict.FAILED) == "no_mortal_sin"
+
+
+def test_a_repented_heretic_who_was_never_baptised_still_has_a_verdict():
+    """Neither PASSED nor PURGATORY takes this soul, so FAILED must, venial sins or not."""
+    soul = _soul(denied_immortality=True, denial_repented=True, baptism=Soul.Baptism.UNBAPTISED)
+    _demerit(soul, SinGravity.VENIAL)
+    assert _refused(soul, Verdict.PASSED) == "heresy_cannot_pass"
+    assert _refused(soul, Verdict.PURGATORY) == "unbaptised_no_purgatory"
+    D.refuse_against_gravity(soul, Verdict.FAILED)
+
+
 def test_a_mortal_sin_the_case_did_not_admit_does_not_bar_purgatory():
     soul = _soul()
     record = _demerit(soul, SinGravity.MORTAL)
@@ -231,7 +259,7 @@ def test_the_vestibule_comes_before_the_first_circle_in_the_placement_list():
 
     call_command("seed_mythology", stdout=io.StringIO(), stderr=io.StringIO())
     tenant = Tenant.objects.get(code="EU_HEAVEN_HELL")
-    soul = SimpleNamespace(civilization="EUROPEAN", baptism="UNBAPTISED", denied_immortality=None, neutral_in_life=True)
+    soul = SimpleNamespace(civilization="EUROPEAN", baptism="UNBAPTISED", unrepented_heresy=False, neutral_in_life=True)
     judgment = SimpleNamespace(tenant_id=tenant.pk, tenant=tenant, soul=soul, judgment_method="STANDARD")
     codes = [r.realm_code for r in destinations_for(judgment, Verdict.FAILED)[0]]
     assert "EU_ANTINFERNO" in codes and D.EU_HELL_CIRCLES[1] in codes, codes

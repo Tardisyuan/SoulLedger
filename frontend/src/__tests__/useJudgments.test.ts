@@ -114,6 +114,11 @@ describe("useJudgmentDestinations / useJudgmentPrevious (「戊 · 发落」, �
     expect(judgmentApi.destinations).not.toHaveBeenCalled();
   });
 
+  it("asks again when the picked reason changes: the offence decides the default realm", async () => {
+    renderHook(() => useJudgmentDestinations("j1", "FAILED", "MURDER"), { wrapper: createWrapper().wrapper });
+    await waitFor(() => expect(judgmentApi.destinations).toHaveBeenCalledWith("j1", "FAILED", "MURDER"));
+  });
+
   it("asks for the destinations of that verdict", async () => {
     const { wrapper } = createWrapper();
     const { result } = renderHook(() => useJudgmentDestinations("j1", "FAILED"), { wrapper });

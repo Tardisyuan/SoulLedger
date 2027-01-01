@@ -121,3 +121,17 @@ def test_the_officer_records_both_facts_on_a_european_soul_only(admin_user):
     res = client.patch(f"/api/v1/souls/{chinese.pk}/", {"baptism": "UNRECORDED", "denied_immortality": None},
                        format="json")
     assert res.status_code == 200, res.data
+
+
+def test_the_repentance_is_recorded_with_the_denial_and_cleared_with_it(admin_user):
+    soul = _soul()
+    client = officer_client(admin_user)
+    url = f"/api/v1/souls/{soul.pk}/"
+    res = client.patch(url, {"denial_repented": True}, format="json")
+    assert res.status_code == 400 and "denial_repented" in field_errors(res), res.data  # nothing to repent
+    res = client.patch(url, {"denied_immortality": True, "denial_repented": True}, format="json")
+    assert (res.status_code, res.data["denial_repented"]) == (200, True), res.data
+    res = client.patch(url, {"denied_immortality": False}, format="json")
+    assert (res.status_code, res.data["denial_repented"]) == (200, None), res.data
+    res = client.patch(f"/api/v1/souls/{_soul(code='CN_DIYU').pk}/", {"denial_repented": False}, format="json")
+    assert res.status_code == 400 and "denial_repented" in field_errors(res), res.data

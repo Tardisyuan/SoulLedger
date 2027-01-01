@@ -207,6 +207,33 @@ def test_a_term_over_ten_times_the_default_needs_a_written_reason(cn_judge, cn_r
     assert _conclude(cn_judge, case, term_years=101, term_reason="屡犯不改").status_code == 200
     created = SoulEvent.objects.get(soul=case.soul, event_type="DISPOSITION_CREATED")
     assert created.payload["term_reason"] == "屡犯不改"
+    assert Disposition.all_objects.get(judgment=case).term_reason == "屡犯不改"  # 页面读的是这一列
+
+
+def test_the_long_term_is_measured_where_the_picked_offence_sends_the_soul(cn_judge, cn_realms, cn_tenant):
+    """复查 N1:年数按本次罪目的去处校验,不按选理由之前的。第二殿默认 10 年、第五殿 40 年。"""
+    within = _case(cn_tenant)
+    assert _conclude(cn_judge, within, term_years=400, fail_reasons=["ENVY"], fail_reason_note="").status_code == 200
+    d = Disposition.all_objects.get(judgment=within)
+    assert (d.destination_realm_id, d.sentence_years, d.term_reason) == (cn_realms["hell5"].pk, 400, "")
+
+    over = _case(cn_tenant, "先登记妒忌")
+    Judgment.all_objects.filter(pk=over.pk).update(offence="ENVY")
+    refused = _conclude(cn_judge, over, term_years=101, fail_reasons=["MAIMING"], fail_reason_note="")
+    assert (refused.status_code, refused.data["code"]) == (400, "long_term_reason_required")
+
+
+def test_the_approval_page_reads_the_term_and_its_reason(cn_judge, cn_realms, cn_tenant, django_user_model):
+    """复查 3 小1:批的人看得到刑期、默认年数与理由。"""
+    from apps.workflow.models import ApprovalWorkflow
+    from apps.workflow.serializers import ApprovalWorkflowSerializer
+
+    case = _case(cn_tenant)
+    assert _conclude(cn_judge, case, term_years=101, term_reason="屡犯不改").status_code == 200
+    case.refresh_from_db()
+    flow = ApprovalWorkflow.all_objects.create(soul=case.soul, judgment=case, workflow_name="复核", tenant=cn_tenant)
+    assert ApprovalWorkflowSerializer().get_sentence(flow) == {
+        "sentence_years": 101, "default_term_years": 10, "is_eternal": False, "term_reason": "屡犯不改"}
 
 
 def test_ten_times_the_default_exactly_needs_none(cn_judge, cn_realms, cn_tenant):
@@ -329,8 +356,19 @@ def test_another_tenants_judgment_cannot_be_concluded_with_a_destination(eu_judg
 # ── 候选目的地 ──────────────────────────────────────────────────────────────
 
 
-def _options(client, case, verdict):
-    return client.get(f"/api/v1/judgment/{case.id}/destinations/", {"candidate_verdict": verdict})
+def _options(client, case, verdict, **params):
+    return client.get(f"/api/v1/judgment/{case.id}/destinations/", {"candidate_verdict": verdict, **params})
+
+
+def test_the_picked_offence_decides_the_default_realm_and_its_default_term(cn_judge, cn_realms, cn_tenant):
+    """复查 N1:理由在落印层里才选,去处与默认年数跟着它变。Mutation: 不读 `fail_reason` → 仍是第二殿、10 年。"""
+    case = _case(cn_tenant)
+    plain = _options(cn_judge, case, "FAILED").data
+    assert (plain["default_realm_id"], plain["default_term_years"]) == (str(cn_realms["hell2"].pk), 10)
+    picked = _options(cn_judge, case, "FAILED", fail_reason="ENVY").data
+    assert (picked["default_realm_id"], picked["default_term_years"]) == (str(cn_realms["hell5"].pk), 40)
+    case.refresh_from_db()
+    assert not case.offence  # 只是问一问,不写
 
 
 def test_options_are_filtered_by_verdict(cn_judge, cn_realms, cn_tenant, eu_tenant):

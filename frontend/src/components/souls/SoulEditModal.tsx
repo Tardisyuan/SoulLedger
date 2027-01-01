@@ -61,6 +61,7 @@ function SoulEditForm({ isOpen, onClose, soul, onUpdated }: SoulEditModalProps) 
   const continentId = `${formId}-birth-continent`;
   const baptismId = `${formId}-baptism`;
   const deniedId = `${formId}-denied-immortality`;
+  const repentedId = `${formId}-denial-repented`;
   const neutralId = `${formId}-neutral-in-life`;
   const ferryId = `${formId}-ferry-passage`;
 
@@ -77,6 +78,7 @@ function SoulEditForm({ isOpen, onClose, soul, onUpdated }: SoulEditModalProps) 
   const [birthContinent, setBirthContinent] = useState<SoulContinent>(soul.birth_continent ?? "");
   const [baptism, setBaptism] = useState<SoulBaptism>(soul.baptism ?? "UNRECORDED");
   const [deniedImmortality, setDeniedImmortality] = useState<boolean | null>(soul.denied_immortality ?? null);
+  const [denialRepented, setDenialRepented] = useState<boolean | null>(soul.denial_repented ?? null);
   const [neutralInLife, setNeutralInLife] = useState<boolean | null>(soul.neutral_in_life ?? null);
   const [ferryPassage, setFerryPassage] = useState<SoulFerryPassage>(soul.ferry_passage ?? "");
 
@@ -114,6 +116,10 @@ function SoulEditForm({ isOpen, onClose, soul, onUpdated }: SoulEditModalProps) 
       ...(hasInfernoFacts && baptism !== (opened.baptism ?? "UNRECORDED") ? { baptism } : {}),
       ...(hasInfernoFacts && deniedImmortality !== (opened.denied_immortality ?? null)
         ? { denied_immortality: deniedImmortality }
+        : {}),
+      // Only with the denial: the server clears it together with the denial, and refuses it alone.
+      ...(hasInfernoFacts && deniedImmortality && denialRepented !== (opened.denial_repented ?? null)
+        ? { denial_repented: denialRepented }
         : {}),
       ...(hasInfernoFacts && neutralInLife !== (opened.neutral_in_life ?? null) ? { neutral_in_life: neutralInLife } : {}),
       ...(hasFerryPassage && ferryPassage !== (opened.ferry_passage ?? "") ? { ferry_passage: ferryPassage } : {}),
@@ -348,6 +354,22 @@ function SoulEditForm({ isOpen, onClose, soul, onUpdated }: SoulEditModalProps) 
             </div>
             <p className="m-0 text-xs text-[oklch(var(--color-ink-muted))]">{t("souls.baptism.help")}</p>
             <p className="m-0 text-xs text-[oklch(var(--color-ink-muted))]">{t("souls.denied_immortality.help")}</p>
+            {deniedImmortality && (
+              <>
+                <SelectField
+                  id={repentedId}
+                  label={t("souls.denial_repented.label")}
+                  value={denialRepented === null ? "UNRECORDED" : denialRepented ? "YES" : "NO"}
+                  onChange={(e) => setDenialRepented(e.target.value === "UNRECORDED" ? null : e.target.value === "YES")}
+                  disabled={updateMutation.isPending}
+                  options={(["UNRECORDED", "YES", "NO"] as const).map((v) => ({
+                    value: v,
+                    label: t(`souls.denial_repented.${v}`),
+                  }))}
+                />
+                <p className="m-0 text-xs text-[oklch(var(--color-ink-muted))]">{t("souls.denial_repented.help")}</p>
+              </>
+            )}
             <SelectField
               id={neutralId}
               label={t("souls.neutral_in_life.label")}

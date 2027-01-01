@@ -82,19 +82,21 @@ def rehearings_before(judgment) -> int:
     return count
 
 
-#: From the third rehearing on, sealing one takes the hall lead (`judgment.assign`; user 2027-01-01).
+#: From the third rehearing on, one takes the hall lead's consent (`rehearing.py`), or the lead (`judgment.assign`)
+#: sealing it (user 2027-01-01).
 REHEARINGS_WITHOUT_THE_LEAD = 2
 
 
 def rehearing_refusal(judgment, user=None) -> str | None:
     """Why this case may not be sent back for another hearing, or None (user 2027-01-01). Egypt's scale may waver
-    once: `wavering_used`. Elsewhere the third rehearing and later need the hall lead: `retry_needs_lead`, asked only
-    when a caller is named."""
+    once: `wavering_used`. Elsewhere the third rehearing and later need the hall lead's consent (`rehearing.py`):
+    `retry_needs_lead`, asked only when a caller is named."""
     before = rehearings_before(judgment)
     policy = COSMOLOGY.get(case_civilization(judgment))
     if policy is not None and policy.rehearings is not None:
         return "wavering_used" if before >= policy.rehearings else None
-    if user is not None and before >= REHEARINGS_WITHOUT_THE_LEAD and not check_permission(user, "judgment.assign"):
+    if (user is not None and before >= REHEARINGS_WITHOUT_THE_LEAD and not judgment.rehearing_approved
+            and not check_permission(user, "judgment.assign")):
         return "retry_needs_lead"
     return None
 
@@ -106,8 +108,8 @@ def refuse_rehearing(judgment, user=None) -> None:
                                    status=409)
     if code is not None:
         raise WeighingRefusedError(
-            f"This case has been heard again {REHEARINGS_WITHOUT_THE_LEAD} times; another rehearing needs the hall "
-            "lead.", code, status=403)
+            f"This case has been heard again {REHEARINGS_WITHOUT_THE_LEAD} times; another rehearing needs the "
+            "consent of the hall lead.", code, status=403)
 
 
 def weigh(judgment, verdict) -> tuple[str, int]:
@@ -116,6 +118,13 @@ def weigh(judgment, verdict) -> tuple[str, int]:
     if verdict in WAVERING_VERDICTS:
         return WeighingResult.WAVERING, reading["heart_weight"]
     expected = weighed_verdict(judgment, reading)
+    if verdict != expected and expected == Verdict.FAILED and not reading["heavier_than_feather"]:
+        # A light heart: the scale did not refuse it, the untrue denial did (`weighed_verdict`). Same code as
+        # `confessions.refuse_passed_if_untruthful`, which this check runs before.
+        raise WeighingRefusedError(
+            f"The heart weighs {reading['heart_weight']} and is not heavier than the feather, but a denial was recorded "
+            f"as untrue and the scale has wavered once already: the verdict is {expected}, not {verdict}",
+            "untruthful_confession", weighed_verdict=expected)
     if verdict != expected:
         raise WeighingRefusedError(
             f"The heart weighs {reading['heart_weight']} against a feather of {reading['counterweight']}; "

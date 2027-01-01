@@ -320,7 +320,7 @@ def _workflow_state(wf, user):
         return _state(True, node_id=str(node.pk), required_verdicts=verdicts, **cosign.facts(node, user))
     code, extra = blocked
     # 流程已经往下走:当前节点是别人的,但刚才被决定的是上一个节点。
-    if code in ("permission_changed", "signed_elsewhere"):
+    if code in ("permission_changed", "signed_elsewhere", "upheld_on_review"):
         last = wf.nodes.exclude(decided_at=None).order_by("-decided_at").first()
         if last is not None and last.pk != node.pk:
             return _state(False, "already_handled", decision_codes.handled_by(last), last.decided_at,

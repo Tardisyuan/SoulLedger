@@ -173,6 +173,7 @@ export function JudgmentConfirmLayer({
   stations,
   step = 1,
   onStep,
+  placement,
   reasons,
   reasonsReady = true,
   verdictNamespace = "judgment.verdicts",
@@ -199,6 +200,8 @@ export function JudgmentConfirmLayer({
   stations?: ReactNode;
   step?: 1 | 2;
   onStep?: (step: 1 | 2) => void;
+  /** 真正的去处与刑期(`PlacementReadback`),画在签章殿之下。 */
+  placement?: ReactNode;
   /**
    * 规范 v4 S10:「不过」的理由面板(希腊「通过」只选文书),画在第 1 步里。没选够(`reasonsReady` 为假)时
    * 主键置灰;不过而又不用选站时主键写「不过 · 落印」,旁边「放回」关层。
@@ -317,6 +320,7 @@ export function JudgmentConfirmLayer({
                     </span>
                   </span>
                 </div>
+                {placement}
                 {reasons && !chooseFirst && <div className="mt-8">{reasons}</div>}
                 {refusal && <div className="mt-8">{refusal}</div>}
                 <div className="mt-8 flex gap-3">

@@ -36,7 +36,12 @@ function choiceOf(row: NegativeConfessionRow): Choice {
   return row.truthful === true ? "true" : row.truthful === false ? "false" : "null";
 }
 
-export function NegativeConfessionPanel({ judgmentId, canRecord }: { judgmentId: string; canRecord: boolean }) {
+export function NegativeConfessionPanel({ judgmentId, canRecord, claimFirst = false }: {
+  judgmentId: string;
+  canRecord: boolean;
+  /** 没人认领:只读,写一句先认领(服务端 409 `not_claimed`,与引用律条同一条)。 */
+  claimFirst?: boolean;
+}) {
   const { t } = useI18n();
   const { showToast } = useToast();
   const { data } = useNegativeConfessions(judgmentId);
@@ -143,6 +148,9 @@ export function NegativeConfessionPanel({ judgmentId, canRecord }: { judgmentId:
         />
       </div>
       <p className="mt-1 text-xs text-[oklch(var(--color-ink-subtle))]">{t("judgment.confessions.hint")}</p>
+      {claimFirst && (
+        <p data-testid="confession-claim-first" className="mt-1 text-xs text-[oklch(var(--color-ink))]">{t("judgment.confessions.errors.not_claimed")}</p>
+      )}
       {data.items.length === 0 ? (
         <p className="py-3 text-sm text-[oklch(var(--color-ink-subtle))]">{t("judgment.confessions.not_seeded")}</p>
       ) : (

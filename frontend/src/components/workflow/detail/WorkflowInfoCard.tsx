@@ -59,6 +59,25 @@ export function WorkflowInfoCard({
         {/* 所属审判的裁决(Verdict 四个成员),不是审批节点的 workflow.verdicts —— 那一组没有 PURGATORY / RETRY,
             此前写成「未识别」。PURGATORY 按案子的文明叫(欧洲「炼狱」)。 */}
         <dd className={DD}><DomainEnum namespace={verdictNamespace(t, workflow.judgment_civilization, workflow.judgment_verdict)} value={workflow.judgment_verdict} /></dd>
+        {/* 批的就是这一份刑期:超过默认十倍的,判官写的理由一并给审批的人看(用户 2027-01-01)。 */}
+        {workflow.sentence && (
+          <>
+            <dt className={DT}>{t("judgment.placement.term")}</dt>
+            <dd className={DD} data-testid="workflow-sentence">
+              {workflow.sentence.is_eternal || workflow.sentence.sentence_years === null
+                ? t("judgment.placement.eternal")
+                : t("judgment.placement.term_years", { n: String(workflow.sentence.sentence_years) })}
+              {workflow.sentence.default_term_years !== null && (
+                <span className="block text-xs text-[oklch(var(--color-ink-muted))]">
+                  {t("disposition.term_default", { n: String(workflow.sentence.default_term_years) })}
+                </span>
+              )}
+              {workflow.sentence.term_reason && (
+                <span className="block text-xs">{t("disposition.term_reason", { reason: workflow.sentence.term_reason })}</span>
+              )}
+            </dd>
+          </>
+        )}
         <dt className={DT}>{t("workflow.detail.priority")}</dt>
         <dd className={DD}>
           <span className="font-mono">{workflow.priority}</span> · {priorityLabel}

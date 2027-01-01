@@ -972,6 +972,31 @@ describe("戊 · 发落", () => {
     expect(judgmentApi.conclude.mock.calls[0][1]).toMatchObject({ term_years: 101, term_reason: "屡犯" });
   });
 
+  it("落印层按选好的罪目读出真正的去处与默认年数;超过它默认的十倍就写明、没写理由不能落印(复查 N1)", async () => {
+    const options = DESTINATIONS.map((o) => ({ ...o, default_term_years: ({ "r-5": 40, "r-9": 2 } as Record<string, number>)[o.id] ?? null }));
+    judgmentApi.destinations.mockImplementation((_id: string, verdict: string, reason?: string) =>
+      Promise.resolve({ data: { verdict, default_realm_id: reason === "TRADE_FRAUD" ? "r-9" : "r-5", default_term_years: null, not_applicable: [], options } }));
+    renderPage();
+    await screen.findAllByRole("radio");
+    fireEvent.keyDown(document.body, { key: "2" });
+    await screen.findByLabelText(tZh("judgment.placement.destination"));
+    fireEvent.change(termBox(), { target: { value: "30" } });
+    fireEvent.click(toConfirm());
+    const layer = await screen.findByTestId("confirm-layer");
+    expect(await within(layer).findByTestId("placement-readback")).toHaveTextContent(`第五殿 · ${tZh("judgment.placement.term_years", { n: "30" })}`);
+    expect(within(layer).queryByLabelText(new RegExp(tZh("judgment.placement.term_reason")))).toBeNull();
+
+    fireEvent.click(layer.querySelector<HTMLInputElement>('input[value="TRADE_FRAUD"]')!);
+    expect(await within(layer).findByText(tZh("judgment.placement.long_term_notice", { n: "30", d: "2" }))).toBeInTheDocument();
+    expect(within(layer).getByTestId("placement-readback")).toHaveTextContent(`第九殿 · ${tZh("judgment.placement.term_years", { n: "30" })}`);
+    const stamp = within(layer).getByRole("button", { name: tZh("reject.sheet.confirm") });
+    expect(stamp).toBeDisabled();
+    fireEvent.change(within(layer).getByLabelText(new RegExp(tZh("judgment.placement.term_reason"))), { target: { value: "屡犯" } });
+    fireEvent.click(stamp);
+    await waitFor(() => expect(judgmentApi.conclude).toHaveBeenCalledTimes(1));
+    expect(judgmentApi.conclude.mock.calls[0][1]).toMatchObject({ term_years: 30, term_reason: "屡犯", fail_reasons: ["TRADE_FRAUD"] });
+  });
+
   it("换了裁决,为旧裁决选的发落就不再随请求发出", async () => {
     renderPage();
     await screen.findAllByRole("radio");
@@ -1635,12 +1660,12 @@ describe("PASSED barred before the server has to refuse it", () => {
     expect(why[0]).toHaveTextContent(tZh("sentence_plan.errors.mortal_sin_unrepented"));
   });
 
-  const light = () =>
+  const light = (weighed_verdict = "PASSED") =>
     judgment({
       civilization: "EGYPTIAN", judgment_method: "HEART_WEIGHING", citations: [],
       admitted_balance: {
         reading_kind: "THRESHOLD", balance: null, not_admitted_count: 0, not_admitted_net: null, reason_code: "BALANCE_NOT_APPLICABLE",
-        weighing: { heart_weight: 0, counterweight: 1, heavier_than_feather: false, weighed_verdict: "PASSED" },
+        weighing: { heart_weight: 0, counterweight: 1, heavier_than_feather: false, weighed_verdict },
       },
     });
   const heard = (untruthful: number) => ({
@@ -1659,10 +1684,15 @@ describe("PASSED barred before the server has to refuse it", () => {
     unmount();
 
     // 天平已摇摆过一次:通过、摇摆、重审都落不了,停在「不过」。
-    judgmentApi.get.mockResolvedValue({ data: { ...light(), barred_verdicts: { PURGATORY: "wavering_used", RETRY: "wavering_used" } } });
+    // 服务端:心不重,裁决由不实的告白定。
+    judgmentApi.get.mockResolvedValue({ data: { ...light("FAILED"), barred_verdicts: { PURGATORY: "wavering_used", RETRY: "wavering_used" } } });
     const again = renderPage();
     await screen.findAllByRole("radio");
     await waitFor(() => expect(radio("FAILED").checked).toBe(true));
+    // 心没有重于羽,不能说「天平所给:不通过」(复查 2 新10)。
+    const failed = { verdict: tZh("judgment.verdicts.failed") };
+    expect(screen.getByTestId("weighing-scale")).toHaveTextContent(tZh("judgment.weighing.decided_by_denial", failed));
+    expect(screen.getByTestId("weighing-scale")).not.toHaveTextContent(tZh("judgment.weighing.gives", failed));
     expect(radio("PURGATORY").disabled).toBe(true);
     expect(radio("RETRY").disabled).toBe(true);
     expect(screen.getByTestId("verdict-passed-barred")).toHaveTextContent(tZh("judgment.detail.passed_barred_untruthful_final"));
@@ -1758,6 +1788,19 @@ describe("v4 第十一批 · 存疑与放进待定、希腊通过选文书", () 
     await screen.findAllByRole("radio");
     expect(screen.getByTestId("verdict-bar")).toHaveTextContent(tZh("judgment.verdicts_by_civ.eu.purgatory"));
     expect(screen.getByTestId("verdict-bar")).not.toHaveTextContent(tZh("judgment.verdicts.purgatory"));
+  });
+
+  it.each([
+    [{}, true],
+    [{ PASSED: "mortal_sin_unrepented", PURGATORY: "mortal_sin_unrepented" }, false],
+  ])("欧洲判不通过:已采信的过里没有未悔的大罪时,这条理由选不了(%j)", async (barred_verdicts, disabled) => {
+    judgmentApi.get.mockResolvedValue({ data: judgment({ civilization: "EUROPEAN", barred_verdicts }) });
+    renderPage();
+    await screen.findAllByRole("radio");
+    fireEvent.keyDown(document.body, { key: "2" });
+    fireEvent.click(toConfirm());
+    const reasons = await screen.findByTestId("reject-reasons");
+    expect((reasons.querySelector('input[value="MORTAL_SIN"]') as HTMLInputElement).disabled).toBe(disabled);
   });
 
   it("希腊判通过:第 1 步只问写在哪一篇(初始不选、下一步是灰的),第 2 步「通过 · 落印」带上文书", async () => {

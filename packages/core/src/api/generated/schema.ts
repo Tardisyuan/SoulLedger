@@ -3833,9 +3833,29 @@ export interface paths {
          *
          *     A weighed (Egyptian) case is sealed only once its 42 denials have all been heard: 409 `denials_unheard`.
          *     Hearing a case again is limited: 409 `wavering_used` (Egypt, once), 403 `retry_needs_lead` (elsewhere, the
-         *     third time on, without `judgment.assign`). The new case is claimed for the officer who had this one.
+         *     third time on, until the hall lead agreed to it -- `request-rehearing` -- or holds the seal). The new case is claimed for the officer who had this one.
          */
         post: operations["v1_judgment_conclude_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/judgment/{id}/decide-rehearing/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description 殿管理员同意或驳回再审的提请。`{"approve": true|false, "reason": "…"}`,驳回要写理由(400 `reason_required`);
+         *     没有等着答复的提请 409 `request_closed`。同意后由判官自己落印。
+         */
+        post: operations["v1_judgment_decide_rehearing_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4096,6 +4116,28 @@ export interface paths {
          *     通知走 `claims.request_reassign`(既有的官员通知路径)。
          */
         post: operations["v1_judgment_request_reassign_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/judgment/{id}/request-rehearing/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description 再审第三次起,认领的判官写理由提请殿管理员同意。`{"reason": "…"}` 必填。
+         *
+         *     409 `rehearing_needs_no_consent`(还用不着同意)· `wavering_used`(埃及)· `request_pending` · `not_claimed`;
+         *     403 `not_claimant`。提请人驳回后可以再提。
+         */
+        post: operations["v1_judgment_request_rehearing_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -11734,13 +11776,15 @@ export interface components {
             readonly refusal_outcome: components["schemas"]["WorkflowRefusalOutcome"] | null;
             readonly cross_judgment_id: string | null;
             readonly judgment_appeal: components["schemas"]["WorkflowJudgmentAppeal"] | null;
+            readonly sentence: components["schemas"]["WorkflowSentence"] | null;
         };
         /**
          * @description * `original_judge` - original_judge
          *     * `signed_elsewhere` - signed_elsewhere
+         *     * `upheld_on_review` - upheld_on_review
          * @enum {string}
          */
-        ApprovalWorkflowBlockedReasonEnum: "original_judge" | "signed_elsewhere";
+        ApprovalWorkflowBlockedReasonEnum: "original_judge" | "signed_elsewhere" | "upheld_on_review";
         /** @description Lightweight serializer for listing workflows. */
         ApprovalWorkflowList: {
             /** Format: uuid */
@@ -15523,6 +15567,7 @@ export interface components {
                 [key: string]: string;
             };
             readonly records_since_opening: number;
+            readonly rehearing: components["schemas"]["JudgmentRehearing"] | null;
         };
         /** @description What the verdict document reads of the case's disposition. */
         JudgmentDispositionSummary: {
@@ -15883,6 +15928,31 @@ export interface components {
         JudgmentReassignRequestResult: {
             readonly notified: number;
         };
+        /** @description `JudgmentDetail.rehearing`:再审的提请与答复。Schema only。 */
+        JudgmentRehearing: {
+            state: components["schemas"]["JudgmentRehearingStateEnum"];
+            /** Format: date-time */
+            requested_at: string;
+            requested_by_name: string | null;
+            reason: string;
+            decision_note: string;
+        };
+        /** @description `POST /judgment/{id}/decide-rehearing/`。驳回时的理由由 `rehearing.decide` 要(400 `reason_required`)。 */
+        JudgmentRehearingDecision: {
+            approve: boolean;
+            reason?: string;
+        };
+        /** @description `POST /judgment/{id}/request-rehearing/`:提请再审的理由,必填(列宽 500)。 */
+        JudgmentRehearingRequest: {
+            reason: string;
+        };
+        /**
+         * @description * `PENDING` - PENDING
+         *     * `APPROVED` - APPROVED
+         *     * `REFUSED` - REFUSED
+         * @enum {string}
+         */
+        JudgmentRehearingStateEnum: "PENDING" | "APPROVED" | "REFUSED";
         /** @description The approval of this sealed case ended without passing (`weighing.voided`). */
         JudgmentVoided: {
             ending: components["schemas"]["EndingEnum"];
@@ -18941,6 +19011,7 @@ export interface components {
             readonly refusal_outcome?: components["schemas"]["WorkflowRefusalOutcome"] | null;
             readonly cross_judgment_id?: string | null;
             readonly judgment_appeal?: components["schemas"]["WorkflowJudgmentAppeal"] | null;
+            readonly sentence?: components["schemas"]["WorkflowSentence"] | null;
         };
         /** @description 与主用的连接同一组字段,另加备用自己的价目表。连接变了要先测通**同一套**(`config/backup/test/`)。 */
         PatchedBackupUpdate: {
@@ -19651,6 +19722,8 @@ export interface components {
             baptism?: components["schemas"]["BaptismEnum"];
             /** @description Whether this soul held, in life, that the spirit dies with the body (Inf. X.13-15) — the specific claim Dante's sixth circle punishes. NOT a general heresy flag, and not blasphemy, which is Inf. XIV. Null means unrecorded. */
             denied_immortality?: boolean | null;
+            /** @description Whether the denial of immortality was repented before death (Purg. III, CCC 1030). Only purgatory, never a PASSED verdict, is open to a denial repented; unrepented or unrecorded it is judged FAILED. Null means unrecorded. */
+            denial_repented?: boolean | null;
             /** @description Whether this soul lived neither for God nor against him — Dante's neutrals (Inf. III), who are outside the nine circles. European only. Null means unrecorded. */
             neutral_in_life?: boolean | null;
             /** Format: date-time */
@@ -20553,8 +20626,10 @@ export interface components {
          *     * `held_until_fated_date` - held_until_fated_date
          *     * `heresy_cannot_pass` - heresy_cannot_pass
          *     * `heresy_goes_to_sixth_circle` - heresy_goes_to_sixth_circle
+         *     * `heresy_no_purgatory` - heresy_no_purgatory
          *     * `heresy_trial_no_open_case` - heresy_trial_no_open_case
          *     * `heresy_trial_open` - heresy_trial_open
+         *     * `heresy_unrepented` - heresy_unrepented
          *     * `idempotency_in_progress` - idempotency_in_progress
          *     * `idempotency_key_invalid` - idempotency_key_invalid
          *     * `idempotency_key_reused` - idempotency_key_reused
@@ -20782,6 +20857,7 @@ export interface components {
          *     * `refused` - refused
          *     * `region_taken` - region_taken
          *     * `registration_exists` - registration_exists
+         *     * `rehearing_needs_no_consent` - rehearing_needs_no_consent
          *     * `reject_and_fail_route` - reject_and_fail_route
          *     * `reject_not_earlier` - reject_not_earlier
          *     * `remind_too_soon` - remind_too_soon
@@ -20915,6 +20991,7 @@ export interface components {
          *     * `untested_connection` - untested_connection
          *     * `untested_embedding` - untested_embedding
          *     * `untruthful_confession` - untruthful_confession
+         *     * `upheld_on_review` - upheld_on_review
          *     * `use_draft_endpoint` - use_draft_endpoint
          *     * `user_inactive` - user_inactive
          *     * `user_not_found` - user_not_found
@@ -20946,7 +21023,7 @@ export interface components {
          *     * `wrong_status` - wrong_status
          * @enum {string}
          */
-        ProblemCodeEnum: "BATCH_TOO_LARGE" | "HALL_INACTIVE" | "INTERNAL_ERROR" | "INVALID_SOURCE_SYSTEM" | "INVALID_TRANSITION" | "KEY_NO_DEATH_PERMISSION" | "KEY_SOURCE_NOT_ALLOWED" | "MAX_RETRIES" | "NOT_FAILED" | "NOT_RETRYABLE" | "NO_CITY_GOD" | "SENTENCE_NODE_REFUSED" | "SOUL_AMBIGUOUS" | "SOUL_NOT_ALIVE" | "SOUL_NOT_FOUND" | "TOO_MANY_REQUESTS" | "VALIDATION_ERROR" | "account_devoured" | "account_disabled" | "account_has_open_work" | "account_reincarnated" | "account_retired" | "actor_cannot_sit" | "admin_always_all" | "admin_only" | "admin_only_permission" | "admin_role" | "admin_target_global_only" | "admitted_in_concluded_case" | "alive" | "already_canonized" | "already_claimed" | "already_concluded" | "already_decided" | "already_deferred" | "already_deleted" | "already_enabled" | "already_handled" | "already_lifted" | "already_redelivered" | "already_resolved" | "api_key_required" | "appeal_closed" | "appeal_granted" | "appeal_not_from_judgment" | "appeal_open" | "appeal_rounds_used" | "appeal_used" | "appeal_window_closed" | "application_open" | "approval_flow_required" | "approval_in_progress" | "approval_started" | "ask_data_not_configured" | "assigned_to_other" | "assignee_out_of_scope" | "assistant_busy" | "assistant_cap_reached" | "assistant_not_configured" | "assistant_turned_off" | "assistant_unavailable" | "at_city_god" | "authentication_failed" | "backup_incomplete" | "bad_before" | "bad_encoding" | "bad_encoding_gbk" | "bad_gateway" | "bad_request" | "bad_response" | "bad_signature" | "bad_type" | "bench_in_use" | "birth_in_future" | "builtin_role" | "cannot_deactivate_self" | "cannot_delete_self" | "cannot_enter_judgment" | "cannot_reopen" | "cannot_withdraw" | "canonization_not_in_heaven" | "capture_refused" | "case_full" | "case_type_not_for_civilization" | "case_type_required" | "catalogue_permission" | "chat_not_configured" | "chat_unavailable" | "city_god_has_open_cases" | "city_god_has_tudi_gods" | "city_god_is_default" | "city_gods_diyu_only" | "civilization_invalid" | "civilization_mismatch" | "civilization_not_here" | "civilization_or_soul" | "claim_limit" | "claimed_by_other" | "closed" | "concluded" | "condition_empty" | "condition_invalid" | "condition_overlap" | "conflict" | "conflict_unacknowledged" | "conflicting_change" | "cooldown" | "cooldown_over" | "correction_pending" | "cosigners_pending" | "countersign_no_signers" | "credential_already_delivered" | "credential_expired" | "credential_not_pending" | "credential_not_printable" | "credential_not_revealable" | "credential_not_revealed" | "credential_void" | "critical_job" | "cross_judgment_incomplete" | "cross_judgment_invalid" | "cross_judgment_merged" | "cross_judgment_open" | "curability_required" | "current_session" | "dangling_route" | "deadline_passed" | "death_before_birth" | "death_in_future" | "declined" | "defer_reason_required" | "deliver_needs_upheld" | "denials_unheard" | "desired_form_required" | "destination_not_applicable" | "device_login_invalid" | "device_login_revoked" | "dims_mismatch" | "dispatch_frozen" | "dispatch_not_started" | "display_name_length" | "display_name_reserved" | "display_name_sensitive" | "display_name_taken" | "disposition_not_executed" | "disposition_not_served" | "draft_conflict" | "duat_unfinished" | "duplicate" | "duplicate_columns" | "duplicate_media" | "duplicate_soul" | "duplicate_word" | "early_death_after_opening" | "email_in_person" | "email_invalid" | "email_taken" | "email_unchanged" | "embedding_unavailable" | "empty_changes" | "empty_file" | "empty_post" | "end_has_exit" | "error" | "escalate_past_final" | "eternal_light_locked" | "eternal_no_capacity" | "eternal_not_allowed" | "eternal_not_last" | "eternal_sentence" | "event_after_death" | "event_before_birth" | "event_in_future" | "execution_error" | "expired" | "export_in_progress" | "export_limit" | "fail_reason_contradicts_record" | "fail_reason_invalid" | "fail_reason_not_failed" | "fail_reason_not_selectable" | "fail_reason_note_required" | "fail_reason_note_too_long" | "fail_reason_required" | "feedback_to_hall_only" | "file_required" | "file_too_large" | "final_required" | "final_review_required" | "five_heinous_must_fail" | "forbidden" | "forbidden_function" | "foreign_node" | "foreign_realm" | "foreign_stops_choice_required" | "gateway_timeout" | "gone" | "greek_account_required" | "greek_mark_not_applicable" | "grievance_not_major" | "grievance_open" | "grievance_too_soon" | "hall_inactive" | "hall_not_allowed" | "hall_of_another_civilization" | "hall_required" | "handover_blocked" | "has_children" | "heart_already_weighed" | "held_until_fated_date" | "heresy_cannot_pass" | "heresy_goes_to_sixth_circle" | "heresy_trial_no_open_case" | "heresy_trial_open" | "idempotency_in_progress" | "idempotency_key_invalid" | "idempotency_key_reused" | "image_not_found" | "images_unavailable" | "impersonate_admin" | "impersonate_self" | "impersonate_unavailable" | "impersonation_ended" | "impersonation_expired" | "impersonation_invalid" | "impersonation_read_only" | "implausible_lifespan" | "import_rows_invalid" | "incurable_is_eternal_in_tartarus" | "initial_password_expired" | "initial_password_not_expired" | "invalid" | "invalid_assignee" | "invalid_batch" | "invalid_case_type" | "invalid_changes" | "invalid_city_god" | "invalid_civilization" | "invalid_confirm_token" | "invalid_credentials" | "invalid_days" | "invalid_death_date" | "invalid_draft" | "invalid_escort" | "invalid_kind" | "invalid_month" | "invalid_officer" | "invalid_old_password" | "invalid_outcome" | "invalid_parameter" | "invalid_range" | "invalid_record_id" | "invalid_resolution" | "invalid_state_transition" | "invalid_station" | "invalid_target" | "invalid_transition" | "invalid_verdict" | "invalid_word" | "invite_link_invalid" | "json_body_not_an_object" | "judgment_has_workflow" | "judgment_not_concluded" | "judgment_not_found" | "jump_target_required" | "ladder_running" | "last_hall_admin" | "late_reason_required" | "lifespan_not_ended" | "locked" | "locking_clause" | "login_locked" | "long_term_reason_required" | "malformed_csv" | "media_not_found" | "method_not_allowed" | "mfa_required" | "mfa_setup_required" | "missing_columns" | "missing_id_column" | "missing_permission" | "mixed_id_columns" | "model_not_found" | "month_too_large" | "mortal_sin_unrepented" | "multiple_statements" | "muted" | "name_empty" | "name_taken" | "no_active_account" | "no_appeal_above_minos" | "no_appeal_in_two_truths" | "no_approver" | "no_chat_identity" | "no_city_god" | "no_draft" | "no_email" | "no_end" | "no_eval_officer" | "no_eval_soul" | "no_exit" | "no_grievance_filed" | "no_mortal_sin" | "no_nodes" | "no_pending_flow" | "no_pending_node" | "no_realm" | "no_rows" | "no_successor" | "no_tenant" | "no_verdict_document" | "node_changed" | "node_locked" | "node_not_found" | "node_not_pending" | "node_not_retryable" | "not_a_draft" | "not_a_request" | "not_a_select" | "not_acceptable" | "not_alive" | "not_allowed" | "not_an_early_death" | "not_an_image" | "not_appealable" | "not_at_city_god" | "not_authenticated" | "not_author" | "not_awaiting" | "not_cancellable" | "not_cancelled" | "not_city_god_officer" | "not_claimant" | "not_claimed" | "not_concluded" | "not_current" | "not_current_hall" | "not_deferred" | "not_deletable" | "not_diyu" | "not_eligible" | "not_empty" | "not_enabled" | "not_escalatable" | "not_final_judge" | "not_finished" | "not_foreign" | "not_found" | "not_home" | "not_home_hall" | "not_in_cooldown" | "not_in_initial_review" | "not_in_tenant" | "not_in_wangsi" | "not_inbox" | "not_initiator" | "not_next" | "not_original_judge" | "not_pending" | "not_picked" | "not_refused" | "not_reincarnating" | "not_requester" | "not_reviewer" | "not_serving" | "not_started" | "not_the_approver" | "not_tudi_officer" | "not_uploader" | "not_verified" | "not_weighed" | "not_withdrawable" | "not_your_seal" | "note_required" | "nothing_to_change" | "officer_has_open_work" | "one_segment" | "open_case" | "open_judgment" | "order_locked" | "organization_of_another_hall" | "origin_flow_open" | "origin_refused" | "original_judge" | "overwrite_disabled" | "own_grievance" | "own_request" | "own_sealed_case" | "parent_not_found" | "parse_error" | "passed_has_no_destination" | "passed_not_appealable" | "password_change_required" | "password_unchanged" | "past_life_read_only" | "payload_too_large" | "peer_blocked" | "peer_retired" | "pending_invalid" | "permission_changed" | "permission_denied" | "plan_busy" | "plan_closed" | "plan_held" | "plan_in_progress" | "plan_in_retrial" | "plan_in_transit" | "post_sealed" | "precondition_failed" | "private_address" | "proof_required" | "purgatory_review_not_serving" | "purgatory_review_too_early" | "rate_limited" | "read_only" | "realm_not_allowed" | "realm_not_found" | "reason_locked" | "reason_required" | "rebirth_blocked" | "rebirth_continent_not_applicable" | "rebirth_form_not_applicable" | "rebirth_form_reason_required" | "rebirth_form_required" | "rebirth_grab_busy" | "rebirth_grab_full" | "rebirth_grab_not_open" | "rebirth_not_applicable" | "rebirth_not_approved" | "rebirth_path_consent_required" | "rebirth_path_not_proposed" | "rebirth_path_same" | "rebirth_path_unlimited" | "rebirth_queue_only" | "rebirth_quota_full" | "rebirth_seat_held" | "rebirth_seat_required" | "rebuild_running" | "refused" | "region_taken" | "registration_exists" | "reject_and_fail_route" | "reject_not_earlier" | "remind_too_soon" | "rename_limit" | "replaces_active" | "report_limit" | "request_closed" | "request_pending" | "request_throttled" | "reset_code_attempts_exceeded" | "reset_code_expired" | "reset_code_wrong" | "reset_link_invalid" | "restore_case_over" | "restore_city_god_deleted" | "restore_soul_deleted" | "retry_has_no_destination" | "retry_needs_lead" | "retry_not_a_destination" | "retry_with_open_cross" | "role_forbidden" | "role_forbidden_permission" | "role_in_use" | "role_invalid" | "role_referenced_by_workflow_templates" | "same_civilization" | "same_officer" | "same_tenant" | "seat_taken" | "second_factor_required" | "second_factor_unavailable" | "segment_changed" | "segment_closed" | "segment_done" | "segment_not_found" | "segment_started" | "self" | "self_conversation" | "self_follow" | "self_moderation" | "self_report" | "self_route" | "sentence_in_progress" | "sentence_plan_active" | "session_revoked" | "session_unknown" | "shared_source_only" | "shortening_pending" | "shortening_used" | "signed_elsewhere" | "skipped_not_a_verdict" | "soul_account" | "soul_alive" | "soul_archived" | "soul_away" | "soul_cannot_reincarnate" | "soul_cannot_reopen" | "soul_deleted" | "soul_devoured" | "soul_has_pending_judgment" | "soul_in_transit" | "soul_is_here" | "soul_lost" | "soul_not_disposed" | "soul_not_found" | "soul_not_in_underworld" | "soul_or_judgment" | "soul_recycled" | "soul_residing" | "soul_settled" | "soul_state" | "soup_already_taken" | "soup_not_taken" | "soup_refused" | "star_not_allowed" | "statute_retired" | "still_on_trial" | "system_admin_account" | "system_admin_only" | "system_void" | "table_not_allowed" | "target_dispatch_disabled" | "target_outranks_caller" | "template_not_found" | "template_role_missing" | "tenant_forbidden" | "tenant_not_found" | "term_conflict" | "term_not_applicable" | "term_not_ended" | "term_not_served" | "term_start_before_death" | "term_start_on_a_living_soul" | "terminal_cosmology" | "threshold_out_of_range" | "throttled" | "ticket_expired" | "ticket_invalid" | "timeout" | "timeout_incomplete" | "timeout_role_missing" | "token_not_valid" | "too_early" | "too_large" | "too_many" | "too_many_media" | "too_many_pending" | "too_many_pixels" | "too_many_rows" | "totp_required" | "transition_not_manual" | "tudi_city_god_not_county" | "tudi_gods_diyu_only" | "tudi_outside_jurisdiction" | "unavailable" | "unbaptised_no_purgatory" | "undeliverable" | "unferried" | "unknown_civilization" | "unknown_clause" | "unknown_columns" | "unknown_function" | "unknown_node" | "unknown_print_key" | "unparseable" | "unpriced_backup_model" | "unpriced_model" | "unprocessable" | "unreachable" | "unsupported_media_type" | "untested_connection" | "untested_embedding" | "untruthful_confession" | "use_draft_endpoint" | "user_inactive" | "user_not_found" | "username_taken" | "verdict_contradicts_weighing" | "verdict_not_accepted" | "verdict_pdf_not_configured" | "verdict_pdf_unavailable" | "verdict_required" | "verdict_unchanged" | "verify_link_invalid" | "warrant_open" | "wavering_has_no_destination" | "wavering_used" | "wavering_with_open_cross" | "weak_password" | "webhook_inactive" | "weighing_flow_required" | "workflow_closed" | "workflow_finished" | "workflow_in_progress" | "workflow_in_use" | "workflow_required" | "workflow_running" | "workflow_started" | "write_elsewhere" | "wrong" | "wrong_password" | "wrong_status";
+        ProblemCodeEnum: "BATCH_TOO_LARGE" | "HALL_INACTIVE" | "INTERNAL_ERROR" | "INVALID_SOURCE_SYSTEM" | "INVALID_TRANSITION" | "KEY_NO_DEATH_PERMISSION" | "KEY_SOURCE_NOT_ALLOWED" | "MAX_RETRIES" | "NOT_FAILED" | "NOT_RETRYABLE" | "NO_CITY_GOD" | "SENTENCE_NODE_REFUSED" | "SOUL_AMBIGUOUS" | "SOUL_NOT_ALIVE" | "SOUL_NOT_FOUND" | "TOO_MANY_REQUESTS" | "VALIDATION_ERROR" | "account_devoured" | "account_disabled" | "account_has_open_work" | "account_reincarnated" | "account_retired" | "actor_cannot_sit" | "admin_always_all" | "admin_only" | "admin_only_permission" | "admin_role" | "admin_target_global_only" | "admitted_in_concluded_case" | "alive" | "already_canonized" | "already_claimed" | "already_concluded" | "already_decided" | "already_deferred" | "already_deleted" | "already_enabled" | "already_handled" | "already_lifted" | "already_redelivered" | "already_resolved" | "api_key_required" | "appeal_closed" | "appeal_granted" | "appeal_not_from_judgment" | "appeal_open" | "appeal_rounds_used" | "appeal_used" | "appeal_window_closed" | "application_open" | "approval_flow_required" | "approval_in_progress" | "approval_started" | "ask_data_not_configured" | "assigned_to_other" | "assignee_out_of_scope" | "assistant_busy" | "assistant_cap_reached" | "assistant_not_configured" | "assistant_turned_off" | "assistant_unavailable" | "at_city_god" | "authentication_failed" | "backup_incomplete" | "bad_before" | "bad_encoding" | "bad_encoding_gbk" | "bad_gateway" | "bad_request" | "bad_response" | "bad_signature" | "bad_type" | "bench_in_use" | "birth_in_future" | "builtin_role" | "cannot_deactivate_self" | "cannot_delete_self" | "cannot_enter_judgment" | "cannot_reopen" | "cannot_withdraw" | "canonization_not_in_heaven" | "capture_refused" | "case_full" | "case_type_not_for_civilization" | "case_type_required" | "catalogue_permission" | "chat_not_configured" | "chat_unavailable" | "city_god_has_open_cases" | "city_god_has_tudi_gods" | "city_god_is_default" | "city_gods_diyu_only" | "civilization_invalid" | "civilization_mismatch" | "civilization_not_here" | "civilization_or_soul" | "claim_limit" | "claimed_by_other" | "closed" | "concluded" | "condition_empty" | "condition_invalid" | "condition_overlap" | "conflict" | "conflict_unacknowledged" | "conflicting_change" | "cooldown" | "cooldown_over" | "correction_pending" | "cosigners_pending" | "countersign_no_signers" | "credential_already_delivered" | "credential_expired" | "credential_not_pending" | "credential_not_printable" | "credential_not_revealable" | "credential_not_revealed" | "credential_void" | "critical_job" | "cross_judgment_incomplete" | "cross_judgment_invalid" | "cross_judgment_merged" | "cross_judgment_open" | "curability_required" | "current_session" | "dangling_route" | "deadline_passed" | "death_before_birth" | "death_in_future" | "declined" | "defer_reason_required" | "deliver_needs_upheld" | "denials_unheard" | "desired_form_required" | "destination_not_applicable" | "device_login_invalid" | "device_login_revoked" | "dims_mismatch" | "dispatch_frozen" | "dispatch_not_started" | "display_name_length" | "display_name_reserved" | "display_name_sensitive" | "display_name_taken" | "disposition_not_executed" | "disposition_not_served" | "draft_conflict" | "duat_unfinished" | "duplicate" | "duplicate_columns" | "duplicate_media" | "duplicate_soul" | "duplicate_word" | "early_death_after_opening" | "email_in_person" | "email_invalid" | "email_taken" | "email_unchanged" | "embedding_unavailable" | "empty_changes" | "empty_file" | "empty_post" | "end_has_exit" | "error" | "escalate_past_final" | "eternal_light_locked" | "eternal_no_capacity" | "eternal_not_allowed" | "eternal_not_last" | "eternal_sentence" | "event_after_death" | "event_before_birth" | "event_in_future" | "execution_error" | "expired" | "export_in_progress" | "export_limit" | "fail_reason_contradicts_record" | "fail_reason_invalid" | "fail_reason_not_failed" | "fail_reason_not_selectable" | "fail_reason_note_required" | "fail_reason_note_too_long" | "fail_reason_required" | "feedback_to_hall_only" | "file_required" | "file_too_large" | "final_required" | "final_review_required" | "five_heinous_must_fail" | "forbidden" | "forbidden_function" | "foreign_node" | "foreign_realm" | "foreign_stops_choice_required" | "gateway_timeout" | "gone" | "greek_account_required" | "greek_mark_not_applicable" | "grievance_not_major" | "grievance_open" | "grievance_too_soon" | "hall_inactive" | "hall_not_allowed" | "hall_of_another_civilization" | "hall_required" | "handover_blocked" | "has_children" | "heart_already_weighed" | "held_until_fated_date" | "heresy_cannot_pass" | "heresy_goes_to_sixth_circle" | "heresy_no_purgatory" | "heresy_trial_no_open_case" | "heresy_trial_open" | "heresy_unrepented" | "idempotency_in_progress" | "idempotency_key_invalid" | "idempotency_key_reused" | "image_not_found" | "images_unavailable" | "impersonate_admin" | "impersonate_self" | "impersonate_unavailable" | "impersonation_ended" | "impersonation_expired" | "impersonation_invalid" | "impersonation_read_only" | "implausible_lifespan" | "import_rows_invalid" | "incurable_is_eternal_in_tartarus" | "initial_password_expired" | "initial_password_not_expired" | "invalid" | "invalid_assignee" | "invalid_batch" | "invalid_case_type" | "invalid_changes" | "invalid_city_god" | "invalid_civilization" | "invalid_confirm_token" | "invalid_credentials" | "invalid_days" | "invalid_death_date" | "invalid_draft" | "invalid_escort" | "invalid_kind" | "invalid_month" | "invalid_officer" | "invalid_old_password" | "invalid_outcome" | "invalid_parameter" | "invalid_range" | "invalid_record_id" | "invalid_resolution" | "invalid_state_transition" | "invalid_station" | "invalid_target" | "invalid_transition" | "invalid_verdict" | "invalid_word" | "invite_link_invalid" | "json_body_not_an_object" | "judgment_has_workflow" | "judgment_not_concluded" | "judgment_not_found" | "jump_target_required" | "ladder_running" | "last_hall_admin" | "late_reason_required" | "lifespan_not_ended" | "locked" | "locking_clause" | "login_locked" | "long_term_reason_required" | "malformed_csv" | "media_not_found" | "method_not_allowed" | "mfa_required" | "mfa_setup_required" | "missing_columns" | "missing_id_column" | "missing_permission" | "mixed_id_columns" | "model_not_found" | "month_too_large" | "mortal_sin_unrepented" | "multiple_statements" | "muted" | "name_empty" | "name_taken" | "no_active_account" | "no_appeal_above_minos" | "no_appeal_in_two_truths" | "no_approver" | "no_chat_identity" | "no_city_god" | "no_draft" | "no_email" | "no_end" | "no_eval_officer" | "no_eval_soul" | "no_exit" | "no_grievance_filed" | "no_mortal_sin" | "no_nodes" | "no_pending_flow" | "no_pending_node" | "no_realm" | "no_rows" | "no_successor" | "no_tenant" | "no_verdict_document" | "node_changed" | "node_locked" | "node_not_found" | "node_not_pending" | "node_not_retryable" | "not_a_draft" | "not_a_request" | "not_a_select" | "not_acceptable" | "not_alive" | "not_allowed" | "not_an_early_death" | "not_an_image" | "not_appealable" | "not_at_city_god" | "not_authenticated" | "not_author" | "not_awaiting" | "not_cancellable" | "not_cancelled" | "not_city_god_officer" | "not_claimant" | "not_claimed" | "not_concluded" | "not_current" | "not_current_hall" | "not_deferred" | "not_deletable" | "not_diyu" | "not_eligible" | "not_empty" | "not_enabled" | "not_escalatable" | "not_final_judge" | "not_finished" | "not_foreign" | "not_found" | "not_home" | "not_home_hall" | "not_in_cooldown" | "not_in_initial_review" | "not_in_tenant" | "not_in_wangsi" | "not_inbox" | "not_initiator" | "not_next" | "not_original_judge" | "not_pending" | "not_picked" | "not_refused" | "not_reincarnating" | "not_requester" | "not_reviewer" | "not_serving" | "not_started" | "not_the_approver" | "not_tudi_officer" | "not_uploader" | "not_verified" | "not_weighed" | "not_withdrawable" | "not_your_seal" | "note_required" | "nothing_to_change" | "officer_has_open_work" | "one_segment" | "open_case" | "open_judgment" | "order_locked" | "organization_of_another_hall" | "origin_flow_open" | "origin_refused" | "original_judge" | "overwrite_disabled" | "own_grievance" | "own_request" | "own_sealed_case" | "parent_not_found" | "parse_error" | "passed_has_no_destination" | "passed_not_appealable" | "password_change_required" | "password_unchanged" | "past_life_read_only" | "payload_too_large" | "peer_blocked" | "peer_retired" | "pending_invalid" | "permission_changed" | "permission_denied" | "plan_busy" | "plan_closed" | "plan_held" | "plan_in_progress" | "plan_in_retrial" | "plan_in_transit" | "post_sealed" | "precondition_failed" | "private_address" | "proof_required" | "purgatory_review_not_serving" | "purgatory_review_too_early" | "rate_limited" | "read_only" | "realm_not_allowed" | "realm_not_found" | "reason_locked" | "reason_required" | "rebirth_blocked" | "rebirth_continent_not_applicable" | "rebirth_form_not_applicable" | "rebirth_form_reason_required" | "rebirth_form_required" | "rebirth_grab_busy" | "rebirth_grab_full" | "rebirth_grab_not_open" | "rebirth_not_applicable" | "rebirth_not_approved" | "rebirth_path_consent_required" | "rebirth_path_not_proposed" | "rebirth_path_same" | "rebirth_path_unlimited" | "rebirth_queue_only" | "rebirth_quota_full" | "rebirth_seat_held" | "rebirth_seat_required" | "rebuild_running" | "refused" | "region_taken" | "registration_exists" | "rehearing_needs_no_consent" | "reject_and_fail_route" | "reject_not_earlier" | "remind_too_soon" | "rename_limit" | "replaces_active" | "report_limit" | "request_closed" | "request_pending" | "request_throttled" | "reset_code_attempts_exceeded" | "reset_code_expired" | "reset_code_wrong" | "reset_link_invalid" | "restore_case_over" | "restore_city_god_deleted" | "restore_soul_deleted" | "retry_has_no_destination" | "retry_needs_lead" | "retry_not_a_destination" | "retry_with_open_cross" | "role_forbidden" | "role_forbidden_permission" | "role_in_use" | "role_invalid" | "role_referenced_by_workflow_templates" | "same_civilization" | "same_officer" | "same_tenant" | "seat_taken" | "second_factor_required" | "second_factor_unavailable" | "segment_changed" | "segment_closed" | "segment_done" | "segment_not_found" | "segment_started" | "self" | "self_conversation" | "self_follow" | "self_moderation" | "self_report" | "self_route" | "sentence_in_progress" | "sentence_plan_active" | "session_revoked" | "session_unknown" | "shared_source_only" | "shortening_pending" | "shortening_used" | "signed_elsewhere" | "skipped_not_a_verdict" | "soul_account" | "soul_alive" | "soul_archived" | "soul_away" | "soul_cannot_reincarnate" | "soul_cannot_reopen" | "soul_deleted" | "soul_devoured" | "soul_has_pending_judgment" | "soul_in_transit" | "soul_is_here" | "soul_lost" | "soul_not_disposed" | "soul_not_found" | "soul_not_in_underworld" | "soul_or_judgment" | "soul_recycled" | "soul_residing" | "soul_settled" | "soul_state" | "soup_already_taken" | "soup_not_taken" | "soup_refused" | "star_not_allowed" | "statute_retired" | "still_on_trial" | "system_admin_account" | "system_admin_only" | "system_void" | "table_not_allowed" | "target_dispatch_disabled" | "target_outranks_caller" | "template_not_found" | "template_role_missing" | "tenant_forbidden" | "tenant_not_found" | "term_conflict" | "term_not_applicable" | "term_not_ended" | "term_not_served" | "term_start_before_death" | "term_start_on_a_living_soul" | "terminal_cosmology" | "threshold_out_of_range" | "throttled" | "ticket_expired" | "ticket_invalid" | "timeout" | "timeout_incomplete" | "timeout_role_missing" | "token_not_valid" | "too_early" | "too_large" | "too_many" | "too_many_media" | "too_many_pending" | "too_many_pixels" | "too_many_rows" | "totp_required" | "transition_not_manual" | "tudi_city_god_not_county" | "tudi_gods_diyu_only" | "tudi_outside_jurisdiction" | "unavailable" | "unbaptised_no_purgatory" | "undeliverable" | "unferried" | "unknown_civilization" | "unknown_clause" | "unknown_columns" | "unknown_function" | "unknown_node" | "unknown_print_key" | "unparseable" | "unpriced_backup_model" | "unpriced_model" | "unprocessable" | "unreachable" | "unsupported_media_type" | "untested_connection" | "untested_embedding" | "untruthful_confession" | "upheld_on_review" | "use_draft_endpoint" | "user_inactive" | "user_not_found" | "username_taken" | "verdict_contradicts_weighing" | "verdict_not_accepted" | "verdict_pdf_not_configured" | "verdict_pdf_unavailable" | "verdict_required" | "verdict_unchanged" | "verify_link_invalid" | "warrant_open" | "wavering_has_no_destination" | "wavering_used" | "wavering_with_open_cross" | "weak_password" | "webhook_inactive" | "weighing_flow_required" | "workflow_closed" | "workflow_finished" | "workflow_in_progress" | "workflow_in_use" | "workflow_required" | "workflow_running" | "workflow_started" | "write_elsewhere" | "wrong" | "wrong_password" | "wrong_status";
         /** @description One validation error. A coded field refusal adds its facts as further members (`region`, `city_god` …). */
         ProblemFieldError: {
             /** @description Dotted path (`items.0.name`); absent = the whole request. */
@@ -22533,6 +22610,8 @@ export interface components {
             baptism?: components["schemas"]["BaptismEnum"];
             /** @description Whether this soul held, in life, that the spirit dies with the body (Inf. X.13-15) — the specific claim Dante's sixth circle punishes. NOT a general heresy flag, and not blasphemy, which is Inf. XIV. Null means unrecorded. */
             denied_immortality?: boolean | null;
+            /** @description Whether the denial of immortality was repented before death (Purg. III, CCC 1030). Only purgatory, never a PASSED verdict, is open to a denial repented; unrepented or unrecorded it is judged FAILED. Null means unrecorded. */
+            denial_repented?: boolean | null;
             /** @description Whether this soul lived neither for God nor against him — Dante's neutrals (Inf. III), who are outside the nine circles. European only. Null means unrecorded. */
             neutral_in_life?: boolean | null;
             /** Format: date-time */
@@ -23883,7 +23962,7 @@ export interface components {
             grievance_level?: string;
         };
         /**
-         * @description `state`:actionable / already_handled / deadline_passed / permission_changed / signed_elsewhere / original_judge
+         * @description `state`:actionable / already_handled / deadline_passed / permission_changed / signed_elsewhere / original_judge / upheld_on_review
          *     (与决定失败的 `code` 同一组词)。`handled_by` 在调拨上恒为 null(调拨记录不存决定人)。
          */
         TodoItemDetail: {
@@ -24813,6 +24892,7 @@ export interface components {
             require_reason: boolean;
             /** @default  */
             rejection_reason_for_soul: string;
+            denial_repented?: boolean | null;
         };
         /**
          * @description `POST /workflows/{id}/segments/{order}/pick/`: the stations of that segment to skip (the rest run).
@@ -24890,6 +24970,16 @@ export interface components {
          * @enum {string}
          */
         WorkflowSegmentStateEnum: "AWAITING_PICK" | "PICKED" | "RUNNING" | "DONE" | "SKIPPED";
+        /**
+         * @description The term the verdict under review gave, from its disposition: what an approver is asked to let through. A term
+         *     over ten times the realm's default carries the judge's reason (`term_reason`, user 2027-01-01).
+         */
+        WorkflowSentence: {
+            sentence_years: number | null;
+            readonly default_term_years: number | null;
+            is_eternal: boolean;
+            term_reason: string;
+        };
         /**
          * @description Body of `POST /workflows/start/` (W-11: 官员为任一灵魂手动发起审批).
          *
@@ -32379,6 +32469,58 @@ export interface operations {
             };
         };
     };
+    v1_judgment_decide_rehearing_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this Judgment. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JudgmentRehearingDecision"];
+                "application/x-www-form-urlencoded": components["schemas"]["JudgmentRehearingDecision"];
+                "multipart/form-data": components["schemas"]["JudgmentRehearingDecision"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Judgment"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["JudgmentClaimRefusal"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["JudgmentClaimRefusal"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["JudgmentClaimRefusal"];
+                };
+            };
+        };
+    };
     v1_judgment_defer_create: {
         parameters: {
             query?: never;
@@ -32436,6 +32578,8 @@ export interface operations {
             query: {
                 /** @description The candidate verdict; only realms it can route to are listed. */
                 candidate_verdict: "FAILED" | "PASSED" | "PURGATORY" | "RETRY";
+                /** @description The reason picked for a FAILED verdict (`fail_reasons` of conclude): a Diyu offence or DENIED_IMMORTALITY decides the default realm and its default term. */
+                fail_reason?: string;
             };
             header?: never;
             path: {
@@ -32789,6 +32933,50 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["JudgmentRateLimited"];
+                };
+            };
+        };
+    };
+    v1_judgment_request_rehearing_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this Judgment. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JudgmentRehearingRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["JudgmentRehearingRequest"];
+                "multipart/form-data": components["schemas"]["JudgmentRehearingRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Judgment"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["JudgmentClaimRefusal"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["JudgmentClaimRefusal"];
                 };
             };
         };

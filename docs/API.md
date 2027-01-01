@@ -133,6 +133,8 @@ Soul fields added 2026-10-28 (`backend/apps/souls/models.py`, `serializers.py`):
 `diyu_station` (read-only; written only by `apps/souls/stations.py` and the station action),
 `birth_continent` (四大部洲, 地府 only, officer-recorded; rewritten by a human rebirth),
 `canonized_at` (read-only, European; set when a 封圣审查 flow is approved, `apps/workflow/subjects.py`; added 2026-12-31),
+`denial_repented` (European only, added 2027-01-01; whether `denied_immortality` was repented before death; null =
+unrecorded; 400 without that denial on record, and cleared with it),
 `neutral_in_life` (European only, Inferno III; null = unrecorded; 400 on any other civilization),
 `ferry_passage` (Greek: `UNBURIED` / `NO_FARE`, blank = may cross) with read-only `ferry_century_passed`
 (an unburied soul dead a hundred years may cross, `apps/souls/acheron.py`).
@@ -150,12 +152,14 @@ and the soul's `baptism` is `UNBAPTISED` / `BEFORE_CHRIST`, 2026-11-13).
 | GET | /judgment/queue-counts/ | Case count per queue group, one query |
 | GET | /judgment/assignable-officers/ | Officers a case can be reassigned to (unpaginated) |
 | POST | /judgment/{id}/request-reassign/ | Ask the case's tenant ADMIN to reassign it (when no one else can take it) |
+| POST | /judgment/{id}/request-rehearing/ | The claimant asks the hall lead to agree to a third or later rehearing (`{"reason": "…"}`, `judgment.execute`). 409 `rehearing_needs_no_consent`, `wavering_used`, `request_pending`, `not_claimed`; 403 `not_claimant` |
+| POST | /judgment/{id}/decide-rehearing/ | Agree or refuse (`{"approve": true\|false, "reason": "…"}`, `judgment.assign`; refusing needs the reason, 400 `reason_required`). 409 `request_closed`. The detail carries `rehearing` |
 | PATCH | /judgment/{id}/draft/ | Autosave verdict text, chosen verdict and draft destination; 409 on a conflicting save |
 | GET | /judgment/{id}/precedents/ | Ranked precedent list (unpaginated, list filters do not apply) |
 | GET/POST | /judgment/{id}/citations/ | The statutes a judgment is founded on / cite one (`{"statute": "<uuid>", "note": ""}`) |
 | DELETE | /judgment/{id}/citations/{statute_id}/ | Withdraw a citation from an unconcluded judgment |
 | GET | /judgment/{id}/negative-confessions/ | Egyptian: the 42 denials of a weighed case with what was heard, plus a tally (`judgment.read`, unpaginated) |
-| PUT | /judgment/{id}/negative-confessions/{ordinal}/ | Record one denial (`{"truthful": true\|false\|null, "note": ""}`, `judgment.execute`). 400 `not_weighed`, 404 `unknown_clause`, 409 `concluded`. Answers the whole listing |
+| PUT | /judgment/{id}/negative-confessions/{ordinal}/ | Record one denial (`{"truthful": true\|false\|null, "note": ""}`, `judgment.execute`). 400 `not_weighed`, 404 `unknown_clause`, 409 `concluded`, 409 `not_claimed` while nobody holds the case. Answers the whole listing |
 | POST | /judgment/{id}/reopen-cancelled/ | Reopen a case held by a cancelled approval flow (`judgment.assign`) |
 | POST | /judgment/wangsi/{id}/grievance/ | 枉死城: file a grievance (`{"plea": ""}`, `wangsi.execute`). 409 `not_pending` / `not_in_wangsi` / `grievance_open` |
 | POST | /judgment/wangsi/{id}/decide/ | Review it (`{"upheld": bool, "note": ""}`, `wangsi.execute`, and a 城隍 officer of the case or `wangsi.manage`, else 403 `not_city_god_officer`). 409 `no_grievance_filed` / `grievance_not_major`; upheld on a major/severe grievance clears `held_until` |
@@ -233,7 +237,9 @@ path, else 400 `rebirth_continent_not_applicable`.
 ### Judgment rules added 2027-01-01
 
 - Rehearing: the Egyptian scale wavers at most once per case (409 `wavering_used`); elsewhere the third rehearing and
-  later need `judgment.assign` (403 `retry_needs_lead`). The new case goes back to the same judge.
+  later need the hall lead's consent (403 `retry_needs_lead`): the claimant asks with `request-rehearing/`, an officer
+  holding `judgment.assign` answers with `decide-rehearing/`, and the claimant seals it. The consent is for that one
+  case. An officer holding `judgment.assign` may seal without asking. The new case goes back to the same judge.
 - Egypt: every denial is heard before the seal (409 `denials_unheard`), and there is no appeal (`no_appeal_in_two_truths`).
   A PASSED judgment is not appealable anywhere (`passed_not_appealable`).
 - `POST judgment/{id}/withdraw-conclusion/` takes a required `reason`; it also undoes an early death marked in error
@@ -241,9 +247,13 @@ path, else 400 `rebirth_continent_not_applicable`.
 - Claiming is limited per officer (409 `claim_limit` with `limit`; `Tenant.judgment_claim_limit`, default 5). Citing needs
   the case claimed (409 `not_claimed`).
 - Europe: a recorded denial of immortality cannot pass (400 `heresy_cannot_pass`) and, failed for it, goes only to the
-  sixth circle (`heresy_goes_to_sixth_circle`).
+  sixth circle (`heresy_goes_to_sixth_circle`). Purgatory takes it only when `denial_repented` is recorded true
+  (400 `heresy_no_purgatory`); unrepented, no purgatory review or canonization starts (409 `heresy_unrepented`) and the
+  soul does not ascend. `POST workflows/{id}/approve_node/` takes an optional `denial_repented` on a heresy trial.
+- Europe: failing for `MORTAL_SIN` needs an admitted demerit marked mortal and unrepented
+  (400 `fail_reason_contradicts_record`).
 - An appeal withdrawn before anybody claims it does not use up a round; in an appeal's flow the officers of the original
-  judgment decide no station; refusing any approval station needs `notes` (400 `reason_required`).
+  judgment, and whoever upheld it on review (403 `upheld_on_review`), decide no station; refusing any approval station needs `notes` (400 `reason_required`).
 
 ### Workflow rules added 2026-10-29
 

@@ -7,6 +7,7 @@ officer app's item detail (to say whether the buttons should be there at all).
     deadline_passed     the node's timeout fired (auto-rejected, or re-routed)
     signed_elsewhere    炼狱复核 / 封圣审查: this user decided another stop of the flow (2-R10)
     original_judge      an appeal's flow: this user decided, or had claimed, the judgment appealed (2-R5)
+    upheld_on_review    an appeal's flow: this user upheld the judgment on its review (user 2027-01-01)
     permission_changed  the node is still open but this user no longer fills it
 """
 from __future__ import annotations
@@ -35,6 +36,7 @@ def handled_by(node) -> dict | None:
 SAID = {
     "original_judge": "原判由你作出或经手，这条申诉流程的每一站都要由别人来审。",
     "signed_elsewhere": "你已经审过这条流程的另一站：每一站要由不同的人来审。",
+    "upheld_on_review": "你复核这份申诉时判了维持原判，不能再审它的上诉流程，这一站要由别人来审。",
 }
 
 
@@ -53,6 +55,8 @@ def block_for(node, user) -> tuple[str, dict] | None:
         return "original_judge", {}
     if user.pk in stand_in.signed_elsewhere(node):
         return "signed_elsewhere", {}
+    if user.pk in stand_in.upheld_by_ids(node.workflow):
+        return "upheld_on_review", {}
     if node.timed_out_at is not None:
         return "deadline_passed", {}
     return "permission_changed", {}

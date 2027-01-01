@@ -21,11 +21,11 @@ def seeded():
     call_command("seed_mythology", stdout=io.StringIO(), stderr=io.StringIO())
 
 
-def _case(code="EG_DUAT", method=JudgmentMethod.HEART_WEIGHING, civilization="EGYPTIAN"):
+def _case(code="EG_DUAT", method=JudgmentMethod.HEART_WEIGHING, civilization="EGYPTIAN", claimed_by=None):
     tenant = Tenant.objects.get(code=code)
     soul = Soul.objects.create(name="Ani", tenant=tenant, current_state=SoulState.JUDGING)
     return Judgment.objects.create(soul=soul, tenant=tenant, civilization=civilization, court="—",
-                                   judgment_method=method)
+                                   judgment_method=method, claimed_by=claimed_by)
 
 
 def test_the_listing_is_the_halls_42_in_assessor_order(seeded, admin_user):
@@ -40,7 +40,7 @@ def test_the_listing_is_the_halls_42_in_assessor_order(seeded, admin_user):
 
 
 def test_recording_one_denial_and_changing_it(seeded, admin_user):
-    case = _case()
+    case = _case(claimed_by=admin_user)
     client = officer_client(admin_user)
     url = f"/api/v1/judgment/{case.pk}/negative-confessions/7/"
     res = client.put(url, {"truthful": False, "note": "the granary ledger"}, format="json")
@@ -57,7 +57,7 @@ def test_recording_one_denial_and_changing_it(seeded, admin_user):
 @pytest.mark.parametrize("ordinal", ["0", "43", "99999999999999999999"])
 def test_an_ordinal_outside_the_42_is_unknown_not_a_crash(seeded, admin_user, ordinal):
     """Past the integer column's range PostgreSQL raised on the lookup (a 500); SQLite found nothing."""
-    case = _case()
+    case = _case(claimed_by=admin_user)
     res = officer_client(admin_user).put(f"/api/v1/judgment/{case.pk}/negative-confessions/{ordinal}/",
                                          {"truthful": True}, format="json")
     assert res.status_code == 404 and res.data["code"] == "unknown_clause", res.data
@@ -75,7 +75,8 @@ def test_a_concluded_case_is_frozen(seeded, admin_user):
 
 def test_a_case_that_is_not_weighed_hears_no_denials(seeded, admin_user):
     client = officer_client(admin_user)
-    european = _case(code="EU_HEAVEN_HELL", method=JudgmentMethod.STANDARD, civilization="EUROPEAN")
+    european = _case(code="EU_HEAVEN_HELL", method=JudgmentMethod.STANDARD, civilization="EUROPEAN",
+                     claimed_by=admin_user)
     res = client.get(f"/api/v1/judgment/{european.pk}/negative-confessions/")
     assert res.status_code == 200 and res.data["applies"] is False and res.data["items"] == []
     assert res.data["tally"] is None
@@ -84,7 +85,7 @@ def test_a_case_that_is_not_weighed_hears_no_denials(seeded, admin_user):
 
 
 def test_an_assessor_the_hall_has_not_seeded_is_404(seeded, admin_user):
-    case = _case()
+    case = _case(claimed_by=admin_user)
     res = officer_client(admin_user).put(f"/api/v1/judgment/{case.pk}/negative-confessions/43/",
                                          {"truthful": True}, format="json")
     assert res.status_code == 404 and res.data["code"] == "unknown_clause", res.data
@@ -96,8 +97,28 @@ def test_a_soul_still_being_embalmed_says_nothing_yet(seeded, admin_user):
 
     from django.utils import timezone
 
-    case = _case()
+    case = _case(claimed_by=admin_user)
     url = f"/api/v1/judgment/{case.pk}/negative-confessions/1/"
     Judgment.all_objects.filter(pk=case.pk).update(held_until=timezone.localdate() + timedelta(days=9))
     assert officer_client(admin_user).put(url, {"truthful": True}, format="json").status_code == 409
     assert not NegativeConfession.objects.filter(judgment=case).exists()
+
+
+def test_a_denial_needs_the_case_claimed_first(seeded, admin_user):
+    """复查 2 新7:与引用律条同一条。Mutation: 去掉这道检查 → 200,案子没人办却有了记录。"""
+    case = _case()
+    url = f"/api/v1/judgment/{case.pk}/negative-confessions/1/"
+    res = officer_client(admin_user).put(url, {"truthful": True}, format="json")
+    assert res.status_code == 409 and res.data["code"] == "not_claimed", res.data
+    assert not NegativeConfession.objects.filter(judgment=case).exists()
+
+
+def test_a_case_whose_denials_were_heard_is_not_untouched(seeded):
+    """同上:记过告白、又放回待认领的案子,手动移交不能当作「没人动过」撤掉。"""
+    from apps.dispatch.services import _untouched
+    from apps.judgment import confessions
+
+    case = _case()
+    assert _untouched(case)
+    confessions.record(case, 1, True)
+    assert not _untouched(case)

@@ -83,7 +83,7 @@ export interface Judgment extends ArchiveFields {
    */
   claimed_by?: number | null;
   claimed_by_name?: string | null;
-  /** 落印的官员(User 的显示名);判官没有关联神祇时 `judge_name` 为空,案卷与文书落这个名字。 */
+  /** 落印的官员(User 的显示名);判官没有关联神祇时 `judge_name` 也是它,代办落印(`sealed_on_behalf`)的除外。 */
   concluded_by_name?: string | null;
   /** 没有殿的管理员落的印:案卷与文书注明「代办」。 */
   sealed_on_behalf?: boolean;
@@ -245,7 +245,7 @@ export type NegativeConfessionList = Schemas["NegativeConfessionList"];
 export type NegativeConfessionRow = Schemas["NegativeConfessionRow"];
 export type NegativeConfessionWrite = Schemas["NegativeConfessionWrite"];
 /** 记一条被拒时有文案的 `code`(`judgment.confessions.errors.<code>`)。 */
-export const CONFESSION_ERROR_CODES = ["concluded", "not_weighed", "unknown_clause"] as const;
+export const CONFESSION_ERROR_CODES = ["concluded", "not_claimed", "not_weighed", "unknown_clause"] as const;
 export type JudgmentDraft = Schemas["JudgmentDraft"];
 /** 409 body of `saveDraft`: `draft_conflict` carries what beat you in `current`. */
 export type JudgmentDraftConflict = Schemas["JudgmentDraftConflict"];
@@ -271,6 +271,14 @@ export interface JudgmentDetail extends Judgment {
   disposition?: Schemas["JudgmentDispositionSummary"] | null;
   /** 欧洲:按已采信的罪此刻落不了的裁决 → 拒绝码(`sentence_plan.errors.*`);没有是空的。 */
   barred_verdicts?: Schemas["JudgmentDetail"]["barred_verdicts"];
+  /** 第三次起的再审要殿管理员同意(用户 2027-01-01):提请与答复;没提请过、或别的殿在看为 null。 */
+  rehearing?: {
+    state: "PENDING" | "APPROVED" | "REFUSED";
+    requested_at: string;
+    requested_by_name: string | null;
+    reason: string;
+    decision_note: string;
+  } | null;
 }
 
 export interface EvidenceRulingPayload {
@@ -852,10 +860,11 @@ export const judgmentApi = {
     if (params.includeDeferred) search.set("include_deferred", "true");
     return api.get<JudgmentQueueCursor>(`/judgment/previous/?${search.toString()}`);
   },
-  /** Where this case may be sent under `verdict` (filtered by the routing rules). */
-  destinations: (id: string, verdict: JudgmentVerdict) =>
+  /** Where this case may be sent under `verdict` (filtered by the routing rules). `failReason`: the reason picked for a
+   *  FAILED verdict -- a Diyu offence or DENIED_IMMORTALITY decides the default realm, and its default term with it. */
+  destinations: (id: string, verdict: JudgmentVerdict, failReason?: string) =>
     api.get<JudgmentDestinations>(`/judgment/${id}/destinations/`, {
-      params: { candidate_verdict: verdict },
+      params: { candidate_verdict: verdict, ...(failReason ? { fail_reason: failReason } : {}) },
     }),
   claim: (id: string) => api.post<Judgment>(`/judgment/${id}/claim/`, {}),
   /** `reason`: releasing someone else's claim (needs `judgment.assign`) -- it reaches them with the notice. */
@@ -879,6 +888,12 @@ export const judgmentApi = {
    */
   requestReassign: (id: string, reason?: string) =>
     api.post<Schemas["JudgmentReassignRequestResult"]>(`/judgment/${id}/request-reassign/`, reason ? { reason } : {}),
+  /** 提请殿管理员同意再审(第三次起;`barred_verdicts.RETRY === "retry_needs_lead"`)。认领人,理由必填。 */
+  requestRehearing: (id: string, reason: string) =>
+    api.post<Judgment>(`/judgment/${id}/request-rehearing/`, { reason }),
+  /** 同意或驳回(要 `judgment.assign`);驳回要写理由(400 `reason_required`)。 */
+  decideRehearing: (id: string, approve: boolean, reason?: string) =>
+    api.post<Judgment>(`/judgment/${id}/decide-rehearing/`, reason ? { approve, reason } : { approve }),
   defer: (id: string, reason: string) => api.post<Judgment>(`/judgment/${id}/defer/`, { reason }),
   undefer: (id: string, reason?: string) => api.post<Judgment>(`/judgment/${id}/undefer/`, reason ? { reason } : {}),
   batch: (payload: JudgmentBatchPayload) => api.post<JudgmentBatchResult>("/judgment/batch/", payload),
@@ -949,6 +964,8 @@ export const APPEAL_ERROR_CODES = [
   "no_mortal_sin",
   // 欧洲 未受洗 / 生于基督之前(2026-11-13,审计 EU-1):不能改判炼狱。
   "unbaptised_no_purgatory",
+  // 欧洲 否认灵魂不灭(2027-01-01):不能改判通过;没登记临终悔改的也不能改判炼狱。
+  "heresy_cannot_pass", "heresy_no_purgatory",
   // 埃及否定告白(2026-10-28):原审有一条记为「不实」,不能改判通过。
   "untruthful_confession",
   // 地府五逆(2026-10-29,审查 J):不能改判通过。
@@ -1056,7 +1073,7 @@ export const SENTENCE_PLAN_REFUSAL_CODES = [
   // 加减项自 2026-12-30);提请求的人不能批自己的。
   "not_original_judge", "own_request",
   // 用户 2027-01-01:埃及的天平只能摇摆一次;别处第三次重审起要殿管理员;42 条告白没听完不落印;异端成立不能判通过。
-  "wavering_used", "retry_needs_lead", "denials_unheard", "heresy_cannot_pass",
+  "wavering_used", "retry_needs_lead", "denials_unheard", "heresy_cannot_pass", "heresy_no_purgatory",
 ] as const;
 
 /** 结案接口的拒绝码里属于发落的那几个 —— 页面据此把拒绝画在 戊 · 发落 那一节,而不是弹通用 toast。 */

@@ -24,7 +24,7 @@ BASE = "/api/v1/judgment/"
 
 
 def _soul(**fields):
-    return SimpleNamespace(**{"denied_immortality": False, "neutral_in_life": False, **fields})
+    return SimpleNamespace(**{"unrepented_heresy": False, "neutral_in_life": False, **fields})
 
 
 def _code(verdict, civ, *, required=True, reasons=(), note="", account="", curability="", soul=None):
@@ -51,7 +51,7 @@ def _code(verdict, civ, *, required=True, reasons=(), note="", account="", curab
     (Civilization.CHINESE, {"reasons": ["TRADE_FRAUD"]}, None),
     (Civilization.CHINESE, {"reasons": ["TRADE_FRAUD", "MURDER"]}, "fail_reason_invalid"),
     (Civilization.CHINESE, {"reasons": ["PERJURY"]}, "fail_reason_invalid"),
-    (Civilization.EUROPEAN, {"reasons": ["MORTAL_SIN"]}, None),
+    (Civilization.EUROPEAN, {"reasons": ["OTHER"], "note": "一句"}, None),
     (Civilization.GREEK, {"reasons": ["PERJURY", "INJUSTICE"], "account": "GORGIAS", "curability": "CURABLE"}, None),
     # 每篇自己的一套:理想国没有「伪誓」。
     (Civilization.GREEK, {"reasons": ["PERJURY"], "account": "REPUBLIC", "curability": "CURABLE"},
@@ -87,6 +87,34 @@ def test_the_european_reasons_that_quote_the_record_need_the_record():
     assert _code(Verdict.FAILED, Civilization.EUROPEAN,
                  reasons=["DENIED_IMMORTALITY"]) == "fail_reason_contradicts_record"
     assert _code(Verdict.FAILED, Civilization.EUROPEAN, reasons=["NEUTRAL"], soul=_soul(neutral_in_life=True)) is None
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(("gravity", "admitted", "code"), [
+    ("MORTAL", True, None),
+    ("MORTAL", False, "fail_reason_contradicts_record"),  # ruled out of this case
+    ("", True, "fail_reason_contradicts_record"),  # nobody said which it is
+    ("MORTAL_ABSOLVED", True, "fail_reason_contradicts_record"),
+])
+def test_an_unrepented_mortal_sin_is_a_reason_only_where_an_admitted_demerit_is_one(gravity, admitted, code):
+    """2026-12-31 复查 R2-M5:过没填大罪小罪,也能以「未悔的大罪」判不过。"""
+    from apps.judgment.models import EvidenceAdmission
+    from apps.souls.record_models import RecordCategory, SoulRecord
+    from tests import sentence_plan_support as sp
+
+    eu = sp.tenant("EU_HEAVEN_HELL")
+    case = _case(eu)
+    with SoulRecord.batch():
+        record = SoulRecord.objects.create(soul=case.soul, record_type="DEMERIT", category=RecordCategory.DECEPTION,
+                                           weight=5, description="d", event_year=1300, sin_gravity=gravity)
+    EvidenceAdmission.objects.create(judgment=case, record_id=record.pk, admitted=admitted, tenant=eu)
+    try:
+        check(case, Verdict.FAILED, Civilization.EUROPEAN, reasons=["MORTAL_SIN"], note="", account="", curability="",
+              required=True)
+        said = None
+    except FailReasonRefusedError as exc:
+        said = exc.code
+    assert said == code
 
 
 def test_a_diyu_offence_reason_becomes_the_offence_the_router_reads():

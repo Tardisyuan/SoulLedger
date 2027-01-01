@@ -221,6 +221,7 @@ def _wangsi_rule(payload):
 #:   dedupe_key 用节点 id,一站一条。
 #: * `sentence_completed` 只推给**开放了转生申请**的(文案说「可以申请转生」,终局文明的灵魂、
 #:   原属地永久刑期收尾的灵魂不收 —— 永久 = 不转生,2026-09-29 用户决定)。
+#:   一站都没受过的(判无罪、枉死超度)改发 `rebirth_ready`(2027-01-01)。
 #: * `sentence_waiting`:刑满暂留(Q7)。
 #: * `sentence_pardoned`:计划被撤销 = 赦免剩余刑期、视为完成(2026-09-19 用户决定)。**推给所有灵魂**
 #:   (2026-09-27 用户决定):文案不提转生,不再按 rebirth_open 门控。
@@ -267,7 +268,9 @@ def _sentence_rule(event_type, payload):
         return ("rebirth", "sentence_pardoned", f"plan:{plan_id}:pardoned", life)
     if not payload.get("rebirth_open"):
         return None
-    return ("rebirth", "sentence_completed", f"plan:{plan_id}:completed", life)
+    # 没有受过刑的(判无罪、枉死超度,复查 N2):不说「服完」,说现在可以转生。老事件没有 `stops`,照旧。
+    kind = "rebirth_ready" if payload.get("stops") == 0 else "sentence_completed"
+    return ("rebirth", kind, f"plan:{plan_id}:completed", life)
 
 
 HANDLED_EVENTS = frozenset({"REBIRTH_STATUS_CHANGED", "REBIRTH_PATH_PROPOSED", "REBIRTH_SEAT_TAKEN", "COOLDOWN_SHORTENING_DECIDED", "JUDGMENT_CONCLUDED",
@@ -291,6 +294,7 @@ KIND_CATEGORY = {
     **{kind: "residence" for kind in RESIDENCE_ACTIONS.values()},
     "sentence_waiting": "residence",
     "sentence_completed": "rebirth",
+    "rebirth_ready": "rebirth",
     "sentence_amended": "judgment",
     "sentence_pardoned": "rebirth",
     "chat_message": "chat",

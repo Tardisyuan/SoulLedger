@@ -907,7 +907,7 @@
       "UNRECORDED": "未记录",
       "YES": "是",
       "NO": "否",
-      "help": "生前主张灵魂随肉体而死（伊壁鸠鲁派，Inf. X）：判有罪时入第六圈（异端），除非引用的罪更深。不是渎神，渎神在第七圈。"
+      "help": "生前主张灵魂随肉体而死（伊壁鸠鲁派，Inf. X）：不能判通过；没登记临终悔改的也不能判炼狱，判不通过入第六圈（异端），除非引用的罪更深。不是渎神，渎神在第七圈。"
     },
     "canonized_at": "封圣日期",
     "neutral_in_life": {
@@ -1037,7 +1037,8 @@
       "earthly_paradise": "经地上乐园 · 饮忘川、忆善河",
       "heresy_upheld": "裁定：否认灵魂不灭，成立",
       "heresy_cleared": "裁定：不成立",
-      "heresy_not_applied": "判决已先落印，登记未改"
+      "heresy_not_applied": "判决已先落印，登记未改",
+      "heresy_repented": "临终悔改"
     },
     "diyu_station_desc": {
       "TUDI_TEMPLE": "亡魂先到土地庙报到，由土地公通报城隍、接引上路。",
@@ -1057,6 +1058,13 @@
     "life_label": {
       "this_life": "此生",
       "this_life_prior": "此生 · 此前另有 {{m}} 世"
+    },
+    "denial_repented": {
+      "label": "临终悔改",
+      "UNRECORDED": "未记录",
+      "YES": "是",
+      "NO": "否",
+      "help": "死前是否收回了「灵魂随肉体而死」的主张（Purg. III）。悔改了的可以判炼狱，仍不能判通过；没悔改或没记录的只能判不通过。"
     }
   },
   "common": {
@@ -1827,7 +1835,8 @@
         "own_sealed_case": "这件案子的判决是你落印的，推进与越级要由别人来做。",
         "signed_elsewhere": "你已经审过这条流程的另一站：每一站要由不同的人来审。",
         "no_approver": "这一站没有指定审批人，谁都不能审。请用「越级推进」把流程推到下一站，并在模板里给这一站配上审批人。",
-        "original_judge": "原判由你作出或经手，这条申诉流程的每一站都要由别人来审。"
+        "original_judge": "原判由你作出或经手，这条申诉流程的每一站都要由别人来审。",
+        "upheld_on_review": "你复核这份申诉时判了维持原判，不能再审它的上诉流程，这一站要由别人来审。"
       },
       "not_your_stop": "这一站不由你裁决，这里只能查看。",
       "end_stop": "流程已到结束节点，这里没有裁决。",
@@ -1869,7 +1878,8 @@
         "reason_required": "请写明理由。"
       },
       "whose_stop": "这一站归{{who}}裁决，这里只能查看。",
-      "terminate_reason_soul_reads": "灵魂会在 App 里读到这一句。"
+      "terminate_reason_soul_reads": "灵魂会在 App 里读到这一句。",
+      "denial_repented_hint": "死前收回了「灵魂随肉体而死」的，可以判炼狱。不选就保留原来的登记。"
     },
     "verdicts": {
       "passed": "通过",
@@ -1965,7 +1975,8 @@
         "canonization_not_in_heaven": "只有已在天国、归本殿管的灵魂才能发起封圣审查",
         "already_canonized": "这个灵魂已经封圣",
         "heresy_trial_no_open_case": "这个灵魂没有未结的原审，不能发起异端审判",
-        "purgatory_review_too_early": "这个灵魂还没服满炼狱刑期的十分之一，暂时不能发起炼狱复核"
+        "purgatory_review_too_early": "这个灵魂还没服满炼狱刑期的十分之一，暂时不能发起炼狱复核",
+        "heresy_unrepented": "这个灵魂登记为否认灵魂不灭，也没有登记临终悔改，不能发起这种审批"
       }
     },
     "filter": {
@@ -2172,7 +2183,7 @@
       "sentence_requests": "去处请求待批",
       "reports": "举报待处理",
       "pick_nodes": "待我选站 · 外域流程",
-      "reassign_requests": "改派请求",
+      "reassign_requests": "改派与再审请求",
       "go_pick": "选站 →",
       "sentence_requests_by_civ": {
         "cn": "受刑请求待批"
@@ -2615,7 +2626,11 @@
         "generic": "操作未能完成",
         "assignee_out_of_scope": "对方的数据范围看不到这条数据",
         "defer_reason_required": "写一句理由，才能放进待定",
-        "claim_limit": "你手上已有 {{limit}} 件未结案的案子，先结掉或放回一件"
+        "claim_limit": "你手上已有 {{limit}} 件未结案的案子，先结掉或放回一件",
+        "rehearing_needs_no_consent": "这件案子再审还不用殿管理员同意",
+        "request_pending": "已经提请过，等殿管理员答复",
+        "request_closed": "这个提请已经有了答复",
+        "reason_required": "驳回要写理由"
       },
       "held_short": "到期后可认领",
       "held": "这桩审判候至 {{date}}：灵魂在枉死城，到那天才能认领。",
@@ -2739,12 +2754,15 @@
       "not_applicable": "不适用于{{verdict}}",
       "blocked": {
         "needs_unbaptised": "只收登记为未受洗的灵魂",
-        "needs_denied_immortality": "只收登记为否认灵魂不灭的灵魂",
+        "needs_denied_immortality": "只收登记为否认灵魂不灭、没有临终悔改的灵魂",
         "needs_neutral_life": "只收登记为中立者的灵魂",
         "needs_baptised": "未受洗或生于基督之前的灵魂不入天国，判通过入林勃"
       },
       "term_reason": "长刑期的理由",
-      "term_reason_hint": "超过此处默认 {{n}} 年的十倍，要写明理由，记入处置。"
+      "term_reason_hint": "超过此处默认 {{n}} 年的十倍，要写明理由，记入处置。",
+      "term_years": "{{n}} 年",
+      "term_by_default": "{{n}} 年（默认）",
+      "long_term_notice": "刑期 {{n}} 年，超过此处默认 {{d}} 年的 10 倍。"
     },
     "row_mark": {
       "mine": "待我处理"
@@ -2785,7 +2803,8 @@
         "weighing_wavers": "天平摇摆的旧处置不执行：另开一次称量。",
         "approval_flow_required": "原审须经审批流程结案，不能直接结案。",
         "weighing_flow_required": "埃及的案子须经称心流程结案，不能直接结案。"
-      }
+      },
+      "decided_by_denial": "有不实的告白，天平已摇摆过一次：{{verdict}}"
     },
     "duat_stage": {
       "EMBALMING": "木乃伊制作中",
@@ -2932,7 +2951,8 @@
         "concluded": "已结案，告白记录不能再改。",
         "not_weighed": "这件案子不称心，没有否定告白。",
         "unknown_clause": "本殿没有这一位判官。",
-        "generic": "没有记下，请重试。"
+        "generic": "没有记下，请重试。",
+        "not_claimed": "先认领这件案子，才能记告白。"
       },
       "only_unrecorded": "只看未记",
       "not_seeded": "告白条目还没有导入"
@@ -2980,7 +3000,7 @@
       "fail_reason_not_failed": "理由和可医标记只随「不过」一起落印。",
       "fail_reason_note_required": "选了「其他」，要写一句。",
       "fail_reason_note_too_long": "这一句不能超过 500 字。",
-      "fail_reason_contradicts_record": "灵魂的登记里没有这一项，判语不能这样写。",
+      "fail_reason_contradicts_record": "灵魂的登记或已采信的过里没有这一条，不能以此为由。",
       "greek_account_required": "先选这一判写在哪一篇：《高尔吉亚》或《理想国》。",
       "curability_required": "加上标记：可医或不可医。",
       "greek_mark_not_applicable": "只有希腊的案子才选文书和可医标记。",
@@ -3017,6 +3037,18 @@
       "verdict": "判决",
       "note": "按「落印」当场提交。",
       "back": "返回"
+    },
+    "rehearing": {
+      "ask": "提请再审",
+      "reason": "再审的理由",
+      "waiting": "等殿管理员同意再审：{{name}}，{{time}}",
+      "approved": "殿管理员已同意再审，可以判「重审」并落印。",
+      "refused": "殿管理员没有同意再审。理由：{{reason}}",
+      "approve": "同意",
+      "refuse": "驳回",
+      "refuse_reason": "驳回的理由",
+      "sent": "已提请，等殿管理员答复",
+      "decided": "已答复，提请的判官会收到通知"
     }
   },
   "audit": {
@@ -3545,7 +3577,8 @@
       },
       "off_shape": "{{n}} 个界域在此图上没有位置,见树表",
       "no_stops": "还没有行程记录",
-      "load_failed": "行程加载失败"
+      "load_failed": "行程加载失败",
+      "state_off_road": "不经过"
     },
     "table": {
       "col_name": "名称",
@@ -5001,7 +5034,9 @@
       "soul_not_disposed": "灵魂此刻不在「已处置」，不能执行。",
       "soul_lost": "灵魂失踪，找回之后才能执行。",
       "plan_in_progress": "灵魂还在走去处计划，这份处置由计划执行。"
-    }
+    },
+    "term_reason": "长刑期理由：{{reason}}",
+    "ended_early_on": "提前结束 {{date}}"
   },
   "reincarnation": {
     "form_label": "轮回形态",
@@ -7340,6 +7375,10 @@
     "judgment_withdrawn": {
       "title": "上一次的结论已撤回",
       "body": "你的审判结论已撤回，案子会重新审理。打开灵魂簿查看。"
+    },
+    "rebirth_ready": {
+      "title": "可以转生了",
+      "body": "你不用受刑，现在可以申请转生。打开灵魂簿查看。"
     }
   },
   "official_notify": {
@@ -7891,6 +7930,26 @@
     "capture_warrant_issued": {
       "title": "有勾魂牒要拘",
       "body": "{{city_god}}给灵魂「{{soul}}」发了勾魂牒，等待拘到。"
+    },
+    "judgment_rehearing_requested": {
+      "title": "提请再审",
+      "body": "{{by}} 提请把案件 {{soul}} 再重审一次，要你同意。理由：{{reason}}"
+    },
+    "judgment_rehearing_approved": {
+      "title": "再审已同意",
+      "body": "{{by}} 同意把案件 {{soul}} 再重审一次，现在可以落印。"
+    },
+    "judgment_rehearing_refused": {
+      "title": "再审被驳回",
+      "body": "{{by}} 没有同意把案件 {{soul}} 再重审。理由：{{reason}}"
+    },
+    "judgment_sealed_for_you": {
+      "title": "案件已由别人落印",
+      "body": "你认领的案件 {{soul}} 已由 {{by}} 落印。"
+    },
+    "workflow_purgatory_served": {
+      "title": "炼狱复核已结束",
+      "body": "灵魂「{{soul}}」炼狱刑期已满，已升入天堂。审批流「{{workflow}}」随之结束，不必再批。"
     }
   },
   "social_moderation": {
@@ -8300,12 +8359,13 @@
       "mortal_sin_unrepented": "已采信的证据里有未悔的大罪：只能判不通过。",
       "no_mortal_sin": "已采信的罪都是小罪或已告解的大罪：不能判下地狱，应判炼狱。",
       "unbaptised_no_purgatory": "这个灵魂未受洗或生于基督之前：不能判炼狱（炼狱只收死于恩宠的人）。无更重的罪判通过（入林勃），有则判不通过。",
-      "untruthful_confession": "有否定告白记为「不实」：不能判通过。可判天平摇摆，另开一次称量。",
+      "untruthful_confession": "有否定告白记为「不实」：不能判通过。天平还没有摇摆过的，可判天平摇摆，另开一次称量。",
       "five_heinous_must_fail": "罪目是五逆：直入阿鼻，不能判通过。",
       "wavering_used": "天平已经摇摆过一次，这次必须判：不能再重称，也不能退回重审。",
-      "retry_needs_lead": "这件案子已经重审过两次，再重审要由殿管理员落印。",
+      "retry_needs_lead": "这件案子已经重审过两次：再重审要先写理由提请殿管理员同意，同意后再落印。",
       "denials_unheard": "42 条否定告白还没听完，全部记录后才能落印。",
-      "heresy_cannot_pass": "这个灵魂登记为否认灵魂不灭，异端成立，不能判通过。"
+      "heresy_cannot_pass": "这个灵魂登记为否认灵魂不灭，异端成立，不能判通过。",
+      "heresy_no_purgatory": "这个灵魂登记为否认灵魂不灭，也没有登记临终悔改：不能判炼狱，只能判不通过。"
     },
     "cross": {
       "title": "去处计划各站",
@@ -9239,7 +9299,8 @@
         "network": "网络错误",
         "other": "服务器没有接受",
         "signed_elsewhere": "你已经审过这条流程的另一站，这一站要由别人来审",
-        "original_judge": "原判由你作出或经手，这条申诉要由别人来审"
+        "original_judge": "原判由你作出或经手，这条申诉要由别人来审",
+        "upheld_on_review": "你复核时判了维持原判，这一站要由别人来审"
       },
       "requester": "发起人",
       "approve_body": {
@@ -9883,7 +9944,9 @@
       "five_heinous_must_fail": "原审罪目是五逆：不能改判通过。",
       "plan_busy_by_civ": {
         "cn": "受刑计划正在重审、永久挂起，或有请求等原判官决定，现在不能改判。"
-      }
+      },
+      "heresy_cannot_pass": "这个灵魂登记为否认灵魂不灭，不能改判通过。",
+      "heresy_no_purgatory": "这个灵魂登记为否认灵魂不灭，也没有登记临终悔改：不能改判炼狱。"
     },
     "decide": {
       "foreign_title": "跨域审判带来的外地站",

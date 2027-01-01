@@ -455,6 +455,8 @@ export function UnderworldMap({
 
   // 清单只写站名;站码(节点 id)只当 React key 和聚焦的目标,不进文字。没有名字的站不列。
   const stations: { key: string; name: string; state: MapState }[] = [];
+  const offRoad = (id: string, state: MapState) => state === "ahead" && !!states.reachable && !states.reachable.has(id);
+  const stateText = (id: string, state: MapState) => t(offRoad(id, state) ? "realms.topology.state_off_road" : STATE_KEY[state]);
   for (const node of nodesOf(template)) {
     if (node.classList.contains("branch") && branchesHidden && cur?.node !== node.id) continue;
     const name = nameOf(node.id);
@@ -462,7 +464,7 @@ export function UnderworldMap({
     if (name) stations.push({ key: node.id, name, state });
   }
   const behind = stations.filter((s) => s.state === "walked").length;
-  const ahead = stations.filter((s) => s.state === "ahead").length;
+  const ahead = stations.filter((s) => s.state === "ahead" && !offRoad(s.key, s.state)).length;
   const step = replayAt !== null ? arrivals[replayAt] : null;
   // 回放卡只写站名(没有名字就空着),不写站码。
   const stepStation = step ? nameOf(step.id) || "" : "";
@@ -581,7 +583,7 @@ export function UnderworldMap({
               )}
             </div>
             <div className="mt-1 space-y-1 text-xs text-[oklch(var(--color-ink-muted))]">
-              {cardState && <p className="m-0">{t(STATE_KEY[cardState])}</p>}
+              {cardState && cardId && <p className="m-0">{stateText(cardId, cardState)}</p>}
               {cardArrived && <p className="m-0">{t("map.card.arrived", { date: formatDate(cardArrived) })}</p>}
               {cardLoad && (
                 <>
@@ -666,7 +668,7 @@ export function UnderworldMap({
                   s.state === "current" ? "font-semibold text-[oklch(var(--color-ink))]" : "text-[oklch(var(--color-ink-muted))]",
                 )}
               >
-                {s.name} · {t(STATE_KEY[s.state])}
+                {s.name} · {stateText(s.key, s.state)}
               </button>
             </li>
           ))}

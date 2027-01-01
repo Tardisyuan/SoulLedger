@@ -14,6 +14,7 @@ from apps.core.locale import locale_from_context
 from apps.core.problems import Problem
 from apps.core.reason import StrictTextField
 from apps.core.tenant_fields import tenant_scoped
+from apps.disposition.default_terms import default_term_years
 from apps.workflow.decision_codes import SAID, block_for
 from apps.workflow.models import (
     ApprovalNode,
@@ -826,6 +827,20 @@ class WorkflowJudgmentAppealSerializer(serializers.Serializer):
     status = serializers.CharField()
 
 
+class WorkflowSentenceSerializer(serializers.Serializer):
+    """The term the verdict under review gave, from its disposition: what an approver is asked to let through. A term
+    over ten times the realm's default carries the judge's reason (`term_reason`, user 2027-01-01)."""
+
+    sentence_years = serializers.IntegerField(allow_null=True)
+    default_term_years = serializers.SerializerMethodField()
+    is_eternal = serializers.BooleanField()
+    term_reason = serializers.CharField()
+
+    def get_default_term_years(self, disposition) -> int | None:
+        realm = disposition.destination_realm
+        return default_term_years(realm.realm_code, is_eternal=disposition.is_eternal) if realm else None
+
+
 class WorkflowRefusalOutcomeSerializer(serializers.Serializer):
     """`ApprovalWorkflow.refusal_outcome`: what refusing the current node would do."""
 
@@ -901,6 +916,7 @@ class ApprovalWorkflowSerializer(serializers.ModelSerializer):
     refusal_outcome = serializers.SerializerMethodField()
     cross_judgment_id = serializers.SerializerMethodField()
     judgment_appeal = serializers.SerializerMethodField()
+    sentence = serializers.SerializerMethodField()
 
     def to_representation(self, obj):
         """决定 24:别殿(合并流程的参与域)读流程时不给召集殿写的 `notes`(别站意见原文在节点序列化器里收)。"""
@@ -911,7 +927,15 @@ class ApprovalWorkflowSerializer(serializers.ModelSerializer):
         viewer = viewer_tenant_id(self.context.get("request"), obj)
         if not sees(viewer, obj.tenant_id):
             data["notes"] = ""
+            data["sentence"] = None
         return data
+
+    @extend_schema_field(WorkflowSentenceSerializer(allow_null=True))
+    def get_sentence(self, obj):
+        disposition = getattr(obj.judgment, "disposition", None) if obj.judgment_id else None
+        if disposition is None or (disposition.sentence_years is None and not disposition.is_eternal):
+            return None
+        return WorkflowSentenceSerializer(disposition).data
 
     @extend_schema_field(WorkflowSegmentSerializer(many=True))
     def get_segments(self, obj):
@@ -1028,6 +1052,7 @@ class ApprovalWorkflowSerializer(serializers.ModelSerializer):
             "refusal_outcome",
             "cross_judgment_id",
             "judgment_appeal",
+            "sentence",
         ]
         read_only_fields = [
             "id",
@@ -1187,6 +1212,8 @@ class WorkflowNodeActionSerializer(serializers.Serializer):
     rejection_reason_for_soul = serializers.CharField(
         required=False, allow_blank=True, default="", max_length=2000
     )
+    # 只对异端审判有意义(用户 2027-01-01):批准「否认灵魂不灭」时,裁定临终是否悔改。省略 = 不改登记;别的流程忽略。
+    denial_repented = serializers.BooleanField(required=False, allow_null=True, default=None)
 
 
 class WorkflowFromJudgmentSerializer(serializers.Serializer):

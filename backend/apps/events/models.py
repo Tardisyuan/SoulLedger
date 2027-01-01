@@ -137,7 +137,7 @@ class EventType(models.TextChoices):
 
     # 封圣审查走完 / 异端审判有了裁定(2026-12-31,只在欧洲;apps/workflow/subjects.py),与那次审批决定同一事务。
     # SOUL_CANONIZED payload:workflow_id、canonized_at。HERESY_TRIAL_DECIDED payload:workflow_id、
-    # denied_immortality(裁定)、applied(登记有没有跟着改;原审已结案时不改)。
+    # denied_immortality(裁定)、denial_repented(登记的临终悔改)、applied(登记有没有跟着改;原审已结案时不改)。
     SOUL_CANONIZED = "SOUL_CANONIZED"
     HERESY_TRIAL_DECIDED = "HERESY_TRIAL_DECIDED"
 

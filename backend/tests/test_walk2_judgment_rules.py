@@ -115,6 +115,10 @@ def test_after_the_one_wavering_an_untrue_denial_decides_a_light_heart(eg, thoth
     second = _retrial(first)
     sp.hear_denials(second, 12)
     assert weighing.weighed_verdict(second, weighing.scale(second)) == Verdict.FAILED
+    # The refusal names the denial, not the scale: a heart of 0 against a feather of 1 never "gave" FAILED (R2-新10).
+    with pytest.raises(WeighingRefusedError) as refused:
+        weighing.weigh(second, Verdict.PASSED)
+    assert refused.value.code == "untruthful_confession" and "scale gives" not in str(refused.value)
 
 
 def test_a_wavering_case_is_signed_like_any_other(eg, thoth):
@@ -141,6 +145,107 @@ def test_the_third_rehearing_takes_the_hall_lead(cn, judge):
     lead = sp.officer("w2_lead", "ADMIN", cn)
     assert conclude(at, Verdict.RETRY, "再查", by=lead)
     assert _retrial(at).claimed_by_id == judge.pk  # the case is still its judge's
+
+
+def _third_hearing(hall, judge):
+    at = sp.open_case(hall)[1]
+    for _ in range(2):
+        conclude(at, Verdict.RETRY, "再查", by=judge)
+        at = _retrial(at)
+    return at
+
+
+def _kinds(user):
+    return list(UserNotification.objects.filter(user=user, params__kind__startswith="judgment_rehearing")
+                .order_by("pk").values_list("params__kind", flat=True))
+
+
+def test_the_hall_lead_agrees_and_the_judge_seals_the_third_rehearing(
+        cn, judge, django_capture_on_commit_callbacks):
+    """The judge asks with a reason, is refused with one, asks again, is agreed to, and seals it alone."""
+    at = _third_hearing(cn, judge)
+    lead = sp.officer("w2_lead", "ADMIN", cn)
+    base = f"/api/v1/judgment/{at.pk}/"
+
+    def post(user, action, body):
+        with django_capture_on_commit_callbacks(execute=True):
+            return officer_client(user).post(f"{base}{action}/", body, format="json")
+
+    assert post(judge, "request-rehearing", {"reason": " "}).status_code == 400
+    asked = post(judge, "request-rehearing", {"reason": "证词前后不一"})
+    assert asked.status_code == 200, asked.data
+    assert _kinds(lead) == ["judgment_rehearing_requested"]
+    assert post(judge, "request-rehearing", {"reason": "再催"}).data["code"] == "request_pending"
+    assert post(judge, "decide-rehearing", {"approve": True}).status_code == 403  # not the judge's own to grant
+    waiting = officer_client(lead).get(base).data["rehearing"]
+    assert (waiting["state"], waiting["reason"]) == ("PENDING", "证词前后不一")
+    listed = officer_client(lead).get("/api/v1/judgment/", {"reassign_requested": "true"}).data["results"]
+    assert [row["id"] for row in listed] == [str(at.pk)]
+
+    no_reason = post(lead, "decide-rehearing", {"approve": False})
+    assert (no_reason.status_code, no_reason.data["code"]) == (400, "reason_required")
+    assert post(lead, "decide-rehearing", {"approve": False, "reason": "证据已足"}).status_code == 200
+    assert post(lead, "decide-rehearing", {"approve": True}).data["code"] == "request_closed"
+    at.refresh_from_db()
+    with pytest.raises(WeighingRefusedError) as refused:
+        conclude(at, Verdict.RETRY, "再查", by=judge)
+    assert refused.value.code == "retry_needs_lead"
+
+    assert post(judge, "request-rehearing", {"reason": "新到一份证词"}).status_code == 200
+    assert post(lead, "decide-rehearing", {"approve": True}).status_code == 200
+    assert _kinds(judge) == ["judgment_rehearing_refused", "judgment_rehearing_approved"]
+    at.refresh_from_db()
+    assert conclude(at, Verdict.RETRY, "再查", by=judge)
+    # The consent was for that case alone.
+    with pytest.raises(WeighingRefusedError) as again:
+        conclude(_retrial(at), Verdict.RETRY, "再查", by=judge)
+    assert again.value.code == "retry_needs_lead"
+
+
+def test_a_rehearing_that_needs_no_consent_is_not_asked_for(cn, judge):
+    first = sp.open_case(cn)[1]
+    url = f"/api/v1/judgment/{first.pk}/request-rehearing/"
+    unclaimed = officer_client(judge).post(url, {"reason": "再查"}, format="json")
+    assert (unclaimed.status_code, unclaimed.data["code"]) == (409, "not_claimed")
+    claims.claim(first.pk, judge)
+    early = officer_client(judge).post(url, {"reason": "再查"}, format="json")
+    assert (early.status_code, early.data["code"]) == (409, "rehearing_needs_no_consent")
+
+
+def test_a_judge_who_acts_as_no_deity_is_named_as_the_judge(cn, judge):
+    """R2-小17: `judge_name` stayed null, and the export's Judge column empty. A seal set on the hall's behalf by an
+    administrator without one is not its judge's."""
+    case, on_behalf = (sp.open_case(cn)[1] for _ in range(2))
+    for each in (case, on_behalf):
+        conclude(each, Verdict.FAILED, "判", by=judge)
+    Judgment.all_objects.filter(pk=on_behalf.pk).update(sealed_on_behalf=True)
+    client = officer_client(judge)
+    name = judge.display_name or judge.username
+
+    def named(pk):
+        return client.get(f"/api/v1/judgment/{pk}/").data["judge_name"]
+
+    assert named(case.pk) == name
+    assert not named(on_behalf.pk)
+    rows = b"".join(client.get("/api/v1/judgment/export/")).decode()
+    assert name in rows
+
+
+def test_the_claimant_hears_that_someone_else_sealed_the_case(cn, judge, django_capture_on_commit_callbacks):
+    """R2-新13. Sealing one's own case tells nobody."""
+    def sealed_for(user):
+        return UserNotification.objects.filter(user=user, params__kind="judgment_sealed_for_you").count()
+
+    case, own = (sp.open_case(cn)[1] for _ in range(2))
+    for each in (case, own):
+        claims.claim(each.pk, judge)
+        each.refresh_from_db()
+    with django_capture_on_commit_callbacks(execute=True):
+        conclude(own, Verdict.FAILED, "判", by=judge)
+    assert sealed_for(judge) == 0
+    with django_capture_on_commit_callbacks(execute=True):
+        conclude(case, Verdict.FAILED, "判", by=sp.officer("w2_lead", "ADMIN", cn))
+    assert sealed_for(judge) == 1
 
 
 @pytest.mark.parametrize("ending", ["WITHDRAWN", "REJECTED", "READING_CHANGED"])
@@ -347,7 +452,7 @@ def test_a_corrected_settlement_leaves_a_case_to_hear(cn):
 # ── 2-R5: an appeal's flow recuses the officers of the original judgment ───
 
 
-def test_the_original_judge_decides_no_station_of_the_appeal(case):
+def test_neither_the_original_judge_nor_who_upheld_it_decides_a_station_of_the_appeal(case):
     _upheld_once(case)
     flow = JudgmentAppeal.all_objects.get(pk=_escalate(case).data["id"]).workflow
     node = flow.nodes.get(pk=flow.current_node_id)
@@ -363,10 +468,18 @@ def test_the_original_judge_decides_no_station_of_the_appeal(case):
     assert node.can_approve(lead) is True  # nobody else acts as the deity: an administrator stands in
     reviewer.actor = deity
     reviewer.save(update_fields=["actor"])
-    assert node.can_approve(reviewer) is True and node.can_approve(lead) is False
+    assert node.can_approve(reviewer) is False and node.can_approve(lead) is True
+    refused = officer_client(reviewer).post(f"/api/v1/workflows/{flow.pk}/approve_node/",
+                                            {"node_id": str(node.pk), "verdict": "PASSED"}, format="json")
+    assert (refused.status_code, refused.data["code"]) == (403, "upheld_on_review")
+    third = sp.officer("w2_third", "JUDGE", flow.tenant)
+    third.actor = deity
+    third.save(update_fields=["actor"])
+    assert node.can_approve(third) is True and node.can_approve(lead) is False
     # Only an appeal: the same officer still decides an ordinary flow's stop that names the deity they act as.
     type(flow).all_objects.filter(pk=flow.pk).update(case_type="ROUTINE")
-    assert type(node).all_objects.get(pk=node.pk).can_approve(decider) is True
+    for officer in (decider, reviewer):
+        assert type(node).all_objects.get(pk=node.pk).can_approve(officer) is True
 
 
 # ── 2-小4: the sealer hears that the flow was ended, and that the case was reopened ───

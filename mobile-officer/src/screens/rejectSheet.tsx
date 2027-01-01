@@ -197,7 +197,11 @@ export function RejectFields({ open, judgment, choice, onChange }: { open: boole
                       ? t("reject_reason.eu.neutral")
                       : `${t("souls.denied_immortality.label")} ${t("reject.sheet.circle", { n: String(DENIED_IMMORTALITY_CIRCLE) })}`
                 }
-                disabled={(code === "DENIED_IMMORTALITY" && !soul?.denied_immortality) || (code === "NEUTRAL" && !soul?.neutral_in_life)}
+                disabled={
+                  (code === "DENIED_IMMORTALITY" && (!soul?.denied_immortality || !!soul.denial_repented)) ||
+                  // The server bars 「通过」 for exactly this fact: an admitted demerit marked mortal, unrepented.
+                  (code === "MORTAL_SIN" && judgment.barred_verdicts?.PASSED !== "mortal_sin_unrepented") ||
+                  (code === "NEUTRAL" && !soul?.neutral_in_life)}
                 on={has(code)}
                 onPress={() => pick(code)}
               />

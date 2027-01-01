@@ -45,6 +45,7 @@ from apps.reincarnation.services import ReincarnationService
 from apps.sentence_plan.models import (
     IN_PROGRESS_PLAN_STATUSES,
     OCCUPYING_NODE_STATUSES,
+    VACATED_NODE_STATUSES,
     SentenceNode,
     SentenceNodeStatus,
     SentencePlan,
@@ -814,6 +815,8 @@ class SentencePlanService:
         _save(plan, "status", "completed_at")
         record_event(soul, EventType.SENTENCE_PLAN_CANCELLED if pardoned else EventType.SENTENCE_PLAN_COMPLETED, {
             "sentence_plan_id": str(plan.pk), "rebirth_open": rebirth,
+            # Stops that were served: an acquitted or delivered soul has none, and its push must not say it served one.
+            "stops": sum(n.status not in (*VACATED_NODE_STATUSES, SentenceNodeStatus.ABORTED) for n in nodes),
         })
         if nodes:  # an acquitted or delivered soul had no stop to serve: nothing was completed (walk 2026-12-30, 2-3)
             settled = {} if pardoned or rebirth else {"kind": "sentence_plan_settled"}

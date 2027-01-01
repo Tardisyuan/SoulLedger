@@ -185,6 +185,16 @@ describe("SoulEditModal · 受洗与否认灵魂不灭 (review E-2)", () => {
     expect(mockMutate.mock.calls[1][0].data.denied_immortality).toBe(true);
   });
 
+  it("欧洲: the repentance is asked only beside a recorded denial, and sent once picked", async () => {
+    render(<SoulEditModal isOpen={true} onClose={jest.fn()} soul={{ ...aliveSoul, civilization: "EUROPEAN" }} onUpdated={jest.fn()} />);
+    expect(screen.queryByLabelText("souls.denial_repented.label")).toBeNull();
+    fireEvent.change(screen.getByLabelText("souls.denied_immortality.label"), { target: { value: "YES" } });
+    fireEvent.change(screen.getByLabelText("souls.denial_repented.label"), { target: { value: "YES" } });
+    fireEvent.click(screen.getByText("common.save"));
+    await waitFor(() => expect(mockMutate).toHaveBeenCalledTimes(1));
+    expect(mockMutate.mock.calls[0][0].data).toMatchObject({ denied_immortality: true, denial_repented: true });
+  });
+
   it("other civilizations: no fields, nothing sent", async () => {
     render(<SoulEditModal isOpen={true} onClose={jest.fn()} soul={aliveSoul} onUpdated={jest.fn()} />);
     expect(screen.queryByLabelText("souls.baptism.label")).toBeNull();

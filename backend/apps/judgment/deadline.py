@@ -76,6 +76,13 @@ def is_overdue(judgment, now=None) -> bool:
     return left is not None and left < 0 and judgment.deferred_at is None
 
 
+def past_term_even_if_deferred(judgment, now=None) -> bool:
+    """过了殿的审判期限,待定的时间照算(用户 2027-01-01):原属殿强制召回只问这个。看待定的话,暂居殿把案子放进待定
+    (或放进又取出,期限随之后延)就能一直留住灵魂。"""
+    due = deadline_at(judgment)
+    return due is not None and due - judgment.deferred_total < (now or timezone.now())
+
+
 #: 灵魂的案子此刻在等什么(`waiting_of`)。前六个是开审之前,`until` 只有枉死城与防腐有;最后三个在殿里。
 WAITING_STEPS = ("CITY_GOD", "WANGSI", "EMBALMING", "NAMELESS", "IMPROPER_BURIAL", "FERRY",
                  "DEFERRED", "CONFESSIONS", "HEARING")

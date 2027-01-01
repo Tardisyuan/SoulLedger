@@ -197,3 +197,13 @@ def test_over_the_row_cap_is_a_400_not_a_short_file(world, monkeypatch):
     monkeypatch.setattr("apps.core.exports.EXPORT_MAX_ROWS", 0)
     response = world["client_a"].get(DISPATCH)
     assert response.status_code == 400
+
+
+@pytest.mark.parametrize(("start", "cell"), [((1943, 5, 2), "1943-05-02"), ((-612, None, None), "612 BCE")])
+def test_disposition_export_writes_a_term_start(world, start, cell):
+    """复查 R2-新1: the list sends the date as an object, and `value in words` on it was a 500."""
+    year, month, day = start
+    Disposition.objects.filter(pk=world["disp_a"].pk).update(
+        term_start_year=year, term_start_month=month, term_start_day=day)
+    _, [row] = _table(world["client_a"].get(DISPOSITION))
+    assert cell in row

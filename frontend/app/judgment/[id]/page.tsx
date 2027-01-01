@@ -90,14 +90,17 @@ import { CrossJudgmentBlockedNotice, isCrossJudgmentOpen } from "@/src/component
 import {
   EMPTY_PLACEMENT,
   JudgmentPlacement,
+  PlacementReadback,
   placementFor,
   placementFromDraft,
+  useLongTermReasonMissing,
   type Placement,
 } from "@/src/components/judgment/JudgmentPlacement";
 import { useArchiveJudgment, useCaseAttachments, useDeferJudgment, useJudgmentNextAfter, useJudgmentPrevious, useNegativeConfessions, useUnarchiveJudgment, useUndeferJudgment } from "@soulledger/core/hooks/useJudgments";
 import { ArchiveBanner, ArchiveDialog } from "@/src/components/archive/ArchiveParts";
 import { OwnerOrgField } from "@/src/components/organizations/OwnerOrgField";
 import { DeferDialog, claimRefusalMessage } from "@/src/components/judgment/JudgmentClaimDialogs";
+import { AskRehearingButton, RehearingLine } from "@/src/components/judgment/Rehearing";
 import { ReassignRequestLine, ReassignToButton, ReleaseForButton, reassignRequestShown, releaseForShown } from "@/src/components/judgment/ReassignRequest";
 import {
   EMPTY_REASONS,
@@ -441,6 +444,13 @@ export default function JudgmentDetailPage({ params }: PageProps) {
   const reasonsPanel = isOriginal && reasonsShown(civ, selectedVerdict);
   const reasonsOk = !isOriginal || reasonsReady(civ, selectedVerdict, reasonDraft);
   const incurable = isOriginal && isIncurable(civ, selectedVerdict, reasonDraft);
+  /** 决定去处的那一条理由:地府的罪目、欧洲的「否认灵魂不灭」。别的文明与「其他」不改去处。 */
+  const routingReason =
+    isOriginal && selectedVerdict === "FAILED" && (civ === "CHINESE" || civ === "EUROPEAN") && reasonDraft.reasons[0] !== "OTHER"
+      ? reasonDraft.reasons[0]
+      : undefined;
+  const longTermReasonMissing = useLongTermReasonMissing(
+    id, isOriginal && !incurable && !judgment?.is_final ? selectedVerdict : "", placement, routingReason);
   const myTenant = user?.tenant?.code ?? null;
   const soulHome = soulData?.home_tenant?.code ?? soulData?.tenant_code ?? null;
   /* 开联审(§2.1):原属的 ORIGINAL 审判,持 cross_judgment.create;按钮只在未结案的结案区里。服务端再判一次。 */
@@ -479,6 +489,10 @@ export default function JudgmentDetailPage({ params }: PageProps) {
     // v4 S10:原审的理由没选够就不发(后端同一条,400 fail_reason_required 等)。
     if (!reasonsOk) {
       showToast(t("judgment.fail_reason_errors.fail_reason_required"), "error");
+      return;
+    }
+    if (longTermReasonMissing) {
+      showToast(t("judgment.placement.errors.long_term_reason_required"), "error");
       return;
     }
     // 加减项审判(情况 1):改动随裁决一起交,系统生成一条请求给原审判官;没改动就不带(不生成请求)。
@@ -612,7 +626,7 @@ export default function JudgmentDetailPage({ params }: PageProps) {
       ),
       "mod+Enter": () => {
         if (!canExecute || atCityGod || concludeHeld || !selectedVerdict || concludeMutation.isPending || crossBlocked || crossRefused) return;
-        if (confirming && !reasonsOk) return; // 理由没选够:「不过 · 落印」是灰的,⌘⏎ 同样不接
+        if (confirming && (!reasonsOk || longTermReasonMissing)) return; // 理由没选够:「不过 · 落印」是灰的,⌘⏎ 同样不接
         if (confirming && sealFlows && !noPick && confirmStep === 1) setConfirmStep(2);
         else if (confirming) handleConclude();
         else openConfirm();
@@ -838,6 +852,9 @@ export default function JudgmentDetailPage({ params }: PageProps) {
         </span>
       )}
       {reassignAsked && <ReassignRequestLine judgment={judgment} />}
+      {judgment.rehearing && !isFinal && (
+        <RehearingLine judgmentId={judgment.id} rehearing={judgment.rehearing} canDecide={hasPermission("judgment.assign")} />
+      )}
       {overridingClaim && (
         <span data-testid="desk-claim-override" role="note" className="basis-full text-[oklch(var(--color-ink))]">
           <span aria-hidden="true">! </span>
@@ -890,7 +907,11 @@ export default function JudgmentDetailPage({ params }: PageProps) {
           )}
           {/* 埃及称心:四十二条否定告白逐条记录(2026-10-28)。不称心的案子组件自己不画。 */}
           {judgment.judgment_method === "HEART_WEIGHING" && (
-            <NegativeConfessionPanel judgmentId={judgment.id} canRecord={canEditCase} />
+            <NegativeConfessionPanel
+              judgmentId={judgment.id}
+              canRecord={canEditGrounds}
+              claimFirst={!isFinal && canEditCase && !judgment.claimed_by}
+            />
           )}
         </>
       ),
@@ -1341,6 +1362,9 @@ export default function JudgmentDetailPage({ params }: PageProps) {
                   {t(`sentence_plan.errors.${code}`)}
                 </p>
               ))}
+              {barredByGravity?.RETRY === "retry_needs_lead" && judgment.claimed_by === user?.id && judgment.rehearing?.state !== "PENDING" && (
+                <AskRehearingButton judgmentId={judgment.id} />
+              )}
               {/* 地府的「存疑」与「重审」去处一样(另开一案),差在为什么:写出来(2027-01-01)。 */}
               {judgment.civilization === "CHINESE" && (
                 <p data-testid="hears-again-hint" className="text-xs text-[oklch(var(--color-ink-subtle))]">{t("judgment.detail.hears_again_hint")}</p>
@@ -1351,7 +1375,7 @@ export default function JudgmentDetailPage({ params }: PageProps) {
                   <span className="mb-1 block text-2xs uppercase">{t("desk.reading")}</span>
                   {t("judgment.weighing.scale", { weight: String(weighing.heart_weight), counterweight: String(weighing.counterweight) })}
                   {" · "}
-                  {t("judgment.weighing.gives", { verdict: verdictText(t, judgment.civilization, weighing.weighed_verdict) })}
+                  {t(weighing.weighed_verdict === "FAILED" && !weighing.heavier_than_feather ? "judgment.weighing.decided_by_denial" : "judgment.weighing.gives", { verdict: verdictText(t, judgment.civilization, weighing.weighed_verdict) })}
                   <span className="mt-1 block">{t("judgment.weighing.wavering_hint")}</span>
                 </p>
               )}
@@ -1430,6 +1454,7 @@ export default function JudgmentDetailPage({ params }: PageProps) {
                     civilization={judgment.civilization}
                     judgmentId={judgment.id}
                     verdict={selectedVerdict}
+                    failReason={routingReason}
                     value={placement}
                     onChange={(next) => {
                       concludeMutation.reset(); // 改了发落,上一次的拒绝就不再是这一份的
@@ -1589,13 +1614,31 @@ export default function JudgmentDetailPage({ params }: PageProps) {
                 concludeMutation.reset();
                 setReasonDraft(next);
               }}
-              deniedImmortality={soulData?.denied_immortality}
+              deniedImmortality={soulData?.denied_immortality && !soulData.denial_repented}
+              // The server bars 「通过」 for exactly this fact (`refuse_against_gravity`).
+              mortalSin={judgment.barred_verdicts?.PASSED === "mortal_sin_unrepented"}
               neutralInLife={soulData?.neutral_in_life}
               falseConfessions={(confessionsHeard?.items ?? []).filter((c) => c.truthful === false)}
             />
           ) : undefined
         }
-        reasonsReady={reasonsOk}
+        reasonsReady={reasonsOk && !longTermReasonMissing}
+        placement={
+          isOriginal && !isFinal ? (
+            <PlacementReadback
+              judgmentId={id}
+              verdict={selectedVerdict}
+              value={placement}
+              failReason={routingReason}
+              noTerm={judgment.civilization === "EGYPTIAN"}
+              permanent={incurable}
+              onChange={(next) => {
+                concludeMutation.reset();
+                setPlacement(next);
+              }}
+            />
+          ) : undefined
+        }
       />
     ) : null}
     <DeferDialog

@@ -234,6 +234,7 @@ class DispositionService:
                     else MemoryResetMechanism.NONE
                 ),
                 notes=f"Auto-created from {civilization} judgment {judgment.id}",
+                term_reason=term_reason,
                 tenant=soul.tenant,
             )
             # 行程拓扑:判决把灵魂送进目的地(没有目的地 = 离开了法庭、去向未知)。
@@ -454,7 +455,7 @@ class DispositionService:
         on a PASSED verdict too (the virtuous pagans of Inf. IV would pass any weighing of deeds); a heavier sin
         wins over Limbo (user decision: heavy sin first). A soul not recorded as unbaptised never lands in Limbo:
         the culpa ladder's floor is circle 2. `Soul.denied_immortality` puts a FAILED soul in the sixth circle
-        (Inf. X.13-15), unless a cited deed lies deeper. `unbaptised` overrides the soul's own field for callers
+        (Inf. X.13-15) unless it was repented before death, and unless a cited deed lies deeper. `unbaptised` overrides the soul's own field for callers
         without a soul (`allowed_realm_codes` sweeps both).
 
         Same precedence rule as `_route_chinese`: verdict is checked first
@@ -575,7 +576,7 @@ class DispositionService:
             # that vocabulary is Chinese, mapped onto 功過格 gates, with no
             # member for five of the nine circles.
             kinds = [cls._deepest_cited_circle(soul, excluded)]
-            if soul is not None and soul.denied_immortality:
+            if soul is not None and soul.unrepented_heresy:
                 kinds.append(cls.EU_HERESY_CIRCLE)
             kinds = [c for c in kinds if c is not None]
             if kinds:
@@ -654,7 +655,10 @@ class DispositionService:
           sent such a soul to Limbo for ever while the harsher PURGATORY sent it, in time, to heaven.
           `UNRECORDED` is not checked, and PASSED / FAILED are as they were.
         * PASSED is refused for a soul recorded as denying immortality (user 2027-01-01): a heresy that was
-          established does not enter heaven or Limbo. 400 `heresy_cannot_pass`.
+          established does not enter heaven or Limbo, repented or not. 400 `heresy_cannot_pass`.
+        * PURGATORY takes such a soul only when the denial is recorded as repented before death (`denial_repented`; user
+          2027-01-01, Inf. X, CCC 1030, Purg. III). 400 `heresy_no_purgatory`. Repented, it is judged like anybody:
+          FAILED no longer rests on the denial, except where the soul is unbaptised and no verdict would be left.
         RETRY is not checked: an original RETRY hears the case again, and elsewhere it is refused already.
         Only European souls; the caller checks the civilization.
         """
@@ -673,13 +677,20 @@ class DispositionService:
             raise PlanChangeRefusedError(
                 "The soul's heresy is established (it denied the immortality of the soul); the verdict cannot be PASSED",
                 "heresy_cannot_pass")
-        if verdict == Verdict.PURGATORY and soul.baptism in (Soul.Baptism.UNBAPTISED, Soul.Baptism.BEFORE_CHRIST):
+        if verdict == Verdict.PURGATORY and soul.unrepented_heresy:
+            raise PlanChangeRefusedError(
+                "Purgatory holds those who died in grace; a denial of immortality not recorded as repented before death "
+                "is judged FAILED",
+                "heresy_no_purgatory")
+        unbaptised = soul.baptism in (Soul.Baptism.UNBAPTISED, Soul.Baptism.BEFORE_CHRIST)
+        if verdict == Verdict.PURGATORY and unbaptised:
             raise PlanChangeRefusedError(
                 "Purgatory holds those who died in grace; a soul unbaptised or born before Christ is not sent "
                 "there — PASSED places it in Limbo, FAILED where its sins send it",
                 "unbaptised_no_purgatory")
         if (verdict == Verdict.FAILED and gravities and not mortal and "" not in gravities
-                and not soul.denied_immortality and not soul.neutral_in_life):
+                and not soul.unrepented_heresy and not (soul.denied_immortality and unbaptised)
+                and not soul.neutral_in_life):
             raise PlanChangeRefusedError(
                 "Every admitted sin is venial or absolved; they are purged, not damned — the verdict is PURGATORY",
                 "no_mortal_sin")

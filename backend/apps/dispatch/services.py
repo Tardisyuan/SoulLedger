@@ -24,7 +24,7 @@ from apps.disposition.models import Disposition
 from apps.events.event_bus import event_bus
 from apps.events.models import EventType, SoulEvent  # SoulEvent: read only (record_blocked_return)
 from apps.events.services import EventService
-from apps.judgment.deadline import is_overdue
+from apps.judgment.deadline import past_term_even_if_deferred
 from apps.judgment.models import Judgment
 from apps.notifications import messages
 from apps.org.models import Organization
@@ -257,19 +257,20 @@ WITHDRAWN_FOR_DISPATCH = "移交他殿:尚未有人办理的审判随移交撤�
 
 
 class SoulHasPendingJudgmentError(ValueError):
-    """源殿这个灵魂未结案的审判已经有人在办(已认领、已援引律条或已定证据):手动移交拒绝(用户 2026-11-11)。
+    """源殿这个灵魂未结案的审判已经有人在办(已认领、已援引律条、已定证据或已记告白):手动移交拒绝(用户 2026-11-11)。
     还没人动过的那件(登记死亡时自动开的)在执行时随移交撤案,不拒(同日用户改定)。视图答 409(`http_status`)并带 `code`。"""
 
     code = "soul_has_pending_judgment"
     http_status = 409
 
     def __init__(self):
-        super().__init__("The soul's judgment in this hall is already being handled (claimed, citing statutes or with evidence decided); conclude or withdraw it before dispatching")
+        super().__init__("The soul's judgment in this hall is already being handled (claimed, citing statutes, with evidence decided or denials heard); conclude or withdraw it before dispatching")
 
 
 def _untouched(case):
-    """还没人动过:未认领、未援引律条、未定证据。"""
-    return (case.claimed_by_id is None and not case.citations.exists() and not case.evidence_admissions.exists())
+    """还没人动过:未认领、未援引律条、未定证据、未记否定告白。"""
+    return (case.claimed_by_id is None and not case.citations.exists() and not case.evidence_admissions.exists()
+            and not case.negative_confessions.exists())
 
 
 def _after_commit(send):
@@ -856,7 +857,7 @@ class DispatchService:
         """`end_residence`'s checks under the soul's row lock (the saga's step 1 asks them too).
 
         `force`(2026-12-31 用户决定):未结的案子都在暂居殿、而且都过了那座殿的审判期限(`judgment.deadline`)时,原属殿
-        可以强制召回 —— 那边的案子当场作废(软删,写明原因),承办人收到通知。有一件没过期,照旧不放。"""
+        可以强制召回 —— 那边的案子当场作废(软删,写明原因),承办人收到通知。放进待定不停这个期限。有一件没过期,照旧不放。"""
         from apps.judgment.models import open_judgments  # lazy: tests patch it at its source
 
         if not locked.is_residing:
@@ -865,7 +866,7 @@ class DispatchService:
         cases = list(open_judgments(locked).select_related("tenant"))
         if not cases:
             return
-        overdue = all(case.tenant_id == locked.tenant_id and is_overdue(case) for case in cases)
+        overdue = all(case.tenant_id == locked.tenant_id and past_term_even_if_deferred(case) for case in cases)
         if not (force and overdue):
             raise ResidenceReturnBlockedError([case.pk for case in cases], can_force=overdue)
         home = _hall("tenant", locked.home_tenant)

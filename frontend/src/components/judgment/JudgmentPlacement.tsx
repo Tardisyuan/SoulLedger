@@ -71,6 +71,93 @@ export function placementFromDraft(d: {
   };
 }
 
+/** 这份发落在 `verdict`(与本次选的理由)之下真正落到哪一处、默认几年、要不要写理由。两处读同一份:发落一节与落印层。 */
+function useChosenPlacement(judgmentId: string, verdict: string, value: Placement, failReason?: string) {
+  const query = useJudgmentDestinations(judgmentId, (verdict || null) as JudgmentVerdict | null, failReason);
+  const current = value.verdict === verdict ? value : { ...EMPTY_PLACEMENT, verdict };
+  const options = query.data?.options ?? [];
+  const defaultRealm = options.find((o) => o.id === query.data?.default_realm_id);
+  const chosen = options.find((o) => o.id === current.realmId) ?? (current.realmId ? undefined : defaultRealm);
+  const canBeEternal = !!chosen?.is_eternal;
+  const longTerm = !current.eternal && !canBeEternal && isLongTerm(Number(current.term), chosen?.default_term_years);
+  return { query, current, options, defaultRealm, chosen, canBeEternal, longTerm };
+}
+
+/** 刑期超过默认十倍、理由还没写:落印键不亮(服务端同一条 `long_term_reason_required`)。 */
+export function useLongTermReasonMissing(judgmentId: string, verdict: string, value: Placement, failReason?: string): boolean {
+  const { longTerm, current } = useChosenPlacement(judgmentId, verdict, value, failReason);
+  return longTerm && !current.termReason?.trim();
+}
+
+function TermReasonField({ value, defaultYears, onChange, className }: {
+  value: string; defaultYears: number | null | undefined; onChange: (next: string) => void; className?: string;
+}) {
+  const { t } = useI18n();
+  return (
+    <TextAreaField
+      className={className}
+      label={t("judgment.placement.term_reason")}
+      description={t("judgment.placement.term_reason_hint", { n: String(defaultYears) })}
+      required
+      rows={2}
+      maxLength={500}
+      modEnterSubmits={false}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+    />
+  );
+}
+
+/**
+ * 落印层里的发落:真正的去处与刑期。理由(罪目、否认灵魂不灭)在这一层里才选,去处与默认年数随它变,
+ * 所以在这里按选好的理由再读一次;刑期超过那一处默认的十倍就写明,并在这里要理由。没有去处的裁决不画。
+ */
+export function PlacementReadback({ judgmentId, verdict, value, failReason, noTerm, permanent = false, onChange }: {
+  judgmentId: string;
+  verdict: string;
+  value: Placement;
+  failReason?: string;
+  noTerm: boolean;
+  /** 希腊不可医者:永罚于塔尔塔罗斯,选过的去处与年数不随请求发出。 */
+  permanent?: boolean;
+  onChange: (next: Placement) => void;
+}) {
+  const { t } = useI18n();
+  const { current, chosen, canBeEternal, longTerm } = useChosenPlacement(
+    judgmentId, verdict, permanent ? EMPTY_PLACEMENT : value, failReason);
+  if (!chosen) return null;
+  const years = current.term ? Number(current.term) : null;
+  const termText = permanent || canBeEternal || current.eternal
+    ? t("judgment.placement.eternal")
+    : years
+      ? t("judgment.placement.term_years", { n: String(years) })
+      : chosen.default_term_years != null
+        ? t("judgment.placement.term_by_default", { n: String(chosen.default_term_years) })
+        : null;
+  return (
+    <div data-testid="placement-readback" className="mt-4 border-t border-[oklch(var(--color-line))] pt-4 text-left">
+      <span className="block text-2xs uppercase text-[oklch(var(--color-ink-subtle))]">{t("judgment.placement.destination")}</span>
+      <span className="mt-1 block text-sm text-[oklch(var(--color-ink))]">
+        {noTerm || !termText ? chosen.name : `${chosen.name} · ${termText}`}
+      </span>
+      {!noTerm && longTerm && (
+        <>
+          <p role="status" className="mt-2 text-sm text-[oklch(var(--color-ink))]">
+            <span aria-hidden="true">! </span>
+            {t("judgment.placement.long_term_notice", { n: String(years), d: String(chosen.default_term_years) })}
+          </p>
+          <TermReasonField
+            className="mt-3"
+            value={current.termReason ?? ""}
+            defaultYears={chosen.default_term_years}
+            onChange={(termReason) => onChange({ ...current, termReason })}
+          />
+        </>
+      )}
+    </div>
+  );
+}
+
 export function JudgmentPlacement({
   judgmentId,
   verdict,
@@ -81,6 +168,7 @@ export function JudgmentPlacement({
   noTerm = false,
   lead,
   civilization,
+  failReason,
 }: {
   judgmentId: string;
   verdict: string;
@@ -96,18 +184,16 @@ export function JudgmentPlacement({
   lead?: ReactNode;
   /** 案子的文明:句子里的裁决名按文明叫(PURGATORY 欧洲炼狱、埃及天平摇摆)。 */
   civilization?: string | null;
+  /** 本次选的「不过」理由:地府罪目与「否认灵魂不灭」决定自动分派的去处。 */
+  failReason?: string;
 }) {
   const { t, formatDateTime } = useI18n();
-  const { data, isLoading, isError } = useJudgmentDestinations(judgmentId, (verdict || null) as JudgmentVerdict | null);
+  const { query, current, options, defaultRealm, chosen, canBeEternal, longTerm } =
+    useChosenPlacement(judgmentId, verdict, value, failReason);
+  const { data, isLoading, isError } = query;
   const eternalId = useId();
-  const current = value.verdict === verdict ? value : { ...EMPTY_PLACEMENT, verdict };
   const set = (patch: Partial<Placement>) => onChange({ ...current, ...patch, verdict });
 
-  const options = data?.options ?? [];
-  const defaultRealm = options.find((o) => o.id === data?.default_realm_id);
-  const chosen = options.find((o) => o.id === current.realmId) ?? (current.realmId ? undefined : defaultRealm);
-  const canBeEternal = !!chosen?.is_eternal;
-  const longTerm = !current.eternal && !canBeEternal && isLongTerm(Number(current.term), chosen?.default_term_years);
   const isFull = (o: { capacity: number | null; occupancy: number }) => o.capacity !== null && o.occupancy >= o.capacity;
   const verdictName = verdict ? verdictText(t, civilization, verdict) : "";
 
@@ -179,16 +265,11 @@ export function JudgmentPlacement({
           }}
         />}
         {!noTerm && longTerm && (
-          <TextAreaField
+          <TermReasonField
             className="md:col-span-2"
-            label={t("judgment.placement.term_reason")}
-            description={t("judgment.placement.term_reason_hint", { n: String(chosen?.default_term_years) })}
-            required
-            rows={2}
-            maxLength={500}
-            modEnterSubmits={false}
             value={current.termReason ?? ""}
-            onChange={(e) => set({ termReason: e.target.value })}
+            defaultYears={chosen?.default_term_years}
+            onChange={(termReason) => set({ termReason })}
           />
         )}
         {canBeEternal && (

@@ -14,7 +14,7 @@ from apps.core.request_local import get_current_user
 from apps.core.shard_reads import write_alias_of
 from apps.core.tenant import ADMIN_ROLES, is_hall_less_admin, reaches_hall
 from apps.dispatch import capture
-from apps.disposition.destination import DestinationRefusedError
+from apps.disposition.destination import DestinationRefusedError, heresy_circle
 from apps.disposition.services import DispositionService
 from apps.events.services import EventService
 from apps.judgment import city_gods, claims, snapshot, weighing
@@ -376,7 +376,7 @@ class JudgmentConclusionService:
                     "A cross-realm judgment is open on this case; conclude it before hearing the case again",
                     "retry_with_open_cross", status=409)
 
-            # 再审几次(用户 2027-01-01):埃及的天平只能摇摆一次,别的文明第三次起要殿管理员落这一印。
+            # 再审几次(用户 2027-01-01):埃及的天平只能摇摆一次,别的文明第三次起要殿管理员同意(`rehearing.py`)。
             if wavering or retry:
                 weighing.refuse_rehearing(judgment, by)
 
@@ -411,16 +411,12 @@ class JudgmentConclusionService:
 
             # 「否认灵魂不灭」这条理由只有一个去处:第六圈(用户 2027-01-01;Inf. X.13-15)。自动路由会让引用过的更深一圈
             # 胜出,判官也可能另选一扇门;灵魂没有这项登记的,理由在下面的 `check` 里拒。
-            if (verdict == Verdict.FAILED and "DENIED_IMMORTALITY" in fail_reasons and judgment.soul.denied_immortality
-                    and judgment.kind == JudgmentKind.ORIGINAL):
-                sixth = realm_by_code(DispositionService.EU_HELL_CIRCLES[DispositionService.EU_HERESY_CIRCLE],
-                                      tenant_id=judgment.tenant_id)
-                if sixth is not None:
-                    if destination_realm_id is not None and str(destination_realm_id) != str(sixth.pk):
-                        raise DestinationRefusedError(
-                            "A soul condemned for denying immortality goes to the sixth circle; no other door",
-                            "heresy_goes_to_sixth_circle")
-                    destination_realm_id = sixth.pk
+            if (sixth := heresy_circle(judgment, verdict, fail_reasons)) is not None:
+                if destination_realm_id is not None and str(destination_realm_id) != str(sixth.pk):
+                    raise DestinationRefusedError(
+                        "A soul condemned for denying immortality goes to the sixth circle; no other door",
+                        "heresy_goes_to_sixth_circle")
+                destination_realm_id = sixth.pk
 
             # 原审一律走审批流程(用户 2026-10-29,四文明):处置等流程 COMPLETED 才执行
             # (`weighing.unfinished_flow`),流程驳回就撤回处置、重开一案(`weighing.reweigh_after_rejection`)。
@@ -455,7 +451,7 @@ class JudgmentConclusionService:
             if destination_realm_id is not None or term_years is not None or eternal is not None:
                 from apps.disposition.destination import resolve_placement  # lazy: tests patch it at its source
                 placement = resolve_placement(
-                    judgment, verdict, realm_id=destination_realm_id,
+                    reasons_rule.as_reasoned(judgment, fail_reasons), verdict, realm_id=destination_realm_id,
                     term_years=term_years, eternal=eternal, term_reason=term_reason,
                 )
 
@@ -490,6 +486,8 @@ class JudgmentConclusionService:
                 judgment.concluded_by = by
                 # 没有殿的管理员(系统管理员、文明管理员)落的印注明「代办」(用户 2027-01-01),按落印那一刻的身份写死。
                 judgment.sealed_on_behalf = is_hall_less_admin(by)
+                # 别人认领着的案子由管理员落了印:认领的判官要知道(复查 2 新13)。
+                claims.tell_holder(judgment, judgment.claimed_by_id, by, "judgment_sealed_for_you")
             # 草稿随结案作废:裁决与发落已经写进结案本身。判词草稿就是 `notes`,
             # 上面已被定稿覆盖;`draft_saved_at` / `draft_version` 是历史,不清。
             judgment.draft_verdict = None

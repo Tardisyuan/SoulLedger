@@ -10,10 +10,12 @@ from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
+from apps.disposition import expiry
 from apps.disposition.models import Disposition
 from apps.events.models import SoulEvent
 from apps.judgment import claims
 from apps.judgment.models import Judgment
+from apps.notifications.models import UserNotification
 from apps.realms.models import Realm, SoulPathEntry
 from apps.realms.path import SoulPathService
 from apps.souls.models import Soul, SoulState
@@ -135,6 +137,77 @@ def test_a_person_refusing_the_heresy_trial_clears_the_register(eu, was):
     _refuse(_start(soul, "HERESY_TRIAL"))
     assert Soul.objects.get(pk=soul.pk).denied_immortality is False
     assert _events(soul, "HERESY_TRIAL_DECIDED").get().payload["denied_immortality"] is False
+
+
+def _heretic(soul, repented=None):
+    Soul.objects.filter(pk=soul.pk).update(denied_immortality=True, denial_repented=repented)
+    return Soul.objects.get(pk=soul.pk)
+
+
+@pytest.mark.parametrize(("code", "kind", "case_type"), [
+    ("EU_PURGATORY", "PURGATORY", "PURGATORY_REVIEW"), ("EU_HEAVEN", "BLISS", "CANONIZATION")])
+def test_no_flow_leads_an_unrepented_heretic_to_heaven(eu, code, kind, case_type):
+    """User 2027-01-01: the register may say so after the verdict. Repented, both flows are open again."""
+    soul = _heretic(_standing_in(eu, code, kind))
+    assert _code(soul, case_type) == "heresy_unrepented"
+    assert _code(_heretic(soul, repented=True), case_type) is None
+
+
+def test_a_heresy_registered_while_a_purgatory_review_runs_keeps_the_soul_there(eu):
+    soul = _standing_in(eu, "EU_PURGATORY", "PURGATORY")
+    _realm(eu, "EU_HEAVEN", "BLISS")
+    flow = _start(soul, "PURGATORY_REVIEW")
+    _heretic(soul)
+    _pass(ApprovalWorkflow.objects.get(pk=flow.pk))
+    assert SoulPathEntry.all_objects.get(soul_id=soul.pk, left_at__isnull=True).realm.realm_code == "EU_PURGATORY"
+    assert not _events(soul, "PURGATORY_ASCENDED").exists()
+
+
+def test_a_term_served_out_ends_the_purgatory_review_still_running(eu, django_capture_on_commit_callbacks):
+    """It used to stay IN_PROGRESS for a soul in heaven, every stop still approvable to no effect (复查 3 小4)."""
+    michael = sp.officer("eu_review_judge", "JUDGE", eu)
+    starter = sp.officer("eu_review_starter", "MODERATOR", eu)
+    soul = _standing_in(eu, "EU_PURGATORY", "PURGATORY", sentence_years=1)
+    _realm(eu, "EU_HEAVEN", "BLISS")
+    flow = _start(soul, "PURGATORY_REVIEW")
+    ApprovalWorkflow.objects.filter(pk=flow.pk).update(create_user=starter)
+    ApprovalNode.objects.filter(pk=flow.current_node_id).update(
+        approver_type="ROLE", approver_role="JUDGE", approver_actor=None)
+    term = Disposition.objects.get(soul=soul)
+    with django_capture_on_commit_callbacks(execute=True):
+        assert expiry.ascend_from_purgatory(term, via="TERM_SERVED")
+    flow = ApprovalWorkflow.objects.get(pk=flow.pk)
+    assert (flow.status, flow.end_reason, flow.current_node_id) == ("CANCELLED", "TERM_SERVED", None)
+    assert not flow.nodes.filter(status="PENDING").exists()
+    told = UserNotification.objects.filter(params__kind="workflow_purgatory_served").values_list("user_id", flat=True)
+    assert set(told) == {michael.pk, starter.pk}
+
+
+def test_an_approved_purgatory_review_still_completes(eu):
+    soul = _standing_in(eu, "EU_PURGATORY", "PURGATORY")
+    _realm(eu, "EU_HEAVEN", "BLISS")
+    _pass(_start(soul, "PURGATORY_REVIEW"))
+    assert _events(soul, "PURGATORY_ASCENDED").get().payload["via"] == "PURGATORY_REVIEW"
+
+
+def test_the_approver_of_a_heresy_trial_rules_on_the_repentance_too(eu):
+    from apps.workflow.services import decide
+
+    soul, _case = _on_trial(eu)
+    flow = _start(soul, "HERESY_TRIAL")
+    judge = sp.officer("eu_trial_judge", "JUDGE", eu)
+    decide(flow, judge, "PASSED", denial_repented=True)
+    flow.refresh_from_db()
+    while flow.current_node_id is not None:
+        assert flow.complete_node(flow.current_node_id, "PASSED")
+        flow.refresh_from_db()
+    found = Soul.objects.get(pk=soul.pk)
+    assert (found.denied_immortality, found.denial_repented) == (True, True)
+    assert _events(soul, "HERESY_TRIAL_DECIDED").get().payload["denial_repented"] is True
+    # A refused trial finds no denial, so nothing was repented either.
+    other, _case = _on_trial(eu, denied=True)
+    _refuse(_start(_heretic(other, repented=True), "HERESY_TRIAL"))
+    assert Soul.objects.get(pk=other.pk).denial_repented is None
 
 
 def test_a_cancelled_or_system_ended_trial_changes_nothing(eu):

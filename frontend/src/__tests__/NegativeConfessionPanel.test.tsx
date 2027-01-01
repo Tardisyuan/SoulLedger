@@ -126,3 +126,10 @@ test("the tally sentence stays readable by a screen reader at any width (sr-only
   expect(sentence).toHaveClass("max-md:sr-only");
   expect(sentence).not.toHaveClass("max-md:hidden");
 });
+
+test("an unclaimed case says to claim it first, and gives no segments", async () => {
+  list.mockResolvedValue(listing());
+  renderWithProviders(<NegativeConfessionPanel judgmentId="j-1" canRecord={false} claimFirst />, { i18n: false });
+  expect(await screen.findByTestId("confession-claim-first")).toHaveTextContent("judgment.confessions.errors.not_claimed");
+  expect(screen.queryAllByRole("radio")).toHaveLength(0);
+});

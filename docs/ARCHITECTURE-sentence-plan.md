@@ -490,7 +490,7 @@ X = 开审判的租户;`node_X` = X 在计划里的最后一个节点。
 |---|---|
 | `residence_approved` / `residence_started` / `residence_returned` | **保留原样**(挂在调拨记录的 APPROVED / EXECUTED / RETURNED 上,计划仍用调拨搬运) |
 | `disposition_executed` | 保留,**触发条件改挂 `SENTENCE_NODE_COMPLETED`**(现在挂灵魂进入 REINCARNATING/SETTLED,`:82-84`,而计划期间处置执行不再改灵魂状态);dedupe_key 用节点 id |
-| 新增 `sentence_completed` | 「受刑完毕,可以申请转生」,挂 `SENTENCE_PLAN_COMPLETED`,`data.screen="Life"` |
+| 新增 `sentence_completed` | 「受刑完毕,可以申请转生」(一站都没受过的改发 `rebirth_ready`「可以转生了」,2027-01-01),挂 `SENTENCE_PLAN_COMPLETED`,`data.screen="Life"` |
 | 新增 `sentence_amended` | 「你的受刑计划有变更,打开灵魂簿查看」,挂 `SENTENCE_PLAN_AMENDED`;不说加了哪里、为什么 |
 | 新增 `sentence_waiting` | 「本站刑满,等待重审结案后回归」,挂 `SENTENCE_NODE_WAITING`(Q7) |
 

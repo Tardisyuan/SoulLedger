@@ -77,6 +77,7 @@ export const soulUpdateSchema = z.object({
   birth_continent: z.enum(['', 'DONGSHENG', 'NANZHAN', 'XINIU', 'BEIJULU']).optional(),
   baptism: z.enum(['UNRECORDED', 'BAPTISED', 'UNBAPTISED', 'BEFORE_CHRIST']).optional(),
   denied_immortality: z.boolean().nullable().optional(),
+  denial_repented: z.boolean().nullable().optional(),
   neutral_in_life: z.boolean().nullable().optional(),
   ferry_passage: z.enum(['', 'UNBURIED', 'NO_FARE']).optional(),
 })

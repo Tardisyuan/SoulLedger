@@ -101,16 +101,34 @@ it("five_heinous_must_fail on approval reads as its own sentence", async () => {
   );
 });
 
-it.each(["original_judge", "signed_elsewhere"])("%s: the page says why instead of naming the stop's role", async (reason) => {
+it.each(["original_judge", "signed_elsewhere", "upheld_on_review"])("%s: the page says why instead of naming the stop's role", async (reason) => {
   workflowApi.get.mockResolvedValue({ data: { ...WORKFLOW.data, can_approve: false, blocked_reason: reason } });
   renderPage();
   expect(await screen.findByTestId("workflow-no-decision")).toHaveTextContent(tZh(`workflow.detail.refusals.${reason}`));
 });
 
-it("signed_elsewhere: a review whose stops need different people says so", async () => {
-  workflowApi.approveNode.mockImplementation(() => refused("signed_elsewhere", "You can't approve this step"));
+it.each(["signed_elsewhere", "upheld_on_review"])("%s: an officer barred from this stop reads why", async (code) => {
+  workflowApi.approveNode.mockImplementation(() => refused(code, "You can't approve this step"));
   renderPage();
   fireEvent.click(await screen.findByLabelText(tZh("workflow.detail.decision.other.approve")));
   fireEvent.click(screen.getByRole("button", { name: tZh("workflow.detail.submit_decision") }));
-  await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith(tZh("workflow.detail.refusals.signed_elsewhere"), "error"));
+  await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith(tZh(`workflow.detail.refusals.${code}`), "error"));
+});
+
+it("a heresy trial's approver rules on the repentance; any other flow is not asked", async () => {
+  workflowApi.approveNode.mockImplementation(() => Promise.resolve(WORKFLOW));
+  workflowApi.get.mockResolvedValue({ data: { ...WORKFLOW.data, case_type: "HERESY_TRIAL" } });
+  const view = renderPage();
+  const approve = tZh("workflow.detail.decision.other.approve");
+  fireEvent.click(await screen.findByLabelText(approve));
+  fireEvent.change(screen.getByLabelText(tZh("souls.denial_repented.label")), { target: { value: "YES" } });
+  fireEvent.click(screen.getByRole("button", { name: tZh("workflow.detail.submit_decision") }));
+  await waitFor(() => expect(workflowApi.approveNode).toHaveBeenCalledTimes(1));
+  expect(workflowApi.approveNode.mock.calls[0][2]).toMatchObject({ verdict: "PASSED", denial_repented: true });
+  view.unmount();
+
+  workflowApi.get.mockResolvedValue(WORKFLOW);
+  renderPage();
+  fireEvent.click(await screen.findByLabelText(approve));
+  expect(screen.queryByLabelText(tZh("souls.denial_repented.label"))).toBeNull();
 });
