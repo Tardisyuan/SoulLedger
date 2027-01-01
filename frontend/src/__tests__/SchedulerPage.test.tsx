@@ -20,10 +20,10 @@ import { mockShowToast, http } from "./support/mocks";
 
 jest.mock("@soulledger/core/api", () => ({
   PAGE_SIZE: 20,
-  schedulerApi: { jobs: jest.fn(), runs: jest.fn(), updateJob: jest.fn(), runJob: jest.fn(), rebuild: jest.fn() },
+  schedulerApi: { jobs: jest.fn(), runs: jest.fn(), updateJob: jest.fn(), runJob: jest.fn(), rebuild: jest.fn(), systemStatus: jest.fn() },
 }));
 const { schedulerApi } = jest.requireMock("@soulledger/core/api") as {
-  schedulerApi: Record<"jobs" | "runs" | "updateJob" | "runJob" | "rebuild", jest.Mock>;
+  schedulerApi: Record<"jobs" | "runs" | "updateJob" | "runJob" | "rebuild" | "systemStatus", jest.Mock>;
 };
 
 let mockUser: { id: number; username: string; role: string; permissions: string[]; tenant?: { code: string } | null; civilization?: string } | null = null;
@@ -735,5 +735,55 @@ describe("remembered job filter", () => {
     // 没有失败的任务:空结果里的「全部」按钮就是清除控件。
     fireEvent.click(within(screen.getByText(tZh("scheduler.empty.no_match")).parentElement!).getByRole("button", { name: tZh("scheduler.filters.all") }));
     await waitFor(() => expect(localStorage.getItem(KEY)).toBeNull());
+  });
+});
+
+// ── 系统状态(2027-01-02) ──────────────────────────────────────────
+
+describe("system status tab", () => {
+  const STATUS = {
+    redis: { used: 160 * 1024 * 1024, limit: 192 * 1024 * 1024, percent: 83 },
+    queues: [{ name: "celery", waiting: 3 }, { name: "batch", waiting: 612 }],
+    requests: [
+      { hour: "2027-01-02T09:00:00Z", total: 100, errors: 0, slow: 4 },
+      { hour: "2027-01-02T10:00:00Z", total: 50, errors: 7, slow: 1 },
+    ],
+    webhooks_pending: 2,
+    pushes_unsent: 0,
+    overdue_jobs: 0,
+    thresholds: { redis_percent: 75, queue_waiting: 500, error_percent: 5, slow_ms: 800 },
+  };
+  const name = () => tZh("scheduler.tabs.system");
+
+  it("is the system administrator's: a hall's officer has no tab, and ?tab=system asks nothing", async () => {
+    asRole("scheduler.read", "scheduler.manage");
+    mockQuery = "tab=system";
+    renderPage();
+    await screen.findAllByText(tZh("scheduler.jobs.ledger_recalculate_tenant"));
+    expect(screen.queryByRole("button", { name: name() })).toBeNull();
+    expect(schedulerApi.systemStatus).not.toHaveBeenCalled();
+  });
+
+  it("opens from the notice's link and marks what is over its limit, and only that", async () => {
+    asAdmin();
+    mockQuery = "tab=system";
+    schedulerApi.systemStatus.mockResolvedValue({ data: STATUS });
+    const { container } = renderPage();
+    await screen.findByTestId("system-status");
+    const over = tZh("scheduler.system.over");
+    expect(screen.getAllByText(over)).toHaveLength(2); // Redis and the batch queue
+    expect(container.querySelector('[data-row="batch"]')).toHaveTextContent(over);
+    expect(container.querySelector('[data-row="celery"]')).not.toHaveTextContent(over);
+    expect(screen.getByText(tZh("scheduler.system.redis_used", { used: "160", limit: "192" }))).toBeInTheDocument();
+    expect(screen.getByText(tZh("scheduler.system.requests_sum", { total: "150", errors: "7", slow: "5", ms: "800" }))).toBeInTheDocument();
+    expect(container.querySelectorAll("[data-hour]")).toHaveLength(2);
+  });
+
+  it("a source that did not answer says so instead of reading as zero", async () => {
+    asAdmin();
+    schedulerApi.systemStatus.mockResolvedValue({ data: { ...STATUS, redis: null, queues: null, requests: null } });
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: name() }));
+    expect(await screen.findAllByText(tZh("scheduler.system.no_answer"))).toHaveLength(3);
   });
 });

@@ -37,6 +37,7 @@ import { ListSkeleton } from "@/components/ui/skeleton";
 import { JOB_GRID, JOB_ROW_GRID, SchedulerJobRow, useJobName } from "@/src/components/scheduler/SchedulerJobRow";
 import { ScheduleEditorModal } from "@/src/components/scheduler/ScheduleEditorModal";
 import { TaskRunsDrawer } from "@/src/components/scheduler/TaskRunsDrawer";
+import { SystemStatusPanel } from "@/src/components/scheduler/SystemStatusPanel";
 import { RunHistoryPanel } from "@/src/components/scheduler/RunHistoryPanel";
 import { TAB_BASE, TAB_OFF, TAB_ON } from "@/src/lib/tabClasses";
 import { useRememberedFilters } from "@/src/lib/rememberedFilters";
@@ -62,7 +63,8 @@ function SchedulerPageContent() {
   const run = useRunScheduledJob();
   const rebuild = useRebuildSchedules();
 
-  const [tab, setTab] = useState<"jobs" | "history">("jobs");
+  const query = useSearchParams();
+  const [tab, setTab] = useState<"jobs" | "history" | "system">(isSystemAdmin && query.get("tab") === "system" ? "system" : "jobs");
   const [filter, setFilter] = useState<JobFilter>("all");
   // 筛选签记在本浏览器;「全部」就是没有记。所在的页签(任务 / 历史)不记。
   useRememberedFilters(SCHEDULER_FILTERS_KEY, ["filter"] as const, { filter: filter === "all" ? "" : filter }, (saved) => {
@@ -78,7 +80,7 @@ function SchedulerPageContent() {
   const all = useMemo(() => jobs.data ?? [], [jobs.data]);
   const groups = useMemo(() => groupJobs(all.filter((job) => matchesFilter(job, filter))), [all, filter]);
   // 故障通知点进来(`?job=`):直接打开那条任务的执行记录。只在数据第一次到时看一次,关掉不会再弹。
-  const linkedJob = useSearchParams().get("job");
+  const linkedJob = query.get("job");
   const [opened, setOpened] = useState(false);
   if (linkedJob && !opened && jobs.data) {
     setOpened(true);
@@ -183,7 +185,7 @@ function SchedulerPageContent() {
   // aria-pressed, not role="tab": see the note on the same bar in app/notifications/page.tsx.
   const tabs = (
     <>
-      {(["jobs", "history"] as const).map((value) => (
+      {(isSystemAdmin ? (["jobs", "history", "system"] as const) : (["jobs", "history"] as const)).map((value) => (
         <button
           key={value}
           type="button"
@@ -248,7 +250,9 @@ function SchedulerPageContent() {
       isEmpty={tab === "jobs" && (failed || groups.length === 0)}
       empty={empty}
     >
-      {tab === "history" ? (
+      {tab === "system" ? (
+        <SystemStatusPanel />
+      ) : tab === "history" ? (
         <RunHistoryPanel jobs={all} jobName={jobName} showTenant={isAdmin} realtimeConnected={isConnected} />
       ) : (
         <div className="space-y-6">

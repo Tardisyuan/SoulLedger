@@ -226,6 +226,7 @@ export const notificationKeys = {
 export const schedulerKeys = {
   all: ["scheduler"] as const,
   jobs: ["scheduler", "jobs"] as const,
+  systemStatus: ["scheduler", "system-status"] as const,
   runs: {
     all: ["scheduler", "runs"] as const,
     list: (params: Record<string, string | number | undefined>) => ["scheduler", "runs", "list", params] as const,

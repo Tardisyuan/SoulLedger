@@ -25,7 +25,8 @@ TASK_KINDS = {"scheduled_task_failed", "scheduled_task_overdue", "scheduled_task
 #: 主语是一个对外地址(Webhook 的主机名);整个系统的发信没有主语。
 HOST_KINDS = {"webhook_gave_up"}
 #: 没有单独的主语:给灵魂本人的转生申请 / 缩短冷却结果(状态已在句子里),和助手花费上限的提醒。
-SUBJECTLESS_KINDS = SYSTEM_KINDS - TASK_KINDS - {"soul_account_provisioning_failed"} | {"mail_not_sent"}
+SUBJECTLESS_KINDS = SYSTEM_KINDS - TASK_KINDS - {"soul_account_provisioning_failed"} | {
+    "mail_not_sent", "redis_memory_high", "queue_backlog", "error_rate_high"}
 
 EGY_PENDING = set(json.loads(
     (Path(__file__).resolve().parents[2] / "frontend" / "src" / "__tests__" / "support" / "egyPendingKeys.json")

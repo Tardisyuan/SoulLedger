@@ -41,6 +41,9 @@ export type ScheduledJobUpdate = Schemas["PatchedScheduledJobUpdate"];
 
 export type RebuildResult = Schemas["RebuildResult"];
 
+/** SystemStatusSerializer. null = that source did not answer. */
+export type SystemStatus = Schemas["SystemStatus"];
+
 export interface TaskRunFilters {
   job?: number;
   /** One status, or a comma list: `"FAILURE,LOST"`. */
@@ -64,5 +67,7 @@ export const schedulerApi = {
   runJob: (id: number) => api.post<TaskRun>(`/scheduler/jobs/${id}/run/`),
   /** SYSTEM_ADMIN only (403 `system_admin_only` otherwise). */
   rebuild: () => api.post<RebuildResult>("/scheduler/jobs/rebuild/"),
+  /** SYSTEM_ADMIN only, as `rebuild`. */
+  systemStatus: () => api.get<SystemStatus>("/scheduler/jobs/system-status/"),
   runs: (params: TaskRunFilters) => api.get<PaginatedResponse<TaskRun>>("/scheduler/runs/", { params }),
 };

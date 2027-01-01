@@ -27,13 +27,14 @@ from apps.core.problems import ProblemSerializer, problem
 from apps.core.schema import DetailResponseSerializer
 from apps.core.tenant import is_tenant_exempt, scope_to_tenant
 from apps.core.viewsets import CodenameViewSetMixin
-from apps.scheduler import realtime, services
+from apps.scheduler import realtime, services, system_status
 from apps.scheduler.models import ScheduledJob, TaskRun
 from apps.scheduler.registry import CRON_FIELDS
 from apps.scheduler.serializers import (
     RebuildResultSerializer,
     ScheduledJobSerializer,
     ScheduledJobUpdateSerializer,
+    SystemStatusSerializer,
     TaskRunSerializer,
 )
 
@@ -152,6 +153,15 @@ class ScheduledJobViewSet(CodenameViewSetMixin, viewsets.ReadOnlyModelViewSet):
         _audit(request, "EXECUTE", resource_id="rebuild", description="EXECUTE scheduler rebuild", changes=result)
         realtime.emit_jobs_rebuilt(result)
         return Response(RebuildResultSerializer(result).data)
+
+    @extend_schema(responses={200: SystemStatusSerializer, 403: ProblemSerializer})
+    @action(detail=False, methods=["get"], url_path="system-status")
+    def system_status(self, request):
+        """Redis memory, queues, requests by hour and what waits to be sent. SYSTEM_ADMIN only: it is every hall's."""
+        if not is_tenant_exempt(request.user):
+            return problem(status.HTTP_403_FORBIDDEN, "system_admin_only",
+                           "only the system administrator may read the system's status")
+        return Response(SystemStatusSerializer(system_status.snapshot()).data)
 
 
 class _CharInFilter(filters.BaseInFilter, filters.CharFilter):

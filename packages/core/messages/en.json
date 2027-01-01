@@ -5523,7 +5523,8 @@
     },
     "tabs": {
       "jobs": "Jobs",
-      "history": "Run history"
+      "history": "Run history",
+      "system": "System status"
     },
     "history": {
       "job": "Job",
@@ -5537,6 +5538,26 @@
       "search": "Search task name or error",
       "clear": "Clear filters",
       "empty": "No runs match these filters"
+    },
+    "system": {
+      "refresh_note": "Updates every 30 seconds.",
+      "no_answer": "No answer",
+      "redis": "Redis memory",
+      "redis_used": "{{used}} MB of {{limit}} MB used",
+      "redis_unlimited": "{{used}} MB used, no limit set",
+      "queues": "Background jobs waiting",
+      "queue_celery": "Everyday (mail, push, reminders)",
+      "queue_batch": "Batch (nightly recalculation, clean-up, exports)",
+      "waiting": "{{count}}",
+      "webhooks": "Webhooks not delivered",
+      "pushes": "Pushes not sent",
+      "overdue": "Scheduled tasks that did not run",
+      "requests": "Requests in the last 24 hours",
+      "requests_sum": "{{total}} in all, {{errors}} failed, {{slow}} slower than {{ms}} ms",
+      "total": "Requests",
+      "errors": "Failed",
+      "slow": "Slow",
+      "over": "Over the limit"
     }
   },
   "soul_app": {
@@ -7971,6 +7992,18 @@
     "workflow_purgatory_served": {
       "title": "Purgatory review ended",
       "body": "{{soul}} has served the term in purgatory and entered heaven. The approval flow {{workflow}} ended with it; there is nothing left to decide."
+    },
+    "redis_memory_high": {
+      "title": "Redis is running out of memory",
+      "body": "Redis is using {{percent}}% of its memory. When it is full, sign-in, queues and sending all stop. Free some or raise the limit; see System status on the Scheduled tasks page."
+    },
+    "queue_backlog": {
+      "title": "Background jobs are piling up",
+      "body": "{{count}} jobs are waiting in the queue {{queue}}. Check that the worker for it is still running; see System status on the Scheduled tasks page."
+    },
+    "error_rate_high": {
+      "title": "Many requests are failing",
+      "body": "{{count}} requests failed in the last one to two hours, {{percent}}% of all. Check the backend log; see System status on the Scheduled tasks page."
     }
   },
   "social_moderation": {

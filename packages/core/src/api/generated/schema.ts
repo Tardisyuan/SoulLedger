@@ -7995,6 +7995,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/scheduler/jobs/system-status/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Redis memory, queues, requests by hour and what waits to be sent. SYSTEM_ADMIN only: it is every hall's. */
+        get: operations["v1_scheduler_jobs_system_status_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/scheduler/runs/": {
         parameters: {
             query?: never;
@@ -21140,6 +21157,10 @@ export interface components {
         PushTokenUnregister: {
             token: string;
         };
+        QueueStatus: {
+            name: string;
+            waiting: number;
+        };
         /**
          * @description * `30d` - 30d
          *     * `90d` - 90d
@@ -21753,6 +21774,11 @@ export interface components {
             queued: number;
             remaining: number;
         };
+        RedisMemory: {
+            used: number;
+            limit: number;
+            percent: number | null;
+        };
         /**
          * @description * `OFFICER` - OFFICER
          *     * `DEATH_SYNC` - DEATH_SYNC
@@ -21825,6 +21851,13 @@ export interface components {
             role: string;
             count_24h: number;
             username: string;
+        };
+        RequestHour: {
+            /** Format: date-time */
+            hour: string;
+            total: number;
+            errors: number;
+            slow: number;
         };
         /** @description Serializer for requesting password reset. */
         ResetPassword: {
@@ -23590,6 +23623,12 @@ export interface components {
          * @enum {string}
          */
         StageEnum: "registered" | "at_city_god" | "judging" | "sentenced" | "reincarnated" | "settled";
+        StatusThresholds: {
+            redis_percent: number;
+            queue_waiting: number;
+            error_percent: number;
+            slow_ms: number;
+        };
         /**
          * @description One citable article.
          *
@@ -23704,6 +23743,16 @@ export interface components {
          * @enum {string}
          */
         StepEnum: "CITY_GOD" | "WANGSI" | "EMBALMING" | "NAMELESS" | "IMPROPER_BURIAL" | "FERRY" | "DEFERRED" | "CONFESSIONS" | "HEARING";
+        /** @description `system_status.snapshot()`. null = that source did not answer. */
+        SystemStatus: {
+            redis: components["schemas"]["RedisMemory"] | null;
+            queues: components["schemas"]["QueueStatus"][] | null;
+            requests: components["schemas"]["RequestHour"][] | null;
+            webhooks_pending: number;
+            pushes_unsent: number;
+            overdue_jobs: number;
+            thresholds: components["schemas"]["StatusThresholds"];
+        };
         /**
          * @description * `GOVERNMENT` - Government Civil Registry
          *     * `HOSPITAL` - Hospital Death Certificate System
@@ -40526,6 +40575,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RebuildResult"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    v1_scheduler_jobs_system_status_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemStatus"];
                 };
             };
             403: {

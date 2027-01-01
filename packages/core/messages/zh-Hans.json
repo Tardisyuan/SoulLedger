@@ -5523,7 +5523,8 @@
     },
     "tabs": {
       "jobs": "任务",
-      "history": "运行历史"
+      "history": "运行历史",
+      "system": "系统状态"
     },
     "history": {
       "job": "任务",
@@ -5537,6 +5538,26 @@
       "search": "搜索任务名或错误",
       "clear": "清除筛选",
       "empty": "没有符合筛选条件的执行记录"
+    },
+    "system": {
+      "refresh_note": "每 30 秒自动更新。",
+      "no_answer": "没有回应",
+      "redis": "Redis 内存",
+      "redis_used": "已用 {{used}} MB，上限 {{limit}} MB",
+      "redis_unlimited": "已用 {{used}} MB，没有设上限",
+      "queues": "排队的后台任务",
+      "queue_celery": "日常（邮件、推送、提醒）",
+      "queue_batch": "批量（夜间重算、清理、导出）",
+      "waiting": "{{count}} 件",
+      "webhooks": "没送到的 Webhook",
+      "pushes": "没发出的推送",
+      "overdue": "该跑没跑的定时任务",
+      "requests": "最近 24 小时的请求",
+      "requests_sum": "共 {{total}} 个，出错 {{errors}} 个，慢于 {{ms}} 毫秒 {{slow}} 个",
+      "total": "请求",
+      "errors": "出错",
+      "slow": "偏慢",
+      "over": "超过警戒线"
     }
   },
   "soul_app": {
@@ -7971,6 +7992,18 @@
     "workflow_purgatory_served": {
       "title": "炼狱复核已结束",
       "body": "灵魂「{{soul}}」炼狱刑期已满，已升入天堂。审批流「{{workflow}}」随之结束，不必再批。"
+    },
+    "redis_memory_high": {
+      "title": "Redis 内存快满了",
+      "body": "Redis 内存已用 {{percent}}%。用满后登录、排队和发送都会停。请清理或调大上限；详情见「定时任务」页的「系统状态」。"
+    },
+    "queue_backlog": {
+      "title": "后台任务积压",
+      "body": "队列 {{queue}} 里有 {{count}} 件任务在等。请检查处理它的后台进程是否还在运行；详情见「定时任务」页的「系统状态」。"
+    },
+    "error_rate_high": {
+      "title": "出错的请求偏多",
+      "body": "最近一到两小时有 {{count}} 个请求出错，占 {{percent}}%。请查看后端日志；详情见「定时任务」页的「系统状态」。"
     }
   },
   "social_moderation": {

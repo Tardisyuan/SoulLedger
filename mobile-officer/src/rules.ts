@@ -255,7 +255,7 @@ export function landingGoneKey(landing: Landing | null): string | null {
  * appeals waiting for a conclusion (`judgment_appeal`). Their row says 「在电脑上查看」
  * instead of being a tap that does nothing.
  */
-const DESK_ONLY_NOTICES: readonly string[] = ["CrossTenantJudgment", "judgment_appeal", "SentencePlan", "scheduler", "user", "assistant_config", "death_sync"];
+const DESK_ONLY_NOTICES: readonly string[] = ["CrossTenantJudgment", "judgment_appeal", "SentencePlan", "scheduler", "system", "user", "assistant_config", "death_sync"];
 export const noticeIsDeskOnly = (n: { related_resource?: string | null }): boolean => !!n.related_resource && DESK_ONLY_NOTICES.includes(n.related_resource);
 
 // ── dispatch records (what a dispatch notice lands on) ─────────────────

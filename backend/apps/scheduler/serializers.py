@@ -174,3 +174,39 @@ class RebuildResultSerializer(serializers.Serializer):
     updated = serializers.IntegerField()
     removed = serializers.IntegerField()
     legacy_removed = serializers.IntegerField()
+
+
+class RedisMemorySerializer(serializers.Serializer):
+    used = serializers.IntegerField()
+    limit = serializers.IntegerField()
+    percent = serializers.IntegerField(allow_null=True)
+
+
+class QueueStatusSerializer(serializers.Serializer):
+    name = serializers.CharField()
+    waiting = serializers.IntegerField()
+
+
+class RequestHourSerializer(serializers.Serializer):
+    hour = serializers.DateTimeField()
+    total = serializers.IntegerField()
+    errors = serializers.IntegerField()
+    slow = serializers.IntegerField()
+
+
+class StatusThresholdsSerializer(serializers.Serializer):
+    redis_percent = serializers.IntegerField()
+    queue_waiting = serializers.IntegerField()
+    error_percent = serializers.IntegerField()
+    slow_ms = serializers.IntegerField()
+
+
+class SystemStatusSerializer(serializers.Serializer):
+    """`system_status.snapshot()`. null = that source did not answer."""
+    redis = RedisMemorySerializer(allow_null=True)
+    queues = QueueStatusSerializer(many=True, allow_null=True)
+    requests = RequestHourSerializer(many=True, allow_null=True)
+    webhooks_pending = serializers.IntegerField()
+    pushes_unsent = serializers.IntegerField()
+    overdue_jobs = serializers.IntegerField()
+    thresholds = StatusThresholdsSerializer()

@@ -61,6 +61,8 @@ export const NAVIGABLE: Record<string, (n: NotificationRef, id: string) => Notif
   scheduler: (_n, id) => ({
     kind: "href", href: id ? `/scheduler?job=${encodeURIComponent(id)}` : "/scheduler", label: "notifications.open_scheduler",
   }),
+  // Redis 内存、队列积压、出错偏多(`apps/scheduler/system_status.py`):只发给系统管理员。
+  system: () => ({ kind: "href", href: "/scheduler?tab=system", label: "notifications.open_scheduler" }),
   // 邀请过期:到用户页重发,过期的在行内标着。
   officer_invite: () => ({ kind: "href", href: "/users", label: "notifications.help_open_users" }),
   webhook: () => ({ kind: "href", href: "/death-sync/webhooks", label: "notifications.open_webhooks" }),

@@ -147,6 +147,15 @@ def read_totals() -> dict:
     return {k.decode(): int(v) for k, v in raw.items()}
 
 
+def read_hours(marks) -> list[dict]:
+    """The hourly buckets of `marks` (UTC datetimes), `{field: int}` each, {} where nothing was counted. Raises when
+    Redis does not answer, as `read_totals` does."""
+    pipe = _redis().pipeline(transaction=False)
+    for mark in marks:
+        pipe.hgetall(key(f"obs:h:{mark:%Y%m%d%H}"))
+    return [{k.decode(): int(v) for k, v in raw.items()} for raw in pipe.execute()]
+
+
 def _reset_for_tests() -> None:
     global _since_flush, _last_flush, _down_until, _client, _client_url
     with _lock:

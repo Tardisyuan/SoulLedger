@@ -1,5 +1,5 @@
 """Faults outside the scheduled tasks that the system administrators are told of (user 2027-01-01): a webhook that
-gave up delivering, mail that cannot be sent. One notice when it happens, one a day until it works again.
+gave up delivering, mail that cannot be sent, Redis filling up, a queue nobody empties, many 5xx answers. One notice when it happens, one a day until it works again.
 
 No state of its own: "told today" is the notice already in the recipient's inbox, "still failing" is the webhook's
 last finished delivery, and for mail the cache key `apps/authentication/mail.py` keeps.
@@ -13,6 +13,7 @@ from apps.death_sync.models import WebhookConfig
 from apps.events.models import UNDELIVERED, EventWebhookStatus
 from apps.notifications import messages
 from apps.notifications.models import NotificationType, UserNotification, notify_user
+from apps.scheduler import system_status
 from apps.scheduler.services import REMIND_EVERY, fault_recipients, hall_names, ops_alert
 
 
@@ -58,5 +59,7 @@ def remind(now=None) -> int:
             told += tell_webhook_gave_up(webhook, now)
     if error := mail_fault():
         told += _tell("mail_not_sent", None, "mail", now, related_resource="mail", error=error)
+    for kind, about, params in system_status.problems():
+        told += _tell(kind, None, about, now, related_resource="system", **params)
     return told
 

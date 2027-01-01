@@ -49,6 +49,16 @@ export function useScheduledJobs({ realtimeConnected, enabled = true }: LiveOpti
   });
 }
 
+export function useSystemStatus() {
+  return useQuery({
+    queryKey: schedulerKeys.systemStatus,
+    queryFn: async () => (await schedulerApi.systemStatus()).data,
+    staleTime: 0,
+    refetchInterval: 30_000,
+    refetchIntervalInBackground: false,
+  });
+}
+
 export function useTaskRuns(filters: TaskRunFilters, { realtimeConnected, enabled = true }: LiveOptions) {
   return useQuery({
     queryKey: schedulerKeys.runs.list({ ...filters }),
