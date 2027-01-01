@@ -895,7 +895,7 @@ class SoulSerializer(ArchiveSerializerMixin, FieldPermissionMixin, serializers.M
             "home_tenant", "home_civilization", "is_residing",
             "birth_date", "death_date", "fated_death_date", "origin_location", "origin_region", "duat_passage", "birth_name",
             "diyu_station", "birth_continent",
-            "baptism", "denied_immortality", "neutral_in_life", "canonized_at", "ferry_passage", "ferry_century_passed",
+            "baptism", "denied_immortality", "denial_repented", "neutral_in_life", "canonized_at", "ferry_passage", "ferry_century_passed",
             "description", "merit_score", "demerit_score",
             "karmic_balance", "create_time", "update_time", "records",
             "date_problems", "life_index", "inherited_merit", "inherited_demerit",
@@ -951,9 +951,19 @@ class SoulSerializer(ArchiveSerializerMixin, FieldPermissionMixin, serializers.M
             if attrs.get("denied_immortality") is not None:
                 raise serializers.ValidationError(
                     {"denied_immortality": ["Only a European soul records a denial of immortality."]})
+            if attrs.get("denial_repented") is not None:
+                raise serializers.ValidationError(
+                    {"denial_repented": ["Only a European soul records a denial of immortality."]})
             if attrs.get("neutral_in_life") is not None:
                 raise serializers.ValidationError(
                     {"neutral_in_life": ["Only a European soul records a neutral life (Inferno III)."]})
+        # Repentance is of the denial: with none on record there is nothing to repent, and clearing the one clears both.
+        if not attrs.get("denied_immortality", getattr(self.instance, "denied_immortality", None)):
+            if attrs.get("denial_repented") is not None:
+                raise serializers.ValidationError(
+                    {"denial_repented": ["Record the denial of immortality first; this says whether it was repented."]})
+            if "denied_immortality" in attrs:
+                attrs["denial_repented"] = None
         # Charon's bank is Greek (2026-10-28, docs/01_希腊冥府整体架构.md §2.3).
         if attrs.get("ferry_passage") and civilization != "GREEK":
             raise serializers.ValidationError({"ferry_passage": ["Only a Greek soul waits on the bank of Acheron."]})

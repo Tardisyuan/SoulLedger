@@ -55,11 +55,11 @@ def test_greek_ferry_passage_and_region_are_cleared():
 
 def test_the_per_life_european_and_egyptian_facts_are_cleared(cn_tenant):
     # 字段本身与文明无关地存在;暂居他乡的灵魂可能带着它们回到可转世的原属文明。
-    soul = _reborn(cn_tenant, duat_passage="NAMELESS", baptism="BAPTISED", denied_immortality=True,
+    soul = _reborn(cn_tenant, duat_passage="NAMELESS", baptism="BAPTISED", denied_immortality=True, denial_repented=True,
                    neutral_in_life=True, canonized_at=timezone.now())
     assert soul.duat_passage == ""
     assert soul.baptism == Soul.Baptism.UNRECORDED
-    assert soul.denied_immortality is None and soul.neutral_in_life is None
+    assert soul.denied_immortality is None and soul.denial_repented is None and soul.neutral_in_life is None
     assert soul.canonized_at is None
 
 

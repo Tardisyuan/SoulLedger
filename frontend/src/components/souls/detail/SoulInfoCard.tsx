@@ -118,6 +118,14 @@ export function SoulInfoCard({
                 </dd>
               </div>
             )}
+            {isEuropean && soul.denied_immortality && soul.denial_repented != null && (
+              <div className={ROW} data-testid="soul-denial-repented">
+                <dt className={DT}>{t("souls.denial_repented.label")}</dt>
+                <dd className={DD}>
+                  <DomainEnum namespace="souls.denial_repented" value={soul.denial_repented ? "YES" : "NO"} />
+                </dd>
+              </div>
+            )}
             {/* 中立者(Inf. III,2026-10-28):同上,只欧洲、登记了才画。 */}
             {isEuropean && soul.neutral_in_life != null && (
               <div className={ROW} data-testid="soul-neutral-in-life">

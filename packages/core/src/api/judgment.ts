@@ -949,6 +949,8 @@ export const APPEAL_ERROR_CODES = [
   "no_mortal_sin",
   // 欧洲 未受洗 / 生于基督之前(2026-11-13,审计 EU-1):不能改判炼狱。
   "unbaptised_no_purgatory",
+  // 欧洲 否认灵魂不灭(2027-01-01):不能改判通过;没登记临终悔改的也不能改判炼狱。
+  "heresy_cannot_pass", "heresy_no_purgatory",
   // 埃及否定告白(2026-10-28):原审有一条记为「不实」,不能改判通过。
   "untruthful_confession",
   // 地府五逆(2026-10-29,审查 J):不能改判通过。
@@ -1056,7 +1058,7 @@ export const SENTENCE_PLAN_REFUSAL_CODES = [
   // 加减项自 2026-12-30);提请求的人不能批自己的。
   "not_original_judge", "own_request",
   // 用户 2027-01-01:埃及的天平只能摇摆一次;别处第三次重审起要殿管理员;42 条告白没听完不落印;异端成立不能判通过。
-  "wavering_used", "retry_needs_lead", "denials_unheard", "heresy_cannot_pass",
+  "wavering_used", "retry_needs_lead", "denials_unheard", "heresy_cannot_pass", "heresy_no_purgatory",
 ] as const;
 
 /** 结案接口的拒绝码里属于发落的那几个 —— 页面据此把拒绝画在 戊 · 发落 那一节,而不是弹通用 toast。 */

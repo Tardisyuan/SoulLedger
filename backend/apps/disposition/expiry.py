@@ -318,6 +318,11 @@ def ascend_from_purgatory(disposition, *, via: str) -> bool:
     if realm is None or realm.civilization != Civilization.EUROPEAN or realm.realm_type != RealmType.PURGATORY:
         return False
     soul = disposition.soul
+    # A denial of immortality registered after the verdict (user 2027-01-01): purgatory and its summit are for those who
+    # died in grace. The soul stays until the register says it was repented, or the case is reopened.
+    if soul.unrepented_heresy:
+        logger.warning("purgatory: soul %s is recorded as denying immortality, unrepented; it does not ascend", soul.pk)
+        return False
     here = SoulPathEntry.all_objects.filter(soul_id=soul.pk, left_at__isnull=True).values_list("realm_id", flat=True)
     if realm.pk not in here:
         return False

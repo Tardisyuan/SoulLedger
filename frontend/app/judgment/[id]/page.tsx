@@ -1589,7 +1589,9 @@ export default function JudgmentDetailPage({ params }: PageProps) {
                 concludeMutation.reset();
                 setReasonDraft(next);
               }}
-              deniedImmortality={soulData?.denied_immortality}
+              deniedImmortality={soulData?.denied_immortality && !soulData.denial_repented}
+              // The server bars 「通过」 for exactly this fact (`refuse_against_gravity`).
+              mortalSin={judgment.barred_verdicts?.PASSED === "mortal_sin_unrepented"}
               neutralInLife={soulData?.neutral_in_life}
               falseConfessions={(confessionsHeard?.items ?? []).filter((c) => c.truthful === false)}
             />

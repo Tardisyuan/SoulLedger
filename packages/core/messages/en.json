@@ -894,7 +894,7 @@
       "UNRECORDED": "Not recorded",
       "YES": "Yes",
       "NO": "No",
-      "help": "Held in life that the soul dies with the body (the Epicureans, Inf. X): when condemned, the sixth circle (heresy), unless a cited sin lies deeper. Not blasphemy, which is the seventh circle."
+      "help": "Held in life that the soul dies with the body (the Epicureans, Inf. X): the verdict can’t be Passed, nor Purgatory unless repentance before death is recorded. When condemned, the sixth circle (heresy), unless a cited sin lies deeper. Not blasphemy, which is the seventh circle."
     },
     "canonized_at": "Canonized on",
     "neutral_in_life": {
@@ -1024,7 +1024,8 @@
       "earthly_paradise": "By way of the Earthly Paradise · drank of Lethe and Eunoë",
       "heresy_upheld": "Ruling: denied the immortality of the soul",
       "heresy_cleared": "Ruling: not proven",
-      "heresy_not_applied": "the verdict was already sealed, so the record was left as it was"
+      "heresy_not_applied": "the verdict was already sealed, so the record was left as it was",
+      "heresy_repented": "repented before death"
     },
     "diyu_station_desc": {
       "TUDI_TEMPLE": "The soul reports first at the Earth God’s temple; the Earth God tells the City God and sends it on its way.",
@@ -1044,6 +1045,13 @@
     "life_label": {
       "this_life": "This life",
       "this_life_prior": "This life · {{m}} earlier lives elsewhere"
+    },
+    "denial_repented": {
+      "label": "Repented before death",
+      "UNRECORDED": "Not recorded",
+      "YES": "Yes",
+      "NO": "No",
+      "help": "Whether the soul took that claim back before dying (Purg. III). Repented, the verdict may be Purgatory, still not Passed; not repented or not recorded, only Failed."
     }
   },
   "common": {
@@ -1853,7 +1861,8 @@
         "reason_required": "Give a reason."
       },
       "whose_stop": "This stop is decided by {{who}}; you can only view it.",
-      "terminate_reason_soul_reads": "The soul will read this in the App."
+      "terminate_reason_soul_reads": "The soul will read this in the App.",
+      "denial_repented_hint": "A soul that took the claim back before dying may be sent to Purgatory. Leave it unset to keep what is on record."
     },
     "verdicts": {
       "passed": "Passed",
@@ -1949,7 +1958,8 @@
         "canonization_not_in_heaven": "Only a soul of this hall that is already in heaven can have a canonization review",
         "already_canonized": "This soul has already been canonized",
         "heresy_trial_no_open_case": "This soul has no open original case, so it cannot have a heresy trial",
-        "purgatory_review_too_early": "This soul has not yet served a tenth of its term in purgatory, so a review cannot start yet"
+        "purgatory_review_too_early": "This soul has not yet served a tenth of its term in purgatory, so a review cannot start yet",
+        "heresy_unrepented": "This soul is recorded as denying immortality, with no repentance before death on record, so this approval can’t be started"
       }
     },
     "filter": {
@@ -2713,7 +2723,7 @@
       "not_applicable": "not for {{verdict}}",
       "blocked": {
         "needs_unbaptised": "only for a soul recorded as unbaptised",
-        "needs_denied_immortality": "only for a soul recorded as denying immortality",
+        "needs_denied_immortality": "only for a soul recorded as denying immortality and not as having repented it",
         "needs_neutral_life": "only for a soul recorded as neutral in life",
         "needs_baptised": "not for a soul unbaptised or born before Christ; Passed sends it to Limbo"
       },
@@ -2954,7 +2964,7 @@
       "fail_reason_not_failed": "Reasons and the curability mark go with a Fail verdict only.",
       "fail_reason_note_required": "“Other” needs one line.",
       "fail_reason_note_too_long": "The line can be at most 500 characters.",
-      "fail_reason_contradicts_record": "The soul’s record does not say this, so the verdict cannot say it.",
+      "fail_reason_contradicts_record": "Neither the soul’s record nor the admitted demerits say this, so it can’t be the reason.",
       "greek_account_required": "Choose the account the verdict is written in: Gorgias or Republic.",
       "curability_required": "Add the mark: curable or incurable.",
       "greek_mark_not_applicable": "Only a Greek case takes an account or a curability mark.",
@@ -8214,7 +8224,8 @@
       "wavering_used": "The scale has wavered once already: judge now. It cannot be weighed or heard again.",
       "retry_needs_lead": "This case has been heard again twice; another rehearing must be sealed by the hall administrator.",
       "denials_unheard": "Not all 42 denials have been heard; record every one before sealing.",
-      "heresy_cannot_pass": "This soul is recorded as denying immortality: the heresy stands and the verdict cannot be Passed."
+      "heresy_cannot_pass": "This soul is recorded as denying immortality: the heresy stands and the verdict cannot be Passed.",
+      "heresy_no_purgatory": "This soul is recorded as denying immortality, with no repentance before death on record: not Purgatory, only Failed."
     },
     "cross": {
       "title": "Placement plan stops",
@@ -9778,7 +9789,9 @@
       "five_heinous_must_fail": "The original offence is one of the five heinous crimes: the appeal cannot amend it to passed.",
       "plan_busy_by_civ": {
         "cn": "The sentence plan is being retried, held indefinitely, or has a request awaiting the original judge; it can’t be changed now."
-      }
+      },
+      "heresy_cannot_pass": "This soul is recorded as denying immortality: the amended verdict can’t be Passed.",
+      "heresy_no_purgatory": "This soul is recorded as denying immortality, with no repentance before death on record: the amended verdict can’t be Purgatory."
     },
     "decide": {
       "foreign_title": "Stations abroad from the cross-realm judgment",

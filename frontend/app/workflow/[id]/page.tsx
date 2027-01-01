@@ -27,7 +27,7 @@ import { TAB_BASE, TAB_ON, TAB_OFF } from "@/src/lib/tabClasses";
 import { QueryError } from "@/src/components/ui/PageError";
 import { Button } from "@/src/components/ui/Button";
 import { Badge } from "@/src/components/ui/Badge";
-import { TextAreaField } from "@/src/components/ui/Field";
+import { SelectField, TextAreaField } from "@/src/components/ui/Field";
 import { ConfirmDialog } from "@/src/components/ui/Modal";
 import { PageSpinner } from "@/src/components/ui/Spinner";
 import { FLOW_GLYPH } from "@/src/components/ui/StatusBadge";
@@ -163,6 +163,8 @@ export default function WorkflowDetailPage() {
   const [decidedId, setDecidedId] = useState<string | null>(null);
   const decided = decidedId === id;
   const [cosignOpen, setCosignOpen] = useState(false);
+  // 异端审判批准时一并裁定临终悔改(2027-01-01);"" = 不改登记。
+  const [denialRepented, setDenialRepented] = useState<"" | "YES" | "NO">("");
 
   // Fetch workflow detail.
   //
@@ -186,7 +188,7 @@ export default function WorkflowDetailPage() {
 
   // Approve node mutation
   const approveMutation = useMutation({
-    mutationFn: (payload: { node_id: string; verdict: Verdict; notes: string; rejection_reason_for_soul?: string }) =>
+    mutationFn: (payload: { node_id: string; verdict: Verdict; notes: string; rejection_reason_for_soul?: string; denial_repented?: boolean }) =>
       workflowApi.approveNode(id, payload.node_id, {
         verdict: payload.verdict,
         notes: payload.notes,
@@ -195,6 +197,7 @@ export default function WorkflowDetailPage() {
         ...(payload.rejection_reason_for_soul !== undefined
           ? { rejection_reason_for_soul: payload.rejection_reason_for_soul }
           : {}),
+        ...(payload.denial_repented !== undefined ? { denial_repented: payload.denial_repented } : {}),
       }),
     onSuccess: (_data, payload) => {
       showToast(t("workflow.detail.approve_success"), "success");
@@ -206,6 +209,7 @@ export default function WorkflowDetailPage() {
       setNotesError("");
       setReasonForSoul("");
       setReasonForSoulError("");
+      setDenialRepented("");
       refetch();
     },
     onError: (err: unknown) => {
@@ -331,6 +335,9 @@ export default function WorkflowDetailPage() {
   // Any other refusal: the reason is the notes, and it is required.
   const reasonInNotes = REFUSING_VERDICTS.includes(selectedVerdict) && !needsReasonForSoul;
 
+  // 异端审判批准 = 「否认灵魂不灭」成立;临终是否悔改一并裁定(进不进得了炼狱看它)。
+  const rulesOnRepentance = workflow?.case_type === "HERESY_TRIAL" && ["PASSED", "CONFIRMED"].includes(selectedVerdict);
+
   // 身份带(A1 实例):题「审批实例」,右栏「<流程名> vN · 第 k / n 步」。版本只在跑的是已发布
   // 模板时有;没有当前节点(已结束)就不写步数。
   // Over decision steps only, as the officer App counts (通知 / 结束 are not steps).
@@ -374,6 +381,7 @@ export default function WorkflowDetailPage() {
       verdict: selectedVerdict,
       notes,
       ...(needsReasonForSoul ? { rejection_reason_for_soul: reasonForSoul.trim() } : {}),
+      ...(rulesOnRepentance && denialRepented !== "" ? { denial_repented: denialRepented === "YES" } : {}),
     });
   }
 
@@ -758,6 +766,16 @@ export default function WorkflowDetailPage() {
                   maxLength={REJECTION_REASON_FOR_SOUL_MAX}
                   rows={3}
                   error={reasonForSoulError || undefined}
+                />
+              )}
+
+              {rulesOnRepentance && (
+                <SelectField
+                  label={t("souls.denial_repented.label")}
+                  description={t("workflow.detail.denial_repented_hint")}
+                  value={denialRepented}
+                  onChange={(e) => setDenialRepented(e.target.value as "" | "YES" | "NO")}
+                  options={(["", "YES", "NO"] as const).map((v) => ({ value: v, label: t(`souls.denial_repented.${v || "UNRECORDED"}`) }))}
                 />
               )}
 

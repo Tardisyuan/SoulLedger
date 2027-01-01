@@ -16,7 +16,8 @@
   实际去处读的是同一列。
 * 欧洲 —— 恰好一项:`MORTAL_SIN`(有未悔的大罪)/ `DENIED_IMMORTALITY`(否认灵魂不灭,→ 第 6 圈)/
   `NEUTRAL`(登记为中立者,前庭)/ `OTHER`。后两项读的是灵魂登记里的两个事实(`Soul.denied_immortality`、
-  `Soul.neutral_in_life`),登记里没有就拒(`fail_reason_contradicts_record`):判语不能说一件登记没说的事。
+  `Soul.neutral_in_life`),登记里没有(或登记了临终悔改)就拒(`fail_reason_contradicts_record`):判语不能说一件登记没说的事。
+  `MORTAL_SIN` 同理(2027-01-01):本案已采信的过里要有一条标作大罪 · 未悔;没填大罪小罪的过不算。
   「哪一宗大罪」不在这里选,取本案引用的七宗罪条文(D9,`cited_deadly_sins`),不挂圈号(`8308204` 撤回过)。
 * 希腊 —— 按所选的文书(`greek_account`):《高尔吉亚》`PERJURY` / `INJUSTICE`(524e-525a 的「伪誓与不义的疤痕」,
   可多选);《理想国》`MANY_DEATHS` / `BETRAYAL` / `ENSLAVEMENT`(615b-c);两套都有 `OTHER`。另加必选的
@@ -31,6 +32,7 @@
 from apps.core.problems import Refusal
 from apps.judgment.models import ChineseOffence, GreekAccount, GreekCurability, Verdict
 from apps.souls.models import Civilization
+from apps.souls.record_models import SinGravity
 
 OTHER = "OTHER"
 NOTE_MAX = 500  # 列宽;PostgreSQL 强制 varchar(n),SQLite 不管(CLAUDE.md「SQLITE HIDES」)
@@ -99,12 +101,20 @@ def check(judgment, verdict, civilization, *, reasons, note, account, curability
     if len(note or "") > NOTE_MAX:
         raise FailReasonRefusedError(f"The sentence is longer than {NOTE_MAX} characters", "fail_reason_note_too_long")
     soul = judgment.soul
-    if ("DENIED_IMMORTALITY" in reasons and not soul.denied_immortality) or (
-            "NEUTRAL" in reasons and not soul.neutral_in_life):
+    if ("DENIED_IMMORTALITY" in reasons and not soul.unrepented_heresy) or (
+            "NEUTRAL" in reasons and not soul.neutral_in_life) or (
+            "MORTAL_SIN" in reasons and not admitted_mortal_sin(judgment)):
         raise FailReasonRefusedError("The soul's record does not say this", "fail_reason_contradicts_record")
     if greek and required and not curability:
         raise FailReasonRefusedError("Mark the soul curable or incurable (Gorgias 526b-c)", "curability_required",
                                      choices=list(GreekCurability.values))
+
+
+def admitted_mortal_sin(judgment) -> bool:
+    """这件案子已采信的过里有未悔的大罪(`refuse_against_gravity` 据以拒绝天国与炼狱的同一件事)。"""
+    left_out = list(judgment.evidence_admissions.filter(admitted=False).values_list("record_id", flat=True))
+    return (judgment.soul.current_life_records()
+            .filter(record_type="DEMERIT", sin_gravity=SinGravity.MORTAL).exclude(pk__in=left_out).exists())
 
 
 def apply(judgment, verdict, civilization, *, reasons, note, account, curability) -> None:

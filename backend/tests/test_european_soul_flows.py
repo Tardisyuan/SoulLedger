@@ -137,6 +137,50 @@ def test_a_person_refusing_the_heresy_trial_clears_the_register(eu, was):
     assert _events(soul, "HERESY_TRIAL_DECIDED").get().payload["denied_immortality"] is False
 
 
+def _heretic(soul, repented=None):
+    Soul.objects.filter(pk=soul.pk).update(denied_immortality=True, denial_repented=repented)
+    return Soul.objects.get(pk=soul.pk)
+
+
+@pytest.mark.parametrize(("code", "kind", "case_type"), [
+    ("EU_PURGATORY", "PURGATORY", "PURGATORY_REVIEW"), ("EU_HEAVEN", "BLISS", "CANONIZATION")])
+def test_no_flow_leads_an_unrepented_heretic_to_heaven(eu, code, kind, case_type):
+    """User 2027-01-01: the register may say so after the verdict. Repented, both flows are open again."""
+    soul = _heretic(_standing_in(eu, code, kind))
+    assert _code(soul, case_type) == "heresy_unrepented"
+    assert _code(_heretic(soul, repented=True), case_type) is None
+
+
+def test_a_heresy_registered_while_a_purgatory_review_runs_keeps_the_soul_there(eu):
+    soul = _standing_in(eu, "EU_PURGATORY", "PURGATORY")
+    _realm(eu, "EU_HEAVEN", "BLISS")
+    flow = _start(soul, "PURGATORY_REVIEW")
+    _heretic(soul)
+    _pass(ApprovalWorkflow.objects.get(pk=flow.pk))
+    assert SoulPathEntry.all_objects.get(soul_id=soul.pk, left_at__isnull=True).realm.realm_code == "EU_PURGATORY"
+    assert not _events(soul, "PURGATORY_ASCENDED").exists()
+
+
+def test_the_approver_of_a_heresy_trial_rules_on_the_repentance_too(eu):
+    from apps.workflow.services import decide
+
+    soul, _case = _on_trial(eu)
+    flow = _start(soul, "HERESY_TRIAL")
+    judge = sp.officer("eu_trial_judge", "JUDGE", eu)
+    decide(flow, judge, "PASSED", denial_repented=True)
+    flow.refresh_from_db()
+    while flow.current_node_id is not None:
+        assert flow.complete_node(flow.current_node_id, "PASSED")
+        flow.refresh_from_db()
+    found = Soul.objects.get(pk=soul.pk)
+    assert (found.denied_immortality, found.denial_repented) == (True, True)
+    assert _events(soul, "HERESY_TRIAL_DECIDED").get().payload["denial_repented"] is True
+    # A refused trial finds no denial, so nothing was repented either.
+    other, _case = _on_trial(eu, denied=True)
+    _refuse(_start(_heretic(other, repented=True), "HERESY_TRIAL"))
+    assert Soul.objects.get(pk=other.pk).denial_repented is None
+
+
 def test_a_cancelled_or_system_ended_trial_changes_nothing(eu):
     for end in (lambda flow: flow.terminate(reason="卡死"),
                 lambda flow: flow._finish("REJECTED", timezone.now(), end_reason="SOUL_DEVOURED")):

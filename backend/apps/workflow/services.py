@@ -1048,7 +1048,7 @@ class DecisionRefusedError(Refusal):
 
 
 def decide(workflow: ApprovalWorkflow, user, verdict: str, *, node_id=None, notes: str = "",
-           soul_reason: str = "") -> None:
+           soul_reason: str = "", denial_repented: bool | None = None) -> None:
     """A person's decision on a node: who may decide it, whether it is the stop the flow stands on, owed co-signatures,
     the reasons a refusal needs — then `complete_node` and the soul's timeline, in one transaction; the announcement
     after it commits. Raises `DecisionRefusedError`, and lets the end-of-flow hooks' refusals through (the view
@@ -1105,6 +1105,9 @@ def decide(workflow: ApprovalWorkflow, user, verdict: str, *, node_id=None, note
             raise DecisionRefusedError("驳回必须写理由。", "reason_required")
 
         standing_in = _stands_in(node, user)  # asked before: the decision itself fills the stop
+
+        if denial_repented is not None and passing and workflow.case_type == CaseType.HERESY_TRIAL:
+            subjects.record_repentance(workflow, denial_repented)  # before the last stop ends the trial and reads it
 
         # 决定与给灵魂的理由同一事务(申请状态的同步在 `complete_node` 的 `_finish` 里,也在这个事务里)。
         try:

@@ -45,10 +45,16 @@ def lock_case(soul, case_type) -> None:
         list(_open_original(soul).select_for_update(of=("self",)).order_by("pk"))
 
 
+#: Heaven by way of either flow is closed to a denial of immortality nobody recorded as repented (user 2027-01-01).
+HERESY_REFUSAL = ("heresy_unrepented", "This soul is recorded as denying immortality and not as having repented it")
+
+
 def _serving_in_purgatory(soul):
     term = _purgatory_term(soul.pk)
     if term is None or term.expired_at is not None or not _stands_in(soul, term.destination_realm_id):
         return "purgatory_review_not_serving", "A purgatory review is for a soul serving its term in purgatory now"
+    if soul.unrepented_heresy:
+        return HERESY_REFUSAL
     start = effective_term_start((term.term_start_year, term.term_start_month, term.term_start_day), term.executed_at)
     if not has_served_a_tenth(start, term.sentence_years, hall_today(soul.tenant), term.lost_days):
         return "purgatory_review_too_early", "A purgatory review waits until a tenth of the term has been served"
@@ -58,6 +64,8 @@ def _serving_in_purgatory(soul):
 def _in_heaven_and_not_canonized(soul):
     if soul.canonized_at is not None:
         return "already_canonized", "This soul has already been canonized"
+    if soul.unrepented_heresy:
+        return HERESY_REFUSAL
     heaven = realm_by_code(DispositionService.EU_HEAVEN, tenant_id=soul.tenant_id)
     # SETTLED: the path enters heaven when the disposition is written, before its flow passes and it is executed.
     if (soul.is_residing or soul.current_state != SoulState.SETTLED
@@ -109,8 +117,19 @@ def _canonization_ended(flow, passed, now) -> None:
     EventService.log(soul, "SOUL_CANONIZED", {"workflow_id": str(flow.pk), "canonized_at": now.isoformat()})
 
 
+def record_repentance(flow, repented: bool) -> None:
+    """What an approver of a heresy trial found about repentance before death, written with the decision (its
+    transaction). Read only once the trial upholds the denial; a refused trial clears it (`_heresy_trial_ended`)."""
+    lock_case(flow.soul, CaseType.HERESY_TRIAL)
+    soul = Soul.lock(flow.soul_id)
+    if _case_still_open(soul) is None:
+        soul.denial_repented = repented
+        soul.save(update_fields=["denial_repented"])
+
+
 def _heresy_trial_ended(flow, passed, now) -> None:
-    """The ruling is written to the register: approved confirms the denial of immortality, refused clears it.
+    """The ruling is written to the register: approved confirms the denial of immortality, refused clears it, and with
+    it the repentance (`record_repentance`).
 
     Only while the original case is open. A verdict sealed meanwhile (sealing waits for the trial, `claims
     .assert_concludable`, but a flow from before that rule may still be running) rested on the register as it stood,
@@ -120,9 +139,11 @@ def _heresy_trial_ended(flow, passed, now) -> None:
     applied = _case_still_open(soul) is None
     if applied:
         soul.denied_immortality = passed
-        soul.save(update_fields=["denied_immortality"])
+        soul.denial_repented = soul.denial_repented if passed else None
+        soul.save(update_fields=["denied_immortality", "denial_repented"])
     EventService.log(soul, "HERESY_TRIAL_DECIDED", {
-        "workflow_id": str(flow.pk), "denied_immortality": passed, "applied": applied})
+        "workflow_id": str(flow.pk), "denied_immortality": passed, "denial_repented": soul.denial_repented,
+        "applied": applied})
 
 
 _OUTCOMES = {

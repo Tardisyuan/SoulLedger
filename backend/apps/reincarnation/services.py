@@ -593,6 +593,7 @@ class ReincarnationService:
             soul.origin_region = ""
             soul.baptism = Soul.Baptism.UNRECORDED
             soul.denied_immortality = None
+            soul.denial_repented = None
             soul.neutral_in_life = None
             soul.canonized_at = None
             # 这一世生于转世完成这一天(用户 2026-10-29):birth_* 改成今天,不再留着上一世的出生日。

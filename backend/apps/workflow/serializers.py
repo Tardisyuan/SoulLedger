@@ -1172,6 +1172,8 @@ class WorkflowNodeActionSerializer(serializers.Serializer):
     rejection_reason_for_soul = serializers.CharField(
         required=False, allow_blank=True, default="", max_length=2000
     )
+    # 只对异端审判有意义(用户 2027-01-01):批准「否认灵魂不灭」时,裁定临终是否悔改。省略 = 不改登记;别的流程忽略。
+    denial_repented = serializers.BooleanField(required=False, allow_null=True, default=None)
 
 
 class WorkflowFromJudgmentSerializer(serializers.Serializer):

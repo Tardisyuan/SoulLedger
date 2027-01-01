@@ -2,7 +2,7 @@
  * 灵魂详情身份栏:欧洲灵魂的受洗与否认灵魂不灭(E-2,2026-10-28 用户决定)。
  * 登记了才画;未登记(UNRECORDED / null)不画;别的文明即使字段有值也不画(编辑弹层同样只对欧洲)。
  */
-import { screen } from "@testing-library/react";
+import { cleanup, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import type { Soul } from "@soulledger/core/api";
 
@@ -41,6 +41,14 @@ describe("SoulInfoCard:受洗 / 否认灵魂不灭", () => {
     card({ baptism: "BEFORE_CHRIST", denied_immortality: true } as Partial<Soul>);
     expect(screen.getByTestId("soul-baptism")).toHaveTextContent("受洗生于基督之前");
     expect(screen.getByTestId("soul-denied-immortality")).toHaveTextContent("否认灵魂不灭是");
+  });
+
+  it("临终悔改:登记了否认灵魂不灭、又记了悔改与否才画", () => {
+    card({ denied_immortality: true, denial_repented: true } as Partial<Soul>);
+    expect(screen.getByTestId("soul-denial-repented")).toHaveTextContent("临终悔改是");
+    cleanup();
+    card({ denied_immortality: true, denial_repented: null } as Partial<Soul>);
+    expect(screen.queryByTestId("soul-denial-repented")).toBeNull();
   });
 
   it("否认灵魂不灭登记为「否」也是登记了", () => {

@@ -342,7 +342,7 @@ export interface SystemEventLabels {
   /** 「经地上乐园 · 饮忘川、忆善河」(第五十七批 E-3)。可选,同 `appeal`。 */
   earthlyParadise?: string;
   /** 异端审判裁了什么(2026-12-31);`applied` 为 false = 判决已先落印,登记没改。可选,同 `appeal`。 */
-  heresyRuling?: (denied: boolean, applied: boolean) => string;
+  heresyRuling?: (denied: boolean, applied: boolean, repented?: boolean) => string;
 }
 
 /**
@@ -377,8 +377,9 @@ export function makeSystemEventLabels(t: Translate, civilization?: string | null
     stationReason: (reason) => t("souls.diyu_station.timeline_reason", { reason }),
     escort: via("souls.capture.escort"),
     earthlyParadise: t("souls.timeline.earthly_paradise"),
-    heresyRuling: (denied, applied) =>
-      [t(denied ? "souls.timeline.heresy_upheld" : "souls.timeline.heresy_cleared"), applied ? "" : t("souls.timeline.heresy_not_applied")]
+    heresyRuling: (denied, applied, repented) =>
+      [t(denied ? "souls.timeline.heresy_upheld" : "souls.timeline.heresy_cleared"),
+        denied && repented ? t("souls.timeline.heresy_repented") : "", applied ? "" : t("souls.timeline.heresy_not_applied")]
         .filter(Boolean).join(" · "),
   };
 }
@@ -514,7 +515,7 @@ export function systemEventNote(e: SoulEvent, labels: SystemEventLabels): string
   const p = e.payload as Record<string, unknown>;
   if (e.event_type === "PURGATORY_ASCENDED" && typeof p.through === "string" && p.through) return labels.earthlyParadise;
   if (e.event_type === "HERESY_TRIAL_DECIDED" && typeof p.denied_immortality === "boolean") {
-    return labels.heresyRuling?.(p.denied_immortality, p.applied !== false);
+    return labels.heresyRuling?.(p.denied_immortality, p.applied !== false, p.denial_repented === true);
   }
   // 挪站时官员写的理由(往前、往回都有可能写),全文、不加引号:这是官员写的记录(第六十三批 一)。
   if (e.event_type === "DIYU_STATION_CHANGED" && typeof p.reason === "string" && p.reason.trim() && labels.stationReason) {

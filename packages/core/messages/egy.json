@@ -846,8 +846,7 @@
       "label": "Djed: Ba Mut Hena Khat",
       "UNRECORDED": "Nen Sesh Djer",
       "YES": "Iu",
-      "NO": "Nen",
-      "help": "Djed Em Ankh: Ba Mut Hena Khat (Epicurei, Inf. X). Wedja Nen Menkh: Duat 6 · Haeresis; Isfet Djed Em Duat Khery: Er Isfet Pen. Nen Sebi Netjer: Sebi Netjer Em Duat 7."
+      "NO": "Nen"
     },
     "diyu_station": {
       "move": "Semawy Sekhet…",
@@ -2782,7 +2781,6 @@
     },
     "fail_reason_errors": {
       "curability_required": "Sesh: Pekhret Er Nen Pekhret.",
-      "fail_reason_contradicts_record": "Sesh Ba Nen Djed Pen: Medu Wedja Nen Mi Pen.",
       "fail_reason_invalid": "Khet Pen: Nen En Wedja Wesekhet Pen. Setep Wehem.",
       "fail_reason_not_failed": "Khet Hena Sesh Pekhret: Em «Nen Menkh» Wa.",
       "fail_reason_not_selectable": "Fai Sesh Khet: Nen Setep.",

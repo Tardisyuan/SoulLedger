@@ -132,6 +132,8 @@ Soul fields added 2026-10-28 (`backend/apps/souls/models.py`, `serializers.py`):
 `diyu_station` (read-only; written only by `apps/souls/stations.py` and the station action),
 `birth_continent` (四大部洲, 地府 only, officer-recorded; rewritten by a human rebirth),
 `canonized_at` (read-only, European; set when a 封圣审查 flow is approved, `apps/workflow/subjects.py`; added 2026-12-31),
+`denial_repented` (European only, added 2027-01-01; whether `denied_immortality` was repented before death; null =
+unrecorded; 400 without that denial on record, and cleared with it),
 `neutral_in_life` (European only, Inferno III; null = unrecorded; 400 on any other civilization),
 `ferry_passage` (Greek: `UNBURIED` / `NO_FARE`, blank = may cross) with read-only `ferry_century_passed`
 (an unburied soul dead a hundred years may cross, `apps/souls/acheron.py`).
@@ -237,7 +239,11 @@ path, else 400 `rebirth_continent_not_applicable`.
 - Claiming is limited per officer (409 `claim_limit` with `limit`; `Tenant.judgment_claim_limit`, default 5). Citing needs
   the case claimed (409 `not_claimed`).
 - Europe: a recorded denial of immortality cannot pass (400 `heresy_cannot_pass`) and, failed for it, goes only to the
-  sixth circle (`heresy_goes_to_sixth_circle`).
+  sixth circle (`heresy_goes_to_sixth_circle`). Purgatory takes it only when `denial_repented` is recorded true
+  (400 `heresy_no_purgatory`); unrepented, no purgatory review or canonization starts (409 `heresy_unrepented`) and the
+  soul does not ascend. `POST workflows/{id}/approve_node/` takes an optional `denial_repented` on a heresy trial.
+- Europe: failing for `MORTAL_SIN` needs an admitted demerit marked mortal and unrepented
+  (400 `fail_reason_contradicts_record`).
 - An appeal withdrawn before anybody claims it does not use up a round; in an appeal's flow the officers of the original
   judgment decide no station; refusing any approval station needs `notes` (400 `reason_required`).
 

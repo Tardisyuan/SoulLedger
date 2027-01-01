@@ -894,7 +894,7 @@
       "UNRECORDED": "未记录",
       "YES": "是",
       "NO": "否",
-      "help": "生前主张灵魂随肉体而死（伊壁鸠鲁派，Inf. X）：判有罪时入第六圈（异端），除非引用的罪更深。不是渎神，渎神在第七圈。"
+      "help": "生前主张灵魂随肉体而死（伊壁鸠鲁派，Inf. X）：不能判通过；没登记临终悔改的也不能判炼狱，判不通过入第六圈（异端），除非引用的罪更深。不是渎神，渎神在第七圈。"
     },
     "canonized_at": "封圣日期",
     "neutral_in_life": {
@@ -1024,7 +1024,8 @@
       "earthly_paradise": "经地上乐园 · 饮忘川、忆善河",
       "heresy_upheld": "裁定：否认灵魂不灭，成立",
       "heresy_cleared": "裁定：不成立",
-      "heresy_not_applied": "判决已先落印，登记未改"
+      "heresy_not_applied": "判决已先落印，登记未改",
+      "heresy_repented": "临终悔改"
     },
     "diyu_station_desc": {
       "TUDI_TEMPLE": "亡魂先到土地庙报到，由土地公通报城隍、接引上路。",
@@ -1044,6 +1045,13 @@
     "life_label": {
       "this_life": "此生",
       "this_life_prior": "此生 · 此前另有 {{m}} 世"
+    },
+    "denial_repented": {
+      "label": "临终悔改",
+      "UNRECORDED": "未记录",
+      "YES": "是",
+      "NO": "否",
+      "help": "死前是否收回了「灵魂随肉体而死」的主张（Purg. III）。悔改了的可以判炼狱，仍不能判通过；没悔改或没记录的只能判不通过。"
     }
   },
   "common": {
@@ -1853,7 +1861,8 @@
         "reason_required": "请写明理由。"
       },
       "whose_stop": "这一站归{{who}}裁决，这里只能查看。",
-      "terminate_reason_soul_reads": "灵魂会在 App 里读到这一句。"
+      "terminate_reason_soul_reads": "灵魂会在 App 里读到这一句。",
+      "denial_repented_hint": "死前收回了「灵魂随肉体而死」的，可以判炼狱。不选就保留原来的登记。"
     },
     "verdicts": {
       "passed": "通过",
@@ -1949,7 +1958,8 @@
         "canonization_not_in_heaven": "只有已在天国、归本殿管的灵魂才能发起封圣审查",
         "already_canonized": "这个灵魂已经封圣",
         "heresy_trial_no_open_case": "这个灵魂没有未结的原审，不能发起异端审判",
-        "purgatory_review_too_early": "这个灵魂还没服满炼狱刑期的十分之一，暂时不能发起炼狱复核"
+        "purgatory_review_too_early": "这个灵魂还没服满炼狱刑期的十分之一，暂时不能发起炼狱复核",
+        "heresy_unrepented": "这个灵魂登记为否认灵魂不灭，也没有登记临终悔改，不能发起这种审批"
       }
     },
     "filter": {
@@ -2713,7 +2723,7 @@
       "not_applicable": "不适用于{{verdict}}",
       "blocked": {
         "needs_unbaptised": "只收登记为未受洗的灵魂",
-        "needs_denied_immortality": "只收登记为否认灵魂不灭的灵魂",
+        "needs_denied_immortality": "只收登记为否认灵魂不灭、没有临终悔改的灵魂",
         "needs_neutral_life": "只收登记为中立者的灵魂",
         "needs_baptised": "未受洗或生于基督之前的灵魂不入天国，判通过入林勃"
       },
@@ -2954,7 +2964,7 @@
       "fail_reason_not_failed": "理由和可医标记只随「不过」一起落印。",
       "fail_reason_note_required": "选了「其他」，要写一句。",
       "fail_reason_note_too_long": "这一句不能超过 500 字。",
-      "fail_reason_contradicts_record": "灵魂的登记里没有这一项，判语不能这样写。",
+      "fail_reason_contradicts_record": "灵魂的登记或已采信的过里没有这一条，不能以此为由。",
       "greek_account_required": "先选这一判写在哪一篇：《高尔吉亚》或《理想国》。",
       "curability_required": "加上标记：可医或不可医。",
       "greek_mark_not_applicable": "只有希腊的案子才选文书和可医标记。",
@@ -8214,7 +8224,8 @@
       "wavering_used": "天平已经摇摆过一次，这次必须判：不能再重称，也不能退回重审。",
       "retry_needs_lead": "这件案子已经重审过两次，再重审要由殿管理员落印。",
       "denials_unheard": "42 条否定告白还没听完，全部记录后才能落印。",
-      "heresy_cannot_pass": "这个灵魂登记为否认灵魂不灭，异端成立，不能判通过。"
+      "heresy_cannot_pass": "这个灵魂登记为否认灵魂不灭，异端成立，不能判通过。",
+      "heresy_no_purgatory": "这个灵魂登记为否认灵魂不灭，也没有登记临终悔改：不能判炼狱，只能判不通过。"
     },
     "cross": {
       "title": "去处计划各站",
@@ -9778,7 +9789,9 @@
       "five_heinous_must_fail": "原审罪目是五逆：不能改判通过。",
       "plan_busy_by_civ": {
         "cn": "受刑计划正在重审、永久挂起，或有请求等原判官决定，现在不能改判。"
-      }
+      },
+      "heresy_cannot_pass": "这个灵魂登记为否认灵魂不灭，不能改判通过。",
+      "heresy_no_purgatory": "这个灵魂登记为否认灵魂不灭，也没有登记临终悔改：不能改判炼狱。"
     },
     "decide": {
       "foreign_title": "跨域审判带来的外地站",

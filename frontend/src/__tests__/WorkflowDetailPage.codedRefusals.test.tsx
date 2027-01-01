@@ -108,3 +108,21 @@ it("signed_elsewhere: a review whose stops need different people says so", async
   fireEvent.click(screen.getByRole("button", { name: tZh("workflow.detail.submit_decision") }));
   await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith(tZh("workflow.detail.refusals.signed_elsewhere"), "error"));
 });
+
+it("a heresy trial's approver rules on the repentance; any other flow is not asked", async () => {
+  workflowApi.approveNode.mockImplementation(() => Promise.resolve(WORKFLOW));
+  workflowApi.get.mockResolvedValue({ data: { ...WORKFLOW.data, case_type: "HERESY_TRIAL" } });
+  const view = renderPage();
+  const approve = tZh("workflow.detail.decision.other.approve");
+  fireEvent.click(await screen.findByLabelText(approve));
+  fireEvent.change(screen.getByLabelText(tZh("souls.denial_repented.label")), { target: { value: "YES" } });
+  fireEvent.click(screen.getByRole("button", { name: tZh("workflow.detail.submit_decision") }));
+  await waitFor(() => expect(workflowApi.approveNode).toHaveBeenCalledTimes(1));
+  expect(workflowApi.approveNode.mock.calls[0][2]).toMatchObject({ verdict: "PASSED", denial_repented: true });
+  view.unmount();
+
+  workflowApi.get.mockResolvedValue(WORKFLOW);
+  renderPage();
+  fireEvent.click(await screen.findByLabelText(approve));
+  expect(screen.queryByLabelText(tZh("souls.denial_repented.label"))).toBeNull();
+});

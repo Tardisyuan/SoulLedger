@@ -237,7 +237,10 @@ export type WorkflowCaseTypeOption = Schemas["WorkflowCaseType"];
 
 /** POST approve_node body. WorkflowNodeActionSerializer gives `notes` / `rejection_reason_for_soul` /
  *  `require_reason` defaults, which the unsplit schema shows as required; only `verdict` is. */
-export type NodeDecisionBody = Pick<Schemas["WorkflowNodeAction"], "verdict"> & Partial<Omit<Schemas["WorkflowNodeAction"], "verdict">>;
+export type NodeDecisionBody = Pick<Schemas["WorkflowNodeAction"], "verdict"> & Partial<Omit<Schemas["WorkflowNodeAction"], "verdict">> & {
+  /** 异端审判批准时裁定临终是否悔改;省略 = 不改登记,别的流程忽略。 */
+  denial_repented?: boolean | null;
+};
 
 export const workflowApi = {
   list: (params?: Record<string, string>) => api.get<PaginatedResponse<ApprovalWorkflowListItem>>("/workflows/", { params }),

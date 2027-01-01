@@ -180,6 +180,8 @@ class ProblemCode(StrEnum):
     HEART_ALREADY_WEIGHED = "heart_already_weighed"
     HELD_UNTIL_FATED_DATE = "held_until_fated_date"
     HERESY_CANNOT_PASS = "heresy_cannot_pass"
+    HERESY_NO_PURGATORY = "heresy_no_purgatory"
+    HERESY_UNREPENTED = "heresy_unrepented"
     HERESY_GOES_TO_SIXTH_CIRCLE = "heresy_goes_to_sixth_circle"
     HERESY_TRIAL_NO_OPEN_CASE = "heresy_trial_no_open_case"
     HERESY_TRIAL_OPEN = "heresy_trial_open"

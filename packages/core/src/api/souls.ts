@@ -54,6 +54,8 @@ export interface SoulInput {
   /** 只欧洲:受洗(Limbo)与否认灵魂不灭(第六圈);null = 未记录。 */
   baptism?: SoulBaptism;
   denied_immortality?: boolean | null;
+  /** 只欧洲:否认灵魂不灭的临终悔改;null = 未记录。悔改了才能判炼狱。 */
+  denial_repented?: boolean | null;
   /** 只欧洲:中立者(Inf. III,判有罪且没有引用更深的圈时入地狱前庭);null = 未记录。 */
   neutral_in_life?: boolean | null;
   /** 只希腊:未葬 / 无渡资。 */
@@ -201,6 +203,8 @@ export interface Soul extends SoulBase, ArchiveFields {
   /** 欧洲(review E-2):受洗决定 Limbo;否认灵魂不灭决定第六圈。别的文明恒为 UNRECORDED / null。 */
   baptism?: SoulBaptism;
   denied_immortality?: boolean | null;
+  /** 只欧洲:否认灵魂不灭的临终悔改;null = 未记录。悔改了才能判炼狱。 */
+  denial_repented?: boolean | null;
   /** 只欧洲:中立者(Inf. III,判有罪且没有引用更深的圈时入地狱前庭);null = 未记录。 */
   neutral_in_life?: boolean | null;
   /** 只欧洲:封圣审查通过的时刻;null = 没有封圣。只读。 */

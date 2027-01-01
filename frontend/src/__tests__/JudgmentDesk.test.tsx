@@ -1760,6 +1760,19 @@ describe("v4 第十一批 · 存疑与放进待定、希腊通过选文书", () 
     expect(screen.getByTestId("verdict-bar")).not.toHaveTextContent(tZh("judgment.verdicts.purgatory"));
   });
 
+  it.each([
+    [{}, true],
+    [{ PASSED: "mortal_sin_unrepented", PURGATORY: "mortal_sin_unrepented" }, false],
+  ])("欧洲判不通过:已采信的过里没有未悔的大罪时,这条理由选不了(%j)", async (barred_verdicts, disabled) => {
+    judgmentApi.get.mockResolvedValue({ data: judgment({ civilization: "EUROPEAN", barred_verdicts }) });
+    renderPage();
+    await screen.findAllByRole("radio");
+    fireEvent.keyDown(document.body, { key: "2" });
+    fireEvent.click(toConfirm());
+    const reasons = await screen.findByTestId("reject-reasons");
+    expect((reasons.querySelector('input[value="MORTAL_SIN"]') as HTMLInputElement).disabled).toBe(disabled);
+  });
+
   it("希腊判通过:第 1 步只问写在哪一篇(初始不选、下一步是灰的),第 2 步「通过 · 落印」带上文书", async () => {
     judgmentApi.get.mockResolvedValue({ data: judgment({ civilization: "GREEK" }) });
     renderPage();

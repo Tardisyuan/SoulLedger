@@ -252,6 +252,18 @@ class Soul(ArchivableMixin, AuditUserFields, models.Model):
         ),
     )
 
+    #: Whether that denial was repented before death (user 2027-01-01). Dante's heretics "with the body make the spirit
+    #: die" and never took it back (Inf. X); whoever dies in grace, however late, is purged (CCC 1030, Purg. III:
+    #: Manfred). Read only together with `denied_immortality` (`unrepented_heresy`); null = unrecorded.
+    denial_repented = models.BooleanField(
+        null=True, blank=True, default=None,
+        help_text=(
+            "Whether the denial of immortality was repented before death (Purg. III, CCC 1030). Only purgatory, never "
+            "a PASSED verdict, is open to a denial repented; unrepented or unrecorded it is judged FAILED. "
+            "Null means unrecorded."
+        ),
+    )
+
     #: The vestibule of hell (Inf. III, docs/03_七宗罪与地狱惩罚.md §三): the ignavi, who lived "without infamy
     #: and without praise" — neither for God nor against him. Like the two facts above, a fact about a person and
     #: not a deed: there is nothing they did to cite. A FAILED European soul with it set and no cited circle goes
@@ -619,6 +631,11 @@ class Soul(ArchivableMixin, AuditUserFields, models.Model):
         """0 until the first rebirth, N after the N-th. Equals the
         `cycle_count` of the Reincarnation that began this life."""
         return self.reincarnations.count()
+
+    @property
+    def unrepented_heresy(self) -> bool:
+        """Denied immortality, and nothing recorded says it was repented: the sixth circle's case (Inf. X)."""
+        return bool(self.denied_immortality and not self.denial_repented)
 
     def current_life_records(self):
         """This life's records only. The ledger, the summary endpoint and the

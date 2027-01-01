@@ -11,7 +11,8 @@ import { useI18n } from "@/src/contexts/I18nContext";
  *
  * 规则与后端 `backend/apps/judgment/fail_reasons.py::check`(经结案接口、原审)一一对应,这里只是先拦:
  * - 地府、欧洲、希腊判「不过」必选理由;地府与欧洲恰好一项,希腊可多选。选「其他」要写一句(至多 500 字)。
- * - 欧洲的「否认灵魂不灭」「登记为中立者」读灵魂登记里的事实,登记没有就不能选(`fail_reason_contradicts_record`)。
+ * - 欧洲的「否认灵魂不灭」(没有临终悔改的)「登记为中立者」读灵魂登记里的事实,「未悔的大罪」读已采信的过有没有标大罪 · 未悔;
+ *   没有就不能选(`fail_reason_contradicts_record`)。
  *   这里不列七宗罪:七宗罪对应炼狱七台(docs/03),不对应地狱九圈,而「不过」是下地狱(用户 2026-11-07)。
  * - 希腊判「通过」或「不过」都先选文书(D8:《高尔吉亚》/《理想国》),「不过」再加上必选的可医 / 不可医(D7)。
  *   不可医 = 塔尔塔罗斯、永罚,页面据此不再带去处与年数(`incurable_is_eternal_in_tartarus`)。
@@ -92,6 +93,7 @@ export function RejectReasonPanel({
   onChange,
   deniedImmortality,
   neutralInLife,
+  mortalSin,
   falseConfessions = [],
 }: {
   civilization: string;
@@ -102,6 +104,8 @@ export function RejectReasonPanel({
   /** 灵魂登记里的两个事实(欧洲两项理由读它们);没登记 = 不能选。 */
   deniedImmortality?: boolean | null;
   neutralInLife?: boolean | null;
+  /** 已采信的过里有一条标作大罪 · 未悔。 */
+  mortalSin?: boolean;
   /** 埃及:记为「不实」的否定告白(序号与原文)。 */
   falseConfessions?: readonly { ordinal: number; text: string }[];
 }) {
@@ -118,7 +122,7 @@ export function RejectReasonPanel({
     onChange({ ...value, reasons, note: reasons.includes(OTHER) ? value.note : "" });
   };
   const recordLacks = (code: string) =>
-    (code === "DENIED_IMMORTALITY" && !deniedImmortality) || (code === "NEUTRAL" && !neutralInLife);
+    (code === "DENIED_IMMORTALITY" && !deniedImmortality) || (code === "NEUTRAL" && !neutralInLife) || (code === "MORTAL_SIN" && !mortalSin);
 
   const choice = (code: string, label: string, aside?: string) => {
     const lacks = civilization === "EUROPEAN" && recordLacks(code);

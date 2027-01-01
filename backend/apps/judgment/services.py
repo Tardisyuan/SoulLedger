@@ -411,7 +411,7 @@ class JudgmentConclusionService:
 
             # 「否认灵魂不灭」这条理由只有一个去处:第六圈(用户 2027-01-01;Inf. X.13-15)。自动路由会让引用过的更深一圈
             # 胜出,判官也可能另选一扇门;灵魂没有这项登记的,理由在下面的 `check` 里拒。
-            if (verdict == Verdict.FAILED and "DENIED_IMMORTALITY" in fail_reasons and judgment.soul.denied_immortality
+            if (verdict == Verdict.FAILED and "DENIED_IMMORTALITY" in fail_reasons and judgment.soul.unrepented_heresy
                     and judgment.kind == JudgmentKind.ORIGINAL):
                 sixth = realm_by_code(DispositionService.EU_HELL_CIRCLES[DispositionService.EU_HERESY_CIRCLE],
                                       tenant_id=judgment.tenant_id)
