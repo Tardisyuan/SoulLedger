@@ -171,6 +171,26 @@ def test_verdicts_dispositions_transfers_and_permission_changes_are_kept_forever
     assert _alive(AuditLog, [pk]) == ({pk} if kept else set())
 
 
+@pytest.mark.parametrize("changes, kept", [
+    ({"role": ["JUDGE", "ADMIN"]}, True),
+    ({"extra_roles": [[], ["WF_CLERK"]]}, True),
+    ({"organization": ["A - 甲", "B - 乙"], "email": ["a@x", "b@x"]}, True),
+    ({"email": ["a@x", "b@x"]}, False),
+    ({}, False),
+    (None, False),  # NULL must not fall out of the exclude() as "unknown" and stay for ever
+])
+def test_an_officers_change_of_role_is_kept_as_the_permission_timeline_shows_it(cn_tenant, settings, changes, kept):
+    """R6-N3: written as `user` / UPDATE, so the resource name alone let it go after a year."""
+    from apps.audit.retention import OFFICER_GRANTS
+
+    settings.AUDIT_LOG_RETENTION_DAYS = 365
+    pk = _audit(cn_tenant, OLD, tag="user")
+    AuditLog.objects.filter(pk=pk).update(action="UPDATE", changes=changes)
+    assert AuditLog.objects.filter(OFFICER_GRANTS, pk=pk).exists() is kept
+    prune_logs(cn_tenant)
+    assert _alive(AuditLog, [pk]) == ({pk} if kept else set())
+
+
 def test_the_jobs_are_in_the_schedule_registry():
     from apps.scheduler import registry
 

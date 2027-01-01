@@ -18,6 +18,7 @@ import { renderWithProviders } from "./support/render";
 jest.mock("@soulledger/core/api", () => ({
   auditApi: { timeline: jest.fn(), actions: jest.fn() },
   permApi: { roles: { list: jest.fn(async () => ({ data: [{ id: 9, name: "WF_CLERK", display_name: "书吏" }] })) } },
+  organizationsApi: { all: jest.fn(async () => [{ id: 3, code: "ROOT_CN_DIYU", name: "阎罗王殿", name_en: "The Fifth Court" }]) },
 }));
 const { auditApi } = jest.requireMock("@soulledger/core/api") as {
   auditApi: { timeline: jest.Mock; actions: jest.Mock };
@@ -179,6 +180,19 @@ it("a custom role by its display name, and a hall move in words, not column name
     `${tZh("audit.timeline.civilization")}${tZh("tenant.civilizations.CHINESE")} → ${tZh("tenant.civilizations.GREEK")}`,
     `${tZh("users.migrate_civ.reason")}人手`,
   ]);
+});
+
+it("a unit by its name, never the code it is recorded with; its present name for a reader of the units", async () => {
+  const change = { data: [log({ resource: "user", resource_id: "88", resource_label: "lu_pan", changes: { organization: ["OLD - 旧司", "ROOT_CN_DIYU - 第五殿"] } })] };
+  auditApi.timeline.mockResolvedValue(change);
+  const { unmount } = renderRoute(); // audit.read only: the recorded name
+  expect(await screen.findByTestId("timeline-change")).toHaveTextContent("旧司 → 第五殿");
+  expect(screen.getByTestId("timeline-change")).not.toHaveTextContent("ROOT_CN_DIYU");
+  unmount();
+
+  mockUser = { id: 1, username: "mod", role: "MODERATOR", permissions: ["audit.read", "org.read"] };
+  renderRoute();
+  await waitFor(() => expect(screen.getByTestId("timeline-change")).toHaveTextContent("旧司 → 阎罗王殿"));
 });
 
 it("a create has no before: field names only, hollow dot", async () => {

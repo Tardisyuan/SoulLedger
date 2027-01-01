@@ -45,7 +45,12 @@ _PERMANENT_RESOURCES = "|".join((
 ))
 _PERMANENT_PATTERN = rf"(^|,)({_PERMANENT_RESOURCES})([.,]|$)"
 
-PERMANENT_AUDIT_ROWS = Q(resource__regex=_PERMANENT_PATTERN) | Q(action="PERMISSION_CHANGE")
+#: What an officer may do also follows from their role, extra roles and unit (DECISIONS 5-U7): a `user` row that changed
+#: one of these is a permission change, on the permission timeline (`views.py::timeline`) and here alike. A `user` row
+#: about anything else (a display name, an e-mail) is not.
+OFFICER_GRANTS = Q(resource="user", changes__has_any_keys=["role", "extra_roles", "organization"])
+
+PERMANENT_AUDIT_ROWS = Q(resource__regex=_PERMANENT_PATTERN) | Q(action="PERMISSION_CHANGE") | OFFICER_GRANTS
 
 
 def retention_days(name: str) -> int:
