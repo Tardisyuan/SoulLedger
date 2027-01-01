@@ -49,14 +49,14 @@ it("counts down to the opening without asking again, then shows its turn, then t
   });
   await open();
   expect(text("room-countdown")).toBe("01:30");
-  expect(text("room-rule")).toBe(zh("seat.prequeue_rule"));
+  expect(text("room-rule_draw")).toBe(zh("seat.rule_draw"));
   await pass(60);
   expect(text("room-countdown")).toBe("00:30");
   expect(asked(calls)).toBe(1);
   await pass(30); // the opening: asked again within a second or so
   expect(text("room-opens")).toBe(zh("seat.numbering"));
   await pass(2);
-  expect(text("room-ahead")).toBe(zh("seat.ahead", { n: "240" }));
+  expect(text("room-ahead")).toBe("240");
   expect(text("room-estimate")).toBe(zh("seat.estimate_minutes", { n: "2" }));
   expect(text("room-left")).toBe(zh("seat.left_tight", { n: "50" }));
   expect(screen.getByTestId("room-bar").props.accessibilityValue.now).toBe(0);
@@ -77,16 +77,16 @@ it("keeps what it knows when nginx answers a crowd, and when the connection drop
   await open();
   expect(text("room-gate")).toBe(zh("seat.numbering"));
   await pass(4);
-  expect(text("room-ahead")).toBe(zh("seat.ahead", { n: "9" }));
+  expect(text("room-ahead")).toBe("9");
   expect(text("room-left")).toBe(zh("seat.grab_left", { n: "20" }));
   await pass(6);
-  expect(text("room-ahead")).toBe(zh("seat.ahead", { n: "9" }));
+  expect(text("room-ahead")).toBe("9");
   expect(screen.queryByTestId("room-lost")).toBeNull();
   await pass(4);
-  expect(text("room-ahead")).toBe(zh("seat.ahead", { n: "9" }));
+  expect(text("room-ahead")).toBe("9");
   expect(text("room-lost")).toBe(zh("seat.reconnecting"));
   await pass(6);
-  expect(text("room-ahead")).toBe(zh("seat.ahead", { n: "4" }));
+  expect(text("room-ahead")).toBe("4");
   expect(screen.queryByTestId("room-lost")).toBeNull();
 });
 
@@ -111,7 +111,7 @@ it("any other refusal is said, and can be tried again", async () => {
   expect(text("room-error")).toBe(zh("errors.soup_not_taken"));
   fireEvent.press(screen.getByText(zh("common.retry")));
   await pass(1);
-  expect(text("room-ahead")).toBe(zh("seat.ahead", { n: "1" }));
+  expect(text("room-ahead")).toBe("1");
 });
 
 it("stops asking once the page is left", async () => {
