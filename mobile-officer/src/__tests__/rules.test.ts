@@ -144,6 +144,9 @@ describe("a pushed item someone else already settled", () => {
     expect(handledNotice({ actionable: false, state: "already_handled", handled_by: null })).toEqual({ kind: "handled", name: null });
     expect(handledNotice({ actionable: false, state: "deadline_passed", handled_by: null })).toEqual({ kind: "deadline_passed" });
     expect(handledNotice({ actionable: false, state: "permission_changed", handled_by: null })).toEqual({ kind: "permission_changed" });
+    expect(handledNotice({ actionable: false, state: "original_judge", handled_by: null })).toEqual({ kind: "original_judge" });
+    expect(handledNotice({ actionable: false, state: "signed_elsewhere", handled_by: null })).toEqual({ kind: "signed_elsewhere" });
+    expect(failureReasonKey("original_judge")).toBe("officer_app.confirm.reasons.original_judge");
   });
 });
 

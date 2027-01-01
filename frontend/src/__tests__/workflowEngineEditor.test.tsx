@@ -110,7 +110,8 @@ jest.mock("@/src/contexts/I18nContext", () => ({
     locale: "zh-Hans",
   }),
 }));
-jest.mock("@/src/contexts/ToastContext", () => ({ useToast: () => ({ showToast: jest.fn() }) }));
+const mockShowToast = jest.fn();
+jest.mock("@/src/contexts/ToastContext", () => ({ useToast: () => ({ showToast: mockShowToast }) }));
 
 import WorkflowEditor from "@/src/components/workflow/WorkflowEditor";
 import { savedTemplateToFlow, type TemplateNode } from "@/src/components/workflow/workflowEditorGraph";

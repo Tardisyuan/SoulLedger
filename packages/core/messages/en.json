@@ -1813,7 +1813,8 @@
         "final_review_required": "Advancing cannot pass the final review: it has to be decided by its approver.",
         "own_sealed_case": "You sealed the verdict in this case, so someone else has to advance or escalate it.",
         "signed_elsewhere": "You already decided another stop of this workflow: each stop needs a different person.",
-        "no_approver": "This stop names no approver, so nobody can decide it. Escalate to move the workflow on, and set an approver for this stop in the template."
+        "no_approver": "This stop names no approver, so nobody can decide it. Escalate to move the workflow on, and set an approver for this stop in the template.",
+        "original_judge": "You made or handled the original ruling, so every stop of this appeal must be decided by someone else."
       },
       "not_your_stop": "This stop is not yours to decide; you can only view it.",
       "end_stop": "The workflow has reached its end node; there is nothing to decide here.",
@@ -9147,7 +9148,8 @@
         "permission_changed": "Your permissions changed",
         "network": "Network error",
         "other": "The server didn’t accept it",
-        "signed_elsewhere": "You already decided another stop of this workflow, so someone else must decide this one"
+        "signed_elsewhere": "You already decided another stop of this workflow, so someone else must decide this one",
+        "original_judge": "You made or handled the original ruling, so someone else must decide this appeal"
       },
       "requester": "the requester",
       "approve_body": {

@@ -101,6 +101,12 @@ it("five_heinous_must_fail on approval reads as its own sentence", async () => {
   );
 });
 
+it.each(["original_judge", "signed_elsewhere"])("%s: the page says why instead of naming the stop's role", async (reason) => {
+  workflowApi.get.mockResolvedValue({ data: { ...WORKFLOW.data, can_approve: false, blocked_reason: reason } });
+  renderPage();
+  expect(await screen.findByTestId("workflow-no-decision")).toHaveTextContent(tZh(`workflow.detail.refusals.${reason}`));
+});
+
 it("signed_elsewhere: a review whose stops need different people says so", async () => {
   workflowApi.approveNode.mockImplementation(() => refused("signed_elsewhere", "You can't approve this step"));
   renderPage();

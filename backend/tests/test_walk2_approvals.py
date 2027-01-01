@@ -145,6 +145,7 @@ def test_no_two_stops_are_decided_by_one_person(case_type):
 
     refused = _decide(one, second)
     assert (refused.status_code, refused.data["code"]) == (403, "signed_elsewhere")
+    assert "指定的审批人" not in refused.data["detail"]
     assert _decide(two, second).status_code == 200
 
     # Both judges have decided a stop: the third is the administrator's, and it is audited.
@@ -153,6 +154,26 @@ def test_no_two_stops_are_decided_by_one_person(case_type):
     assert WorkflowService.designated_users(third, hall.pk) == [admin]
     assert _decide(admin, third).status_code == 200
     assert AuditLog.objects.filter(resource="workflow.stand_in", user=admin).count() == 1
+
+
+def test_whoever_gave_the_original_verdict_is_told_that_and_not_that_the_stop_is_another_role_s():
+    """R2-新9. The stop IS the judge's role: "only the approver this stop names" was false."""
+    hall = sp.tenant("EU_HEAVEN_HELL")
+    judge, other = sp.officer("w2_judge", "JUDGE", hall), sp.officer("w2_other", "JUDGE", hall)
+    flow, [stop] = _flow(hall, "JUDGE", case_type="APPEAL")
+    flow.judgment = Judgment.objects.create(soul=flow.soul, civilization="EUROPEAN", court="—", tenant=hall,
+                                            concluded_by=judge)
+    flow.save(update_fields=["judgment"])
+
+    def reason(user):
+        return officer_client(user).get(f"/api/v1/workflows/{flow.pk}/").data["blocked_reason"]
+
+    assert (reason(judge), reason(other)) == ("original_judge", None)
+    refused = _decide(judge, stop)
+    assert (refused.status_code, refused.data["code"]) == (403, "original_judge")
+    assert "指定的审批人" not in refused.data["detail"]
+    item = officer_client(judge).get(f"/api/v1/officer-app/items/approval/{flow.pk}/").data
+    assert (item["actionable"], item["state"]) == (False, "original_judge")
 
 
 def test_other_flows_may_still_be_walked_by_one_judge():

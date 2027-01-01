@@ -14,6 +14,7 @@ from apps.core.locale import locale_from_context
 from apps.core.problems import Problem
 from apps.core.reason import StrictTextField
 from apps.core.tenant_fields import tenant_scoped
+from apps.workflow.decision_codes import SAID, block_for
 from apps.workflow.models import (
     ApprovalNode,
     ApprovalWorkflow,
@@ -895,6 +896,7 @@ class ApprovalWorkflowSerializer(serializers.ModelSerializer):
     history = serializers.SerializerMethodField()
     can_adjust = serializers.SerializerMethodField()
     can_approve = serializers.SerializerMethodField()
+    blocked_reason = serializers.SerializerMethodField()
     sealed_by_me = serializers.SerializerMethodField()
     refusal_outcome = serializers.SerializerMethodField()
     cross_judgment_id = serializers.SerializerMethodField()
@@ -950,6 +952,16 @@ class ApprovalWorkflowSerializer(serializers.ModelSerializer):
         if node is None or user is None or not obj.is_current(node):
             return False
         return decision_codes.block_for(node, user) is None
+
+    @extend_schema_field(serializers.ChoiceField(choices=list(SAID), allow_null=True))
+    def get_blocked_reason(self, obj):
+        """Why the requester may not decide the current stop although its role may be theirs; null = no such reason."""
+        user = getattr(self.context.get("request"), "user", None)
+        node = obj.current_node
+        if node is None or user is None or not user.is_authenticated or node.status != NodeStatus.PENDING:
+            return None
+        blocked = block_for(node, user)
+        return blocked[0] if blocked and blocked[0] in SAID else None
 
     @extend_schema_field(serializers.BooleanField())
     def get_sealed_by_me(self, obj):
@@ -1011,6 +1023,7 @@ class ApprovalWorkflowSerializer(serializers.ModelSerializer):
             "history",
             "can_adjust",
             "can_approve",
+            "blocked_reason",
             "sealed_by_me",
             "refusal_outcome",
             "cross_judgment_id",
