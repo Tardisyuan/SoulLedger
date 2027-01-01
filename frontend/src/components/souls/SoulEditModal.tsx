@@ -327,35 +327,37 @@ function SoulEditForm({ isOpen, onClose, soul, onUpdated }: SoulEditModalProps) 
         )}
 
         {hasInfernoFacts && (
-          <div className="space-y-1">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
-              <SelectField
-                id={baptismId}
-                label={t("souls.baptism.label")}
-                value={baptism}
-                onChange={(e) => setBaptism(e.target.value as SoulBaptism)}
-                disabled={updateMutation.isPending}
-                options={(["UNRECORDED", "BAPTISED", "UNBAPTISED", "BEFORE_CHRIST"] as const).map((v) => ({
-                  value: v,
-                  label: t(`souls.baptism.${v}`),
-                }))}
-              />
-              <SelectField
-                id={deniedId}
-                label={t("souls.denied_immortality.label")}
-                value={deniedImmortality === null ? "UNRECORDED" : deniedImmortality ? "YES" : "NO"}
-                onChange={(e) => setDeniedImmortality(e.target.value === "UNRECORDED" ? null : e.target.value === "YES")}
-                disabled={updateMutation.isPending}
-                options={(["UNRECORDED", "YES", "NO"] as const).map((v) => ({
-                  value: v,
-                  label: t(`souls.denied_immortality.${v}`),
-                }))}
-              />
+          <div className="space-y-3">
+            <div className="space-y-1">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
+                <SelectField
+                  id={baptismId}
+                  label={t("souls.baptism.label")}
+                  value={baptism}
+                  onChange={(e) => setBaptism(e.target.value as SoulBaptism)}
+                  disabled={updateMutation.isPending}
+                  options={(["UNRECORDED", "BAPTISED", "UNBAPTISED", "BEFORE_CHRIST"] as const).map((v) => ({
+                    value: v,
+                    label: t(`souls.baptism.${v}`),
+                  }))}
+                />
+                <SelectField
+                  id={deniedId}
+                  label={t("souls.denied_immortality.label")}
+                  value={deniedImmortality === null ? "UNRECORDED" : deniedImmortality ? "YES" : "NO"}
+                  onChange={(e) => setDeniedImmortality(e.target.value === "UNRECORDED" ? null : e.target.value === "YES")}
+                  disabled={updateMutation.isPending}
+                  options={(["UNRECORDED", "YES", "NO"] as const).map((v) => ({
+                    value: v,
+                    label: t(`souls.denied_immortality.${v}`),
+                  }))}
+                />
+              </div>
+              <p className="m-0 text-xs text-[oklch(var(--color-ink-muted))]">{t("souls.baptism.help")}</p>
+              <p className="m-0 text-xs text-[oklch(var(--color-ink-muted))]">{t("souls.denied_immortality.help")}</p>
             </div>
-            <p className="m-0 text-xs text-[oklch(var(--color-ink-muted))]">{t("souls.baptism.help")}</p>
-            <p className="m-0 text-xs text-[oklch(var(--color-ink-muted))]">{t("souls.denied_immortality.help")}</p>
             {deniedImmortality && (
-              <>
+              <div className="space-y-1">
                 <SelectField
                   id={repentedId}
                   label={t("souls.denial_repented.label")}
@@ -368,20 +370,22 @@ function SoulEditForm({ isOpen, onClose, soul, onUpdated }: SoulEditModalProps) 
                   }))}
                 />
                 <p className="m-0 text-xs text-[oklch(var(--color-ink-muted))]">{t("souls.denial_repented.help")}</p>
-              </>
+              </div>
             )}
-            <SelectField
-              id={neutralId}
-              label={t("souls.neutral_in_life.label")}
-              value={neutralInLife === null ? "UNRECORDED" : neutralInLife ? "YES" : "NO"}
-              onChange={(e) => setNeutralInLife(e.target.value === "UNRECORDED" ? null : e.target.value === "YES")}
-              disabled={updateMutation.isPending}
-              options={(["UNRECORDED", "YES", "NO"] as const).map((v) => ({
-                value: v,
-                label: t(`souls.neutral_in_life.${v}`),
-              }))}
-            />
-            <p className="m-0 text-xs text-[oklch(var(--color-ink-muted))]">{t("souls.neutral_in_life.help")}</p>
+            <div className="space-y-1">
+              <SelectField
+                id={neutralId}
+                label={t("souls.neutral_in_life.label")}
+                value={neutralInLife === null ? "UNRECORDED" : neutralInLife ? "YES" : "NO"}
+                onChange={(e) => setNeutralInLife(e.target.value === "UNRECORDED" ? null : e.target.value === "YES")}
+                disabled={updateMutation.isPending}
+                options={(["UNRECORDED", "YES", "NO"] as const).map((v) => ({
+                  value: v,
+                  label: t(`souls.neutral_in_life.${v}`),
+                }))}
+              />
+              <p className="m-0 text-xs text-[oklch(var(--color-ink-muted))]">{t("souls.neutral_in_life.help")}</p>
+            </div>
           </div>
         )}
 
