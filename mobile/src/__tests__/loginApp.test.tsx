@@ -679,7 +679,7 @@ describe("B2 · 面容 / 指纹 after the first sign-in", () => {
 
   it("says 指纹 on a phone without face recognition", async () => {
     bioMod.__state.enrolled = true;
-    bioMod.__state.types = [1];
+    bioMod.__state.types = [1, 2]; // an Android with both sensors: named by the finger
     await firstSignIn();
     expect(await screen.findByText("下次用指纹登录？")).toBeTruthy();
   });

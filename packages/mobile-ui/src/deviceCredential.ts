@@ -43,7 +43,12 @@ export async function readBiometry(): Promise<Biometry> {
     ]);
     return (cached = {
       enrolled: hardware && enrolled,
-      wordKey: types.includes(LocalAuthentication.AuthenticationType.FACIAL_RECOGNITION) ? "soul_app.bio.face" : "soul_app.bio.finger",
+      // The phone names its sensors, not what is enrolled. An iPhone has one; an Android with both is used by fingerprint
+      // (its face unlock is rarely strong enough for the key), so the face is named only where it is the only one.
+      wordKey:
+        types.includes(LocalAuthentication.AuthenticationType.FACIAL_RECOGNITION) && !types.includes(LocalAuthentication.AuthenticationType.FINGERPRINT)
+          ? "soul_app.bio.face"
+          : "soul_app.bio.finger",
     });
   } catch {
     return { enrolled: false, wordKey: "soul_app.bio.finger" };
