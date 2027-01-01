@@ -8,14 +8,16 @@ A held place is three columns on the approved `RebirthApplication` (`seat_month`
 table: one application is one soul's one life. The rebirth moves it to the `Reincarnation` row (`quota_month` /
 `quota_source`), so a place of January used in February still counts against January.
 
-WHO GETS A PLACE is decided in PostgreSQL, under the hall's row lock. Redis only stands at the door (`_ticket`): at the
-opening it lets in as many as there are places, and tells the rest at once that they are gone, so a crowd does not
-queue on that lock holding the connections everybody else needs. Without Redis the crowd queues and the count is as right.
+WHO GETS A PLACE is decided in PostgreSQL, under the hall's row lock. Redis only keeps the waiting room
+before it (`_enter`): whoever presses gets a number, the numbers go in a batch at a time, and those beyond the places
+left are told at once that they are gone. So a crowd does not queue on that lock holding the connections everybody else
+needs. Without Redis the crowd queues there and the count is as right.
 
 LOCK ORDER: soul, then hall. Never lock another soul while holding a hall row, so the daily allotment takes one
 transaction per soul.
 """
 import datetime
+import math
 
 from django.conf import settings
 from django.db import transaction
@@ -43,16 +45,18 @@ SEAT_REFUSALS = {
     "rebirth_path_unlimited": "This path has no limit this month; no place is needed.",
     "rebirth_grab_not_open": "This month's open places are not released yet.",
     "rebirth_grab_full": "This month's open places are all taken.",
-    "rebirth_grab_busy": "Many are asking at this moment; ask again in a second.",
+    "rebirth_grab_busy": "Places are left and others are before the soul; ask again in `retry_after` seconds.",
     "rebirth_seat_required": "Souls ahead in line come first; the places left are for them or to be taken in the App.",
 }
 HOLD = datetime.timedelta(days=7)
-#: Seconds one count of tickets is good for; then it is counted again from the database. A place given back, a raised
-#: limit or a ticket lost in a crash is open to all again after that.
-TICKET_SECONDS = 5
-#: Tickets one count hands out at most, however many places are left: about what the hall's lock serves in that time
-#: (measured 2027-01-01). The rest are told to ask again, not that the places are gone.
-MAX_TICKETS = 100
+#: The waiting room lets the next batch in this often, counting the places left anew each time.
+BATCH_SECONDS = 5
+#: Souls in one batch at most: about what the hall's lock serves in that time (measured 2027-01-01).
+BATCH = 100
+#: A number lapses when its soul has not asked for this long; an empty room starts again at 1.
+ROOM_SECONDS = 60
+#: The longest a waiting soul is told to stay quiet: well inside `ROOM_SECONDS`.
+MAX_WAIT = 20
 #: A line longer than this is numbered once every `LINE_SECONDS` and read from Redis: counting those ahead costs more
 #: the longer the line, and at the opening everybody in it looks.
 LONG_LINE = 1000
@@ -62,8 +66,8 @@ LINE_SECONDS = 30
 class SeatRefused(Problem):
     """409, nothing written: the soul stays REINCARNATING."""
 
-    def __init__(self, code):
-        super().__init__(409, code, SEAT_REFUSALS[code])
+    def __init__(self, code, **extra):
+        super().__init__(409, code, SEAT_REFUSALS[code], **extra)
 
 
 def _month(hall) -> datetime.date:
@@ -224,30 +228,48 @@ def _open_limit(hall, form) -> int:
     return limit
 
 
-def _ticket(hall, form, limit) -> str:
-    """One of the tickets for the places left, or `rebirth_grab_full` (`rebirth_grab_busy` when more places are left than
-    tickets). A ticket is no place, only leave to ask for one. The key carries its own window, so a count never
-    outlives it."""
-    key = f"rebirth-grab:{hall.pk}:{form}:{int(timezone.now().timestamp() // TICKET_SECONDS)}"
-    if data_cache.get(key) is None:
+def _enter(hall, form, limit, soul) -> str:
+    """Past the waiting room, or `rebirth_grab_busy` with how many are `ahead`, or `rebirth_grab_full`. Being let in is no
+    place, only leave to ask for one. A soul that was let in and never came leaves its place to the next batch."""
+    room = f"rebirth-room:{hall.pk}:{form}"
+    mine = f"{room}:{soul.pk}"
+    now = timezone.now().timestamp()
+    if data_cache.add(f"{room}:{int(now // BATCH_SECONDS)}", 1, BATCH_SECONDS * 2):  # one caller opens the door for all
         places = left(hall, form, limit)["grab"]
-        data_cache.add(f"{key}:places", places, TICKET_SECONDS * 2)
-        data_cache.add(key, min(places, MAX_TICKETS), TICKET_SECONDS * 2)
-    try:
-        n = data_cache.decr(key)
-    except ValueError:  # evicted between the two calls
-        n = None
-    if n is not None and n < 0:
-        more = (data_cache.get(f"{key}:places") or 0) > MAX_TICKETS
-        raise SeatRefused("rebirth_grab_busy" if more else "rebirth_grab_full")
-    return key
+        batch = min(places, BATCH)
+        # Never ahead of the numbers given out: quiet minutes do not add up to one big batch.
+        gone_in = min(data_cache.get(f"{room}:in") or 0, data_cache.get(f"{room}:given") or 0)
+        data_cache.set(f"{room}:in", gone_in + batch, ROOM_SECONDS)
+        data_cache.set(f"{room}:later", places - batch, ROOM_SECONDS)
+        data_cache.touch(f"{room}:given", ROOM_SECONDS)
+    number = data_cache.get(mine)
+    if number is None:
+        data_cache.add(f"{room}:given", 0, ROOM_SECONDS)
+        try:
+            number = data_cache.incr(f"{room}:given")
+        except ValueError:  # evicted between the two calls
+            number = None
+    if number is None:  # no Redis, no waiting room
+        return room
+    ahead = number - (data_cache.get(f"{room}:in") or 0)
+    if ahead <= 0:
+        data_cache.delete(mine)
+        return room
+    later = data_cache.get(f"{room}:later")  # None: the first batch is being counted this moment
+    if later is not None and ahead > later:
+        data_cache.delete(mine)
+        _bump(f"{room}:given", -1)  # a number nobody holds would keep later souls waiting for it
+        raise SeatRefused("rebirth_grab_full")
+    data_cache.set(mine, number, ROOM_SECONDS)
+    wait = 1 if later is None else BATCH_SECONDS - now % BATCH_SECONDS + (ahead - 1) // BATCH * BATCH_SECONDS
+    raise SeatRefused("rebirth_grab_busy", ahead=ahead, retry_after=min(math.ceil(wait), MAX_WAIT))
 
 
-def _return_ticket(key):
+def _bump(key, by):
     try:
-        data_cache.incr(key)
+        data_cache.incr(key, by)
     except ValueError:
-        pass  # its window is over
+        pass  # the room has emptied since
 
 
 def grab(soul_id) -> dict:
@@ -255,7 +277,7 @@ def grab(soul_id) -> dict:
     that can be refused without a lock is, first; the locked half asks it all again."""
     soul = Soul.all_objects.select_related("tenant").get(pk=soul_id)
     form = _may_grab(soul).desired_form
-    ticket = _ticket(soul.tenant, form, _open_limit(soul.tenant, form))
+    room = _enter(soul.tenant, form, _open_limit(soul.tenant, form), soul)
     try:
         with transaction.atomic():
             soul = Soul.lock(soul_id)
@@ -268,7 +290,7 @@ def grab(soul_id) -> dict:
             _hold(application, soul, SeatSource.GRAB)
     except Exception as refused:
         if getattr(refused, "code", None) != "rebirth_grab_full":
-            _return_ticket(ticket)
+            _bump(f"{room}:in", 1)  # the next in line goes in instead
         raise
     return state_of(soul)
 

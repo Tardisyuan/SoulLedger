@@ -8,6 +8,7 @@ B16/B17 backup encryption and the wider restore drill: test_backup_scripts.py.
 B18/B19 Redis keeps its queue across a recreate, its healthcheck authenticates, every
     *_RETENTION_DAYS settings.py reads reaches the containers, the worker pool is sized.
 """
+import json
 import os
 import re
 import subprocess
@@ -266,3 +267,18 @@ def test_deployment_doc_says_the_keys_live_apart_from_the_backups():
     for name in ("ENCRYPTION_KEY", "ENCRYPTION_KEY_FALLBACKS", "SECRET_KEY", "SECRET_KEY_FALLBACKS",
                  "BACKUP_AGE_RECIPIENT", "BACKUP_AGE_IDENTITY"):
         assert name in section, name
+
+
+def test_nginx_answers_for_the_grabs_waiting_room_with_its_code():
+    """What is over the rate on the grab's exact path never reaches Django: the App waits on this code all the same."""
+    from django.urls import reverse
+
+    from apps.core.problem_codes import PROBLEM_CODES
+
+    conf = NGINX_CONF.read_text()
+    block = conf[conf.index(f"location = {reverse('me-rebirth-seat')} {{"):]
+    assert 'limit_req_zone "grab" zone=grab_limit' in conf  # nginx does not count an empty key
+    assert "limit_req zone=grab_limit" in block[:block.index("}")]
+    assert "error_page 429 = @grab_busy;" in block[:block.index("}")]
+    answer = json.loads(re.search(r"location @grab_busy \{.*?return 409 '(.*?)';", conf, re.S).group(1))
+    assert answer["code"] == "rebirth_grab_busy" and answer["code"] in PROBLEM_CODES and answer["retry_after"] > 0

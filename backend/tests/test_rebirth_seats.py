@@ -95,7 +95,7 @@ def _two_in_line(cn_tenant):
 
 
 def test_once_the_places_are_gone_nobody_waits_for_the_halls_lock(cn_tenant, at, monkeypatch):
-    """Mutation: drop `_ticket` -> the second soul reaches the lock."""
+    """Mutation: drop `_enter` -> the second soul reaches the lock."""
     first, second = _two_in_line(cn_tenant)
     assert first.post(SEAT).status_code == 200
 
@@ -105,13 +105,13 @@ def test_once_the_places_are_gone_nobody_waits_for_the_halls_lock(cn_tenant, at,
     with monkeypatch.context() as m:
         m.setattr(seats, "_lock_hall", reached)
         assert second.post(SEAT).data["code"] == "rebirth_grab_full"
-    # A raised limit is open to all once the tickets are counted again.
+    # A raised limit is open to all once the places are counted again.
     _limit(cn_tenant, 4)
-    at(OPEN + datetime.timedelta(seconds=seats.TICKET_SECONDS))
+    at(OPEN + datetime.timedelta(seconds=seats.BATCH_SECONDS))
     assert second.post(SEAT).status_code == 200
 
 
-def test_a_soul_refused_inside_gives_its_ticket_back(cn_tenant, at, monkeypatch):
+def test_a_soul_refused_inside_lets_the_next_one_in(cn_tenant, at, monkeypatch):
     first, second = _two_in_line(cn_tenant)
 
     def blocked(_soul):
@@ -123,14 +123,45 @@ def test_a_soul_refused_inside_gives_its_ticket_back(cn_tenant, at, monkeypatch)
     assert second.post(SEAT).status_code == 200
 
 
-def test_more_places_than_tickets_says_ask_again(cn_tenant, at, monkeypatch):
-    monkeypatch.setattr(seats, "MAX_TICKETS", 1)
-    first, second = _two_in_line(cn_tenant)
-    _limit(cn_tenant, 4)
+def test_the_waiting_room_goes_in_by_number(cn_tenant, at, monkeypatch):
+    """Three places, one goes in at a time: 乙 and 丙 wait in the order they asked, 丁 is told at once."""
+    monkeypatch.setattr(seats, "BATCH", 1)
+    first, second, third, fourth = (_approved(cn_tenant, n, d)[1] for d, n in enumerate("甲乙丙丁", 1))
+    _limit(cn_tenant, 6)
     assert first.post(SEAT).status_code == 200
-    assert second.post(SEAT).data["code"] == "rebirth_grab_busy"
-    at(OPEN + datetime.timedelta(seconds=seats.TICKET_SECONDS))
+    told = [c.post(SEAT).data for c in (second, third, third)]
+    assert [(d["code"], d["ahead"]) for d in told] == [("rebirth_grab_busy", 1), *[("rebirth_grab_busy", 2)] * 2]
+    assert told[0]["retry_after"] == seats.BATCH_SECONDS and told[1]["retry_after"] == seats.BATCH_SECONDS * 2
+    assert fourth.post(SEAT).data["code"] == "rebirth_grab_full"
+    at(OPEN + datetime.timedelta(seconds=seats.BATCH_SECONDS))
+    assert third.post(SEAT).data["ahead"] == 1  # asks first, still after 乙
     assert second.post(SEAT).status_code == 200
+    at(OPEN + datetime.timedelta(seconds=2 * seats.BATCH_SECONDS))
+    assert third.post(SEAT).status_code == 200
+
+
+def test_a_soul_that_left_the_waiting_room_holds_nobody_up(cn_tenant, at, monkeypatch):
+    monkeypatch.setattr(seats, "BATCH", 1)
+    first, second, third = (_approved(cn_tenant, n, d)[1] for d, n in enumerate("甲乙丙", 1))
+    _limit(cn_tenant, 6)
+    first.post(SEAT), second.post(SEAT), third.post(SEAT)
+    for step in (1, 2):  # 乙 never comes back
+        at(OPEN + datetime.timedelta(seconds=step * seats.BATCH_SECONDS))
+        answer = third.post(SEAT)
+    assert answer.status_code == 200
+
+
+def test_quiet_minutes_do_not_add_up_to_one_big_batch(cn_tenant, at, monkeypatch):
+    """Mutation: drop the `min` with the numbers given -> the door has drifted open and 丁 walks in."""
+    monkeypatch.setattr(seats, "BATCH", 2)
+    clients = [_approved(cn_tenant, n, d)[1] for d, n in enumerate("甲乙丙丁", 1)]
+    _limit(cn_tenant, 20)
+    assert clients[0].post(SEAT).status_code == 200
+    for step in (1, 2):  # one soul asks where two may go in
+        at(OPEN + datetime.timedelta(seconds=step * seats.BATCH_SECONDS))
+        seats._enter(cn_tenant, "HUMAN", 20, Soul(tenant=cn_tenant))
+    at(OPEN + datetime.timedelta(seconds=3 * seats.BATCH_SECONDS))
+    assert [c.post(SEAT).status_code for c in clients[1:]] == [200, 200, 409]
 
 
 def test_a_long_line_is_numbered_once(cn_tenant, at, monkeypatch):

@@ -3,7 +3,7 @@ import {
   rejectionReasonOf,
   soulApi,
   soulCodeMessage,
-  soulErrorCode,
+  rebirthGrabWait,
   soulErrorMessage,
   type DesiredRebirthForm,
   type MeRebirthApplication,
@@ -15,7 +15,7 @@ import { fetchFailureOf } from "@soulledger/core/api/client";
 import { realmLabel } from "@soulledger/core/config/civilizations";
 import { hasSixPaths } from "@soulledger/core/domain/sixPaths";
 import { useNavigation, type NavigationProp } from "@react-navigation/native";
-import { useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { Animated, StyleSheet, View } from "react-native";
 
 import { Icon } from "@soulledger/mobile-ui/src/emblems";
@@ -118,18 +118,6 @@ export function EligibilityCard({
   );
 }
 
-/** `rebirth_grab_busy` = places are left but the door is crowded: ask again for the soul, some fifteen seconds at most. */
-async function grabPatiently() {
-  for (let tries = 0; ; tries += 1) {
-    try {
-      return await soulApi.grabRebirthSeat();
-    } catch (e) {
-      if (tries >= 9 || soulErrorCode(e) !== "rebirth_grab_busy") throw e;
-      await new Promise((resolve) => setTimeout(resolve, 1000 + Math.random() * 1000));
-    }
-  }
-}
-
 /**
  * The month's rebirth places (user 2027-01-01): half by waiting order, half opened on the 1st to be taken here. A held
  * place is said first; without one, the number in line, what is left, and the button. The server decides (`can_grab`).
@@ -139,29 +127,51 @@ export function SeatCard({ seat, onChanged }: { seat: MeRebirthSeat; onChanged: 
   const { t } = useI18n();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
+  const [wait, setWait] = useState<ReturnType<typeof rebirthGrabWait>>(null);
+  const here = useRef(true);
+  useEffect(() => {
+    here.current = true;
+    return () => void (here.current = false);
+  }, []);
+  /** Stays in the waiting room until the server says yes or no. Leaving the page gives the number up. */
+  const ask = async () => {
+    for (;;) {
+      try {
+        return await soulApi.grabRebirthSeat();
+      } catch (e) {
+        const next = rebirthGrabWait(e);
+        if (!next) throw e;
+        setWait(next);
+        // Up to a second more, so that a batch does not come back in the same instant.
+        await new Promise((resolve) => setTimeout(resolve, (next.seconds + Math.random()) * 1000));
+        if (!here.current) return null;
+      }
+    }
+  };
   const grab = async () => {
     setBusy(true);
     try {
-      await grabPatiently();
-      toast(t("soul_app.seat.grabbed"));
+      if (await ask()) toast(t("soul_app.seat.grabbed"));
     } catch (e) {
       const m = soulErrorMessage(e);
       toast(t(m.key, m.params), "failure");
     } finally {
       setBusy(false);
-      onChanged();
+      setWait(null);
+      if (here.current) onChanged();
     }
   };
-  // A page open at the opening wakes up by itself, within a second so that not every phone asks at once. A phone whose
-  // clock runs ahead asks again every ten seconds.
+  // A page open at the opening gets its button without asking: not every phone reloads in the same second.
   const opening = seat.reason === "rebirth_grab_not_open" ? seat.opens_at : null;
+  const [opened, setOpened] = useState<string | null>(null);
   useEffect(() => {
-    const wait = opening ? Date.parse(opening) - Date.now() : Infinity;
-    if (!(wait < 3_600_000)) return;
-    const timer = setTimeout(onChanged, wait > 0 ? wait + Math.random() * 1000 : 10_000);
+    const ms = opening ? Date.parse(opening) - Date.now() : Infinity;
+    if (!(ms < 3_600_000)) return;
+    const timer = setTimeout(() => setOpened(opening), Math.max(0, ms));
     return () => clearTimeout(timer);
-  }, [opening, seat, onChanged]);
-  const why = seat.reason ? soulCodeMessage(seat.reason) : null;
+  }, [opening]);
+  const canGrab = seat.can_grab || (opening !== null && opened === opening && (seat.grab_left ?? 0) > 0);
+  const why = !canGrab && seat.reason ? soulCodeMessage(seat.reason) : null;
   return (
     <Block testID="rebirth-seat">
       <View style={[styles.panel, { backgroundColor: theme.s1, borderColor: theme.hair }]}>
@@ -183,12 +193,19 @@ export function SeatCard({ seat, onChanged }: { seat: MeRebirthSeat; onChanged: 
                 testID="grab-seat"
                 title={t(busy ? "soul_app.seat.grabbing" : "soul_app.seat.grab")}
                 onPress={() => void grab()}
-                disabled={!seat.can_grab || busy}
+                disabled={!canGrab || busy}
                 reasonTestID="grab-reason"
                 reason={why ? t(why.key, why.params) : undefined}
               />
             </View>
-            {!seat.can_grab && seat.opens_at ? (
+            {wait ? (
+              <Txt testID="seat-waiting" variant="caption" style={styles.gap4} accessibilityLiveRegion="polite">
+                {wait.ahead === null
+                  ? t("soul_app.seat.waiting_gate")
+                  : t("soul_app.seat.waiting", { n: String(wait.ahead), s: String(wait.seconds) })}
+              </Txt>
+            ) : null}
+            {!canGrab && seat.opens_at ? (
               <Txt testID="seat-opens" variant="caption" tone="muted" style={styles.gap4}>
                 {t("soul_app.seat.next_open", { date: formatStamp(seat.opens_at) ?? "" })}
               </Txt>

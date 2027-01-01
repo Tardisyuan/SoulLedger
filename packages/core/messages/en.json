@@ -6937,6 +6937,8 @@
       "grab_left": "{{n}} left to take",
       "grab": "Take a place",
       "grabbing": "Taking a place…",
+      "waiting": "{{n}} ahead of you, about {{s}} seconds. Please stay on this page.",
+      "waiting_gate": "Many are asking. You are waiting to get in; please stay on this page.",
       "grabbed": "Done: the place is held for you",
       "next_open": "Next opening: {{date}}"
     },

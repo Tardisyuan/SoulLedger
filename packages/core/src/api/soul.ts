@@ -572,6 +572,16 @@ export function soulErrorCode(error: unknown): string | null {
   return axios.isAxiosError(error) ? responseCode(error) : null;
 }
 
+/** `rebirth_grab_busy`: how long the waiting room wants quiet, and how many are ahead (`null`: refused before it, by nginx). */
+export function rebirthGrabWait(error: unknown): { ahead: number | null; seconds: number } | null {
+  if (!axios.isAxiosError(error) || responseCode(error) !== "rebirth_grab_busy") return null;
+  const { ahead, retry_after } = error.response?.data as { ahead?: unknown; retry_after?: unknown };
+  return {
+    ahead: typeof ahead === "number" ? ahead : null,
+    seconds: typeof retry_after === "number" && retry_after > 0 ? Math.min(retry_after, 30) : 3,
+  };
+}
+
 /**
  * Classify a failure into something a screen can say.
  *

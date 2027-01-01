@@ -490,6 +490,8 @@
   "soul_app.seat.position",
   "soul_app.seat.queue_left",
   "soul_app.seat.title",
+  "soul_app.seat.waiting",
+  "soul_app.seat.waiting_gate",
   "soul_app.update_available.body",
   "soul_app.update_available.later",
   "soul_app.update_available.title",
