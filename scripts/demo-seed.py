@@ -70,7 +70,7 @@ from apps.social.models import (  # noqa: E402
     UserProfile,
 )
 from apps.social import soul_circle  # noqa: E402
-from apps.social.services import FollowService  # noqa: E402
+from apps.social.services import FollowService, PostService  # noqa: E402
 from apps.soul_accounts import rebirth  # noqa: E402
 from apps.soul_accounts import services as accounts  # noqa: E402
 from apps.soul_accounts.models import SoulAccount  # noqa: E402
@@ -145,7 +145,7 @@ SOULS = {
         ("Hatshepsut", 83, 12, "passed"), ("Akhenaten", 30, 65, "failed"), ("Ani the Scribe", 80, 6, "passed"), ("Tutu", 75, 8, "alive"),
         ("Merit-Neith", 68, 14, "alive"), ("Setne", 22, 58, "failed"), ("Bata", 57, 21, "passed"), ("Anpu", 61, 19, "passed"),
         ("Karim Mansour", 72, 18, "claimed"), ("Laila Hassan", 83, 12, "queue"), ("Omar Naguib", 61, 19, "queue"),
-        ("Mona Fahmy", 44, 40, "flow"), ("Tarek Sabry", 30, 65, "flow"), ("Hoda Saleh", 57, 21, "flow"),
+        ("Mona Fahmy", 44, 40, "flow"), ("Tarek Sabry", 30, 65, "failed"), ("Hoda Saleh", 57, 21, "flow"),
         ("Youssef Amin", 66, 20, "flow"), ("Samira Fawzy", 35, 58, "flow"),
     ],
     "GR_HADES": [
@@ -612,6 +612,9 @@ def seed_social(tenants):
     for code, us in authors.items():
         for u in us:
             UserProfile.objects.get_or_create(user=u, defaults={"bio": BIO.get(code, "冥府当值")})
+    for p in posts:
+        PostService.increment_post_count(p.author_id)  # 帖子是直接写的行,名片上的帖子数要自己记
+    for code, us in authors.items():
         for a in us:
             for b in us:
                 if a.pk != b.pk and (a.pk < b.pk or a.username.startswith("demo_")):
@@ -945,6 +948,9 @@ def seed_sentence_requests():
         "GR_HADES": ["地府新出证人,请求重开此案。", "判官存疑,请米诺斯复核。"],
     }
     plans = list(SentencePlan.all_objects.filter(status="ACTIVE").select_related("soul")[:40])
+    # 先挑处置已经执行的:案子还在审批、处置还没执行的那条计划,不该已经有人来请求重开。
+    served = set(Disposition.all_objects.filter(executed_at__isnull=False).values_list("soul_id", flat=True))
+    plans.sort(key=lambda p: p.soul_id not in served)
     made = {}
     for plan in plans:
         code = plan.soul.tenant.code
@@ -1125,6 +1131,15 @@ def seed_notifications(demo_users):
                 return
 
 
+#: 灵魂 App「去殿里」那张卡的地址、时间、电话。都是编的;电话用虚构号段 555-01xx。
+VISITS = {
+    "CN_DIYU": {"visit_address": "酆都城 鬼门关内 第一殿东廊", "visit_hours": "每日 9:00–17:00", "visit_phone": "555-0101"},
+    "EU_HEAVEN_HELL": {"visit_address": "Gatehouse, Foot of the Mountain", "visit_hours": "Daily 9:00–17:00", "visit_phone": "555-0102"},
+    "EG_DUAT": {"visit_address": "Hall of Two Truths, West Gate", "visit_hours": "Daily 8:00–16:00", "visit_phone": "555-0103"},
+    "GR_HADES": {"visit_address": "Ferry House, Bank of the Styx", "visit_hours": "Daily 10:00–18:00", "visit_phone": "555-0104"},
+}
+
+
 def main():
     started = timezone.now()
     # A ledger decays with time, and these lives are centuries old; left alone, every heart would weigh nothing.
@@ -1133,6 +1148,9 @@ def main():
         ledger_services.CIVILIZATION_DECAY_RATE[civ] = 0.0
     tenants = {t.code: t for t in Tenant.objects.all()}
     print("tenants:", sorted(tenants))
+    for code, visit in VISITS.items():
+        tenants[code].settings = {**(tenants[code].settings or {}), **visit}
+        tenants[code].save(update_fields=["settings"])
     for code, name in CITY_GODS.items():
         CityGod.all_objects.get_or_create(tenant=tenants[code], name=name, defaults={"is_default": True})
     judges = {}
