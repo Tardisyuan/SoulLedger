@@ -69,6 +69,10 @@ describe("effectLine", () => {
     const d = { ...facts({ soul: { name: "周阿满", soul_code: "S1" } }), kind: "rebirth" };
     expect(effectLine(d, "approve", hall)).toEqual({ key: "approve_effect.reincarnation", values: { name: "周阿满" } });
     expect(effectLine(d, "reject", hall)?.key).toBe("reject_effect.reincarnation");
+    // The first of its two stations hands it on; only the last puts the soul in line.
+    const first = { ...facts({ soul: { name: "周阿满", soul_code: "S1" }, node: { name: "判官初审", index: 1, total: 2, is_last: false, next_name: "终审" } } as never), kind: "rebirth" };
+    expect(effectLine(first, "approve", hall)).toEqual({ key: "approve_effect.approval", values: { next: "终审" } });
+    expect(effectLine(first, "reject", hall)?.key).toBe("reject_effect.reincarnation");
   });
 
   it("cooldown: now -> typed days (or what was asked); reject keeps the days left", () => {

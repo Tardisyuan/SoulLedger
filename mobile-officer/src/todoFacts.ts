@@ -57,16 +57,16 @@ export function effectLine(
   const f: TodoFacts | undefined = detail.facts;
   if (!f) return null;
   const name = f.soul?.name ?? localName(detail, locale, "title");
-  if (detail.kind === "approval") {
-    if (verdict !== "approve" || !f.node) return null;
-    if (f.node.is_last === true) return { key: "approve_effect.approval_last", values: {} };
-    return f.node.next_name ? { key: "approve_effect.approval", values: { next: localName(f.node, locale, "next_name") } } : null;
-  }
+  const next = verdict === "approve" && f.node && f.node.is_last !== true && f.node.next_name
+    ? { key: "approve_effect.approval", values: { next: localName(f.node, locale, "next_name") } }
+    : null;
+  if (detail.kind === "approval") return verdict === "approve" && f.node?.is_last === true ? { key: "approve_effect.approval_last", values: {} } : next;
   if (detail.kind === "reassignment") {
     const n = String(f.soul_count ?? f.souls?.length ?? 0);
     return { key: `${verdict}_effect.dispatch`, values: { n, from: hall(f.from_hall), to: hall(f.to_hall) } };
   }
-  if (detail.kind === "rebirth") return { key: `${verdict}_effect.reincarnation`, values: { name } };
+  // Two stations: only the last one's approval puts the soul in line.
+  if (detail.kind === "rebirth") return next ?? { key: `${verdict}_effect.reincarnation`, values: { name } };
   if (detail.kind === "cooldown") {
     const now = f.cooldown_now_days;
     if (now == null) return null;

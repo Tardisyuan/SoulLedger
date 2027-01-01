@@ -146,8 +146,8 @@ function Toast({ item, newest, onGone }: { item: Item; newest: boolean; onGone: 
 }
 
 const styles = StyleSheet.create({
-  // Above the tab bar, 16 from the sides (第三十批 窄屏).
-  stack: { position: "absolute", left: 16, right: 16, bottom: 110, gap: 8 },
+  // Above the tab bar, 16 from the sides (第三十批 窄屏), and above a case's row of buttons (二行的「下一件」最高).
+  stack: { position: "absolute", left: 16, right: 16, bottom: 156, gap: 8 },
   toast: {
     flexDirection: "row",
     alignItems: "flex-start",

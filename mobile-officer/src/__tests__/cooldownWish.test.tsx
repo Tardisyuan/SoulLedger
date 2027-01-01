@@ -86,9 +86,10 @@ it("after an approval the detail asks again and says 批后还剩 M 天, not the
 it("a rebirth item reads 「转生申请 · 名」 with the soul code on its own line", async () => {
   const { officerAppApi } = jest.requireMock("@soulledger/core/api/officer-app");
   officerAppApi.item.mockResolvedValueOnce({
-    data: { ...ITEM, kind: "rebirth", id: "r-1", title: "李四", soul_code: "YX39MP69VW", is_appeal: false },
+    data: { ...ITEM, kind: "rebirth", id: "r-1", title: "李四", soul_code: "YX39MP69VW", is_appeal: false, facts: { cycle: 0 } },
   });
   renderOfficer(<Detail target={{ type: "todo", kind: "rebirth", id: "r-1" }} onBack={() => {}} onSettled={onSettled} />);
   expect(await screen.findByText("转生申请 · 李四")).toBeTruthy();
   expect(screen.getByTestId("detail-soul-code").props.children).toBe("YX39MP69VW");
+  expect(screen.getByText("第 1 世")).toBeTruthy(); // the store counts lives from 0
 });

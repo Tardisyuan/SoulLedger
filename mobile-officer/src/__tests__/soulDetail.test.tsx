@@ -31,7 +31,7 @@ jest.mock("@soulledger/core/api/dispatch", () => ({
   ...jest.requireActual("@soulledger/core/api/dispatch"),
   captureWarrantsApi: { list: (...a: unknown[]) => mockWarrants(...a) },
 }));
-jest.mock("@soulledger/core/api/events", () => ({ eventsApi: { list: (...a: unknown[]) => mockEvents(...a) } }));
+jest.mock("@soulledger/core/api/events", () => ({ ...jest.requireActual("@soulledger/core/api/events"), eventsApi: { list: (...a: unknown[]) => mockEvents(...a) } }));
 jest.mock("@soulledger/core/api/judgment", () => ({
   ...jest.requireActual("@soulledger/core/api/judgment"),
   judgmentApi: {
@@ -351,6 +351,18 @@ describe("soul-name links", () => {
     fireEvent.press(screen.getByTestId("detail-back"));
     expect(screen.queryByTestId("soul-detail")).toBeNull();
     expect(screen.getByTestId("judgment-detail")).toBeTruthy();
+  });
+
+  it("审判详情: 「待宣判 · 可用「判」」 is not said while an open heresy trial holds the seal", async () => {
+    const data = { id: "j1", case_number: "C-1", soul: "s1", soul_name: "周阿满", court: "第一殿", is_final: false };
+    mockJudgment.mockResolvedValueOnce({ data });
+    const first = renderOfficer(<Detail target={{ type: "judgment", id: "j1" }} onBack={() => {}} onSettled={() => {}} />);
+    expect(await screen.findByText(/待宣判/)).toBeTruthy();
+    first.unmount();
+    mockJudgment.mockResolvedValueOnce({ data: { ...data, conclude_refusal: "heresy_trial_open" } });
+    renderOfficer(<Detail target={{ type: "judgment", id: "j1" }} onBack={() => {}} onSettled={() => {}} />);
+    await screen.findByTestId("judgment-soul-link");
+    expect(screen.queryByText(/待宣判/)).toBeNull();
   });
 
   it("待办详情: the name is a link, the code beside it is not", async () => {

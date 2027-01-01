@@ -92,7 +92,7 @@ function Fields({ detail, f, hall, onOpenSoul }: { detail: TodoItemDetail; f: To
   const rows: { key: string; label: string; value: string }[] = [];
   const soul = (detail.kind === "approval" || detail.kind === "cooldown" || detail.kind === "rebirth") && f.soul ? f.soul : null;
   if (detail.kind === "rebirth") {
-    if (f.cycle != null) rows.push({ key: "cycle", label: t("souls.detail.life_number", { n: String(f.cycle) }), value: "" });
+    if (f.cycle != null) rows.push({ key: "cycle", label: t("souls.detail.life_number", { n: String(f.cycle + 1) }), value: "" });
     if (f.desired_form) {
       const d = enumLabel("reincarnation.forms", f.desired_form);
       rows.push({ key: "form", label: t("soul_accounts.rebirth.fields.desired_form"), value: d.state === "known" ? d.label : f.desired_form });
