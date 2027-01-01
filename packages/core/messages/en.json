@@ -5294,6 +5294,7 @@
       "audit_prune_retained_data": "Prune expired operational data (delivery logs, read notices, inactive devices)",
       "workflow_pick_reminders_for_tenant": "Remind realms to pick stations",
       "reincarnation_rebirth_seats_for_tenant": "Give rebirth places by waiting order",
+      "reincarnation_announce_grab_for_tenant": "Tell souls the rebirth places are open",
       "notifications_daily_digest_for_tenant": "Daily summary of what is due",
       "authentication_notify_expired_invites": "Tell inviters about expired invitations"
     },
@@ -6990,6 +6991,14 @@
     "rebirth_path_proposed": {
       "title": "Your hall asks you to take another path",
       "body": "The path you asked for has no place now, and your hall asks you to take another. Open Soul Ledger to answer."
+    },
+    "rebirth_seat_given": {
+      "title": "Your turn for rebirth",
+      "body": "A rebirth place this month is held for you by waiting order. Open Soul Ledger to see it."
+    },
+    "rebirth_grab_open": {
+      "title": "Rebirth places are open",
+      "body": "This month's open rebirth places can be taken now, first come, first served. Open Soul Ledger to take one."
     },
     "stop_served": {
       "title": "This stop is over",

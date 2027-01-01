@@ -33,7 +33,7 @@ def test_backend_copy_equals_the_language_pack(locale):
 def test_every_kind_the_rules_can_produce_has_text_in_every_locale():
     kinds = set(services.KIND_CATEGORY)
     assert {"rebirth_approved", "rebirth_rejected", "rebirth_appeal_rejected", "rebirth_terminated",
-            "rebirth_path_proposed", "stop_served", "term_extended",
+            "rebirth_path_proposed", "rebirth_seat_given", "rebirth_grab_open", "stop_served", "term_extended",
             "cooldown_shortening_approved", "cooldown_shortening_rejected", "judgment_result",
             "judgment_rehearing", "judgment_withdrawn",
             "disposition_executed", "appeal_upheld", "appeal_amended", "residence_approved", "residence_started", "residence_returned",

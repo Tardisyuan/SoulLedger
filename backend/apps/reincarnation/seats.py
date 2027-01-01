@@ -26,6 +26,7 @@ from apps.notifications import messages
 from apps.reincarnation import services  # seats and services import each other: use both as modules, at call time
 from apps.reincarnation.models import RebirthForm, Reincarnation
 from apps.soul_accounts.models import RebirthApplication, RebirthApplicationStatus, SeatSource
+from apps.soul_push import services as push
 from apps.souls.models import Soul, SoulState
 from apps.tenants.models import Tenant
 
@@ -266,6 +267,22 @@ def allot_for_tenant(hall) -> int:
             except Problem:
                 continue  # something else holds this soul back (an open judgment …): the next in line goes first
     return given
+
+
+def announce_opening(hall) -> int:
+    """Tell every soul in line for a path with open places that they can be taken now (user 2027-01-01). Once a month
+    for an application, so a second run tells nobody. A phone that turned rebirth notices off gets none."""
+    if timezone.now() < grab_opens_at(hall):
+        return 0
+    month, told = _month(hall), 0
+    for form, limit in services.quota_of(hall).items():
+        if left(hall, form, limit)["grab"] <= 0:
+            continue
+        for application in waiting(hall, form).select_related("account"):
+            ids = push.record_rebirth_grab_open(application, month)
+            push.enqueue_on_commit(ids)
+            told += bool(ids)
+    return told
 
 
 def remind_overdue(hall) -> int:

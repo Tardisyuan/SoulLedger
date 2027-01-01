@@ -10,7 +10,9 @@ from apps.notifications.models import UserNotification
 from apps.reincarnation import seats
 from apps.reincarnation.models import Reincarnation
 from apps.reincarnation.services import ReincarnationService, quota_usage
-from apps.soul_accounts.models import RebirthApplication
+from apps.reincarnation.tasks import announce_grab_for_tenant
+from apps.soul_accounts.models import RebirthApplication, SoulAccount
+from apps.soul_push.models import PushDelivery, PushDevice, PushPreference
 from apps.souls.models import Soul, SoulState
 from tests.soul_account_support import officer_client, rebirth_ready_soul
 
@@ -142,6 +144,48 @@ def test_a_rebirth_on_another_path_gives_the_place_back(cn_tenant, at):
     assert client.post(SEAT).status_code == 200
     ReincarnationService.complete_rebirth(soul, rebirth_form="ANIMAL", rebirth_form_reason="改道")
     assert quota_usage(cn_tenant)["HUMAN"]["used"] == 0
+
+
+def test_the_opening_is_pushed_once_to_the_souls_in_line(cn_tenant, at):
+    """Mutation: drop `waiting` or the month from the dedupe key -> a holder is told, or April tells nobody."""
+    for name, day in (("甲", 1), ("乙", 2), ("丙", 3)):
+        _approved(cn_tenant, name, day)
+    _approved(cn_tenant, "丁", 4, soup=False)
+    off, _ = _approved(cn_tenant, "戊", 5)
+    PushPreference.objects.create(account=SoulAccount.objects.get(soul=off), soul=off, rebirth=False)
+    for account in SoulAccount.objects.all():
+        PushDevice.objects.create(account=account, soul=account.soul, token=f"ExponentPushToken[{account.pk}]",
+                                  platform="ios", last_seen_at=timezone.now())
+    _limit(cn_tenant, 2)
+    assert seats.allot_for_tenant(cn_tenant) == 1  # 甲 holds the waiting half's place, and its phone says so
+    given = PushDelivery.objects.get(kind="rebirth_seat_given")
+    assert (given.soul.name, given.data["screen"]) == ("甲", "Applications")
+
+    sent = PushDelivery.objects.filter(kind="rebirth_grab_open")
+    at(OPEN - datetime.timedelta(seconds=1))
+    assert seats.announce_opening(cn_tenant) == 0 and not sent.exists()
+    at(OPEN)
+    assert announce_grab_for_tenant(str(cn_tenant.pk)) == {"told": 2}
+    assert announce_grab_for_tenant(str(cn_tenant.pk)) == {"told": 0}
+    assert sorted(row.soul.name for row in sent) == ["丙", "乙"]
+    assert {row.data["screen"] for row in sent} == {"Applications"}
+    april = datetime.datetime(2027, 4, 1, 12, 0, tzinfo=datetime.UTC)
+    at(april)
+    PushDevice.objects.update(last_seen_at=april)  # a phone unused for a month is signed out
+    assert seats.announce_opening(cn_tenant) == 2
+
+
+def test_no_open_place_no_push(cn_tenant, at):
+    _approved(cn_tenant, "甲", 1)
+    _limit(cn_tenant, 1)  # the one place is the waiting half's
+    assert seats.announce_opening(cn_tenant) == 0
+
+
+def test_a_place_the_soul_took_itself_is_not_pushed(cn_tenant, at):
+    _, client = _approved(cn_tenant, "甲", 1)
+    _limit(cn_tenant, 2)
+    assert client.post(SEAT).status_code == 200
+    assert not PushDelivery.objects.filter(kind="rebirth_seat_given").exists()
 
 
 PROPOSE = "/api/v1/reincarnation/propose-path/"

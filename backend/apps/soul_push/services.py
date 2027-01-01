@@ -120,6 +120,11 @@ def rule_for(event_type, payload, account):
         # 官员可以再提一次,带上提请的时刻,每次都推。锁屏上不说改到哪一道、为什么。
         return ("rebirth", "rebirth_path_proposed", f"rebirth:{app_id}:path:{at}"[:120],
                 {"screen": "ApplicationDetail", "application_id": app_id}) if app_id and at else None
+    if event_type == "REBIRTH_SEAT_TAKEN":
+        # 按等候先后得到的才推;自己抢到的(GRAB)灵魂刚在 App 里做完。
+        app_id = payload.get("application_id")
+        return ("rebirth", "rebirth_seat_given", f"rebirth:{app_id}:seat:{payload.get('month')}",
+                {"screen": "Applications"}) if app_id and payload.get("source") == "QUEUE" else None
     if event_type == "COOLDOWN_SHORTENING_DECIDED":
         request_id, kind = payload.get("request_id"), COOLDOWN_SHORTENING_KINDS.get(payload.get("status"))
         if not (request_id and kind):
@@ -265,7 +270,7 @@ def _sentence_rule(event_type, payload):
     return ("rebirth", "sentence_completed", f"plan:{plan_id}:completed", life)
 
 
-HANDLED_EVENTS = frozenset({"REBIRTH_STATUS_CHANGED", "REBIRTH_PATH_PROPOSED", "COOLDOWN_SHORTENING_DECIDED", "JUDGMENT_CONCLUDED",
+HANDLED_EVENTS = frozenset({"REBIRTH_STATUS_CHANGED", "REBIRTH_PATH_PROPOSED", "REBIRTH_SEAT_TAKEN", "COOLDOWN_SHORTENING_DECIDED", "JUDGMENT_CONCLUDED",
                             "JUDGMENT_CONCLUSION_WITHDRAWN", "STATE_CHANGED", "JUDGMENT_APPEAL_DECIDED", *SENTENCE_EVENTS, *WANGSI_EVENTS})
 
 #: 种类 → 偏好类别。发送前(含补发)再核对一次偏好时用。
@@ -279,6 +284,8 @@ KIND_CATEGORY = {
     "stop_served": "judgment",
     "term_extended": "judgment",
     "rebirth_path_proposed": "rebirth",
+    "rebirth_seat_given": "rebirth",
+    "rebirth_grab_open": "rebirth",
     **{kind: "judgment" for kind in APPEAL_KINDS.values()},
     **{kind: "judgment" for kind in WANGSI_STATUS_KINDS.values()},
     **{kind: "residence" for kind in RESIDENCE_ACTIONS.values()},
@@ -515,6 +522,16 @@ EXPORT_READY_EVENT = "SOUL_EXPORT_READY"
 def record_export_ready(account, export):
     return _record(account, EXPORT_READY_EVENT, None, "export_ready", f"export:{export.pk}"[:120],
                    {"screen": "DataExport"})
+
+
+#: 转生名额开抢(apps/reincarnation/seats.py::announce_opening)。**不经事件总线**:只是提醒,灵魂身上什么也没变。
+#: dedupe 用申请 id + 月份:一个月只提醒一次,任务重跑不重推。
+REBIRTH_GRAB_OPEN_EVENT = "REBIRTH_GRAB_OPEN"
+
+
+def record_rebirth_grab_open(application, month):
+    return _record(application.account, REBIRTH_GRAB_OPEN_EVENT, "rebirth", "rebirth_grab_open",
+                   f"rebirth:{application.pk}:grab:{month:%Y-%m}", {"screen": "Applications"})
 
 
 #: 一个 token 从这个账号转给了另一个账号(`_register`;2026-11-11 用户决定,审计 A2-04)。转移照旧 ——
