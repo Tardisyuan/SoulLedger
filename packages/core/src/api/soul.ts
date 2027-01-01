@@ -109,7 +109,7 @@ export type SentenceStationStatus = Schemas["SoulSentenceStationStatusEnum"];
  *  2027-01-01). `path_change`: the hall asks to take another path; answered with `answerPathChange`. */
 export type MeRebirthApplication = Schemas["MeRebirthApplication"];
 export type MeRebirthApplicationList = Schemas["MeRebirthApplicationList"];
-/** The place in this month's rebirth quota, `seat` of the list; null = the path has no limit or nothing is approved. */
+/** The place in this month's rebirth quota, `seat` of the list; null = nothing is approved. `limit` null = the path has no limit. */
 export type MeRebirthSeat = Schemas["MeRebirthSeat"];
 export type DesiredRebirthForm = Schemas["DesiredRebirthFormEnum"];
 export type RebirthApplicationStatus = Schemas["RebirthApplicationStatusEnum"];
@@ -530,6 +530,7 @@ export const SOUL_ERROR_CODES = [
   "not_in_line",
   "rebirth_grab_not_open",
   "rebirth_grab_full",
+  "rebirth_queue_only",
   "rebirth_grab_busy",
   "rebirth_seat_held",
   "rebirth_path_unlimited",

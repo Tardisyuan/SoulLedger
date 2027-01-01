@@ -90,6 +90,8 @@ export interface UserProfile {
   id: string;
   user: string;
   username: string;
+  /** What its posts are signed with; "" when none is set (then the login name). */
+  display_name: string;
   bio: string;
   /** Absolute URL of the account's uploaded avatar on this site, or null. */
   avatar: string | null;

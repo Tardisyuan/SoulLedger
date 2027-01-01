@@ -91,7 +91,9 @@ export interface TenantCreateBody {
 export interface HallQuotaRow {
   rebirth_form: string;
   limit: number | null;
+  /** Places taken: reborn, and held but not reborn yet (`held` of them). */
   used: number;
+  held: number;
 }
 
 /**

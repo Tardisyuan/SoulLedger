@@ -4978,7 +4978,7 @@
           "BLISS": "{{name}} dwells in the Isles of the Blessed forever; there is no next life."
         }
       },
-      "rebirth_seat_required": "Other souls are ahead of {{name}}. The places left go by waiting order, or are taken by souls in the App.",
+      "rebirth_seat_required": "Other souls are ahead of {{name}}. The places left go by waiting order; for 7 days after the monthly opening, the other half is kept for souls to take in the App.",
       "rebirth_form_reason_required_suggested": "{{form}} is suggested for {{name}} from merit and demerit; give a reason to choose another path.",
       "rebirth_form_required": "There is no suggested path for {{name}}; choose one first."
     },
@@ -5130,12 +5130,12 @@
       "claim_limit_hint": "How many open cases one officer may claim at once; 1 to 100, empty uses the default of 5. Reassigning is not limited.",
       "claim_limit_invalid": "Enter a whole number from 1 to 100",
       "rebirth_quota_title": "Rebirth quota",
-      "rebirth_quota_body": "The most rebirths each path may take in a month. Leave blank for no limit. When a path is full, souls wait among those awaiting rebirth until next month or until the limit is raised. With a limit, half the places go by waiting order and half open on the 1st at 20:00 (this hall’s time) for souls to take in the App.",
-      "rebirth_quota_body_single": "The most rebirths this hall may take in a month. Leave blank for no limit. When it is full, souls wait among those awaiting rebirth until next month or until the limit is raised. With a limit, half the places go by waiting order and half open on the 1st at 20:00 (this hall’s time) for souls to take in the App.",
+      "rebirth_quota_body": "The most rebirths each path may take in a month. Leave blank for no limit. When a path is full, souls wait among those awaiting rebirth until next month or until the limit is raised. With a limit, half the places go by waiting order and half open on the 1st at 20:00 (this hall’s time) for souls to take in the App. What is still left 7 days after the opening goes by waiting order too.",
+      "rebirth_quota_body_single": "The most rebirths this hall may take in a month. Leave blank for no limit. When it is full, souls wait among those awaiting rebirth until next month or until the limit is raised. With a limit, half the places go by waiting order and half open on the 1st at 20:00 (this hall’s time) for souls to take in the App. What is still left 7 days after the opening goes by waiting order too.",
       "rebirth_quota_single_row": "Rebirths a month",
       "rebirth_quota_unlimited": "No limit",
       "rebirth_quota_limit_col": "Monthly limit",
-      "rebirth_quota_used_col": "Done this month",
+      "rebirth_quota_used_col": "Taken this month",
       "rebirth_quota_zero": "0 = none this month",
       "rebirth_quota_invalid": "Enter a whole number, 0 or more",
       "rebirth_quota_below_used": "Lower than this month’s count: this path takes no more this month",
@@ -5813,6 +5813,7 @@
       "not_in_line": "You cannot wait for a place right now. Please write to the hall",
       "rebirth_grab_not_open": "This month’s places are not open yet",
       "rebirth_grab_full": "This month’s open places are all taken",
+      "rebirth_queue_only": "This path’s places go by waiting order now; there is nothing to take",
       "rebirth_grab_busy": "Many are asking right now. Please try again.",
       "rebirth_seat_held": "You already hold a place",
       "rebirth_path_unlimited": "This path has no limit this month; no place is needed",
@@ -5869,6 +5870,8 @@
       "under_review": "Under review",
       "appeal_review": "Appeal under review",
       "decision": "Decision",
+      "rebirth": "Waiting for the hall to do the rebirth",
+      "rebirth_note": "The Rebirth page says what is still needed",
       "pending": "Not judged yet",
       "reconsidered": "Looked at again"
     },
@@ -6929,6 +6932,9 @@
     },
     "seat": {
       "title": "Rebirth places this month",
+      "next_title": "What comes next",
+      "soup_first": "Your application is approved. You have not taken Meng Po’s soup yet: the hall can do your rebirth once it is recorded.",
+      "waiting_for_hall": "Your application is approved. This path has no limit, so there is no line: the hall will do your rebirth.",
       "held_QUEUE": "A place is held for you by waiting order.",
       "held_GRAB": "You took one of this month’s places.",
       "held_until": "The hall should do the rebirth by {{date}}. If it is late, the place is still yours.",
@@ -7019,7 +7025,7 @@
     },
     "term_extended": {
       "title": "Your end date moved later",
-      "body": "The days you were missing do not count toward your term, so it now ends later. Open Soul Ledger to see it."
+      "body": "The days you were missing do not count toward your term. It ends {{days}} day(s) later, on {{date}}."
     },
     "cooldown_shortening_approved": {
       "title": "Cooldown shortening approved",
@@ -8071,6 +8077,7 @@
       "placeholders": "Filled in with the soul’s and the hall’s name before sending:",
       "saved": "Template saved",
       "deleted": "Template deleted",
+      "not_yours": "Only the officer who made this template can delete it",
       "delete_confirm": "Deleting the template “{{title}}” cannot be undone.",
       "empty_manage": "This hall has no templates yet. Save a reply you write often, then insert it with one click.",
       "created_by": "Written by {{name}}"
@@ -9661,6 +9668,7 @@
       "title": "This month’s quota · {{month}}",
       "used_of": "{{used}} of {{limit}}",
       "used_unlimited": "{{used}} · no limit",
+      "held_note": " ({{n}} still to do)",
       "full_badge": "Full",
       "full": "{{form}} is full this month ({{used}} of {{limit}}). The soul stays among those awaiting rebirth; try next month or once the limit is raised.",
       "none_of": "None yet · limit {{limit}}",

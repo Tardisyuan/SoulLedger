@@ -4978,7 +4978,7 @@
           "BLISS": "{{name}}永居至福岛，没有下一世。"
         }
       },
-      "rebirth_seat_required": "{{name}}前面还有灵魂在等。剩下的名额按等候先后发，或由灵魂在 App 里抢。",
+      "rebirth_seat_required": "{{name}}前面还有灵魂在等。剩下的名额按等候先后发；每月开抢后的 7 天里，另一半留给灵魂在 App 里抢。",
       "rebirth_form_reason_required_suggested": "{{name}}按功过建议去{{form}}；改选别的道要写原因。",
       "rebirth_form_required": "{{name}}没有建议的道，请先选一道。"
     },
@@ -5130,12 +5130,12 @@
       "claim_limit_hint": "一位官员最多同时认领几件未结案的案子；1 到 100，留空用默认 5。管理员改派不受此限。",
       "claim_limit_invalid": "请填 1 到 100 之间的整数",
       "rebirth_quota_title": "转生配额",
-      "rebirth_quota_body": "每道每月最多办几次转生。留空 = 不限。某道满了，灵魂留在原处等候转生，下月或调高后再办。有上限时，一半按等候先后发，一半每月 1 日 20:00（本殿时间）开放给灵魂在 App 里抢。",
-      "rebirth_quota_body_single": "每月最多办几次转生。留空 = 不限。满了，灵魂留在原处等候转生，下月或调高后再办。有上限时，一半按等候先后发，一半每月 1 日 20:00（本殿时间）开放给灵魂在 App 里抢。",
+      "rebirth_quota_body": "每道每月最多办几次转生。留空 = 不限。某道满了，灵魂留在原处等候转生，下月或调高后再办。有上限时，一半按等候先后发，一半每月 1 日 20:00（本殿时间）开放给灵魂在 App 里抢。开抢满 7 天还没抢完的，也按等候先后发。",
+      "rebirth_quota_body_single": "每月最多办几次转生。留空 = 不限。满了，灵魂留在原处等候转生，下月或调高后再办。有上限时，一半按等候先后发，一半每月 1 日 20:00（本殿时间）开放给灵魂在 App 里抢。开抢满 7 天还没抢完的，也按等候先后发。",
       "rebirth_quota_single_row": "每月转生",
       "rebirth_quota_unlimited": "不限",
       "rebirth_quota_limit_col": "每月上限",
-      "rebirth_quota_used_col": "本月已办",
+      "rebirth_quota_used_col": "本月已占",
       "rebirth_quota_zero": "0 = 本月不办这一道",
       "rebirth_quota_invalid": "填 0 或更大的整数",
       "rebirth_quota_below_used": "调低后本月不再办这一道",
@@ -5813,6 +5813,7 @@
       "not_in_line": "现在还不能排名额，请写信给殿司",
       "rebirth_grab_not_open": "本月还没到开抢时间",
       "rebirth_grab_full": "本月可以抢的名额已经抢完",
+      "rebirth_queue_only": "这一道的名额现在只按等候先后发，不用抢",
       "rebirth_grab_busy": "抢的人太多，请再点一次",
       "rebirth_seat_held": "你已经有名额了",
       "rebirth_path_unlimited": "这一道本月不限名额，不用抢",
@@ -5869,6 +5870,8 @@
       "under_review": "审批中",
       "appeal_review": "申诉复核中",
       "decision": "决定",
+      "rebirth": "等殿里办转生",
+      "rebirth_note": "还差哪一步，看「转生」页",
       "pending": "未判",
       "reconsidered": "复议"
     },
@@ -6929,6 +6932,9 @@
     },
     "seat": {
       "title": "本月转生名额",
+      "next_title": "接下来",
+      "soup_first": "申请已批准。还没饮孟婆汤：殿里登记饮汤后，才能办转生。",
+      "waiting_for_hall": "申请已批准。这一道不限名额，不用排队，等殿里办转生。",
       "held_QUEUE": "按等候先后，名额已经留给你。",
       "held_GRAB": "你抢到了本月的名额。",
       "held_until": "殿里应在 {{date}} 前办理。过期没办是殿里超时，名额仍归你。",
@@ -7019,7 +7025,7 @@
     },
     "term_extended": {
       "title": "期满日往后推了",
-      "body": "你失踪的那些天不计入刑期，期满日已往后推。打开灵魂簿查看。"
+      "body": "你失踪的那些天不计入刑期。期满日顺延 {{days}} 天，新的期满日是 {{date}}。"
     },
     "cooldown_shortening_approved": {
       "title": "缩短冷却申请已批准",
@@ -8071,6 +8077,7 @@
       "placeholders": "发送前替换为灵魂名与殿名:",
       "saved": "模板已保存",
       "deleted": "模板已删除",
+      "not_yours": "只有建这份模板的人能删",
       "delete_confirm": "删除模板「{{title}}」后无法恢复。",
       "empty_manage": "这个殿司还没有模板。常用的回复存成模板,回复时一键插入。",
       "created_by": "{{name}} 写的"
@@ -9661,6 +9668,7 @@
       "title": "本月配额 · {{month}}",
       "used_of": "{{used}} / {{limit}}",
       "used_unlimited": "{{used}} · 不限",
+      "held_note": "（待办 {{n}}）",
       "full_badge": "已满",
       "full": "{{form}}本月已满（{{used}} / {{limit}}）。灵魂留在原处等候转生，下月或调高配额后再办。",
       "none_of": "本月还没有 · 上限 {{limit}}",

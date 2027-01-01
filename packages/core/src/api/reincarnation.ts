@@ -61,7 +61,7 @@ export function soupNotTakenOf(error: unknown): boolean {
  *  (2026-10-29): a disposition of this life was never executed. `origin_flow_open` (2026-10-29, review R): an
  *  original judgment's approval workflow is still running. `open_judgment` (2026-11-01): the soul still has an open
  *  judgment (carries `open_judgment_ids`). `rebirth_seat_required` (2027-01-01): the path's places left this month are
- *  for souls ahead in line, or to be taken in the App. */
+ *  for souls ahead in line, or, for 7 days from the opening, to be taken in the App. */
 export function rebirthBlockedOf(
   error: unknown
 ):
