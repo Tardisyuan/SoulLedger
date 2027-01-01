@@ -11,6 +11,7 @@ from datetime import timedelta
 from django.db import transaction
 from django.utils import timezone
 
+from apps.authentication.models import User
 from apps.core.dates import hall_today
 from apps.death_sync.models import ExternalApiKey
 from apps.dispatch import capture
@@ -97,13 +98,16 @@ def send_digest(tenant) -> int:
 
 def tell_overdue_judges(tenant) -> int:
     """超过期限、有人认领的案子:告诉认领的判官。同一件案子对同一个人只说一次。"""
-    cases = list(_overdue(tenant).filter(claimed_by__is_active=True).select_related("claimed_by", "soul"))
+    cases = list(_overdue(tenant).filter(claimed_by__isnull=False).select_related("soul"))
+    # Users are in control, the cases on the hall's shard: two queries, not a join.
+    judges = User.objects.filter(is_active=True).in_bulk({c.claimed_by_id for c in cases})
+    cases = [c for c in cases if c.claimed_by_id in judges]
     told = set(UserNotification.objects.filter(
         notification_type="SYSTEM", params__kind="judgment_overdue", related_id__in=[str(c.pk) for c in cases],
     ).values_list("user_id", "related_id"))
     fresh = [c for c in cases if (c.claimed_by_id, str(c.pk)) not in told]
     for case in fresh:
-        _tell(case.claimed_by, {"kind": "judgment_overdue", "soul": case.soul.name},
+        _tell(judges[case.claimed_by_id], {"kind": "judgment_overdue", "soul": case.soul.name},
               related_resource="judgment", related_id=str(case.pk))
     return len(fresh)
 
