@@ -16,6 +16,7 @@ from rest_framework.response import Response
 from apps.authentication.models import User
 from apps.core.permissions import CodenamePermission, TenantPermission
 from apps.core.problems import problem
+from apps.core.reason import ReasonSerializer, require_reason
 from apps.core.shard_reads import prefetch_control_m2m
 from apps.core.tenant import request_tenant
 from apps.core.viewsets import AuditUserViewSetMixin, CodenameViewSetMixin, DataScopeViewSetMixin
@@ -199,7 +200,8 @@ class CityGodViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUserViewS
         return Response([{"id": u.pk, "name": _name(u)} for u in people
                          if is_assignable(u, tenant.pk, codename="city_god.execute")])
 
-    @extend_schema(responses={204: None, 409: JudgmentClaimRefusalSerializer})
+    @extend_schema(request=ReasonSerializer, responses={204: None, 400: JudgmentClaimRefusalSerializer,
+                                                        409: JudgmentClaimRefusalSerializer})
     def destroy(self, request, *args, **kwargs):
         god = self.get_object()
         open_cases = Judgment.objects.filter(city_god=god, city_god_status__in=AT_CITY_GOD).count()
@@ -214,7 +216,7 @@ class CityGodViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUserViewS
         if god.is_default:
             return problem(status.HTTP_409_CONFLICT, "city_god_is_default",
                            "This is the hall's default city god; make another one the default first.")
-        god.soft_delete(user=request.user)
+        god.soft_delete(user=request.user, reason=require_reason(request))
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 

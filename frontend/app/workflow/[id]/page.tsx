@@ -123,7 +123,7 @@ type Verdict = NodeDecisionBody["verdict"];
 
 const CODED_REFUSALS = [
   "escalate_past_final", "five_heinous_must_fail", "no_successor", "final_review_required", "own_sealed_case",
-  "signed_elsewhere", "no_approver",
+  "signed_elsewhere", "original_judge", "no_approver",
 ] as const;
 
 function codedRefusal(err: unknown, t: (key: string) => string): string | null {
@@ -718,7 +718,9 @@ export default function WorkflowDetailPage() {
                 <p data-testid="workflow-no-decision" className="text-sm text-[oklch(var(--color-ink-muted))]">
                   {currentNode.kind === "END"
                     ? t("workflow.detail.end_stop")
-                    : stopOwner
+                    : workflow.blocked_reason
+                      ? t(`workflow.detail.refusals.${workflow.blocked_reason}`)
+                      : stopOwner
                       ? t("workflow.detail.whose_stop", { who: stopOwner })
                       : t("workflow.detail.not_your_stop")}
                 </p>

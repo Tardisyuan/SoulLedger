@@ -34,6 +34,8 @@ export interface BackendTemplate {
   description?: string;
   civilization: string;
   case_type?: string;
+  is_active?: boolean;
+  node_count?: number;
   nodes_json?: FlowNode[];
 }
 

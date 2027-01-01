@@ -12,7 +12,7 @@ import path from "node:path";
 import en from "@soulledger/core/messages/en.json";
 import egy from "@soulledger/core/messages/egy.json";
 import zh from "@soulledger/core/messages/zh-Hans.json";
-import { NODE_STATES, REALM_SHOWN_TYPE, REALM_SHOWN_TYPE_OVERRIDES, civKey, nodeStateNamespace } from "@soulledger/core/domain/sentenceNodeStates";
+import { NODE_STATES, REALM_SHOWN_TYPE, REALM_SHOWN_TYPE_OVERRIDES, civKey, nodeStateNamespace, termYearsKey } from "@soulledger/core/domain/sentenceNodeStates";
 
 const SEED = path.resolve(__dirname, "../../../backend/apps/actors/mythology/realms.py");
 
@@ -23,6 +23,16 @@ const translator = (bundle: unknown) => (key: string) => {
 };
 const t = translator(zh);
 const word = (civ: string, code: string, status: string) => t(`${nodeStateNamespace(t, civ, code, status)}.${status}`);
+
+describe("termYearsKey", () => {
+  it("calls only a punishment 刑期", () => {
+    expect(t(termYearsKey(t, "GR_ISLES_OF_THE_BLESSED"))).toBe("停留 {{years}} 年");
+    expect(t(termYearsKey(t, "GR_ASPHODEL_MEADOW"))).toBe("停留 {{years}} 年");
+    expect(t(termYearsKey(t, "DY_01_HEAVEN"))).toBe("停留 {{years}} 年");
+    expect(t(termYearsKey(t, "EU_PURGATORY_T1_PRIDE"))).toBe("涤罪 {{years}} 年");
+    for (const code of ["GR_TARTARUS", "DY_COURT_05_YANLUO", undefined]) expect(termYearsKey(t, code)).toBe("sentence_plan.years");
+  });
+});
 
 describe("nodeStateNamespace", () => {
   it("says the state in the place's words", () => {

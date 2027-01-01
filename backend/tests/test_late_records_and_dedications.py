@@ -11,6 +11,7 @@ from django.utils import timezone
 from apps.events.models import SoulEvent
 from apps.judgment import weighing
 from apps.judgment.models import Judgment, Statute
+from apps.notifications.messages import render
 from apps.notifications.models import UserNotification
 from apps.souls.models import Soul, SoulState
 from apps.souls.record_models import Confirmation, SoulRecord
@@ -99,6 +100,22 @@ def test_a_refused_dedication_says_why_and_never_scores(cn, lead, judge, django_
     assert done.status_code == 200 and done.data["confirmation_note"] == "没有法事凭据", done.data
     assert _merit(soul) == 0
     assert _notices(lead, "dedication_refused").count() == 1
+
+
+@pytest.mark.parametrize("hall, title, title_en", [
+    ("EU_HEAVEN_HELL", "代祷待确认", "Intercession awaiting confirmation"),
+    ("CN_DIYU", "超度回向待确认", "Dedication awaiting confirmation"),
+])
+def test_a_european_hall_is_asked_to_confirm_an_intercession(hall, title, title_en, django_capture_on_commit_callbacks):
+    tenant = plan.tenant(hall)
+    clerk, judge = plan.officer("lr_eu_lead", "ADMIN", tenant), plan.officer("lr_eu_judge", "JUDGE", tenant)
+    soul, _case = plan.open_case(tenant)
+    with django_capture_on_commit_callbacks(execute=True):
+        filed = _file(clerk, soul, RITE)
+    assert filed.status_code == 201, filed.data
+    notice = _notices(judge, "dedication_pending").get()
+    assert render("zh-Hans", "dedication_pending", notice.params)[0] == title
+    assert render("en", "dedication_pending", notice.params)[0] == title_en
 
 
 def test_changing_a_confirmed_dedication_sends_it_back_for_confirmation(cn, lead, judge):

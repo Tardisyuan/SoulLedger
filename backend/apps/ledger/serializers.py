@@ -432,6 +432,8 @@ class LedgerJournalRowSerializer(serializers.Serializer):
     id = serializers.UUIDField()
     soul_id = serializers.UUIDField()
     soul_name = serializers.CharField()
+    #: The soul's hall's civilization: some categories have a word of their own there (`souls.categories.*_by_civ`).
+    civilization = serializers.CharField()
     #: The journal selects MERIT and DEMERIT rows only (`journal.journal_records`).
     record_type = serializers.ChoiceField(choices=JOURNAL_RECORD_TYPES)
     category = serializers.CharField()

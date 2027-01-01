@@ -149,5 +149,6 @@ def test_a_realm_nobody_leaves_has_no_capacity(admin, cn_tenant):
     assert shown["capacity"] is None
     refused = admin.patch(_url(eternal), {"capacity": 5}, format="json")
     assert refused.status_code == 400 and "capacity" in field_errors(refused)
+    assert [e["code"] for e in refused.data["errors"]] == ["eternal_no_capacity"]
     cleared = admin.patch(_url(eternal), {"capacity": None}, format="json")
     assert (cleared.status_code, cleared.data["is_full"]) == (200, False)

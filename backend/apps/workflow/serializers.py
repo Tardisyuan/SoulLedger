@@ -14,6 +14,7 @@ from apps.core.locale import locale_from_context
 from apps.core.problems import Problem
 from apps.core.reason import StrictTextField
 from apps.core.tenant_fields import tenant_scoped
+from apps.workflow.decision_codes import SAID, block_for
 from apps.workflow.models import (
     ApprovalNode,
     ApprovalWorkflow,
@@ -24,7 +25,7 @@ from apps.workflow.models import (
 )
 from apps.workflow.node_shape import normalize_template_node
 from apps.workflow.segments import PHASES
-from apps.workflow.versioning import draft_of, in_service, save_draft, take_service, working_nodes
+from apps.workflow.versioning import draft_of, in_service, refuse_unstaffed, save_draft, take_service, working_nodes
 
 
 class TemplateSignerSerializer(serializers.Serializer):
@@ -245,7 +246,7 @@ class WorkflowTemplateSerializer(serializers.ModelSerializer):
         """A template's (civilization, case type) must be a pair a workflow can be built for
         (`VALID_CASE_TYPES_BY_CIVILIZATION`, 2026-10-29). Saved unchecked, a mismatched template was stored and
         then never used: every workflow of that pair is refused at `start_workflow`."""
-        if set(attrs) <= {"is_active"}:  # taking such a template out of service stays possible
+        if set(attrs) <= {"is_active"} and not attrs.get("is_active"):  # taking such a template out stays possible
             return attrs
 
         def value(field):
@@ -280,6 +281,8 @@ class WorkflowTemplateSerializer(serializers.ModelSerializer):
             template = super().update(instance, validated_data)
             # Switched on, or moved to another case type, it takes another flow's place as a publish does.
             if served != (in_service(template), template.civilization, template.case_type):
+                if in_service(template):
+                    refuse_unstaffed(template, template.nodes_json)
                 take_service(template, was_in_service=False, confirmed=confirm.validated_data["confirm"])
             if nodes is not None:
                 self._save_nodes(template, nodes)
@@ -893,6 +896,7 @@ class ApprovalWorkflowSerializer(serializers.ModelSerializer):
     history = serializers.SerializerMethodField()
     can_adjust = serializers.SerializerMethodField()
     can_approve = serializers.SerializerMethodField()
+    blocked_reason = serializers.SerializerMethodField()
     sealed_by_me = serializers.SerializerMethodField()
     refusal_outcome = serializers.SerializerMethodField()
     cross_judgment_id = serializers.SerializerMethodField()
@@ -948,6 +952,16 @@ class ApprovalWorkflowSerializer(serializers.ModelSerializer):
         if node is None or user is None or not obj.is_current(node):
             return False
         return decision_codes.block_for(node, user) is None
+
+    @extend_schema_field(serializers.ChoiceField(choices=list(SAID), allow_null=True))
+    def get_blocked_reason(self, obj):
+        """Why the requester may not decide the current stop although its role may be theirs; null = no such reason."""
+        user = getattr(self.context.get("request"), "user", None)
+        node = obj.current_node
+        if node is None or user is None or not user.is_authenticated or node.status != NodeStatus.PENDING:
+            return None
+        blocked = block_for(node, user)
+        return blocked[0] if blocked and blocked[0] in SAID else None
 
     @extend_schema_field(serializers.BooleanField())
     def get_sealed_by_me(self, obj):
@@ -1009,6 +1023,7 @@ class ApprovalWorkflowSerializer(serializers.ModelSerializer):
             "history",
             "can_adjust",
             "can_approve",
+            "blocked_reason",
             "sealed_by_me",
             "refusal_outcome",
             "cross_judgment_id",

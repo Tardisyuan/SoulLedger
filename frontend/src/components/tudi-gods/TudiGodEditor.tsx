@@ -8,7 +8,7 @@ import { useI18n } from "@/src/contexts/I18nContext";
 import { Drawer } from "@/src/components/ui/Drawer";
 import { Button } from "@/src/components/ui/Button";
 import { BaseModal } from "@/src/components/ui/Modal";
-import { SelectField, TextField, fieldControl } from "@/src/components/ui/Field";
+import { SelectField, TextAreaField, TextField, fieldControl } from "@/src/components/ui/Field";
 import { showToast } from "@/src/components/ui/Toast";
 import { tudiRefusalCode, tudiRefusalMessage } from "./tudiDisplay";
 import { cityGodOfficerChoicesQuery } from "@soulledger/core/hooks/sharedQueries";
@@ -40,6 +40,9 @@ export function TudiGodEditor({ god, onClose }: Props) {
   const [officerIds, setOfficerIds] = useState<number[]>((god?.officers ?? []).map((o) => o.id));
   const [error, setError] = useState<unknown>(null);
   const [confirming, setConfirming] = useState(false);
+  // 删除要写理由(后端 `reason_required`),回收站里看得到。
+  const [reason, setReason] = useState("");
+  const [missing, setMissing] = useState(false);
 
   const gods = useQuery({ queryKey: cityGodKeys.gods(), queryFn: () => cityGodsApi.list().then((r) => r.data.results) });
   const choices = useQuery(cityGodOfficerChoicesQuery());
@@ -58,7 +61,7 @@ export function TudiGodEditor({ god, onClose }: Props) {
     onError: setError,
   });
   const remove = useMutation({
-    mutationFn: () => tudiGodsApi.remove(god!.id),
+    mutationFn: () => tudiGodsApi.remove(god!.id, reason.trim()),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: tudiGodKeys.all });
       showToast(t("earthGods.deleted_toast"), "success");
@@ -193,13 +196,24 @@ export function TudiGodEditor({ god, onClose }: Props) {
           footer={
             <>
               <Button type="button" variant="secondary" onClick={() => setConfirming(false)}>{t("common.cancel")}</Button>
-              <Button type="button" variant="secondary" loading={remove.isPending} data-testid="tudi-god-delete-confirm" onClick={() => remove.mutate()}>
+              <Button type="button" variant="secondary" loading={remove.isPending} data-testid="tudi-god-delete-confirm" onClick={() => (reason.trim() ? remove.mutate() : setMissing(true))}>
                 {t("earthGods.delete")}
               </Button>
             </>
           }
         >
-          <p className="text-sm">{t("earthGods.delete_confirm", { name: god.name })}</p>
+          <div className="space-y-3">
+            <p className="text-sm">{t("earthGods.delete_confirm", { name: god.name })}</p>
+            <TextAreaField
+              label={t("records.archive.reason_required")}
+              required
+              error={missing ? t("judgment.claim.reason_required") : null}
+              value={reason}
+              maxLength={500}
+              rows={3}
+              onChange={(e) => { setReason(e.target.value); setMissing(false); }}
+            />
+          </div>
         </BaseModal>
       )}
     </>

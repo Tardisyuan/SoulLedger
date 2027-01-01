@@ -65,3 +65,26 @@ def test_the_section_ten_rename_moves_only_rows_still_holding_the_old_name():
     Realm.all_objects.filter(realm_code="EU_HELL_2ND").update(name_egy="手改过的名字")
     mig.forwards(registry, SCHEMA_EDITOR)
     assert snap() == {**new, "EU_HELL_2ND": "手改过的名字"}
+
+
+def test_the_greek_meadow_has_one_chinese_name():
+    """短名、全名、语言包两处是同一个词(复验 2027-01-01 R2-M13)。"""
+    zh = json.loads(PACK.with_name("zh-Hans.json").read_text(encoding="utf-8"))["realms"]
+    row = next(row for row in GREEK_REALMS if row[0] == "GR_PLATO_MEADOW")
+    assert {row[1], row[2], zh["names"][row[0]], zh["codes"][row[0]]} == {"岔路口的草地"}
+
+
+@pytest.mark.django_db
+def test_the_meadow_rename_leaves_a_hand_edited_row_alone():
+    from apps.realms.models import Realm
+
+    mig = import_module("apps.realms.migrations.0042_greek_meadow_one_name")
+    call_command("seed_mythology", stdout=io.StringIO(), stderr=io.StringIO())
+    row = Realm.all_objects.filter(realm_code=mig.CODE)
+    mig.backwards(registry, SCHEMA_EDITOR)
+    assert set(row.values_list("name_local", flat=True)) == {mig.OLD}
+    mig.forwards(registry, SCHEMA_EDITOR)
+    assert set(row.values_list("name_local", flat=True)) == {mig.NEW}
+    row.update(name_local="手改过的名字")
+    mig.forwards(registry, SCHEMA_EDITOR)
+    assert set(row.values_list("name_local", flat=True)) == {"手改过的名字"}

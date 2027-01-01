@@ -234,6 +234,52 @@ PURGATORY_BY_CIVILIZATION = {
     "GREEK": ("普通", "Ordinary", "judgment.verdicts_by_civ.gr.purgatory"),
 }
 
+#: What a record category is called where the hall has its own word (`souls.categories.*_by_civ`).
+CATEGORIES_BY_CIVILIZATION = {
+    ("EUROPEAN", "DEDICATION"): ("代祷", "Intercession", "souls.categories.DEDICATION_by_civ.eu"),
+}
+
+#: 「Court」 is stored as it was written, Chinese or English, old spellings included; the screens name it through
+#: `packages/core/src/domain/courts.ts`, and this is that table: slug of `workflow.court.*` -> (zh, en, other spellings).
+COURTS = {
+    "heaven": ("天国", "Heaven", "天堂"),
+    "heaven_gate": ("天国之门", "Gate of Heaven", "天堂之门", "Heaven Gate"),
+    "diocese": ("教区", "Diocese", "主教座堂"),
+    "archdiocese": ("教省", "Archdiocese"),
+    "vatican": ("罗马教廷", "Vatican"),
+    "confessional": ("告解室", "Confessional"),
+    "purgatory": ("炼狱", "Purgatory", "Purgatory Court"),
+    "two_truths": ("两真之殿", "Hall of Two Truths"),
+    "duat": ("杜阿特", "Duat"),
+    "egypt": ("埃及", "Egypt"),
+    "crossroads": ("岔路口的草地", "The Meadow at the Crossroads", "岔路口草地", "Meadow at the Crossroads"),
+    "second_circle_gate": ("第二圈入口", "Entrance to the Second Circle", "第二层入口"),
+    "ninth_circle": ("第九圈", "Ninth Circle", "第九层"),
+    "court_1": ("第一殿", "First Court"),
+    "court_2": ("第二殿", "Second Court"),
+    "court_3": ("第三殿", "Third Court"),
+    "court_4": ("第四殿", "Fourth Court"),
+    "court_5": ("第五殿", "Fifth Court"),
+    "court_6": ("第六殿", "Sixth Court"),
+    "court_7": ("第七殿", "Seventh Court"),
+    "court_8": ("第八殿", "Eighth Court"),
+    "court_9": ("第九殿", "Ninth Court"),
+    "court_10": ("第十殿", "Tenth Court"),
+    "ten_courts": ("十殿", "Ten Courts"),
+    "inspection": ("察查司", "Inspection Bureau"),
+    "original_court": ("原审判殿", "Original Court"),
+    "court_above": ("上一殿", "Court Above"),
+    "fengdu": ("酆都", "Fengdu"),
+    "city_god": ("城隍", "City God"),
+    "city_god_system": ("城隍体系", "City God system"),
+    "wrongful_death_city": ("枉死城", "City of Wrongful Death"),
+    "jiuhua": ("九华山", "Mount Jiuhua"),
+    "avici": ("阿鼻地狱", "Avici Hell"),
+    "rebirth_application": ("转生申请", "Rebirth application"),
+    "reopened_judgment": ("重开审判", "Reopened judgment"),
+}
+_COURT_SPELLINGS = {spelling.lower(): words for words in COURTS.values() for spelling in words}
+
 
 def in_chinese(locale) -> bool:
     return locale.lower().startswith("zh")
@@ -241,6 +287,18 @@ def in_chinese(locale) -> bool:
 
 def heading(name, locale) -> str:
     return HEADINGS[name] if in_chinese(locale) else name
+
+
+def court(value, locale):
+    """A stored court as the reader's language says it; one no screen knows either comes back as written."""
+    words = _COURT_SPELLINGS.get((value or "").strip().lower())
+    return words[0 if in_chinese(locale) else 1] if words else value
+
+
+def category(value, locale, civilization):
+    """A record category by its hall's own word, or None when it has none (`cell` names it then)."""
+    words = CATEGORIES_BY_CIVILIZATION.get((civilization, value))
+    return words and words[0 if in_chinese(locale) else 1]
 
 
 def cell(value, *, column, resource, locale, civilization=None):

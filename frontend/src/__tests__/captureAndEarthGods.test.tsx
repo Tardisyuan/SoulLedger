@@ -15,6 +15,7 @@ const mockHandOver = jest.fn();
 const mockTudiList = jest.fn();
 const mockRegister = jest.fn();
 const mockTudiCreate = jest.fn();
+const mockTudiRemove = jest.fn();
 const mockCaseGet = jest.fn();
 const mockSendOn = jest.fn();
 const mockResubmit = jest.fn();
@@ -27,9 +28,11 @@ jest.mock("@/src/components/ui/Toast", () => ({
 }));
 jest.mock("@/src/contexts/TenantContext", () => ({
   useTenant: () => ({
-    user: { id: 1, username: "judge", role: "JUDGE", tenant: null, permissions: ["reincarnation.reborn", "soul.die", "tudi.register", "capture.issue", "capture.execute"] },
+    user: { id: 1, username: "judge", role: "JUDGE", tenant: null, permissions: ["reincarnation.reborn", "soul.die", "tudi.register", "capture.read", "capture.issue", "capture.execute"] },
   }),
 }));
+jest.mock("@/src/components/layout/MenuGloss", () => ({ MenuGloss: () => null }));
+jest.mock("@/src/components/plaque/Plaque", () => ({ usePlaque: () => undefined }));
 jest.mock("@soulledger/core/api", () => ({
   ...jest.requireActual("@soulledger/core/api"),
   captureWarrantsApi: {
@@ -44,6 +47,7 @@ jest.mock("@soulledger/core/api", () => ({
     list: (...a: unknown[]) => mockTudiList(...a),
     registerDeath: (...a: unknown[]) => mockRegister(...a),
     create: (...a: unknown[]) => mockTudiCreate(...a),
+    remove: (...a: unknown[]) => mockTudiRemove(...a),
   },
   cityGodCasesApi: {
     get: (...a: unknown[]) => mockCaseGet(...a),
@@ -60,6 +64,7 @@ import { TudiRegisterDeathDialog } from "@/src/components/tudi-gods/TudiRegister
 import { TudiGodEditor } from "@/src/components/tudi-gods/TudiGodEditor";
 import { mayRegisterUnder, tudiForPlace } from "@/src/components/tudi-gods/tudiDisplay";
 import { CityGodCaseDrawer } from "@/src/components/city-gods/CityGodCaseDrawer";
+import CaptureDuePage from "@/app/judgment/capture-due/page";
 import { renderWithProviders, createTestQueryClient } from "./support/render";
 
 const wrap = (node: React.ReactNode) =>
@@ -94,6 +99,20 @@ describe("daysOverdue", () => {
     expect(daysOverdue("2026-11-01", now)).toBe(0);
     expect(daysOverdue("1664-06-17", now)).toBeGreaterThan(100_000);
     expect(daysOverdue("-005-01-01", now)).toBe(0);
+  });
+});
+
+describe("待发勾魂牒页", () => {
+  it("已发牒、已拘到各一栏,名字通到那个灵魂", async () => {
+    mockList.mockImplementation(async (p: { status: string }) => ({
+      data: { results: [warrant(p.status, { soul: `soul-${p.status}`, soul_name: `灵魂${p.status}` })], count: 1, next: null, previous: null },
+    }));
+    wrap(<CaptureDuePage />);
+    for (const status of ["ISSUED", "CAPTURED"]) {
+      const link = await screen.findByRole("link", { name: `灵魂${status}` });
+      expect(link).toHaveAttribute("href", `/souls/soul-${status}`);
+      expect(screen.getByTestId(`capture-${status.toLowerCase()}`)).toContainElement(link);
+    }
   });
 });
 
@@ -361,6 +380,21 @@ describe("tudiForPlace(同后端 city_gods._best)", () => {
     expect(tudiForPlace(gods, "江南")?.id).toBe("a");
     expect(tudiForPlace(gods, "长安")).toBeUndefined();
     expect(tudiForPlace(gods, null)).toBeUndefined();
+  });
+});
+
+describe("删土地公", () => {
+  it("要写理由,空着不发,写了就带上", async () => {
+    mockTudiRemove.mockResolvedValue({});
+    const god = { id: "t1", name: "钱塘土地", regions: ["钱塘"], city_god: null, officers: [] } as unknown as React.ComponentProps<typeof TudiGodEditor>["god"];
+    wrap(<TudiGodEditor god={god} onClose={jest.fn()} />);
+    fireEvent.click(await screen.findByTestId("tudi-god-delete"));
+    fireEvent.click(await screen.findByTestId("tudi-god-delete-confirm"));
+    expect(await screen.findByText("请写明理由")).toBeInTheDocument();
+    expect(mockTudiRemove).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText(/记入审计日志/), { target: { value: " 撤庙 " } });
+    fireEvent.click(screen.getByTestId("tudi-god-delete-confirm"));
+    await waitFor(() => expect(mockTudiRemove).toHaveBeenCalledWith("t1", "撤庙"));
   });
 });
 

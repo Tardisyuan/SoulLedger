@@ -412,6 +412,17 @@ describe("待确认 / 未获确认的回向不计分(1-U1)", () => {
     expect(totals()).toEqual(["+75", "−12", "+63"]);
   });
 
+  it.each([["EUROPEAN", "代祷"], ["CHINESE", "超度回向"]])("%s names the category %s", (civilization, word) => {
+    const { container } = render(
+      <I18nProvider>
+        <SoulLedgerBook civilization={civilization} records={[record({ id: "d", type: "MERIT", category: "DEDICATION", original_weight: 40, recorded_at: "2020-02-15T00:00:00Z", confirmation: "CONFIRMED" })]} />
+      </I18nProvider>
+    );
+    const other = word === "代祷" ? "超度回向" : "代祷";
+    expect(container).toHaveTextContent(word);
+    expect(container).not.toHaveTextContent(other);
+  });
+
   it("a late entry shows its reason; the others say nothing", () => {
     const { container } = renderBook([{ ...RECORDS[0], late_reason: "亲属事后来报" }, RECORDS[1]]);
     expect(container.querySelectorAll("[data-late-reason]")).toHaveLength(1);

@@ -9,6 +9,7 @@ from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from apps.core.archive import ARCHIVE_FIELDS, ArchiveSerializerMixin
+from apps.core.export_labels import in_chinese
 from apps.core.field_permissions import FieldPermissionMixin, SoulFieldRulesMixin
 from apps.core.locale import locale_from_context
 from apps.core.problems import ProblemSerializer
@@ -621,6 +622,19 @@ class JudgmentListSerializer(JudgmentSerializer):
 
     class Meta(JudgmentSerializer.Meta):
         fields = [f for f in JudgmentSerializer.Meta.fields if f not in ("citations", "can_withdraw")]
+
+
+class JudgmentExportSerializer(JudgmentListSerializer):
+    """A row of the case CSV: the judge under the name the reader's language has for the deity, or the officer who
+    sealed it where no deity did."""
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        if "judge_name" in data:
+            judge = related_of(instance, "judge")
+            locale = "zh" if in_chinese(locale_from_context(self.context)) else "en"
+            data["judge_name"] = judge.get_localized_name(locale) if judge else data.get("concluded_by_name")
+        return data
 
 
 class JudgmentVoidedSerializer(serializers.Serializer):

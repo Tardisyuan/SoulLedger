@@ -18,9 +18,11 @@ export type ApprovalWorkflowListItem = Required<Schemas["ApprovalWorkflowList"]>
 /**
  * ApprovalWorkflowSerializer — GET /workflows/{id}/ and every action that answers with the flow.
  * `end_reason`: RETURN_LIMIT / SOUL_DEVOURED / CROSS_CANCELLED / BRANCH_SKIPPED / CASE_REOPENED / READING_CHANGED, "" otherwise.
- * `current_node_detail` is null when there is no current node.
+ * `current_node_detail` is null when there is no current node. `blocked_reason`: why this officer may not decide the
+ * current stop although its role may be theirs (words: `workflow.detail.refusals`); null = no such reason.
  */
-export type ApprovalWorkflow = Omit<Required<Schemas["ApprovalWorkflow"]>, "current_node_detail" | "nodes" | "segments"> & {
+export type ApprovalWorkflow = Omit<Required<Schemas["ApprovalWorkflow"]>, "current_node_detail" | "nodes" | "segments" | "blocked_reason"> & {
+  readonly blocked_reason?: "signed_elsewhere" | "original_judge" | null;
   readonly current_node_detail: ApprovalNode | null;
   readonly nodes: ApprovalNode[];
   readonly segments: WorkflowSegment[];

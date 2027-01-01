@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 import { Drawer } from "@/src/components/ui/Drawer";
 import { Button } from "@/src/components/ui/Button";
 import { BaseModal, ConfirmDialog } from "@/src/components/ui/Modal";
-import { TextField, fieldControl } from "@/src/components/ui/Field";
+import { TextAreaField, TextField, fieldControl } from "@/src/components/ui/Field";
 import { Collapse } from "@/src/components/ui/Collapse";
 import { Segmented } from "@/src/components/ui/Segmented";
 import { Switch } from "@/src/components/ui/Switch";
@@ -140,6 +140,9 @@ export function CityGodEditor({ god, gods, onClose }: Props) {
   const [search, setSearch] = useState("");
   const [refusal, setRefusal] = useState<CityGodFieldRefusal | null>(null);
   const [confirming, setConfirming] = useState(false);
+  // 删除要写理由(后端 `reason_required`),回收站里看得到。
+  const [reason, setReason] = useState("");
+  const [missing, setMissing] = useState(false);
   const [blocked, setBlocked] = useState<number | null>(null);
 
   const choices = useQuery(cityGodOfficerChoicesQuery());
@@ -161,7 +164,7 @@ export function CityGodEditor({ god, gods, onClose }: Props) {
     onError: (err) => setRefusal(cityGodFieldRefusal(err) ?? { code: "" }),
   });
   const remove = useMutation({
-    mutationFn: () => cityGodsApi.remove(god!.id),
+    mutationFn: () => cityGodsApi.remove(god!.id, reason.trim()),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: cityGodKeys.all });
       showToast(t("cityGods.deleted_toast"), "success");
@@ -352,7 +355,7 @@ export function CityGodEditor({ god, gods, onClose }: Props) {
             blocked === null ? (
               <>
                 <Button type="button" variant="secondary" onClick={() => setConfirming(false)}>{t("common.cancel")}</Button>
-                <Button type="button" variant="secondary" loading={remove.isPending} data-testid="city-god-delete-confirm" onClick={() => remove.mutate()}>
+                <Button type="button" variant="secondary" loading={remove.isPending} data-testid="city-god-delete-confirm" onClick={() => (reason.trim() ? remove.mutate() : setMissing(true))}>
                   {t("cityGods.delete")}
                 </Button>
               </>
@@ -362,7 +365,18 @@ export function CityGodEditor({ god, gods, onClose }: Props) {
           }
         >
           {blocked === null ? (
-            <p className="text-sm">{t("cityGods.delete_confirm", { name: god.name })}</p>
+            <div className="space-y-3">
+              <p className="text-sm">{t("cityGods.delete_confirm", { name: god.name })}</p>
+              <TextAreaField
+                label={t("records.archive.reason_required")}
+                required
+                error={missing ? t("judgment.claim.reason_required") : null}
+                value={reason}
+                maxLength={500}
+                rows={3}
+                onChange={(e) => { setReason(e.target.value); setMissing(false); }}
+              />
+            </div>
           ) : (
             <div className="space-y-2" data-testid="city-god-delete-blocked">
               <p className="text-sm">{t("cityGods.error.city_god_has_open_cases", { name: god.name, count: String(blocked) })}</p>

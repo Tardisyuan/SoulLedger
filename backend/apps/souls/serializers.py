@@ -34,7 +34,7 @@ from apps.souls.dates import (
 )
 from apps.souls.fields import HistoricalDateField
 from apps.souls.models import CIVILIZATION_TENANT, Civilization, Soul, SoulState
-from apps.souls.names import NameField
+from apps.souls.names import NAME_MAX, NameField
 from apps.souls.record_models import DEMERIT_CATEGORIES, MERIT_CATEGORIES, RecordCategory, RecordType, SoulRecord
 from apps.tenants.models import Tenant
 
@@ -818,6 +818,19 @@ class SoulSerializer(ArchiveSerializerMixin, FieldPermissionMixin, serializers.M
     owner_org_name = serializers.CharField(source="owner_org.name", read_only=True, default=None)
     owner_org_name_en = serializers.CharField(source="owner_org.name_en", read_only=True, default=None)
 
+    def _within_name_max(self, field, value):
+        """`NAME_MAX` for a name being written; one stored longer before the limit may be sent back unchanged."""
+        if len(value) > NAME_MAX and value != getattr(self.instance, field, None):
+            raise serializers.ValidationError(
+                serializers.CharField.default_error_messages["max_length"].format(max_length=NAME_MAX), code="max_length")
+        return value
+
+    def validate_name(self, value):
+        return self._within_name_max("name", value)
+
+    def validate_birth_name(self, value):
+        return self._within_name_max("birth_name", value)
+
     def validate_owner_org(self, value):
         if self.instance is None and self._creates_for_any_hall():
             return value  # the hall is not known yet: `_settle_hall` checks it
@@ -965,7 +978,8 @@ class SoulSerializer(ArchiveSerializerMixin, FieldPermissionMixin, serializers.M
                 and self.instance.duat_passage != Soul.DuatPassage.EARLY_DEATH
                 and self.instance.current_state != SoulState.ALIVE):
             raise serializers.ValidationError({"duat_passage": [
-                "An early death is recorded before death; this soul's case has already opened."]})
+                "An early death is recorded before death; this soul's case has already opened."]},
+                code="early_death_after_opening")
         today = hall_today(self.instance.tenant if self.instance is not None else self._hall_of(attrs))
         if (attrs.get("duat_passage") == Soul.DuatPassage.EARLY_DEATH
                 and getattr(self.instance, "duat_passage", "") != Soul.DuatPassage.EARLY_DEATH):

@@ -60,3 +60,12 @@ it("被藏的字段显示「已隐藏」,没被藏的那一行照常", async () 
   expect(ruled.querySelectorAll(`[aria-label="${WITHHELD}"]`)).toHaveLength(4);
   expect(ruled.querySelectorAll("[data-missing]").length).toBeGreaterThanOrEqual(4);
 });
+
+it("a very long name is cut in its cell and whole in the tooltip, so the other columns stay on screen", async () => {
+  const long = "长".repeat(150);
+  mockRows = [{ ...BASE, id: "long", name: long, civilization: "CHINESE", current_state: "JUDGING", death_date: null, karmic_balance: 1 }];
+  renderWithProviders(<SoulsPage />, { i18n: false });
+  const name = await screen.findByText(long);
+  expect(name).toHaveAttribute("title", long);
+  expect(name).toHaveClass("max-w-64", "truncate");
+});

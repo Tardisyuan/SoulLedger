@@ -334,6 +334,15 @@ describe("联审详情:请文明入席", () => {
     expect(screen.queryByRole("button", { name: SEAT() })).toBeNull();
   });
 
+  it("已有席位的殿:说中文,不把后端的英文句子摆上来", async () => {
+    as("JUDGE", "CN_DIYU", ...JUDGE);
+    cjApi.participate.mockRejectedValue(http(400, { detail: "This hall already has a seat on this bench", code: "seat_taken" }));
+    renderWith(<CrossJudgmentSeatForm judgment={bench({ judgment: null, participants: [] })} />);
+    fireEvent.change(screen.getByLabelText(tZh("sentence_plan.cross.seat_tenant")), { target: { value: "EG_DUAT" } });
+    fireEvent.click(screen.getByRole("button", { name: SEAT() }));
+    await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith(tZh("crossJudgments.seat_refusals.seat_taken"), "error"));
+  });
+
   it("选了文明才问可入席的神祇;选的神祇随入席发出,换文明就清空", async () => {
     as("JUDGE", "CN_DIYU", ...JUDGE);
     cjApi.participate.mockResolvedValue({ data: bench() });

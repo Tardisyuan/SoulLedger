@@ -164,7 +164,7 @@ export function JudgmentEvidenceAdmission({
                   >
                     {admitted ? (
                       <>
-                        <DomainEnum namespace="souls.categories" value={record.category} />
+                        <DomainEnum namespace="souls.categories" value={record.category} civilization={record.civilization} />
                         {/* 窄屏没有条款列,条款折进这一行。 */}
                         {clause && (
                           <span className="md:hidden font-serif">

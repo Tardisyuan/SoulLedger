@@ -145,6 +145,7 @@ def test_no_two_stops_are_decided_by_one_person(case_type):
 
     refused = _decide(one, second)
     assert (refused.status_code, refused.data["code"]) == (403, "signed_elsewhere")
+    assert "指定的审批人" not in refused.data["detail"]
     assert _decide(two, second).status_code == 200
 
     # Both judges have decided a stop: the third is the administrator's, and it is audited.
@@ -153,6 +154,26 @@ def test_no_two_stops_are_decided_by_one_person(case_type):
     assert WorkflowService.designated_users(third, hall.pk) == [admin]
     assert _decide(admin, third).status_code == 200
     assert AuditLog.objects.filter(resource="workflow.stand_in", user=admin).count() == 1
+
+
+def test_whoever_gave_the_original_verdict_is_told_that_and_not_that_the_stop_is_another_role_s():
+    """R2-新9. The stop IS the judge's role: "only the approver this stop names" was false."""
+    hall = sp.tenant("EU_HEAVEN_HELL")
+    judge, other = sp.officer("w2_judge", "JUDGE", hall), sp.officer("w2_other", "JUDGE", hall)
+    flow, [stop] = _flow(hall, "JUDGE", case_type="APPEAL")
+    flow.judgment = Judgment.objects.create(soul=flow.soul, civilization="EUROPEAN", court="—", tenant=hall,
+                                            concluded_by=judge)
+    flow.save(update_fields=["judgment"])
+
+    def reason(user):
+        return officer_client(user).get(f"/api/v1/workflows/{flow.pk}/").data["blocked_reason"]
+
+    assert (reason(judge), reason(other)) == ("original_judge", None)
+    refused = _decide(judge, stop)
+    assert (refused.status_code, refused.data["code"]) == (403, "original_judge")
+    assert "指定的审批人" not in refused.data["detail"]
+    item = officer_client(judge).get(f"/api/v1/officer-app/items/approval/{flow.pk}/").data
+    assert (item["actionable"], item["state"]) == (False, "original_judge")
 
 
 def test_other_flows_may_still_be_walked_by_one_judge():
@@ -238,9 +259,6 @@ def test_publishing_names_what_it_replaces_and_waits_for_a_yes():
     {"approver_role": "GUARDIAN"},                                                # a role that may not approve
     {"approver_role": "MODERATOR"},                                               # nobody of the hall has it
     {"kind": "COUNTERSIGN", "signers": [{"role": "JUDGE"}]},                      # misspelt: stored as nobody
-    {"kind": "COUNTERSIGN", "threshold": 2, "signers": [
-        {"label": "甲", "approver_type": "ROLE", "approver_role": "JUDGE"},
-        {"label": "乙", "approver_type": "ROLE", "approver_role": "MODERATOR"}]},  # one short of its threshold
 ])
 def test_a_station_nobody_can_decide_is_not_published(node):
     hall = sp.tenant("EU_HEAVEN_HELL")
@@ -249,6 +267,41 @@ def test_a_station_nobody_can_decide_is_not_published(node):
     res = _publish(client, _draft(client, "缺人流程", {}, node), confirm=True)
     assert (res.status_code, res.data["code"]) == (400, "invalid_draft")
     assert res.data["issues"] == [{"node": "n2", "code": "nobody_can_act", "name": "第2站"}]
+    assert _live(hall) == []
+
+
+_JUDGE_SLOT = {"approver_type": "ROLE", "approver_role": "JUDGE"}
+
+
+@pytest.mark.parametrize("threshold,slots,judges,has", [
+    (None, [_JUDGE_SLOT] * 3, 2, 2),                                                 # three slots, two judges
+    (2, [_JUDGE_SLOT] * 3, 1, 1),                                                    # the threshold, not the slots
+    (2, [_JUDGE_SLOT, {"approver_type": "ROLE", "approver_role": "MODERATOR"}], 2, 1),  # a slot nobody fills
+    (2, [_JUDGE_SLOT] * 3, 2, None),                                                 # enough
+    (None, [_JUDGE_SLOT, {"approver_type": "ROLE", "approver_role": "ADMIN"}], 1, None),
+])
+def test_a_countersign_wanting_more_people_than_the_hall_has_is_not_put_in_service(threshold, slots, judges, has):
+    """One person is one signature, so slots do not count: the different people who could fill them do."""
+    hall = sp.tenant("EU_HEAVEN_HELL")
+    officers = [sp.officer(f"w2_judge{i}", "JUDGE", hall) for i in range(judges)]
+    client = officer_client(sp.officer("w2_admin", "ADMIN", hall))
+    node = {"kind": "COUNTERSIGN", "signers": [{"label": f"签{i}", **slot} for i, slot in enumerate(slots)]}
+    if threshold:
+        node["threshold"] = threshold
+    pk = _draft(client, "会签流程", {}, node)
+    res = _publish(client, pk, confirm=True)
+    if has is not None:
+        assert (res.status_code, res.data["code"]) == (400, "invalid_draft")
+        assert res.data["issues"] == [{"node": "n2", "code": "too_few_signers", "name": "第2站",
+                                       "needs": threshold or len(slots), "has": has}]
+        assert _live(hall) == []
+        return
+    assert res.status_code == 200, res.data
+    # Switched off, and a judge gone since: switching it back on asks the same question.
+    assert client.patch(f"{TEMPLATES}{pk}/", {"is_active": False}, format="json").status_code == 200
+    type(officers[0]).objects.filter(pk=officers[0].pk).update(is_active=False)
+    res = client.patch(f"{TEMPLATES}{pk}/", {"is_active": True, "confirm": True}, format="json")
+    assert (res.status_code, res.data["code"]) == (400, "invalid_draft")
     assert _live(hall) == []
 
 
@@ -269,6 +322,19 @@ def test_the_migration_keeps_the_template_the_engine_was_using():
     used, _priority = WorkflowService._resolve_template("EUROPEAN", "ROUTINE", hall)
     import_module("apps.workflow.migrations.0038_one_template_in_service").forwards(django_apps, SCHEMA_EDITOR)
     assert _live(hall) == [used["name"]]
+
+
+def test_the_egyptian_appeal_template_is_off_and_stays_off():
+    """A judgment of the Two Truths cannot be appealed, so the template serves nobody (R2-新11)."""
+    hall = sp.tenant("EG_DUAT")
+    row = WorkflowTemplate.objects.create(name="埃及申诉流程", civilization="EGYPTIAN", case_type="APPEAL", tenant=hall,
+                                          nodes_json=[{"id": "n1", "node_name": "一站", "node_order": 1}])
+    import_module("apps.workflow.migrations.0040_egyptian_appeal_template_off").forwards(django_apps, SCHEMA_EDITOR)
+    assert _live(hall) == []
+    client = officer_client(sp.officer("w2_admin", "ADMIN", hall))
+    res = client.patch(f"{TEMPLATES}{row.pk}/", {"is_active": True, "confirm": True}, format="json")
+    assert (res.status_code, res.data["code"]) == (400, "case_type_not_for_civilization")
+    assert _live(hall) == []
 
 
 # ── what a timeout really does (中14) ────────────────────────────────────────

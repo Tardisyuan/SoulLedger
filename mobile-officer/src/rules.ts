@@ -153,6 +153,7 @@ export function failureReasonKey(reason: FailureReason): string {
     case "deadline_passed":
     case "permission_changed":
     case "signed_elsewhere":
+    case "original_judge":
     case "network":
       return `officer_app.confirm.reasons.${reason}`;
     case "reason_required":
@@ -299,13 +300,17 @@ export function dispatchStatusLine(
   return { glyph, key: `dispatch.states.${record.status}`, reason };
 }
 
+/** States said in their own words (`officer_app.confirm.reasons`) rather than as 「已由某人处理」. */
+const OWN_WORDS = ["deadline_passed", "permission_changed", "signed_elsewhere", "original_judge"] as const;
+
 /** The note on a detail whose item someone else already settled; `null` when it is still ours. */
 export function handledNotice(detail: Pick<TodoItemDetail, "actionable" | "state" | "handled_by">):
   | { kind: "handled"; name: string | null }
-  | { kind: "deadline_passed" | "permission_changed" }
+  | { kind: (typeof OWN_WORDS)[number] }
   | null {
   if (detail.actionable) return null;
-  if (detail.state === "deadline_passed" || detail.state === "permission_changed") return { kind: detail.state };
+  const own = OWN_WORDS.find((state) => state === detail.state);
+  if (own) return { kind: own };
   return { kind: "handled", name: detail.handled_by?.name ?? null };
 }
 

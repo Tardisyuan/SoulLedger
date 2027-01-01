@@ -38,6 +38,7 @@ test.describe("待发勾魂牒", () => {
     const api = await setupAuthenticatedPage(page);
     // 页头写后端的总数(`count`),不是返回的行数:列表最多 200 行。
     api.on("GET", "/dispatch/capture-warrants/due/", { count: 250, results: DUE });
+    api.on("GET", "/dispatch/capture-warrants/", () => ({ body: page1([]) }));
     api.on("POST", "/dispatch/capture-warrants/", (call) => ({
       status: 201,
       body: {

@@ -1085,8 +1085,8 @@ def decide(workflow: ApprovalWorkflow, user, verdict: str, *, node_id=None, note
                 raise DecisionRefusedError(
                     "这一站没有指定审批人，谁都不能审。请用「越级推进」把流程推到下一站，并在模板里给这一站配上审批人。",
                     "no_approver", status=403)
-            raise DecisionRefusedError("只有该节点指定的审批人可以审批。",
-                                       decision_codes.block_for(node, user)[0], status=403)
+            code = decision_codes.block_for(node, user)[0]
+            raise DecisionRefusedError(decision_codes.SAID.get(code, "只有该节点指定的审批人可以审批。"), code, status=403)
         if not workflow.is_current(node):
             # Only the stop the flow stands on (2026-10-18). After the identity check: someone who is not this
             # stop's approver is told so first.

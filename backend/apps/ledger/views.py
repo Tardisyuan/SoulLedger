@@ -327,7 +327,7 @@ class LedgerJournalExportView(APIView):
             columns=["Recorded At", "Day", "Soul ID", "Soul Name", "Type", "Category",
                      "Description", "Statute", "Merit", "Demerit"],
         )
-        rows = rows_in_data_scope(request, period).select_related("soul").order_by("-recorded_at", "-id")
+        rows = rows_in_data_scope(request, period).select_related("soul__tenant").order_by("-recorded_at", "-id")
         written = 0
         tz = caller_hall_tz(request)
         hide = record_weights_hidden_from(request.user)  # 列留着、格子空着(P-02;Soul 的 records 规则同)
@@ -347,7 +347,7 @@ class LedgerJournalExportView(APIView):
                 csv_safe(cited_article(r)),
                 "" if hide or not merit else r.weight,
                 "" if hide or merit else r.weight,
-            ])
+            ], r.soul.civilization)
         record_export(request, resource="ledger_journal", rows=written)
         return response
 

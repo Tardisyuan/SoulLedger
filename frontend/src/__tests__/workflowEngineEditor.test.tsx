@@ -110,7 +110,8 @@ jest.mock("@/src/contexts/I18nContext", () => ({
     locale: "zh-Hans",
   }),
 }));
-jest.mock("@/src/contexts/ToastContext", () => ({ useToast: () => ({ showToast: jest.fn() }) }));
+const mockShowToast = jest.fn();
+jest.mock("@/src/contexts/ToastContext", () => ({ useToast: () => ({ showToast: mockShowToast }) }));
 
 import WorkflowEditor from "@/src/components/workflow/WorkflowEditor";
 import { savedTemplateToFlow, type TemplateNode } from "@/src/components/workflow/workflowEditorGraph";
@@ -322,6 +323,17 @@ describe("WorkflowEditor — versions and the engine fields", () => {
     expect(api().publish).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole("button", { name: "workflow.editor.replace_confirm" }));
     await waitFor(() => expect(api().publish).toHaveBeenLastCalledWith("t1", true));
+  });
+
+  it("a 会签 wanting more people than the hall has is said with both numbers", async () => {
+    api().publish.mockRejectedValueOnce({
+      response: { status: 400, data: { code: "invalid_draft", issues: [{ node: "n3", code: "too_few_signers", name: "会签", needs: 3, has: 2 }] } },
+    });
+    renderEditor();
+    await waitFor(() => expect(screen.getByRole("button", { name: "workflow.editor.publish v4" })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: "workflow.editor.publish v4" }));
+    await waitFor(() =>
+      expect(mockShowToast).toHaveBeenCalledWith("workflow.editor.too_few_signers(会签,3,2)", "error"));
   });
 
   it("a publish-blocking issue disables 发布 and leaves 存草稿 enabled", async () => {

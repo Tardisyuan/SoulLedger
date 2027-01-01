@@ -64,6 +64,7 @@ import { useI18n } from "@/src/contexts/I18nContext";
 // not resolve, so the literal hex values here are a ruled exception — and
 // eslint.config.mjs's HEX_ALLOW grants it by PATH PREFIX. A file of this
 // editor's moved anywhere else goes red on its first arrow colour.
+import { replacesMessage, staffingRefusal } from "@/src/components/workflow/page/templateService";
 import { edgeTypes, nodeTypes } from "@/src/components/workflow/EditableNode";
 import {
   PALETTE_DRAG_TYPE,
@@ -744,7 +745,7 @@ export default function WorkflowEditor({
     onSuccess: (template) => {
       setReplaces(null);
       queryClient.invalidateQueries({ queryKey: workflowKeys.templates.all });
-      showToast(t("workflow.editor.published", { n: String(template?.published_version ?? "") }), "success");
+      showToast(t(template?.is_active === false ? "workflow.editor.published_off" : "workflow.editor.published", { n: String(template?.published_version ?? "") }), "success");
       finish();
     },
     onError: (error: unknown) => {
@@ -755,15 +756,13 @@ export default function WorkflowEditor({
       if (responseCode(error) === "replaces_active" && refused?.replaces) return setReplaces(refused.replaces);
       setReplaces(null);
       const issues = refused?.issues;
-      const stuck = (Array.isArray(issues) ? issues : []).filter((i) => i.code === "nobody_can_act").map((i) => String(i.name ?? ""));
       showToast(
-        stuck.length > 0
-          ? t("workflow.editor.publish_unstaffed", { nodes: stuck.join(locale === "zh-Hans" ? "、" : ", ") })
-          : Array.isArray(issues)
-          ? t("workflow.editor.publish_rejected", { n: String(issues.length) })
-          : caseTypeRefused(error)
-            ? t("workflow.editor.case_type_not_for_civilization")
-            : t("workflow.editor.publish_failed"),
+        staffingRefusal(issues, t, locale) ??
+          (Array.isArray(issues)
+            ? t("workflow.editor.publish_rejected", { n: String(issues.length) })
+            : caseTypeRefused(error)
+              ? t("workflow.editor.case_type_not_for_civilization")
+              : t("workflow.editor.publish_failed")),
         "error"
       );
     },
@@ -2230,13 +2229,7 @@ export default function WorkflowEditor({
       <ConfirmDialog
         isOpen={replaces !== null}
         title={t("workflow.editor.replace_title")}
-        message={(replaces ?? [])
-          .map((r) =>
-            t(r.id === null ? "workflow.editor.replace_built_in" : "workflow.editor.replace_template", {
-              name: locale === "zh-Hans" ? r.name : r.name_en || r.name,
-            })
-          )
-          .join(" ")}
+        message={replacesMessage(replaces ?? [], t, locale)}
         confirmText={t("workflow.editor.replace_confirm")}
         variant="warning"
         confirmLoading={publishMutation.isPending}

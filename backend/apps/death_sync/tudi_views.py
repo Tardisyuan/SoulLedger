@@ -17,6 +17,7 @@ from rest_framework.response import Response
 from apps.authentication.models import User
 from apps.core.permissions import CodenamePermission, TenantPermission
 from apps.core.problems import ProblemSerializer, problem
+from apps.core.reason import ReasonSerializer, require_reason
 from apps.core.shard_reads import control_m2m, control_m2m_cached, prefetch_control_m2m
 from apps.core.tenant import request_tenant, scope_to_tenant
 from apps.core.viewsets import AuditUserViewSetMixin, CodenameViewSetMixin, DataScopeViewSetMixin
@@ -171,9 +172,9 @@ class TudiGodViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUserViewS
             raise serializers.ValidationError({"name": "A tudi god with this name already exists in this hall."},
                                               code="name_taken") from None
 
-    @extend_schema(responses={204: None})
+    @extend_schema(request=ReasonSerializer, responses={204: None, 400: ProblemSerializer})
     def destroy(self, request, *args, **kwargs):
-        self.get_object().soft_delete(user=request.user)
+        self.get_object().soft_delete(user=request.user, reason=require_reason(request))
         return Response(status=status.HTTP_204_NO_CONTENT)
 
     @extend_schema(request=TudiRegistrationRequestSerializer,

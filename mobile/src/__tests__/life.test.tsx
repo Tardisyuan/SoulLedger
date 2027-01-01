@@ -372,6 +372,24 @@ describe("a record's basis", () => {
   });
 });
 
+describe("超度回向", () => {
+  it.each([["EUROPEAN", "代祷"], ["CHINESE", "超度回向"]])("a %s soul reads it as %s", async (civilization, word) => {
+    const rite = {
+      id: "d1", record_type: "MERIT", category: "DEDICATION", description: "追思", weight: 2, event_date: null,
+      is_milestone: false, recorded_at: "2026-09-10T00:00:00Z", statute_snapshot: null, life_stage: "",
+    };
+    stubApi({
+      "/me/": { status: 200, data: { ...PROFILE, civilization, home_civilization: civilization, diyu_station: "" } },
+      "/me/life/": { status: 200, data: life(1, { records: [rite] }) },
+      "/me/past-lives/": { status: 200, data: [] },
+      "/me/sentence-plan/": { status: 200, data: { state: "none", rebirth_open: false, stations: [] } },
+    });
+    renderApp();
+    expect(await screen.findByText(word)).toBeTruthy();
+    await act(async () => new Promise((r) => setTimeout(r, motion.bandCompact + 200)));
+  });
+});
+
 describe("reduce motion", () => {
   it("the band compacts at once and a row opens at once — nothing grows", async () => {
     jest.spyOn(AccessibilityInfo, "isReduceMotionEnabled").mockResolvedValue(true);

@@ -750,7 +750,7 @@ export const judgmentApi = {
     id: string,
     data: Partial<Pick<Judgment, "summary" | "offence" | "wrongful_death_cause" | "grievance_level">> & { owner_org?: number },
   ) => api.patch<Judgment>(`/judgment/${id}/`, data),
-  delete: (id: string) => api.delete<void>(`/judgment/${id}/`),
+  delete: (id: string, reason: string) => api.delete<void>(`/judgment/${id}/`, { data: { reason } }),
   /** 归档(`judgment.execute`):只收有裁决的审判;理由选填。 */
   archive: (id: string, reason = "") => api.post<Judgment>(`/judgment/${id}/archive/`, { reason }),
   unarchive: (id: string) => api.post<Judgment>(`/judgment/${id}/unarchive/`),
@@ -978,7 +978,7 @@ export const cityGodsApi = {
   list: () => api.get<PaginatedResponse<CityGod>>("/judgment/city-gods/", { params: { page_size: "100" } }),
   create: (data: CityGodWrite) => api.post<CityGod>("/judgment/city-gods/", data),
   update: (id: string, data: CityGodWrite) => api.patch<CityGod>(`/judgment/city-gods/${id}/`, data),
-  remove: (id: string) => api.delete<void>(`/judgment/city-gods/${id}/`),
+  remove: (id: string, reason: string) => api.delete<void>(`/judgment/city-gods/${id}/`, { data: { reason } }),
   /** 「名下官员」可选的人(本殿能办案的在职官员,与改派同一条规则)。要 `judgment.assign`。 */
   officerChoices: () => api.get<CityGodOfficer[]>("/judgment/city-gods/officer-choices/"),
 };

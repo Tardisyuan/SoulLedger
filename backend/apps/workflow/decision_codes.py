@@ -6,6 +6,7 @@ officer app's item detail (to say whether the buttons should be there at all).
     already_handled     the node is no longer PENDING; `handled_by` names who
     deadline_passed     the node's timeout fired (auto-rejected, or re-routed)
     signed_elsewhere    炼狱复核 / 封圣审查: this user decided another stop of the flow (2-R10)
+    original_judge      an appeal's flow: this user decided, or had claimed, the judgment appealed (2-R5)
     permission_changed  the node is still open but this user no longer fills it
 """
 from __future__ import annotations
@@ -30,6 +31,13 @@ def handled_by(node) -> dict | None:
     return None
 
 
+#: What `services.decide` says where "only the approver this stop names" is not the reason.
+SAID = {
+    "original_judge": "原判由你作出或经手，这条申诉流程的每一站都要由别人来审。",
+    "signed_elsewhere": "你已经审过这条流程的另一站：每一站要由不同的人来审。",
+}
+
+
 def block_for(node, user) -> tuple[str, dict] | None:
     """None when `user` may decide `node`; else `(code, extra_fields)`."""
     from apps.perm.checker import check_permission
@@ -41,6 +49,8 @@ def block_for(node, user) -> tuple[str, dict] | None:
         return "already_handled", {"handled_by": handled_by(node)}
     if check_permission(user, "workflow.approve") and node.can_approve(user):
         return None
+    if user.pk in stand_in.recused_ids(node.workflow):
+        return "original_judge", {}
     if user.pk in stand_in.signed_elsewhere(node):
         return "signed_elsewhere", {}
     if node.timed_out_at is not None:

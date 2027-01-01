@@ -17,7 +17,7 @@ import { soulsApi, type Soul } from "@soulledger/core/api/souls";
 import { courtLabel } from "@soulledger/core/domain/courts";
 import { originRegionLabel } from "@soulledger/core/domain/originRegion";
 import { diyuStationOrdinal } from "@soulledger/core/domain/diyuStations";
-import { civKey, nodeStateNamespace } from "@soulledger/core/domain/sentenceNodeStates";
+import { civKey, nodeStateNamespace, termYearsKey } from "@soulledger/core/domain/sentenceNodeStates";
 import { thisLifeLabel } from "@soulledger/core/domain/lifeLabel";
 import { balanceApplies } from "@soulledger/core/domain/karmicBalance";
 import { formatSoulCode } from "@soulledger/core/domain/soulCode";
@@ -387,7 +387,7 @@ function PlanStops({ plan }: { plan: Parameters<typeof planStops>[0] & { tenant_
       {nodes.map((n) => {
         const realm = enumLabel("realms.names", n.realm_code);
         const status = enumLabel(nodeStateNamespace(t, n.tenant_code, n.realm_code, n.status, plan.greek_account), n.status);
-        const term = n.is_eternal ? t("sentence_plan.eternal") : n.sentence_years != null ? t("sentence_plan.years", { years: String(n.sentence_years) }) : t("sentence_plan.years_unrecorded");
+        const term = n.is_eternal ? t("sentence_plan.eternal") : n.sentence_years != null ? t(termYearsKey(t, n.realm_code), { years: String(n.sentence_years) }) : t("sentence_plan.years_unrecorded");
         return (
           <View key={n.id} testID={`soul-plan-node-${n.id}`} style={{ gap: space[1] }}>
             <Txt variant="bodyLg">{`${n.order}. ${realm.state === "known" ? realm.label : n.realm_code}`}</Txt>
@@ -499,7 +499,7 @@ function FateTab({ soulId, dispositions, reincarnations }: { soulId: string; dis
               lines={[
                 {
                   one: [
-                    x.is_eternal ? t("disposition.term_eternal") : x.sentence_years != null ? t("sentence_plan.years", { years: String(x.sentence_years) }) : t("disposition.term_unrecorded"),
+                    x.is_eternal ? t("disposition.term_eternal") : x.sentence_years != null ? t(termYearsKey(t, x.realm_code), { years: String(x.sentence_years) }) : t("disposition.term_unrecorded"),
                     t(x.is_executed ? "disposition.executed" : "disposition.section_pending"),
                     formatWhen(x.executed_at ?? x.created_at),
                   ].join(" · "),

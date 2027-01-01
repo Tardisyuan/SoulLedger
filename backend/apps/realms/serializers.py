@@ -131,7 +131,7 @@ class RealmCapacitySerializer(serializers.ModelSerializer):
     def validate_capacity(self, value):
         # 永恒的去处只进不出,不设容量(用户 2027-01-01);清掉从前记的照收。
         if value is not None and self.instance is not None and self.instance.is_eternal:
-            raise serializers.ValidationError("Nobody leaves this realm; it has no capacity.")
+            raise serializers.ValidationError("Nobody leaves this realm; it has no capacity.", code="eternal_no_capacity")
         return value
 
     def to_internal_value(self, data):

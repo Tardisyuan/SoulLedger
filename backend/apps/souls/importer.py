@@ -31,7 +31,7 @@ from django.db.models.functions import Lower
 from apps.core.dates import hall_today
 from apps.souls.dates import check_not_future, check_soul_dates, validate_historical_date
 from apps.souls.models import Civilization, Soul
-from apps.souls.names import clean_name
+from apps.souls.names import NAME_MAX, clean_name
 from apps.tenants.models import Tenant
 
 #: Most data rows one file may carry. A product limit, not a technical one: a larger
@@ -53,9 +53,9 @@ REGION_SPELLINGS = {
 REQUIRED_COLUMNS = ("name", "civilization")
 OPTIONAL_COLUMNS = ("birth_date", "death_date", "origin_location", "birth_name", "description", "origin_region")
 COLUMNS = REQUIRED_COLUMNS + OPTIONAL_COLUMNS
-#: Matches Soul.name / origin_location / birth_name (max_length=255). `description`
+#: `name` / `birth_name`: `names.NAME_MAX`. `origin_location` matches its column. `description`
 #: is a TextField with no database limit; this one is ours.
-MAX_LENGTH = {"name": 255, "origin_location": 255, "birth_name": 255, "description": 2000}
+MAX_LENGTH = {"name": NAME_MAX, "origin_location": 255, "birth_name": NAME_MAX, "description": 2000}
 
 _DATE_RE = re.compile(r"^(-?\d{1,6})(?:-(\d{1,2})(?:-(\d{1,2}))?)?$")
 

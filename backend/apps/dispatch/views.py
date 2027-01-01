@@ -1009,10 +1009,8 @@ class CrossTenantJudgmentViewSet(AuditUserViewSetMixin, CodenameViewSetMixin,
             return Response(CrossTenantJudgmentSerializer(judgment, context={"request": request}).data)
         except OrderLockedError as e:
             return problem(status.HTTP_409_CONFLICT, e.code, str(e))
-        except DispatchFrozenError as e:
-            return _refused(e)  # 423 dispatch_frozen
         except ValueError as e:
-            return problem(status.HTTP_400_BAD_REQUEST, None, str(e))
+            return _refused(e)  # 423 dispatch_frozen; 400 seat_taken / actor_cannot_sit / bad_request
 
     @extend_schema(
         parameters=[

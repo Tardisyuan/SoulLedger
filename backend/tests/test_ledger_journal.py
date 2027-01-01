@@ -292,6 +292,19 @@ class TestExport:
         _, *rows = _csv(api_client.get(EXPORT, {"month": "2026-06", "category": "CHARITY"}))
         assert sorted(r[3] for r in rows) == ["乙", "外", "甲"]
 
+    @pytest.mark.parametrize("hall, zh, en", [
+        ("EU_HEAVEN_HELL", "代祷", "Intercession"), ("CN_DIYU", "超度回向", "Dedication of merit"),
+    ])
+    def test_a_dedication_is_named_as_the_souls_hall_names_it(self, api_client, admin_user, hall, zh, en):
+        soul = Soul.objects.create(name="某", tenant=plan.tenant(hall), current_state=SoulState.JUDGING)
+        _record(soul, RecordType.MERIT, 5, dt.datetime(2026, 6, 3, tzinfo=UTC), category="DEDICATION")
+        _login(api_client, admin_user, "ledger.read")
+        for locale, word in (("zh-Hans", zh), ("en", en)):
+            _, [row] = _csv(api_client.get(EXPORT, {"month": "2026-06"}, HTTP_ACCEPT_LANGUAGE=locale))
+            assert row[5] == word
+        [shown] = api_client.get(URL, {"month": "2026-06"}).json()["results"]
+        assert (shown["category"], shown["civilization"]) == ("DEDICATION", soul.civilization)
+
     def test_a_formula_in_a_name_or_description_is_neutralised(self, api_client, judge_user, cn):
         soul = Soul.objects.create(name='=HYPERLINK("http://evil","x")', tenant=cn, current_state=SoulState.ALIVE)
         _record(soul, RecordType.MERIT, 1, dt.datetime(2026, 6, 3, tzinfo=UTC), description="@SUM(A1)")

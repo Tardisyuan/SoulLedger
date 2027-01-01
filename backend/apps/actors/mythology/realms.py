@@ -576,7 +576,7 @@ EUROPEAN_REALMS = [
 # therefore reachable without being a destination, in the sense EU_ACHERON above
 # is not: nobody is sentenced to it. See `DispositionService._route_greek`.
 GREEK_REALMS = [
-    ("GR_PLATO_MEADOW", "岔路口草地", "岔路口的草地", "The Meadow at the Crossroads",
+    ("GR_PLATO_MEADOW", "岔路口的草地", "岔路口的草地", "The Meadow at the Crossroads",
      "Leimon", RealmType.NEUTRAL, 0,
      "Plato, Gorgias 524a: the dead are judged in a meadow at the fork in the "
      "road, one way leading to the Isles of the Blessed and the other to "

@@ -27,6 +27,8 @@ const ROLES = ["CO_JUDGE", "CHAIRMAN", "ADVISOR"] as const;
 function errorText(error: unknown, t: (key: string) => string): string | null {
   // 第四十三批:流程不在走时不能入席,在走时只能排最后(409 `order_locked`);后端那句是英文,不上屏。
   if (responseCode(error) === "order_locked") return t("crossJudgments.join_locked");
+  const code = responseCode(error);
+  if (code === "seat_taken" || code === "actor_cannot_sit") return t(`crossJudgments.seat_refusals.${code}`);
   return problemDetail(error) ?? null;
 }
 

@@ -11,7 +11,7 @@ import { crossJudgmentKeys } from "@soulledger/core/query_keys";
 import { useRealms } from "@soulledger/core/hooks/useRealms";
 import { termYearsInvalid } from "@/src/lib/dispositionTerm";
 import { TENANT_CODE_TO_CIVILIZATION } from "@soulledger/core/config/civilizations";
-import { civKey } from "@soulledger/core/domain/sentenceNodeStates";
+import { civKey, termYearsKey } from "@soulledger/core/domain/sentenceNodeStates";
 import { resolveEnumDisplay } from "@/src/lib/domainDisplay";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { useToast } from "@/src/contexts/ToastContext";
@@ -189,7 +189,7 @@ export function CrossJudgmentStops({ judgment }: { judgment: CrossTenantJudgment
                   ? t("sentence_plan.eternal")
                   : seat.sentence_years == null
                     ? t("sentence_plan.years_unrecorded")
-                    : t("sentence_plan.years", { years: String(seat.sentence_years) })}
+                    : t(termYearsKey(t, seat.sentence_realm_code), { years: String(seat.sentence_years) })}
               </span>
             ) : (
               <Badge tone="warning">{t("sentence_plan.cross.not_submitted")}</Badge>

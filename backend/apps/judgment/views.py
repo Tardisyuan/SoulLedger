@@ -23,7 +23,7 @@ from apps.core.mixins import TenantCreateMixin, TenantQuerySetMixin
 from apps.core.permissions import CodenamePermission, TenantPermission, no_permission
 from apps.core.problem_codes import ProblemCode
 from apps.core.problems import problem
-from apps.core.reason import ReasonSerializer, read_reason
+from apps.core.reason import ReasonSerializer, read_reason, require_reason
 from apps.core.request_local import clear_current_user, set_current_request, set_current_user
 from apps.core.shard_search import ShardOrderingFilter, ShardSearchFilter
 from apps.core.tenant import request_tenant, scope_to_tenant
@@ -70,6 +70,7 @@ from apps.judgment.serializers import (
     JudgmentDraftConflictSerializer,
     JudgmentDraftSerializer,
     JudgmentDraftWriteSerializer,
+    JudgmentExportSerializer,
     JudgmentHallStatsSerializer,
     JudgmentListSerializer,
     JudgmentPrecedentSerializer,
@@ -274,7 +275,7 @@ class JudgmentViewSet(JudgmentAIActionsMixin, NegativeConfessionActionsMixin, Ca
         return export_csv(
             request,
             qs=self.filter_queryset(self.get_queryset()),
-            serializer_class=JudgmentListSerializer,
+            serializer_class=JudgmentExportSerializer,
             columns=[
                 ("Case ID", "id"), ("Case Number", "case_number"), ("Soul", "soul_name", "name"),
                 ("Civilization", "civilization"), ("Judge", "judge_name"), ("Court", "court"),
@@ -352,7 +353,7 @@ class JudgmentViewSet(JudgmentAIActionsMixin, NegativeConfessionActionsMixin, Ca
         once it carries a verdict (Stage 4 §4.7: archivable instead)."""
         judgment = self.get_object()
         claims.assert_may_edit(judgment, request, "delete")
-        reason = read_reason(request)
+        reason = require_reason(request)  # 回收站里写着为什么删
         try:
             judgment.delete_or_raise(user=request.user, reason=reason)
         except DeletionNotAllowedError as exc:

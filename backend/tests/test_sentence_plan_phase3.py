@@ -456,7 +456,7 @@ def test_the_retrials_verdict_adds_a_home_node_the_soul_serves_on_return(cn, eg,
 
 def test_withdrawing_the_retrial_ends_it_without_a_new_node(cn, eg, eu, judges):
     soul, p, retrial = _reopen_accepted(cn, eg, eu, judges)
-    assert _c(judges["cn"]).delete(f"/api/v1/judgment/{retrial.pk}/").status_code == 204
+    assert _c(judges["cn"]).delete(f"/api/v1/judgment/{retrial.pk}/", {"reason": "录重了"}, format="json").status_code == 204
     p.refresh_from_db()
     assert p.status == "ACTIVE" and len(_shape(p)) == 3
 

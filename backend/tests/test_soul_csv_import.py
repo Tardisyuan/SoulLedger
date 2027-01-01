@@ -155,7 +155,7 @@ def test_oversized_file_is_refused(world, monkeypatch):
 # ── per-row rules ─────────────────────────────────────────────────────────
 
 def test_too_long_text_is_refused(world):
-    r = _post(world["client"], PREVIEW, HEADER + _row(name="x" * 256) + _row(name="y", description="d" * 2001))
+    r = _post(world["client"], PREVIEW, HEADER + _row(name="x" * 151) + _row(name="y", description="d" * 2001))
     assert _errors(r) == [{("name", "too_long")}, {("description", "too_long")}]
 
 

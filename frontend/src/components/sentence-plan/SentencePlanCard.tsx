@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { SentenceNode, SentencePlan } from "@soulledger/core/api/sentence-plans";
 import { useCancelSentencePlan, useSentencePlans } from "@soulledger/core/hooks/useSentencePlans";
-import { civKey, nodeStateNamespace } from "@soulledger/core/domain/sentenceNodeStates";
+import { civKey, nodeStateNamespace, termYearsKey } from "@soulledger/core/domain/sentenceNodeStates";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { useToast } from "@/src/contexts/ToastContext";
 import { useTenant } from "@/src/contexts/TenantContext";
@@ -63,7 +63,7 @@ function NodeRow({ plan, node, current }: { plan: SentencePlan; node: SentenceNo
           ? t("sentence_plan.eternal")
           : node.sentence_years == null
             ? t("sentence_plan.years_unrecorded")
-            : t("sentence_plan.years", { years: String(node.sentence_years) })}
+            : t(termYearsKey(t, node.realm_code), { years: String(node.sentence_years) })}
       </span>
       <Badge tone={node.awaiting_execution ? "neutral" : (NODE_TONES[node.status] ?? "neutral")}>
         {node.awaiting_execution ? (

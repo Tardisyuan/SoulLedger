@@ -444,6 +444,9 @@
       },
       "SENTENCE_PLAN_CANCELLED_by_civ": {
         "cn": "Sentence plan cancelled"
+      },
+      "DEDICATION_DECIDED_by_civ": {
+        "eu": "Intercession decided"
       }
     },
     "civilizations": {
@@ -467,7 +470,10 @@
       "GREED": "Greed",
       "BLASPHEMY": "Blasphemy",
       "MURDER": "Murder",
-      "OTHER": "Other"
+      "OTHER": "Other",
+      "DEDICATION_by_civ": {
+        "eu": "Intercession"
+      }
     },
     "dedication": {
       "body": "A rite the soul’s living relatives held for it, entered by an officer. Counts as merit only; only for souls being judged or still on their placement plan.",
@@ -492,7 +498,13 @@
       "refused_done": "Noted; this entry does not count",
       "err": {
         "already_decided": "This dedication has already been decided",
-        "own_request": "You entered this dedication; someone else must confirm it"
+        "own_request": "You entered this dedication; someone else must confirm it",
+        "already_decided_by_civ": {
+          "eu": "This intercession has already been decided"
+        },
+        "own_request_by_civ": {
+          "eu": "You entered this intercession; someone else must confirm it"
+        }
       }
     },
     "life_stages": {
@@ -879,7 +891,8 @@
       "NAMELESS": "Nameless",
       "IMPROPER_BURIAL": "Improper burial",
       "help": "Proper burial: after 70 days of embalming the soul sets out for the Hall of Two Truths; the judgment can’t be claimed before then. Infant or early death: under 14, marked by the hall administrator before the death is registered; not judged, and goes straight to the Field of Reeds. The nameless do not enter the underworld, and an improper burial (body not intact, no spells) cannot complete the journey: both judgments stay held.",
-      "not_an_early_death": "By its recorded birth date this soul has turned 14, or it has no birth date; it cannot be marked an early death."
+      "not_an_early_death": "By its recorded birth date this soul has turned 14, or it has no birth date; it cannot be marked an early death.",
+      "early_death_after_opening": "An early death is marked before the death is recorded; this soul’s case has already opened."
     },
     "baptism": {
       "label": "Baptism",
@@ -1733,7 +1746,9 @@
       "replace_title": "Publishing replaces the current workflow",
       "replace_built_in": "New approvals of this type will use this template instead of the built-in “{{name}}”. Approvals already running are not affected.",
       "replace_template": "“{{name}}”, in use now, will be turned off and new approvals of this type will use this template. Approvals already running are not affected.",
-      "replace_confirm": "Replace and publish"
+      "replace_confirm": "Replace and publish",
+      "published_off": "Published v{{n}}. This template is turned off, so new cases will not use it. To use it, choose “Turn on” in the template list",
+      "too_few_signers": "“{{node}}” needs {{needs}} different people to sign, and only {{has}} in this hall can. Lower the number of signatures, or add officers to this hall first"
     },
     "templates": "Workflow Templates",
     "select_template": "Select a template to edit",
@@ -1811,7 +1826,8 @@
         "final_review_required": "Advancing cannot pass the final review: it has to be decided by its approver.",
         "own_sealed_case": "You sealed the verdict in this case, so someone else has to advance or escalate it.",
         "signed_elsewhere": "You already decided another stop of this workflow: each stop needs a different person.",
-        "no_approver": "This stop names no approver, so nobody can decide it. Escalate to move the workflow on, and set an approver for this stop in the template."
+        "no_approver": "This stop names no approver, so nobody can decide it. Escalate to move the workflow on, and set an approver for this stop in the template.",
+        "original_judge": "You made or handled the original ruling, so every stop of this appeal must be decided by someone else."
       },
       "not_your_stop": "This stop is not yours to decide; you can only view it.",
       "end_stop": "The workflow has reached its end node; there is nothing to decide here.",
@@ -2102,7 +2118,17 @@
       "reason_required": "Please give a reason",
       "moved_on": "The flow has moved on; refresh and try again"
     },
-    "draft_only": "Draft only, not published yet"
+    "draft_only": "Draft only, not published yet",
+    "state": {
+      "in_use": "In use",
+      "off": "Turned off",
+      "draft": "Not published"
+    },
+    "enable": "Turn on",
+    "enabled": "Turned on",
+    "enable_failed": "Could not turn it on",
+    "enable_replace_title": "Turning this on replaces the current workflow",
+    "enable_replace_confirm": "Replace and turn on"
   },
   "dashboard": {
     "title": "Dashboard",
@@ -3873,7 +3899,11 @@
     "cancel_flow_body_in_realm": "In the {{realm}} segment now running, the current and later stations are marked skipped and the flow ends now. Stations already passed stay as they are.",
     "cancel_flow_note": "Open “pick stations” tasks for other realms are withdrawn and each realm is told.",
     "workflow_running": "The approval flow is still running: this judgment ends when the flow finishes or is rejected. To stop early, cancel the cross-realm judgment.",
-    "join_locked": "The approval flow isn’t running, so no new seat; while it runs, a new realm can only go last"
+    "join_locked": "The approval flow isn’t running, so no new seat; while it runs, a new realm can only go last",
+    "seat_refusals": {
+      "seat_taken": "This hall already has a seat; each hall sits once on a bench",
+      "actor_cannot_sit": "That figure can’t hold this seat; choose another"
+    }
   },
   "users": {
     "title": "User Management",
@@ -7670,11 +7700,23 @@
     },
     "dedication_pending": {
       "title": "Dedication awaiting confirmation",
-      "body": "{{by}} entered a dedication of merit for {{soul}}. It counts only once another officer confirms it."
+      "body": "{{by}} entered a dedication of merit for {{soul}}. It counts only once another officer confirms it.",
+      "title_by_civ": {
+        "eu": "Intercession awaiting confirmation"
+      },
+      "body_by_civ": {
+        "eu": "{{by}} entered an intercession for {{soul}}. It counts only once another officer confirms it."
+      }
     },
     "dedication_refused": {
       "title": "Dedication not confirmed",
-      "body": "{{by}} did not confirm the dedication you entered for {{soul}}; it does not count. Reason: {{reason}}"
+      "body": "{{by}} did not confirm the dedication you entered for {{soul}}; it does not count. Reason: {{reason}}",
+      "title_by_civ": {
+        "eu": "Intercession not confirmed"
+      },
+      "body_by_civ": {
+        "eu": "{{by}} did not confirm the intercession you entered for {{soul}}; it does not count. Reason: {{reason}}"
+      }
     },
     "appeal_awaiting_decision": {
       "title": "Appeal awaiting your decision",
@@ -7845,6 +7887,10 @@
     "judgment_case_reopened_for_you": {
       "title": "Case reopened",
       "body": "{{by}} reopened the case of {{soul}} that you sealed; the earlier verdict is void and a new case is open."
+    },
+    "capture_warrant_issued": {
+      "title": "A capture warrant to carry out",
+      "body": "{{city_god}} issued a capture warrant for {{soul}}; the soul is waiting to be captured."
     }
   },
   "social_moderation": {
@@ -8470,7 +8516,19 @@
     "list_empty_by_civ": {
       "cn": "No sentence plans match"
     },
-    "reject_reason": "Reason (required; the hall that asked will see it)"
+    "reject_reason": "Reason (required; the hall that asked will see it)",
+    "years_by_civ": {
+      "cn": {
+        "BLISS": "{{years}} years"
+      },
+      "gr": {
+        "BLISS": "{{years}} years",
+        "NEUTRAL": "{{years}} years"
+      },
+      "eu": {
+        "PURGATORY": "{{years}} years"
+      }
+    }
   },
   "seal": {
     "aria": "Seal of {{court}}"
@@ -9180,7 +9238,8 @@
         "permission_changed": "Your permissions changed",
         "network": "Network error",
         "other": "The server didn’t accept it",
-        "signed_elsewhere": "You already decided another stop of this workflow, so someone else must decide this one"
+        "signed_elsewhere": "You already decided another stop of this workflow, so someone else must decide this one",
+        "original_judge": "You made or handled the original ruling, so someone else must decide this appeal"
       },
       "requester": "the requester",
       "approve_body": {
@@ -10242,7 +10301,10 @@
     "fated": "Fated date",
     "escort": "Suggested escort",
     "issue": "Issue",
-    "empty": "No soul has reached its fated date without a warrant"
+    "empty": "No soul has reached its fated date without a warrant",
+    "city_god": "Issuing city god",
+    "empty_issued": "No warrant is waiting for a capture",
+    "empty_captured": "No captured soul is waiting to be handed over"
   },
   "org_select": {
     "no_match": "No matching unit",
