@@ -169,7 +169,7 @@ services:
              python manage.py bootstrap_system_admin &&
              python manage.py seed_mythology &&
              python manage.py setup_scheduled_tasks &&
-             daphne -v 0 -b 0.0.0.0 -p 8000 config.asgi:application"
+             exec daphne -v 0 -b 0.0.0.0 -p 8000 config.asgi:application"
     volumes:
       - static_files:/app/staticfiles
       - media_files:/app/media
@@ -209,6 +209,8 @@ services:
     # `-Q celery`: mail, push, webhooks and the frequent sweeps. The long jobs are celery-batch's
     # (apps/scheduler/registry.py `route_task`): both workers must run, or one queue is never read.
     command: celery -A config.celery worker -Q celery --loglevel=info --concurrency=2 --max-memory-per-child=200000
+    # `docker stop` waits this long for the running tasks before it kills them (default 10 s).
+    stop_grace_period: 2m
     # The workers write and delete media: data exports, avatars, orphan images. Without the volume a finished
     # export lay in this container's own disk and the backend had no file to serve.
     volumes:
@@ -234,7 +236,10 @@ services:
     logging: *logging
     image: soulledger-backend
     # The nightly recalculations, clean-ups, evaluations and data exports, one at a time, away from the mail queue.
-    command: celery -A config.celery worker -Q batch --loglevel=info --concurrency=1 --max-memory-per-child=200000
+    # --disable-prefetch: with one slot, the next job stays in the queue instead of waiting unseen behind a long one.
+    command: celery -A config.celery worker -Q batch --loglevel=info --concurrency=1 --disable-prefetch --max-memory-per-child=200000
+    # A longer job is cut off here and runs again on its next schedule; the recalculation resumes from its cursor.
+    stop_grace_period: 5m
     volumes:
       - media_files:/app/media
     environment: *django-env

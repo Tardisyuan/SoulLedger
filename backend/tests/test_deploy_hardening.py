@@ -284,3 +284,26 @@ def test_nginx_answers_for_the_grabs_waiting_room_with_its_code():
     assert "error_page 429 = @grab_busy;" in block[:block.index("}")]
     answer = json.loads(re.search(r"location @grab_busy \{.*?return 409 '(.*?)';", conf, re.S).group(1))
     assert answer["code"] == "rebirth_grab_busy" and answer["code"] in PROBLEM_CODES and answer["retry_after"] > 0
+
+
+# -- 2027-01-02: one nginx worker, and processes killed in the middle of their work --------------------------
+
+def test_nginx_uses_every_core_and_has_the_descriptors_for_its_connections():
+    conf = "\n".join(_live_lines(NGINX_CONF.read_text()))
+    assert re.search(r"^worker_processes auto;", conf, re.M)
+    files = int(re.search(r"worker_rlimit_nofile (\d+);", conf)[1])
+    # A proxied request holds the client's connection and the backend's.
+    assert files >= 2 * int(re.search(r"worker_connections (\d+);", conf)[1])
+
+
+@pytest.mark.parametrize("path", [BASE, PROD], ids=lambda p: p.name)
+def test_daphne_is_the_process_docker_stops(path):
+    """Under `sh -c` without exec the shell is pid 1, never passes SIGTERM on, and daphne is killed after 10 s."""
+    assert "exec daphne " in _yaml(path)["services"]["backend"]["command"]
+
+
+def test_the_workers_get_time_to_finish_and_the_batch_one_takes_one_job():
+    services = _yaml(BASE)["services"]
+    assert services["celery"]["stop_grace_period"] == "2m"
+    assert services["celery-batch"]["stop_grace_period"] == "5m"
+    assert "--disable-prefetch" in services["celery-batch"]["command"]
