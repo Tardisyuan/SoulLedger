@@ -369,6 +369,7 @@ class ProblemCode(StrEnum):
     REBIRTH_PATH_NOT_PROPOSED = "rebirth_path_not_proposed"
     REBIRTH_PATH_SAME = "rebirth_path_same"
     REBIRTH_PATH_UNLIMITED = "rebirth_path_unlimited"
+    REBIRTH_QUEUE_ONLY = "rebirth_queue_only"
     REBIRTH_QUOTA_FULL = "rebirth_quota_full"
     REBIRTH_SEAT_HELD = "rebirth_seat_held"
     REBIRTH_SEAT_REQUIRED = "rebirth_seat_required"

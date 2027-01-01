@@ -192,10 +192,61 @@ def test_no_soup_no_place(cn_tenant, at):
     assert seats.allot_for_tenant(cn_tenant) == 0
 
 
-def test_a_path_without_a_limit_shows_nothing(cn_tenant, at):
+@pytest.mark.parametrize("soup, reason", [(True, "waiting_for_hall"), (False, "soup_not_taken")])
+def test_a_path_without_a_limit_says_what_is_still_needed(cn_tenant, at, soup, reason):
+    _, client = _approved(cn_tenant, "甲", 1, soup=soup)
+    state = client.get(LIST).data["seat"]
+    assert (state["limit"], state["reason"], state["can_grab"]) == (None, reason, False)
+    assert {state[k] for k in ("position", "queue_left", "grab_left", "opens_at", "held")} == {None}
+    if soup:
+        assert client.post(SEAT).data["code"] == "rebirth_path_unlimited"
+
+
+def test_what_nobody_took_goes_by_waiting_order_a_week_after_the_opening(cn_tenant, admin_user, at):
+    """User 2027-01-01. Limit 4: one taken in the App, two by order; a week on the one left is the line's."""
+    souls = [_approved(cn_tenant, name, day) for name, day in (("甲", 1), ("乙", 2), ("丙", 3), ("丁", 4), ("戊", 5))]
+    _limit(cn_tenant, 4)
+    assert souls[4][1].post(SEAT).data["held"] == "GRAB"
+    assert seats.allot_for_tenant(cn_tenant) == 2
+    at(OPEN + datetime.timedelta(days=7) - datetime.timedelta(seconds=1))
+    assert seats.allot_for_tenant(cn_tenant) == 0
+    assert souls[2][1].get(LIST).data["seat"]["grab_left"] == 1
+
+    at(OPEN + datetime.timedelta(days=7))
+    state = souls[2][1].get(LIST).data["seat"]
+    assert (state["position"], state["queue_left"], state["grab_left"], state["can_grab"], state["reason"]) == (
+        1, 1, None, False, "rebirth_queue_only")
+    refused = souls[3][1].post(SEAT)
+    assert (refused.status_code, refused.data["code"]) == (409, "rebirth_queue_only")
+    assert seats.allot_for_tenant(cn_tenant) == 1
+    by_source = dict.fromkeys(("QUEUE", "GRAB"), 0)
+    for source in RebirthApplication.objects.filter(seat_month__isnull=False).values_list("seat_source", flat=True):
+        by_source[source] += 1
+    assert by_source == {"QUEUE": 3, "GRAB": 1}
+    assert RebirthApplication.objects.get(soul=souls[2][0]).seat_source == "QUEUE"
+    assert quota_usage(cn_tenant)["HUMAN"] == {"limit": 4, "used": 4, "held": 4}
+    assert seats.allot_for_tenant(cn_tenant) == 0
+
+
+def test_the_hall_may_give_the_leftovers_to_the_front_of_the_line(cn_tenant, at):
+    """The open half is the App's for a week; after it the officer need not wait for the daily allotment."""
+    first, second = (_approved(cn_tenant, name, day)[0] for name, day in (("甲", 1), ("乙", 2)))
+    _limit(cn_tenant, 2)
+    assert seats.allot_for_tenant(cn_tenant) == 1
+    with pytest.raises(seats.SeatRefused):
+        ReincarnationService.complete_rebirth(second)
+    second.refresh_from_db()
+    at(OPEN + datetime.timedelta(days=7))
+    ReincarnationService.complete_rebirth(second)
+    assert quota_usage(cn_tenant)["HUMAN"] == {"limit": 2, "used": 2, "held": 1}
+
+
+def test_a_single_place_has_no_opening(cn_tenant, at):
     _, client = _approved(cn_tenant, "甲", 1)
-    assert client.get(LIST).data["seat"] is None
-    assert client.post(SEAT).data["code"] == "rebirth_path_unlimited"
+    _limit(cn_tenant, 1)
+    state = client.get(LIST).data["seat"]
+    assert (state["queue_left"], state["grab_left"], state["opens_at"], state["reason"]) == (
+        1, None, None, "rebirth_queue_only")
 
 
 def test_the_officer_cannot_pass_over_the_line(cn_tenant, admin_user, at):

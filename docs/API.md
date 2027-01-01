@@ -214,7 +214,10 @@ civilization. Anything displayed to a user should come from `reading`. See
 
 A path with a monthly limit gives half its places by waiting order (a daily job) and opens half on the 1st at 20:00 by the hall's clock (`Tenant.hall_timezone`):
 the soul takes one with `POST /me/rebirth-applications/seat/`, and reads its state in `seat` of
-`GET /me/rebirth-applications/`. A held place is not taken back; after 7 days the hall is reminded. `reborn` answers
+`GET /me/rebirth-applications/`. What nobody has taken 7 days after the opening goes by waiting order too, until the
+month ends: `seat.grab_left` is null and the POST answers 409 `rebirth_queue_only` (a limit of 1 has no open half and
+answers the same). On a path without a limit `seat.limit` is null and `seat.reason` says what the soul still waits for
+(`soup_not_taken` / `waiting_for_hall`). A held place is not taken back; after 7 days the hall is reminded. `reborn` answers
 409 `rebirth_quota_full` when nothing is left and `rebirth_seat_required` when souls ahead in line come first.
 
 Rebirth stays in the soul's own civilization (2027-01-01). Without an application `reborn` takes the suggested path;

@@ -632,16 +632,19 @@ class MeRebirthSeatSerializer(serializers.Serializer):
     #: QUEUE / GRAB while a place is held, with the last day the hall has to do the rebirth; null = none held.
     held = serializers.ChoiceField(choices=["QUEUE", "GRAB"], allow_null=True)
     held_until = serializers.DateTimeField(allow_null=True)
+    #: null = no limit on this path: no line and nothing to take, only what it still waits for (`reason`).
     limit = serializers.IntegerField(allow_null=True)
     #: 1 = first in line; null = holding a place, or not in line yet (`reason`).
     position = serializers.IntegerField(allow_null=True)
     queue_left = serializers.IntegerField(allow_null=True)
+    #: null = nothing is opened to be taken: a limit of 1, or seven days after the opening (`seats.queue_only`).
     grab_left = serializers.IntegerField(allow_null=True)
-    #: The next time open places are released.
+    #: The next time open places are released; null = this path's never are.
     opens_at = serializers.DateTimeField(allow_null=True)
     can_grab = serializers.BooleanField()
     reason = serializers.ChoiceField(
-        choices=["soup_not_taken", "not_in_line", "rebirth_grab_not_open", "rebirth_grab_full"], allow_null=True)
+        choices=["soup_not_taken", "not_in_line", "rebirth_grab_not_open", "rebirth_grab_full", "rebirth_queue_only",
+                 "waiting_for_hall"], allow_null=True)
 
 
 class MeRebirthApplicationListSerializer(MeRebirthEligibilitySerializer):
@@ -649,7 +652,7 @@ class MeRebirthApplicationListSerializer(MeRebirthEligibilitySerializer):
     #: 冷却期内才有意义:能不能申请缩短,以及本世最近一份缩短申请(待决 / 已批准 / 已驳回)。
     can_shorten_cooldown = serializers.BooleanField()
     cooldown_shortening = MeCooldownShorteningSerializer(allow_null=True)
-    #: 已批准、这一道本月有上限时才有:占着的名额,或排第几、还剩几个可抢。
+    #: 已批准才有:占着的名额,或排第几、还剩几个可抢;这一道没设上限时只说还差哪一步。
     seat = MeRebirthSeatSerializer(allow_null=True)
 
 

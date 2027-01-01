@@ -122,7 +122,7 @@ REGISTRY: tuple[JobSpec, ...] = (
     # 外域选站提醒(第四十三批,apps/workflow/segments.py::remind_due):停在外域门口的流程每天提醒那个域一次,
     # 满 3 天告诉发起殿的管理员一次。按发起殿一行(流程按租户存)。每天 01:30(UTC);条件写在 UPDATE 里,重跑不重发。
     JobSpec("workflow.pick_reminders_for_tenant", TENANT, "30 1 * * *", max_runtime=600),
-    # 转世名额(用户 2027-01-01,apps/reincarnation/seats.py):按等候先后的那一半发给排在最前的灵魂,再催办占满 7 天
+    # 转世名额(用户 2027-01-01,apps/reincarnation/seats.py):按等候先后的那一半(开抢满 7 天后连同没抢走的)发给排在最前的灵魂,再催办占满 7 天
     # 还没办的。每天 00:10(UTC)。开抢是殿的时区每月 1 日 20:00;那之前这一条在每个时区都已在殿的 1 日跑过一次,所以先发排队的。幂等,漏跑一天由第二天补上。
     JobSpec("reincarnation.rebirth_seats_for_tenant", TENANT, "10 0 * * *", max_runtime=1800, critical=True),
     # 转生名额开抢提醒(用户 2027-01-01,apps/reincarnation/seats.py::announce_opening):殿的时区每月 1 日 20:00,与开抢同一刻。

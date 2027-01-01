@@ -1,7 +1,10 @@
 """Places in a path's monthly rebirth quota (user 2027-01-01).
 
 A limited path (`Tenant.settings["rebirth_monthly_quota"]`) splits its month in two: the larger half goes by waiting
-order, the other half is opened to be taken on the 1st at `GRAB_OPENS_HOUR` (the hall's time; the month too). A place is held for the officer for
+order, the other half is opened to be taken on the 1st at `GRAB_OPENS_HOUR` (the hall's time; the month too). What nobody
+has taken `GRAB_FOR` after the opening goes by waiting order as well, until the month ends: `left` counts it with the
+queue's from then on, the daily allotment gives it out (source QUEUE), and the App offers nothing to take. A limit of 1
+has no open half. Places already taken keep their source. A place is held for the officer for
 `HOLD` and is **not** taken back when the officer is late: the hall is reminded instead. One soul holds one place.
 
 A held place is three columns on the approved `RebirthApplication` (`seat_month` / `seat_source` / `seat_held_at`), not a
@@ -38,6 +41,7 @@ from apps.souls.models import Soul, SoulState
 from apps.tenants.models import Tenant
 
 GRAB_OPENS_HOUR = 20
+GRAB_FOR = datetime.timedelta(days=7)
 
 SEAT_REFUSALS = {
     "rebirth_not_approved": "The soul has no approved rebirth application in this life.",
@@ -45,8 +49,9 @@ SEAT_REFUSALS = {
     "rebirth_path_unlimited": "This path has no limit this month; no place is needed.",
     "rebirth_grab_not_open": "This month's open places are not released yet.",
     "rebirth_grab_full": "This month's open places are all taken.",
+    "rebirth_queue_only": "This path's places go by waiting order now; none is open to be taken.",
     "rebirth_grab_busy": "Places are left and others are before the soul; ask again in `retry_after` seconds.",
-    "rebirth_seat_required": "Souls ahead in line come first; the places left are for them or to be taken in the App.",
+    "rebirth_seat_required": "Souls ahead in line come first; for seven days after the opening the other half is kept to be taken in the App.",
 }
 HOLD = datetime.timedelta(days=7)
 #: The waiting room lets the next batch in this often, counting the places left anew each time.
@@ -86,6 +91,11 @@ def next_opening(hall):
     return (first + datetime.timedelta(days=32)).replace(day=1)
 
 
+def queue_only(hall, limit) -> bool:
+    """No open half: the limit is too small to have one, or this month's has been open for `GRAB_FOR`."""
+    return limit < 2 or timezone.now() >= grab_opens_at(hall) + GRAB_FOR
+
+
 def usage_by_form(hall) -> dict:
     """{form: {"queue": n, "grab": n, "held": n}}: places of this month taken by either half; `held` = not reborn yet."""
     month = _month(hall)
@@ -106,10 +116,13 @@ def usage_by_form(hall) -> dict:
 
 
 def left(hall, form, limit) -> dict:
-    """{"queue": n, "grab": n, "total": n} still free this month. An odd limit gives its odd place to the queue."""
+    """{"queue": n, "grab": n, "total": n} still free this month. An odd limit gives its odd place to the queue.
+    Under `queue_only` everything left is the queue's."""
     taken = usage_by_form(hall)[form]
     grab_size = limit // 2
     total = max(0, limit - taken["queue"] - taken["grab"])
+    if queue_only(hall, limit):
+        return {"total": total, "queue": total, "grab": 0}
     return {"total": total, "queue": min(total, max(0, limit - grab_size - taken["queue"])),
             "grab": min(total, max(0, grab_size - taken["grab"]))}
 
@@ -146,6 +159,7 @@ def position_in_line(hall, form, application) -> int | None:
         order = list(line.values_list("pk", flat=True))
         if len(order) > LONG_LINE:
             data_cache.set_many({f"{base}:{pk}": n for n, pk in enumerate(order, 1)}, LINE_SECONDS)
+        return order.index(application.pk) + 1 if application.pk in order else None
     return ahead_of(application, line) + 1 if line.filter(pk=application.pk).exists() else None
 
 
@@ -179,32 +193,42 @@ def _lock_hall(soul):
     return Tenant.objects.select_for_update(no_key=True).get(pk=soul.tenant_id)
 
 
-def state_of(soul) -> dict | None:
-    """What the soul sees: its held place, or its number in line and what is left to take. None = nothing to show
-    (no approved application this life, or the path has no limit this month and no place is held)."""
-    application = application_of(soul)
-    if application is None or soul.current_state != SoulState.REINCARNATING or soul.tenant_id is None:
+def _soup_missing(soul) -> bool:
+    return bool(getattr(settings, "MENGPO_SOUP_REQUIRED", True) and services.needs_soup(soul) and soul.soup_taken_at is None)
+
+
+def state_of(soul, application=None) -> dict | None:
+    """What the soul sees once its application is approved: its held place, or its number in line and what is left to
+    take (`grab_left` null = `queue_only`), or on a path without a limit (`limit` null) what it still waits for. None =
+    no approved application this life. `application`: this life's, when the caller has it."""
+    if soul.current_state != SoulState.REINCARNATING or soul.tenant_id is None:
         return None
-    form = application.desired_form
+    application = application or application_of(soul)
+    if application is None:
+        return None
+    form, limit = application.desired_form, services.quota_of(soul.tenant).get(application.desired_form)
+    nothing = {"rebirth_form": form, "held": None, "held_until": None, "limit": limit, "position": None,
+               "queue_left": None, "grab_left": None, "opens_at": None, "can_grab": False, "reason": None}
     if application.seat_month is not None:
-        return {"rebirth_form": form, "held": application.seat_source, "held_until": held_until(application),
-                "limit": services.quota_of(soul.tenant).get(form), "position": None, "queue_left": None, "grab_left": None,
-                "opens_at": None, "can_grab": False, "reason": None}
-    limit = services.quota_of(soul.tenant).get(form)
+        return {**nothing, "held": application.seat_source, "held_until": held_until(application)}
+    no_soup = _soup_missing(soul)
     if limit is None:
-        return None
-    position, free = position_in_line(soul.tenant, form, application), left(soul.tenant, form, limit)
+        return {**nothing, "reason": "soup_not_taken" if no_soup else "waiting_for_hall"}
+    free, by_queue = left(soul.tenant, form, limit), queue_only(soul.tenant, limit)
+    position = None if no_soup else position_in_line(soul.tenant, form, application)
     reason = None
-    if position is None:
-        reason = "soup_not_taken" if getattr(settings, "MENGPO_SOUP_REQUIRED", True) and services.needs_soup(soul) and soul.soup_taken_at is None else "not_in_line"
+    if no_soup:
+        reason = "soup_not_taken"
+    elif position is None:
+        reason = "not_in_line"
+    elif by_queue:
+        reason = "rebirth_queue_only"
     elif timezone.now() < grab_opens_at(soul.tenant):
         reason = "rebirth_grab_not_open"
     elif free["grab"] <= 0:
         reason = "rebirth_grab_full"
-    return {"rebirth_form": form, "held": None, "held_until": None, "limit": limit,
-            "position": position,
-            "queue_left": free["queue"], "grab_left": free["grab"], "opens_at": next_opening(soul.tenant),
-            "can_grab": reason is None, "reason": reason}
+    return {**nothing, "position": position, "queue_left": free["queue"], "grab_left": None if by_queue else free["grab"],
+            "opens_at": next_opening(soul.tenant) if limit > 1 else None, "can_grab": reason is None, "reason": reason}
 
 
 def _may_grab(soul):
@@ -214,7 +238,7 @@ def _may_grab(soul):
         raise SeatRefused("rebirth_not_approved")
     if application.seat_month is not None:
         raise SeatRefused("rebirth_seat_held")
-    if getattr(settings, "MENGPO_SOUP_REQUIRED", True) and services.needs_soup(soul) and soul.soup_taken_at is None:
+    if _soup_missing(soul):
         raise services.SoupNotTaken()
     return application
 
@@ -223,6 +247,8 @@ def _open_limit(hall, form) -> int:
     limit = services.quota_of(hall).get(form)
     if limit is None:
         raise SeatRefused("rebirth_path_unlimited")
+    if queue_only(hall, limit):
+        raise SeatRefused("rebirth_queue_only")
     if timezone.now() < grab_opens_at(hall):
         raise SeatRefused("rebirth_grab_not_open")
     return limit
@@ -283,7 +309,7 @@ def grab(soul_id) -> dict:
             soul = Soul.lock(soul_id)
             application = _may_grab(soul)
             services.assert_may_be_reborn(soul)
-            hall = _lock_hall(soul)
+            hall = soul.tenant = _lock_hall(soul)
             limit = _open_limit(hall, application.desired_form)
             if left(hall, application.desired_form, limit)["grab"] <= 0:
                 raise SeatRefused("rebirth_grab_full")
@@ -292,7 +318,7 @@ def grab(soul_id) -> dict:
         if getattr(refused, "code", None) != "rebirth_grab_full":
             _bump(f"{room}:in", 1)  # the next in line goes in instead
         raise
-    return state_of(soul)
+    return state_of(soul, application)
 
 
 def _why_not(soul, hall, application, form):
@@ -344,7 +370,7 @@ def spend(soul, form):
 
 
 def allot_for_tenant(hall) -> int:
-    """The waiting half, in order: each soul at the front gets a held place while one is free. Idempotent."""
+    """The waiting half (all that is left, under `queue_only`), in order: each soul at the front gets a held place while one is free. Idempotent."""
     given = 0
     for form, limit in services.quota_of(hall).items():
         for application_id, soul_id in list(waiting(hall, form).values_list("pk", "soul_id")):
