@@ -19,13 +19,14 @@ import { Animated, StyleSheet, View } from "react-native";
 
 import { Icon } from "@soulledger/mobile-ui/src/emblems";
 import { useToast } from "@soulledger/mobile-ui/src/feedback";
+import { useKept } from "../kept";
 import { GoneScreen, useGone } from "../gone";
 import { useI18n } from "@soulledger/mobile-ui/src/i18n";
 import { APPLICATION_BADGES, buildFlow, daysLeft, formatStamp, stateNote, wasAppealed, type FlowStep } from "../rules";
 import { SessionContext } from "../session";
 import { publishVoiceNumber } from "@soulledger/mobile-ui/src/voiceCache";
 import { radius, space, GONE_OPACITY, typeScale } from "@soulledger/mobile-ui/src/theme";
-import { Block, Button, DataRow, DataRows, EnumBadge, enumText, EnumValue, FadeIn, GUTTER, Input, Interp, Notice, OneLine, PageEmptyArt, Quote, RadioMark, Screen, ScreenError, SectionLabel, Skeleton, StaleLine, Txt, useLandingFade, useLayout, useReducedMotion, useReloadOnRefocus, useRemote, useTheme, Press } from "@soulledger/mobile-ui/src/ui";
+import { Block, Button, DataRow, DataRows, EnumBadge, enumText, EnumValue, FadeIn, GUTTER, Input, Interp, Notice, OneLine, PageEmptyArt, Quote, RadioMark, Screen, ScreenError, SectionLabel, Skeleton, StaleLine, Txt, useLandingFade, useLayout, useReducedMotion, useReloadOnRefocus, useTheme, Press } from "@soulledger/mobile-ui/src/ui";
 import { CooldownShorteningBlock } from "./cooldown";
 import { useDiscardGuard } from "./discardGuard";
 import { ButtonPair, MfaSheet } from "./mfaParts";
@@ -251,13 +252,14 @@ export function ApplicationsScreen({ landed }: { landed?: boolean } = {}) {
   const theme = useTheme();
   const navigation = useNavigation<NavigationProp<AppStackParams>>();
   const gone = useGone();
-  const list = useRemote(soulApi.applications);
+  const list = useKept("applications", soulApi.applications);
   const asked = list.data?.results.find((a) => a.path_change);
   useReloadOnRefocus(list.reload, list);
-  // Siri's 「冷却还剩几天」 reads this number back (voiceCache.ts). Every fresh fetch re-stamps it.
+  // Siri's 「冷却还剩几天」 reads this number back (voiceCache.ts). Every fresh fetch re-stamps it;
+  // a kept copy does not (it would say an old number as of now).
   useEffect(() => {
-    if (list.data) publishVoiceNumber("cooldown", daysLeft(list.data.cooldown_until));
-  }, [list.data]);
+    if (list.data && !list.kept) publishVoiceNumber("cooldown", daysLeft(list.data.cooldown_until));
+  }, [list.data, list.kept]);
   if (list.error && !list.data) {
     return (
       <Screen scroll={false} edges={["left", "right"]}>
@@ -596,7 +598,7 @@ export function ApplicationDetailScreen({ id, landed }: { id: string; landed?: b
   const { t } = useI18n();
   const toast = useToast();
   const fetcher = useCallback(() => soulApi.application(id), [id]);
-  const app = useRemote(fetcher);
+  const app = useKept(`application:${id}`, fetcher);
   const residence = useResidenceNames();
   const [appeal, setAppeal] = useState("");
   const [asking, setAsking] = useState(false);

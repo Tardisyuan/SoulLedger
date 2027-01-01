@@ -10,11 +10,12 @@ import { useCallback, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { Icon } from "@soulledger/mobile-ui/src/emblems";
+import { useKept } from "../kept";
 import { landingGoneKey, useGone } from "../gone";
 import { useI18n } from "@soulledger/mobile-ui/src/i18n";
 import { landOn, landingOf } from "../push";
 import { formatStamp } from "../rules";
-import { Button, Empty, Notice, OneLine, Screen, Skeleton, StaleLine, Txt, useLayout, useReloadOnRefocus, useRemote, useTheme, Press } from "@soulledger/mobile-ui/src/ui";
+import { Button, Empty, Notice, OneLine, Screen, Skeleton, StaleLine, Txt, useLayout, useReloadOnRefocus, useTheme, Press } from "@soulledger/mobile-ui/src/ui";
 import { GONE_OPACITY, typeScale } from "@soulledger/mobile-ui/src/theme";
 import type { AppStackParams } from "../navTypes";
 
@@ -74,7 +75,7 @@ export function NotificationHistoryScreen() {
   const { t } = useI18n();
   const { gutter } = useLayout();
   const first = useCallback(() => soulApi.notifications(1), []);
-  const remote = useRemote(first);
+  const remote = useKept("notifications", first);
   const { reload: reloadFirst } = remote;
   // Pages after the first, appended by 「更多」; a refresh drops them with the first page.
   const [tail, setTail] = useState<{ rows: PushHistoryItem[]; next: number | null; busy: boolean; failed: boolean } | null>(null);

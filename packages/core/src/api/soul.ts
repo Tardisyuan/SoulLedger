@@ -152,6 +152,12 @@ soulHttp.interceptors.request.use((config) => {
   return config;
 });
 
+// A cold start that shows kept content has pages asking before the first rotation has answered: they wait for its
+// token instead of collecting a 401 each. Added after the one above, so it runs before it (axios: last added, first run).
+soulHttp.interceptors.request.use((config) =>
+  refreshInFlight && !getAccessToken() && !isSoulAuthEndpoint(config.url) ? soulRefreshSettled().then(() => config) : config
+);
+
 const passwordChangeRequiredHandlers = new Set<() => void>();
 
 export function onSoulPasswordChangeRequired(handler: () => void): () => void {
@@ -253,8 +259,8 @@ soulHttp.interceptors.response.use(
           config.headers.Authorization = `Bearer ${access}`;
           return soulHttp(config);
         } catch (refreshError) {
-          // Offline: keep the session, surface the original failure.
-          if (!(refreshError as AxiosError).response) return Promise.reject(refreshError);
+          // Offline, or a server restarting: keep the session, surface the original failure.
+          if (!soulSessionRefused(refreshError)) return Promise.reject(refreshError);
         }
       }
       clearSoulTokens();
@@ -567,6 +573,15 @@ export interface SoulErrorMessage {
 /** The HTTP status of a failed soul request; `null` when no response arrived (or not an HTTP error). */
 export function soulErrorStatus(error: unknown): number | null {
   return axios.isAxiosError(error) ? (error.response?.status ?? null) : null;
+}
+
+/**
+ * The server refused this session. No answer, a 5xx (a deploy restarting behind nginx) or a 429 says nothing about the
+ * token, so none of them may sign the soul out -- as the officer client has it (client.ts).
+ */
+export function soulSessionRefused(error: unknown): boolean {
+  const status = soulErrorStatus(error);
+  return status !== null && status >= 400 && status < 500 && status !== 429;
 }
 
 /** The `code` of a `{detail, code}` body, or `null`. */

@@ -10,6 +10,7 @@ import * as LocalAuthentication from "expo-local-authentication";
 import * as SecureStore from "expo-secure-store";
 
 import { ACCOUNT_KEY, APP_LOCK_KEY, ASKED_PREFIX, BIO_KEY, BIO_OWNER_KEY, resetColdStart } from "../deviceLogin";
+import { clearKept } from "../kept";
 import { persistentStore } from "@soulledger/mobile-ui/src/platform";
 import { REFOCUS_FRESH_MS } from "@soulledger/mobile-ui/src/ui";
 
@@ -144,6 +145,7 @@ export function life(cycle: number, overrides: Record<string, unknown> = {}) {
  * one looking at 「换一个账号」 instead of the empty form. Also a fresh process (cold start) and an un-enrolled phone.
  */
 export function resetLoginMemory() {
+  clearKept();
   for (const key of [ACCOUNT_KEY, BIO_KEY, BIO_OWNER_KEY, APP_LOCK_KEY, `${ASKED_PREFIX}${PROFILE.soul_code}`]) persistentStore.remove(key);
   resetColdStart();
   const secure = SecureStore as unknown as { __guarded: Map<string, string>; __auth: { error: unknown; prompts: string[] } };

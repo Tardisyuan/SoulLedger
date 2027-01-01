@@ -161,6 +161,14 @@ describe("401 handling", () => {
     expect(secure.data.get(REFRESH_TOKEN_KEY)).toBe("R1");
   });
 
+  it.each([502, 503, 429])("keeps the session when the server is restarting (%i)", async (status) => {
+    storeSoulTokens({ access: "old", refresh: "R1" });
+    script({ "/me/": [{ status: 401 }], "/soul-auth/refresh/": [{ status }] });
+    await expect(soulApi.me()).rejects.toBeTruthy();
+    expect(onUnauthorized).not.toHaveBeenCalled();
+    expect(secure.data.get(REFRESH_TOKEN_KEY)).toBe("R1");
+  });
+
   it("does not refresh-and-replay a failed login", async () => {
     storeSoulTokens({ access: "old", refresh: "R1" });
     script({ "/soul-auth/login/": [{ status: 401, data: { code: "invalid_credentials" } }] });

@@ -22,6 +22,7 @@ import { useCallback, useContext, useRef, useState } from "react";
 import { FlatList, Pressable, StyleSheet, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { useKept } from "../kept";
 import { useChat } from "../chat";
 import { AppHeader } from "../chrome";
 import { useCommittedSend } from "../composing";
@@ -31,7 +32,7 @@ import { family, quoteFamily } from "@soulledger/mobile-ui/src/fonts";
 import { useI18n } from "@soulledger/mobile-ui/src/i18n";
 import { SessionContext } from "../session";
 import { radius, touch, typeScale, GUTTER_PT } from "@soulledger/mobile-ui/src/theme";
-import { Button, Empty, FadeModal, Input, Notice, Press, RadioMark, Screen, SectionLabel, shade, Skeleton, SmallButton, StaleLine, Txt, useLayout, useReloadOnRefocus, useRemote, useTheme } from "@soulledger/mobile-ui/src/ui";
+import { Button, Empty, FadeModal, Input, Notice, Press, RadioMark, Screen, SectionLabel, shade, Skeleton, SmallButton, StaleLine, Txt, useLayout, useReloadOnRefocus, useTheme } from "@soulledger/mobile-ui/src/ui";
 import { fetchSocialStatus, invalidateSocialStatus } from "../socialStatus";
 import type { AppStackParams } from "../navTypes";
 import { PostList } from "./circle";
@@ -145,7 +146,7 @@ export function SoulProfileScreen({ userId }: { userId: number }) {
   const insets = useSafeAreaInsets();
   const chat = useChat();
   const toast = useToast();
-  const profile = useRemote(useCallback(() => soulSocialApi.profile(userId), [userId]));
+  const profile = useKept(`profile:${userId}`, useCallback(() => soulSocialApi.profile(userId), [userId]), false);
   const feed = useFeed({ author: userId });
   const follow = useFollow(() => Promise.all([profile.reload(), feed.reload()]));
   const [menu, setMenu] = useState(false);
@@ -354,10 +355,10 @@ export function MyCircleScreen() {
   const { gutter } = useLayout();
   const navigation = useNavigation<Nav>();
   // My user id is the circle status's; my page is my profile as others would ask for it.
-  const me = useRemote(useCallback(async () => soulSocialApi.profile((await fetchSocialStatus()).user_id), []));
+  const me = useKept("profile:me", useCallback(async () => soulSocialApi.profile((await fetchSocialStatus()).user_id), []), false);
   const feed = useFeed({ author: me.data?.user_id ?? 0 }, !!me.data);
   // A post deleted from its own page comes back here.
-  useReloadOnRefocus(feed.reload, { data: feed.posts, error: feed.error });
+  useReloadOnRefocus(feed.reload, { data: feed.posts, error: feed.error, kept: feed.kept });
   /** The name being edited; null when not editing. */
   const [name, setName] = useState<string | null>(null);
 

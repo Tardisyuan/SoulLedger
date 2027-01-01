@@ -21,6 +21,7 @@ import Constants from "expo-constants";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, Linking, StyleSheet, View } from "react-native";
 
+import { useKept } from "../kept";
 import { useAssist } from "../assist";
 import { Emblem, Icon, type IconName } from "@soulledger/mobile-ui/src/emblems";
 import { useToast } from "@soulledger/mobile-ui/src/feedback";
@@ -412,7 +413,7 @@ function EmailRow() {
   const { t } = useI18n();
   const { gutter } = useLayout();
   const navigation = useNavigation<NavigationProp<AppStackParams>>();
-  const email = useRemote(soulApi.contactEmail);
+  const email = useKept("contactEmail", soulApi.contactEmail, false);
   useReloadOnRefocus(email.reload, email);
   const d = email.data;
   // A failed fetch must not make the account-recovery row look like it does not exist.
@@ -493,7 +494,7 @@ export function SettingsScreen() {
   const { state } = useSession();
   const { gutter } = useLayout();
   const navigation = useNavigation<NavigationProp<AppStackParams>>();
-  const remote = useRemote(soulApi.notificationSettings);
+  const remote = useKept("notificationSettings", soulApi.notificationSettings, false);
   // Where 两步验证 stands, for the 账号安全 row; read again whenever this page is shown (the wizard and the
   // management page both come back here).
   const mfa = useRemote(soulApi.mfaStatus);

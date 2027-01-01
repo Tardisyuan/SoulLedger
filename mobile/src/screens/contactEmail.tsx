@@ -20,10 +20,11 @@ import { StyleSheet, View } from "react-native";
 import { useToast } from "@soulledger/mobile-ui/src/feedback";
 import { family } from "@soulledger/mobile-ui/src/fonts";
 import { useI18n } from "@soulledger/mobile-ui/src/i18n";
+import { useKept } from "../kept";
 import { stateOfFailure, type StepState } from "../mfa";
 import type { AppStackParams } from "../navTypes";
 import { SessionContext } from "../session";
-import { Button, Input, Notice, Screen, Skeleton, Txt, useLayout, useRemote, useTheme } from "@soulledger/mobile-ui/src/ui";
+import { Button, Input, Notice, Screen, Skeleton, Txt, useLayout, useTheme } from "@soulledger/mobile-ui/src/ui";
 import { radius } from "@soulledger/mobile-ui/src/theme";
 import { DigitField, StepNotice } from "./mfaParts";
 
@@ -34,7 +35,7 @@ export function ContactEmailScreen() {
   const { gutter } = useLayout();
   const toast = useToast();
   const navigation = useNavigation();
-  const status = useRemote(soulApi.contactEmail);
+  const status = useKept("contactEmail", soulApi.contactEmail, false);
   const [step, setStep] = useState<Step>("verify");
   const [password, setPassword] = useState("");
   const [digits, setDigits] = useState("");
@@ -254,7 +255,7 @@ function NudgeCard({ onEnd }: { onEnd: () => void }) {
   const theme = useTheme();
   const { gutter } = useLayout();
   const navigation = useNavigation<NavigationProp<AppStackParams>>();
-  const status = useRemote(soulApi.contactEmail);
+  const status = useKept("contactEmail", soulApi.contactEmail, false);
   const d = status.data;
   if (!d || d.email_masked) return null;
   return (

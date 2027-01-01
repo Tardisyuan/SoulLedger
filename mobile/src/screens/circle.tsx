@@ -32,6 +32,7 @@ import { FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, TextIn
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
 
+import { useKept } from "../kept";
 import { AppHeader } from "../chrome";
 import { useCommittedSend } from "../composing";
 import { RowOut, useLeavingRows, type ShownRow } from "@soulledger/mobile-ui/src/leavingRows";
@@ -62,7 +63,6 @@ import {
   usePullRefresh,
   useReducedMotion,
   useReloadOnRefocus,
-  useRemote,
   useTheme,
 } from "@soulledger/mobile-ui/src/ui";
 import { useIsLost } from "../session";
@@ -375,7 +375,7 @@ export function CircleScreen() {
   const feed = useFeed({ following });
   const shown = useLeavingRows(feed.posts, rowKey);
   const openSoul = useOpenSoul();
-  useReloadOnRefocus(feed.reload, { data: feed.posts, error: feed.error });
+  useReloadOnRefocus(feed.reload, { data: feed.posts, error: feed.error, kept: feed.kept });
   const pendingId = route.params?.pendingId;
   const justPending = feed.posts?.some((p) => p.id === pendingId && p.moderation_status === "PENDING");
   const write = () => navigation.navigate("ComposePost");
@@ -892,7 +892,7 @@ export function PostScreen({ id, comment }: { id: string; comment?: string }) {
   const { gutter } = useLayout();
   const insets = useSafeAreaInsets();
   const fail = useFailure();
-  const post = useRemote(useCallback(() => soulSocialApi.post(id), [id]));
+  const post = useKept(`post:${id}`, useCallback(() => soulSocialApi.post(id), [id]), false);
   const comments = usePaged<SoulComment>(id, (page) => soulSocialApi.comments(id, page));
   const status = useSocialStatus();
   const [draft, setDraft] = useState("");

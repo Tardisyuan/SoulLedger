@@ -12,6 +12,7 @@ import { useCallback, useEffect, useReducer, useRef, useState, type ReactNode, t
 import { Animated, Easing, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type StyleProp, type ViewStyle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { useKept } from "../kept";
 import { AskGlyph, useAssist } from "../assist";
 import { HeadMark, HeadTexture, Topline, markFits } from "@soulledger/mobile-ui/src/civHead";
 import { Emblem, GlowTop, Icon, StageMotif } from "@soulledger/mobile-ui/src/emblems";
@@ -69,7 +70,6 @@ import {
   useReducedMotion,
   useReducedMotionDurations,
   useReloadOnRefocus,
-  useRemote,
   useTheme,
 } from "@soulledger/mobile-ui/src/ui";
 import type { AppStackParams, LifeFocus, LifeParams } from "../navTypes";
@@ -1042,13 +1042,13 @@ export function MyLifeScreen() {
       return () => (navigation.setParams as (p: LifeParams) => void)({ sentenceLanding: undefined, lifeFocus: undefined });
     }, [landing, focus, navigation])
   );
-  const life = useRemote(soulApi.life);
+  const life = useKept("life", soulApi.life);
   // 第五十二批:申诉行。失败就不画(审判卡片照旧),下次回到这页再取。
-  const appeals = useRemote(soulApi.judgmentAppeals);
+  const appeals = useKept("appeals", soulApi.judgmentAppeals);
   // 枉死城申诉行:同上,失败就不画。枉死城只在地府:别的文明不请求 /me/wangsi/。
   const diyu = state.status === "signedIn" && state.profile.civilization === "CHINESE";
   const fetchWangsi = useCallback(() => (diyu ? soulApi.wangsi() : Promise.resolve<MeWangsiCase[]>([])), [diyu]);
-  const wangsi = useRemote(fetchWangsi);
+  const wangsi = useKept(diyu ? "wangsi" : "wangsi:none", fetchWangsi);
   const residence = useResidence();
   const toast = useToast();
   useReloadOnRefocus(life.reload, life);
@@ -1073,7 +1073,7 @@ export function MyLifeScreen() {
   // v4 「你现在在哪」 and the lock screen's live progress read the same place (soulRoute.ts).
   const route =
     state.status === "signedIn" ? soulRoute({ me: state.profile, civ: residence.home, plan: sentence.data, hall, now }, t) : null;
-  useLiveProgress(route, state.status === "signedIn" ? state.profile.name : "");
+  useLiveProgress(route, state.status === "signedIn" ? state.profile.name : "", sentence.kept);
   if (state.status !== "signedIn") return null;
   const me = state.profile;
   const planState = sentence.data?.state;
@@ -1293,7 +1293,7 @@ export function PastLivesSection({
 }) {
   const t = useTheme();
   const { t: tr } = useI18n();
-  const lives = useRemote(soulApi.pastLives);
+  const lives = useKept("pastLives", soulApi.pastLives);
   const [open, setOpen] = useState<number | null>(null);
   const { reload } = lives;
   useEffect(() => {

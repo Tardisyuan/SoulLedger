@@ -226,8 +226,11 @@ export async function endLiveProgress(): Promise<void> {
   }
 }
 
-/** Keeps the lock screen in step with `route` (null: none) for the soul named `soul`. */
-export function useLiveProgress(route: SoulRoute | null, soul: string): void {
+/**
+ * Keeps the lock screen in step with `route` (null: none) for the soul named `soul`. `hold`: the route is read from a
+ * kept copy the server has not confirmed (kept.ts) -- the lock screen stays as it is until the answer.
+ */
+export function useLiveProgress(route: SoulRoute | null, soul: string, hold = false): void {
   const { t } = useI18n();
   const tint = liveTint(useTheme().civ);
   const content = route ? liveContent(route, soul, t) : null;
@@ -239,10 +242,11 @@ export function useLiveProgress(route: SoulRoute | null, soul: string): void {
     latest.current = { content, tint };
   });
   useEffect(() => {
+    if (hold) return;
     const { content: now, tint: civTint } = latest.current;
     if (!now) void endLiveProgress().catch(() => {});
     else void showLiveProgress(now, civTint).catch(() => {});
-  }, [key]);
+  }, [key, hold]);
   // Leaving the signed-in tree (sign-out): the lock screen forgets the soul too.
   useEffect(() => () => void endLiveProgress().catch(() => {}), []);
 }

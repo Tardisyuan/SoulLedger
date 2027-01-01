@@ -12,6 +12,7 @@
  *   motion runs on the four tiers 80 / 160 / 240 / 320 and the two named curves, never a bounce; reduce motion
  *   stills every movement and keeps an 80ms fade where one says what changed (`useReducedMotionDurations`).
  */
+import { fetchFailureOf } from "@soulledger/core/api/client";
 import type { SoulErrorMessage } from "@soulledger/core/api/soul";
 import type { EnumDisplay } from "@soulledger/core/domain/enumDisplay";
 import { useFocusEffect } from "@react-navigation/native";
@@ -2166,19 +2167,33 @@ export function Loader({ size = 28, testID }: { size?: number; testID?: string }
  *
  * A new `fetcher` (another id, another tab) is another request: the old data goes, and a response
  * still on its way from the OLD fetcher is dropped (`seq`) rather than painted over the new one.
+ *
+ * `store` (one object per key; mobile/src/kept.ts) holds the last answer: the first render already shows it, with its
+ * own `at` and `kept: true`, while the server is asked as always. `kept` stays true until an answer replaces it -- an
+ * effect meant for a fresh answer must check it. A server that says the thing is gone (403 / 404) is believed.
  */
-export function useRemote<T>(fetcher: () => Promise<T>) {
-  const [data, setData] = useState<T | null>(null);
+export interface Kept<T> {
+  read(): { at: number; data: T } | null;
+  /** `null`: forget it. */
+  write(data: T | null): void;
+}
+
+export function useRemote<T>(fetcher: () => Promise<T>, store?: Kept<T>) {
+  const [first] = useState(() => store?.read() ?? null);
+  const [data, setData] = useState<T | null>(first ? first.data : null);
+  const [kept, setKept] = useState(first !== null);
   const [error, setError] = useState<unknown>(null);
   const [loading, setLoading] = useState(true);
   /** When the data on screen arrived (ms): the stale line's 「显示的是 {time} 的内容」 (第六十一批 E6). */
-  const [at, setAt] = useState<number | null>(null);
+  const [at, setAt] = useState<number | null>(first ? first.at : null);
   const seq = useRef(0);
   const current = useRef(fetcher);
-  const shown = useRef<T | null>(null);
+  const shown = useRef<T | null>(data);
+  const keptNow = useRef(kept);
   useEffect(() => {
     shown.current = data;
-  }, [data]);
+    keptNow.current = kept;
+  }, [data, kept]);
   const run = useCallback(() => {
     const mine = ++seq.current;
     // Nothing on screen: the page shows its skeleton, and an answer landing in the skeleton's first 300 waits for
@@ -2205,40 +2220,55 @@ export function useRemote<T>(fetcher: () => Promise<T>) {
           setData(value);
           setError(null);
           setAt(Date.now());
+          setKept(false);
+          store?.write(value);
         }).then(() => true),
-      (e: unknown) => settle(() => setError(e)).then(() => false)
+      (e: unknown) =>
+        settle(() => {
+          setError(e);
+          if (!store || fetchFailureOf(e) !== "gone") return;
+          store.write(null);
+          if (keptNow.current) {
+            setData(null);
+            setAt(null);
+            setKept(false);
+          }
+        }).then(() => false)
     );
-  }, [fetcher]);
+  }, [fetcher, store]);
   useEffect(() => {
     if (current.current !== fetcher) {
       current.current = fetcher;
-      setData(null);
+      const before = store?.read() ?? null;
+      setData(before ? before.data : null);
       setError(null);
-      setAt(null);
+      setAt(before ? before.at : null);
+      setKept(before !== null);
       setLoading(true);
     }
     void run();
-  }, [run, fetcher]);
+  }, [run, fetcher, store]);
   const reload = useCallback(() => {
     setLoading(true);
     return run();
   }, [run]);
-  return { data, error, loading, reload, at };
+  return { data, error, loading, reload, at, kept };
 }
 
 /**
  * Design v4 第六十一批 E6, the one stale line of the whole app: data on screen, a refresh that failed. Under the page
  * head, above the content, a 12 secondary line -- ↻, 「显示的是 {time} 的内容 · 刷新没成功」, a 重试 text button. The time
  * is the dashboard's `as of` rule (`formatAsOf`: HH:mm today, the date across days). Never while the offline bar shows
- * (`connection.offline` already says why); gone once a refresh answers.
+ * (`connection.offline` already says why) -- except over a kept copy (`kept`), which may be days old: the time is then
+ * the one thing the bar does not say. Gone once a refresh answers.
  */
-export function StaleLine({ state, onRetry }: { state: { data: unknown; error: unknown; at: number | null }; onRetry: () => void }) {
+export function StaleLine({ state, onRetry }: { state: { data: unknown; error: unknown; at: number | null; kept?: boolean }; onRetry: () => void }) {
   const t = useTheme();
   const { t: tr } = useI18n();
   const { offline } = useOnline();
   const { gutter } = useLayout();
   const { staleOut } = useReducedMotionDurations();
-  const show = !offline && state.data !== null && !!state.error && state.at !== null;
+  const show = (!offline || !!state.kept) && state.data !== null && !!state.error && state.at !== null;
   // Design v4 第六十三批 二 e (E6): once the page answers again the line folds away over `staleOut` (height and
   // opacity, exit curve) instead of vanishing and pushing the content up; it stays mounted, with the time it said,
   // until then. It appears at once, as before. Reduce motion: gone at once.
@@ -2287,7 +2317,7 @@ export function markWritten(): void {
 export function useReloadOnRefocus(reload: () => unknown, state?: RemoteState) {
   const first = useRef(true);
   const okAt = useRef(0);
-  const ok = state !== undefined && state.data != null && state.error == null;
+  const ok = state !== undefined && state.data != null && state.error == null && !state.kept;
   useEffect(() => {
     if (ok) okAt.current = Date.now();
   }, [ok, state?.data]);
@@ -2321,6 +2351,8 @@ export function useReloadOnRefocus(reload: () => unknown, state?: RemoteState) {
 export interface RemoteState {
   data: unknown;
   error: unknown;
+  /** The data is a kept copy the server has not confirmed yet: never fresh. */
+  kept?: boolean;
 }
 
 /**

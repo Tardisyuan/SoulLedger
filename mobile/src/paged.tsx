@@ -6,12 +6,14 @@
  */
 import { soulErrorCode, soulErrorMessage } from "@soulledger/core/api/soul";
 import { soulSocialApi, type SoulPost } from "@soulledger/core/api/soul-social";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { useToast } from "@soulledger/mobile-ui/src/feedback";
 import { useI18n } from "@soulledger/mobile-ui/src/i18n";
-import { Skeleton, SmallButton, useLayout } from "@soulledger/mobile-ui/src/ui";
+import { Skeleton, SmallButton, useLayout, type Kept } from "@soulledger/mobile-ui/src/ui";
+
+import { keptFor } from "./kept";
 
 /** A refusal as copy: the circle's own codes first, then the app's shared table. */
 const REFUSALS: Record<string, string> = {
@@ -51,7 +53,9 @@ type Page<T> = { results: T[]; next?: string | null };
  * while any read is in flight or once the last page is held — a list's
  * `onEndReached` fires again and again while the reader lingers at the bottom.
  */
-export function usePaged<T extends { id: string }>(tag: string, fetchPage: (page: number) => Promise<Page<T>>, enabled = true) {
+export function usePaged<T extends { id: string }>(tag: string, fetchPage: (page: number) => Promise<Page<T>>, enabled = true, store?: Kept<T[]>) {
+  // The first page kept from the last visit (kept.ts): shown until the server's own first page arrives.
+  const before = useMemo(() => store?.read()?.data ?? null, [store]);
   const [held, setHeld] = useState<{ tag: string; rows: T[] | null; pages: number; next: number | null; error: unknown }>({
     tag,
     rows: null,
@@ -76,15 +80,18 @@ export function usePaged<T extends { id: string }>(tag: string, fetchPage: (page
       setLoading(true);
       try {
         const got: T[] = [];
+        let firstPage: T[] | null = null;
         let res: Page<T> = { results: [] };
         let last = from;
         for (; last <= to; last++) {
           res = await fetchRef.current(last);
           got.push(...res.results);
+          if (last === 1) firstPage = res.results;
           if (!res.next || last === to) break;
         }
         if (mine !== ticket.current) return;
         nextRef.current = { tag, next: res.next ? last + 1 : null };
+        if (firstPage) store?.write(firstPage);
         setHeld((prev) => {
           const base = from === 1 || prev.tag !== tag ? [] : (prev.rows ?? []);
           const seen = new Set(base.map((r) => r.id));
@@ -105,7 +112,7 @@ export function usePaged<T extends { id: string }>(tag: string, fetchPage: (page
         }
       }
     },
-    [tag]
+    [tag, store]
   );
   useEffect(() => {
     if (enabled) void run(1, 1);
@@ -119,7 +126,9 @@ export function usePaged<T extends { id: string }>(tag: string, fetchPage: (page
   const current = held.tag === tag;
   const next = current ? held.next : null;
   return {
-    rows: current ? held.rows : null,
+    rows: (current ? held.rows : null) ?? before,
+    /** What `rows` holds is that kept page. */
+    kept: !(current && held.rows) && before !== null,
     error: current ? held.error : null,
     loading,
     reload,
@@ -130,7 +139,8 @@ export function usePaged<T extends { id: string }>(tag: string, fetchPage: (page
 /** One list of posts — a feed sub-page, or one soul's posts. */
 export function useFeed(query: { following?: boolean; author?: number }, enabled = true) {
   const tag = JSON.stringify(query);
-  const { rows, ...rest } = usePaged<SoulPost>(tag, (page) => soulSocialApi.feed({ ...query, page }), enabled);
+  const store = useMemo(() => keptFor<SoulPost[]>(`feed:${tag}`, false), [tag]);
+  const { rows, ...rest } = usePaged<SoulPost>(tag, (page) => soulSocialApi.feed({ ...query, page }), enabled, store);
   return { posts: rows, ...rest };
 }
 

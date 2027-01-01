@@ -1,9 +1,9 @@
 /**
  * Offline (用户拍板 2026-09-30; 补足 C15「App 离线是页顶一条常驻提示，不挡内容」).
  *
- * The app keeps no local copy of anything, so the bar says only that the phone is
- * offline and offers a retry — never "showing what was last synced", which the canvas
- * draws for an app that caches. It sits above every screen, pushes them down rather than
+ * The bar says only that the phone is offline and offers a retry. A page showing a kept
+ * copy (the soul app's mobile/src/kept.ts) says from when it is itself (ui.tsx `StaleLine`).
+ * It sits above every screen, pushes them down rather than
  * covering them, and goes by itself when the network is back.
  *
  * Offline = the OS says there is no network (`isConnected === false`). A network the OS

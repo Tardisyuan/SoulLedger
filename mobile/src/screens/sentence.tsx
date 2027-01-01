@@ -22,6 +22,7 @@ import { useContext, useEffect, useState, type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import Svg, { Line } from "react-native-svg";
 
+import { useKept } from "../kept";
 import { AppHeader } from "../chrome";
 import { Emblem, Node } from "@soulledger/mobile-ui/src/emblems";
 import { useI18n } from "@soulledger/mobile-ui/src/i18n";
@@ -44,7 +45,6 @@ import {
   Txt,
   useLayout,
   useReloadOnRefocus,
-  useRemote,
   useTheme,
 } from "@soulledger/mobile-ui/src/ui";
 import type { SentenceLanding } from "../sentenceKinds";
@@ -299,7 +299,7 @@ export type SentenceRemote = ReturnType<typeof useSentencePlan>;
  * that late outlives the page's own (the same moment the past lives start).
  */
 export function useSentencePlan({ landing, reloadKey }: { landing?: SentenceLanding; reloadKey: number }) {
-  const remote = useRemote(soulApi.sentencePlan);
+  const remote = useKept("sentencePlan", soulApi.sentencePlan);
   const { reload } = remote;
   useReloadOnRefocus(reload, remote);
   // A pull on the life page, or a push landing while the page is already open: the plan just changed.
@@ -477,7 +477,7 @@ export function SentenceScreen({ landing }: { landing?: SentenceLanding }) {
   const theme = useTheme();
   const { t } = useI18n();
   const { gutter, twoLine } = useLayout();
-  const remote = useRemote(soulApi.sentencePlan);
+  const remote = useKept("sentencePlan", soulApi.sentencePlan);
   const residence = useResidenceNames();
   const plan = remote.data;
   const home = useHomeCiv();
@@ -557,7 +557,7 @@ export function SentenceBlocked() {
   const { t, locale } = useI18n();
   const underworld = useUnderworld();
   const navigation = useNavigation<NavigationProp<AppStackParams>>();
-  const remote = useRemote(soulApi.sentencePlan);
+  const remote = useKept("sentencePlan", soulApi.sentencePlan);
   const plan = remote.data;
   const current = plan ? currentStation(plan) : null;
   // No station to read the place from: the home civilization's own words (batch 13 §3, §4).

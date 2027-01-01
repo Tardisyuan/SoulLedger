@@ -19,6 +19,7 @@ import {
   soulErrorStatus,
   soulHttp,
   soulRefreshSettled,
+  soulSessionRefused,
   storeSoulTokens,
   takeSessionEndCode,
   type MeProfile,
@@ -32,6 +33,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { LOCALE_COOKIE, isLocale } from "@soulledger/core/config/locale";
 
 import { clearOutbox } from "./chat";
+import { clearKept, flushKept, keepProfile, keptProfile, openKept, outdateKept } from "./kept";
 import { bioEnabled, readCredential, rememberAccount, rememberedAccount, spendAutoPrompt } from "./deviceLogin";
 import { useI18n } from "@soulledger/mobile-ui/src/i18n";
 import { deviceTokenFor, forgetDevice, rememberDevice } from "./mfa";
@@ -43,7 +45,10 @@ import { markWritten } from "@soulledger/mobile-ui/src/ui";
 
 // Every change this soul makes on the server ends the refocus throttle's "fresh" (ui.tsx `useReloadOnRefocus`).
 soulHttp.interceptors.response.use((res) => {
-  if ((res.config.method ?? "get").toLowerCase() !== "get") markWritten();
+  if ((res.config.method ?? "get").toLowerCase() !== "get") {
+    markWritten();
+    outdateKept(res.config.url ?? "");
+  }
   return res;
 });
 
@@ -132,8 +137,11 @@ export function withProfile(prev: SessionState, profile: MeProfile): SessionStat
 /** What a failed `GET /me/` means for the session. */
 export function stateAfterFailedMe(error: unknown): SessionState {
   const status = soulErrorStatus(error);
-  if (soulErrorCode(error) === "password_change_required") return { status: "mustChangePassword", expiresAt: null };
-  if (status === null) return { status: "unreachable", error: soulErrorMessage(error) };
+  if (soulErrorCode(error) === "password_change_required") {
+    clearKept();
+    return { status: "mustChangePassword", expiresAt: null };
+  }
+  if (!soulSessionRefused(error)) return { status: "unreachable", error: soulErrorMessage(error) };
   // 401: the soul client has already cleared the tokens and called onUnauthorized.
   if (status === 401) return { status: "signedOut" };
   // e.g. 403 initial_password_expired: this session can go nowhere; say why.
@@ -141,6 +149,7 @@ export function stateAfterFailedMe(error: unknown): SessionState {
   clearOutbox();
   clearVoiceNumbers();
   clearSocialStatus();
+  clearKept();
   return { status: "signedOut", notice: soulErrorMessage(error) };
 }
 
@@ -164,7 +173,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const { setLocale } = useI18n();
   const password = useRef<string | null>(null);
   const fresh = useRef(false);
-  /** Bumped by every sign-in: a sign-out's clean-up tells its own tokens from a later session's. */
+  /**
+   * Bumped by every sign-in and sign-out: a sign-out's clean-up tells its own tokens from a later session's, and a
+   * cold start still asking the server behind kept content does not land a session that has ended meanwhile.
+   */
   const signIns = useRef(0);
 
   /**
@@ -186,7 +198,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const land = useCallback(
     (profile: MeProfile) => {
-      setState(signedIn(profile));
+      openKept(profile.soul_code);
+      keepProfile(profile);
+      setState((prev) => withProfile(prev, profile));
       // The sign-in page of the next cold start is this account's (name included, so a rename shows).
       rememberAccount(profile.soul_code, profile.name);
       spendAutoPrompt();
@@ -195,27 +209,47 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     [adoptAccountLocale]
   );
 
-  /** Where every successful authentication lands: ask the server who we are. */
-  const enter = useCallback(
-    () => soulApi.me().then((p) => land(p), (e) => setState(stateAfterFailedMe(e))),
-    [land]
-  );
+  /** `/me/` (or the rotation before it) failed. No answer at all leaves a soul who is already looking at kept content there. */
+  const fail = useCallback((e: unknown) => {
+    const next = stateAfterFailedMe(e);
+    setState((prev) => (next.status === "unreachable" && prev.status === "signedIn" ? prev : next));
+  }, []);
+
+  /** Where every successful authentication lands: ask the server who we are. Dropped if the session ended meanwhile. */
+  const enter = useCallback(() => {
+    const mine = signIns.current;
+    return soulApi.me().then(
+      (p) => (mine === signIns.current ? land(p) : undefined),
+      (e) => (mine === signIns.current ? fail(e) : undefined)
+    );
+  }, [land, fail]);
 
   /**
    * A cold start holds the refresh token only (the access token lives in memory): `/me/` would be a certain 401
    * and then a rotation. Rotate first (opt-apps2 S1), as the client's 401 handler would: a refusal with an answer
    * ends the session; no answer (offline) keeps the tokens and shows the retry screen.
+   *
+   * With this soul's profile kept from last time (kept.ts) the app lands on it at once and all of that happens behind
+   * it; offline it simply stays there. `restoredSession` is set first, so the app lock covers it as it does any cold start.
    */
   const boot = useCallback(() => {
     restoredSession = true;
     const refresh = getRefreshToken();
+    // The stored token is the last account's that signed in: the first remembered one.
+    const last = refresh ? rememberedAccount() : null;
+    if (last) openKept(last.code);
+    else clearKept();
+    const kept = keptProfile();
+    if (kept) setState(signedIn(kept));
     if (!refresh || getAccessToken()) return enter();
-    return rotateSoulTokens(refresh).then(enter, (e: unknown) => {
-      if (soulErrorStatus(e) === null) return setState(stateAfterFailedMe(e));
+    const mine = signIns.current;
+    return rotateSoulTokens(refresh).then(() => (mine === signIns.current ? enter() : undefined), (e: unknown) => {
+      if (mine !== signIns.current) return;
+      if (!soulSessionRefused(e)) return fail(e);
       clearSoulTokens();
       platform().onUnauthorized();
     });
-  }, [enter]);
+  }, [enter, fail]);
 
   const retryBoot = useCallback(() => {
     setState({ status: "booting" });
@@ -228,15 +262,20 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       clearOutbox();
       clearVoiceNumbers();
       clearSocialStatus();
+      clearKept();
       // The life ended (reborn, devoured) or the soul is in the recycle bin: say so on the sign-in page.
       const ended = takeSessionEndCode();
-      setState({ status: "signedOut", ...(ended ? { notice: soulCodeMessage(ended) } : {}) });
+      // Several pages can be refused one after the other: a later refusal, with no code, keeps the reason already given.
+      setState((prev) => (!ended && prev.status === "signedOut" ? prev : { status: "signedOut", ...(ended ? { notice: soulCodeMessage(ended) } : {}) }));
     });
-    const off = onSoulPasswordChangeRequired(() =>
-      setState((prev) => (prev.status === "mustChangePassword" ? prev : { status: "mustChangePassword", expiresAt: null }))
-    );
+    const off = onSoulPasswordChangeRequired(() => {
+      clearKept();
+      setState((prev) => (prev.status === "mustChangePassword" ? prev : { status: "mustChangePassword", expiresAt: null }));
+    });
+    const offSuspend = platform().onSessionSuspend(flushKept);
     return () => {
       off();
+      offSuspend();
       setUnauthorizedHandler(() => {});
     };
   }, []);
@@ -244,6 +283,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   // A stored refresh token from a previous run: ask the server whether it still holds.
   useEffect(() => {
     retryPendingLogout();
+    // Kept content lands here and not in the first state: this effect starts the rotation, and a page mounted with the
+    // first render would ask before it (children's effects run first) and collect a 401.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one extra render, once per start
     if (getRefreshToken()) void boot();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- boot runs once
   }, []);
@@ -358,11 +400,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
    */
   const signOut = useCallback(() => {
     const refresh = getRefreshToken();
-    const epoch = signIns.current;
+    const epoch = ++signIns.current;
     restoredSession = false;
     clearOutbox();
     clearVoiceNumbers();
     clearSocialStatus();
+    clearKept();
     password.current = null;
     fresh.current = false;
     setState({ status: "signedOut" });
@@ -382,6 +425,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const refreshProfile = useCallback(async () => {
     const profile = await soulApi.me();
+    keepProfile(profile);
     setState((prev) => withProfile(prev, profile));
   }, []);
 
@@ -394,7 +438,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (!isSignedIn) return;
     return onForeground(() => {
       soulApi.me().then(
-        (profile) => setState((prev) => (prev.status === "signedIn" ? withProfile(prev, profile) : prev)),
+        (profile) => {
+          keepProfile(profile);
+          setState((prev) => (prev.status === "signedIn" ? withProfile(prev, profile) : prev));
+        },
         () => {}
       );
     });

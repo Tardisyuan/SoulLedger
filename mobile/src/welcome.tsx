@@ -36,6 +36,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AccessibilityInfo, Animated, Pressable, StyleSheet, View, useWindowDimensions, type LayoutRectangle } from "react-native";
 
 import { Topline } from "@soulledger/mobile-ui/src/civHead";
+import { keepProfile, keptProfile } from "./kept";
 import { headerSeal, hide, rise, settleEntrance } from "./entrance";
 import { useI18n } from "@soulledger/mobile-ui/src/i18n";
 import { OutlineSeal } from "./seal";
@@ -82,7 +83,15 @@ export function welcomeFrom(profile: Welcomable): CivKey | null {
 const PLAYED = new Set<string>();
 
 /** Record the welcome as seen. A failure is left for the next launch to re-decide. */
-const record = (civilization: string) => void soulApi.markWelcomed(civilization as Civilization).catch(() => {});
+const record = (civilization: string) =>
+  void soulApi.markWelcomed(civilization as Civilization).then(
+    (welcomed_civilizations) => {
+      // The kept profile learns it too, or the next cold start, which reads that one first, would play it again.
+      const profile = keptProfile();
+      if (profile) keepProfile({ ...profile, welcomed_civilizations });
+    },
+    () => {}
+  );
 
 type Shown = { from: CivKey; civilization: string; reduced: boolean };
 type Box = Pick<LayoutRectangle, "x" | "y" | "width" | "height">;
