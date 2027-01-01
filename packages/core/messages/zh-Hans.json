@@ -7285,6 +7285,10 @@
     "judgment_withdrawn": {
       "title": "上一次的结论已撤回",
       "body": "你的审判结论已撤回，案子会重新审理。打开灵魂簿查看。"
+    },
+    "rebirth_ready": {
+      "title": "可以转生了",
+      "body": "你不用受刑，现在可以申请转生。打开灵魂簿查看。"
     }
   },
   "official_notify": {

@@ -86,6 +86,23 @@ def test_a_home_non_eternal_term_still_opens_rebirth():
     assert post.status_code == 201, post.data
 
 
+@pytest.mark.parametrize("served", [True, False])
+def test_a_soul_that_served_nothing_is_not_told_its_sentence_is_served(served):
+    """复查 N2:地府判无罪的没有一站要受,推送说「可以转生了」;受过刑的照旧。Mutation: 去掉 `stops` → 无罪的也说服完。"""
+    cn = plan.tenant("CN_DIYU")
+    plan.realm("DY_COURT_02_CHUJIANG", "CHINESE")
+    if served:
+        soul, p = plan.planned(cn)
+        plan.serve(soul, p, 1)
+    else:
+        soul, case = plan.open_case(cn)
+        case.conclude("PASSED", "")
+        plan.walk_flow(case)
+    payload = _completion(soul)
+    assert payload["rebirth_open"] is True
+    assert _sentence_rule("SENTENCE_PLAN_COMPLETED", payload)[1] == ("sentence_completed" if served else "rebirth_ready")
+
+
 def test_an_abroad_eternal_term_is_unchanged_held_and_refused_as_in_progress():
     cn, eg = plan.tenant("CN_DIYU"), plan.tenant("EG_DUAT")
     soul, p, _ = plan.at_stop(cn, eg, eternal=True)

@@ -7285,6 +7285,10 @@
     "judgment_withdrawn": {
       "title": "The earlier verdict was withdrawn",
       "body": "Your verdict has been withdrawn and the case will be heard again. Open Soul Ledger to see it."
+    },
+    "rebirth_ready": {
+      "title": "You may be reborn",
+      "body": "You have no sentence to serve and may apply for rebirth now. Open Soul Ledger to see it."
     }
   },
   "official_notify": {
