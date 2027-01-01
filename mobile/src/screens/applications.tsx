@@ -17,7 +17,7 @@ import { realmLabel } from "@soulledger/core/config/civilizations";
 import { hasSixPaths } from "@soulledger/core/domain/sixPaths";
 import { useNavigation, type NavigationProp } from "@react-navigation/native";
 import { useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { Animated, StyleSheet, View } from "react-native";
+import { AccessibilityInfo, Animated, StyleSheet, View } from "react-native";
 
 import { Icon } from "@soulledger/mobile-ui/src/emblems";
 import { useToast } from "@soulledger/mobile-ui/src/feedback";
@@ -162,9 +162,12 @@ export function SeatCard({ seat: given, onChanged }: { seat: MeRebirthSeat; onCh
       if (await ask()) toast(t("soul_app.seat.grabbed"));
     } catch (e) {
       const m = soulErrorMessage(e);
-      toast(t(m.key, m.params), "failure");
       isFull = soulErrorCode(e) === "rebirth_grab_full";
-      if (isFull) setFull(given);
+      // The card itself turns to "all taken": a toast that stays until closed would outlive it, beside a place held later.
+      if (isFull) {
+        setFull(given);
+        AccessibilityInfo.announceForAccessibility(t(m.key, m.params));
+      } else toast(t(m.key, m.params), "failure");
     } finally {
       setBusy(false);
       setWait(null);

@@ -1,4 +1,5 @@
 import { NavigationContainer } from "@react-navigation/native";
+import { ToastProvider } from "@soulledger/mobile-ui/src/feedback";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-native";
 import { useState, type ReactNode } from "react";
 import { StyleSheet } from "react-native";
@@ -203,11 +204,12 @@ describe("rebirth places this month (2027-01-01)", () => {
   it("told that the places are gone, the card changes where it is and the list is not read again", async () => {
     stubApi({ "POST /me/rebirth-applications/seat/": { status: 409, data: { code: "rebirth_grab_full" } } });
     const onChanged = jest.fn();
-    wrap(<SeatCard seat={seat as never} onChanged={onChanged} />);
+    wrap(<ToastProvider><SeatCard seat={seat as never} onChanged={onChanged} /></ToastProvider>);
     fireEvent.press(screen.getByTestId("grab-seat"));
     expect(await screen.findByText(zh("soul_app.seat.grab_left", { n: "0" }))).toBeTruthy();
     expect(screen.getByTestId("grab-seat").props.accessibilityState.disabled).toBe(true);
     expect(screen.getByTestId("grab-reason").props.children).toBe(zh("soul_app.errors.rebirth_grab_full"));
+    expect(screen.getAllByText(zh("soul_app.errors.rebirth_grab_full"))).toHaveLength(1); // no toast saying it again
     expect(onChanged).not.toHaveBeenCalled();
   });
 
