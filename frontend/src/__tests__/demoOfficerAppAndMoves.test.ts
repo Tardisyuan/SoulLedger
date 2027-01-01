@@ -33,7 +33,14 @@ describe("/officer-app/todo/", () => {
     const todo = derived(r, "/officer-app/todo/", new URLSearchParams())!.data as Todo;
     for (const field of ["approvals", "rebirths"]) {
       expect(todo[field].count).toBe(recorded[field].count);
-      expect(ids(todo, field)).toEqual(ids(recorded, field));
+      // A group answers ten rows, oldest first, and the recorder moves the flows' stamps to their souls' own centuries:
+      // with more than ten waiting the two first pages may hold different rows. So: every recorded row is in the demo's.
+      const kind = { approvals: "approval", rebirths: "rebirth" }[field]!;
+      const whole: unknown[] = [];
+      for (let offset = 0; offset < todo[field].count; offset += 10)
+        whole.push(...(derived(r, "/officer-app/todo/", new URLSearchParams({ kind, offset: String(offset) }))!.data as { items: Row[] }).items.map((i) => (i.target as Row).id));
+      expect(new Set(whole).size).toBe(recorded[field].count);
+      expect(whole).toEqual(expect.arrayContaining(ids(recorded, field)));
     }
   });
 

@@ -19,7 +19,10 @@ it("a soul on the bank of Acheron is held, not overdue (deadline.deadline_at)", 
   expect(held.map((r) => [r.is_overdue, r.deadline_at])).toEqual([[false, null]]);
   const open = (ask(rec, "/judgment/", { civilization: "GREEK", group: "unclaimed" }).data as { results: Row[] }).results;
   expect(open.filter((r) => r.ferry_barred).map((r) => [r.is_overdue, r.deadline_at])).toEqual([[false, null]]);
-  expect((ask(rec, "/judgment/queue-counts/", { civilization: "GREEK" }).data as Row).overdue).toBe(2);
+  // How many are overdue moves with the recording; the one on the bank is not among them.
+  const late = rec.lists["/judgment/"]!.rows.filter((r) => r.civilization === "GREEK" && r.is_overdue && !r.is_final && !r.deferred_at);
+  expect(late.length).toBeGreaterThan(0);
+  expect((ask(rec, "/judgment/queue-counts/", { civilization: "GREEK" }).data as Row).overdue).toBe(late.length);
 });
 
 describe.each<DemoRole>(["judge", "judge_eu"])("%s", (role) => {
