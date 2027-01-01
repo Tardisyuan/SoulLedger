@@ -2,6 +2,8 @@
  * iOS draws "↗" as a colour emoji unless it carries U+FE0E (text presentation); seen on the
  * officer app's 「忘记密码 ↗」 on an iOS 27 simulator (2026-10-09). Android drew it as text, so
  * only iOS showed the defect. Every such arrow in both apps' sources must be followed by ︎.
+ * The same for "▪", the mark of the current step: iOS drew it as a glossy button, nearly invisible
+ * in the dark theme (the waiting page, 2027-01-01). Only the quoted glyph counts; comments may name it.
  */
 import fs from "fs";
 import path from "path";
@@ -11,7 +13,7 @@ const ROOTS = [
   path.join(__dirname, "..", "..", "..", "mobile-officer", "src"),
   path.join(__dirname, "..", "..", "..", "packages", "mobile-ui", "src"),
 ];
-const EMOJI_CAPABLE = /↗(?!\\uFE0E|︎)/;
+const EMOJI_CAPABLE = /↗(?!\\uFE0E|︎)|["'`]▪(?!\\uFE0E|︎)/;
 
 function files(dir: string): string[] {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -21,7 +23,7 @@ function files(dir: string): string[] {
   });
 }
 
-it("every ↗ in the apps asks for text presentation", () => {
+it("every ↗ and ▪ in the apps asks for text presentation", () => {
   const offenders = ROOTS.flatMap(files).flatMap((f) =>
     fs.readFileSync(f, "utf8").split("\n").flatMap((line, i) => (EMOJI_CAPABLE.test(line) ? [`${path.relative(path.join(__dirname, "..", "..", ".."), f)}:${i + 1}`] : [])),
   );

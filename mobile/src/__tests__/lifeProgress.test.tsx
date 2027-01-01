@@ -135,7 +135,7 @@ describe("勾魂牒", () => {
     await openAs({ capture_warrant: { status: "ISSUED", issued_at: "2026-10-27T12:00:00Z" } });
     const steps = within(screen.getByTestId("life-capture-steps"));
     expect(steps.getByText("■ 发牒")).toBeTruthy();
-    expect(steps.getByText("→ ▪ 拘到")).toBeTruthy();
+    expect(steps.getByText("→ ▪\uFE0E 拘到")).toBeTruthy();
     expect(steps.getByText("→ □ 交城隍")).toBeTruthy();
     expect(screen.getByTestId("life-capture-status")).toHaveTextContent("阳寿已到，鬼差已经出发。");
     expect(screen.getByTestId("life-capture-date")).toHaveTextContent("发牒 · 2026年10月27日");
@@ -146,7 +146,7 @@ describe("勾魂牒", () => {
     await openAs({ capture_warrant: { status: "CAPTURED", issued_at: "2026-10-27T12:00:00Z" } });
     const steps = within(screen.getByTestId("life-capture-steps"));
     expect(steps.getByText("→ ■ 拘到")).toBeTruthy();
-    expect(steps.getByText("→ ▪ 交城隍")).toBeTruthy();
+    expect(steps.getByText("→ ▪\uFE0E 交城隍")).toBeTruthy();
     expect(screen.getByTestId("life-capture-status")).toHaveTextContent("鬼差已经拘到你，正送往城隍。");
   });
 

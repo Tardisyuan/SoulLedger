@@ -102,7 +102,7 @@ function Steps({ at }: { at: number }) {
     <View testID="room-steps" accessible accessibilityLabel={t(`soul_app.seat.${STEPS[at]}`)} style={styles.steps}>
       {STEPS.map((step, i) => (
         <Txt key={step} numberOfLines={1} variant="caption" tone={i === at ? "ink" : "muted"}>
-          {`${i ? "→ " : ""}${i < at ? "■" : i === at ? "▪" : "□"} ${t(`soul_app.seat.${step}`)}`}
+          {`${i ? "→ " : ""}${i < at ? "■" : i === at ? "▪\uFE0E" : "□"} ${t(`soul_app.seat.${step}`)}`}
         </Txt>
       ))}
     </View>

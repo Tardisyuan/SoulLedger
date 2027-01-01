@@ -214,7 +214,7 @@ it("U-6: all stations passed — the round says 站梯走完 · 待终审 and th
   expect(within(screen.getByTestId("appeal-station-a2-3")).getByText("◇")).toBeTruthy();
   expect(StyleSheet.flatten(screen.getByTestId("appeal-station-a2-3").props.style).backgroundColor).toBeTruthy();
   expect(StyleSheet.flatten(screen.getByTestId("appeal-station-a2-2").props.style).backgroundColor).toBeUndefined();
-  expect(screen.queryByText("▪")).toBeNull();
+  expect(screen.queryByText("▪\uFE0E")).toBeNull();
 });
 
 it("U-4: a rejecting station ends the ladder — the stations after it say 不再审, not 'not reached'", () => {

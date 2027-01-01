@@ -60,7 +60,7 @@ export function roundsOf(list: MeJudgmentAppealList, judgment: string): MeJudgme
 }
 
 const OPEN = ["PENDING", "IN_REVIEW"];
-const GLYPH = { PASSED: "■", CURRENT: "▪", AHEAD: "□", REJECTED: "✕", AWAITING_FINAL: "◇" } as const;
+const GLYPH = { PASSED: "■", CURRENT: "▪\uFE0E", AHEAD: "□", REJECTED: "✕", AWAITING_FINAL: "◇" } as const;
 const DECIDED = ["UPHELD", "AMENDED"];
 
 /** 「上诉」方标:2px ink 框,申诉那一轮没有。 */

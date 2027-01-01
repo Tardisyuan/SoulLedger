@@ -766,7 +766,7 @@ function StationsCard({ station }: { station: string }) {
       <View testID="life-stations-strip" accessible accessibilityLabel={`${tr("soul_app.life.station_at", { n: String(at) })} · ${name}`} style={styles.stationsStrip}>
         {DIYU_STATIONS.map((s, i) => (
           <Txt key={s} style={[styles.stationGlyph, { color: i + 1 === at ? t.ink : t.inkMuted }]}>
-            {i + 1 < at && !DIYU_BRANCHES.has(s) ? "■" : i + 1 === at ? "▪" : "□"}
+            {i + 1 < at && !DIYU_BRANCHES.has(s) ? "■" : i + 1 === at ? "▪\uFE0E" : "□"}
           </Txt>
         ))}
       </View>

@@ -116,7 +116,7 @@ export function CaptureCard({ warrant }: { warrant: MeProfile["capture_warrant"]
         <View testID="life-capture-steps" style={styles.steps}>
           {CAPTURE_STEPS.map((step, i) => (
             <Txt key={step} numberOfLines={1} variant="caption" tone={i === at ? "ink" : "muted"}>
-              {`${i ? "→ " : ""}${i < at ? "■" : i === at ? "▪" : "□"} ${tr(`soul_app.life.capture.${step}`)}`}
+              {`${i ? "→ " : ""}${i < at ? "■" : i === at ? "▪\uFE0E" : "□"} ${tr(`soul_app.life.capture.${step}`)}`}
             </Txt>
           ))}
         </View>
