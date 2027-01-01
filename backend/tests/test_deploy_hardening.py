@@ -277,8 +277,10 @@ def test_nginx_answers_for_the_grabs_waiting_room_with_its_code():
 
     conf = NGINX_CONF.read_text()
     block = conf[conf.index(f"location = {reverse('me-rebirth-seat')} {{"):]
-    assert 'limit_req_zone "grab" zone=grab_limit' in conf  # nginx does not count an empty key
-    assert "limit_req zone=grab_limit" in block[:block.index("}")]
+    # nginx does not count an empty key. The rate is one daphne process's measured pace (about 32 grabs a second).
+    assert 'limit_req_zone "grab" zone=grab_limit' in conf
+    assert re.search(r"zone=grab_limit:\S+ rate=20r/s;", conf)
+    assert re.search(r"limit_req zone=grab_limit burst=40\b", block[:block.index("}")])
     assert "error_page 429 = @grab_busy;" in block[:block.index("}")]
     answer = json.loads(re.search(r"location @grab_busy \{.*?return 409 '(.*?)';", conf, re.S).group(1))
     assert answer["code"] == "rebirth_grab_busy" and answer["code"] in PROBLEM_CODES and answer["retry_after"] > 0
