@@ -92,6 +92,22 @@ export function objectLines(
   return [detail.title, who];
 }
 
+/**
+ * A cooldown item from the read cache: the server's two "days left" are as of the fetch, so both are counted again from
+ * the end date, by the server's own rule (rounded up, 0 once over). No end date in the copy: no figure, not an old one.
+ */
+export function recountCooldown<T extends { item: TodoItemDetail; cooldown: { remainingDays: number; until?: string | null } | null }>(copy: T, now: number = Date.now()): T {
+  const { item, cooldown } = copy;
+  if (item.kind !== "cooldown") return copy;
+  const end = cooldown?.until ? Date.parse(cooldown.until) : NaN;
+  const days = cooldown?.until === null ? 0 : Number.isNaN(end) ? null : Math.max(0, Math.ceil((end - now) / 86_400_000));
+  return {
+    ...copy,
+    item: item.facts ? { ...item, facts: { ...item.facts, cooldown_now_days: days ?? undefined } } : item,
+    cooldown: cooldown && days !== null ? { ...cooldown, remainingDays: days } : null,
+  };
+}
+
 /** The ids a push or a list row names for an unassigned letter are the conversation's: same thread as 待回书信. */
 export function unassignedShown<T>(items: readonly T[], expanded: boolean, max = 3): T[] {
   return expanded ? [...items] : items.slice(0, max);

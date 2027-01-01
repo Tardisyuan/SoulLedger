@@ -3,6 +3,8 @@
 require("../mobile/jest.setup.shared");
 // Typed text kept across a tab switch lives for the process (src/keptText.ts): one test's words must not open the next one's screen.
 afterEach(() => require("./src/keptText").clearKeptText());
+// The same for the answers kept in memory (src/remembered.ts).
+afterEach(() => require("./src/remembered").clearRemembered());
 
 jest.mock("expo-secure-store", () => {
   // The app's secure port reads through a memory copy (packages/mobile-ui/src/platform.ts); a test that writes this store

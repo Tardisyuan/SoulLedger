@@ -71,12 +71,13 @@ export function TodoTab({
   const approver = held.includes("workflow.approve") || held.includes("dispatch.approve");
   // The shell bumps `version` whenever the list should ask again (a push, the foreground): reloaded in place.
   const load = useCallback(() => officerAppApi.todo().then((r) => r.data), []);
-  const { data, error, loading, reload } = useCachedRemote("list:todo", load);
+  const { data, error, loading, reload, cached } = useCachedRemote("list:todo", load);
   useOnBump(version, reload);
   // Siri's 「有几件待办」 speaks this total back (voiceCache.ts): a number and a time, never a case.
+  // Stamped with now, so only an answer that is from now.
   useEffect(() => {
-    if (data) publishVoiceNumber("todo", TODO_GROUPS.reduce((sum, g) => sum + countOf(data, g.field), 0));
-  }, [data]);
+    if (data && !cached) publishVoiceNumber("todo", TODO_GROUPS.reduce((sum, g) => sum + countOf(data, g.field), 0));
+  }, [data, cached]);
   const [chosen, setChosen] = useState<TodoKind[]>(() => initialFilter ?? readFilter());
   const toggle = (kind: TodoKind) =>
     setChosen((prev) => {

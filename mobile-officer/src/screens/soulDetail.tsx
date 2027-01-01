@@ -32,11 +32,15 @@ import { formatWhen } from "../format";
 import { ActionButton, LoadingRows, RefreshFailed, Row, StateView, detailStateOf } from "../kit";
 import { MoreRow, useMoreRows, type Page } from "../paged";
 import { noteOpened } from "../recentOpened";
+import { remembered } from "../remembered";
 import { hallLabel } from "../rules";
 import { useSession } from "../session";
 import { GUTTER, Notice, OneLine, SectionLabel, Txt, family, radius, space, useI18n, useRemote, useTheme, Press, typeScale } from "../shared";
 import { SOUL_PAGE, dedicationState, deedScore, eventDetail, karmaView, planStops, signed, soulTabs, type SoulTab } from "../soulView";
 import { ServingFact } from "./servingFact";
+
+/** The header and the tabs, opened again within a minute, are not asked again (remembered.ts: gone after any write). */
+const lately = <T,>(key: string, fetcher: () => Promise<T>) => remembered(`soul:${key}`, 60_000, fetcher);
 
 const NO_PERMISSIONS: string[] = [];
 
@@ -81,7 +85,7 @@ export function SoulDetail({ id, onOpenJudgment, footer }: { id: string; onOpenJ
   // The code is the soul's own identifier, not account data (Design 第四十批 第四节 4): `SoulSerializer` carries it
   // for every reader, so a judge without `soul_account.read` sees it too. A soul never given an account has none.
   const load = useCallback(async (): Promise<{ soul: Soul; code: string | null }> => {
-    const soul = (await soulsApi.get(id)).data;
+    const soul = await lately(`${id}:head`, () => soulsApi.get(id).then((r) => r.data));
     return { soul, code: soul.soul_code ?? null };
   }, [id]);
   const { data, error, reload } = useRemote(load);
@@ -271,7 +275,7 @@ function StationFact({ soul }: { soul: Soul }) {
  */
 function CaptureFact({ soulId }: { soulId: string }) {
   const { t, enumLabel } = useI18n();
-  const load = useCallback(() => captureWarrantsApi.list({ soul: soulId }).then((r) => r.data.results), [soulId]);
+  const load = useCallback(() => lately(`${soulId}:capture`, () => captureWarrantsApi.list({ soul: soulId }).then((r) => r.data.results)), [soulId]);
   const { data, error } = useRemote(load);
   const latest = [...(data ?? [])].sort((a, b) => b.issued_at.localeCompare(a.issued_at))[0];
   if (!latest && error) return <Fact testID="soul-capture-unavailable" label={t("souls.capture.title")} value={t("souls.capture.unavailable")} muted />;
@@ -331,11 +335,8 @@ function JudgmentsTab({ soul, onOpen }: { soul: Soul; onOpen: (id: string) => vo
   // 404) is just not shown, not a failure of the tab.
   const load = useCallback(async () => {
     const [page, plans] = await Promise.all([
-      judgmentApi.list({ soul: soulId }).then((r) => r.data),
-      sentencePlansApi.list({ soul: soulId }).then(
-        (r) => r.data.results,
-        () => []
-      ),
+      lately(`${soulId}:judgments`, () => judgmentApi.list({ soul: soulId }).then((r) => r.data)),
+      lately(`${soulId}:plans`, () => sentencePlansApi.list({ soul: soulId }).then((r) => r.data.results)).catch(() => []),
     ]);
     return { page, plans };
   }, [soulId]);
@@ -404,7 +405,7 @@ function KarmaTab({ soul }: { soul: Soul }) {
   const soulId = soul.id;
   const { t, enumLabel, locale } = useI18n();
   const theme = useTheme();
-  const load = useCallback(() => soulsApi.records(soulId).then((r) => r.data), [soulId]);
+  const load = useCallback(() => lately(`${soulId}:records`, () => soulsApi.records(soulId).then((r) => r.data)), [soulId]);
   const { data, error, reload } = useRemote(load);
   // `/records/` is one unpaged array: the 20-a-time paging is on this side (`karmaView`).
   const [shown, setShown] = useState(SOUL_PAGE);
@@ -467,8 +468,8 @@ function FateTab({ soulId, dispositions, reincarnations }: { soulId: string; dis
   const { t, enumLabel } = useI18n();
   const load = useCallback(async () => {
     const [d, r] = await Promise.all([
-      dispositions ? dispositionApi.list({ soul: soulId }).then((x) => x.data) : Promise.resolve(EMPTY_PAGE),
-      reincarnations ? reincarnationApi.list({ soul: soulId }).then((x) => x.data) : Promise.resolve(EMPTY_PAGE),
+      dispositions ? lately(`${soulId}:dispositions`, () => dispositionApi.list({ soul: soulId }).then((x) => x.data)) : Promise.resolve(EMPTY_PAGE),
+      reincarnations ? lately(`${soulId}:reincarnations`, () => reincarnationApi.list({ soul: soulId }).then((x) => x.data)) : Promise.resolve(EMPTY_PAGE),
     ]);
     return { d: d as Page<Disposition>, r: r as Page<Reincarnation> };
   }, [soulId, dispositions, reincarnations]);
@@ -539,7 +540,7 @@ function LostBanner({ soulId }: { soulId: string }) {
   // Its own query, not the events tab's first page (cq-apps 2026-10-30 #7): that page is the newest 20 of every kind,
   // so a soul lost 20 events ago had no banner. The soul carries no lost-since field; the newest STATE_CHANGED of a
   // soul that is LOST now is the one that made it so, and the server sorts newest first.
-  const load = useCallback(() => eventsApi.list({ soul: soulId, event_type: "STATE_CHANGED", ordering: "-create_time" }).then((r) => r.data), [soulId]);
+  const load = useCallback(() => lately(`${soulId}:lost`, () => eventsApi.list({ soul: soulId, event_type: "STATE_CHANGED", ordering: "-create_time" }).then((r) => r.data)), [soulId]);
   const { data } = useRemote(load);
   const event = data ? latestLostEvent(data.results) : null;
   if (!event) return null;
@@ -556,7 +557,7 @@ function LostBanner({ soulId }: { soulId: string }) {
 /** Rows as on the desk's 灵魂事件 page, without the soul column: event · time · actor, and the detail when there is one. */
 function EventsTab({ soulId, civilization }: { soulId: string; civilization?: string | null }) {
   const { t, enumLabel } = useI18n();
-  const load = useCallback(() => eventsApi.list({ soul: soulId }).then((r) => r.data), [soulId]);
+  const load = useCallback(() => lately(`${soulId}:events`, () => eventsApi.list({ soul: soulId }).then((r) => r.data)), [soulId]);
   const { data, error, reload } = useRemote(load);
   // Paged by the server (20 a page); 「加载更多」 asks for the next one.
   const fetchPage = useCallback((page: number) => eventsApi.list({ soul: soulId, page: String(page) }).then((r) => r.data), [soulId]);

@@ -24,7 +24,8 @@ import { LeavingRows, RowOut } from "@soulledger/mobile-ui/src/leavingRows";
 import { FilterChips, RefreshFailed, StateView, Tag, TAG_SHAPE, touch, type TagTone, type ViewState } from "../kit";
 import { readQueueSource, writeQueueSource } from "../memory";
 import { MoreRow, useMoreRows } from "../paged";
-import { useCachedRemote, useOnBump } from "../readCache";
+import { useAccessEpoch, useCachedRemote, useOnBump } from "../readCache";
+import { forget, remembered } from "../remembered";
 import { goneKey, isDenied } from "../rules";
 import { useCan, useSession } from "../session";
 import { GONE_OPACITY, GUTTER, OneLine, Screen, Txt, family, space, useI18n, useOnline, useReloadOnReconnect, useRemote, useTheme, useToast, Press, typeScale } from "../shared";
@@ -36,6 +37,9 @@ type DeskGroup = JudgmentQueueGroup;
 const FILTER_SOURCES = ["queue", "city_god", "cross"] as const;
 type FilterSource = (typeof FILTER_SOURCES)[number];
 const DAY = 86_400;
+/** The hall's month moves slowly: asked at most this often, unless the officer pulls. */
+const STATS_KEY = "hall-stats";
+const STATS_MS = 5 * 60_000;
 
 /**
  * The row's one tag: 超期 over 退回重审 over the group's own -- 待定; 到期后可认领 / 到不了殿 for a held or barred
@@ -113,10 +117,11 @@ export function overviewParts(
 function useGroupRows(group: DeskGroup, source: FilterSource | "all") {
   const params = useCallback((extra?: Record<string, string>) => ({ group, ...(source === "all" ? {} : { source }), ...extra }), [group, source]);
   const load = useCallback(() => judgmentApi.list(params()).then((r) => r.data), [params]);
-  const { data, error, loading, reload } = useCachedRemote(source === "all" ? `list:queue:${group}` : `list:queue:${group}:${source}`, load);
+  const { data, error, loading, reload, cached } = useCachedRemote(source === "all" ? `list:queue:${group}` : `list:queue:${group}:${source}`, load);
   const fetchPage = useCallback((page: number) => judgmentApi.list(params({ page: String(page) })).then((r) => r.data), [params]);
   const { rows, more, moreState } = useMoreRows(data, fetchPage);
-  return { group, rows, error, loading, reload, more, moreState };
+  // No 「加载更多」 on a copy: another chip's copy would take the pages for its own (paged.tsx).
+  return { group, rows, error, loading, reload, more: cached ? null : more, moreState, cached };
 }
 
 /**
@@ -159,7 +164,7 @@ export function QueueTab({
   useReloadOnReconnect(counts.reload, counts);
   // 本月已结 % is the hall's figure, the same `hall-stats` `month_done_pct` the web desk shows (user 2026-11-13).
   // async: a test double without `hallStats` rejects instead of throwing out of the loader.
-  const loadStats = useCallback(async () => (await judgmentApi.hallStats()).data, []);
+  const loadStats = useCallback(() => remembered(STATS_KEY, STATS_MS, async () => (await judgmentApi.hallStats()).data, true), []);
   const stats = useRemote(loadStats);
 
   // Kept across launches for this officer (D8, memory.ts). The chip of a source with nothing in it now is not drawn, so
@@ -181,6 +186,12 @@ export function QueueTab({
 
   const refresh = () => Promise.all([mine.reload(), deferred.reload(), unclaimed.reload(), others.reload(), counts.reload(), stats.reload()]);
   useOnBump(version, refresh);
+  const pull = () => {
+    forget(STATS_KEY);
+    return refresh();
+  };
+  // Another hall or role: the lists ask again by themselves (readCache.ts), these two do not.
+  useOnBump(useAccessEpoch(), () => Promise.all([counts.reload(), stats.reload()]));
 
   // A case is in one group; a refetch race could show it twice, so the first group keeps it.
   const seen = new Set<string>();
@@ -244,7 +255,7 @@ export function QueueTab({
     group === "unclaimed" ? (source === "all" ? c?.claimable_count ?? null : null) : ((source === "all" ? c?.[group] : null) ?? rows.length);
 
   return (
-    <Screen testID="tab-queue-screen" edges={["left", "right"]} refreshing={groups.some((g) => g.loading && g.rows !== null)} onRefresh={refresh}>
+    <Screen testID="tab-queue-screen" edges={["left", "right"]} refreshing={groups.some((g) => g.loading && g.rows !== null)} onRefresh={pull}>
       {overview.length ? (
         <Txt testID="desk-overview" variant="caption" tone="muted" style={styles.overview}>
           {overview.map((p, i) => (
@@ -277,7 +288,7 @@ export function QueueTab({
           emptyBody={t("officer_app.desk.empty_body")}
         />
       ) : (
-        shown.map(({ group, rows, more, moreState }) =>
+        shown.map(({ group, rows, more, moreState, cached }) =>
           rows.length === 0 && !more ? null : (
             <View key={group} testID={`desk-group-${group}`}>
               <View style={[styles.groupHead, { borderBottomColor: theme.hair }]}>
@@ -325,7 +336,7 @@ export function QueueTab({
                         ? {
                             testID: `queue-${action}-${row.id}`,
                             label: t(action === "claim" ? "officer_app.queue.claim" : "officer_app.desk.release"),
-                            disabled: offline || busy === row.id,
+                            disabled: offline || cached || busy === row.id,
                             onPress: () => move(row, action),
                           }
                         : null

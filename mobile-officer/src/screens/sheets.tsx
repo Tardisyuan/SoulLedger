@@ -36,6 +36,8 @@ const SEARCH_PAUSE_MS = 300;
 export interface CooldownFacts {
   reason: string;
   remainingDays: number;
+  /** When it ends; null once it has. `remainingDays` in a kept copy is counted again from it. Absent in copies kept before 2027-01-02. */
+  until?: string | null;
   /** APPROVED: `remainingDays` is then the cooldown left now, with the approval applied. */
   approved: boolean;
   /** What the soul hopes remains after approval; pre-fills the days field. */

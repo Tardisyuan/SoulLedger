@@ -37,8 +37,9 @@ import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "re
 import { clearDraft, flushDraft, mergeServerDraft, readDraft, scheduleDraft, settleDraft } from "../drafts";
 import { enqueueReply, newReplyTxn, removeFromOutbox, retryReply, useOutbox, type OutboxEntry } from "../outbox";
 import { useCachedRemote } from "../readCache";
+import { remembered } from "../remembered";
 import { formatWhen } from "../format";
-import { ActionButton, Row, StateView, detailStateOf } from "../kit";
+import { ActionButton, RefreshFailed, Row, StateView, detailStateOf } from "../kit";
 import {
   hallLabel,
   lettersUnavailable,
@@ -72,6 +73,8 @@ import {
 
 /** What `GET …/messages/` sends at most per page (`officer_messages`' limit): a full page means there may be more. */
 const LETTER_PAGE = 50;
+/** The hall's reply templates, edited at the desk: asked at most this often. */
+const TEMPLATES_MS = 10 * 60_000;
 /** The same "no older page" every render, so the thread's memo below keeps its rows while the officer types. */
 const NO_ROWS: InboxMessage[] = [];
 /** What grouping reads of a letter: the hall's replies are grouped by officer, the soul's by sender. */
@@ -101,6 +104,9 @@ export function LetterThread({
   }, [id]);
   const thread = useCachedRemote(`detail:letter:${id}`, load);
   const { offline } = useOnline();
+  // A kept copy the server has not confirmed: who holds the letter, and whether it was answered, may have changed.
+  // Offline a reply may still be written on one (it is queued, and outbox.ts reads the thread again before sending).
+  const held = offline || thread.cached;
   // 「转给我」: handing a letter on is `soul_inbox.reply` on the server (`assign`), the same code as answering it.
   const canHandOn = useCan("soul_inbox.reply");
   // Opening the letter is reading it: once per opening, when the thread came from the server (not the cache).
@@ -112,15 +118,16 @@ export function LetterThread({
     void soulInboxApi.markRead(id).catch(() => undefined);
   }, [id, thread.data, thread.cached]);
   // Design 第六十四批: the screen opens at the bottom, on the newest letter, where the status line and the actions are.
-  // Once per letter, when its letters first land; 「更早」 then adds above without jumping back down.
+  // Once per letter, when its letters first land (and once more when the answer replaces a kept copy); 「更早」 then adds above without jumping back down.
   const scroll = useRef<ScrollView>(null);
   const landedAt = useRef<string | null>(null);
   useEffect(() => {
-    if (!thread.data?.messages.length || landedAt.current === id) return;
-    landedAt.current = id;
+    const landing = `${id}:${thread.cached ? "copy" : "live"}`;
+    if (!thread.data?.messages.length || landedAt.current === landing || landedAt.current === `${id}:live`) return;
+    landedAt.current = landing;
     const frameId = requestAnimationFrame(() => scroll.current?.scrollToEnd({ animated: false }));
     return () => cancelAnimationFrame(frameId);
-  }, [id, thread.data]);
+  }, [id, thread.data, thread.cached]);
   // 「更早」: the server sends the newest LETTER_PAGE; older pages hang under them until the thread reloads.
   const [earlier, setEarlier] = useState<{ base: unknown; rows: InboxMessage[]; more: boolean; state: "busy" | "failed" | null }>({
     base: null,
@@ -144,7 +151,7 @@ export function LetterThread({
   const queued = outboxEntry?.state === "queued";
   // A failed template list only hides the 模板 row; the letter can still be answered.
   const loadTemplates = useCallback(
-    () => inboxTemplatesApi.list().then((r) => r.data),
+    () => remembered("letter-templates", TEMPLATES_MS, () => inboxTemplatesApi.list().then((r) => r.data), true),
     [],
   );
   const templates = useRemote(loadTemplates);
@@ -400,10 +407,10 @@ export function LetterThread({
             accessibilityLabel={t("officer_app.letter.more")}
             // 转出 / 放回 / 归档 all go to the server: offline the menu is shut, and says why.
             accessibilityHint={offline ? t("officer_app.offline.banner_bare") : undefined}
-            accessibilityState={{ disabled: offline }}
-            disabled={offline}
+            accessibilityState={{ disabled: held }}
+            disabled={held}
             onPress={() => setSheet("menu")}
-            style={{ width: 48, minHeight: 48, alignItems: "center", justifyContent: "center", opacity: offline ? 0.4 : 1 }}
+            style={{ width: 48, minHeight: 48, alignItems: "center", justifyContent: "center", opacity: held ? 0.4 : 1 }}
           >
             <Txt variant="title">⋯</Txt>
           </Press>
@@ -412,10 +419,11 @@ export function LetterThread({
           <View style={{ padding: space[4], gap: space[2] }}>
             <Notice tone="neutral" testID="letter-archived">{`○ ${archivedAt ? t("officer_app.letter.archived_banner", { date: formatWhen(archivedAt) }) : t("soul_inbox.archived_done")}`}</Notice>
             {/* The way back right where it was archived: 取消归档 is what 撤销 would do. */}
-            {offline ? null : <SmallButton testID="letter-unarchive" title={t("officer_app.letter.unarchive")} onPress={() => pick("unarchive")} />}
+            {held ? null : <SmallButton testID="letter-unarchive" title={t("officer_app.letter.unarchive")} onPress={() => pick("unarchive")} />}
           </View>
         ) : null}
         <Screen edges={["left", "right"]} scrollRef={scroll} keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}>
+          {thread.cached ? <RefreshFailed data={thread.data} error={thread.error} onRetry={reloadImages} /> : null}
           <View style={{ padding: space[5], gap: LETTER_GROUP_GAP }}>
             {older.more && older.state === "failed" ? (
               <Notice tone="neg" onRetry={loadEarlier} testID="letter-earlier-failed">
@@ -464,6 +472,7 @@ export function LetterThread({
           footer(
             <TakeBar
               busy={acting}
+              disabled={held}
               offline={offline}
               onAssign={() => setSheet("assign")}
               onTake={() => meId !== undefined && act(() => soulInboxApi.assign(id, meId), "")}
@@ -478,7 +487,7 @@ export function LetterThread({
                 testID="letter-assign-to-me"
                 kind="outline"
                 busy={acting}
-                disabled={offline}
+                disabled={held}
                 accessibilityHint={offline ? t("officer_app.offline.banner_bare") : undefined}
                 title={t("officer_app.letter.assign_to_me")}
                 onPress={() => act(() => soulInboxApi.assign(id, meId), "")}
@@ -526,7 +535,7 @@ export function LetterThread({
               testID="letter-send"
               kind="primary"
               busy={busy}
-              disabled={queued}
+              disabled={queued || (thread.cached && !offline)}
               title={t("soul_inbox.send")}
               onPress={send}
             />

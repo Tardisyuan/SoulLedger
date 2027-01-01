@@ -3,6 +3,7 @@ import { platform } from "@soulledger/core/platform";
 import { Share, StyleSheet } from "react-native";
 import { fireEvent, screen } from "@testing-library/react-native";
 
+import { clearReadCache } from "../readCache";
 import { TODO_FILTER_KEY, TodoTab } from "../screens/todo";
 import { renderOfficer } from "./harness";
 
@@ -27,6 +28,7 @@ const chip = (kind: string) => screen.getByTestId(`todo-filter-${kind}`);
 
 beforeEach(() => {
   jest.clearAllMocks();
+  clearReadCache(); // the last test's list would show first, and its rows then leave
   platform().persistent.remove(TODO_FILTER_KEY);
   mockTodo.mockResolvedValue({ data: DATA });
 });

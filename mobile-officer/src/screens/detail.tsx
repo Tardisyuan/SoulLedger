@@ -25,6 +25,7 @@ import { ActionButton, EdgeBack, GoneContext, RefreshFailed, StateView, detailSt
 import { deskUrl, dispatchStatusLine, dispatchView, goneKey, handledNotice, todoTitle, verdictsAllowed, type ItemKind, type Verdict } from "../rules";
 import { useCan, useSession } from "../session";
 import { GONE_OPACITY, Icon, Input, Notice, OneLine, Screen, SectionLabel, SmallButton, Txt, radius, space, useI18n, useOnline, useRemote, useTheme, Press } from "../shared";
+import { recountCooldown } from "../todoFacts";
 import { LetterThread } from "./letter";
 import { JudgmentActionBar } from "./judgmentActions";
 import { SealSheet } from "./sealSheet";
@@ -304,7 +305,7 @@ function DispatchLanding({ id, onSettled, onOpenSoul }: { id: string; onSettled:
   const role = state.status === "signedIn" ? state.user.role : "";
   const ownHall = state.status === "signedIn" ? state.user.tenant?.code : null;
   const load = useCallback(() => dispatchApi.get(id).then((r) => r.data), [id]);
-  const { data, error, reload } = useCachedRemote(`detail:dispatch:${id}`, load);
+  const { data, error, reload, cached } = useCachedRemote(`detail:dispatch:${id}`, load);
   const view = detailStateOf({ data, error });
   if (view || !data) return <StateView state={view ?? "loading"} onRetry={reload} role={role} area={t("officer_app.areas.todo")} error={error} />;
   const mode = dispatchView(data, ownHall);
@@ -312,6 +313,7 @@ function DispatchLanding({ id, onSettled, onOpenSoul }: { id: string; onSettled:
   const line = dispatchStatusLine(data, mode.side);
   return (
     <Screen testID="dispatch-readonly" edges={["left", "right"]}>
+      {cached ? <RefreshFailed data={data} error={error} onRetry={reload} /> : null}
       <View style={{ padding: space[5], gap: space[4] }}>
         <SectionLabel>{t("officer_app.kinds.reassignment")}</SectionLabel>
         <Txt variant="title">{data.soul_name ?? ""}</Txt>
@@ -358,7 +360,7 @@ function TodoDetail({
       const facts =
         askedKind === "cooldown"
           ? soulAccountsApi.cooldownShortening(askedId).then(
-              (r): CooldownFacts => ({ reason: r.data.reason, remainingDays: r.data.remaining_days, approved: r.data.status === "APPROVED", desiredDays: r.data.desired_remaining_days ?? null }),
+              (r): CooldownFacts => ({ reason: r.data.reason, remainingDays: r.data.remaining_days, approved: r.data.status === "APPROVED", until: r.data.cooldown_until, desiredDays: r.data.desired_remaining_days ?? null }),
               () => null
             )
           : Promise.resolve(null);
@@ -367,7 +369,9 @@ function TodoDetail({
     },
     [askedKind, askedId]
   );
-  const { data: loaded, error, reload } = useCachedRemote(`detail:${askedKind}:${askedId}`, load);
+  const { data: answer, error, reload, cached } = useCachedRemote(`detail:${askedKind}:${askedId}`, load);
+  // The days left were counted when the copy was fetched: counted again from the end date.
+  const loaded = answer && cached ? recountCooldown(answer) : answer;
   const data = loaded?.item ?? null;
   // An old rebirth notice names the workflow (`approval`); the server answers with the application's own item.
   // Everything below -- cosign, the desk link, the label -- goes by what it answered, not by what was asked.
@@ -463,7 +467,7 @@ function TodoDetail({
         </View>
         </View>
       </Screen>
-      {data.actionable && !done ? <ActionBar kind={kind} onPick={pick} waitingOn={data.waiting_on_cosigner?.name ?? null} offline={offline} /> : null}
+      {data.actionable && !done ? <ActionBar kind={kind} onPick={pick} waitingOn={data.waiting_on_cosigner?.name ?? null} offline={offline} cached={cached} /> : null}
       <DecisionSheet key={`decision-${opened}`} open={sheet === "approve" || sheet === "reject"} verdict={sheet === "reject" ? "reject" : "approve"} detail={data as TodoItemDetail} cooldown={cooldown.data} onClose={() => setSheet(null)} onDone={settled} />
       <CosignSheet key={`cosign-${opened}`} open={sheet === "cosign"} kind={kind} id={id} onClose={() => setSheet(null)} onDone={() => void reload()} />
     </View>
@@ -471,11 +475,12 @@ function TodoDetail({
 }
 
 /** 加签 (secondary) · 驳回 (ink outline) · 批准 (primary): 44 high, square. 加签 only exists on a workflow node. */
-function ActionBar({ kind, onPick, waitingOn, offline }: { kind: TodoKind; onPick: (next: Verdict | "cosign") => void; waitingOn: string | null; offline: boolean }) {
+function ActionBar({ kind, onPick, waitingOn, offline, cached }: { kind: TodoKind; onPick: (next: Verdict | "cosign") => void; waitingOn: string | null; offline: boolean; /** A kept copy: the server has not answered yet. */ cached: boolean }) {
   const { t } = useI18n();
   const theme = useTheme();
   const { state } = useSession();
   const may = verdictsAllowed(kind, state.status === "signedIn" ? state.user.permissions : undefined);
+  const held = offline || cached;
   // The added signer has not approved yet: 批准 is greyed and the sentence above says why (and is the
   // button's hint). 驳回 and 加签 are never held.
   const wait = waitingOn !== null ? t("officer_app.detail.wait_cosigner", { name: waitingOn }) : null;
@@ -485,13 +490,13 @@ function ActionBar({ kind, onPick, waitingOn, offline }: { kind: TodoKind; onPic
       {wait ? <Txt variant="caption" tone="muted" testID="detail-wait-cosigner">{`◇ ${wait}`}</Txt> : null}
       <View style={{ flexDirection: "row", gap: space[3] }}>
         {kind === "approval" || kind === "rebirth" ? (
-          <ActionButton testID="action-cosign" kind="outline" title={t("officer_app.detail.cosign")} disabled={offline} onPress={() => onPick("cosign")} />
+          <ActionButton testID="action-cosign" kind="outline" title={t("officer_app.detail.cosign")} disabled={held} onPress={() => onPick("cosign")} />
         ) : null}
         {may.reject ? (
-          <ActionButton testID="action-reject" kind="ink-outline" title={t("officer_app.detail.reject")} disabled={offline} accessibilityHint={offline ? t("officer_app.offline.no_decide") : undefined} onPress={() => onPick("reject")} />
+          <ActionButton testID="action-reject" kind="ink-outline" title={t("officer_app.detail.reject")} disabled={held} accessibilityHint={offline ? t("officer_app.offline.no_decide") : undefined} onPress={() => onPick("reject")} />
         ) : null}
         {may.approve ? (
-          <ActionButton testID="action-approve" kind="primary" title={t("officer_app.detail.approve")} disabled={offline || wait !== null} accessibilityHint={offline ? t("officer_app.offline.no_decide") : (wait ?? undefined)} onPress={() => onPick("approve")} />
+          <ActionButton testID="action-approve" kind="primary" title={t("officer_app.detail.approve")} disabled={held || wait !== null} accessibilityHint={offline ? t("officer_app.offline.no_decide") : (wait ?? undefined)} onPress={() => onPick("approve")} />
         ) : null}
       </View>
     </View>
@@ -514,7 +519,7 @@ function JudgmentDetail({
   const { state } = useSession();
   const me = state.status === "signedIn" ? state.user.id : null;
   const load = useCallback(() => judgmentApi.get(id).then((r) => r.data), [id]);
-  const { data, error, reload } = useCachedRemote(`detail:judgment:${id}`, load);
+  const { data, error, reload, cached } = useCachedRemote(`detail:judgment:${id}`, load);
   const scroll = useRef<ScrollView>(null);
   // 「已请求」以服务端的 `reassign_requested_at` 为准(`judgmentActionState` 读它);`asked` 只补一种情形:429(10 分钟内问过,但标记已随认领人变动清掉)。
   const [asked, setAsked] = useState(false);
@@ -527,7 +532,9 @@ function JudgmentDetail({
   const [sealed, setSealed] = useState(false);
   const view = detailStateOf({ data, error });
   // 查询's 「最近打开」 (D2): every case opened, from any list or link, once it has loaded.
-  const caseNumber = data?.case_number;
+  // Not for a copy shown while the server is asked: it may answer that the case is gone.
+  const { offline } = useOnline();
+  const caseNumber = cached && !offline ? undefined : data?.case_number;
   const soulName = data?.soul_name;
   useEffect(() => {
     if (caseNumber) noteOpened({ type: "judgment", id, title: caseNumber, line: soulName });
@@ -567,7 +574,7 @@ function JudgmentDetail({
           {/* 第五十九批 M-1:罪目一行与审批流程那一块,只读;执行只在网页上,这里不画执行按钮。 */}
           <JudgmentFlowBlock data={data} onOpenFlow={onOpenFlow} />
           <JudgmentCase data={data} onOpenRecord={setRecord} />
-          <JudgmentComments id={id} concludedAt={data.concluded_at} readOnly={!!data.deferred_at && data.claimed_by === me} />
+          <JudgmentComments id={id} concludedAt={data.concluded_at} readOnly={!!data.deferred_at && data.claimed_by === me} cached={cached} />
           <Txt variant="caption" tone="muted">{t("officer_app.queue.scope_note")}</Txt>
           <ContinueOnDesk target={{ kind: "judgment", id }} />
           </View>
@@ -575,6 +582,7 @@ function JudgmentDetail({
       </Screen>
       {done ? null : <JudgmentActionBar
         data={data}
+        cached={cached}
         me={me}
         reassignAsked={asked}
         onAsked={() => setAsked(true)}
@@ -606,7 +614,7 @@ function JudgmentDetail({
 /** Like the desk: the latest 3 show, 「展开其余 N 条」 opens the rest, and 「结案后」 marks the first comment after the verdict. */
 const COMMENTS_SHOWN = 3;
 
-function JudgmentComments({ id, concludedAt, readOnly }: { id: string; concludedAt?: string | null; readOnly?: boolean }) {
+function JudgmentComments({ id, concludedAt, readOnly, cached }: { id: string; concludedAt?: string | null; readOnly?: boolean; cached: boolean }) {
   const { t } = useI18n();
   const { offline } = useOnline();
   const load = useCallback(() => judgmentApi.comments(id).then((r) => r.data), [id]);
@@ -662,7 +670,7 @@ function JudgmentComments({ id, concludedAt, readOnly }: { id: string; concluded
             testID="comment-send"
             kind="outline"
             busy={busy}
-            disabled={offline}
+            disabled={offline || cached}
             accessibilityHint={offline ? t("officer_app.offline.banner_bare") : undefined}
             title={t("officer_app.comment.send")}
             onPress={send}

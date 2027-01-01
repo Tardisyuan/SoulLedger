@@ -41,6 +41,7 @@ const ADMIN_OVERLAY: Record<AdminAction, Overlay> = {
 
 export function JudgmentActionBar({
   data,
+  cached = false,
   me,
   reassignAsked,
   onAsked,
@@ -50,6 +51,8 @@ export function JudgmentActionBar({
   onJudge,
 }: {
   data: Judgment;
+  /** 本机存的旧内容,服务端还没回话:这时什么都不能做,按钮全部置灰。 */
+  cached?: boolean;
   me: number | null;
   /** 已请求改派:服务端的 `reassign_requested_at`,或本次撞到 429(见 `judgmentActionState`)。 */
   reassignAsked: boolean;
@@ -67,6 +70,7 @@ export function JudgmentActionBar({
   const theme = useTheme();
   const toast = useToast();
   const { offline } = useOnline();
+  const held = offline || cached;
   const state = judgmentActionState(data, me, reassignAsked);
   const [overlay, setOverlay] = useState<Overlay>(null);
   // 每次打开一个新 key:再次打开的底页从空白开始。
@@ -125,8 +129,10 @@ export function JudgmentActionBar({
       accessibilityRole="button"
       // Read out as words, not "horizontal ellipsis" (review 2026-11-01); the letter's ⋯ says the same.
       accessibilityLabel={t("officer_app.letter.more")}
+      accessibilityState={{ disabled: cached }}
+      disabled={cached}
       onPress={() => open("menu")}
-      style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center", borderWidth: 1, borderRadius: radius.control, borderColor: theme.inkSubtle }}
+      style={{ opacity: cached ? 0.4 : 1, width: 44, height: 44, alignItems: "center", justifyContent: "center", borderWidth: 1, borderRadius: radius.control, borderColor: theme.inkSubtle }}
     >
       <Txt variant="nav">⋯</Txt>
     </Press>
@@ -162,7 +168,7 @@ export function JudgmentActionBar({
           <View style={{ flexDirection: "row", gap: space[3] }}>
             {moreButton}
             {data.reassign_requested_at ? (
-              <ActionButton testID="judgment-reassign-to" kind="primary" disabled={offline} accessibilityHint={hint} title={t("officer_app.case.reassign_to")} onPress={() => open("reassign_to")} style={{ flex: 1 }} />
+              <ActionButton testID="judgment-reassign-to" kind="primary" disabled={held} accessibilityHint={hint} title={t("officer_app.case.reassign_to")} onPress={() => open("reassign_to")} style={{ flex: 1 }} />
             ) : null}
           </View>
         </>
@@ -183,13 +189,13 @@ export function JudgmentActionBar({
               {`‖ ${t("judgment.claim.held_from", { date: formatIsoDay(data.held_until, locale) })}`}
             </Txt>
           ) : state === "unclaimed" && canExecute ? (
-            <ActionButton testID="judgment-claim" kind="primary" busy={busy} disabled={offline} accessibilityHint={hint} title={t("officer_app.queue.claim")} onPress={claim} style={{ flex: 1 }} />
+            <ActionButton testID="judgment-claim" kind="primary" busy={busy} disabled={held} accessibilityHint={hint} title={t("officer_app.queue.claim")} onPress={claim} style={{ flex: 1 }} />
           ) : state === "deferred" && canExecute ? (
-            <ActionButton testID="judgment-undefer" kind="primary" busy={busy} disabled={offline} accessibilityHint={hint} title={t("judgment.claim.undefer")} onPress={undefer} style={{ flex: 1 }} />
+            <ActionButton testID="judgment-undefer" kind="primary" busy={busy} disabled={held} accessibilityHint={hint} title={t("judgment.claim.undefer")} onPress={undefer} style={{ flex: 1 }} />
           ) : state === "mine" && canExecute && onJudge && !data.conclude_refusal ? (
             <>
-              <ActionButton testID="judgment-release" kind="outline" disabled={offline} accessibilityHint={hint} title={t("officer_app.desk.release")} onPress={() => open("release")} />
-              <ActionButton testID="judgment-judge" kind="primary" disabled={offline} accessibilityHint={hint} title={t("officer_app.seal.judge")} onPress={onJudge} style={{ flex: 1 }} />
+              <ActionButton testID="judgment-release" kind="outline" disabled={held} accessibilityHint={hint} title={t("officer_app.desk.release")} onPress={() => open("release")} />
+              <ActionButton testID="judgment-judge" kind="primary" disabled={held} accessibilityHint={hint} title={t("officer_app.seal.judge")} onPress={onJudge} style={{ flex: 1 }} />
             </>
           ) : state === "deferred" ? (
             <ActionButton testID="judgment-desk" kind="outline" title={t("officer_app.continue_on_desk")} onPress={onDesk} style={{ flex: 1 }} />

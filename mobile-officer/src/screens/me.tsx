@@ -28,8 +28,6 @@ export function MeTab({ onOpen }: { onOpen: (screen: AccountScreen) => void }) {
   const role = enumLabel("users.roles", user?.role);
   const load = useCallback(() => mfaApi.status().then((r) => r.data), []);
   const mfa = useRemote(load);
-  const loadProfile = useCallback(() => authApi.profile().then((r) => r.data), []);
-  const profile = useRemote(loadProfile);
   const loadPrefs = useCallback(() => authApi.preferences().then((r) => r.data), []);
   const prefs = useRemote(loadPrefs);
   if (!user) return null;
@@ -68,9 +66,10 @@ export function MeTab({ onOpen }: { onOpen: (screen: AccountScreen) => void }) {
           />
           <Fact label={t("officer_app.me.role")} value={role.state === "known" ? role.label : user.role} />
           <Fact label={t("officer_app.me.hall")} value={hallLabel(t, user.tenant) ?? ""} />
-          {profile.data?.email ? (
-            <EmailFact email={profile.data.email} verified={!!profile.data.email_verified} />
-          ) : profile.data ? (
+          {/* The session keeps the profile (session.tsx); `email_verified` undefined = not read yet, so nothing is said. */}
+          {user.email_verified === undefined ? null : user.email ? (
+            <EmailFact email={user.email} verified={user.email_verified} />
+          ) : (
             // No address at all is the case that most needs saying: the reset mail has nowhere to go.
             <View testID="me-email-none" style={{ gap: space[2] }}>
               <Fact label={t("officer_app.me.email")} value="—" />
@@ -78,7 +77,7 @@ export function MeTab({ onOpen }: { onOpen: (screen: AccountScreen) => void }) {
                 {t("officer_app.me.email_none")}
               </Txt>
             </View>
-          ) : null}
+          )}
         </Block>
 
         <Block label={t("officer_app.me.mfa")}>
@@ -87,7 +86,7 @@ export function MeTab({ onOpen }: { onOpen: (screen: AccountScreen) => void }) {
 
         {/* 第五十批 C5: 我 › 账号安全 -- 用户名 (第五十二批 F2), 用指纹登录, 落印前先确认, 密码. */}
         <Block label={t("officer_app.me.security")}>
-          <UsernameRow username={user.username} emailWorks={!!profile.data?.email && !!profile.data?.email_verified} />
+          <UsernameRow username={user.username} emailWorks={!!user.email && !!user.email_verified} />
           <BioLoginBlock />
           <SealReadbackRow />
           <Row testID="me-password" minHeight={56} title={t("profile.change_password")} onPress={() => onOpen("password")} right={<Txt variant="nav">›</Txt>} />

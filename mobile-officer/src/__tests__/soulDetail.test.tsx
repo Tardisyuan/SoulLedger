@@ -9,6 +9,7 @@ import { StyleSheet } from "react-native";
 import { platform } from "@soulledger/core/platform";
 import { LOCALE_COOKIE } from "@soulledger/core/config/locale";
 
+import { clearRemembered } from "../remembered";
 import { Detail } from "../screens/detail";
 import { karmaView, planStops, signed, soulTabs } from "../soulView";
 import { OFFICER, httpError, renderOfficer } from "./harness";
@@ -407,6 +408,7 @@ describe("出身地域 (Design 第四十五批 O-1)", () => {
     await openSoul();
     expect((await screen.findByTestId("soul-canonized-at")).props.children).toBe("2026-12-31");
     screen.unmount();
+    clearRemembered(); // the same soul opened again within a minute is not asked again
     mockSoul.mockResolvedValue({ data: { ...SOUL, canonized_at: null } });
     await openSoul();
     await screen.findByTestId("soul-identity");

@@ -13,9 +13,9 @@
  * platform's: access in memory, refresh in the secure store.
  */
 import { authApi, isMfaRequired, mfaApi, type LoginResponse, type LoginUser } from "@soulledger/core/api/auth";
-import { onMfaSetupRequired, onPasswordChangeRequired } from "@soulledger/core/api/client";
+import { api, onMfaSetupRequired, onPasswordChangeRequired } from "@soulledger/core/api/client";
 import { ACCESS_TOKEN_KEY, REFRESH_TOKEN_KEY, getRefreshToken, platform, setAccessToken, setRefreshToken } from "@soulledger/core/platform";
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { officerDevice, spendAutoPrompt } from "./deviceLogin";
 
@@ -24,17 +24,40 @@ import { OUTBOX_KEY, clearOutbox, outboxEntries } from "./outbox";
 import { clearKeptText } from "./keptText";
 import { MEMORY_KEYS, clearMemory } from "./memory";
 import { USER_KEY, dropUnowned } from "./owner";
-import { clearReadCache } from "./readCache";
+import { clearReadCache, resetReadCache } from "./readCache";
+import { noteWrite } from "./remembered";
 import { hasRegisteredDevice, unregisterDevice } from "./push";
 import { hallChoiceOf } from "./rules";
 import { clearVoiceNumbers, onForeground, readBiometry, setUnauthorizedHandler } from "./shared";
 
 export { USER_KEY };
 
+// Every write, from whatever screen: a refused or unanswered one may have landed, or says the case has changed.
+const written = (config?: { method?: string }) => {
+  if (config?.method && config.method.toLowerCase() !== "get") noteWrite();
+};
+api.interceptors.response.use(
+  (res) => {
+    written(res.config);
+    return res;
+  },
+  (e: { config?: { method?: string } } | null) => {
+    written(e?.config);
+    return Promise.reject(e);
+  }
+);
+
+/** The signed-in officer. `email_verified` comes with the profile; undefined until it has been read once. */
+export type OfficerUser = LoginUser & { email_verified?: boolean };
+
+/** What decides what the server lets this officer read. */
+const accessOf = (u: LoginUser) =>
+  JSON.stringify([u.role, u.tenant?.code ?? null, u.tenant?.civilization ?? null, u.civilization ?? null, [...(u.permissions ?? [])].sort()]);
+
 export type SessionState =
   | { status: "booting" }
   | { status: "signedOut" }
-  | { status: "signedIn"; user: LoginUser };
+  | { status: "signedIn"; user: OfficerUser };
 
 export interface Hall {
   code: string;
@@ -171,7 +194,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return () => setUnauthorizedHandler(() => {});
   }, []);
 
-  // The profile is asked about at start and again whenever the app comes back to the foreground: role,
+  // The profile is asked about at start, after a sign-in, and again whenever the app comes back to the foreground: role,
   // two-step state and the permission list can all change while the app sleeps (an administrator's
   // grant), and the button gates read `user.permissions` (RBAC review M1). A refused refresh ends the
   // session (the handler above); a network failure keeps the cached identity and lets each tab say
@@ -181,8 +204,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       ({ data: profile }) =>
         setState((prev) => {
           if (prev.status !== "signedIn") return prev;
-          const user = {
+          // Asked under the last officer, answered under the next.
+          if (profile.id !== undefined && prev.user.id !== undefined && profile.id !== prev.user.id) return prev;
+          const user: OfficerUser = {
             ...prev.user,
+            email: profile.email ?? prev.user.email,
+            email_verified: profile.email_verified ?? prev.user.email_verified,
             mfa_enabled: profile.mfa_enabled,
             mfa_required: profile.mfa_required,
             display_name: profile.display_name ?? prev.user.display_name,
@@ -204,16 +231,21 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     );
   }, []);
 
-  useEffect(() => {
-    if (state.status === "signedIn") refreshProfile();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- a stored session, once per process
-  }, []);
-
   const signedIn = state.status === "signedIn";
   useEffect(() => {
     if (!signedIn) return;
+    refreshProfile();
     return onForeground(refreshProfile);
   }, [signedIn, refreshProfile]);
+
+  // Before paint: a screen drawn for the new permissions must not show what was read under the old ones.
+  const access = state.status === "signedIn" ? accessOf(state.user) : null;
+  const seenAccess = useRef(access);
+  useLayoutEffect(() => {
+    const before = seenAccess.current;
+    seenAccess.current = access;
+    if (before !== null && access !== null && before !== access) resetReadCache();
+  }, [access]);
 
   const signIn = useCallback(
     async (username: string, typed: string, tenantCode?: string): Promise<SignInResult> => {

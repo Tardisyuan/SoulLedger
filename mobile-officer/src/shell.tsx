@@ -10,7 +10,7 @@
  * 第五十八批 M1: a tab cross-fades in (240); a detail, 我的's sub-screens and 滑卡 slide in from the right (240);
  * leaving by the iOS edge swipe the screen follows the finger off (kit.tsx `PageEnter`, `EdgeBack`).
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { notificationsApi } from "@soulledger/core/api/notifications";
 import { BackHandler, Keyboard, StyleSheet, View } from "react-native";
 
@@ -20,6 +20,8 @@ import { EdgeBack, IdentityBand, PageEnter, PageSwitch, StandingBanner, TabBar, 
 import { isRetiredResetLink, officerLinks, resetLinks, type ResetLink } from "./links";
 import { OfflineBanner } from "./offlineBanner";
 import { listenForArrivals, listenForLandings, registerDevice } from "./push";
+import { listIsFresh } from "./readCache";
+import { writeCount } from "./remembered";
 import { goneKey, hallLabel, type Landing } from "./rules";
 import { Detail, type DetailTarget } from "./screens/detail";
 import { ChangePasswordScreen, DisplayNameScreen } from "./screens/account";
@@ -42,6 +44,9 @@ import { motion, onForeground, useI18n, useTheme } from "./shared";
 /** A row of the list a detail was opened from: what it opens, and the name the row shows. */
 type SequenceRow = { target: DetailTarget; name?: string };
 
+/** The read-cache key (or its start) of each tab's list; the tabs without one always count as due. */
+const TAB_LIST: Partial<Record<TabKey, string>> = { todo: "list:todo", queue: "list:queue:", notices: "list:notices" };
+
 export function Shell({ onResetDone }: { onResetDone?: () => void } = {}) {
   const { t } = useI18n();
   const theme = useTheme();
@@ -61,12 +66,23 @@ export function Shell({ onResetDone }: { onResetDone?: () => void } = {}) {
   const [locked, setLocked] = useState(false);
   // Bumped whenever a list should ask again: after a detail closes, after a push (tapped or arrived), back in the foreground.
   const [version, setVersion] = useState(0);
+  // The writes the lists have been asked again since.
+  const askedWrites = useRef(writeCount());
+  const bump = useCallback(() => {
+    askedWrites.current = writeCount();
+    setVersion((v) => v + 1);
+  }, []);
+  // A detail closed: nothing to ask when nothing was written and the list under it was fetched a moment ago.
+  const bumpIfDue = useCallback(() => {
+    const list = TAB_LIST[tab];
+    if (askedWrites.current !== writeCount() || !list || !listIsFresh(list)) bump();
+  }, [tab, bump]);
   // After `setVersion`: declared above it, the compiler read the setter as used before declaration and then could
   // not keep `land` / `close` memoized either (react-hooks/preserve-manual-memoization, 2026-11-06).
   const closeSwipe = useCallback(() => {
     setSwipe(false);
-    setVersion((v) => v + 1);
-  }, []);
+    bump();
+  }, [bump]);
   const [landed, setLanded] = useState<ItemRef | null>(null);
   const [highlight, setHighlight] = useState<ItemRef | null>(null);
   const [unread, setUnread] = useState(false);
@@ -94,12 +110,12 @@ export function Shell({ onResetDone }: { onResetDone?: () => void } = {}) {
     }
     setTodoOnce(null);
     setTab("todo");
-    setVersion((v) => v + 1);
+    bump();
     if (landing.item) {
       setLanded(landing.item);
       setDetail({ type: "todo", ...landing.item });
     }
-  }, []);
+  }, [bump]);
 
   useEffect(() => {
     // Idempotent on the server; does nothing without the system permission (asked in 我的, never here).
@@ -111,14 +127,13 @@ export function Shell({ onResetDone }: { onResetDone?: () => void } = {}) {
   // the same bump a closed detail gives them. 待办 / 审判 / 通知 reload on `version` in place -- no remount, so the
   // scroll position and the pages fetched with 「加载更多」 stay (opt-apps2 N1; paged.tsx refreshes those pages).
   useEffect(() => {
-    const bump = () => setVersion((v) => v + 1);
     const stop = listenForArrivals(bump);
     const off = onForeground(bump);
     return () => {
       stop();
       off();
     };
-  }, []);
+  }, [bump]);
 
   // 通知's ● is the server's unread count, not what the tab has loaded: asked at start and on every bump
   // (push, foreground, a detail closed, a notice marked read). A count that fails keeps the mark it had.
@@ -137,7 +152,7 @@ export function Shell({ onResetDone }: { onResetDone?: () => void } = {}) {
         // 案件 / 灵魂 (D6): the same landing as a notice naming one.
         if (link.judgment || link.soul) return land({ tab: "todo", judgment: link.judgment, soul: link.soul });
         setSwipe(false);
-        setVersion((v) => v + 1);
+        bump();
         setTodoOnce(null);
         if (link.item) {
           setTab("todo");
@@ -149,7 +164,7 @@ export function Shell({ onResetDone }: { onResetDone?: () => void } = {}) {
           setTab(link.tab);
         }
       }),
-    [land]
+    [land, bump]
   );
 
   useEffect(
@@ -163,12 +178,12 @@ export function Shell({ onResetDone }: { onResetDone?: () => void } = {}) {
   const close = useCallback(() => {
     setDetail(null);
     setSequence(null);
-    setVersion((v) => v + 1);
+    bumpIfDue();
     if (landed) {
       setHighlight(landed);
       setLanded(null);
     }
-  }, [landed]);
+  }, [landed, bumpIfDue]);
 
   useEffect(() => {
     if (!detail) return;
@@ -326,7 +341,7 @@ export function Shell({ onResetDone }: { onResetDone?: () => void } = {}) {
                   ? { backLabel: t("officer_app.desk.title"), position: t("officer_app.desk.position", { n: String(at + 1), total: String(sequence!.length) }) }
                   : {})}
                 // Offered after a decision, never taken for the officer (D1: a link opens a page, it does not decide).
-                next={next ? { name: next.name ?? "", left, onNext: () => { setDetail(next.target); setVersion((v) => v + 1); } } : undefined}
+                next={next ? { name: next.name ?? "", left, onNext: () => { setDetail(next.target); bumpIfDue(); } } : undefined}
                 last={at >= 0 && !next}
                 // 返回 goes back to the page the detail was opened from: a notice lands on a case under 审判 / 待办, and
                 // 返回 used to stay there instead of the 通知 list (simulator 2026-11-21).
@@ -338,7 +353,7 @@ export function Shell({ onResetDone }: { onResetDone?: () => void } = {}) {
                   close();
                   setTab(origin);
                 }}
-                onSettled={() => setVersion((v) => v + 1)}
+                onSettled={bump}
                 onGone={markGone}
               />
             </PageEnter>

@@ -77,16 +77,16 @@ describe("O1 / 第五十二批 F2: 我 › 账号安全 shows the sign-in userna
   });
 
   it("the hint that a verified email also signs in shows only with a verified email", async () => {
-    const { authApi } = jest.requireMock("@soulledger/core/api/auth") as { authApi: { profile: jest.Mock } };
-    authApi.profile.mockResolvedValueOnce({ data: { email: "yama@example.com", email_verified: true } });
-    renderOfficer(<MeTab onOpen={() => {}} />);
+    // From the session, which keeps the profile: 我 does not ask for it again.
+    const user = { ...OFFICER, email: "yama@example.com", email_verified: true };
+    renderOfficer(<MeTab onOpen={() => {}} />, { user });
     expect(await screen.findByTestId("me-username-hint")).toHaveTextContent("登录时也可以用已验证的邮箱。");
   });
 
   it("an unverified email gives no hint", async () => {
-    const { authApi } = jest.requireMock("@soulledger/core/api/auth") as { authApi: { profile: jest.Mock } };
-    authApi.profile.mockResolvedValueOnce({ data: { email: "yama@example.com", email_verified: false } });
-    renderOfficer(<MeTab onOpen={() => {}} />);
+    // From the session, which keeps the profile: 我 does not ask for it again.
+    const user = { ...OFFICER, email: "yama@example.com", email_verified: false };
+    renderOfficer(<MeTab onOpen={() => {}} />, { user });
     expect(await screen.findByTestId("me-email")).toBeTruthy();
     expect(screen.queryByTestId("me-username-hint")).toBeNull();
   });

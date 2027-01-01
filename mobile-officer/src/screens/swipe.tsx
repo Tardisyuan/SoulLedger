@@ -16,7 +16,7 @@
  */
 import { problemDetail } from "@soulledger/core/api/client";
 import { concludeRefusalOf, judgmentApi, type ConcludeJudgmentPayload, type Judgment, type JudgmentDetail } from "@soulledger/core/api/judgment";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AccessibilityInfo, Animated, AppState, Easing, BackHandler, Pressable, StyleSheet, View, useWindowDimensions, type ViewStyle } from "react-native";
 import * as Haptics from "expo-haptics";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
@@ -44,6 +44,8 @@ const UNDO_MS = 5000;
 /** 通过之后、发请求之前的撤回窗口。减少动态效果时同样 3 秒(只是没有动画)。 */
 export const PASS_UNDO_MS = 3000;
 const HINT_MS = 2000;
+/** 预取的详情最多算多久的新。 */
+const AHEAD_MS = 30_000;
 const RING = 30; // 60 的圆钮,外圈半径
 const RING_C = 2 * Math.PI * (RING - 2);
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
@@ -106,8 +108,22 @@ export function SwipeScreen({ onBack }: { onBack: () => void }) {
   const stack = (rows ?? []).filter(judgeable);
   const top = stack[0] ?? null;
   // 顶上那张的详情:埃及要天平的读数(挡哪一边)。
-  const loadDetail = useCallback(() => (topId ? judgmentApi.get(topId).then((r) => r.data) : Promise.resolve(null)), [topId]);
+  // 下一张的详情先取好:轮到它时,30 秒内取的那份就是答案;更早的、或没取到的,照旧现取,取到之前不能落印。
+  const ahead = useRef<{ id: string; at: number; answer: Promise<JudgmentDetail> } | null>(null);
+  const loadDetail = useCallback((): Promise<JudgmentDetail | null> => {
+    if (!topId) return Promise.resolve(null);
+    const ask = () => judgmentApi.get(topId).then((r) => r.data);
+    const early = ahead.current;
+    return early?.id === topId && Date.now() - early.at < AHEAD_MS ? early.answer.catch(ask) : ask();
+  }, [topId]);
   const { data: detailData } = useRemote(loadDetail);
+  const nextId = (rows ?? []).filter(judgeable)[1]?.id ?? null;
+  useEffect(() => {
+    if (!nextId) return;
+    const answer = judgmentApi.get(nextId).then((r) => r.data);
+    answer.catch(() => {}); // asked again when its turn comes
+    ahead.current = { id: nextId, at: Date.now(), answer };
+  }, [nextId]);
   const current = detailData && detailData.id === topId ? detailData : null;
   const blocked = current ? blockedSide(current) : null;
 

@@ -222,14 +222,14 @@ export function UnassignSheet({ open, busy, onConfirm, onClose }: { open: boolea
 }
 
 /** What an unassigned letter wears in place of the reply box: 转给别人 (outline) and 由我来回 (primary). */
-export function TakeBar({ busy, offline = false, onTake, onAssign }: { busy: boolean; offline?: boolean; onTake: () => void; onAssign: () => void }) {
+export function TakeBar({ busy, offline = false, disabled = offline, onTake, onAssign }: { busy: boolean; offline?: boolean; /** Offline, or a copy the server has not confirmed yet. */ disabled?: boolean; onTake: () => void; onAssign: () => void }) {
   const { t } = useI18n();
   const theme = useTheme();
   const hint = offline ? t("officer_app.offline.banner_bare") : undefined;
   return (
     <View testID="letter-take-bar" style={{ padding: space[4], flexDirection: "row", gap: space[3], borderTopWidth: 1, borderTopColor: theme.hair, backgroundColor: theme.s1 }}>
-      <ActionButton testID="letter-assign" kind="outline" disabled={offline} accessibilityHint={hint} title={t("officer_app.letter.assign")} onPress={onAssign} />
-      <ActionButton testID="letter-take" kind="primary" busy={busy} disabled={offline} accessibilityHint={hint} title={t("officer_app.letter.take")} onPress={onTake} />
+      <ActionButton testID="letter-assign" kind="outline" disabled={disabled} accessibilityHint={hint} title={t("officer_app.letter.assign")} onPress={onAssign} />
+      <ActionButton testID="letter-take" kind="primary" busy={busy} disabled={disabled} accessibilityHint={hint} title={t("officer_app.letter.take")} onPress={onTake} />
     </View>
   );
 }

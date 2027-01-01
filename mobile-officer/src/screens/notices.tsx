@@ -20,7 +20,7 @@ export function NoticesTab({ onRead, onLand, gone, version }: { onRead?: () => v
   const { state } = useSession();
   const role = state.status === "signedIn" ? state.user.role : "";
   const load = useCallback(() => notificationsApi.list().then((r) => r.data), []);
-  const { data: firstPage, error, loading, reload } = useCachedRemote("list:notices", load);
+  const { data: firstPage, error, loading, reload, cached } = useCachedRemote("list:notices", load);
   useOnBump(version, reload); // the shell's bump: reloaded in place
   const fetchPage = useCallback((page: number) => notificationsApi.list({ page: String(page) }).then((r) => r.data), []);
   const { rows: data, more, moreState } = useMoreRows(firstPage, fetchPage);
@@ -79,7 +79,8 @@ export function NoticesTab({ onRead, onLand, gone, version }: { onRead?: () => v
       }}
     >
       {/* No big title (as on 待办): the top bar already says 通知. 全部已读 stays, right-aligned. */}
-      {data?.some(isUnread) ? (
+      {/* Not over a kept copy: it would mark notices the officer has not been shown. */}
+      {!cached && data?.some(isUnread) ? (
         <View style={{ paddingHorizontal: space[5], paddingTop: space[3], flexDirection: "row", justifyContent: "flex-end" }}>
           <SmallButton testID="notices-mark-all" title={t("notifications.mark_all_read")} onPress={markAll} />
         </View>

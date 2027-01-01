@@ -7,24 +7,31 @@
  * cooldown / letter threads / judgments; a judgment's comments are not kept). One JSON value in the persistent store. Pictures are NOT kept: a picture that cannot load
  * offline is a grey block (letterImages.tsx).
  *
- * WHEN IT IS USED. Offline -- or when a request dies without any answer from the server -- and only
- * then. A server that ANSWERS (403, 404, 500) is shown as what it said, never papered over with old
- * data. It is a read cache: nothing here is ever sent back.
+ * WHEN IT IS USED. At once on opening, while the server is asked behind it (not past COPY_MAX_MS old), and for as
+ * long as there is no answer: offline, or a request that dies. A server that ANSWERS (403, 404, 500) is shown as what
+ * it said, never papered over with old data. It is a read cache: nothing here is ever sent back, and no decision is
+ * taken on it (`cached`).
  *
- * WHEN IT GOES. `clearReadCache()` on sign-out and on a session the server ended (session.tsx), beside
+ * WHEN IT GOES. `resetReadCache()` when the officer's hall, civilization, role or permissions change;
+ * `clearReadCache()` on sign-out and on a session the server ended (session.tsx), beside
  * `clearDrafts()`: the next officer on the phone must not find the last one's cases. Stored as
  * `{ owner, lists, details }` (owner.ts), so whatever a path that did not clear left behind reads as empty.
  */
-import { answered } from "@soulledger/core/api/errors";
+import { answered, errorStatus } from "@soulledger/core/api/errors";
 import { platform } from "@soulledger/core/platform";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 import { currentOwner, readOwned } from "./owner";
 import { clearRecent } from "./recentOpened";
+import { clearRemembered, sameOfficer } from "./remembered";
 import { runTopline, useOnline, useReloadOnReconnect, useRemote } from "./shared";
 
 export const CACHE_KEY = "officer_read_cache";
 export const DETAIL_KEEP = 20;
+/** Online, a copy older than this is not shown while the server is asked. Offline it is, with its time. */
+export const COPY_MAX_MS = 24 * 60 * 60 * 1000;
+/** A list asked for less than this ago is not asked again when a detail closes with nothing written. */
+export const LIST_FRESH_MS = 30_000;
 
 interface Entry {
   key: string;
@@ -98,11 +105,25 @@ export function cacheWrite(key: string, data: unknown): number {
   const entry: Entry = { key, at, data };
   if (key.startsWith("list:")) store.lists = [entry, ...store.lists.filter((e) => e.key !== key)];
   else store.details = [entry, ...store.details.filter((e) => e.key !== key)].slice(0, DETAIL_KEEP);
+  save();
+  return at;
+}
+
+function save(): void {
   mem!.dirty = true;
   if (pending) clearTimeout(pending);
   pending = setTimeout(flushReadCache, WRITE_DELAY_MS);
-  return at;
 }
+
+function cacheDrop(key: string): void {
+  const store = read();
+  store.lists = store.lists.filter((e) => e.key !== key);
+  store.details = store.details.filter((e) => e.key !== key);
+  save();
+}
+
+/** Whether a list kept under `prefix` was fetched within LIST_FRESH_MS. */
+export const listIsFresh = (prefix: string) => read().lists.some((e) => e.key.startsWith(prefix) && Date.now() - e.at < LIST_FRESH_MS);
 
 export function clearReadCache(): void {
   if (pending) clearTimeout(pending);
@@ -110,7 +131,29 @@ export function clearReadCache(): void {
   mem = null;
   platform().persistent.remove(CACHE_KEY);
   clearRecent(); // 查询's 「最近打开」 goes with it (recentOpened.ts)
+  clearRemembered();
   setShownAt(null);
+}
+
+/** Goes up when what this officer may see changed: the screens that are open ask again. */
+let accessEpoch = 0;
+const epochListeners = new Set<() => void>();
+
+/** Same officer, other hall / civilization / role / permissions: nothing read under the old ones may be shown. */
+export function resetReadCache(): void {
+  clearReadCache();
+  accessEpoch += 1;
+  epochListeners.forEach((l) => l());
+}
+
+export function useAccessEpoch(): number {
+  return useSyncExternalStore(
+    (l) => {
+      epochListeners.add(l);
+      return () => epochListeners.delete(l);
+    },
+    () => accessEpoch,
+  );
 }
 
 // ── the time the banner names ───────────────────────────────────────────
@@ -157,12 +200,29 @@ export function useShownAt(): number | null {
   );
 }
 
-const hasAnswer = answered;
+/** A 403 / 404: the server says this is not the officer's to see, or is no more. */
+const refused = (e: unknown) => [403, 404].includes(errorStatus(e) ?? 0);
+
+/** `of`: which hook key it answers. `copy`: from the cache, not from the server now. `old`: past COPY_MAX_MS. */
+interface Answer<T> {
+  of: string;
+  value: T;
+  at: number;
+  copy: boolean;
+  old: boolean;
+}
+
+function copyOf<T>(key: string, of: string): Answer<T> | null {
+  const hit = cacheRead<T>(key);
+  return hit && { of, value: hit.data, at: hit.at, copy: true, old: Date.now() - hit.at > COPY_MAX_MS };
+}
 
 /**
- * `useRemote` with the cache behind it. Online it fetches and writes the cache; offline it answers from
- * the cache without asking (a request on a dead network can hang); a request that fails with no answer
- * falls back to the cache too. Reloads by itself when the network returns.
+ * `useRemote` with the cache in front of it. The kept copy shows from the first render while the server is asked;
+ * `cached` stays true until its answer arrives, and NOTHING MAY BE DECIDED on a `cached` copy. Offline the copy is the
+ * answer, without asking (a request on a dead network can hang). A request that dies with no answer leaves the copy up
+ * with `error` beside it; a server that answers with an error is believed, and a 403 / 404 drops the copy for good.
+ * Reloads by itself when the network returns.
  */
 export function useCachedRemote<T>(key: string, fetcher: () => Promise<T>) {
   const { offline } = useOnline();
@@ -170,29 +230,50 @@ export function useCachedRemote<T>(key: string, fetcher: () => Promise<T>) {
   useEffect(() => {
     offlineNow.current = offline;
   }, [offline]);
-  const wrapped = useCallback(async () => {
-    const hit = cacheRead<T>(key);
-    if (offlineNow.current && hit) return { value: hit.data, at: hit.at, cached: true };
+  // Another access epoch is another question, like another key: what is on screen goes and is asked again.
+  const of = `${useAccessEpoch()}:${key}`;
+  const opening = useMemo(() => copyOf<T>(key, of), [key, of]);
+  useEffect(() => {
+    if (opening && !opening.old && !offlineNow.current) runTopline(); // 第五十八批 M8: a refresh of what is on screen
+  }, [opening]);
+  const wrapped = useCallback(async (): Promise<Answer<T>> => {
+    const copy = offlineNow.current ? copyOf<T>(key, of) : null;
+    if (copy) return copy;
+    const same = sameOfficer();
     try {
       const value = await fetcher();
-      return { value, at: cacheWrite(key, value), cached: false };
+      // Signed out, or another officer, on the way: neither kept under the wrong name nor shown.
+      if (!same()) throw new Error("another session's answer");
+      return { of, value, at: cacheWrite(key, value), copy: false, old: false };
     } catch (e) {
-      if (!hasAnswer(e) && hit) return { value: hit.data, at: hit.at, cached: true };
+      if (same() && refused(e)) cacheDrop(key);
       throw e;
     }
-  }, [key, fetcher]);
+  }, [key, of, fetcher]);
   const { data, error, loading, reload } = useRemote(wrapped);
+  const live = data && !data.copy && data.of === of ? data : null;
+  const copy = data ? (data.copy && data.of === of ? data : null) : opening;
+  const shown = refused(error) ? null : (live ?? (copy && (offline || !copy.old) && !answered(error) ? copy : null));
   // Back online: only what failed, has nothing, or is showing the cache asks again (opt-apps2 N3).
-  useReloadOnReconnect(reload, { data: data?.cached ? null : data, error });
-  const at = data?.at ?? null;
+  useReloadOnReconnect(reload, { data: live, error });
+  const at = shown?.at ?? null;
   const [screen] = useState(() => ++nextScreen);
-  const missed = data === null && error != null;
+  const missed = shown === null && error != null;
   useEffect(() => {
     if (at !== null) publishScreen(screen, at);
     else if (missed) publishScreen(screen, null);
   }, [screen, at, missed]);
   useEffect(() => () => dropScreen(screen), [screen]);
-  return { data: data ? data.value : null, error, loading, reload, cached: data?.cached ?? false };
+  const cached = shown !== null && shown.copy;
+  return {
+    data: shown ? shown.value : null,
+    // Offline the banner already says what the copy is.
+    error: cached && offline ? null : error,
+    // The first answer behind a copy is not a pull: no refresh spinner over it.
+    loading: loading && !(data === null && cached),
+    reload,
+    cached,
+  };
 }
 
 /**
