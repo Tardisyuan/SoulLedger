@@ -19,7 +19,7 @@ import { LIFE_OPEN_PREFIX, RESIDENCE_MEMO_PREFIX } from "../screens/life";
 import { SessionProvider } from "../session";
 import { v4 } from "@soulledger/mobile-ui/src/theme";
 import { renderSoul } from "./harness";
-import { PROFILE, application, life, pressTab, stubApi, resetLoginMemory } from "./stubApi";
+import { PROFILE, application, life, pressTab, stubApi, resetLoginMemory, settleTabs } from "./stubApi";
 
 const secure = (SecureStore as unknown as { __store: Map<string, string> }).__store;
 
@@ -80,6 +80,7 @@ describe("a soul residing in another civilization", () => {
     stubApi({ "/me/": { status: 200, data: RESIDING }, "/me/life/": { status: 200, data: life(1) } });
     renderApp();
     await screen.findByTestId("profile-card");
+    await settleTabs(); // the card shows before the page's other answers land
     // The skin is the header light's colour — where the soul is, not where it belongs (v4: no band; jest reports light).
     expect(glowOf("band-glow")).toBe(v4.civ.eg.glow);
     expect(glowOf("band-glow")).not.toBe(v4.civ.cn.glow);
@@ -102,6 +103,7 @@ describe("a soul residing in another civilization", () => {
     });
     renderApp();
     await screen.findByTestId("profile-card");
+    await settleTabs(); // the card shows before the page's other answers land
     expect(screen.queryByTestId("residence")).toBeNull();
     // …and the words are then the Duat's own.
     expect(within(screen.getByTestId("score-merit")).getByText("羽侧")).toBeTruthy();
@@ -119,6 +121,7 @@ describe("a soul residing in another civilization", () => {
     });
     renderApp();
     await screen.findByTestId("profile-card");
+    await settleTabs(); // the card shows before the page's other answers land
     await pressTab("tab-Applications");
     expect((await screen.findByTestId("residence-applications")).props).toBeTruthy();
     expect(screen.getByText("你暂居埃及，转生仍归中国受理。此页按中国的规例。")).toBeTruthy();
@@ -148,6 +151,7 @@ describe("a soul residing in another civilization", () => {
     stubApi({ "/me/": { status: 200, data: RETURNED }, "/me/life/": { status: 200, data: life(1) } });
     renderApp();
     await screen.findByTestId("profile-card");
+    await settleTabs(); // the card shows before the page's other answers land
     expect(screen.queryByTestId("homecoming")).toBeNull();
   });
 
@@ -155,6 +159,7 @@ describe("a soul residing in another civilization", () => {
     stubApi({ "/me/": { status: 200, data: RETURNED }, "/me/life/": { status: 200, data: life(1) } });
     renderApp();
     await screen.findByTestId("profile-card");
+    await settleTabs(); // the card shows before the page's other answers land
     expect(screen.queryByTestId("homecoming")).toBeNull();
   });
 
@@ -166,6 +171,7 @@ describe("a soul residing in another civilization", () => {
     });
     renderApp();
     await screen.findByTestId("profile-card");
+    await settleTabs(); // the card shows before the page's other answers land
     await pressTab("tab-Applications");
     const apply = await screen.findByTestId("apply");
     expect(apply.props.accessibilityState.disabled).toBe(false);
@@ -194,6 +200,7 @@ describe("a native soul of the Duat", () => {
     stubApi({ "/me/": { status: 200, data: NATIVE_EG }, "/me/life/": { status: 200, data: life(1) } });
     renderApp();
     await screen.findByTestId("profile-card");
+    await settleTabs(); // the card shows before the page's other answers land
     expect(within(screen.getByTestId("score-merit")).getByText("羽侧")).toBeTruthy();
     expect(within(screen.getByTestId("score-merit")).getByText(String(PROFILE.merit_score))).toBeTruthy();
     expect(within(screen.getByTestId("score-demerit")).getByText("心侧")).toBeTruthy();
@@ -217,6 +224,7 @@ describe("a native soul of the Duat", () => {
     });
     renderApp();
     await screen.findByTestId("profile-card");
+    await settleTabs(); // the card shows before the page's other answers land
     expect(screen.queryByTestId("tab-Applications")).toBeNull();
     expect(screen.getAllByRole("tab").map((tab) => tab.props.accessibilityLabel)).not.toContain("转生");
     expect(calls.map((c) => c.url)).not.toContain("/me/rebirth-applications/");
@@ -230,6 +238,7 @@ describe("a native soul of the Duat", () => {
     });
     renderApp();
     await screen.findByTestId("profile-card");
+    await settleTabs(); // the card shows before the page's other answers land
     fireEvent.press(await screen.findByTestId("section-past_lives-toggle"));
     expect((await screen.findByTestId("past-lives-empty")).props.children).toBe("杜阿特不转生：此后不再有下一世。");
   });
@@ -242,6 +251,7 @@ describe("a native soul of the Duat", () => {
     });
     renderApp();
     await screen.findByTestId("profile-card");
+    await settleTabs(); // the card shows before the page's other answers land
     fireEvent.press(await screen.findByTestId("section-past_lives-toggle"));
     expect((await screen.findByTestId("past-lives-empty")).props.children).toBe("没有前世记录");
   });
