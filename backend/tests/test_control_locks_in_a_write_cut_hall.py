@@ -43,13 +43,16 @@ _MANAGER = re.compile(r"\b([A-Z]\w*)\.(?:objects|_base_manager|all_objects|_defa
 #: Receivers the grep cannot name: a helper's queryset, a model passed in. Read by hand; a new one fails below.
 INDIRECT = {
     ("apps/perm/members.py", "_users(request).select_for_update"): "authentication.User",
-    ("apps/authentication/views.py", "self._batch_targets(user_ids).select_for_update"): "authentication.User",
+    ("apps/authentication/views.py", "allowed.filter(is_active=True).select_for_update"): "authentication.User",
     ("apps/authentication/mfa.py", "type(mfa)._default_manager.select_for_update"): "authentication.OfficerMfa",
     ("apps/disposition/expiry.py", "running.filter("): "SHARD",
     ("apps/sentence_plan/services.py", "qs = qs.select_for_update"): "SHARD",
     ("apps/judgment/handover.py", "_letters(source, tenant_id).select_for_update"): "SHARD",
     ("apps/judgment/appeals.py", "open_appeals.select_for_update"): "SHARD",
     ("apps/dispatch/services.py", "here.select_for_update"): "SHARD",
+    ("apps/dispatch/services.py", '.select_for_update(of=("self",)).order_by("pk"))'): "SHARD",  # open_judgments(soul)
+    ("apps/death_sync/views.py", "rows.select_for_update"): "SHARD",
+    ("apps/judgment/late_records.py", "soul.records.select_for_update"): "SHARD",
     ("apps/death_sync/management/commands/rotate_encryption_key.py", "rows.select_for_update"): "ANY (a command: MASTER)",
     ("apps/tenants/shard_saga.py", "outbox._base_manager.using(alias).select_for_update"): "SHARD",
     ("apps/tenants/shard_saga.py", "model._base_manager.using(master_of(get_current_tenant())).select_for_update"):
