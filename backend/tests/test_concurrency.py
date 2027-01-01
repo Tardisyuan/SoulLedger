@@ -1224,6 +1224,8 @@ def test_the_postgres_only_set_is_the_set_we_think_it_is():
         here + "TestDispatchApprovalConcurrency::test_concurrent_approve_only_one_succeeds",
         here + "TestSoulStateTransitionConcurrency::test_concurrent_die_only_one_succeeds",
         here + "TestSoulStateTransitionConcurrency::test_concurrent_state_transition_to_disposed",
+        # 2027-01-02 两个字的名字走索引:`sl_bigrams` 的 GIN 索引只有 PostgreSQL 有;搜得对不对每个引擎都跑。
+        "tests/test_two_character_search.py::test_the_query_uses_the_index",
         # Two judges racing complete_node on one node. Marked through the alias
         # NEEDS_ROW_LOCKS, which the file-local, literal-decorator scanner
         # before 2026-09-14 could not see -- it was PostgreSQL-only all along.

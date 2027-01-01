@@ -546,6 +546,21 @@ def soul_ids(**filters):
     return list(with_fanout(Soul._base_manager.filter(**filters)).values_list("pk", flat=True))
 
 
+#: What apps/souls/quoted.py keeps on the row itself. model label -> {path from the row to the soul's value: the row's own column}.
+QUOTED = {
+    "judgment.Judgment": {"soul__name": "quoted_name"},
+    "workflow.ApprovalWorkflow": {"soul__name": "quoted_name", "soul__tenant__code": "quoted_hall"},
+}
+
+
+def quoted_lookup(model, lookup):
+    """`lookup` on `model`'s own column, or None: `soul__name__icontains` -> `quoted_name__icontains`."""
+    for path, column in QUOTED.get(model._meta.label, {}).items():
+        if lookup == path or lookup.startswith(path + "__"):
+            return column + lookup[len(path):]
+    return None
+
+
 def crossing_q(model, lookup, value):
     """`Q(**{lookup: value})` on `model`, but a crossing key on the path is read by ids instead of joined (sharded;
     not sharded, the plain Q). `soul__name__icontains="x"` on a judgment -> `soul_id__in=<the souls named x, every
@@ -562,8 +577,6 @@ def crossing_q(model, lookup, value):
 
     if not settings.SHARDED:
         return Q(**{lookup: value})
-    from apps.souls.quoted import quoted_lookup
-
     parts, m, crossing = lookup.split("__"), model, set(crossing_keys())
     on_shard = placement(model) == SHARD
     for i, name in enumerate(parts):

@@ -6,9 +6,10 @@ import pytest
 from django.apps import apps
 from django.db import connection, connections
 
+from apps.core.shard_reads import QUOTED, quoted_lookup
 from apps.judgment.models import Judgment
 from apps.souls.models import Soul
-from apps.souls.quoted import QUOTED, quoted_lookup, requote
+from apps.souls.quoted import requote
 from apps.tenants.models import Tenant
 from apps.workflow.models import ApprovalWorkflow
 from tests.shard_support import sharded

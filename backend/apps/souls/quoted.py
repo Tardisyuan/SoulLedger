@@ -16,20 +16,9 @@ from django.apps import apps
 from django.conf import settings
 from django.db import transaction
 
-#: model label -> {path from the row to the soul's value: the row's own column}.
-QUOTED = {
-    "judgment.Judgment": {"soul__name": "quoted_name"},
-    "workflow.ApprovalWorkflow": {"soul__name": "quoted_name", "soul__tenant__code": "quoted_hall"},
-}
+from apps.core.shard_reads import QUOTED
+
 PAGE = 1000
-
-
-def quoted_lookup(model, lookup):
-    """`lookup` on `model`'s own column, or None: `soul__name__icontains` -> `quoted_name__icontains`."""
-    for path, column in QUOTED.get(model._meta.label, {}).items():
-        if lookup == path or lookup.startswith(path + "__"):
-            return column + lookup[len(path):]
-    return None
 
 
 def _values(label, name, hall_code):
@@ -38,10 +27,18 @@ def _values(label, name, hall_code):
 
 
 def quote(row):
-    """Called by the row's `save()` when it is new."""
-    soul, label = row.soul, row._meta.label
-    hall_code = soul.tenant.code if soul.tenant_id and "soul__tenant__code" in QUOTED[label] else ""
-    for column, value in _values(label, soul.name, hall_code).items():
+    """Called by the row's `save()` when it is new. The soul may be on another database than the one being written; one
+    that cannot be read leaves the columns empty for `requote`."""
+    from apps.core.shard_reads import with_fanout
+    from apps.souls.models import Soul
+
+    label = row._meta.label
+    if "soul" in row._state.fields_cache:
+        soul = row.soul
+        found = soul.name, soul.tenant.code if soul.tenant_id and "soul__tenant__code" in QUOTED[label] else ""
+    else:
+        found = with_fanout(Soul._base_manager.filter(pk=row.soul_id)).values_list("name", "tenant__code").first()
+    for column, value in _values(label, *(found or ("", ""))).items():
         setattr(row, column, value)
 
 
