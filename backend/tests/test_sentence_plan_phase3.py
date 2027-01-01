@@ -461,6 +461,20 @@ def test_withdrawing_the_retrial_ends_it_without_a_new_node(cn, eg, eu, judges):
     assert p.status == "ACTIVE" and len(_shape(p)) == 3
 
 
+def test_a_case_with_an_open_joint_judgment_is_not_withdrawn(cn, eg, judges):
+    """Mutation: drop the `open_cross_judgment` check in `destroy` -> 204, and the joint judgment has no case."""
+    from apps.dispatch.services import CrossTenantJudgmentService
+
+    _, case = plan.open_case(cn)
+    joint = CrossTenantJudgmentService.create("联审", "d", cn)
+    type(joint).objects.filter(pk=joint.pk).update(judgment=case)
+    url = f"/api/v1/judgment/{case.pk}/"
+    refused = _c(judges["cn"]).delete(url, {"reason": "录重了"}, format="json")
+    assert (refused.status_code, refused.data["code"]) == (409, "cross_judgment_open")
+    type(joint).objects.filter(pk=joint.pk).update(status="CANCELLED")
+    assert _c(judges["cn"]).delete(url, {"reason": "录重了"}, format="json").status_code == 204
+
+
 def test_a_reopen_waits_while_another_case_is_open(cn, eg, eu, judges):
     """「一个灵魂同时只能有一个未结案审判」不改(Q7):批准答 409 `open_judgment`,请求留在 PENDING。"""
     soul, p = _two_stops(cn, eg, eu)

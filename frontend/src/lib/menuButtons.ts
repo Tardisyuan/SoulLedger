@@ -25,6 +25,7 @@ export const WIRED_BUTTONS = [
   { id: "souls.delete", menu: "/souls", code: "delete", permission: "soul.delete", label: "souls.detail.delete", where: "menu_buttons.where.detail_more" },
   { id: "judgment.export", menu: "/judgment", code: "export", permission: "judgment.export", label: "common.export_csv", where: "menu_buttons.where.list_top" },
   { id: "judgment.archive", menu: "/judgment", code: "archive", permission: "judgment.execute", label: "records.archive.confirm", where: "menu_buttons.where.detail_header" },
+  { id: "judgment.delete", menu: "/judgment", code: "delete", permission: "judgment.execute", label: "judgment.delete.action", where: "menu_buttons.where.detail_header" },
   { id: "crossJudgments.export", menu: "/cross-judgments", code: "export", permission: "cross_judgment.export", label: "common.export_csv", where: "menu_buttons.where.list_top" },
   { id: "disposition.export", menu: "/disposition", code: "export", permission: "disposition.export", label: "common.export_csv", where: "menu_buttons.where.section_top" },
   { id: "disposition.archive", menu: "/disposition", code: "archive", permission: "disposition.execute", label: "records.archive.confirm", where: "menu_buttons.where.row_more" },

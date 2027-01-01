@@ -11,7 +11,7 @@ import type {
 } from "../api/judgment";
 import type { JudgmentBatchPayload, JudgmentQueueCountsParams } from "../api/index";
 import { notify } from "../platform/index";
-import { judgmentKeys } from "../query_keys";
+import { judgmentKeys, recycleBinKeys, soulKeys } from "../query_keys";
 
 /** How often an open claim queue re-asks: another officer's claim sends no event. */
 export const CLAIM_POLL_MS = 60_000;
@@ -287,6 +287,21 @@ export function useUndeferJudgment() {
 /** Up to 100 ids, all or nothing: a refusal names the case that rolled it back. */
 export function useBatchJudgments() {
   return useClaimMutation((payload: JudgmentBatchPayload) => judgmentApi.batch(payload));
+}
+
+/** 撤案:没有裁决的案子移入回收站,理由必填(后端 `reason_required`)。成败的提示由页面给(拒绝码有好几种)。
+ */
+export function useDeleteJudgment() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, reason }: { id: string; reason: string }) => judgmentApi.delete(id, reason),
+    onSuccess: (_, { id }) => {
+      // The page is still mounted while it leaves: asking for anything of this case again is a 404.
+      qc.invalidateQueries({ queryKey: judgmentKeys.all, predicate: (q) => !JSON.stringify(q.queryKey).includes(id) });
+      qc.invalidateQueries({ queryKey: soulKeys.all });
+      qc.invalidateQueries({ queryKey: recycleBinKeys.all });
+    },
+  });
 }
 
 export function useArchiveJudgment() {

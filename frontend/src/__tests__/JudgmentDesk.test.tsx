@@ -51,6 +51,7 @@ afterEach(() => jest.useRealTimers());
 let mockSearch = "";
 jest.mock("next/navigation", () => ({
   ...jest.requireActual("next/navigation"),
+  useRouter: () => ({ push: jest.fn(), replace: jest.fn(), back: jest.fn(), prefetch: jest.fn() }),
   useSearchParams: () => new URLSearchParams(mockSearch),
 }));
 

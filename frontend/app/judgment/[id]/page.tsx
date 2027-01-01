@@ -101,6 +101,7 @@ import { useArchiveJudgment, useCaseAttachments, useDeferJudgment, useJudgmentNe
 import { ArchiveBanner, ArchiveDialog } from "@/src/components/archive/ArchiveParts";
 import { OwnerOrgField } from "@/src/components/organizations/OwnerOrgField";
 import { DeferDialog, claimRefusalMessage } from "@/src/components/judgment/JudgmentClaimDialogs";
+import { DeleteCaseButton } from "@/src/components/judgment/DeleteCase";
 import { AskRehearingButton, RehearingLine } from "@/src/components/judgment/Rehearing";
 import { ReassignRequestLine, ReassignToButton, ReleaseForButton, reassignRequestShown, releaseForShown } from "@/src/components/judgment/ReassignRequest";
 import {
@@ -532,6 +533,8 @@ export default function JudgmentDetailPage({ params }: PageProps) {
   // 城隍以外的「还不能结案」(枉死城 / 木乃伊 / 到不了殿 / 未渡河):服务端算好的码,与结案的拒绝同一条规则。
   const concludeHeld = !!judgment?.conclude_refusal && !atCityGod;
   const buttonOn = useMenuButtonConfig();
+  // 没有裁决的案子可以删(进回收站);有裁决的只能归档。和服务端同一条:能改这件案子的人才能删。
+  const canDelete = !!judgment && !judgment.verdict && !judgment.is_final && canEditCase && hasPermission("judgment.execute") && buttonOn("judgment.delete");
   const archiveMutation = useArchiveJudgment();
   const unarchiveMutation = useUnarchiveJudgment();
   const [archiveOpen, setArchiveOpen] = useState(false);
@@ -1003,7 +1006,7 @@ export default function JudgmentDetailPage({ params }: PageProps) {
       title={<DomainText value={soulName} />}
       subtitle={subtitle}
       actions={
-        previousId || nextId || isFinal || canDefer || canReassignTo || releaseFor ? (
+        previousId || nextId || isFinal || canDefer || canReassignTo || releaseFor || canDelete ? (
           <span className="inline-flex items-center gap-4">
             {/* 审批被驳回 / 撤回的原审:标出来,链到重新审的那一案。 */}
             {judgment.voided && (
@@ -1031,6 +1034,7 @@ export default function JudgmentDetailPage({ params }: PageProps) {
                 {t("records.archive.confirm")}
               </Button>
             )}
+            {canDelete && <DeleteCaseButton judgmentId={judgment.id} caseNumber={judgment.case_number} back={back} />}
             {/* 原审流程被联审撤销、发落卡住:殿主「重开一案」(fix-be1 遗留)。 */}
             {judgment.flow_cancelled && hasPermission("judgment.assign") && <ReopenCancelledButton judgmentId={judgment.id} />}
             {/* 落印后、审批人动手前:落印的判官「撤回落印」;误标的早夭由殿管理员撤回(服务端定窗口,`can_withdraw`)。 */}

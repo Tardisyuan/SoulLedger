@@ -105,6 +105,7 @@ from apps.perm.checker import check_permission
 from apps.realms.models import Realm
 from apps.realms.serializers import RealmLocalizedSerializer
 from apps.reincarnation.serializers import ReincarnationSerializer
+from apps.sentence_plan.services import SentencePlanService
 from apps.souls.serializers import SoulSerializer
 
 #: Upper bound on how many ids a caller may ask us to skip in one request.
@@ -360,6 +361,10 @@ class JudgmentViewSet(JudgmentAIActionsMixin, NegativeConfessionActionsMixin, Ca
         judgment = self.get_object()
         claims.assert_may_edit(judgment, request, "delete")
         reason = require_reason(request)  # 回收站里写着为什么删
+        if SentencePlanService.open_cross_judgment(judgment) is not None:
+            # 联审还开着:删了案子,那场联审就没有案子可审。先结束或取消联审。
+            return problem(status.HTTP_409_CONFLICT, "cross_judgment_open",
+                           "A cross-realm judgment is open on this case; end or cancel it first.")
         try:
             judgment.delete_or_raise(user=request.user, reason=reason)
         except DeletionNotAllowedError as exc:

@@ -6,6 +6,8 @@
  */
 import { screen, fireEvent, waitFor, within } from "@testing-library/react";
 
+const mockPush = jest.fn();
+
 const ID = "j-1";
 
 jest.mock("react", () => {
@@ -23,7 +25,7 @@ jest.mock("react", () => {
 
 jest.mock("next/navigation", () => ({
   ...jest.requireActual("next/navigation"),
-  useRouter: () => ({ push: jest.fn(), replace: jest.fn(), back: jest.fn(), prefetch: jest.fn() }),
+  useRouter: () => ({ push: mockPush, replace: jest.fn(), back: jest.fn(), prefetch: jest.fn() }),
   useSearchParams: () => null,
   usePathname: () => `/judgment/${ID}`,
 }));
@@ -33,7 +35,7 @@ import { judgmentApi, soulsApi } from "@soulledger/core/api";
 import { renderWithProviders } from "./support/render";
 
 jest.mock("@soulledger/core/api", () => ({
-  judgmentApi: { get: jest.fn(), conclude: jest.fn(), release: jest.fn() },
+  judgmentApi: { get: jest.fn(), conclude: jest.fn(), release: jest.fn(), delete: jest.fn() },
   soulsApi: { get: jest.fn() },
 }));
 
@@ -117,5 +119,57 @@ describe("releasing someone else's case from the judgment page", () => {
     renderPage();
     expect(await screen.findByText("judgment.title", {}, TIMEOUT)).toBeInTheDocument();
     expect(screen.queryByTestId("desk-release-for")).toBeNull();
+  });
+});
+
+/** 「删除案子」:只有没有裁决、我又能改的案子才有;理由必填;删完回列表;拒绝时说为什么、留在原地。 */
+describe("deleting an open case from the judgment page", () => {
+  const mockDelete = judgmentApi.delete as jest.Mock;
+
+  async function confirmWith(reason: string) {
+    fireEvent.click(await screen.findByTestId("desk-delete", {}, TIMEOUT));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: reason } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "judgment.delete.action" }));
+    return dialog;
+  }
+
+  it("needs a reason, then goes back to the list without asking for the case again", async () => {
+    asUser(1, JUDGE);
+    mockGet.mockResolvedValue({ data: judgment() });
+    mockDelete.mockResolvedValue({});
+    renderPage();
+    const dialog = await confirmWith("  ");
+    expect(await within(dialog).findByText("judgment.claim.reason_required")).toBeInTheDocument();
+    expect(mockDelete).not.toHaveBeenCalled();
+    const asked = mockGet.mock.calls.length;
+    fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: " 录重了 " } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "judgment.delete.action" }));
+    await waitFor(() => expect(mockDelete).toHaveBeenCalledWith(ID, "录重了"));
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/judgment"));
+    expect(mockToast).toHaveBeenCalledWith("judgment.delete.done", "success");
+    expect(mockGet).toHaveBeenCalledTimes(asked);
+  });
+
+  it("says why when a joint judgment is still open, and stays", async () => {
+    asUser(1, JUDGE);
+    mockGet.mockResolvedValue({ data: judgment() });
+    mockDelete.mockRejectedValue({ isAxiosError: true, response: { status: 409, data: { code: "cross_judgment_open" } } });
+    renderPage();
+    await confirmWith("录重了");
+    await waitFor(() => expect(mockToast).toHaveBeenCalledWith("judgment.delete.cross_open", "error"));
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["an officer who only reads", ["judgment.read"], {}],
+    ["someone else's case", JUDGE, { ...HELD, can_edit: false }],
+    ["a case with a verdict", JUDGE, { is_final: true, verdict: "PASSED", concluded_at: "2026-11-16T00:00:00Z" }],
+  ])("is not offered: %s", async (_label, perms, over) => {
+    asUser(1, perms as string[]);
+    mockGet.mockResolvedValue({ data: judgment(over as Record<string, unknown>) });
+    renderPage();
+    expect(await screen.findByText("judgment.title", {}, TIMEOUT)).toBeInTheDocument();
+    expect(screen.queryByTestId("desk-delete")).toBeNull();
   });
 });

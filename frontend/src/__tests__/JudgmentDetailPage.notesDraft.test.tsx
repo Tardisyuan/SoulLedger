@@ -43,6 +43,11 @@ jest.mock("react", () => {
   };
 });
 
+jest.mock("next/navigation", () => ({
+  ...jest.requireActual("next/navigation"),
+  useRouter: () => ({ push: jest.fn(), replace: jest.fn(), back: jest.fn(), prefetch: jest.fn() }),
+}));
+
 import JudgmentDetailPage from "@/app/judgment/[id]/page";
 import { judgmentApi, soulsApi } from "@soulledger/core/api";
 import { judgmentKeys } from "@soulledger/core/query_keys";

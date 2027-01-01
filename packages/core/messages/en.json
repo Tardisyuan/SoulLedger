@@ -3038,6 +3038,15 @@
       "note": "Seal sends it at once.",
       "back": "Back"
     },
+    "delete": {
+      "action": "Delete case",
+      "title": "Delete case {{case}}?",
+      "hint": "The case goes to the recycle bin and can be restored from there. The reason is shown in the recycle bin.",
+      "done": "The case is in the recycle bin",
+      "failed": "The case was not deleted. Try again.",
+      "cross_open": "A joint judgment is still open on this case. End or cancel it first.",
+      "has_verdict": "This case has a verdict. It can be archived, not deleted."
+    },
     "rehearing": {
       "ask": "Ask for another hearing",
       "reason": "Reason for another hearing",
