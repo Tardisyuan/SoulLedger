@@ -30,6 +30,7 @@ from rest_framework.exceptions import APIException
 
 from apps.core.dates import hall_today, per_hall_q
 from apps.dispatch.models import OPEN_CAPTURE, CaptureEscort, CaptureStatus, CaptureWarrant
+from apps.perm.checker import check_permission, holders
 from apps.souls.models import Civilization, DeathDateError, Soul, SoulState
 
 #: `hand_over` 正在登记这一次死亡:那张牒已经写成 HANDED_OVER,`close_on_death` 不再补发。
@@ -86,7 +87,7 @@ def _diyu_q() -> Q:
 
 
 def issue(soul, escort=None) -> CaptureWarrant:
-    from apps.judgment import city_gods
+    from apps.judgment import city_gods, claims
 
     if escort is not None and escort not in CaptureEscort.values:
         raise CaptureRefused("invalid_escort", f"{escort!r} is not an escort.", status=400)
@@ -109,6 +110,12 @@ def issue(soul, escort=None) -> CaptureWarrant:
             tenant_id=locked.tenant_id, soul=locked, city_god=city_god,
             escort=escort or suggested_escort(locked))
         _event(warrant, "CAPTURE_WARRANT_ISSUED")
+        # 告诉去拘的人(守卫):本殿能拘到、自己不能发牒的官员。判官与管理员自己就是发牒的人,不打扰。
+        runners = [u.pk for u in holders([locked.tenant_id], "capture.execute")
+                   if not check_permission(u, "capture.issue")]
+        claims.notify_after_commit(runners, "CITY_GOD_CASE_RECEIVED", "capture_warrant_issued", locked.pk,
+                                   {"soul": locked.name, "city_god": city_god.name},
+                                   related_resource="soul", visible=locked)
     return warrant
 
 

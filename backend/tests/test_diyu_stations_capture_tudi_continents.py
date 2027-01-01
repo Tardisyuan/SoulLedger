@@ -11,6 +11,7 @@ from apps.dispatch import capture
 from apps.dispatch.models import CaptureWarrant
 from apps.events.models import SoulEvent
 from apps.judgment.models import CityGod, Judgment
+from apps.notifications.models import UserNotification
 from apps.reincarnation.services import RebirthContinentNotApplicable, ReincarnationService, drink_soup
 from apps.souls import stations
 from apps.souls.models import Soul, SoulState
@@ -211,6 +212,20 @@ def test_more_demerit_than_merit_gets_ox_head_and_horse_face(cn_tenant, merit, d
     soul = _due(cn_tenant)
     Soul.all_objects.filter(pk=soul.pk).update(merit_score=merit, demerit_score=demerit)
     assert capture.issue(Soul.objects.get(pk=soul.pk)).escort == escort
+
+
+def test_issuing_tells_the_guardians_who_will_fetch_the_soul(cn_tenant, eu_tenant,
+                                                               django_capture_on_commit_callbacks):
+    guard = sp.officer("cap_guard", "GUARDIAN", cn_tenant)
+    for name, role, hall in (("cap_judge", "JUDGE", cn_tenant), ("cap_viewer", "VIEWER", cn_tenant),
+                             ("cap_eu_guard", "GUARDIAN", eu_tenant)):
+        sp.officer(name, role, hall)
+    soul = _due(cn_tenant)
+    with django_capture_on_commit_callbacks(execute=True):
+        capture.issue(soul)
+    note = UserNotification.objects.get(params__kind="capture_warrant_issued")
+    assert (note.user_id, note.related_resource, note.related_id) == (guard.pk, "soul", str(soul.pk))
+    assert soul.name in note.message
 
 
 def test_issue_refusals(cn_tenant, eu_tenant):

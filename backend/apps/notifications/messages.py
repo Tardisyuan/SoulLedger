@@ -129,6 +129,8 @@ MESSAGES = {
         "workflow_cosigners_signed": {"title": "加签人已签完，等你裁决", "body": "{{by}} 已签灵魂「{{soul}}」的审批流「{{workflow}}」的「{{node}}」，加签人都签完了，等你裁决。"},
         "workflow_finished_passed": {"title": "你发起的审批已通过", "body": "你为灵魂「{{soul}}」发起的审批流「{{workflow}}」已全部通过。"},
         "workflow_finished_rejected": {"title": "你发起的审批被驳回", "body": "你为灵魂「{{soul}}」发起的审批流「{{workflow}}」最终被驳回。"},
+        # 发了勾魂牒,告诉去拘的守卫(apps/dispatch/capture.py::issue)。
+        "capture_warrant_issued": {"title": "有勾魂牒要拘", "body": "{{city_god}}给灵魂「{{soul}}」发了勾魂牒，等待拘到。"},
         "city_god_case_returned": {"title": "城隍退回补正", "body": "{{city_god}}退回了灵魂「{{soul}}」的案子，需要补正资料。经办：{{by}}。批语：{{reason}}"},
         "push_device_claimed": {"title": "推送设备已被另一个账号登记", "body": "这个推送设备已被另一个账号登记，这部手机不再收到待办推送。如果不是本人换的手机，请联系管理员。"},
         "wangsi_grievance_filed": {"title": "枉死城有新申诉", "body": "灵魂「{{soul}}」提出了冤情申诉，等待审核。"},
@@ -263,6 +265,7 @@ MESSAGES = {
         "workflow_cosigners_signed": {"title": "Co-signers have signed; it waits on you", "body": "{{by}} has signed {{node}} in the approval flow {{workflow}} of soul {{soul}}. Every co-signer has signed; the decision is yours."},
         "workflow_finished_passed": {"title": "The flow you started has passed", "body": "The approval flow {{workflow}} you started for soul {{soul}} has passed every station."},
         "workflow_finished_rejected": {"title": "The flow you started was refused", "body": "The approval flow {{workflow}} you started for soul {{soul}} was refused."},
+        "capture_warrant_issued": {"title": "A capture warrant to carry out", "body": "{{city_god}} issued a capture warrant for {{soul}}; the soul is waiting to be captured."},
         "city_god_case_returned": {"title": "Case returned for correction", "body": "{{city_god}} returned the case of {{soul}}: the record needs correcting. By {{by}}. Note: {{reason}}"},
         "push_device_claimed": {"title": "Your push device was registered by another account", "body": "This push device was registered by another account and no longer gets to-do pushes. If the phone was not changed by its owner, contact an administrator."},
         "wangsi_grievance_filed": {"title": "New grievance in the City of Wrongful Death", "body": "{{soul}} has filed a grievance, waiting for review."},
@@ -462,7 +465,7 @@ VARIANTS = {
                                  "judgment_flow_ended_for_you", "judgment_case_reopened_for_you",
                                  # 原属殿强制召回,超期的案子作废(同上文件::_tell_recalled)。
                                  "judgment_voided_by_recall"},
-    "city_god_case_received": {"city_god_case_corrected"},
+    "city_god_case_received": {"city_god_case_corrected", "capture_warrant_issued"},
     "judgment_approval_passed": {"judgment_approval_rejected", "judgment_approval_rejected_reopened",
                                  "late_record_filed", "late_record_returned",
                                  "dedication_pending", "dedication_refused"},

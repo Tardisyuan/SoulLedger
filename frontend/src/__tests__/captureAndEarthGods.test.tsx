@@ -27,9 +27,11 @@ jest.mock("@/src/components/ui/Toast", () => ({
 }));
 jest.mock("@/src/contexts/TenantContext", () => ({
   useTenant: () => ({
-    user: { id: 1, username: "judge", role: "JUDGE", tenant: null, permissions: ["reincarnation.reborn", "soul.die", "tudi.register", "capture.issue", "capture.execute"] },
+    user: { id: 1, username: "judge", role: "JUDGE", tenant: null, permissions: ["reincarnation.reborn", "soul.die", "tudi.register", "capture.read", "capture.issue", "capture.execute"] },
   }),
 }));
+jest.mock("@/src/components/layout/MenuGloss", () => ({ MenuGloss: () => null }));
+jest.mock("@/src/components/plaque/Plaque", () => ({ usePlaque: () => undefined }));
 jest.mock("@soulledger/core/api", () => ({
   ...jest.requireActual("@soulledger/core/api"),
   captureWarrantsApi: {
@@ -60,6 +62,7 @@ import { TudiRegisterDeathDialog } from "@/src/components/tudi-gods/TudiRegister
 import { TudiGodEditor } from "@/src/components/tudi-gods/TudiGodEditor";
 import { mayRegisterUnder, tudiForPlace } from "@/src/components/tudi-gods/tudiDisplay";
 import { CityGodCaseDrawer } from "@/src/components/city-gods/CityGodCaseDrawer";
+import CaptureDuePage from "@/app/judgment/capture-due/page";
 import { renderWithProviders, createTestQueryClient } from "./support/render";
 
 const wrap = (node: React.ReactNode) =>
@@ -94,6 +97,20 @@ describe("daysOverdue", () => {
     expect(daysOverdue("2026-11-01", now)).toBe(0);
     expect(daysOverdue("1664-06-17", now)).toBeGreaterThan(100_000);
     expect(daysOverdue("-005-01-01", now)).toBe(0);
+  });
+});
+
+describe("待发勾魂牒页", () => {
+  it("已发牒、已拘到各一栏,名字通到那个灵魂", async () => {
+    mockList.mockImplementation(async (p: { status: string }) => ({
+      data: { results: [warrant(p.status, { soul: `soul-${p.status}`, soul_name: `灵魂${p.status}` })], count: 1, next: null, previous: null },
+    }));
+    wrap(<CaptureDuePage />);
+    for (const status of ["ISSUED", "CAPTURED"]) {
+      const link = await screen.findByRole("link", { name: `灵魂${status}` });
+      expect(link).toHaveAttribute("href", `/souls/soul-${status}`);
+      expect(screen.getByTestId(`capture-${status.toLowerCase()}`)).toContainElement(link);
+    }
   });
 });
 

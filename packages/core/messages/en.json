@@ -7819,6 +7819,10 @@
     "judgment_case_reopened_for_you": {
       "title": "Case reopened",
       "body": "{{by}} reopened the case of {{soul}} that you sealed; the earlier verdict is void and a new case is open."
+    },
+    "capture_warrant_issued": {
+      "title": "A capture warrant to carry out",
+      "body": "{{city_god}} issued a capture warrant for {{soul}}; the soul is waiting to be captured."
     }
   },
   "social_moderation": {
@@ -10224,7 +10228,10 @@
     "fated": "Fated date",
     "escort": "Suggested escort",
     "issue": "Issue",
-    "empty": "No soul has reached its fated date without a warrant"
+    "empty": "No soul has reached its fated date without a warrant",
+    "city_god": "Issuing city god",
+    "empty_issued": "No warrant is waiting for a capture",
+    "empty_captured": "No captured soul is waiting to be handed over"
   },
   "org_select": {
     "no_match": "No matching unit",

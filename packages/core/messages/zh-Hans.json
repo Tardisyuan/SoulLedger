@@ -7819,6 +7819,10 @@
     "judgment_case_reopened_for_you": {
       "title": "案件已重开",
       "body": "{{by}} 重开了你落印的案件 {{soul}}，原结论作废，新案等待审理。"
+    },
+    "capture_warrant_issued": {
+      "title": "有勾魂牒要拘",
+      "body": "{{city_god}}给灵魂「{{soul}}」发了勾魂牒，等待拘到。"
     }
   },
   "social_moderation": {
@@ -10224,7 +10228,10 @@
     "fated": "阳寿",
     "escort": "建议鬼差",
     "issue": "发牒",
-    "empty": "没有阳寿已到、待发勾魂牒的灵魂"
+    "empty": "没有阳寿已到、待发勾魂牒的灵魂",
+    "city_god": "发牒城隍",
+    "empty_issued": "没有等待拘到的勾魂牒",
+    "empty_captured": "没有等待交接的灵魂"
   },
   "org_select": {
     "no_match": "没有匹配的机构",

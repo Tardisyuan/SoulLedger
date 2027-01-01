@@ -17,6 +17,8 @@ export const soulKeys = {
   capture: (id: string) => [...soulKeys.all, "capture", id] as const,
   /** 待发勾魂牒(`capture-warrants/due/`,全殿):发牒或登记死亡都会让一行离开,所以也在 `souls` 下。 */
   captureDue: () => [...soulKeys.all, "capture-due"] as const,
+  /** 全殿某个状态的牒,一页。 */
+  captureByStatus: (status: string, page: number) => [...soulKeys.all, "capture-by-status", status, page] as const,
   /** 继承(功德 / 业力从前世带来的部分)。 */
   inheritance: (id: string) => [...soulKeys.all, "inheritance", id] as const,
   /** 一个灵魂的转生记录,第一页的整页响应(带 count)。灵魂页与审判详情共用;要数组的一边用 `select`。 */
