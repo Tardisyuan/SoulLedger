@@ -37,7 +37,7 @@ from apps.core.cache import data_cache
 from apps.core.dates import hall_month_start
 from apps.core.problems import Problem
 from apps.events.services import EventService
-from apps.notifications import messages
+from apps.notifications.fanout import notify_later
 from apps.reincarnation import services  # seats and services import each other: use both as modules, at call time
 from apps.reincarnation.models import RebirthForm, Reincarnation
 from apps.soul_accounts.models import RebirthApplication, RebirthApplicationStatus, SeatSource
@@ -464,7 +464,9 @@ def allot_for_tenant(hall) -> int:
                     if application is None or now is None or left(fresh, form, now)["queue"] <= 0:
                         continue
                     _hold(application, soul, SeatSource.QUEUE)
-                    transaction.on_commit(lambda a=application: _tell_soul(a))
+                    notify_later([application.account.user_id], notification_type="SYSTEM",
+                                 params={"kind": "rebirth_seat_given"}, related_resource="rebirth_application",
+                                 related_id=application.pk)
                     given += 1
             except Problem:
                 continue  # something else holds this soul back (an open judgment …): the next in line goes first
@@ -500,18 +502,11 @@ def remind_overdue(hall) -> int:
     unreminded = Q(seat_reminded_at__isnull=True) | Q(seat_reminded_at__lte=due)
     for application in rows.filter(unreminded).select_related("soul"):
         # The condition is in the UPDATE, so two runs at once tell the hall once.
-        if RebirthApplication.objects.filter(unreminded, pk=application.pk, seat_month__isnull=False).update(
-                seat_reminded_at=timezone.now()):
-            from apps.soul_accounts.rebirth import tell_rebirth_officers  # cycle: rebirth -> services -> seats
+        with transaction.atomic():
+            if RebirthApplication.objects.filter(unreminded, pk=application.pk, seat_month__isnull=False).update(
+                    seat_reminded_at=timezone.now()):
+                from apps.soul_accounts.rebirth import tell_rebirth_officers  # cycle: rebirth -> services -> seats
 
-            tell_rebirth_officers(application, "rebirth_seat_overdue")
-            told += 1
+                tell_rebirth_officers(application, "rebirth_seat_overdue")
+                told += 1
     return told
-
-
-def _tell_soul(application):
-    params = {"kind": "rebirth_seat_given"}
-    title, body = messages.render(messages.DEFAULT_LOCALE, params["kind"], params)
-    EventService.notify_user(user=application.account.user, title=title, message=body, params=params,
-                             notification_type="SYSTEM", related_resource="rebirth_application",
-                             related_id=str(application.pk))

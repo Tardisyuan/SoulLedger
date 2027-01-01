@@ -93,40 +93,36 @@ def _escalate_failed_retry(request, record):
     from apps.audit.signals import write_audit_row
     from apps.authentication.models import User
     from apps.core.client_ip import get_client_ip
-    from apps.notifications.messages import DEFAULT_LOCALE, render
-    from apps.notifications.models import NotificationType, notify_user
+    from apps.notifications.fanout import notify_later
+    from apps.notifications.models import NotificationType
 
     tenant = record.tenant
     logger.error(
         "death registration retry failed: registration=%s tenant=%s reason=%s retry_count=%s/%s",
         record.pk, tenant.code, record.error_code, record.retry_count, record.max_retries,
     )
-    write_audit_row(
-        tenant=tenant,
-        user=request.user,
-        action=AuditAction.EXECUTE,
-        resource="DeathRegistrationRequest",
-        resource_id=str(record.pk),
-        changes={"error_code": record.error_code, "retry_count": record.retry_count},
-        ip_address=get_client_ip(request) or "",
-        user_agent=request.META.get("HTTP_USER_AGENT", "")[:500],
-        description=f"death registration retry failed: {record.error_code}",
-    )
-    params = {
-        "reference": record.source_reference_id or str(record.pk),
-        "reason": record.error_code,
-        "count": record.retry_count,
-    }
-    title, message = render(DEFAULT_LOCALE, "death_sync_retry_failed", params)
-    for admin in User.objects.filter(role="ADMIN", tenant=tenant, is_active=True).order_by("pk"):
-        try:
-            notify_user(
-                admin, title=title, message=message,
-                notification_type=NotificationType.DEATH_SYNC_RETRY_FAILED,
-                related_resource="death_sync", related_id=str(record.pk), params=params,
-            )
-        except Exception:  # 失败已经记进日志和审计;通知发不出去也要留痕,不能吞掉
-            logger.exception("death sync retry-failed notice to admin %s failed", admin.pk)
+    with transaction.atomic():
+        write_audit_row(
+            tenant=tenant,
+            user=request.user,
+            action=AuditAction.EXECUTE,
+            resource="DeathRegistrationRequest",
+            resource_id=str(record.pk),
+            changes={"error_code": record.error_code, "retry_count": record.retry_count},
+            ip_address=get_client_ip(request) or "",
+            user_agent=request.META.get("HTTP_USER_AGENT", "")[:500],
+            description=f"death registration retry failed: {record.error_code}",
+        )
+        notify_later(
+            User.objects.filter(role="ADMIN", tenant=tenant, is_active=True),
+            notification_type=NotificationType.DEATH_SYNC_RETRY_FAILED,
+            params={
+                "reference": record.source_reference_id or str(record.pk),
+                "reason": record.error_code,
+                "count": record.retry_count,
+            },
+            related_resource="death_sync", related_id=record.pk,
+        )
 
 
 class ExternalApiKeyViewSet(AuditUserViewSetMixin, viewsets.ModelViewSet):

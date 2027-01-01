@@ -198,7 +198,8 @@ def _escalations():
 
 
 @pytest.mark.django_db
-def test_a_failed_retry_is_logged_audited_and_sent_to_this_tenants_admins_only(setup, monkeypatch, caplog):
+def test_a_failed_retry_is_logged_audited_and_sent_to_this_tenants_admins_only(
+        setup, monkeypatch, caplog, django_capture_on_commit_callbacks):
     import logging
 
     from apps.audit.models import AuditLog
@@ -214,7 +215,8 @@ def test_a_failed_retry_is_logged_audited_and_sent_to_this_tenants_admins_only(s
         raise RuntimeError("secret-name-in-error")
 
     monkeypatch.setattr(Soul, "die", boom_again)
-    with caplog.at_level(logging.ERROR, logger="apps.death_sync.views"):
+    with (caplog.at_level(logging.ERROR, logger="apps.death_sync.views"),
+          django_capture_on_commit_callbacks(execute=True)):
         resp = _jwt_client(admin, tenant).post(_url(reg))
 
     assert resp.status_code == 200
@@ -237,13 +239,15 @@ def test_a_failed_retry_is_logged_audited_and_sent_to_this_tenants_admins_only(s
 
 
 @pytest.mark.django_db
-def test_a_retry_whose_payload_no_longer_validates_is_escalated_too(setup, monkeypatch):
+def test_a_retry_whose_payload_no_longer_validates_is_escalated_too(
+        setup, monkeypatch, django_capture_on_commit_callbacks):
     tenant, key, soul, admin = setup
     reg = _internal_error_row(monkeypatch, tenant, key, soul)
     reg.source_payload = {"soul_lookup": {}}  # 不再通过创建序列化器 → VALIDATION_ERROR
     reg.save()
 
-    resp = _jwt_client(admin, tenant).post(_url(reg))
+    with django_capture_on_commit_callbacks(execute=True):
+        resp = _jwt_client(admin, tenant).post(_url(reg))
 
     assert resp.status_code == 200
     assert resp.data["error_code"] == "VALIDATION_ERROR"

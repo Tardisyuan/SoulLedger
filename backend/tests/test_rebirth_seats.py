@@ -367,13 +367,15 @@ def test_the_officer_cannot_pass_over_the_line(cn_tenant, admin_user, at):
         ReincarnationService.complete_rebirth(bare, rebirth_form="HUMAN")
 
 
-def test_a_place_kept_into_the_next_month_still_counts_against_its_own(cn_tenant, admin_user, at):
+def test_a_place_kept_into_the_next_month_still_counts_against_its_own(
+        cn_tenant, admin_user, at, django_capture_on_commit_callbacks):
     soul, client = _approved(cn_tenant, "甲", 1)
     _limit(cn_tenant, 2)
     assert client.post(SEAT).status_code == 200
     # Seven days on, the hall is told once; the place stays.
     at(OPEN + datetime.timedelta(days=7))
-    assert seats.remind_overdue(cn_tenant) == 1 and seats.remind_overdue(cn_tenant) == 0
+    with django_capture_on_commit_callbacks(execute=True):
+        assert seats.remind_overdue(cn_tenant) == 1 and seats.remind_overdue(cn_tenant) == 0
     assert UserNotification.objects.filter(user=admin_user, params__kind="rebirth_seat_overdue").exists()
     assert client.get(LIST).data["seat"]["held"] == "GRAB"
 

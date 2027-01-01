@@ -178,6 +178,33 @@ def test_a_round_of_notices_that_broke_off_is_finished_without_repeats(officer, 
     assert pushed.count(officer.pk) == 1 and other.pk in pushed
 
 
+def test_a_rebirth_round_survives_a_lost_message(cn_tenant, admin_user, sent):
+    """Who is told of an application and its decision is written with them. Mutation: put `_tell_soul` back on
+    `on_commit` -> no row is there while the broker is down."""
+    from apps.workflow.models import ApprovalWorkflow
+    from tests.test_rebirth_seats import LIST, rebirth_ready_soul
+
+    account, client = rebirth_ready_soul(cn_tenant, name="甲")
+    made = client.post(LIST, {"desired_form": "HUMAN"}, format="json")
+    assert made.status_code == 201, made.data
+    flow = ApprovalWorkflow._base_manager.get(rebirth_application__pk=made.data["id"])
+    asked = QueuedJob.objects.get(task="workflow.announce")
+    assert str(asked.args["workflow_id"]) == str(flow.pk)
+    while flow.current_node_id:
+        flow.complete_node(flow.current_node_id, "PASSED", "", user=admin_user)
+        flow.refresh_from_db()
+
+    rows = QueuedJob.objects.filter(task="notifications.fan_out")
+    told = {r.args["kind"]: r.args["users"] for r in rows}
+    assert told.keys() == {"rebirth_status_approved", "rebirth_ready"}
+    assert told["rebirth_status_approved"] == [account.user_id]
+    assert admin_user.pk in told["rebirth_ready"] and account.user_id not in told["rebirth_ready"]
+    assert not UserNotification.objects.filter(params__kind="rebirth_ready").exists(), "nothing was delivered"
+    for row in rows:
+        assert jobs.run(row.pk) == JobState.DONE
+    assert UserNotification.objects.filter(user=admin_user, params__kind="rebirth_ready").count() == 1
+
+
 def test_no_link_and_no_address_is_in_the_arguments(officer, sent, cn_tenant, django_capture_on_commit_callbacks):
     invited = User.objects.create_user(username="job_new", email="new@example.org", password=None, role="JUDGE",
                                        tenant=cn_tenant)

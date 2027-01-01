@@ -34,7 +34,7 @@ from django.utils import timezone
 
 from apps.core.shard_reads import with_fanout
 from apps.events.services import EventService
-from apps.notifications import messages
+from apps.notifications.fanout import notify_later
 from apps.perm.checker import holders, holders_or_hall_less_admins
 from apps.soul_accounts.models import (
     OPEN_APPLICATION_STATUSES,
@@ -46,6 +46,7 @@ from apps.soul_accounts.models import (
 from apps.soul_accounts.services import SoulAccountError, _locked_account
 from apps.tenants.models import REBIRTH_COOLDOWN_SETTING
 from apps.workflow.english import NAME_EN
+from apps.workflow.notices import announce_later
 
 DEFAULT_COOLDOWN_DAYS = 30
 COOLDOWN_SETTING = REBIRTH_COOLDOWN_SETTING
@@ -233,7 +234,6 @@ def submit(account, desired_form=None, statement=""):
     from apps.events.services import EventService
     from apps.reincarnation.services import RebirthFormNotApplicable, rebirth_form_for
     from apps.souls.models import Civilization
-    from apps.workflow.services import WorkflowService
 
     with transaction.atomic():
         # 灵魂行锁在 `_lock_account` 里先拿:受刑计划在灵魂行锁下完成(`SentencePlanService.advance`),
@@ -265,13 +265,11 @@ def submit(account, desired_form=None, statement=""):
             "application_id": str(application.pk), "cycle": application.cycle,
             "desired_form": desired_form, "workflow_id": str(workflow.pk),
         })
-    WorkflowService.announce(workflow, created=True)
+        announce_later(workflow)
     return application
 
 
 def appeal(account, application_id, statement):
-    from apps.workflow.services import WorkflowService
-
     with transaction.atomic():
         account = _lock_account(account)
         application = (
@@ -304,8 +302,8 @@ def appeal(account, application_id, statement):
         application.decided_at = None
         application.save()
         _log_status_change(application, old)
-    WorkflowService.announce(workflow, created=True)
-    _notify_status_change(application)
+        announce_later(workflow)
+        _tell_soul(application, f"rebirth_status_{application.status.lower()}")
     return application
 
 
@@ -498,20 +496,9 @@ def decide_cooldown_shortening(request_id, user, *, approve: bool, approved_days
             "request_id": str(shortening.pk), "application_id": str(shortening.application_id),
             "status": shortening.status, "decided_by": user.username,
         })
-    from apps.notifications import messages
-
-    # 存 zh-Hans 与 params,读时按请求语言重渲染(apps/notifications/messages.py)。
-    params = {"kind": f"cooldown_decided_{shortening.status.lower()}"}
-    title, body = messages.render(messages.DEFAULT_LOCALE, params["kind"], params)
-    EventService.notify_user(
-        user=shortening.account.user,
-        title=title,
-        message=body,
-        params=params,
-        notification_type="SYSTEM",
-        related_resource="cooldown_shortening",
-        related_id=str(shortening.pk),
-    )
+        notify_later([shortening.account.user_id], notification_type="SYSTEM",
+                     params={"kind": f"cooldown_decided_{shortening.status.lower()}"},
+                     related_resource="cooldown_shortening", related_id=shortening.pk)
     return shortening
 
 
@@ -520,8 +507,8 @@ def sync_from_workflow(workflow_id):
 
     **由 `ApprovalWorkflow._finish` 在结束流程的那个事务里调用**:流程的每一种结束(审批、超时自动驳回、
     管理员终止、跨域段撤销)都经过它,审批和申请状态一起提交或一起回滚,`REBIRTH_STATUS_CHANGED` 事件写不进去时
-    整个审批回滚、调用方拿到原始错误。未结束的流程投影不变,不必对齐。只有给灵魂的站内通知挂在 `on_commit` 上
-    (提交后才发,失败只丢通知)。此前是工作流 post_save 信号(2026-10-10 起同步),2026-11-26 改为显式调用。
+    整个审批回滚、调用方拿到原始错误。未结束的流程投影不变,不必对齐。给灵魂与官员的站内通知在同一事务里
+    记成一件后台工作(`notify_later`),提交后由 worker 发,失败会再试。此前是工作流 post_save 信号(2026-10-10 起同步),2026-11-26 改为显式调用。
 
     **锁序:工作流行 → 节点行 → 申请行。** `complete_node` 先锁工作流再锁节点,这里随后才锁申请。其余写申请的路径
     (`submit` / `appeal` 新建工作流、缩短冷却)不先持有这个申请的工作流行。
@@ -549,9 +536,9 @@ def sync_from_workflow(workflow_id):
         # 写进 rejection_reason(record_reason_for_soul)。节点 notes 是内部备注,灵魂看不到。
         application.save()
         _log_status_change(application, old)
-        transaction.on_commit(lambda: _notify_status_change(application))
+        _tell_soul(application, f"rebirth_status_{new.lower()}")
         if new == RebirthApplicationStatus.APPROVED:
-            transaction.on_commit(lambda: tell_rebirth_officers(application, "rebirth_ready"))
+            tell_rebirth_officers(application, "rebirth_ready")
     return application
 
 
@@ -580,40 +567,22 @@ def _log_status_change(application, old_status):
     })
 
 
-def _notify_status_change(application):
-    """Tell the soul. Best-effort, after the transaction."""
-    _tell_soul(application, f"rebirth_status_{application.status.lower()}")
-
-
 def _tell_soul(application, kind):
-    params = {"kind": kind}
-    title, body = messages.render(messages.DEFAULT_LOCALE, kind, params)
-    EventService.notify_user(
-        user=application.account.user,
-        title=title,
-        message=body,
-        params=params,
-        notification_type="SYSTEM",
-        related_resource="rebirth_application",
-        related_id=str(application.pk),
-    )
+    """Call it in the transaction of the change."""
+    notify_later([application.account.user_id], notification_type="SYSTEM", params={"kind": kind},
+                 related_resource="rebirth_application", related_id=application.pk)
 
 
 def tell_rebirth_officers(application, kind):
     """The soul's home hall is told, so somebody does the rebirth (user 2026-12-30): `rebirth_ready` on approval,
     `rebirth_seat_overdue` while a held place waits past its days (`reincarnation/seats.py`). Those who may do it
     (`reincarnation.reborn`) and those who may only record the soup (`reincarnation.manage`); a hall with neither
-    falls back to the administrators who answer for it. Best-effort, after the transaction."""
-
+    falls back to the administrators who answer for it. Call it in the transaction of the change."""
     soul = application.soul
     hall = soul.home_tenant_id
-    people = {u.pk: u for u in (*holders_or_hall_less_admins(hall, "reincarnation.reborn"),
-                                *holders([hall], "reincarnation.manage"))}
-    params = {"kind": kind, "soul": soul.name}
-    title, body = messages.render(messages.DEFAULT_LOCALE, params["kind"], params)
-    for user in people.values():
-        EventService.notify_user(user, title=title, message=body, notification_type="SYSTEM",
-                                 related_resource="soul", related_id=str(soul.pk), params=params)
+    notify_later([*holders_or_hall_less_admins(hall, "reincarnation.reborn"), *holders([hall], "reincarnation.manage")],
+                 notification_type="SYSTEM", params={"kind": kind, "soul": soul.name},
+                 related_resource="soul", related_id=soul.pk)
 
 
 def target_hall_of(application):
@@ -639,7 +608,7 @@ def target_hall_of(application):
 
 
 def propose_path(soul_id, form, reason, user):
-    """官员提请改道。再提一次盖掉上一条。灵魂行锁下;通知与推送在提交后。"""
+    """官员提请改道。再提一次盖掉上一条。灵魂行锁下;通知在同一事务里记成后台工作。"""
     from apps.reincarnation import seats  # cycle: seats -> reincarnation.services imports this module
     from apps.reincarnation.services import approved_desired_form, rebirth_form_for
     from apps.souls.models import Soul
@@ -661,7 +630,7 @@ def propose_path(soul_id, form, reason, user):
             "application_id": str(application.pk), "from_form": application.desired_form, "to_form": form,
             "proposed_at": application.proposed_at.isoformat(), "proposed_by": user.username,
         })
-        transaction.on_commit(lambda: _tell_soul(application, "rebirth_path_proposed"))
+        _tell_soul(application, "rebirth_path_proposed")
     return application
 
 
@@ -684,6 +653,5 @@ def answer_path(account, application_id, accept: bool):
         EventService.log(account.soul, "REBIRTH_PATH_DECIDED", {
             "application_id": str(application.pk), "from_form": old, "to_form": new, "accepted": accept,
         })
-        transaction.on_commit(lambda: tell_rebirth_officers(
-            application, "rebirth_path_accepted" if accept else "rebirth_path_declined"))
+        tell_rebirth_officers(application, "rebirth_path_accepted" if accept else "rebirth_path_declined")
     return application
