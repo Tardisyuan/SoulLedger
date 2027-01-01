@@ -2,7 +2,7 @@
  * 「灵魂事件」页(/events,第三十七批 W-13)的纯函数:查询参数、×N 合并、细节列。
  * 与 React 无关,单测直接测(`SoulEventsPage.test.tsx`)。
  */
-import type { SoulEvent, SoulEventListParams } from "@soulledger/core/api/events";
+import { stateChangeReason, type SoulEvent, type SoulEventListParams } from "@soulledger/core/api/events";
 import { dispatchStep, groupSystemEvents, sameSoulAndEvent, type SystemEventLabels } from "@/src/components/souls/soulLifecycleRows";
 import { MISSING_GLYPH } from "@/src/lib/domainDisplay";
 import { civKey } from "@soulledger/core/domain/sentenceNodeStates";
@@ -66,8 +66,8 @@ function signed(n: unknown): string {
 
 /**
  * 细节列:只有「状态变更」(旧 → 新 · 原因)和「功过重算」(功 ± · 过 ±)有内容,其余 null(格子画 —)。
- * 状态名走灵魂时间线同一份 `labels`(`souls.states.*`);原因是后端写进事件的自由文本,原样显示,
- * 同 `describeSystemEvent`。
+ * 状态名走灵魂时间线同一份 `labels`(`souls.states.*`);原因只念官员自己写的
+ * (`stateChangeReason`),同 `describeSystemEvent`。
  */
 /** `civilization`:所在殿的文明,埃及读作「羽侧 · 心侧」(`events.detail.karma_by_civ.eg`,用户 2026-11-08)。 */
 export function eventDetail(e: SoulEvent, labels: SystemEventLabels, t: Translate, civilization?: string | null): string | null {
@@ -77,7 +77,7 @@ export function eventDetail(e: SoulEvent, labels: SystemEventLabels, t: Translat
     if (dispatch) return dispatch;
     const from = labels.state(typeof p.old_state === "string" ? p.old_state : null);
     const to = labels.state(typeof p.new_state === "string" ? p.new_state : null);
-    const reason = typeof p.reason === "string" ? p.reason.trim() : "";
+    const reason = stateChangeReason(e);
     const text = t("events.detail.state", { from, to, reason });
     // 三份语言包的句式都以「 · {{reason}}」收尾;没有原因时不留一个悬空的 ·。
     return reason ? text : text.replace(/\s*·\s*$/, "");

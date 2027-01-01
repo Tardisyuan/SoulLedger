@@ -2,7 +2,7 @@
  * The soul detail's pure parts (Design batch 39, O-15): which tabs a session sees, the 功过 groups and the
  * signed numbers. No React, so the tests call them directly.
  */
-import type { SoulEvent } from "@soulledger/core/api/events";
+import { stateChangeReason, type SoulEvent } from "@soulledger/core/api/events";
 import { civKey } from "@soulledger/core/domain/sentenceNodeStates";
 import type { SentencePlan } from "@soulledger/core/api/sentence-plans";
 import type { SoulRecordEntry } from "@soulledger/core/api/souls";
@@ -89,7 +89,7 @@ const named = (label: Label, ns: string, raw: unknown): string => {
 export function eventDetail(e: SoulEvent, label: Label, t: Translate, civilization?: string | null): string | null {
   const p = e.payload ?? {};
   if (e.event_type === "STATE_CHANGED") {
-    const reason = typeof p.reason === "string" ? p.reason.trim() : "";
+    const reason = stateChangeReason(e);
     const text = t("events.detail.state", { from: named(label, "souls.states", p.old_state), to: named(label, "souls.states", p.new_state), reason });
     return reason ? text : text.replace(/\s*·\s*$/, "");
   }

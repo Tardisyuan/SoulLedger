@@ -15,7 +15,7 @@ import { verdictNamespace } from "@/src/lib/domainNames";
 import { civKey } from "@soulledger/core/domain/sentenceNodeStates";
 import { DIYU_STATIONS } from "@soulledger/core/domain/diyuStations";
 import type { Soul } from "@soulledger/core/api/souls";
-import type { SoulEvent } from "@soulledger/core/api/events";
+import { stateChangeReason, type SoulEvent } from "@soulledger/core/api/events";
 import type { Judgment } from "@soulledger/core/api/judgment";
 import type { Disposition } from "@soulledger/core/api/disposition";
 import type { Reincarnation } from "@soulledger/core/api/reincarnation";
@@ -403,11 +403,8 @@ export function dispatchStep(p: Record<string, unknown>, labels: SystemEventLabe
  * table wouldn't already show worse.
  *
  * Everything this returns is either translated copy or punctuation, with one
- * documented exception: `payload.reason` is free text the backend wrote into
- * the audit record (e.g. "Judgment concluded: PASSED"). It is data about what
- * happened rather than this UI's copy, it is not drawn from any enumerable set,
- * and it is shown verbatim for the same reason a deed's description is. That is
- * a separate, backend-side i18n question from the one this function closed. */
+ * documented exception: an officer's own `payload.reason` (`stateChangeReason`),
+ * shown verbatim for the same reason a deed's description is. */
 export function describeSystemEvent(e: SoulEvent, labels: SystemEventLabels): string {
   const p = e.payload as Record<string, unknown>;
   const event = labels.eventType(e.event_type);
@@ -417,8 +414,8 @@ export function describeSystemEvent(e: SoulEvent, labels: SystemEventLabels): st
       if (dispatch) return dispatch;
       const oldState = labels.state(typeof p.old_state === "string" ? p.old_state : null);
       const newState = labels.state(typeof p.new_state === "string" ? p.new_state : null);
-      const reason = typeof p.reason === "string" && p.reason ? ` · ${p.reason}` : "";
-      return `${event} ${oldState} → ${newState}${reason}`;
+      const reason = stateChangeReason(e);
+      return `${event} ${oldState} → ${newState}${reason && ` · ${reason}`}`;
     }
     case "KARMA_RECALCULATED": {
       const delta = typeof p.delta === "number" ? p.delta : null;

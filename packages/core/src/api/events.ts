@@ -13,6 +13,11 @@ export type SoulEvent = Omit<Required<components["schemas"]["SoulEvent"]>, "payl
   event_type: string;
 };
 
+/** Why a `STATE_CHANGED` happened, in an officer's own words. A move the system made carries an English note with ids
+ *  ("Judgment concluded: PASSED") instead; no screen reads that out, the two states and the rows around it say it. */
+export const stateChangeReason = (e: Pick<SoulEvent, "actor" | "payload">): string =>
+  e.actor && e.actor !== "system" && typeof e.payload?.reason === "string" ? e.payload.reason.trim() : "";
+
 /**
  * `GET /events/` 的查询参数(backend/apps/events/views.py)。日期是 YYYY-MM-DD、两端都含;
  * `search` 按灵魂姓名 / 出生名包含、灵魂编号整串匹配;`exclude_system: "1"` 去掉系统事件。

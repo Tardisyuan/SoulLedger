@@ -120,6 +120,8 @@ describe("eventDetail", () => {
     );
     expect(text).toBe(`${tZh("souls.states.ALIVE")} → ${tZh("souls.states.JUDGING")} · 认领`);
     expect(text).not.toContain("ALIVE");
+    const bySystem = event({ event_type: "STATE_CHANGED", actor: "system", payload: { old_state: "ALIVE", new_state: "JUDGING", reason: "Judgment 9f initiated" } });
+    expect(eventDetail(bySystem, labels, tZh)).toBe(`${tZh("souls.states.ALIVE")} → ${tZh("souls.states.JUDGING")}`);
   });
 
   it("leaves no dangling · when the change has no reason", () => {

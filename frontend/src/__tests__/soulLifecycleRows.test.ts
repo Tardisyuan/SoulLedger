@@ -301,9 +301,10 @@ describe("system events — grouping and payload decoding", () => {
     // interpolation that was the bug.
     expect(text).not.toContain("JUDGING");
     expect(text).not.toContain("DISPOSED");
-    // `payload.reason` is backend audit text, not this UI's copy — see the note
-    // on describeSystemEvent. It is still shown verbatim.
-    expect(text).toContain("Judgment concluded: PASSED");
+    // The system's own English note is not read out; an officer's reason is, verbatim.
+    expect(text).not.toContain("Judgment concluded");
+    const byHand = event({ event_type: "STATE_CHANGED", actor: "cui", payload: { old_state: "JUDGING", new_state: "DISPOSED", reason: "登记有误" } });
+    expect(describeSystemEvent(byHand, labels)).toContain(" · 登记有误");
   });
 
   it("routes an absent transition side through labels rather than printing a placeholder of its own", () => {
