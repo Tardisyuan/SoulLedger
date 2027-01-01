@@ -3418,7 +3418,7 @@
       "EU_HELL_8TH": "地狱第八圈",
       "EU_HELL_9TH": "地狱第九圈",
       "EU_ACHERON": "阿刻戎河渡口",
-      "GR_PLATO_MEADOW": "岔路口草地",
+      "GR_PLATO_MEADOW": "岔路口的草地",
       "GR_ACHERON": "阿刻戎渡口",
       "GR_ISLES_OF_THE_BLESSED": "至福岛",
       "GR_TARTARUS": "塔尔塔罗斯",
@@ -8438,7 +8438,19 @@
     "list_empty_by_civ": {
       "cn": "没有符合条件的受刑计划"
     },
-    "reject_reason": "理由（必填，提出方看得到）"
+    "reject_reason": "理由（必填，提出方看得到）",
+    "years_by_civ": {
+      "cn": {
+        "BLISS": "停留 {{years}} 年"
+      },
+      "gr": {
+        "BLISS": "停留 {{years}} 年",
+        "NEUTRAL": "停留 {{years}} 年"
+      },
+      "eu": {
+        "PURGATORY": "涤罪 {{years}} 年"
+      }
+    }
   },
   "seal": {
     "aria": "{{court}}之印"

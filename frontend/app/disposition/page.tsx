@@ -6,7 +6,7 @@ import { useTenant } from "@/src/contexts/TenantContext";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { usePlaque } from "@/src/components/plaque/Plaque";
 import { useHall, useHallCivilization } from "@/src/components/plaque/useHall";
-import { civKey } from "@soulledger/core/domain/sentenceNodeStates";
+import { civKey, termYearsKey } from "@soulledger/core/domain/sentenceNodeStates";
 import { useToast } from "@/src/contexts/ToastContext";
 import { dispositionApi, PAGE_SIZE, type Disposition } from "@soulledger/core/api";
 import { releaseRefusalOf, type DispositionListParams, type DispositionSection } from "@soulledger/core/api/disposition";
@@ -277,7 +277,7 @@ function DispositionPageContent() {
             <VerdictBadge verdict={d.verdict} civilization={d.judgment_civilization} />
             {realm(d)}
             <span className="text-[oklch(var(--color-ink-muted))]">
-              {termLabel(termState(d, now), t)}
+              {termLabel(termState(d, now), t, d.realm_code)}
               {/* 没写刑期时服务端按界域填的默认值(2026-10-29):标出来,判官知道这是默认(用户 10-29 定不写「可改」)。 */}
               {d.default_term_years != null && d.sentence_years === d.default_term_years && (
                 <span data-testid="disposition-term-default" className="block text-xs">
@@ -327,7 +327,7 @@ function DispositionPageContent() {
               ) : (
                 <span className="whitespace-nowrap">
                   {term.kind === "running" && term.fraction > 0.9 && <span aria-hidden="true">◐ </span>}
-                  {term.kind !== "running" ? termLabel(term, t) : term.overdue ? t("disposition.term_overdue") : t("disposition.days_left", { n: String(term.daysLeft) })}
+                  {term.kind !== "running" ? termLabel(term, t, d.realm_code) : term.overdue ? t("disposition.term_overdue") : t("disposition.days_left", { n: String(term.daysLeft) })}
                 </span>
               )}
               {d.can_release && !d.is_archived && (
@@ -418,16 +418,16 @@ function DispositionPageContent() {
 type T = (key: string, params?: Record<string, string>) => string;
 
 /** 期限一格的字:「刑期 3 年」「永恒 · 不计时」「期限未记录」。 */
-function termLabel(term: TermState, t: T): string {
+function termLabel(term: TermState, t: T, realmCode?: string): string {
   switch (term.kind) {
     case "eternal":
       return t("disposition.term_eternal");
     case "no_term":
       return t("disposition.term_unrecorded");
     case "no_start":
-      return t("sentence_plan.years", { years: String(term.years) });
+      return t(termYearsKey(t, realmCode), { years: String(term.years) });
     case "running":
-      return t("sentence_plan.years", { years: String(term.end.year - term.start.year) });
+      return t(termYearsKey(t, realmCode), { years: String(term.end.year - term.start.year) });
   }
 }
 

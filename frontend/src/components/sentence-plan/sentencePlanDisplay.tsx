@@ -3,6 +3,7 @@
 import type { SentencePlan, SentencePlanRequest, SentenceRequestChanges } from "@soulledger/core/api/sentence-plans";
 import { SENTENCE_PLAN_REFUSAL_CODES } from "@soulledger/core/api/judgment";
 import { getCivilizationFromTenantCode } from "@soulledger/core/config/civilizations";
+import { termYearsKey } from "@soulledger/core/domain/sentenceNodeStates";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { DomainEnum } from "@/src/components/ui/DomainValue";
 import type { BadgeTone } from "@/src/components/ui/Badge";
@@ -83,7 +84,7 @@ export function RequestChanges({ request, plan }: { request: SentencePlanRequest
           {" · "}
           {a.sentence_years == null
             ? t("sentence_plan.years_unrecorded")
-            : t("sentence_plan.years", { years: String(a.sentence_years) })}
+            : t(termYearsKey(t, a.realm_code), { years: String(a.sentence_years) })}
         </li>
       ))}
       {(changes.remove ?? []).map((id) => (

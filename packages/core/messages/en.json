@@ -8438,7 +8438,19 @@
     "list_empty_by_civ": {
       "cn": "No sentence plans match"
     },
-    "reject_reason": "Reason (required; the hall that asked will see it)"
+    "reject_reason": "Reason (required; the hall that asked will see it)",
+    "years_by_civ": {
+      "cn": {
+        "BLISS": "{{years}} years"
+      },
+      "gr": {
+        "BLISS": "{{years}} years",
+        "NEUTRAL": "{{years}} years"
+      },
+      "eu": {
+        "PURGATORY": "{{years}} years"
+      }
+    }
   },
   "seal": {
     "aria": "Seal of {{court}}"

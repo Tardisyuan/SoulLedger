@@ -138,3 +138,9 @@ export function civKey(
   const candidates = place ? [...civs.map((c) => `${key}_by_civ.${c}.${place}`), ...civs.map((c) => `${key}_by_civ.${c}`)] : civs.map((c) => `${key}_by_civ.${c}`);
   return candidates.find((k) => t(k) !== k) ?? key;
 }
+
+/** 年限一格的键:受刑的写「刑期 N 年」,至福岛、天界、草原写「停留 N 年」,炼狱写「涤罪 N 年」(复验 2027-01-01 M12)。 */
+export function termYearsKey(t: T, realmCode: string | null | undefined): string {
+  const { civ, type } = realmPlace(realmCode);
+  return civKey(t, "sentence_plan.years", civ, type);
+}
