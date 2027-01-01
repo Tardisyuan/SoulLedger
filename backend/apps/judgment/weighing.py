@@ -116,6 +116,13 @@ def weigh(judgment, verdict) -> tuple[str, int]:
     if verdict in WAVERING_VERDICTS:
         return WeighingResult.WAVERING, reading["heart_weight"]
     expected = weighed_verdict(judgment, reading)
+    if verdict != expected and expected == Verdict.FAILED and not reading["heavier_than_feather"]:
+        # A light heart: the scale did not refuse it, the untrue denial did (`weighed_verdict`). Same code as
+        # `confessions.refuse_passed_if_untruthful`, which this check runs before.
+        raise WeighingRefusedError(
+            f"The heart weighs {reading['heart_weight']} and is not heavier than the feather, but a denial was recorded "
+            f"as untrue and the scale has wavered once already: the verdict is {expected}, not {verdict}",
+            "untruthful_confession", weighed_verdict=expected)
     if verdict != expected:
         raise WeighingRefusedError(
             f"The heart weighs {reading['heart_weight']} against a feather of {reading['counterweight']}; "

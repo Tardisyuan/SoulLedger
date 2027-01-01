@@ -115,6 +115,10 @@ def test_after_the_one_wavering_an_untrue_denial_decides_a_light_heart(eg, thoth
     second = _retrial(first)
     sp.hear_denials(second, 12)
     assert weighing.weighed_verdict(second, weighing.scale(second)) == Verdict.FAILED
+    # The refusal names the denial, not the scale: a heart of 0 against a feather of 1 never "gave" FAILED (R2-新10).
+    with pytest.raises(WeighingRefusedError) as refused:
+        weighing.weigh(second, Verdict.PASSED)
+    assert refused.value.code == "untruthful_confession" and "scale gives" not in str(refused.value)
 
 
 def test_a_wavering_case_is_signed_like_any_other(eg, thoth):

@@ -1660,12 +1660,12 @@ describe("PASSED barred before the server has to refuse it", () => {
     expect(why[0]).toHaveTextContent(tZh("sentence_plan.errors.mortal_sin_unrepented"));
   });
 
-  const light = () =>
+  const light = (weighed_verdict = "PASSED") =>
     judgment({
       civilization: "EGYPTIAN", judgment_method: "HEART_WEIGHING", citations: [],
       admitted_balance: {
         reading_kind: "THRESHOLD", balance: null, not_admitted_count: 0, not_admitted_net: null, reason_code: "BALANCE_NOT_APPLICABLE",
-        weighing: { heart_weight: 0, counterweight: 1, heavier_than_feather: false, weighed_verdict: "PASSED" },
+        weighing: { heart_weight: 0, counterweight: 1, heavier_than_feather: false, weighed_verdict },
       },
     });
   const heard = (untruthful: number) => ({
@@ -1684,10 +1684,15 @@ describe("PASSED barred before the server has to refuse it", () => {
     unmount();
 
     // 天平已摇摆过一次:通过、摇摆、重审都落不了,停在「不过」。
-    judgmentApi.get.mockResolvedValue({ data: { ...light(), barred_verdicts: { PURGATORY: "wavering_used", RETRY: "wavering_used" } } });
+    // 服务端:心不重,裁决由不实的告白定。
+    judgmentApi.get.mockResolvedValue({ data: { ...light("FAILED"), barred_verdicts: { PURGATORY: "wavering_used", RETRY: "wavering_used" } } });
     const again = renderPage();
     await screen.findAllByRole("radio");
     await waitFor(() => expect(radio("FAILED").checked).toBe(true));
+    // 心没有重于羽,不能说「天平所给:不通过」(复查 2 新10)。
+    const failed = { verdict: tZh("judgment.verdicts.failed") };
+    expect(screen.getByTestId("weighing-scale")).toHaveTextContent(tZh("judgment.weighing.decided_by_denial", failed));
+    expect(screen.getByTestId("weighing-scale")).not.toHaveTextContent(tZh("judgment.weighing.gives", failed));
     expect(radio("PURGATORY").disabled).toBe(true);
     expect(radio("RETRY").disabled).toBe(true);
     expect(screen.getByTestId("verdict-passed-barred")).toHaveTextContent(tZh("judgment.detail.passed_barred_untruthful_final"));

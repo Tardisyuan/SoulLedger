@@ -1368,7 +1368,7 @@ export default function JudgmentDetailPage({ params }: PageProps) {
                   <span className="mb-1 block text-2xs uppercase">{t("desk.reading")}</span>
                   {t("judgment.weighing.scale", { weight: String(weighing.heart_weight), counterweight: String(weighing.counterweight) })}
                   {" · "}
-                  {t("judgment.weighing.gives", { verdict: verdictText(t, judgment.civilization, weighing.weighed_verdict) })}
+                  {t(weighing.weighed_verdict === "FAILED" && !weighing.heavier_than_feather ? "judgment.weighing.decided_by_denial" : "judgment.weighing.gives", { verdict: verdictText(t, judgment.civilization, weighing.weighed_verdict) })}
                   <span className="mt-1 block">{t("judgment.weighing.wavering_hint")}</span>
                 </p>
               )}

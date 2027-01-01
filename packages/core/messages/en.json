@@ -2772,7 +2772,8 @@
         "weighing_wavers": "A disposition parked by a wavering scale is not executed: open a new weighing.",
         "approval_flow_required": "An original judgment is concluded through its approval workflow, not directly.",
         "weighing_flow_required": "An Egyptian case is concluded through the weighing flow, not directly."
-      }
+      },
+      "decided_by_denial": "A denial was untrue and the scale has wavered once: {{verdict}}"
     },
     "duat_stage": {
       "EMBALMING": "Being embalmed",
@@ -8229,7 +8230,7 @@
       "mortal_sin_unrepented": "The admitted evidence holds an unrepented mortal sin: the verdict can only be Failed.",
       "no_mortal_sin": "Every admitted sin is venial or absolved: not hell. Give Purgatory.",
       "unbaptised_no_purgatory": "This soul is unbaptised or was born before Christ: not Purgatory, which holds those who died in grace. With no heavier sin give Passed (Limbo); otherwise Failed.",
-      "untruthful_confession": "A denial in the negative confession was recorded as untrue: the verdict can’t be Passed. Let the scale waver to weigh again.",
+      "untruthful_confession": "A denial was recorded as untrue, so the verdict cannot be Passed. If the scale has not wavered yet, it may waver and weigh again.",
       "five_heinous_must_fail": "The offence is one of the five heinous crimes: the verdict cannot be passed.",
       "wavering_used": "The scale has wavered once already: judge now. It cannot be weighed or heard again.",
       "retry_needs_lead": "This case has been heard again twice; another rehearing must be sealed by the hall administrator.",

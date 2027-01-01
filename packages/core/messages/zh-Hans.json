@@ -2772,7 +2772,8 @@
         "weighing_wavers": "天平摇摆的旧处置不执行：另开一次称量。",
         "approval_flow_required": "原审须经审批流程结案，不能直接结案。",
         "weighing_flow_required": "埃及的案子须经称心流程结案，不能直接结案。"
-      }
+      },
+      "decided_by_denial": "有不实的告白，天平已摇摆过一次：{{verdict}}"
     },
     "duat_stage": {
       "EMBALMING": "木乃伊制作中",
@@ -8229,7 +8230,7 @@
       "mortal_sin_unrepented": "已采信的证据里有未悔的大罪：只能判不通过。",
       "no_mortal_sin": "已采信的罪都是小罪或已告解的大罪：不能判下地狱，应判炼狱。",
       "unbaptised_no_purgatory": "这个灵魂未受洗或生于基督之前：不能判炼狱（炼狱只收死于恩宠的人）。无更重的罪判通过（入林勃），有则判不通过。",
-      "untruthful_confession": "有否定告白记为「不实」：不能判通过。可判天平摇摆，另开一次称量。",
+      "untruthful_confession": "有否定告白记为「不实」：不能判通过。天平还没有摇摆过的，可判天平摇摆，另开一次称量。",
       "five_heinous_must_fail": "罪目是五逆：直入阿鼻，不能判通过。",
       "wavering_used": "天平已经摇摆过一次，这次必须判：不能再重称，也不能退回重审。",
       "retry_needs_lead": "这件案子已经重审过两次，再重审要由殿管理员落印。",

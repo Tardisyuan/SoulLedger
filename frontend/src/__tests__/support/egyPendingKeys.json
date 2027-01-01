@@ -195,6 +195,7 @@
   "judgment.wangsi.tab_held",
   "judgment.wangsi.tab_pending",
   "judgment.wangsi.tab_reviewed",
+  "judgment.weighing.decided_by_denial",
   "judgment.weighing.errors.weighing_rejected",
   "judgment.weighing.wavering_hint",
   "judgment.withdraw_conclusion.button_early_death",
