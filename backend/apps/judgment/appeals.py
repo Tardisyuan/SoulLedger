@@ -278,7 +278,7 @@ def _told_today(judgment) -> bool:
     the queue all the same. Read the notices instead if that matters."""
     return JudgmentAppeal.all_objects.filter(
         judgment_id=judgment.pk, status=AppealStatus.WITHDRAWN, claimed_at__isnull=True,
-        created_at__gte=timezone.now() - timedelta(days=1)).exists()
+        create_time__gte=timezone.now() - timedelta(days=1)).exists()
 
 
 def _notify(user_ids, kind, appeal, judgment, visible=None):

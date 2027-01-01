@@ -107,7 +107,7 @@ def test_an_unrepented_mortal_sin_is_a_reason_only_where_an_admitted_demerit_is_
     with SoulRecord.batch():
         record = SoulRecord.objects.create(soul=case.soul, record_type="DEMERIT", category=RecordCategory.DECEPTION,
                                            weight=5, description="d", event_year=1300, sin_gravity=gravity)
-    EvidenceAdmission.objects.create(judgment=case, record_id=record.pk, admitted=admitted, tenant=eu)
+    EvidenceAdmission.objects.create(judgment=case, record_id=record.pk, admitted=admitted, reason="" if admitted else "r", tenant=eu)
     try:
         check(case, Verdict.FAILED, Civilization.EUROPEAN, reasons=["MORTAL_SIN"], note="", account="", curability="",
               required=True)

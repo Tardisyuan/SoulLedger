@@ -478,7 +478,7 @@ def test_refiling_a_withdrawn_appeal_does_not_tell_the_hall_again(case, django_c
             assert filed.status_code == 201, filed.data
             assert case["client"].post(f"{MINE}{filed.data['id']}/withdraw/").status_code == 200
     assert _appeal_notices("appeal_filed").count(case["reviewer"].username) == 1
-    JudgmentAppeal.all_objects.update(created_at=timezone.now() - timedelta(days=2))
+    JudgmentAppeal.all_objects.update(create_time=timezone.now() - timedelta(days=2))
     with django_capture_on_commit_callbacks(execute=True):
         assert _file(case).status_code == 201
     assert _appeal_notices("appeal_filed").count(case["reviewer"].username) == 2

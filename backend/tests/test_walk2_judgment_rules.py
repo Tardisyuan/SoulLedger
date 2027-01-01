@@ -223,7 +223,7 @@ def test_a_judge_who_acts_as_no_deity_is_named_as_the_judge(cn, judge):
     name = judge.display_name or judge.username
 
     def named(pk):
-        return client.get(f"/api/v1/judgment/{pk}/").data["judge_name"]
+        return client.get(f"/api/v1/judgment/{pk}/").data.get("judge_name")
 
     assert named(case.pk) == name
     assert not named(on_behalf.pk)

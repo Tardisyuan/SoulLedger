@@ -231,7 +231,7 @@ def test_the_approval_page_reads_the_term_and_its_reason(cn_judge, cn_realms, cn
     case = _case(cn_tenant)
     assert _conclude(cn_judge, case, term_years=101, term_reason="屡犯不改").status_code == 200
     case.refresh_from_db()
-    flow = ApprovalWorkflow.all_objects.create(soul=case.soul, judgment=case, workflow_name="复核", tenant=cn_tenant)
+    flow = ApprovalWorkflow.all_objects.get(judgment=case)
     assert ApprovalWorkflowSerializer().get_sentence(flow) == {
         "sentence_years": 101, "default_term_years": 10, "is_eternal": False, "term_reason": "屡犯不改"}
 
@@ -364,9 +364,9 @@ def test_the_picked_offence_decides_the_default_realm_and_its_default_term(cn_ju
     """复查 N1:理由在落印层里才选,去处与默认年数跟着它变。Mutation: 不读 `fail_reason` → 仍是第二殿、10 年。"""
     case = _case(cn_tenant)
     plain = _options(cn_judge, case, "FAILED").data
-    assert (plain["default_realm_id"], plain["default_term_years"]) == (str(cn_realms["hell2"].pk), 10)
+    assert (str(plain["default_realm_id"]), plain["default_term_years"]) == (str(cn_realms["hell2"].pk), 10)
     picked = _options(cn_judge, case, "FAILED", fail_reason="ENVY").data
-    assert (picked["default_realm_id"], picked["default_term_years"]) == (str(cn_realms["hell5"].pk), 40)
+    assert (str(picked["default_realm_id"]), picked["default_term_years"]) == (str(cn_realms["hell5"].pk), 40)
     case.refresh_from_db()
     assert not case.offence  # 只是问一问,不写
 

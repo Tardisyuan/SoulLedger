@@ -51,12 +51,12 @@ def block_for(node, user) -> tuple[str, dict] | None:
         return "already_handled", {"handled_by": handled_by(node)}
     if check_permission(user, "workflow.approve") and node.can_approve(user):
         return None
+    if user.pk in stand_in.upheld_by_ids(node.workflow):  # also in `recused_ids`: the nearer reason first
+        return "upheld_on_review", {}
     if user.pk in stand_in.recused_ids(node.workflow):
         return "original_judge", {}
     if user.pk in stand_in.signed_elsewhere(node):
         return "signed_elsewhere", {}
-    if user.pk in stand_in.upheld_by_ids(node.workflow):
-        return "upheld_on_review", {}
     if node.timed_out_at is not None:
         return "deadline_passed", {}
     return "permission_changed", {}

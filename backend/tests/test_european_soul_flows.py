@@ -167,7 +167,8 @@ def test_a_term_served_out_ends_the_purgatory_review_still_running(eu, django_ca
     """It used to stay IN_PROGRESS for a soul in heaven, every stop still approvable to no effect (复查 3 小4)."""
     michael = sp.officer("eu_review_judge", "JUDGE", eu)
     starter = sp.officer("eu_review_starter", "MODERATOR", eu)
-    soul = _standing_in(eu, "EU_PURGATORY", "PURGATORY", sentence_years=1)
+    soul = _standing_in(eu, "EU_PURGATORY", "PURGATORY", sentence_years=1,
+                        executed_at=timezone.now() - datetime.timedelta(days=400))
     _realm(eu, "EU_HEAVEN", "BLISS")
     flow = _start(soul, "PURGATORY_REVIEW")
     ApprovalWorkflow.objects.filter(pk=flow.pk).update(create_user=starter)
