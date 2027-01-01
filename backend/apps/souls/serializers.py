@@ -978,7 +978,8 @@ class SoulSerializer(ArchiveSerializerMixin, FieldPermissionMixin, serializers.M
                 and self.instance.duat_passage != Soul.DuatPassage.EARLY_DEATH
                 and self.instance.current_state != SoulState.ALIVE):
             raise serializers.ValidationError({"duat_passage": [
-                "An early death is recorded before death; this soul's case has already opened."]})
+                "An early death is recorded before death; this soul's case has already opened."]},
+                code="early_death_after_opening")
         today = hall_today(self.instance.tenant if self.instance is not None else self._hall_of(attrs))
         if (attrs.get("duat_passage") == Soul.DuatPassage.EARLY_DEATH
                 and getattr(self.instance, "duat_passage", "") != Soul.DuatPassage.EARLY_DEATH):

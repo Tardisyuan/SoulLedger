@@ -879,7 +879,8 @@
       "NAMELESS": "Nameless",
       "IMPROPER_BURIAL": "Improper burial",
       "help": "Proper burial: after 70 days of embalming the soul sets out for the Hall of Two Truths; the judgment can’t be claimed before then. Infant or early death: under 14, marked by the hall administrator before the death is registered; not judged, and goes straight to the Field of Reeds. The nameless do not enter the underworld, and an improper burial (body not intact, no spells) cannot complete the journey: both judgments stay held.",
-      "not_an_early_death": "By its recorded birth date this soul has turned 14, or it has no birth date; it cannot be marked an early death."
+      "not_an_early_death": "By its recorded birth date this soul has turned 14, or it has no birth date; it cannot be marked an early death.",
+      "early_death_after_opening": "An early death is marked before the death is recorded; this soul’s case has already opened."
     },
     "baptism": {
       "label": "Baptism",
@@ -3857,7 +3858,11 @@
     "cancel_flow_body_in_realm": "In the {{realm}} segment now running, the current and later stations are marked skipped and the flow ends now. Stations already passed stay as they are.",
     "cancel_flow_note": "Open “pick stations” tasks for other realms are withdrawn and each realm is told.",
     "workflow_running": "The approval flow is still running: this judgment ends when the flow finishes or is rejected. To stop early, cancel the cross-realm judgment.",
-    "join_locked": "The approval flow isn’t running, so no new seat; while it runs, a new realm can only go last"
+    "join_locked": "The approval flow isn’t running, so no new seat; while it runs, a new realm can only go last",
+    "seat_refusals": {
+      "seat_taken": "This hall already has a seat; each hall sits once on a bench",
+      "actor_cannot_sit": "That figure can’t hold this seat; choose another"
+    }
   },
   "users": {
     "title": "User Management",

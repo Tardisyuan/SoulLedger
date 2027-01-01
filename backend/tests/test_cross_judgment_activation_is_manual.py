@@ -118,6 +118,13 @@ def test_adding_participants_does_not_activate_and_a_second_one_fits(bench):
     j.refresh_from_db()
     assert j.status == JudgmentStatus.PROPOSED
 
+    # A hall sits once: refused with a code the screens translate, without the hall's own code in the sentence.
+    again = bench["initiator"].post(
+        f"{BASE}{j.pk}/participate/", {"participant_tenant": bench["eg"].pk, "role": "ADVISOR"}, format="json"
+    )
+    assert (again.status_code, again.data["code"]) == (400, "seat_taken")
+    assert bench["eg"].code not in again.data["detail"]
+
 
 @pytest.mark.django_db
 def test_the_service_alone_does_not_activate_either(bench):

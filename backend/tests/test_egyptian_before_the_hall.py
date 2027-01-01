@@ -143,6 +143,7 @@ def test_early_death_cannot_be_recorded_once_the_case_has_opened(eg_tenant, admi
     case = dead.die(death_date=date.today())
     res = client.patch(f"/api/v1/souls/{dead.pk}/", {"duat_passage": "EARLY_DEATH"}, format="json")
     assert res.status_code == 400 and "duat_passage" in field_errors(res)
+    assert [e["code"] for e in res.data["errors"]] == ["early_death_after_opening"]
     case.refresh_from_db()
     assert case.duat_stage == DuatStage.NAMELESS and not case.is_final
     alive = _soul(eg_tenant)

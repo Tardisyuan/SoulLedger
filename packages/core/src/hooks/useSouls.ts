@@ -146,8 +146,10 @@ export function useUpdateSoul() {
     },
     onError: (error) => {
       // 早夭:按出生日期已满 14 岁或没有出生日期(服务端按殿的今天算),说清楚为什么没存下。
-      const tooOld = problemErrors(error).some((e) => e.code === "not_an_early_death");
-      notify(tooOld ? "souls.duat_passage.not_an_early_death" : "souls.detail.error_update", "error");
+      // 案子已开的灵魂不能再补标(`early_death_after_opening`)。
+      const refused = (["not_an_early_death", "early_death_after_opening"] as const).find((code) =>
+        problemErrors(error).some((e) => e.code === code));
+      notify(refused ? `souls.duat_passage.${refused}` : "souls.detail.error_update", "error");
     },
   });
 }

@@ -620,6 +620,11 @@ class ProblemCode(StrEnum):
     STAR_NOT_ALLOWED = "star_not_allowed"
     TIMEOUT = "timeout"
     READ_ONLY = "read_only"
+    # Refusals that used to carry an English sentence only (recheck 2027-01-01, R2-小1).
+    SEAT_TAKEN = "seat_taken"
+    ACTOR_CANNOT_SIT = "actor_cannot_sit"
+    EARLY_DEATH_AFTER_OPENING = "early_death_after_opening"
+    ETERNAL_NO_CAPACITY = "eternal_no_capacity"
     EXECUTION_ERROR = "execution_error"
 
 

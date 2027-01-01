@@ -176,6 +176,14 @@ class ResidenceReturnBlockedError(Exception):
         )
 
 
+class SeatRefusedError(ValueError):
+    """入席被拒的两种人能改的原因,带码(视图照 `code` 答 400);话里不写殿代码。"""
+
+    def __init__(self, code, message):
+        super().__init__(message)
+        self.code = code
+
+
 class OrderLockedError(ValueError):
     """跨域审判的各域顺序在审批流程生成之后锁定(第四十三批):流程按这个顺序建了各域的段。
     入席例外(2026-10-18 用户决定):流程还在走时可以入席,新域接在最后一段之后(`add_participant`);
@@ -1148,12 +1156,12 @@ class CrossTenantJudgmentService:
         if participant_tenant.pk == judgment.initiating_tenant_id:
             raise ValueError("The initiating hall does not take a seat on its own bench")
         if judgment.participants.filter(participant_tenant=participant_tenant, is_deleted=False).exists():
-            raise ValueError(f"{participant_tenant.code} already has a seat on this bench")
+            raise SeatRefusedError("seat_taken", "This hall already has a seat on this bench")
         if workflow is not None and not (running and workflow.segments.exists()):
             raise OrderLockedError()
         if participant_actor is not None and not CrossTenantJudgmentService.seatable_actors(
                 participant_tenant, role).filter(pk=participant_actor.pk).exists():
-            raise ValueError(f"That actor cannot hold a {role} seat for {participant_tenant.code}")
+            raise SeatRefusedError("actor_cannot_sit", "That actor cannot hold this seat for the invited hall")
         CrossTenantJudgmentService._check_node_order(judgment, participant_tenant, role, node_order)
         if running and node_order is not None and judgment.participants.filter(
                 is_deleted=False, node_order__gt=node_order).exists():

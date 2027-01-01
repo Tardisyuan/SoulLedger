@@ -229,6 +229,19 @@ describe("useUpdateSoul behavior", () => {
   });
 });
 
+describe("useUpdateSoul refusals", () => {
+  it.each(["not_an_early_death", "early_death_after_opening"])("names %s", async (code) => {
+    const errors = [{ field: "duat_passage", code, detail: "English" }];
+    (soulsApi.update as jest.Mock).mockRejectedValueOnce({ response: { status: 400, data: { errors } } });
+    const { wrapper } = createWrapper();
+    const { result } = renderHook(() => useUpdateSoul(), { wrapper });
+    await act(async () => {
+      result.current.mutate({ id: "soul-1", data: { duat_passage: "EARLY_DEATH" } });
+    });
+    await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith(`souls.duat_passage.${code}`, "error"));
+  });
+});
+
 describe("useDeleteSoul behavior", () => {
   it("calls soulsApi.delete with the soul id and the reason", async () => {
     const { wrapper } = createWrapper();
