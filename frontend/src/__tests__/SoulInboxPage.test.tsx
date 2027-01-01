@@ -488,7 +488,7 @@ it("saving a template saves the template and sends nothing from the reply box", 
 it("a title the hall already has is refused on the title field, and the list says who wrote each template", async () => {
   asRole("soul_inbox.read", "soul_inbox.reply");
   templatesMock.list.mockResolvedValue({
-    data: [{ id: "t1", title: "收悉", body: "已收悉。", created_by_name: "崔珏", created_at: "", updated_at: "" }],
+    data: [{ id: "t1", title: "收悉", body: "已收悉。", created_by_name: "崔珏", can_delete: false, created_at: "", updated_at: "" }],
   });
   templatesMock.create.mockRejectedValue(
     http(400, { code: "invalid", detail: "x", errors: [{ field: "title", code: "unique", detail: "本殿已有同名的模板。" }] })
@@ -496,7 +496,11 @@ it("a title the hall already has is refused on the title field, and the list say
   renderPage();
   const thread = await openThread();
   fireEvent.click(await within(thread).findByRole("button", { name: tZh("soul_inbox.template.manage") }));
-  expect(await screen.findByText(tZh("soul_inbox.template.created_by", { name: "崔珏" }))).toBeInTheDocument();
+  // 别人建的:说是谁建的、只有那人能删,没有「删除」(4-S9)。
+  expect(
+    await screen.findByText(`${tZh("soul_inbox.template.created_by", { name: "崔珏" })} · ${tZh("soul_inbox.template.not_yours")}`)
+  ).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: `${tZh("common.delete")} 收悉` })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: tZh("soul_inbox.template.new") }));
   const title = screen.getByLabelText(new RegExp(tZh("soul_inbox.template.title")));
   fireEvent.change(title, { target: { value: "收悉" } });
@@ -512,6 +516,7 @@ it("a thread that cannot load because the chat service is down says it is the ch
   renderPage();
   const thread = await openThread();
   expect(await within(thread).findByText(tZh("soul_inbox.errors.chat_unavailable"))).toBeInTheDocument();
+  expect(within(thread).queryByText(tZh("error.title"))).toBeNull();
 });
 
 it("sending the same words again after a failure reuses the txn id; different words get a new one", async () => {
@@ -542,7 +547,7 @@ it("sending the same words again after a failure reuses the txn id; different wo
 it("deleting a template asks for its title first — templates are hard-deleted, there is no bin", async () => {
   asRole("soul_inbox.read", "soul_inbox.reply");
   templatesMock.list.mockResolvedValue({
-    data: [{ id: "t1", title: "收悉", body: "已收悉。", created_at: "", updated_at: "" }],
+    data: [{ id: "t1", title: "收悉", body: "已收悉。", can_delete: true, created_at: "", updated_at: "" }],
   });
   templatesMock.remove.mockResolvedValue({ data: undefined });
   renderPage();

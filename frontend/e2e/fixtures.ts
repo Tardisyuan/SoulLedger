@@ -663,6 +663,7 @@ export const SOCIAL_PROFILE = {
   id: "profile-test-admin",
   user: TEST_USER.id,
   username: TEST_USER.username,
+  display_name: "",
   bio: "",
   avatar: null as string | null,
   followers_count: 0,
@@ -1034,7 +1035,7 @@ export const INBOX_STATE = { last_read_at: null as string | null, archived_at: n
 
 /** GET `/chat/inbox-templates/` — InboxReplyTemplateSerializer, not paginated. */
 export const INBOX_TEMPLATES = [
-  { id: "abcdabcd-abcd-4bcd-8bcd-abcdabcdab09", title: "收悉", body: "{{soul_name}}:{{hall_name}}已收悉。", created_at: "2026-09-18T00:00:00Z", updated_at: "2026-09-18T00:00:00Z" },
+  { id: "abcdabcd-abcd-4bcd-8bcd-abcdabcdab09", title: "收悉", body: "{{soul_name}}:{{hall_name}}已收悉。", can_delete: true, created_at: "2026-09-18T00:00:00Z", updated_at: "2026-09-18T00:00:00Z" },
 ];
 
 /** GET `/chat/inbox/:id/messages/` — InboxMessageSerializer, newest first. */

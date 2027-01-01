@@ -26,11 +26,15 @@ export function useRebirthQuota(enabled = true) {
 /** 格子的次序:六道按 `reincarnation.groups` 的顺序,「未归类」排最后。画哪几格由后端答的行决定(地府六道,希腊一格)。 */
 const STRIP_ORDER: readonly string[] = [...SIX_PATHS, "OTHER"];
 
-/** 一格里的数:有上限写「已用 / 上限」,不限写「已用 · 不限」。 */
-export function quotaUsedText(row: Pick<RebirthQuotaUsage, "limit" | "used">, t: (key: string, params?: Record<string, string>) => string): string {
-  return row.limit == null
-    ? t("rebirths.quota.used_unlimited", { used: String(row.used) })
-    : t("rebirths.quota.used_of", { used: String(row.used), limit: String(row.limit) });
+type Translate = (key: string, params?: Record<string, string>) => string;
+
+/** 「（待办 y）」:占着名额还没办转生的那几个;没有就是空串。 */
+export const heldNote = (held: number | undefined, t: Translate): string => (held ? t("rebirths.quota.held_note", { n: String(held) }) : "");
+
+/** 一格里的数:有上限写「已占 / 上限」,不限写「已占 · 不限」;占着还没办的另说一句。 */
+export function quotaUsedText(row: Pick<RebirthQuotaUsage, "limit" | "used" | "held">, t: Translate): string {
+  const used = { used: String(row.used) };
+  return (row.limit == null ? t("rebirths.quota.used_unlimited", used) : t("rebirths.quota.used_of", { ...used, limit: String(row.limit) })) + heldNote(row.held, t);
 }
 
 /**

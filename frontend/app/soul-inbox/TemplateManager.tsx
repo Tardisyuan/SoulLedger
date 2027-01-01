@@ -14,7 +14,7 @@ import { NameConfirmDialog } from "@/src/components/admin/NameConfirmDialog";
 
 /*
  * 殿司的回复模板(backend `InboxReplyTemplateViewSet`,每个动作要 `soul_inbox.reply`)。
- * 同一殿司的官员共用;占位符只有 `{{soul_name}}` / `{{hall_name}}`,在回复框里插入时替换
+ * 同一殿司的官员共用,谁都能改,删只归建它的人(`can_delete`);占位符只有 `{{soul_name}}` / `{{hall_name}}`,在回复框里插入时替换
  * (`renderTemplate`),模板本身不经过 Synapse。别的 `{{…}}` 服务端拒收,拒绝原文照出。
  */
 
@@ -107,6 +107,7 @@ export function TemplateManager({ isOpen, onClose }: { isOpen: boolean; onClose:
                     {tpl.created_by_name && (
                       <span className="block text-2xs text-[oklch(var(--color-ink-subtle))]">
                         {t("soul_inbox.template.created_by", { name: tpl.created_by_name })}
+                        {tpl.can_delete ? null : ` · ${t("soul_inbox.template.not_yours")}`}
                       </span>
                     )}
                   </span>
@@ -114,11 +115,13 @@ export function TemplateManager({ isOpen, onClose }: { isOpen: boolean; onClose:
                     aria-label={`${t("common.edit")} ${tpl.title}`}>
                     {t("common.edit")}
                   </Button>
-                  <Button type="button" size="sm" variant="secondary" loading={remove.isPending && remove.variables === tpl.id}
-                    aria-label={`${t("common.delete")} ${tpl.title}`}
-                    onClick={() => setDeleting(tpl)}>
-                    {t("common.delete")}
-                  </Button>
+                  {tpl.can_delete ? (
+                    <Button type="button" size="sm" variant="secondary" loading={remove.isPending && remove.variables === tpl.id}
+                      aria-label={`${t("common.delete")} ${tpl.title}`}
+                      onClick={() => setDeleting(tpl)}>
+                      {t("common.delete")}
+                    </Button>
+                  ) : null}
                 </li>
               ))}
             </ul>

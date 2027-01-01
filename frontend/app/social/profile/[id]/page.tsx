@@ -39,7 +39,7 @@ export default function UserProfilePage() {
 
   // 身份带(A5 个人页):题是人名,右栏「发帖 N」(资料里的 post_count)。
   usePlaque({
-    title: profile?.username,
+    title: profile?.display_name || profile?.username,
     meta: profile ? t("plaque.posts", { n: String(profile.post_count) }) : undefined,
   });
 

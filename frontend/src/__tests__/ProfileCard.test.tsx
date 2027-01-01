@@ -29,6 +29,7 @@ const ownProfile: UserProfile = {
   id: "profile-1",
   user: "user-1",
   username: "selfuser",
+  display_name: "",
   bio: "Existing bio",
   avatar: "http://localhost:8000/media/avatars/2026/09/abc.png",
   followers_count: 3,
@@ -42,6 +43,12 @@ describe("ProfileCard edit profile UI", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockUser = { id: "user-1" };
+  });
+
+  it("is titled with the display name, as the posts are signed, and not with the login name", () => {
+    render(<ProfileCard profile={{ ...otherProfile, display_name: "孟婆" }} />);
+    expect(screen.getAllByText("孟婆").length).toBeGreaterThan(0);
+    expect(screen.queryByText("otheruser")).not.toBeInTheDocument();
   });
 
   it("shows an edit-profile entry point on the current user's own profile", () => {

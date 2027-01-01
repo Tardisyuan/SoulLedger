@@ -4,6 +4,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { tenantsApi, type HallOverviewRow } from "@soulledger/core/api";
 import { tenantKeys } from "@soulledger/core/query_keys";
 import { quotaIsFull } from "@soulledger/core/api/reincarnation";
+import { quotaUsedText } from "@/src/components/souls/RebirthQuota";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { DataTable } from "@/components/ui/data-table";
 import { PageShell } from "@/src/components/ui/PageShell";
@@ -178,7 +179,7 @@ function HallsOverviewContent() {
   );
 }
 
-/** 本月转世(第五十一批写法):有上限或本月办过的道才写;满了加「已满」。殿的文明不轮回(埃及)时写「不适用」。 */
+/** 本月转世(第五十一批写法):有上限或本月占了名额的道才写;满了加「已满」。殿的文明不轮回(埃及)时写「不适用」。 */
 function RebirthCell({ row, link }: { row: HallOverviewRow; link: (children: React.ReactNode) => React.ReactNode }) {
   const { t } = useI18n();
   if (row.civilization === "EGYPTIAN") return <MissingValue kind="inapplicable" />;
@@ -192,9 +193,7 @@ function RebirthCell({ row, link }: { row: HallOverviewRow; link: (children: Rea
           <span key={q.rebirth_form} data-quota-form={q.rebirth_form} className="inline-flex items-center gap-1">
             {t(`reincarnation.forms.${q.rebirth_form}`)}{" "}
             <span className="font-mono tabular-nums">
-              {q.limit == null
-                ? t("rebirths.quota.used_unlimited", { used: String(q.used) })
-                : t("rebirths.quota.used_of", { used: String(q.used), limit: String(q.limit) })}
+              {quotaUsedText(q, t)}
             </span>
             {quotaIsFull(q) ? <Badge tone="ink">{t("rebirths.quota.full_badge")}</Badge> : null}
           </span>

@@ -168,14 +168,16 @@ export function QueryError({ onRetry, detail, error }: QueryErrorProps) {
   const { t } = useI18n();
   const status = responseStatus(error);
   if (status === 403) return <PermissionDenied />;
-  // 找不到和太频繁都不是系统出错:标题是 ink,各说各的;找不到的再试也还是找不到,不给「重新载入」。
+  // 找不到、太频繁、说得出名字的那一样连不上,都不是系统出错:标题是 ink,各说各的;找不到的再试也还是找不到,不给「重新载入」。
   const wait = retryAfterSeconds(error);
   const [title, body] =
     status === 404
       ? [t("error.not_found"), t("error.not_found_body")]
       : status === 429
         ? [t("error.throttled"), wait ? t("error.throttled_wait", { n: String(wait) }) : t("error.throttled_body")]
-        : [null, detail || t("error.description")];
+        : status === 503 && detail
+          ? [detail, t("error.throttled_body")] // 连不上的是哪一样,调用方说得出来:那就是标题(4-S10)
+          : [null, detail || t("error.description")];
 
   return (
     <div role="alert" data-query-error="" className="border-t border-[oklch(var(--color-line))] py-8">

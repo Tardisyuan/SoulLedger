@@ -13,7 +13,7 @@ import { useTenant } from "@/src/contexts/TenantContext";
 import { useToast } from "@/src/contexts/ToastContext";
 import { Switch } from "@/src/components/ui/Switch";
 import { SIX_PATHS } from "@/src/components/souls/RebirthFormSelect";
-import { REBIRTH_QUOTA_KEY, useRebirthQuota } from "@/src/components/souls/RebirthQuota";
+import { heldNote, REBIRTH_QUOTA_KEY, useRebirthQuota } from "@/src/components/souls/RebirthQuota";
 import { cn } from "@/lib/utils";
 import { userKeys } from "@soulledger/core/query_keys";
 import { BaseModal } from "@/src/components/ui/Modal";
@@ -107,7 +107,7 @@ export function TenantSettingsDialog({ tenant, onClose }: { tenant: Tenant; onCl
     soulEmailSelf: tenant.settings?.[SOUL_EMAIL_SELF_SERVICE_SETTING] !== false,
   });
   const [errors, setErrors] = useState<Partial<Record<FieldName, string>>>({});
-  // 转世配额(第五十一批 Q-1):初值是这一殿 `settings` 里存的上限;「本月已办」取 `/reincarnation/quota/`,
+  // 转世配额(第五十一批 Q-1):初值是这一殿 `settings` 里存的上限;「本月已占」取 `/reincarnation/quota/`,
   // 那个接口只答调用者自己的殿 —— 改的是别的殿时不画这一列,免得把自己殿的数写到别人名下。
   // 埃及、欧洲没有转世,整段不画,也不发这个字段。
   const { tenantCode } = useTenant();
@@ -120,7 +120,7 @@ export function TenantSettingsDialog({ tenant, onClose }: { tenant: Tenant; onCl
   const [quota, setQuota] = useState<Record<string, string>>(quotaStart);
   const ownHall = tenantCode === tenant.code;
   const quotaUsage = useRebirthQuota(rebirth && ownHall);
-  const usedOf = (form: string) => quotaUsage.data?.find((r) => r.rebirth_form === form)?.used;
+  const usageOf = (form: string) => quotaUsage.data?.find((r) => r.rebirth_form === form);
   // 安全 · 两步验证(A12):每角色一行,开关写 `mfa_required_roles`。行从 /tenants/{code}/mfa-roles/ 来;
   // 没拉到就不发这个字段,免得把一份空清单写进去。
   const mfaRoles = useQuery({ queryKey: tenantKeys.mfaRoles(tenant.code), queryFn: () => tenantsApi.mfaRoles(tenant.code).then((r) => r.data) });
@@ -306,8 +306,8 @@ export function TenantSettingsDialog({ tenant, onClose }: { tenant: Tenant; onCl
           <p role="alert" className="text-xs text-[oklch(var(--color-danger))]">{errors.dispatch_enabled}</p>
         ) : null}
 
-        {/* 转世配额 (第五十一批 Q-1):每道一行,道 / 每月上限 / 本月已办;跟整页一起保存。
-            调到比已办还低不拦,旁边说一句;0 是「本月不办这一道」,也说一句。 */}
+        {/* 转世配额 (第五十一批 Q-1):每道一行,道 / 每月上限 / 本月已占(待办几个);跟整页一起保存。
+            调到比已占还低不拦,旁边说一句;0 是「本月不办这一道」,也说一句。 */}
         {rebirth ? (
           <section className="flex flex-col gap-3 border-t border-[oklch(var(--color-block))] pt-6" data-testid="tenant-rebirth-quota">
             <h3 className="m-0 font-[family-name:var(--font-title)] text-lg text-[oklch(var(--color-ink))]">{t("tenants.settings.rebirth_quota_title")}</h3>
@@ -326,7 +326,8 @@ export function TenantSettingsDialog({ tenant, onClose }: { tenant: Tenant; onCl
               <tbody>
                 {quotaForms.map((form) => {
                   const limit = parseQuotaLimit(quota[form]);
-                  const used = usedOf(form);
+                  const usage = usageOf(form);
+                  const used = usage?.used;
                   const note =
                     limit === undefined
                       ? t("tenants.settings.rebirth_quota_invalid")
@@ -365,7 +366,7 @@ export function TenantSettingsDialog({ tenant, onClose }: { tenant: Tenant; onCl
                       </td>
                       {ownHall ? (
                         <td className="py-2 text-right font-mono text-xs tabular-nums text-[oklch(var(--color-ink-muted))]">
-                          {used ?? <MissingValue kind="unrecorded" />}
+                          {usage ? `${usage.used}${heldNote(usage.held, t)}` : <MissingValue kind="unrecorded" />}
                         </td>
                       ) : null}
                     </tr>

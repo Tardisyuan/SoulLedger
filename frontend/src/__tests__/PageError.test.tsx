@@ -218,6 +218,16 @@ describe("QueryError · 403", () => {
     expect(screen.getByText("error.throttled_body")).toBeInTheDocument();
   });
 
+  it("a 503 whose cause the caller can name is titled by it, not by a system error; without one it stays as it was", () => {
+    const error = { response: { status: 503 } };
+    const { rerender } = render(<QueryError onRetry={() => {}} detail="Chat is down" error={error} />);
+    expect(screen.getByText("Chat is down")).toBeInTheDocument();
+    expect(screen.getByText("error.throttled_body")).toBeInTheDocument();
+    expect(screen.queryByText("Server Error")).not.toBeInTheDocument();
+    rerender(<QueryError onRetry={() => {}} error={error} />);
+    expect(screen.getByText("Server Error")).toBeInTheDocument();
+  });
+
   it("any other failure stays the query error", () => {
     render(<QueryError onRetry={() => {}} error={{ response: { status: 500 } }} />);
     expect(document.querySelector("[data-query-error]")).not.toBeNull();

@@ -14,12 +14,13 @@ import type { UserProfile } from "@soulledger/core/api";
  * 右侧标题字体 28/36/600 的名字、15/24 ink-muted 简介、计数行(等宽 600 数字 + 标签,间距 24);
  * 右端 48 高主按钮「＋ 关注」,自己的页面是「编辑资料」。
  *
- * 名字是 `username`:`UserProfileSerializer` 没有显示名字段。v1 的「查看全部帖子」链接撤了 ——
+ * 名字是显示名,没设的才是登录名 —— 与帖子上的署名同一个。v1 的「查看全部帖子」链接撤了 ——
  * 这张卡只出现在个人页上,那个链接指向的就是这一页。
  */
 export function ProfileCard({ profile }: { profile: UserProfile }) {
   const { t } = useI18n();
   const { user } = useTenant();
+  const name = profile.display_name || profile.username;
   const isOwnProfile = user && String(user.id) === String(profile.user);
   const [isEditOpen, setIsEditOpen] = useState(false);
 
@@ -34,15 +35,15 @@ export function ProfileCard({ profile }: { profile: UserProfile }) {
       {profile.avatar ? (
         <img
           src={profile.avatar}
-          alt={profile.username}
+          alt={name}
           className="size-18 shrink-0 rounded-full object-cover"
         />
       ) : (
-        <Avatar name={profile.username} size={72} />
+        <Avatar name={name} size={72} />
       )}
       <div className="flex min-w-0 flex-1 flex-col gap-2">
-        <h2 className="truncate font-title text-lg text-[oklch(var(--color-ink))]" title={profile.username}>
-          {profile.username}
+        <h2 className="truncate font-title text-lg text-[oklch(var(--color-ink))]" title={name}>
+          {name}
         </h2>
         {profile.bio && (
           <p className="whitespace-pre-wrap text-md font-normal text-[oklch(var(--color-ink-muted))]">{profile.bio}</p>

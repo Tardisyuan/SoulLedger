@@ -80,7 +80,7 @@ describe("本月配额 (第五十一批 Q-2)", () => {
         { rebirth_form: "ANIMAL", limit: null, used: 0 },
         { rebirth_form: "DIVINE", limit: 20, used: 20 },
         { rebirth_form: "HUMAN", limit: null, used: 412 },
-        { rebirth_form: "HUNGRY_GHOST", limit: 40, used: 31 },
+        { rebirth_form: "HUNGRY_GHOST", limit: 40, used: 31, held: 2 },
         { rebirth_form: "HELL_BEING", limit: 0, used: 0 },
       ],
     });
@@ -94,7 +94,10 @@ describe("本月配额 (第五十一批 Q-2)", () => {
     expect(cell("HELL_BEING")).toHaveAttribute("data-full", "true");
     expect(cell("HUMAN")).toHaveTextContent(tZh("rebirths.quota.used_unlimited", { used: "412" }));
     expect(cell("HUMAN")).not.toHaveAttribute("data-full");
-    expect(cell("HUNGRY_GHOST")).toHaveTextContent(tZh("rebirths.quota.used_of", { used: "31", limit: "40" }));
+    expect(cell("HUNGRY_GHOST")).toHaveTextContent(
+      tZh("rebirths.quota.used_of", { used: "31", limit: "40" }) + tZh("rebirths.quota.held_note", { n: "2" })
+    );
+    expect(cell("HUMAN")).not.toHaveTextContent("待办"); // 没有占着没办的就不提
     expect(cell("HUNGRY_GHOST")).not.toHaveTextContent(tZh("rebirths.quota.full_badge"));
     // 第三十批:一个都还没办的道写成一句话,不写「0 · 不限」;0 上限的那道是「已满」,照旧写数。
     expect(cell("ASURA")).toHaveTextContent(tZh("rebirths.quota.none_unlimited"));

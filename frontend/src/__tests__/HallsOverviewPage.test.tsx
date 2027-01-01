@@ -35,7 +35,7 @@ const row = (over: Partial<HallOverviewRow> = {}): HallOverviewRow => ({
   todo: { approvals: 3, dispatch_proposals: 0, cooldowns: 2, letters_awaiting: 3, total: 8 },
   judgments: { at_city_god: 5, held: 2, claimed: 14, unclaimed: 6 },
   rebirth_quota: [
-    { rebirth_form: "DIVINE", limit: 20, used: 18 },
+    { rebirth_form: "DIVINE", limit: 20, used: 18, held: 2 },
     { rebirth_form: "HUMAN", limit: 20, used: 20 },
     { rebirth_form: "ANIMAL", limit: null, used: 4 },
     { rebirth_form: "HUNGRY_GHOST", limit: null, used: 0 },
@@ -73,6 +73,9 @@ describe("各殿概况", () => {
     expect(parts).toHaveTextContent("halls.overview.todo_letters(3)");
     expect(parts).not.toHaveTextContent("todo_dispatch");
     expect(within(diyu).getByText("rebirths.quota.full_badge").closest("[data-quota-form]")).toHaveAttribute("data-quota-form", "HUMAN");
+    // 占着还没办的另说一句,不混进「已办」(4-N3);没有的不提。
+    expect(diyu.querySelector('[data-quota-form="DIVINE"]')).toHaveTextContent("rebirths.quota.held_note(2)");
+    expect(diyu.querySelector('[data-quota-form="HUMAN"]')).not.toHaveTextContent("held_note");
     // 不限且本月没办过的道不写
     expect(diyu.querySelector('[data-quota-form="HUNGRY_GHOST"]')).toBeNull();
     expect(within(rowOf("EG_DUAT")).getByText("common.value.inapplicable")).toBeInTheDocument();
