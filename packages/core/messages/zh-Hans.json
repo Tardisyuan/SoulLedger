@@ -3505,7 +3505,8 @@
       },
       "off_shape": "{{n}} 个界域在此图上没有位置,见树表",
       "no_stops": "还没有行程记录",
-      "load_failed": "行程加载失败"
+      "load_failed": "行程加载失败",
+      "state_off_road": "不经过"
     },
     "table": {
       "col_name": "名称",

@@ -432,6 +432,17 @@ describe("Egypt's seven approaches are a passage, not a station (batch 34)", () 
     expect(svg.querySelector('.edge[data-from="EG_DUAT_ENTRY"][data-to="EG_HALL_TWO_TRUTHS"]')).not.toBeNull();
     expect(svg.querySelectorAll('.edge[data-from="EG_SEVEN_ARRWT"], .edge[data-to="EG_SEVEN_ARRWT"]')).toHaveLength(0);
   });
+  it("in the Field of Reeds the twenty-one gates are behind and the annihilation is off the road (recheck 2, 12)", () => {
+    const s = mapStates(map("eg"), pathVisits([
+      { realm_code: "EG_DUAT_ENTRY", left_at: "2026-01-01" },
+      { realm_code: "EG_HALL_TWO_TRUTHS", left_at: "2026-01-02" },
+      { realm_code: "EG_AARU", left_at: null },
+    ]));
+    expect(s.nodes.get("EG_TWENTYONE_SEBKHET")).toBe("walked");
+    const stillAhead = [...s.nodes].filter(([id, state]) => state === "ahead" && s.reachable!.has(id));
+    expect(stillAhead).toEqual([]);
+    expect(s.reachable!.has("EG_ANNIHILATION")).toBe(false);
+  });
   it("lit once the hall after it is reached, with no record of its own; dark before", () => {
     const svg = map("eg");
     const palette = readPalette(svg)!;
@@ -444,6 +455,7 @@ describe("Egypt's seven approaches are a passage, not a station (batch 34)", () 
     paintStates(svg, reached, palette);
     expect(band().getAttribute("stroke")).toBe(palette.walked);
     const before = mapStates(svg, pathVisits([{ realm_code: "EG_DUAT_ENTRY", left_at: null }]));
+    expect([...before.reachable!]).toEqual(expect.arrayContaining(["EG_ANNIHILATION", "EG_TWENTYONE_SEBKHET", "EG_AARU"]));
     expect(before.nodes.get("EG_SEVEN_ARRWT")).toBe("ahead");
     paintStates(svg, before, palette);
     expect(band().getAttribute("stroke")).toBe(palette.ahead);

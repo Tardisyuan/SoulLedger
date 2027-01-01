@@ -3505,7 +3505,8 @@
       },
       "off_shape": "{{n}} realms have no place on this shape — see the table",
       "no_stops": "No stops recorded yet",
-      "load_failed": "The route failed to load"
+      "load_failed": "The route failed to load",
+      "state_off_road": "Not on this road"
     },
     "table": {
       "col_name": "Name",
