@@ -10,17 +10,11 @@ import type { components } from "./generated/schema";
 
 export type TodoItem = components["schemas"]["TodoItem"];
 export type TodoGroup = components["schemas"]["TodoGroup"];
-/**
- * Spelled out until the schema is regenerated (Design 第四十批); once it is, each intersection is a no-op:
- * `sentence_changes` (O-f), a row's `request_kind`, a dispatch's `status` (O-f).
- */
-export type Todo = components["schemas"]["Todo"] & { sentence_changes?: TodoGroup; pick_nodes?: TodoGroup };
+export type Todo = components["schemas"]["Todo"];
 export type TodoItemDetail = components["schemas"]["TodoItemDetail"];
 export type SignerCandidate = components["schemas"]["SignerCandidate"];
 export type OfficerPushToken = components["schemas"]["OfficerPushToken"];
-export type TodoFacts = components["schemas"]["TodoFacts"] & {
-  status?: string;
-};
+export type TodoFacts = components["schemas"]["TodoFacts"];
 /**
  * Per-kind row fields. A `pick` row (待我选站, 第四十三批): `title` is the soul, `target.id` the workflow; this
  * realm's `segment_order`, its stations to run / all (`go` / `total`), the convening hall (`realm` code, `hall`

@@ -13,13 +13,13 @@ import type { PaginatedResponse } from "./users";
  */
 type Schemas = components["schemas"];
 /** `can_reply` (feat-letters, 2026-11-01): false once the soul has been transferred to another hall — a reply
- *  then answers 409 `not_current_hall`. Hand-written and optional until the schema is regenerated. */
-export type InboxConversation = Schemas["OfficerInbox"] & { can_reply?: boolean };
+ *  then answers 409 `not_current_hall`. */
+export type InboxConversation = Schemas["OfficerInbox"];
 export type InboxMessage = Schemas["InboxMessage"];
 export type InboxFolderCounts = Schemas["InboxFolders"];
 export type InboxState = Schemas["InboxState"];
-/** `created_by_name`: who wrote it (null once that account is gone). Optional until the schema is regenerated. */
-export type InboxReplyTemplate = Schemas["InboxReplyTemplate"] & { readonly created_by_name?: string | null };
+/** `created_by_name`: who wrote it (empty once that account is gone). */
+export type InboxReplyTemplate = Schemas["InboxReplyTemplate"];
 /** An officer: a conversation's assignee, or one candidate in 「标给同僚」. */
 export type InboxOfficer = Schemas["InboxOfficer"];
 

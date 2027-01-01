@@ -19,9 +19,9 @@ export type SoulProfile = Schemas["SoulProfile"];
 export type SoulPost = Schemas["SoulPost"];
 /**
  * `can_delete`: mine, or any comment under my own post. `deleted_by_post_author`: only its writer still gets it, with
- * no content — the row says why it is gone. Hand-written and optional until the schema is regenerated.
+ * no content — the row says why it is gone.
  */
-export type SoulComment = Schemas["SoulComment"] & { can_delete?: boolean; deleted_by_post_author?: boolean };
+export type SoulComment = Schemas["SoulComment"];
 export type SoulSocialStatus = Schemas["SoulSocialStatus"];
 export type SoulReactionState = Schemas["SoulReactionState"];
 export type SoulReportResult = Schemas["SoulReportResult"];
@@ -30,7 +30,7 @@ export type SoulReactionType = Schemas["SoulReactionRequest"]["reaction_type"];
 export type SoulReportTarget = Schemas["SoulReportRequest"]["target_type"];
 export type SoulReportReason = Schemas["SoulReportRequest"]["reason"];
 export type PaginatedSoulPosts = Schemas["PaginatedSoulPosts"];
-export type PaginatedSoulComments = Omit<Schemas["PaginatedSoulComments"], "results"> & { results: SoulComment[] };
+export type PaginatedSoulComments = Schemas["PaginatedSoulComments"];
 export type PaginatedSoulCards = Schemas["PaginatedSoulCards"];
 /** 「互动消息」的一行(第四十批 S-a):`actor` 是这一行的第一个人,`count` 是这一行的人数。 */
 export type SoulInteraction = Schemas["SoulInteraction"];

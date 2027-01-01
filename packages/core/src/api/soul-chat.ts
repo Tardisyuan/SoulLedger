@@ -30,16 +30,8 @@ export type SoulFeedbackTag = NonNullable<Schemas["MessageSend"]["feedback_tag"]
 export type SoulChatLookupResult = Schemas["ChatLookupResult"];
 /** Whom to open a letter with: a `user_id` the soul can already see (same civilization, a follow, an old room) or a lookup's ticket. */
 export type SoulChatTarget = number | { ticket: string };
-/**
- * One soul I blocked (`GET /me/chat/blocks/`, backend `ChatBlockSerializer`): that life's `user_id` and display name.
- * Written here rather than read from the generated schema until the schema is regenerated with the endpoint.
- */
-export interface SoulChatBlock {
-  id: string;
-  peer_user: number;
-  peer_name: string;
-  created_at: string;
-}
+/** One soul I blocked (`GET /me/chat/blocks/`, backend `ChatBlockSerializer`): that life's `user_id` and display name. */
+export type SoulChatBlock = Schemas["ChatBlock"];
 /** An uploaded, not yet sent letter image: its id and pixel size. */
 export type SoulChatImageUpload = Schemas["ChatImageUploaded"];
 /** A letter image's signed URL (site-root path, about an hour), for one viewer. */

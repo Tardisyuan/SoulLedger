@@ -84,30 +84,12 @@ export function isMfaRequired(outcome: SoulLoginOutcome): outcome is SoulMfaRequ
  * type: `home_tenant`, `home_civilization` and `is_residing` are always present,
  * and `is_residing` is the server's word on whether the soul is away from home.
  */
-export type MeProfile = Schemas["MeProfile"] & { before_the_hall?: "EMBALMING" | "NAMELESS" | "IMPROPER_BURIAL" | null };
-/** What an undecided case waits for (`MeWaitingSerializer`); an unknown step is not said. Hand-written until the
- *  schema is regenerated, as is `waiting` below. */
-export type MeWaitingStep =
-  | "CITY_GOD"
-  | "WANGSI"
-  | "EMBALMING"
-  | "NAMELESS"
-  | "IMPROPER_BURIAL"
-  | "FERRY"
-  | "DEFERRED"
-  | "CONFESSIONS"
-  | "HEARING";
-export interface MeWaiting {
-  step: MeWaitingStep;
-  since: string;
-  /** The day a held case opens (the City of Wrongful Death, embalming). */
-  until: string | null;
-  /** The judge's own deadline; null while none runs. */
-  deadline: string | null;
-}
-export type MeLife = Omit<Schemas["MeLife"], "judgments"> & { judgments: MeJudgment[] };
+export type MeProfile = Schemas["MeProfile"];
+/** What an undecided case waits for (`MeWaitingSerializer`); an unknown step is not said. */
+export type MeWaiting = Schemas["MeWaiting"];
+export type MeLife = Schemas["MeLife"];
 export type MeRecord = Schemas["MeRecord"];
-export type MeJudgment = Schemas["MeJudgment"] & { waiting?: MeWaiting | null };
+export type MeJudgment = Schemas["MeJudgment"];
 export type MeDisposition = Schemas["MeDisposition"];
 /** 审判申诉(第五十二批):本世已结案的审判能不能申诉,与灵魂自己的各轮。 */
 export type MeAppealableJudgment = Schemas["MeAppealableJudgment"];
@@ -116,8 +98,8 @@ export type MeJudgmentAppeal = Omit<Schemas["MeJudgmentAppeal"], "compensations"
 };
 export type MeJudgmentAppealList = { judgments: MeAppealableJudgment[]; results: MeJudgmentAppeal[] };
 /** 枉死城(地府):本人本世一件枉死的案子,还押与否、冤情申诉到哪一步(`GET /me/wangsi/`)。 */
-/** `refile_on`: the day a grievance found untrue may be filed again. Both spelled out until the schema is regenerated. */
-export type MeWangsiCase = Schemas["MeWangsiCase"] & { grievance_filed_at?: string | null; refile_on?: string | null };
+/** `refile_on`: the day a grievance found untrue may be filed again. */
+export type MeWangsiCase = Schemas["MeWangsiCase"];
 export type MeReincarnation = Schemas["MeReincarnation"];
 /** 「我的受刑」:本人本世的计划,节点状态已按画布 1a 合并成灵魂看的几档(REMOVED 不出现)。 */
 export type MeSentencePlan = Schemas["MeSentencePlan"];
@@ -143,13 +125,8 @@ export type ContactEmailStatus = Schemas["ContactEmailStatus"];
 /** One push the soul was sent, every status included (`/me/notifications/`); `data` is the tap target (`landingOf`). */
 export type PushHistoryItem = Schemas["PushHistoryItem"];
 export type PaginatedPushHistory = Schemas["PaginatedPushHistory"];
-/** `GET /soul-auth/halls/`. Hand-written until the schema is regenerated. */
-export interface SoulHall {
-  code: string;
-  display_name: string;
-  hall_names: Record<string, string>;
-  visit: Record<string, string>;
-}
+/** `GET /soul-auth/halls/`. */
+export type SoulHall = Schemas["SoulHall"];
 export type Civilization = Schemas["CivilizationEnum"];
 
 /** The six forms a soul may ask for — the schema's enum, `OTHER` excluded server-side. */

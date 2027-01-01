@@ -99,12 +99,8 @@ export interface RebirthApplicationFilters {
 
 export type CooldownShorteningFilters = RebirthApplicationFilters;
 
-/** One account of a batch reset; `code` null = reset, else why it was left alone. Hand-written until the schema is regenerated. */
-export interface BatchResetResult {
-  account: string;
-  soul_name: string | null;
-  code: string | null;
-}
+/** One account of a batch reset; `code` null = reset, else why it was left alone. */
+export type BatchResetResult = Schemas["BatchResetResult"];
 
 /** Business refusals: `{detail, code}` with a stable `code`. */
 export interface SoulAccountErrorBody {
