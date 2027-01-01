@@ -17,6 +17,7 @@ from apps.core.recycle_bin import RestoreRefusedError
 from apps.judgment import snapshot
 from apps.realms.cosmology import ACQUIT_TO_REBIRTH, REHEAR, outcome_of
 from apps.souls.models import Civilization, Soul
+from apps.souls.quoted import quote
 from apps.tenants import global_codes
 from apps.tenants.managers import TenantManager
 
@@ -366,6 +367,9 @@ class Judgment(ArchivableMixin, AuditUserFields, models.Model):
         related_name="judgments",
         db_index=False,  # (soul, verdict) and (soul, cycle) below serve it
     )
+    # The soul's name, kept here to search by when the soul is in another database (apps/souls/quoted.py).
+    # Never shown: the name shown is the soul's.
+    quoted_name = models.CharField(max_length=255, blank=True, default="", editable=False)
     civilization = models.CharField(max_length=20, choices=Civilization.choices)
     judge = models.ForeignKey(
         "actors.Actor",
@@ -640,6 +644,8 @@ class Judgment(ArchivableMixin, AuditUserFields, models.Model):
         # 与 SoulRecord.save 同一写法。
         if self._state.adding and self.cycle == 0 and self.soul_id is not None:
             self.cycle = self.soul.life_index
+        if self._state.adding and self.soul_id is not None:
+            quote(self)
         # 埃及的每一件案子都称心 —— 手开的、重开的、再称的,不只是死亡登记那一件(docs/01 §3.3、
         # 02 §1.1;用户 2026-10-27)。此前只有 `Soul.die` 设 HEART_WEIGHING,其余默认 STANDARD,
         # 按功德净值 ≥ 50 送芦苇原。

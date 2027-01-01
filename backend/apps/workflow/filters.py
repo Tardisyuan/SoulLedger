@@ -107,8 +107,7 @@ class WorkflowFilter(SearchFieldsMixin, filters.FilterSet):
             # 一个映射表里没有的文明。返回空集而不是忽略这个筛选条件 ——
             # 忽略会让调用者以为「这个文明下确实有这些工作流」。
             return queryset.none()
-        # ponytail: sharded, the ids of every soul of that civilization's hall go into the SQL; a big hall wants
-        # the soul's hall denormalized onto the workflow.
+        # Sharded, the flow's own `quoted_hall` (apps/souls/quoted.py).
         return queryset.filter(crossing_q(queryset.model, "soul__tenant__code", code))
 
     def filter_soul_name(self, queryset, name, value):

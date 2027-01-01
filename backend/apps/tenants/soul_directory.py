@@ -30,6 +30,7 @@ from django.db.models import Q
 
 from apps.core.shard_reads import CONTROL_ALIAS
 from apps.soul_accounts.models import SoulAccount
+from apps.souls.quoted import requote_after_commit
 
 MOVING = "SOUL_MOVING"
 ROWS_IN = "SOUL_ROWS_IN"
@@ -56,6 +57,7 @@ def moved(soul_pk, source_hall_pk, arrived_hall_pk=None, left_civ=None):
     if arrived_hall_pk is not None:
         _lives_in(soul_pk, arrived_hall_pk)
         accounts_follow([soul_pk], arrived_hall_pk)
+        requote_after_commit(soul_pk, CONTROL_ALIAS)
     if left_civ:
         note_rows_in(left_civ, [soul_pk])
 

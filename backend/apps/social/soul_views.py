@@ -15,6 +15,7 @@ from rest_framework import serializers
 from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
 
+from apps.core import bigrams
 from apps.core.pagination import CappedCountPagination, TotalOrderPagination
 from apps.social import interactions
 from apps.social import media as post_media
@@ -335,10 +336,13 @@ class MeSocialSearchView(SoulSocialView):
         tenant = circle.civilization_of(request.user)
         # The code is the soul's (a SHARD row), read where it is, then matched by id (PREP-stage5 M4).
         coded = list(Soul._base_manager.filter(tenant=tenant, soul_code__iexact=q.upper()).values_list("pk", flat=True))
+        matching = Q(display_name__icontains=q) & bigrams.holds(["display_name"], q)
+        if coded:
+            matching |= Q(soul_account__soul_id__in=coded)
         rows = (
             circle.souls_in(tenant)
             .exclude(pk=request.user.pk)
-            .filter(Q(display_name__icontains=q) | Q(soul_account__soul_id__in=coded))
+            .filter(matching)
             .select_related("soul_account")
             .order_by("display_name", "pk")[(page - 1) * SEARCH_LIMIT:page * SEARCH_LIMIT]
         )

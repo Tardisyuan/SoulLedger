@@ -553,16 +553,23 @@ def crossing_q(model, lookup, value):
     A forward key from a shard model's table to a CONTROL row (`user__username` on an audit row: no shard has the
     user table) is read the same way, from control. For the filters a caller passes through such a key: `?search=` (`ShardSearchFilter`), `?soul_name=`, a data
     scope. A path that only compares the key's column (`soul`, `soul__in`, `soul__id`) is left as it is.
-    ponytail: the ids go into the SQL as a list -- a filter matching a whole hall's souls (`?civilization=`, a data
-    scope on a big organization) wants the column denormalized onto the row."""
+    A case and a flow carry their soul's name, a flow its hall too (apps/souls/quoted.py): those are compared on the
+    row itself.
+    ponytail: elsewhere the ids go into the SQL as a list -- a filter matching a whole hall's souls (a data scope on
+    a big organization) wants the column denormalized onto the row."""
     from django.core.exceptions import FieldDoesNotExist
     from django.db.models import Q
 
     if not settings.SHARDED:
         return Q(**{lookup: value})
+    from apps.souls.quoted import quoted_lookup
+
     parts, m, crossing = lookup.split("__"), model, set(crossing_keys())
     on_shard = placement(model) == SHARD
     for i, name in enumerate(parts):
+        own = quoted_lookup(m, "__".join(parts[i:]))
+        if own is not None:  # the soul's name or hall, kept on the row itself
+            return Q(**{"__".join([*parts[:i], own]): value})
         try:
             f = m._meta.pk if name == "pk" else m._meta.get_field(name)
         except FieldDoesNotExist:

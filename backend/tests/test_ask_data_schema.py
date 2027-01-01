@@ -25,7 +25,7 @@ TABLES = schema.load()
 #: §6 的「不授的列(至少)」,加 souls_soul 实现时逐列定下的身份信息与自由文本。
 MUST_NOT_GRANT = {
     "judgment_judgment": {"confession", "notes", "summary", "grievance_plea", "grievance_note", "evidence_json",
-                          "fail_reason_note"},
+                          "fail_reason_note", "quoted_name"},
     "souls_soul": {"name", "birth_name", "description", "soul_code", "contact_email", "contact_phone",
                    "origin_location"},
     "disposition_disposition": {"notes"},

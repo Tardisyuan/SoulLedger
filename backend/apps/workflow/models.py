@@ -7,6 +7,7 @@ import uuid
 from django.db import models
 
 from apps.core.models import AuditUserFields
+from apps.souls.quoted import quote
 from apps.tenants.managers import TenantManager
 from apps.workflow import stand_in
 
@@ -248,6 +249,10 @@ class ApprovalWorkflow(AuditUserFields, models.Model):
         on_delete=models.DO_NOTHING, db_constraint=False,
         related_name="approval_workflows",
     )
+    # The soul's name and its hall's code, kept here to search by when the soul is in another database (apps/souls/quoted.py).
+    # Never shown: the name shown is the soul's.
+    quoted_name = models.CharField(max_length=255, blank=True, default="", editable=False)
+    quoted_hall = models.CharField(max_length=50, blank=True, default="", editable=False)
 
     # Workflow definition
     workflow_name = models.CharField(
@@ -368,6 +373,8 @@ class ApprovalWorkflow(AuditUserFields, models.Model):
 
         from apps.tenants import global_codes
 
+        if self._state.adding and self.soul_id is not None:
+            quote(self)
         alias = global_codes.row_alias(self, kwargs.get("using"))
         with transaction.atomic(using=alias):
             if self._state.adding and not self.number:

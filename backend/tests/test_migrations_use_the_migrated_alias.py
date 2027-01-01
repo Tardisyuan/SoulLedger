@@ -48,6 +48,9 @@ NO_ORM_TARGETS = {
     ("0047_soul_search_trigram.py", "backward"): "PostgreSQL DDL through schema_editor.execute only, already bound to the migrated database",
     ("0052_soul_code_search_trigram.py", "forward"): "PostgreSQL DDL through schema_editor.execute only, already bound to the migrated database",
     ("0052_soul_code_search_trigram.py", "backward"): "PostgreSQL DDL through schema_editor.execute only, already bound to the migrated database",
+    ("0065_two_character_search.py", "forward"): "PostgreSQL DDL through schema_editor.execute only, already bound to the migrated database",
+    ("0065_two_character_search.py", "backward"): "PostgreSQL DDL through schema_editor.execute only, already bound to the migrated database",
+    ("0034_display_name_bigrams.py", "backward"): "PostgreSQL DDL through schema_editor.execute only, already bound to the migrated database",
 }
 
 #: (file name, function, kind) -> reason.

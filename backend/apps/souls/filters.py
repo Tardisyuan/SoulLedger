@@ -7,6 +7,7 @@ import django_filters as filters
 from django.db.models import ExpressionWrapper, F, IntegerField, Q
 from django.db.models.functions import Coalesce
 
+from apps.core import bigrams
 from apps.souls.date_problem_sql import filter_has_date_problem
 from apps.souls.models import CIVILIZATION_TENANT, Civilization, Soul, SoulState
 
@@ -109,6 +110,9 @@ class SoulFilter(filters.FilterSet):
         compact = _SOUL_CODE_SEPARATOR.sub("", value).upper()
         if compact:
             q |= Q(soul_code__icontains=compact)
+        if len(value) == 2 and compact in ("", value.upper()):
+            # A two-character name: too short for the trigram indexes. Longer terms have them.
+            q &= bigrams.holds(self.search_fields, value)
         return queryset.filter(q)
 
     def filter_civilization(self, queryset, name, value):

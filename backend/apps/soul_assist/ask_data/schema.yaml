@@ -43,6 +43,7 @@ tables:
       - {name: id, type: uuid, granted: true, label: 案件 id}
       - {name: case_number, type: varchar, granted: true, label: 案号(人类可读,唯一,不复用), synonyms: [案号, 卷宗号]}
       - {name: soul_id, type: uuid, granted: true, label: 受审灵魂(souls_soul.id)}
+      - {name: quoted_name, type: varchar, granted: false, label: 受审灵魂的姓名(只供搜索的副本)}
       - name: civilization
         type: varchar
         granted: true

@@ -392,7 +392,8 @@ def _build_changes(instance, old_instance=None):
 
     changes = {}
     skip_fields = {'id', 'version', 'sort_code', 'create_time', 'update_time',
-                    'create_user', 'update_user', 'tenant', '_state'}
+                    'create_user', 'update_user', 'tenant', '_state',
+                    'quoted_name', 'quoted_hall'}  # the soul's own, copied to search by (apps/souls/quoted.py)
 
     for field in instance._meta.fields:
         # An `auto_now` column is bookkeeping too: every save moves it, so it says nothing about what changed.

@@ -161,6 +161,12 @@ DC="docker compose -f docker-compose.yml -f docker-compose.production.yml"
   慢语句日志会把姓名、书信写进日志,所以没开。
 - **Redis**:人多之前把可丢的缓存分到另一台(`REDIS_CACHE_URL`,`apps/core/cache.py` 的 `data`)。同一台满了是 `noeviction`:
   写入被拒,登录计数与锁也跟着拒。聊天出问题时 `MATRIX_ENABLED=False` 重启 backend 即可单独关掉。
+- **警报与「系统状态」**(2027-01-02):每 15 分钟查一次 Redis 内存(≥ 75%)、排队的后台任务(一个队列 ≥ 500 件)、
+  最近一到两小时的 5xx(≥ 5% 且 ≥ 20 个),超过就通知系统管理员并发到 `OPS_ALERT_WEBHOOK_URL`,同一件事一天一次。
+  同一组数在「定时任务」页的「系统状态」标签里看(`apps/scheduler/system_status.py`)。
+- **停机**:`docker stop` 给日常 worker 2 分钟、批量 worker 5 分钟收尾;更长的任务被切断,下次再跑,功过重算从上次那一页接着算。
+- **先单库上线**(用户 2027-01-02 决定):首次上线用一个库,不设 `SHARD_DATABASE_URL_*`;分库的代码与测试都留着,
+  要按地区存放数据、或一个库撑不住时再打开。开之前后要做的见下一条与 `docs/ARCHITECTURE-tenant-sharding.md` 第 7 节。
 - **连接预算**:没有池的进程里,每个线程 / worker 对每个摸到的别名各持一条长连接(`conn_max_age=600`);有池的最多 `DB_POOL_SIZE × 别名数`。分库形态下灵魂端与全局任务会摸到
   全部 5 个别名,所以按 **5 × 并发线程数** 算:daphne 线程池 + celery `--concurrency=2` + beat。生产叠加文件的 PgBouncer
   只配了一个库(`DATABASE_URL`)、`MAX_CLIENT_CONN 200`、`DEFAULT_POOL_SIZE 20`:加分库时 (a) 给 PgBouncer 配上 4 个分库的条目
