@@ -41,7 +41,8 @@ Body: { "refresh": "jwt..." }
 A refused login is 401 with `remaining_attempts`; `code` is `account_disabled` only when the password was right and
 the account is deactivated, so it never tells a guesser which accounts exist. It counts against the same limits.
 Usernames are matched without regard to case. `GET /auth/profile/logins/` lists the caller's own recent sign-ins;
-`POST /auth/officer-link/check/` says whether an invite or reset link still works (`ok` / `expired` / `invalid`).
+`POST /auth/officer-link/check/` says whether an invite or reset link still works (`ok` / `expired` / `hall_inactive` / `invalid`); an
+invitation into a closed hall cannot be accepted (409 `hall_inactive`) until the hall is reopened.
 
 The web client opts out of handling the refresh token (2026-10-29, `apps/authentication/refresh_cookie.py`):
 with the request header `X-Auth-Cookie: 1`, every response that issues tokens (login, `mfa/verify/`, refresh,

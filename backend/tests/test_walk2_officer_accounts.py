@@ -134,6 +134,33 @@ def test_the_last_administrator_in_service_stays(admin_user, boss, cn_tenant, ac
     assert do(codes[1]).status_code in (200, 204)
 
 
+def test_two_administrators_demoted_in_one_batch_do_not_stand_in_for_each_other(admin_user, boss, cn_tenant):
+    from apps.perm.models import Role
+
+    second = User.objects.create_user(username="second_boss", password=PASSWORD, role="ADMIN", tenant=cn_tenant)
+    viewer, _ = Role.objects.get_or_create(name="VIEWER", defaults={"display_name": "Viewer"})
+    _, codes = _enable_mfa(admin_user)
+    c = officer_client(admin_user)
+
+    def demote_both(code):
+        return c.post(f"/api/v1/perm/roles/{viewer.pk}/members/", {
+            "mfa_method": "recovery", "mfa_code": code, "action": "add", "kind": "primary",
+            "user_ids": [boss.pk, second.pk]}, format="json")
+
+    res = demote_both(codes[0])
+    assert res.status_code == 409 and {r["code"] for r in res.json()["refusals"]} == {"last_hall_admin"}, res.json()
+    assert User.objects.filter(pk__in=[boss.pk, second.pk], role="ADMIN").count() == 2
+
+    User.objects.create_user(username="third_boss", password=PASSWORD, role="ADMIN", tenant=cn_tenant)
+    assert demote_both(codes[1]).status_code == 200
+    assert not User.objects.filter(pk__in=[boss.pk, second.pk], role="ADMIN").exists()
+
+
+def test_an_officer_is_found_by_the_name_every_page_shows(officer, boss):
+    res = officer_client(boss).get(USERS, {"search": "孟判"})
+    assert [(r["username"], r["display_name"]) for r in res.data["results"]] == [("MengJudge", "孟判")]
+
+
 # ── 5-U3 「账号已停用」只在密码正确时说 ──────────────────────────────────────
 
 
@@ -384,6 +411,43 @@ def test_a_closed_hall_takes_no_new_officers(admin_user, cn_tenant):
         f"{USERS}invite/", {"email": "late@example.com", "role": "JUDGE", "tenant": cn_tenant.code}, format="json")
     assert res.status_code == 409 and res.data["code"] == "hall_inactive"
     assert not User.objects.filter(email="late@example.com").exists()
+
+
+def test_an_invitation_already_out_waits_until_the_hall_reopens(invited, cn_tenant):
+    link = _link(mail.outbox[-1].body)
+
+    def state():
+        return APIClient().post("/api/v1/auth/officer-link/check/", {"kind": "invite", **link}, format="json").data["state"]
+
+    def accept():
+        return APIClient().post("/api/v1/auth/officer-invite/accept/", {**link, "new_password": PASSWORD}, format="json")
+
+    def hall(is_active):
+        cn_tenant.is_active = is_active
+        cn_tenant.save(update_fields=["is_active"])
+
+    hall(False)
+    assert state() == "hall_inactive"
+    res = accept()
+    assert res.status_code == 409 and res.data["code"] == "hall_inactive", res.data
+    invited.refresh_from_db()
+    assert not invited.has_usable_password()
+
+    hall(True)
+    assert state() == "ok" and accept().status_code == 200
+    invited.refresh_from_db()
+    assert invited.check_password(PASSWORD)
+
+
+def test_an_officer_of_a_closed_hall_still_sets_a_new_password(officer, boss, cn_tenant):
+    """Only newcomers wait: work in hand goes on, so somebody who has signed in before may reset theirs."""
+    User.objects.filter(pk=officer.pk).update(last_login=timezone.now())
+    officer.refresh_from_db()
+    link, _ = officer_invite.issue_setup_link(officer, actor=boss)
+    cn_tenant.is_active = False
+    cn_tenant.save(update_fields=["is_active"])
+    found = _link(link.replace("&kind=reset", ""))
+    assert officer_invite.link_state(found["uid"], found["token"]) == "ok"
 
 
 # ── 小4 / 小5 / 小20 菜单 ─────────────────────────────────────────────────────

@@ -14,11 +14,12 @@ import { responseCode, responseData, responseStatus } from "@soulledger/core/api
  * 接受邀请(第五十四批 V-3):邮件里的链接落在这里,`?uid=…&token=…`,与 `/reset-password` 同一个外壳。
  *
  * 打开就先问服务器链接还能不能用(走查 5-小1),过期的说过期,其余(用过 / 被重发顶掉 / 不完整)是同一页;
+ * 所属殿停用着也在这里就说(提交时才停用的,提交后说),重新启用后同一链接照样可用。
  * 都**不给「再要一个链接」**—— 邀请只能由管理员重发,所以页面说找谁。问不到(断网、限流)就照样给表单,提交时再说。
  * 令牌读出后立刻从地址栏抹掉(一次性凭据)。
  * `weak_password` 的原因逐条列出;429 时按钮置灰并倒数 `retry_after` 秒。
  */
-type Phase = "reading" | "form" | "expired" | "invalid" | "done";
+type Phase = "reading" | "form" | "expired" | "hall_inactive" | "invalid" | "done";
 
 export default function AcceptInvitePage() {
   const { t } = useI18n();
@@ -73,6 +74,8 @@ export default function AcceptInvitePage() {
       const code = responseCode(err);
       if (code === "invite_link_invalid") {
         setPhase("invalid");
+      } else if (code === "hall_inactive") {
+        setPhase("hall_inactive");
       } else if (code === "weak_password") {
         rules.reject();
         setReasons(passwordReasonKeys(responseData(err)));
@@ -94,6 +97,14 @@ export default function AcceptInvitePage() {
     <LoginShell narrowStatute={false} back={{ href: "/login", label: t("auth.back_to_login") }}>
       {phase === "reading" ? (
         <p role="status" className="text-sm text-[oklch(var(--color-ink-muted))]">{t("auth.link_checking")}</p>
+      ) : phase === "hall_inactive" ? (
+        <div className="flex flex-col gap-4" data-testid="accept-invite-hall-inactive">
+          <h1 className="font-title text-xl font-semibold text-[oklch(var(--color-ink))]">{t("acceptInvite.hall_inactive_title")}</h1>
+          <div role="alert" className={box}>
+            <p className="text-[oklch(var(--color-ink-muted))]">{t("acceptInvite.hall_inactive_body")}</p>
+          </div>
+          {note}
+        </div>
       ) : phase === "invalid" || phase === "expired" ? (
         <div className="flex flex-col gap-4" data-testid="accept-invite-invalid">
           <h1 className="font-title text-xl font-semibold text-[oklch(var(--color-ink))]">{t(phase === "expired" ? "acceptInvite.expired_title" : reset ? "acceptInvite.reset_invalid_title" : "acceptInvite.invalid_title")}</h1>

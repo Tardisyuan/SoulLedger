@@ -266,10 +266,11 @@ class UserViewSet(AuditUserViewSetMixin, CodenameViewSetMixin, viewsets.ModelVie
         # Apply query params if present
         params = self.request.query_params
 
-        # Search by username or email
+        # Search by username, email or display name (the name every page shows)
         search = params.get('search', '').strip()
         if search:
-            qs = qs.filter(username__icontains=search) | qs.filter(email__icontains=search)
+            qs = (qs.filter(username__icontains=search) | qs.filter(email__icontains=search)
+                  | qs.filter(display_name__icontains=search))
 
         # One account by its exact username: the password-help notification's
         # 「去用户页」 lands on `/users?username=<u>` (第三类 F 组 2.6).
