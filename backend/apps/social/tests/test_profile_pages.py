@@ -35,3 +35,10 @@ def test_every_profile_appears_exactly_once_across_pages_in_username_order(auth_
     expected = sorted(names + [user.username])
     assert seen == expected
     assert len(seen) == len(set(seen)), "a profile appeared on two pages"
+
+
+@pytest.mark.django_db
+def test_a_profile_carries_the_name_its_posts_are_signed_with(auth_client, tenant):
+    u = User.objects.create_user(username="cn_clerk_7", password="x", role="VIEWER", tenant=tenant, display_name="孟婆")
+    profile = UserProfile.objects.create(user=u)
+    assert auth_client.get(f"/api/v1/social/profiles/{profile.pk}/").data["display_name"] == "孟婆"

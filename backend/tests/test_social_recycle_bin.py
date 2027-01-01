@@ -91,8 +91,8 @@ def test_the_bin_listing_is_tenant_scoped_for_social_rows(cn_tenant, eu_tenant, 
     eu_author, _ = soul(eu_tenant, "欧洲作者")
     cn_post = post(cn_author, "地府的帖子", Visibility.PUBLIC)
     eu_post = post(eu_author, "欧洲的帖子", Visibility.PUBLIC)
-    mod.moderate_content(cn_post, "DELETE", actor=cn_moderator)
-    mod.moderate_content(eu_post, "DELETE", actor=eu_mod)
+    mod.moderate_content(cn_post, "DELETE", actor=cn_moderator, reason="违规")
+    mod.moderate_content(eu_post, "DELETE", actor=eu_mod, reason="违规")
 
     listed = {str(e["id"]) for e in list_bin_entries(tenant=cn_tenant) if e["entity_type"] == "social_post"}
     assert listed == {str(cn_post.pk)}

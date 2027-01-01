@@ -435,8 +435,28 @@ DISPLAY_NAME_MAX = 20
 RENAMES_PER_DAY = 3
 #: 书信与审核里殿方的称呼:灵魂叫这个就能冒充殿方(4-M6)。中文按包含算,英文按整词算。
 _OFFICE_TITLES = re.compile(
-    r"殿司|殿方|判官|管理员|审核员|审判官|官方|客服"
-    r"|\b(?:admin|administrator|moderator|official|officer|judge|soulledger|system)\b", re.IGNORECASE)
+    r"殿司|殿方|殿主|判官|管理员|审核员|审判官|官方|官员|客服|城隍|土地公|土地爷|阎王|阎罗|府君|鬼差|系统|通知|公告"
+    r"|\b(?:admin|administrator|moderator|official|officer|judge|soulledger|system|support|staff)\b", re.IGNORECASE)
+
+
+_CJK = "\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff\U00020000-\U0003ffff"
+_INVISIBLE = "\u00ad\u200b-\u200f\u2060\ufeff"
+#: 两个汉字之间用来隔字的符号。逗号、句号、问号、引号、括号、波浪号这些本来就用来断句,不在里面。
+_SPACERS = r"\s._*\-·•・‧/\\|+=#@&^%$．＿＊－／｜＋＝＃＠＆＾" + _INVISIBLE
+#: 句点后有空白、两个以上的句点或短横是断句(「劫. 狱」「劫...狱」),不跳。
+#: ponytail: 拿断句的标点隔字(「劫,狱」)不管:去掉它会让「抢劫,狱中」命中「劫狱」。
+_SKIPPED = re.compile(
+    f"(?<=[{_CJK}])(?!\\s*(?:\\.[.\\s]|--))[{_SPACERS}]+(?=[{_CJK}])|[{_INVISIBLE}]+")
+#: 名字里没有断句这回事:两个汉字之间不是字的都跳过。
+_SKIPPED_IN_A_NAME = re.compile(f"(?<=[{_CJK}])[\\W_]+(?=[{_CJK}])|[{_INVISIBLE}]+")
+
+
+def squeeze(text, *, name=False) -> tuple[str, list[int]]:
+    """比对用的小写形,与它每个字符在原文里的位置:跳过夹在汉字之间隔字的符号与空白、任何位置的零宽字符(4-S5、4-M6)。
+    敏感词的词与正文、显示名(`name`)都过这一道。拉丁字母之间的照算 —— 去掉它会让「has sins」命中里面拼出来的词。"""
+    skipped = {i for m in (_SKIPPED_IN_A_NAME if name else _SKIPPED).finditer(text) for i in range(*m.span())}
+    pairs = [(low, i) for i, ch in enumerate(text) if i not in skipped for low in ch.lower()]
+    return "".join(low for low, _ in pairs), [i for _, i in pairs]
 
 
 def clean_display_name(raw) -> str:
@@ -446,13 +466,15 @@ def clean_display_name(raw) -> str:
 
 
 def _names_an_official(tenant, name) -> bool:
-    """`name` 是官职、本殿的殿名、本殿名册上的神祇,或本殿官员的显示名。"""
-    bare = "".join(name.split())
+    """`name` 是官职、本殿的殿名、本殿名册上的神祇,或本殿官员的显示名。标点与空白不算字:「殿.司」就是「殿司」。"""
+    bare, _ = squeeze(name, name=True)
+    letters = re.sub(r"[\W_]+", "", name)
     return bool(
-        _OFFICE_TITLES.search(name) or _OFFICE_TITLES.search(bare)
-        or bare.lower() in {"".join(n.split()).lower() for n in [tenant.display_name, *tenant.hall_names.values()] if n}
-        or any(resolve_actor_by_any_name(Actor.objects.filter(tenant=tenant), n) for n in {name, bare})
-        or User.objects.exclude(role=SOUL_ROLE).filter(tenant=tenant, display_name__iexact=name).exists()
+        any(_OFFICE_TITLES.search(n) for n in (name, bare, letters))
+        or letters.lower() in {re.sub(r"[\W_]+", "", n).lower() for n in [tenant.display_name, *tenant.hall_names.values()] if n}
+        or any(resolve_actor_by_any_name(Actor.objects.filter(tenant=tenant), n) for n in {name, bare, letters} if n)
+        or User.objects.exclude(role=SOUL_ROLE).filter(tenant=tenant).filter(
+            Q(display_name__iexact=name) | Q(display_name__iexact=letters)).exclude(display_name="").exists()
     )
 
 
@@ -472,7 +494,7 @@ def rename(user, display_name):
         raise SocialError("显示名要 2 到 20 个字。", "display_name_length", 400)
     from apps.social.moderation import hits_sensitive_word
 
-    if hits_sensitive_word(tenant, name):
+    if hits_sensitive_word(tenant, name, squeeze(name, name=True)[0]):
         raise SocialError("显示名含有不允许的词。", "display_name_sensitive", 400)
     if souls_in(tenant).exclude(pk=user.pk).filter(display_name__iexact=name).exists():
         raise SocialError("本文明已有灵魂叫这个名字。", "display_name_taken", 409)

@@ -120,7 +120,8 @@ def test_a_muted_soul_cannot_rename(cn_tenant):
     assert _name_of(me) == "原名"
 
 
-@pytest.mark.parametrize("name", ["地府判官", "殿 司", "Admin", "ＡＤＭＩＮ", "The Judge", "幽都大殿", "崔判", "王主簿"])
+@pytest.mark.parametrize("name", ["地府判官", "殿 司", "Admin", "ＡＤＭＩＮ", "The Judge", "幽都大殿", "崔判", "王主簿",
+                                  "殿.司", "殿*司", "殿，司", "幽都·大殿", "崔.判", "王_主簿", "城隍爷", "系统通知", "官方公告", "A.d.m.i.n"])
 def test_a_name_that_reads_as_the_hall_is_refused(cn_tenant, django_user_model, name):
     """官职、殿名、本殿神祇、本殿官员的显示名(4-M6)。"""
     from apps.actors.models import Actor
@@ -141,6 +142,15 @@ def test_invisible_characters_are_dropped_and_words_that_only_contain_a_title_ar
     assert _rename(client, "\u202e新\u200b名").status_code == 200
     assert _name_of(me) == "新名"
     assert _rename(client, "Judgement Day").status_code == 200
+    assert _rename(client, "小明·甲").status_code == 200
+    assert _name_of(me) == "小明·甲", "标点只在比对时不算,名字照原样存"
+
+
+def test_a_sensitive_word_spaced_out_with_any_mark_is_refused_in_a_name(cn_tenant):
+    SensitiveWord.objects.create(tenant=cn_tenant, word="违禁词")
+    _, client = soul(cn_tenant, "原名")
+    for name in ("违.禁.词", "违，禁词"):
+        assert _rename(client, name).json()["code"] == "display_name_sensitive", name
 
 
 def test_three_renames_a_day_and_saving_the_same_name_is_not_one(cn_tenant):

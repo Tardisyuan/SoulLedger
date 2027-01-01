@@ -467,6 +467,7 @@ class FollowCreateSerializer(serializers.ModelSerializer):
 
 class UserProfileSerializer(serializers.ModelSerializer):
     username = serializers.CharField(source="user.username", read_only=True)
+    display_name = serializers.CharField(source="user.display_name", read_only=True, default="")
     # The account's uploaded avatar, as an absolute URL on this site (null when
     # none). Absolute because the dev frontend runs on another origin than the
     # API; behind nginx the host is the site's own, which `img-src 'self'` allows.
@@ -478,6 +479,7 @@ class UserProfileSerializer(serializers.ModelSerializer):
             "id",
             "user",
             "username",
+            "display_name",
             "bio",
             "avatar",
             "followers_count",

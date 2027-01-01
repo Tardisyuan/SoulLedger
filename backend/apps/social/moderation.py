@@ -8,7 +8,6 @@
 (同一条帖子被两个官员同时「恢复」与「删除」只有一个生效,另一个看到新状态后得 409)。
 锁的语义只在 PostgreSQL 上成立 —— SQLite 没有行锁,见报告「需真 PG 验证」一节。
 """
-import re
 from dataclasses import dataclass, field
 from datetime import timedelta
 
@@ -17,6 +16,7 @@ from django.db.models import F, Q, Sum
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 
+from apps.authentication.models import User
 from apps.social.models import (
     ModerationStatus,
     Post,
@@ -36,6 +36,7 @@ from apps.social.soul_circle import (
     ensure_can_write,
     publish_event,
     souls_in,
+    squeeze,
     visible_comments_for_soul,
     visible_posts_for_soul,
 )
@@ -78,32 +79,17 @@ def normalize_word(word):
     return (word or "").strip().lower()
 
 
-_CJK = "\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff\U00020000-\U0003ffff"
-_INVISIBLE = "\u00ad\u200b-\u200f\u2060\ufeff"
-#: 比对时跳过的字符(4-S5):两个汉字之间的空白,与任何位置的零宽字符。拉丁字母之间的空格照算 ——
-#: 去掉它会让「has sins」命中里面拼出来的词。
-#: ponytail: 标点隔开的(「劫.狱」)不管;真有人这么绕再加进来。
-_SKIPPED = re.compile(f"(?<=[{_CJK}])[\\s{_INVISIBLE}]+(?=[{_CJK}])|[{_INVISIBLE}]+")
-
-
-def _squeeze(text) -> tuple[str, list[int]]:
-    """比对用的小写形,与它每个字符在原文里的位置。词与正文都过这一道。"""
-    skipped = {i for m in _SKIPPED.finditer(text) for i in range(*m.span())}
-    pairs = [(low, i) for i, ch in enumerate(text) if i not in skipped for low in ch.lower()]
-    return "".join(low for low, _ in pairs), [i for _, i in pairs]
-
-
 def hits_sensitive_word(tenant, *texts):
-    """命中的第一个敏感词,没有命中为 None。小写子串匹配(`_squeeze`)。不看动作、不计命中 ——
+    """命中的第一个敏感词,没有命中为 None。小写子串匹配(`soul_circle.squeeze`)。不看动作、不计命中 ——
     改显示名(soul_circle.rename)用它:名字命中任何词都直接拒。
 
     ponytail: 每次写入把本文明词表整张读出来做子串扫描;词表上千条再换 Aho-Corasick 或缓存。
     """
-    haystacks = [_squeeze(t)[0] for t in texts if t]
+    haystacks = [squeeze(t)[0] for t in texts if t]
     if not haystacks or tenant is None:
         return None
     for word in SensitiveWord.objects.filter(tenant=tenant).values_list("word", flat=True):
-        needle = _squeeze(word)[0]
+        needle = squeeze(word)[0]
         if needle and any(needle in haystack for haystack in haystacks):
             return word
     return None
@@ -153,14 +139,14 @@ class Screening:
 
 
 def mask_words(text, words):
-    """把 `text` 里所有 `words` 的出现替换成 ***,与检测同一种匹配(`_squeeze`)。
+    """把 `text` 里所有 `words` 的出现替换成 ***,与检测同一种匹配(`soul_circle.squeeze`)。
 
     在比对形上找位置、在原文上替换(夹在字中间的空白一起遮掉):重叠或相邻的命中合并成一个 ***。
     """
-    squeezed, position = _squeeze(text)
+    squeezed, position = squeeze(text)
     spans = []
     for word in words:
-        needle = _squeeze(word)[0]
+        needle = squeeze(word)[0]
         start = squeezed.find(needle)
         while needle and start != -1:
             spans.append((position[start], position[start + len(needle) - 1] + 1))
@@ -194,11 +180,11 @@ def screen_content(tenant, content):
     """
     if not content or tenant is None:
         return Screening(content=content)
-    haystack, _ = _squeeze(content)
+    haystack, _ = squeeze(content)
     hits = [
         (pk, word, action)
         for pk, word, action in SensitiveWord.objects.filter(tenant=tenant).values_list("id", "word", "action")
-        if (needle := _squeeze(word)[0]) and needle in haystack
+        if (needle := squeeze(word)[0]) and needle in haystack
     ]
     if not hits:
         return Screening(content=content)
@@ -457,6 +443,12 @@ def stored_reason(reason, reason_code="", reason_note=""):
     return reason or reason_note or reason_code
 
 
+def _openable_post(author_id, post_id):
+    """推送能打开的帖子:作者此刻看得见的那条。已删、已隐藏的别人的帖子、看不到的可见性都是 None,落在朋友圈(4-S7)。"""
+    author = User.objects.filter(pk=author_id).first()
+    return post_id if post_id and visible_posts_for_soul(author).filter(pk=post_id).exists() else None
+
+
 def moderate_content(obj, action, *, actor, request=None, reason="", reason_code="", reason_note=""):
     """对一条帖子或评论执行 APPROVE / HIDE / RESTORE / DELETE。锁行后按最新状态判定转移。
 
@@ -466,10 +458,13 @@ def moderate_content(obj, action, *, actor, request=None, reason="", reason_code
     `reason_code`(`ReportReason`)+ `reason_note`:隐藏 / 删除时官员选的理由(2026-10-16 用户定),
     推给作者(`soul_push.record_content_moderated`);「其他」必须带说明 —— 在边界上校验
     (moderation_serializers.ModerationReasonFields)。只发 `reason` 的老客户端照旧,推送不带理由。
+    删除必须有理由(代码、说明或自由文本),没有是 400 `reason_required`(2027-01-01)。
     """
     if action not in ("HIDE", "DELETE"):
         reason_code = reason_note = ""  # 通过 / 恢复不带理由(用户定)
     reason = stored_reason(reason, reason_code, reason_note)
+    if action == "DELETE" and not reason.strip():
+        raise SocialError("删除须写理由。", "reason_required", 400)
     model = type(obj)
     kind = _kind(obj)
     with transaction.atomic():
@@ -480,7 +475,7 @@ def moderate_content(obj, action, *, actor, request=None, reason="", reason_code
         if action in ("APPROVE", "RESTORE") and row.author_id == actor.pk:
             raise SocialError("不能通过或恢复自己的内容。", "self_moderation", 403)
         if action == "DELETE":
-            _soft_delete_with_media(row, actor, reason[:500] or "moderation")
+            _soft_delete_with_media(row, actor, reason[:500])
             after = "DELETED"
         else:
             allowed, after = CONTENT_TRANSITIONS[action]
@@ -503,11 +498,8 @@ def moderate_content(obj, action, *, actor, request=None, reason="", reason_code
                  {"target_type": kind, "target_id": str(row.pk), "action": action})
         from apps.soul_push import services as push
 
-        # 点推送打开那条帖子(评论落在它所在的帖子);帖子已删就落在朋友圈。作者看得到自己被隐藏的帖子。
-        if kind == ReportTargetType.POST:
-            post_id = None if action == "DELETE" else row.pk
-        else:
-            post_id = None if row.post.is_deleted else row.post_id
+        # 点推送打开那条帖子(评论落在它所在的帖子);打不开就落在朋友圈。作者看得到自己被隐藏的帖子。
+        post_id = _openable_post(row.author_id, row.pk if kind == ReportTargetType.POST else row.post_id)
         ids = push.record_content_moderated(row.author_id, kind, row.pk, action, post_id=post_id,
                                             reason_code=reason_code, reason_note=reason_note)
         if ids:
@@ -658,7 +650,7 @@ def resolve_report(report, resolution, *, actor, request=None, note="", mute_day
             from apps.soul_push import services as push
 
             # 点推送打开被警告的那条帖子;评论落在它所在的帖子;被举报的是账号就没有帖子。
-            post_id = row.post_id or (row.comment.post_id if row.comment else None)
+            post_id = _openable_post(row.target_user_id, row.post_id or (row.comment.post_id if row.comment else None))
             ids = push.record_social_warning(row.target_user_id, row.pk, row.target_type, note, post_id=post_id)
             if ids:
                 transaction.on_commit(lambda: push.enqueue(ids))

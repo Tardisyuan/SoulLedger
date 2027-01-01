@@ -194,6 +194,21 @@ def test_spacing_a_word_out_does_not_get_it_past_the_list(cn_tenant):
     assert publish(client, "he has sin").content == "he has sin"
 
 
+@pytest.mark.parametrize("text", ["劫.狱", "劫*狱", "劫-狱", "劫_狱", "劫 · 狱", "劫/狱", "劫．狱"])
+def test_a_symbol_between_the_characters_does_not_get_a_word_past_the_list(cn_tenant, text):
+    word(cn_tenant, "劫狱", SensitiveWordAction.MASK)
+    _, client = soul(cn_tenant, "作者")
+    assert publish(client, f"今晚去{text}吧").content == "今晚去***吧"
+
+
+@pytest.mark.parametrize("text", ["昨夜有人抢劫,狱中无人知", "昨夜有人抢劫，狱中无人知", "有人抢劫。狱中无人知", "有人抢劫...狱中无人知",
+                                  "有人抢劫. 狱中无人知", "有人抢劫——狱中无人知", "有人抢劫？狱中无人知", "有人抢劫（狱中无人知）"])
+def test_two_clauses_do_not_add_up_to_a_word(cn_tenant, text):
+    word(cn_tenant, "劫狱", SensitiveWordAction.MASK)
+    _, client = soul(cn_tenant, "作者")
+    assert publish(client, text).content == text
+
+
 def test_overlapping_mask_words_collapse_into_one_mask():
     assert mod.mask_words("abcdef", ["bcd", "cde"]) == "a***f"
     assert mod.mask_words("no hit here", ["zzz"]) == "no hit here"
@@ -789,11 +804,30 @@ def test_a_post_author_removes_a_comment_the_commenter_sees_a_placeholder_and_no
     assert _handled(officer_client(cn_moderator)) == []
 
 
+@pytest.mark.parametrize("body", [{}, {"reason": "  "}])
+def test_a_delete_needs_a_reason(cn_tenant, cn_moderator, body):
+    """4-N5:删除要写理由,直接删与处理举报时删一样;隐藏照旧可以不写。"""
+    author, _ = soul(cn_tenant, "作者")
+    row, hidden = post(author, "一", Visibility.PUBLIC), post(author, "二", Visibility.PUBLIC)
+    report = Report.objects.create(tenant=cn_tenant, target_type="POST", post=row, target_user=author.user, report_count=1)
+    officer = officer_client(cn_moderator)
+
+    for url, sent in ((f"{MODERATION}/posts/{row.pk}/delete/", body),
+                      (f"{MODERATION}/reports/{report.pk}/resolve/", {"resolution": "DELETE"})):
+        res = officer.post(url, sent, format="json")
+        assert (res.status_code, res.json()["code"]) == (400, "reason_required"), res.content
+    row.refresh_from_db()
+    report.refresh_from_db()
+    assert not row.is_deleted and report.status == "OPEN"
+    assert officer.post(f"{MODERATION}/posts/{hidden.pk}/hide/", {}, format="json").status_code == 200
+    assert officer.post(f"{MODERATION}/posts/{row.pk}/delete/", {"reason": "违规"}, format="json").status_code == 204
+
+
 def test_handled_is_newest_first(cn_tenant, cn_moderator):
     author, _ = soul(cn_tenant, "作者")
     older, newer = post(author, "早", Visibility.PUBLIC), post(author, "晚", Visibility.PUBLIC)
     mod.moderate_content(older, "HIDE", actor=cn_moderator)
-    mod.moderate_content(newer, "DELETE", actor=cn_moderator)
+    mod.moderate_content(newer, "DELETE", actor=cn_moderator, reason="违规")
     Post.objects.filter(pk=older.pk).update(moderated_at=timezone.now() - timedelta(days=1))
     assert [r["id"] for r in _handled(officer_client(cn_moderator))] == [str(newer.pk), str(older.pk)]
 
@@ -809,7 +843,7 @@ def test_handled_date_range_is_inclusive_on_both_ends_across_posts_and_comments(
     comment = Comment.objects.get(content="评论")
     for row in (early, edge_lo, edge_hi, late):
         mod.moderate_content(row, "HIDE", actor=cn_moderator)
-    mod.moderate_content(comment, "DELETE", actor=cn_moderator)
+    mod.moderate_content(comment, "DELETE", actor=cn_moderator, reason="违规")
     tz = timezone.get_current_timezone()
     at = {
         early: dt.datetime(2026, 6, 9, 23, 59, tzinfo=tz),
@@ -841,7 +875,7 @@ def test_handled_does_not_leak_across_civilizations(cn_tenant, cn_moderator, eu_
     eu_author, _ = soul(eu_tenant, "天堂作者")
     cn_post, eu_post = post(cn_author, "地府的", Visibility.PUBLIC), post(eu_author, "天堂的", Visibility.PUBLIC)
     mod.moderate_content(cn_post, "HIDE", actor=cn_moderator)
-    mod.moderate_content(eu_post, "DELETE", actor=eu_moderator)
+    mod.moderate_content(eu_post, "DELETE", actor=eu_moderator, reason="违规")
 
     assert {r["id"] for r in _handled(officer_client(eu_moderator))} == {str(eu_post.pk)}
     assert {r["id"] for r in _handled(officer_client(cn_moderator))} == {str(cn_post.pk)}
@@ -874,7 +908,7 @@ def test_restore_visible_does_not_reach_deleted_content_or_other_civilizations(
 ):
     author, _ = soul(cn_tenant, "作者")
     deleted, hidden = post(author, "删", Visibility.PUBLIC), post(author, "藏", Visibility.PUBLIC)
-    mod.moderate_content(deleted, "DELETE", actor=cn_moderator)
+    mod.moderate_content(deleted, "DELETE", actor=cn_moderator, reason="违规")
     mod.moderate_content(hidden, "HIDE", actor=cn_moderator)
 
     # 删除的内容没有第二条恢复路径 —— 走回收站的规则。
@@ -1199,6 +1233,40 @@ def test_a_comment_whose_post_is_gone_lands_on_the_circle(
     _moderate(row, action, cn_moderator, django_capture_on_commit_callbacks)
 
     assert PushDelivery.objects.get().data == {"screen": "Circle", "kind": f"content_{OUTCOME[action]}_comment"}
+
+
+def _comment_under_a_hidden_post(cn_tenant):
+    """作者在别人的帖子下的评论,那条帖子已被隐藏:作者自己打不开它(4-S7)。"""
+    author, _ = soul(cn_tenant, "评论者")
+    owner, _ = soul(cn_tenant, "楼主")
+    the_post = post(owner, "楼主的帖子", Visibility.PUBLIC)
+    comment = Comment.objects.create(post=the_post, author=author.user, content="评论", tenant=cn_tenant)
+    Post.objects.filter(pk=the_post.pk).update(moderation_status=ModerationStatus.HIDDEN)
+    _device(author)
+    return author, comment
+
+
+@pytest.mark.parametrize("action", ["HIDE", "DELETE"])
+def test_a_comment_whose_post_its_writer_cannot_open_lands_on_the_circle(
+    cn_tenant, cn_moderator, django_capture_on_commit_callbacks, enqueued, action,  # noqa: F811
+):
+    from apps.soul_push.models import PushDelivery
+
+    _, comment = _comment_under_a_hidden_post(cn_tenant)
+    _moderate(comment, action, cn_moderator, django_capture_on_commit_callbacks)
+    assert PushDelivery.objects.get().data == {"screen": "Circle", "kind": f"content_{OUTCOME[action]}_comment"}
+
+
+def test_a_warning_about_such_a_comment_lands_on_the_circle_too(
+    cn_tenant, cn_moderator, django_capture_on_commit_callbacks, enqueued,  # noqa: F811
+):
+    from apps.soul_push.models import PushDelivery
+
+    author, comment = _comment_under_a_hidden_post(cn_tenant)
+    report = Report.objects.create(tenant=cn_tenant, target_type="COMMENT", comment=comment, target_user=author.user,
+                                   report_count=1)
+    _resolve_warn(cn_moderator, report, "注意言辞", django_capture_on_commit_callbacks)
+    assert PushDelivery.objects.get().data == {"screen": "Circle", "kind": "social_warned_comment"}
 
 
 def test_moderation_push_is_in_english_for_an_english_soul(

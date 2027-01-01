@@ -480,7 +480,7 @@ class TestModeration:
         from apps.social.models import Comment
 
         mod.moderate_content(Post.objects.get(pk=hidden["id"]), "HIDE", actor=moderator)
-        mod.moderate_content(Post.objects.get(pk=deleted["id"]), "DELETE", actor=moderator)
+        mod.moderate_content(Post.objects.get(pk=deleted["id"]), "DELETE", actor=moderator, reason="违规")
         mod.moderate_content(text_only, "HIDE", actor=moderator)
         mod.moderate_content(Comment.objects.get(content="评论"), "HIDE", actor=moderator)
         # 隐藏帖子的一张图被单独删掉:活着的帖子只数未删除的图。
@@ -535,7 +535,7 @@ class TestDeletion:
     ):
         _, author = soul(cn_tenant, "作者")
         body = post_with_images(author, 2)
-        mod.moderate_content(Post.objects.get(pk=body["id"]), "DELETE", actor=moderator)
+        mod.moderate_content(Post.objects.get(pk=body["id"]), "DELETE", actor=moderator, reason="违规")
         Post.all_objects.filter(pk=body["id"]).update(deleted_at=timezone.now() - timedelta(days=31))
         assert len(stored(media_root)) == 2
         with django_capture_on_commit_callbacks(execute=True):
