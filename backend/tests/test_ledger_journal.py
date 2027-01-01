@@ -300,9 +300,10 @@ class TestExport:
         _record(soul, RecordType.MERIT, 5, dt.datetime(2026, 6, 3, tzinfo=UTC), category="DEDICATION")
         _login(api_client, admin_user, "ledger.read")
         for locale, word in (("zh-Hans", zh), ("en", en)):
-            _, [row] = _csv(api_client.get(EXPORT, {"month": "2026-06"}, HTTP_ACCEPT_LANGUAGE=locale))
+            _, *rows = _csv(api_client.get(EXPORT, {"month": "2026-06"}, HTTP_ACCEPT_LANGUAGE=locale))
+            [row] = [r for r in rows if r[3] == "某"]  # the month holds the other tests' souls too
             assert row[5] == word
-        [shown] = api_client.get(URL, {"month": "2026-06"}).json()["results"]
+        [shown] = [r for r in api_client.get(URL, {"month": "2026-06"}).json()["results"] if r["category"] == "DEDICATION"]
         assert (shown["category"], shown["civilization"]) == ("DEDICATION", soul.civilization)
 
     def test_a_formula_in_a_name_or_description_is_neutralised(self, api_client, judge_user, cn):

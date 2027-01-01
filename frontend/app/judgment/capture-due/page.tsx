@@ -41,7 +41,7 @@ function OpenWarrants({ status }: { status: "ISSUED" | "CAPTURED" }) {
   const count = list.data?.count ?? 0;
   return (
     <section className="mt-8 space-y-2" data-testid={`capture-${status.toLowerCase()}`}>
-      <h2 className="text-sm text-[oklch(var(--color-ink))]">
+      <h2 className="text-sm font-medium text-[oklch(var(--color-ink))]">
         {title} <span className="font-mono tabular-nums text-[oklch(var(--color-ink-muted))]">{count}</span>
       </h2>
       <DataTable<CaptureWarrant>

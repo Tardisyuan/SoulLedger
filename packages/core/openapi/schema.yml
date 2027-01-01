@@ -4969,6 +4969,12 @@ paths:
       responses:
         '204':
           description: No response body
+        '400':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: ''
   /api/v1/death-sync/tudi-gods/{id}/register-death/:
     post:
       operationId: v1_death_sync_tudi_gods_register_death_create
@@ -10762,6 +10768,12 @@ paths:
       responses:
         '204':
           description: No response body
+        '400':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/JudgmentClaimRefusal'
+          description: ''
         '409':
           content:
             application/problem+json:
@@ -26272,6 +26284,12 @@ components:
         can_approve:
           type: boolean
           readOnly: true
+        blocked_reason:
+          nullable: true
+          readOnly: true
+          oneOf:
+          - $ref: '#/components/schemas/ApprovalWorkflowBlockedReasonEnum'
+          - $ref: '#/components/schemas/NullEnum'
         sealed_by_me:
           type: boolean
           readOnly: true
@@ -26291,6 +26309,7 @@ components:
           readOnly: true
       required:
       - awaiting_segment
+      - blocked_reason
       - can_adjust
       - can_approve
       - completed_at
@@ -26318,6 +26337,14 @@ components:
       - tenant
       - updated_at
       - workflow_name
+    ApprovalWorkflowBlockedReasonEnum:
+      enum:
+      - original_judge
+      - signed_elsewhere
+      type: string
+      description: |-
+        * `original_judge` - original_judge
+        * `signed_elsewhere` - signed_elsewhere
     ApprovalWorkflowList:
       type: object
       description: Lightweight serializer for listing workflows.
@@ -27535,18 +27562,6 @@ components:
     BlankEnum:
       enum:
       - ''
-    BlockedReasonEnum:
-      enum:
-      - needs_unbaptised
-      - needs_baptised
-      - needs_denied_immortality
-      - needs_neutral_life
-      type: string
-      description: |-
-        * `needs_unbaptised` - needs_unbaptised
-        * `needs_baptised` - needs_baptised
-        * `needs_denied_immortality` - needs_denied_immortality
-        * `needs_neutral_life` - needs_neutral_life
     Breaker:
       type: object
       properties:
@@ -34511,7 +34526,7 @@ components:
         blocked_reason:
           readOnly: true
           oneOf:
-          - $ref: '#/components/schemas/BlockedReasonEnum'
+          - $ref: '#/components/schemas/JudgmentDestinationOptionBlockedReasonEnum'
           - $ref: '#/components/schemas/BlankEnum'
       required:
       - blocked_reason
@@ -34523,6 +34538,18 @@ components:
       - name
       - occupancy
       - realm_code
+    JudgmentDestinationOptionBlockedReasonEnum:
+      enum:
+      - needs_unbaptised
+      - needs_baptised
+      - needs_denied_immortality
+      - needs_neutral_life
+      type: string
+      description: |-
+        * `needs_unbaptised` - needs_unbaptised
+        * `needs_baptised` - needs_baptised
+        * `needs_denied_immortality` - needs_denied_immortality
+        * `needs_neutral_life` - needs_neutral_life
     JudgmentDestinations:
       type: object
       description: |-
@@ -36282,6 +36309,8 @@ components:
           format: uuid
         soul_name:
           type: string
+        civilization:
+          type: string
         record_type:
           $ref: '#/components/schemas/LedgerJournalRecordTypeEnum'
         category:
@@ -36301,6 +36330,7 @@ components:
           format: date
       required:
       - category
+      - civilization
       - day
       - description
       - id
@@ -42349,6 +42379,12 @@ components:
         can_approve:
           type: boolean
           readOnly: true
+        blocked_reason:
+          nullable: true
+          readOnly: true
+          oneOf:
+          - $ref: '#/components/schemas/ApprovalWorkflowBlockedReasonEnum'
+          - $ref: '#/components/schemas/NullEnum'
         sealed_by_me:
           type: boolean
           readOnly: true
@@ -45417,6 +45453,7 @@ components:
       - account_has_open_work
       - account_reincarnated
       - account_retired
+      - actor_cannot_sit
       - admin_always_all
       - admin_only
       - admin_only_permission
@@ -45547,6 +45584,7 @@ components:
       - duplicate_media
       - duplicate_soul
       - duplicate_word
+      - early_death_after_opening
       - email_in_person
       - email_invalid
       - email_taken
@@ -45559,6 +45597,7 @@ components:
       - error
       - escalate_past_final
       - eternal_light_locked
+      - eternal_no_capacity
       - eternal_not_allowed
       - eternal_not_last
       - eternal_sentence
@@ -45861,6 +45900,7 @@ components:
       - same_civilization
       - same_officer
       - same_tenant
+      - seat_taken
       - second_factor_required
       - second_factor_unavailable
       - segment_changed
@@ -46018,6 +46058,7 @@ components:
         * `account_has_open_work` - account_has_open_work
         * `account_reincarnated` - account_reincarnated
         * `account_retired` - account_retired
+        * `actor_cannot_sit` - actor_cannot_sit
         * `admin_always_all` - admin_always_all
         * `admin_only` - admin_only
         * `admin_only_permission` - admin_only_permission
@@ -46148,6 +46189,7 @@ components:
         * `duplicate_media` - duplicate_media
         * `duplicate_soul` - duplicate_soul
         * `duplicate_word` - duplicate_word
+        * `early_death_after_opening` - early_death_after_opening
         * `email_in_person` - email_in_person
         * `email_invalid` - email_invalid
         * `email_taken` - email_taken
@@ -46160,6 +46202,7 @@ components:
         * `error` - error
         * `escalate_past_final` - escalate_past_final
         * `eternal_light_locked` - eternal_light_locked
+        * `eternal_no_capacity` - eternal_no_capacity
         * `eternal_not_allowed` - eternal_not_allowed
         * `eternal_not_last` - eternal_not_last
         * `eternal_sentence` - eternal_sentence
@@ -46462,6 +46505,7 @@ components:
         * `same_civilization` - same_civilization
         * `same_officer` - same_officer
         * `same_tenant` - same_tenant
+        * `seat_taken` - seat_taken
         * `second_factor_required` - second_factor_required
         * `second_factor_unavailable` - second_factor_unavailable
         * `segment_changed` - segment_changed
@@ -52928,7 +52972,7 @@ components:
     TodoItemDetail:
       type: object
       description: |-
-        `state`:actionable / already_handled / deadline_passed / permission_changed / signed_elsewhere
+        `state`:actionable / already_handled / deadline_passed / permission_changed / signed_elsewhere / original_judge
         (与决定失败的 `code` 同一组词)。`handled_by` 在调拨上恒为 null(调拨记录不存决定人)。
       properties:
         kind:
