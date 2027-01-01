@@ -252,4 +252,5 @@ def cell(value, *, column, resource, locale, civilization=None):
         return PURGATORY_BY_CIVILIZATION[civilization][which]
     _group, words = STATUSES.get(resource, ("", {})) if column == "Status" else ENUMS.get(column, ("", {}))
     words = SINGLES.get(column, words)
-    return words[value][which] if value in words else value
+    # Only text and the priority's number can be a member; anything else may not even be hashable.
+    return words[value][which] if isinstance(value, (str, int)) and value in words else value

@@ -567,6 +567,22 @@ def test_the_home_hall_recalls_a_soul_whose_judgment_there_is_past_its_deadline(
     assert "那边迟迟不审" in note.message
 
 
+def test_deferring_the_case_does_not_keep_the_soul(cn, eg):
+    """复查 R2-新3:放进待定(或放进又取出)的时间不算宽限 —— 过了殿的期限就能强制召回。"""
+    from datetime import timedelta
+
+    from apps.judgment.models import Judgment
+
+    mod = _officer("cn_mod", "ADMIN", cn)
+    late = timezone.now() - timedelta(days=eg.judgment_deadline_days + 1)
+    for held in ({"deferred_at": late + timedelta(days=1)}, {"deferred_total": timedelta(days=30)}):
+        soul, record = _residing(cn, eg, state=SoulState.JUDGING)
+        case = _open_judgment(soul, eg)
+        Judgment.objects.filter(pk=case.pk).update(claimable_since=late, **held)
+        assert _recall(mod, record).data["can_force"] is True, held
+        assert _recall(mod, record, force=True).status_code == 200, held
+
+
 def test_an_open_judgment_blocks_the_automatic_return_and_leaves_a_reason(cn, eg):
     soul, record = _residing(cn, eg)
     case = _open_judgment(soul, eg)

@@ -24,7 +24,7 @@ from apps.disposition.models import Disposition
 from apps.events.event_bus import event_bus
 from apps.events.models import EventType, SoulEvent  # SoulEvent: read only (record_blocked_return)
 from apps.events.services import EventService
-from apps.judgment.deadline import is_overdue
+from apps.judgment.deadline import past_term_even_if_deferred
 from apps.judgment.models import Judgment
 from apps.notifications import messages
 from apps.org.models import Organization
@@ -848,7 +848,7 @@ class DispatchService:
         """`end_residence`'s checks under the soul's row lock (the saga's step 1 asks them too).
 
         `force`(2026-12-31 用户决定):未结的案子都在暂居殿、而且都过了那座殿的审判期限(`judgment.deadline`)时,原属殿
-        可以强制召回 —— 那边的案子当场作废(软删,写明原因),承办人收到通知。有一件没过期,照旧不放。"""
+        可以强制召回 —— 那边的案子当场作废(软删,写明原因),承办人收到通知。放进待定不停这个期限。有一件没过期,照旧不放。"""
         from apps.judgment.models import open_judgments  # lazy: tests patch it at its source
 
         if not locked.is_residing:
@@ -857,7 +857,7 @@ class DispatchService:
         cases = list(open_judgments(locked).select_related("tenant"))
         if not cases:
             return
-        overdue = all(case.tenant_id == locked.tenant_id and is_overdue(case) for case in cases)
+        overdue = all(case.tenant_id == locked.tenant_id and past_term_even_if_deferred(case) for case in cases)
         if not (force and overdue):
             raise ResidenceReturnBlockedError([case.pk for case in cases], can_force=overdue)
         home = _hall("tenant", locked.home_tenant)
