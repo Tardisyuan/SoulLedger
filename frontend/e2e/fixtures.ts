@@ -406,6 +406,7 @@ const journalRow = (id: string, day: string, time: string, soul: number, type: "
   id: `aaaaaaaa-0000-4000-8000-0000000000${id}`,
   soul_id: SOULS[soul % SOULS.length].id,
   soul_name: SOULS[soul % SOULS.length].name,
+  civilization: "CHINESE",
   record_type: type,
   category,
   description,

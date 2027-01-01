@@ -285,7 +285,7 @@ export function SoulLifecycleTimeline({
               // 分数对 VIEWER 置空(P-02):「原始 …」那一段整段不写,不写成「原始 0」。
               const detail = [
                 t(civKey(t, row.type === "MERIT" ? "souls.detail.merit" : "souls.detail.demerit", soul.civilization)),
-                `${tf(`souls.categories.${row.category_code}`, row.category_code)} ${row.category_code}`,
+                `${tf(civKey(t, `souls.categories.${row.category_code}`, soul.civilization), row.category_code)} ${row.category_code}`,
                 row.originalSigned === null
                   ? null
                   : tf("souls.detail.timeline.original", "原始 {{sign}}{{n}}", {

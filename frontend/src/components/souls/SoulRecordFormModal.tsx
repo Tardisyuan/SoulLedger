@@ -321,7 +321,7 @@ function SoulRecordForm({ isOpen, onClose, soulId, civilization, record, soulSta
             }
             options={shownCategories.map((v) => ({
               value: v,
-              label: t(`souls.categories.${v}`),
+              label: t(civKey(t, `souls.categories.${v}`, civilization)),
               disabled: v === "DEDICATION" && !dedicationAllowed && record?.category !== "DEDICATION",
             }))}
           />

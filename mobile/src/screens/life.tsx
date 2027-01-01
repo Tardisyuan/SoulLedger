@@ -171,7 +171,7 @@ function RecordRow({ record, lex }: { record: MeRecord; lex: CivKey }) {
           <MeritMark testID={`mark-${record.id}`} civ={lex} demerit={demerit} ink={t.ink} ground={t.s0} />
         </View>
         <View style={styles.shrink}>
-          <EnumValue namespace="souls.categories" value={record.category} tone="ink" variant="bodyLg" />
+          <EnumValue namespace="souls.categories" value={record.category} civilization={lex} tone="ink" variant="bodyLg" />
         </View>
         {/* 第五十二批 A-5:改判补偿用自己的类别名,后面一枚小方标「↺ 改判」(同网页超度回向的「⇠ 阳间」形制)。 */}
         {record.category === "COMPENSATION" ? (

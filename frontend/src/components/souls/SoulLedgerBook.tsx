@@ -175,7 +175,7 @@ export function DedicationTag({ confirmation }: { confirmation?: string }) {
 }
 
 /** 待确认的回向下面两个按钮。案子已落印时确认也要写理由:后端叫了才问(`late_reason_required`)。 */
-function DedicationDecision({ soulId, record }: { soulId: string; record: LedgerRecord }) {
+function DedicationDecision({ soulId, record, civilization }: { soulId: string; record: LedgerRecord; civilization?: string }) {
   const { t } = useI18n();
   const decide = useDecideDedication();
   const [asking, setAsking] = useState<"CONFIRM" | "REFUSE" | null>(null);
@@ -189,7 +189,7 @@ function DedicationDecision({ soulId, record }: { soulId: string; record: Ledger
         onError: (e) => {
           const code = responseCode(e);
           setAsking(code === "late_reason_required" ? "CONFIRM" : null);
-          if (code === "already_decided" || code === "own_request") setError(t(`souls.dedication.err.${code}`));
+          if (code === "already_decided" || code === "own_request") setError(t(civKey(t, `souls.dedication.err.${code}`, civilization)));
           else if (code && code !== "late_reason_required" && RECORD_REFUSALS.includes(code)) setError(t(`ledger.book.form.err.${code}`));
         },
       },
@@ -417,7 +417,7 @@ export function SoulLedgerBook({ records, edit, decide, civilization }: SoulLedg
                     {record.category === "DEDICATION" ? (
                       <>
                         <span className="block text-[oklch(var(--color-ink))]">
-                          {t("souls.categories.DEDICATION")}
+                          {t(civKey(t, "souls.categories.DEDICATION", civilization ?? edit?.civilization))}
                           <DedicationTag confirmation={record.confirmation} />
                         </span>
                         <span className="mt-0.5 block text-xs" data-dedication-source="">
@@ -429,7 +429,7 @@ export function SoulLedgerBook({ records, edit, decide, civilization }: SoulLedg
                           </span>
                         )}
                         {decide && record.confirmation === "PENDING" && record.confirmation_asked_by !== decide.userId && (
-                          <DedicationDecision soulId={decide.soulId} record={record} />
+                          <DedicationDecision soulId={decide.soulId} record={record} civilization={civilization ?? edit?.civilization} />
                         )}
                       </>
                     ) : (

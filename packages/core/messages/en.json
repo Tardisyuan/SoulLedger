@@ -444,6 +444,9 @@
       },
       "SENTENCE_PLAN_CANCELLED_by_civ": {
         "cn": "Sentence plan cancelled"
+      },
+      "DEDICATION_DECIDED_by_civ": {
+        "eu": "Intercession decided"
       }
     },
     "civilizations": {
@@ -467,7 +470,10 @@
       "GREED": "Greed",
       "BLASPHEMY": "Blasphemy",
       "MURDER": "Murder",
-      "OTHER": "Other"
+      "OTHER": "Other",
+      "DEDICATION_by_civ": {
+        "eu": "Intercession"
+      }
     },
     "dedication": {
       "body": "A rite the soul’s living relatives held for it, entered by an officer. Counts as merit only; only for souls being judged or still on their placement plan.",
@@ -492,7 +498,13 @@
       "refused_done": "Noted; this entry does not count",
       "err": {
         "already_decided": "This dedication has already been decided",
-        "own_request": "You entered this dedication; someone else must confirm it"
+        "own_request": "You entered this dedication; someone else must confirm it",
+        "already_decided_by_civ": {
+          "eu": "This intercession has already been decided"
+        },
+        "own_request_by_civ": {
+          "eu": "You entered this intercession; someone else must confirm it"
+        }
       }
     },
     "life_stages": {
@@ -7644,11 +7656,23 @@
     },
     "dedication_pending": {
       "title": "Dedication awaiting confirmation",
-      "body": "{{by}} entered a dedication of merit for {{soul}}. It counts only once another officer confirms it."
+      "body": "{{by}} entered a dedication of merit for {{soul}}. It counts only once another officer confirms it.",
+      "title_by_civ": {
+        "eu": "Intercession awaiting confirmation"
+      },
+      "body_by_civ": {
+        "eu": "{{by}} entered an intercession for {{soul}}. It counts only once another officer confirms it."
+      }
     },
     "dedication_refused": {
       "title": "Dedication not confirmed",
-      "body": "{{by}} did not confirm the dedication you entered for {{soul}}; it does not count. Reason: {{reason}}"
+      "body": "{{by}} did not confirm the dedication you entered for {{soul}}; it does not count. Reason: {{reason}}",
+      "title_by_civ": {
+        "eu": "Intercession not confirmed"
+      },
+      "body_by_civ": {
+        "eu": "{{by}} did not confirm the intercession you entered for {{soul}}; it does not count. Reason: {{reason}}"
+      }
     },
     "appeal_awaiting_decision": {
       "title": "Appeal awaiting your decision",

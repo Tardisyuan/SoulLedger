@@ -35,7 +35,8 @@ def test_the_words_are_the_language_packs(which, locale):
     for group, words in [*export_labels.ENUMS.values(), *export_labels.STATUSES.values()]:
         theirs = {k.upper(): v for k, v in _at(pack, group).items() if isinstance(v, str)}
         assert {k: v[which] for k, v in words.items()} == theirs, group
-    for words in [*export_labels.SINGLES.values(), export_labels.PURGATORY_BY_CIVILIZATION]:
+    for words in [*export_labels.SINGLES.values(), export_labels.PURGATORY_BY_CIVILIZATION,
+                  export_labels.CATEGORIES_BY_CIVILIZATION]:
         for *said, key in words.values():
             assert said[which] == _at(pack, key), key
 

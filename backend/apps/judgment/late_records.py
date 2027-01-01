@@ -85,7 +85,8 @@ def _ask_to_confirm(soul, cases, case, actor) -> None:
     else:
         asked = [u.pk for u in claims.assignable_officers(User.objects.all(), soul.tenant_id) if u.pk != actor.pk]
     claims.notify_after_commit(asked, "JUDGMENT_COMPLETED", "dedication_pending", soul.pk,
-                               {"by": _name(actor), "soul": soul.name}, related_resource="soul", visible=soul)
+                               {"by": _name(actor), "soul": soul.name, "plan_civ": soul.civilization},
+                               related_resource="soul", visible=soul)
 
 
 def _return_to_judge(soul, case, flow, record, actor):
@@ -198,6 +199,7 @@ def decide_dedication(soul, record, actor, *, confirm: bool, reason: str = ""):
             _tell_the_judge(soul, case, flow, record, actor, moved=True)
         elif record.confirmation_asked_by_id is not None:
             claims.notify_after_commit([record.confirmation_asked_by_id], "JUDGMENT_COMPLETED", "dedication_refused",
-                                       soul.pk, {"by": _name(actor), "soul": soul.name, "reason": reason},
+                                       soul.pk, {"by": _name(actor), "soul": soul.name, "reason": reason,
+                                                 "plan_civ": soul.civilization},
                                        related_resource="soul")
     return record

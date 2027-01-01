@@ -444,6 +444,9 @@
       },
       "SENTENCE_PLAN_CANCELLED_by_civ": {
         "cn": "受刑计划取消"
+      },
+      "DEDICATION_DECIDED_by_civ": {
+        "eu": "代祷确认"
       }
     },
     "civilizations": {
@@ -467,7 +470,10 @@
       "GREED": "贪婪",
       "BLASPHEMY": "亵渎",
       "MURDER": "杀业",
-      "OTHER": "其他"
+      "OTHER": "其他",
+      "DEDICATION_by_civ": {
+        "eu": "代祷"
+      }
     },
     "dedication": {
       "body": "阳间亲属为这个灵魂做的法事，由官员代登。只计功德；只对审判中、去处计划未走完的灵魂有效。",
@@ -492,7 +498,13 @@
       "refused_done": "已记下，这条不计分",
       "err": {
         "already_decided": "这条回向已经有人处理过了",
-        "own_request": "自己录的回向要由别人确认"
+        "own_request": "自己录的回向要由别人确认",
+        "already_decided_by_civ": {
+          "eu": "这条代祷已经有人处理过了"
+        },
+        "own_request_by_civ": {
+          "eu": "自己录的代祷要由别人确认"
+        }
       }
     },
     "life_stages": {
@@ -7644,11 +7656,23 @@
     },
     "dedication_pending": {
       "title": "超度回向待确认",
-      "body": "{{by}} 为灵魂「{{soul}}」录了一条超度回向，要另一名官员确认才计分。"
+      "body": "{{by}} 为灵魂「{{soul}}」录了一条超度回向，要另一名官员确认才计分。",
+      "title_by_civ": {
+        "eu": "代祷待确认"
+      },
+      "body_by_civ": {
+        "eu": "{{by}} 为灵魂「{{soul}}」录了一条代祷，要另一名官员确认才计分。"
+      }
     },
     "dedication_refused": {
       "title": "超度回向未获确认",
-      "body": "{{by}} 没有确认你为灵魂「{{soul}}」录的超度回向，不计分。理由：{{reason}}"
+      "body": "{{by}} 没有确认你为灵魂「{{soul}}」录的超度回向，不计分。理由：{{reason}}",
+      "title_by_civ": {
+        "eu": "代祷未获确认"
+      },
+      "body_by_civ": {
+        "eu": "{{by}} 没有确认你为灵魂「{{soul}}」录的代祷，不计分。理由：{{reason}}"
+      }
     },
     "appeal_awaiting_decision": {
       "title": "申诉待你作结论",

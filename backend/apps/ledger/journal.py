@@ -162,7 +162,7 @@ def build_journal(
     page_size = max(total, 1) if whole_month else PAGE_SIZE
     offset = (page - 1) * page_size
     rows = (
-        rows_qs.select_related("soul")
+        rows_qs.select_related("soul__tenant")
         .order_by("-recorded_at", "-id")[offset: offset + page_size]
     )
     results = [
@@ -170,6 +170,7 @@ def build_journal(
             "id": r.id,
             "soul_id": r.soul_id,
             "soul_name": r.soul.name,
+            "civilization": r.soul.civilization,
             "record_type": r.record_type,
             "category": r.category,
             "description": r.description,

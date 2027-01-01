@@ -161,7 +161,7 @@ function LedgerPageContent() {
             value={category}
             options={[
               { value: "", label: t("filter.all") },
-              ...RECORD_CATEGORIES.map((c) => ({ value: c, label: t(`souls.categories.${c}`) })),
+              ...RECORD_CATEGORIES.map((c) => ({ value: c, label: t(civKey(t, `souls.categories.${c}`, civilization || hallCiv)) })),
             ]}
             clearLabel={t("filter.clear_one", { name: t("ledger.journal.category") })}
             onChange={setCategory}
@@ -364,7 +364,7 @@ function JournalRow({ row, balance, className }: { row: LedgerJournalRow; balanc
   // VIEWER 拿到的 `weight` 是 null(P-02):收 / 支 / 结余三格都空着,不把 null 画成 0、不从期末倒推结余。
   const weight = row.weight;
   const hidden = weight == null;
-  const category = t(`souls.categories.${row.category}`);
+  const category = t(civKey(t, `souls.categories.${row.category}`, row.civilization));
   // 摘要 = 事目,有依据就接在后面(v1 的「依据」一列,B10 并进摘要)。
   const summary = row.statute_clause ? `${row.description} · ${row.statute_clause}` : row.description;
   return (

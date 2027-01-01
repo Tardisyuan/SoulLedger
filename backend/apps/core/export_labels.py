@@ -234,6 +234,11 @@ PURGATORY_BY_CIVILIZATION = {
     "GREEK": ("普通", "Ordinary", "judgment.verdicts_by_civ.gr.purgatory"),
 }
 
+#: What a record category is called where the hall has its own word (`souls.categories.*_by_civ`).
+CATEGORIES_BY_CIVILIZATION = {
+    ("EUROPEAN", "DEDICATION"): ("代祷", "Intercession", "souls.categories.DEDICATION_by_civ.eu"),
+}
+
 #: 「Court」 is stored as it was written, Chinese or English, old spellings included; the screens name it through
 #: `packages/core/src/domain/courts.ts`, and this is that table: slug of `workflow.court.*` -> (zh, en, other spellings).
 COURTS = {
@@ -288,6 +293,12 @@ def court(value, locale):
     """A stored court as the reader's language says it; one no screen knows either comes back as written."""
     words = _COURT_SPELLINGS.get((value or "").strip().lower())
     return words[0 if in_chinese(locale) else 1] if words else value
+
+
+def category(value, locale, civilization):
+    """A record category by its hall's own word, or None when it has none (`cell` names it then)."""
+    words = CATEGORIES_BY_CIVILIZATION.get((civilization, value))
+    return words and words[0 if in_chinese(locale) else 1]
 
 
 def cell(value, *, column, resource, locale, civilization=None):

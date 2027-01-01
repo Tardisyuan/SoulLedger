@@ -62,6 +62,7 @@ import Reanimated, { Easing as REasing, FadeOut, Keyframe, runOnJS, useAnimatedS
 import { SafeAreaView, type Edge } from "react-native-safe-area-context";
 import { notify } from "@soulledger/core/platform";
 import { formatAsOf, hhmm } from "@soulledger/core/domain/dates";
+import { civKey } from "@soulledger/core/domain/sentenceNodeStates";
 
 import { Emblem, Hero, Icon, LedgerUnreachable } from "./emblems";
 import { family, quoteFamily } from "./fonts";
@@ -1960,15 +1961,20 @@ export function EnumValue({
   value,
   tone = "muted",
   variant = "body",
+  civilization,
 }: {
   namespace: string;
   value: string | null | undefined;
   tone?: Tone;
   variant?: keyof typeof TYPE;
+  /** Reads `<value>_by_civ.<civ>` when that civilization has its own word, as the web's `DomainEnum` does. */
+  civilization?: string;
 }) {
   const { enumLabel, t } = useI18n();
   const d = enumLabel(namespace, value);
-  if (d.state === "known") return <Txt variant={variant} tone={tone}>{d.label}</Txt>;
+  const key = `${namespace}.${value}`;
+  const own = civKey(t, key, civilization);
+  if (d.state === "known") return <Txt variant={variant} tone={tone}>{own === key ? d.label : t(own)}</Txt>;
   if (d.state === "missing") return <Txt variant={variant} tone="subtle">{t("common.value.unrecorded")}</Txt>;
   return <Badge spec={badgeSpec({}, d.raw, false)} label={d.label} raw={d.raw} />;
 }
