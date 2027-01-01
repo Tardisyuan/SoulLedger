@@ -125,6 +125,25 @@ def test_a_soul_refused_inside_lets_the_next_one_in(cn_tenant, at, monkeypatch):
     assert second.post(SEAT).status_code == 200
 
 
+def test_a_place_gone_under_the_lock_closes_the_room(cn_tenant, at, monkeypatch):
+    """Let in, but the last place went while it waited for the hall's row: the next one is not sent after it."""
+    first, second = _two_in_line(cn_tenant)
+    lock = seats._lock_hall
+
+    def gone(soul):
+        m.setattr(seats, "left", lambda *_a: {"grab": 0})
+        return lock(soul)
+
+    def reached(_soul):
+        raise AssertionError("queued on the hall's row")
+
+    with monkeypatch.context() as m:
+        m.setattr(seats, "_lock_hall", gone)
+        assert first.post(SEAT).data["code"] == "rebirth_grab_full"
+        m.setattr(seats, "_lock_hall", reached)
+        assert second.post(SEAT).data["code"] == "rebirth_grab_full"
+
+
 def _asks(client):
     data = client.post(SEAT).data
     return data.get("held") or (data["code"].removeprefix("rebirth_grab_"), data.get("ahead"))

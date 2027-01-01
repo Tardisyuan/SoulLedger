@@ -377,7 +377,7 @@ def grab(soul_id) -> dict:
                 raise SeatRefused("rebirth_grab_full")
             _hold(application, soul, SeatSource.GRAB)
     except Exception as refused:
-        if getattr(refused, "code", None) == "rebirth_grab_full":
+        if getattr(refused, "problem_code", None) == "rebirth_grab_full":
             _sold_out(room)
         else:
             _let_one_more_in(room)
