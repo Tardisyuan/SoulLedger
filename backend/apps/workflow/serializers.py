@@ -24,7 +24,7 @@ from apps.workflow.models import (
 )
 from apps.workflow.node_shape import normalize_template_node
 from apps.workflow.segments import PHASES
-from apps.workflow.versioning import draft_of, in_service, save_draft, take_service, working_nodes
+from apps.workflow.versioning import draft_of, in_service, refuse_unstaffed, save_draft, take_service, working_nodes
 
 
 class TemplateSignerSerializer(serializers.Serializer):
@@ -245,7 +245,7 @@ class WorkflowTemplateSerializer(serializers.ModelSerializer):
         """A template's (civilization, case type) must be a pair a workflow can be built for
         (`VALID_CASE_TYPES_BY_CIVILIZATION`, 2026-10-29). Saved unchecked, a mismatched template was stored and
         then never used: every workflow of that pair is refused at `start_workflow`."""
-        if set(attrs) <= {"is_active"}:  # taking such a template out of service stays possible
+        if set(attrs) <= {"is_active"} and not attrs.get("is_active"):  # taking such a template out stays possible
             return attrs
 
         def value(field):
@@ -280,6 +280,8 @@ class WorkflowTemplateSerializer(serializers.ModelSerializer):
             template = super().update(instance, validated_data)
             # Switched on, or moved to another case type, it takes another flow's place as a publish does.
             if served != (in_service(template), template.civilization, template.case_type):
+                if in_service(template):
+                    refuse_unstaffed(template, template.nodes_json)
                 take_service(template, was_in_service=False, confirmed=confirm.validated_data["confirm"])
             if nodes is not None:
                 self._save_nodes(template, nodes)

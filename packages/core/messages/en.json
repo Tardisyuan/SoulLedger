@@ -1733,7 +1733,9 @@
       "replace_title": "Publishing replaces the current workflow",
       "replace_built_in": "New approvals of this type will use this template instead of the built-in “{{name}}”. Approvals already running are not affected.",
       "replace_template": "“{{name}}”, in use now, will be turned off and new approvals of this type will use this template. Approvals already running are not affected.",
-      "replace_confirm": "Replace and publish"
+      "replace_confirm": "Replace and publish",
+      "published_off": "Published v{{n}}. This template is turned off, so new cases will not use it. To use it, choose “Turn on” in the template list",
+      "too_few_signers": "“{{node}}” needs {{needs}} different people to sign, and only {{has}} in this hall can. Lower the number of signatures, or add officers to this hall first"
     },
     "templates": "Workflow Templates",
     "select_template": "Select a template to edit",
@@ -2102,7 +2104,17 @@
       "reason_required": "Please give a reason",
       "moved_on": "The flow has moved on; refresh and try again"
     },
-    "draft_only": "Draft only, not published yet"
+    "draft_only": "Draft only, not published yet",
+    "state": {
+      "in_use": "In use",
+      "off": "Turned off",
+      "draft": "Not published"
+    },
+    "enable": "Turn on",
+    "enabled": "Turned on",
+    "enable_failed": "Could not turn it on",
+    "enable_replace_title": "Turning this on replaces the current workflow",
+    "enable_replace_confirm": "Replace and turn on"
   },
   "dashboard": {
     "title": "Dashboard",

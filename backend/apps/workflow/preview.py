@@ -90,31 +90,31 @@ def preview_node(node_def: dict, civilization: str, tenant) -> dict:
 
 
 def unstaffed_nodes(nodes: list, civilization: str, case_type: str, tenant) -> list[dict]:
-    """The stations of a draft nobody in `tenant` could decide, as publish issues (`nobody_can_act`; user 2027-01-01).
-
-    A 会签 slot that names nobody at all is refused even where the threshold could do without it: it was meant to be
-    somebody. Not asked: whether enough DIFFERENT people fill the slots (two judges wanted, one in the hall).
+    """The stations of a draft the people of `tenant` could not decide, as publish issues (user 2027-01-01):
+    `nobody_can_act`, and for a 会签 that wants more different people than could sign it `too_few_signers` (`needs`,
+    `has`). A 会签 slot that names nobody at all is refused even where the threshold could do without it: it was meant
+    to be somebody.
     """
     from apps.workflow.services import WorkflowService  # cycle: services -> segments -> preview
 
-    def fillable(node_def) -> bool | None:
+    def named(node_def) -> dict:
         found = WorkflowService._resolve_approver(node_def, civilization, tenant.pk)
-        if found["approver_type"] == "SYSTEM":
-            return None
         actor = found.get("approver_actor")
-        return stand_in.can_be_filled(tenant, case_type, actor_id=actor and actor.pk, role=found.get("approver_role"))
+        return {"actor_id": actor and actor.pk, "role": found.get("approver_role")}
 
     issues = []
     for raw in nodes:
         node = normalize_template_node(raw)
         kind = node.get("kind") or "APPROVAL"
+        issue = {"node": str(node.get("id") or ""), "code": "nobody_can_act", "name": node["node_name"]}
         if kind == "APPROVAL":
-            stuck = not fillable(node)
+            if not stand_in.can_be_filled(tenant, case_type, **named(node)):
+                issues.append(issue)
         elif kind == "COUNTERSIGN":
-            slots = [fillable(WorkflowService.signer_def(s)) for s in node.get("signers") or []]
-            stuck = None in slots or sum(map(bool, slots)) < (node.get("threshold") or len(slots))
-        else:
-            continue
-        if stuck:
-            issues.append({"node": str(node.get("id") or ""), "code": "nobody_can_act", "name": node["node_name"]})
+            slots = [named(WorkflowService.signer_def(s)) for s in node.get("signers") or []]
+            needs = node.get("threshold") or len(slots)
+            if any(not slot["actor_id"] and not slot["role"] for slot in slots):
+                issues.append(issue)
+            elif (has := stand_in.most_signatures(tenant, case_type, slots)) < needs:
+                issues.append({**issue, "code": "too_few_signers", "needs": needs, "has": has} if has else issue)
     return issues

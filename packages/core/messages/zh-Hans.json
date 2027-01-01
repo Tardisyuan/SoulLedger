@@ -1733,7 +1733,9 @@
       "replace_title": "发布后会换掉现在的流程",
       "replace_built_in": "新开的这类审批会改用这个模板，不再用内置的「{{name}}」。已经在走的审批不受影响。",
       "replace_template": "现在启用的「{{name}}」会停用，新开的这类审批改用这个模板。已经在走的审批不受影响。",
-      "replace_confirm": "换掉并发布"
+      "replace_confirm": "换掉并发布",
+      "published_off": "已发布 v{{n}}。这份模板已停用，新案件不会用它；要用它，请在模板列表里点「启用」",
+      "too_few_signers": "「{{node}}」要 {{needs}} 个不同的人签，本殿只有 {{has}} 人能签。请减少要签的人数，或先给本殿配上官员"
     },
     "templates": "流程模板",
     "select_template": "选择模板进行编辑",
@@ -2102,7 +2104,17 @@
       "reason_required": "请填写理由",
       "moved_on": "流程已经往前走了，请刷新后再试"
     },
-    "draft_only": "只有草稿，还没发布"
+    "draft_only": "只有草稿，还没发布",
+    "state": {
+      "in_use": "使用中",
+      "off": "已停用",
+      "draft": "未发布"
+    },
+    "enable": "启用",
+    "enabled": "已启用",
+    "enable_failed": "没有启用成功",
+    "enable_replace_title": "启用后会换掉现在的流程",
+    "enable_replace_confirm": "换掉并启用"
   },
   "dashboard": {
     "title": "仪表盘",

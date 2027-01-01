@@ -577,7 +577,7 @@ def _back(*pairs):
 
 
 #: (civilization, case_type) -> {station: (field, target station)}. A station not listed ends the flow
-#: on FAIL. Also the list of rows this command writes.
+#: on FAIL. Also the list of rows `seed_workflow_templates` writes: no Egyptian appeal, which nobody can file.
 FAIL_ROUTES = {
     (C, CaseType.ROUTINE): {**_back(*((i, i - 1) for i in range(2, 10))), 10: ("reject_to", 1)},
     (C, CaseType.APPEAL): _back((2, 1), (3, 2)),
@@ -585,7 +585,6 @@ FAIL_ROUTES = {
     (EG, CaseType.ROUTINE): {},
     (EG, CaseType.HEART_WEIGHING): {},
     (EG, CaseType.DIVINE_TRIAL): {},
-    (EG, CaseType.APPEAL): _back((2, 1)),
     (EU, CaseType.ROUTINE): {},
     (EU, CaseType.HERESY_TRIAL): {},
     (EU, CaseType.APPEAL): {},

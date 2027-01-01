@@ -33,11 +33,14 @@ from apps.workflow.templates import formal_template
 from apps.workflow.validation import validate_template_nodes
 
 
-class PublishRejectedError(Exception):
-    """The draft fails validation (`apps/workflow/validation.py`); nothing was written."""
+class PublishRejectedError(Refusal):
+    """The draft fails validation (`apps/workflow/validation.py`), or names a station the hall cannot decide
+    (`preview.unstaffed_nodes`); nothing was written."""
+
+    code, status = "invalid_draft", 400
 
     def __init__(self, issues: list[dict]):
-        super().__init__(f"{len(issues)} validation issue(s): {issues}")
+        super().__init__(f"{len(issues)} validation issue(s): {issues}", issues=issues)
         self.issues = issues
 
 
@@ -139,6 +142,14 @@ def take_service(template: WorkflowTemplate, *, was_in_service: bool, confirmed:
         other.save(update_fields=["is_active", "updated_at"])
 
 
+def refuse_unstaffed(template: WorkflowTemplate, nodes: list) -> None:
+    """Refuse a graph with a station the template's hall could not decide (2-R13)."""
+    if template.tenant_id is None:
+        return
+    if issues := unstaffed_nodes(nodes, template.civilization, template.case_type, template.tenant):
+        raise PublishRejectedError(issues)
+
+
 def publish(template: WorkflowTemplate, user=None, *, confirmed: bool = False) -> WorkflowTemplateVersion:
     """Make the draft the active version, or refuse and change nothing.
 
@@ -149,11 +160,10 @@ def publish(template: WorkflowTemplate, user=None, *, confirmed: bool = False) -
         draft = draft_of(locked)
         if draft is None:
             raise NothingToPublishError()
-        issues = validate_template_nodes(draft.nodes_json)
-        if not issues and user is not None and locked.tenant_id is not None:
-            issues = unstaffed_nodes(draft.nodes_json, locked.civilization, locked.case_type, locked.tenant)
-        if issues:
+        if issues := validate_template_nodes(draft.nodes_json):
             raise PublishRejectedError(issues)
+        if user is not None:
+            refuse_unstaffed(locked, draft.nodes_json)
 
         _versions(locked).filter(status=TemplateVersionStatus.PUBLISHED).update(
             status=TemplateVersionStatus.SUPERSEDED

@@ -98,13 +98,46 @@ def _vacant(node, actor_id, role) -> bool:
         node, role).exists()
 
 
+def _could_sign(hall, case_type, actor_id, role) -> set:
+    """Who could fill a template's stop (or 会签 slot) naming this deity or role in `hall`; `None` among them is an
+    administrator above the hall there is no account for yet: somebody will be appointed."""
+    if actor_id is not None:
+        found = {u.pk for u in holders(actor_id)}
+    elif role:
+        officers = User.objects.filter(IN_SERVICE_Q if role == ADMIN_ROLE else Q(is_active=True), role=role, tenant=hall)
+        found = {u.pk for u in officers if check_permission(u, "workflow.approve")}
+        if not found and role != ADMIN_ROLE and case_type not in DISTINCT_CASE_TYPES:
+            return set()
+    else:
+        return set()
+    if found:
+        return found
+    stand_ins = User.objects.filter(
+        Q(IN_SERVICE_Q, role__in=ADMIN_ROLES, tenant=hall) | Q(hall_less_admins_q(hall.pk), is_active=True))
+    return set(stand_ins.values_list("pk", flat=True)) or {None}
+
+
 def can_be_filled(hall, case_type, *, actor_id=None, role=None) -> bool:
-    """Whether a template's stop (or 会签 slot) naming this deity or role has anybody to decide it in `hall`, asked
-    before it is published. A deity's always has, and an administrator's: somebody above the hall stands in."""
-    if actor_id is not None or role == ADMIN_ROLE or (role and case_type in DISTINCT_CASE_TYPES):
-        return True
-    return bool(role) and any(check_permission(u, "workflow.approve")
-                              for u in User.objects.filter(role=role, tenant=hall, is_active=True))
+    """Whether a template's stop naming this deity or role has anybody to decide it in `hall`, asked before it is
+    published. A deity's always has, and an administrator's: somebody above the hall stands in."""
+    return bool(_could_sign(hall, case_type, actor_id, role))
+
+
+def most_signatures(hall, case_type, slots) -> int:
+    """How many of a template's 会签 `slots` (kwargs of `can_be_filled`) can be signed at once in `hall`, one person
+    being one signature (`countersign.open_slot`): the largest matching of people to slots."""
+    people = [_could_sign(hall, case_type, slot["actor_id"], slot["role"]) for slot in slots]
+    slot_of: dict = {}
+
+    def seat(index, tried) -> bool:
+        for person in people[index] - tried:
+            tried.add(person)
+            if person not in slot_of or seat(slot_of[person], tried):
+                slot_of[person] = index
+                return True
+        return False
+
+    return sum(seat(index, set()) for index in range(len(people)))
 
 
 def may_stand_in(node, user, *, actor_id=None, role=None) -> bool:

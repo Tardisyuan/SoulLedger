@@ -41,7 +41,7 @@ jest.mock("@soulledger/core/api", () => ({
   workflowApi: {
     list: jest.fn(),
     exportCsv: jest.fn(),
-    templates: { list: jest.fn(), get: jest.fn(), delete: jest.fn() },
+    templates: { list: jest.fn(), get: jest.fn(), delete: jest.fn(), update: jest.fn() },
   },
   menusApi: {
     all: jest.fn().mockResolvedValue({ data: [] }),
@@ -110,6 +110,7 @@ export const mockedWorkflows = workflowApi.list as jest.Mock;
 export const mockedWorkflowExport = workflowApi.exportCsv as jest.Mock;
 export const mockedTemplates = workflowApi.templates.list as jest.Mock;
 export const mockedTemplateGet = workflowApi.templates.get as jest.Mock;
+export const mockedTemplateUpdate = workflowApi.templates.update as jest.Mock;
 export const mockedTemplateDelete = workflowApi.templates.delete as jest.Mock;
 
 export const backendTemplate = {

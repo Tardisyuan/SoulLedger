@@ -23,6 +23,8 @@ import { Button } from "@/src/components/ui/Button";
 import { EmptyState } from "@/src/components/ui/EmptyState";
 import { WorkflowInstancesPanel } from "@/src/components/workflow/page/WorkflowInstanceList";
 import { TemplateDetailModal } from "@/src/components/workflow/page/TemplateDetailModal";
+import { EnableTemplateButton } from "@/src/components/workflow/page/EnableTemplateButton";
+import { templateState } from "@/src/components/workflow/page/templateService";
 import { DeleteTemplateModal } from "@/src/components/workflow/page/DeleteTemplateModal";
 import {
   TemplatePreview,
@@ -267,7 +269,7 @@ function WorkflowPageContent() {
                       >
                         <div title={localName(tmpl, locale)} className="text-sm font-medium truncate">{localName(tmpl, locale)}</div>
                         <div className="text-xs text-[oklch(var(--color-ink-subtle))] mt-1">
-                          <DomainEnum namespace="workflow.civilizations" value={tmpl.civilization} /> · <DomainEnum namespace="workflow.case_types" value={tmpl.case_type} />
+                          <DomainEnum namespace="workflow.civilizations" value={tmpl.civilization} /> · <DomainEnum namespace="workflow.case_types" value={tmpl.case_type} /> · {t(`workflow.state.${templateState(tmpl)}`)}
                         </div>
                       </button>
                     ))}
@@ -357,6 +359,11 @@ function WorkflowPageContent() {
                                   {t("common.edit")}
                                 </Button>
                               </RequirePermission>
+                              {templateState(tmpl) === "off" && (
+                                <RequirePermission permissions="workflow.update">
+                                  <EnableTemplateButton key={tmpl.id} id={String(tmpl.id)} />
+                                </RequirePermission>
+                              )}
                               <RequirePermission permissions="workflow.delete">
                                 <Button
                                   type="button"

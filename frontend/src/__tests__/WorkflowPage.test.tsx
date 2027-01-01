@@ -25,6 +25,7 @@ import {
   mockT,
   mockedTemplateDelete,
   mockedTemplateGet,
+  mockedTemplateUpdate,
   mockedTemplates,
   renderPage,
 } from "./support/workflowPageHarness";
@@ -94,6 +95,37 @@ describe("WorkflowPage template list", () => {
 
     expect(await screen.findByText("workflow.custom_templates")).toBeInTheDocument();
     expect(screen.getByText("Custom Tribunal")).toBeInTheDocument();
+  });
+
+  it("says which template is in use, and turns one that is off back on once the replacement is confirmed", async () => {
+    mockedTemplates.mockResolvedValue({
+      data: [
+        { ...backendTemplate, id: 7, name: "In Use", is_active: true },
+        { ...backendTemplate, id: 8, name: "Switched Off", is_active: false },
+        { ...backendTemplate, id: 9, name: "Only A Draft", is_active: true, node_count: 0 },
+      ],
+    });
+    mockedTemplateUpdate
+      .mockRejectedValueOnce({
+        response: { status: 409, data: { code: "replaces_active", replaces: [{ id: "7", name: "在用", name_en: "In Use" }] } },
+      })
+      .mockResolvedValueOnce({ data: {} });
+    renderPage();
+
+    const row = async (name: string) => (await screen.findByText(name)).closest("button")!;
+    expect(await row("In Use")).toHaveTextContent("workflow.state.in_use");
+    expect(await row("Switched Off")).toHaveTextContent("workflow.state.off");
+    expect(await row("Only A Draft")).toHaveTextContent("workflow.state.draft");
+
+    fireEvent.click(await row("In Use"));
+    expect(screen.queryByRole("button", { name: "workflow.enable" })).not.toBeInTheDocument();
+    fireEvent.click(await row("Switched Off"));
+    fireEvent.click(screen.getByRole("button", { name: "workflow.enable" }));
+    expect(await screen.findByText("workflow.editor.replace_template(In Use)")).toBeInTheDocument();
+    expect(mockedTemplateUpdate).toHaveBeenLastCalledWith("8", { is_active: true, confirm: false });
+    fireEvent.click(screen.getByRole("button", { name: "workflow.enable_replace_confirm" }));
+    await waitFor(() => expect(mockedTemplateUpdate).toHaveBeenLastCalledWith("8", { is_active: true, confirm: true }));
+    await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith("workflow.enabled", "success"));
   });
 
   it("swaps the preview from the predefined template to the picked backend one", async () => {
