@@ -60,7 +60,7 @@ def _open_case_at_the_residence(x):
 
 
 def _withdraw_case(x, case_id):
-    r = x["res_admin"].delete(f"/api/v1/judgment/{case_id}/")
+    r = x["res_admin"].delete(f"/api/v1/judgment/{case_id}/", {"reason": "录重了"}, format="json")
     assert r.status_code in (200, 204), (x["where"], r.status_code, r.content[:2000])
     _quiet(x["where"])
 

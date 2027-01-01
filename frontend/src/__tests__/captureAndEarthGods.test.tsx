@@ -15,6 +15,7 @@ const mockHandOver = jest.fn();
 const mockTudiList = jest.fn();
 const mockRegister = jest.fn();
 const mockTudiCreate = jest.fn();
+const mockTudiRemove = jest.fn();
 const mockCaseGet = jest.fn();
 const mockSendOn = jest.fn();
 const mockResubmit = jest.fn();
@@ -46,6 +47,7 @@ jest.mock("@soulledger/core/api", () => ({
     list: (...a: unknown[]) => mockTudiList(...a),
     registerDeath: (...a: unknown[]) => mockRegister(...a),
     create: (...a: unknown[]) => mockTudiCreate(...a),
+    remove: (...a: unknown[]) => mockTudiRemove(...a),
   },
   cityGodCasesApi: {
     get: (...a: unknown[]) => mockCaseGet(...a),
@@ -378,6 +380,21 @@ describe("tudiForPlace(同后端 city_gods._best)", () => {
     expect(tudiForPlace(gods, "江南")?.id).toBe("a");
     expect(tudiForPlace(gods, "长安")).toBeUndefined();
     expect(tudiForPlace(gods, null)).toBeUndefined();
+  });
+});
+
+describe("删土地公", () => {
+  it("要写理由,空着不发,写了就带上", async () => {
+    mockTudiRemove.mockResolvedValue({});
+    const god = { id: "t1", name: "钱塘土地", regions: ["钱塘"], city_god: null, officers: [] } as unknown as React.ComponentProps<typeof TudiGodEditor>["god"];
+    wrap(<TudiGodEditor god={god} onClose={jest.fn()} />);
+    fireEvent.click(await screen.findByTestId("tudi-god-delete"));
+    fireEvent.click(await screen.findByTestId("tudi-god-delete-confirm"));
+    expect(await screen.findByText("请写明理由")).toBeInTheDocument();
+    expect(mockTudiRemove).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText(/记入审计日志/), { target: { value: " 撤庙 " } });
+    fireEvent.click(screen.getByTestId("tudi-god-delete-confirm"));
+    await waitFor(() => expect(mockTudiRemove).toHaveBeenCalledWith("t1", "撤庙"));
   });
 });
 

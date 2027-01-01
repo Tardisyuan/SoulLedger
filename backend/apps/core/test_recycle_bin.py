@@ -194,7 +194,7 @@ class TestArchiveGuard:
 
     def test_judgment_destroy_api_returns_409(self):
         client = _jwt_client(self.admin, self.tenant)
-        resp = client.delete(f"/api/v1/judgment/{self.judgment.pk}/")
+        resp = client.delete(f"/api/v1/judgment/{self.judgment.pk}/", {"reason": "录重了"}, format="json")
         assert resp.status_code == status.HTTP_409_CONFLICT
 
     def test_disposition_destroy_api_returns_409(self):

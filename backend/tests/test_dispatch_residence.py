@@ -678,7 +678,8 @@ def test_withdrawing_the_last_open_judgment_releases_the_waiting_soul(cn, eg):
     case = _open_judgment(soul, eg)
     plan.serve(soul, p, 2)
 
-    response = officer_client(_officer("eg_judge", "JUDGE", eg)).delete(f"/api/v1/judgment/{case.pk}/")
+    response = officer_client(_officer("eg_judge", "JUDGE", eg)).delete(
+        f"/api/v1/judgment/{case.pk}/", {"reason": "录重了"}, format="json")
 
     assert response.status_code == 204, getattr(response, "data", None)
     soul.refresh_from_db()

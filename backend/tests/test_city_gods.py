@@ -267,7 +267,9 @@ def test_a_hall_admin_manages_city_gods_and_assigns_officers(hall, cn_tenant):
     busy = lead.delete(f"{GODS}{hall['hangzhou'].pk}/")
     assert busy.status_code == 409 and busy.data["code"] == "city_god_has_open_cases"
     city_gods.send_on(judgment.pk, hall["lead"])
-    assert lead.delete(f"{GODS}{hall['hangzhou'].pk}/").status_code == 204
+    silent = lead.delete(f"{GODS}{hall['hangzhou'].pk}/")
+    assert (silent.status_code, silent.data["code"]) == (400, "reason_required")
+    assert lead.delete(f"{GODS}{hall['hangzhou'].pk}/", {"reason": "录重了"}, format="json").status_code == 204
 
 
 def test_city_gods_are_per_hall_and_only_in_diyu(hall, cn_tenant, eu_tenant):
@@ -410,7 +412,7 @@ def test_the_default_city_god_is_replaced_never_just_switched_off_or_deleted(hal
     taken = lead.patch(f"{GODS}{hall['zhejiang'].pk}/", {"is_default": True}, format="json")
     assert taken.status_code == 200, taken.data
     assert list(CityGod.objects.filter(tenant=cn_tenant, is_default=True)) == [hall["zhejiang"]]
-    assert lead.delete(f"{GODS}{default.pk}/").status_code == 204
+    assert lead.delete(f"{GODS}{default.pk}/", {"reason": "录重了"}, format="json").status_code == 204
 
 
 def test_a_city_god_with_earth_gods_is_not_deleted_and_both_come_back_from_the_bin(hall, cn_tenant):
@@ -418,8 +420,8 @@ def test_a_city_god_with_earth_gods_is_not_deleted_and_both_come_back_from_the_b
     tudi = TudiGod.objects.create(tenant=cn_tenant, name="青山土地", city_god=god)
     refused = lead.delete(f"{GODS}{god.pk}/")
     assert refused.status_code == 409 and refused.data["code"] == "city_god_has_tudi_gods"
-    assert lead.delete(f"/api/v1/death-sync/tudi-gods/{tudi.pk}/").status_code == 204
-    assert lead.delete(f"{GODS}{god.pk}/").status_code == 204
+    assert lead.delete(f"/api/v1/death-sync/tudi-gods/{tudi.pk}/", {"reason": "录重了"}, format="json").status_code == 204
+    assert lead.delete(f"{GODS}{god.pk}/", {"reason": "录重了"}, format="json").status_code == 204
     assert {("tudi_god", str(tudi.pk)), ("city_god", str(god.pk))} <= _binned(lead)
     early = _restore(lead, tudi)
     assert early.status_code == 400 and early.data["code"] == "restore_city_god_deleted"
@@ -457,3 +459,15 @@ def test_a_case_deleted_with_its_soul_is_not_a_bin_entry_of_its_own(hall, cn_ten
     assert _restore(lead, case).status_code == 200
     case.refresh_from_db()
     assert case.is_open and Soul.objects.filter(pk=case.soul_id).exists()
+
+
+def test_deleting_a_case_or_a_god_says_why_and_the_bin_shows_it(hall, cn_tenant):
+    lead = officer_client(hall["lead"])
+    tudi = TudiGod.objects.create(tenant=cn_tenant, name="钱塘土地")
+    case = _dead(cn_tenant, "杭州")
+    for url in (f"/api/v1/judgment/{case.pk}/", f"/api/v1/death-sync/tudi-gods/{tudi.pk}/"):
+        silent = lead.delete(url)
+        assert (silent.status_code, silent.data["code"]) == (400, "reason_required")
+        assert lead.delete(url, {"reason": "录重了"}, format="json").status_code == 204
+    shown = {(str(e["id"]), e["delete_reason"]) for e in lead.get(BIN).data["results"]}
+    assert shown >= {(str(case.pk), "录重了"), (str(tudi.pk), "录重了")}
