@@ -200,7 +200,7 @@ jest.mock("@gorhom/bottom-sheet", () => {
   global.__sheetSelfClose = () => selfClosers.forEach((close) => close());
   // The scrim (`backdropComponent`) and the container `style` are drawn too, as the real one does: a sheet's own
   // scrim and a style on its container (第六十批 P4, the reduce-motion fade) are then visible to a test.
-  const BottomSheetModal = React.forwardRef(function BottomSheetModal({ children, onDismiss, backdropComponent: Backdrop, style }, ref) {
+  const BottomSheetModal = React.forwardRef(function BottomSheetModal({ children, onDismiss, backdropComponent: Backdrop, style, animationConfigs }, ref) {
     const [open, setOpen] = React.useState(false);
     const was = React.useRef(false);
     const isOpen = React.useRef(false);
@@ -226,7 +226,7 @@ jest.mock("@gorhom/bottom-sheet", () => {
     }));
     if (!open) return null;
     const { View } = require("react-native");
-    const body = style ? React.createElement(View, { testID: "bottom-sheet", style }, children) : children;
+    const body = style ? React.createElement(View, { testID: "bottom-sheet", style, animationConfigs }, children) : children;
     return Backdrop
       ? React.createElement(React.Fragment, null, React.createElement(Backdrop, { style: null, animatedIndex: { value: 0 }, animatedPosition: { value: 0 } }), body)
       : body;
@@ -241,7 +241,8 @@ jest.mock("@gorhom/bottom-sheet", () => {
     // Sheet's inputs: the real one only adds keyboard bookkeeping to a TextInput.
     BottomSheetTextInput: require("react-native").TextInput,
     BottomSheetBackdrop: () => null,
-    useBottomSheetTimingConfigs: (config) => config,
+    // As the real one: a duration of 0 counts as "not given" and becomes 250.
+    useBottomSheetTimingConfigs: (config) => ({ ...config, duration: config.duration || 250 }),
   };
 });
 

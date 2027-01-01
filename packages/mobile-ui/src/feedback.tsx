@@ -6,14 +6,13 @@
  * confirmation is in `logout.tsx`: it reads `loginRules`, which the officer app (it shares this
  * file) has no use for.
  */
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ANIMATION_SOURCE,
   BottomSheetBackdrop,
   BottomSheetModal,
   BottomSheetScrollView,
   useBottomSheetInternal,
-  useBottomSheetTimingConfigs,
   useGestureEventsHandlersDefault,
   type BottomSheetBackdropProps,
 } from "@gorhom/bottom-sheet";
@@ -227,7 +226,8 @@ export function Sheet({ open, onClose, edge, closeLabel, children }: { open: boo
   const ref = useRef<BottomSheetModal>(null);
   const { sheetIn, sheetOut } = useReducedMotionDurations();
   const reduced = useReducedMotion();
-  const timing = useBottomSheetTimingConfigs({ duration: sheetIn, easing: EASE_ENTER });
+  // Not the library's `useBottomSheetTimingConfigs`: it reads a duration of 0 (reduce motion) as "not given" and slides for 250.
+  const timing = useMemo(() => ({ duration: sheetIn, easing: EASE_ENTER }), [sheetIn]);
   // 第六十批 P4: one opacity for the sheet and its scrim under reduce motion.
   const fade = useSharedValue(1);
   const fadeStyle = useAnimatedStyle(() => ({ opacity: fade.get() }));

@@ -164,6 +164,8 @@ describe("P4: a bottom sheet under reduce motion fades in place, its scrim with 
     await act(async () => {});
     expect(timing.mock.calls.map((c) => [c[0], c[1]?.duration])).toEqual([[1, 80]]);
     const sheet = flat(screen.getByTestId("bottom-sheet"));
+    // No slide: the library's own timing helper turned this 0 into 250 (emulator, 2027-01-01).
+    expect(screen.getByTestId("bottom-sheet").props.animationConfigs.duration).toBe(0);
     const scrim = flat(screen.getByTestId("sheet-scrim"));
     expect(sheet.opacity).toBe(1);
     expect(scrim.opacity).toBe(sheet.opacity);
