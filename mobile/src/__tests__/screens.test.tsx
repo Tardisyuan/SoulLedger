@@ -339,6 +339,22 @@ describe("application detail", () => {
     expect(calls.find((c) => c.method === "POST")?.body).toEqual({ accept: false });
   });
 
+  it("accepting asks once more first: the soul cannot take it back itself", async () => {
+    const path_change = { rebirth_form: "ASURA", reason: "人道本月已满", proposed_at: "2027-01-02T00:00:00Z" };
+    const calls = stubApi({
+      "GET /me/rebirth-applications/a1/": [
+        { status: 200, data: application({ status: "APPROVED", current_step: null, path_change }) },
+        { status: 200, data: application({ status: "APPROVED", current_step: null, path_change: null }) },
+      ],
+      "POST /me/rebirth-applications/a1/path-change/": { status: 200, data: application({ status: "APPROVED", path_change: null }) },
+    });
+    wrap(<ApplicationDetailScreen id="a1" />);
+    fireEvent.press(await screen.findByTestId("path-change-accept"));
+    expect(calls.find((c) => c.method === "POST")).toBeUndefined();
+    fireEvent.press(await screen.findByTestId("path-change-confirm"));
+    await waitFor(() => expect(calls.find((c) => c.method === "POST")?.body).toEqual({ accept: true }));
+  });
+
   it("the list row says the hall is waiting for an answer, and only that row", async () => {
     const path_change = { rebirth_form: "ASURA", reason: "人道本月已满", proposed_at: "2027-01-02T00:00:00Z" };
     const results = [application({ id: "a1", status: "APPROVED", path_change }), application({ id: "a2", path_change: null })];
@@ -346,6 +362,7 @@ describe("application detail", () => {
     wrap(<ApplicationsScreen />);
     expect((await screen.findByTestId("asked-a1")).props.children).toBe("殿里请你改一道转生");
     expect(screen.queryByTestId("asked-a2")).toBeNull();
+    expect(screen.getByTestId("path-change-open")).toHaveTextContent("去答复");
   });
 
   it("a 404 says it is no longer there, with no retry and the way back (audit 2026-10-17 #8, 第四十批 O-c)", async () => {

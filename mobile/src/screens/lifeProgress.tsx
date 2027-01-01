@@ -14,7 +14,7 @@ import Svg, { Line } from "react-native-svg";
 import { family } from "@soulledger/mobile-ui/src/fonts";
 import { useI18n } from "@soulledger/mobile-ui/src/i18n";
 import { formatStamp } from "../rules";
-import { motion, typeScale } from "@soulledger/mobile-ui/src/theme";
+import { motion, space, typeScale } from "@soulledger/mobile-ui/src/theme";
 import { DataRow, EASE, SectionLabel, Txt, useLayout, useReducedMotion, useTheme } from "@soulledger/mobile-ui/src/ui";
 
 type Ferry = NonNullable<MeProfile["greek_ferry"]>;
@@ -135,7 +135,7 @@ export function CaptureLine({ warrant }: { warrant: MeProfile["capture_warrant"]
   const day = useDay();
   if (warrant?.status !== "HANDED_OVER") return null;
   return (
-    <Txt testID="life-capture-line" variant="body" tone="muted">
+    <Txt testID="life-capture-line" variant="body" tone="muted" style={{ marginTop: space[3] }}>
       {tr("soul_app.life.capture.handed_line", { date: day(warrant.issued_at) })}
     </Txt>
   );

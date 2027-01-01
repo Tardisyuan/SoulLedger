@@ -248,9 +248,11 @@ function ResidenceNote() {
 
 export function ApplicationsScreen({ landed }: { landed?: boolean } = {}) {
   const { t } = useI18n();
+  const theme = useTheme();
   const navigation = useNavigation<NavigationProp<AppStackParams>>();
   const gone = useGone();
   const list = useRemote(soulApi.applications);
+  const asked = list.data?.results.find((a) => a.path_change);
   useReloadOnRefocus(list.reload, list);
   // Siri's 「冷却还剩几天」 reads this number back (voiceCache.ts). Every fresh fetch re-stamps it.
   useEffect(() => {
@@ -273,6 +275,17 @@ export function ApplicationsScreen({ landed }: { landed?: boolean } = {}) {
       ) : (
         <FadeIn>
           <ResidenceNote />
+          {/* The one thing here that waits for the soul, so it comes before what the soul waits for. */}
+          {asked ? (
+            <Block testID="path-change-asked">
+              <View style={[styles.panel, { backgroundColor: theme.s1, borderColor: theme.hair }]}>
+                <Txt variant="bodyLg">{t("soul_app.path_change.title")}</Txt>
+                <View style={styles.gap10}>
+                  <Button testID="path-change-open" title={t("soul_app.path_change.answer")} onPress={() => navigation.navigate("ApplicationDetail", { id: asked.id })} />
+                </View>
+              </View>
+            </Block>
+          ) : null}
           {list.data.seat ? <SeatCard seat={list.data.seat} /> : null}
           <EligibilityCard list={list.data} onApply={() => navigation.navigate("NewApplication")} onChanged={() => void list.reload()} landed={landed} />
           {/* No terminal-cosmology variant: the civilizations without rebirth have no 转生 tab (v4; removed 2026-11-06). */}
@@ -529,6 +542,7 @@ function PathChangeBlock({ application: a, onAnswered }: { application: MeRebirt
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<SoulErrorMessage | null>(null);
+  const [asking, setAsking] = useState(false);
   const ask = a.path_change;
   if (!ask) return null;
   const forms = {
@@ -546,6 +560,7 @@ function PathChangeBlock({ application: a, onAnswered }: { application: MeRebirt
       setError(soulErrorMessage(e));
     } finally {
       setBusy(false);
+      setAsking(false);
     }
   };
   return (
@@ -560,8 +575,18 @@ function PathChangeBlock({ application: a, onAnswered }: { application: MeRebirt
       {error ? <Notice tone="neg">{t(error.key, error.params)}</Notice> : null}
       <ButtonPair>
         <Button testID="path-change-decline" kind="secondary" title={t("soul_app.path_change.decline", forms)} onPress={() => void answer(false)} busy={busy} style={styles.fill} />
-        <Button testID="path-change-accept" title={t("soul_app.path_change.accept", forms)} onPress={() => void answer(true)} busy={busy} style={styles.fill} />
+        <Button testID="path-change-accept" title={t("soul_app.path_change.accept", forms)} onPress={() => setAsking(true)} busy={busy} style={styles.fill} />
       </ButtonPair>
+      <MfaSheet testID="path-change-confirm-sheet" open={asking} onClose={() => setAsking(false)} closeLabel={t("soul_app.common.cancel")}>
+        <Txt variant="title" accessibilityRole="header">
+          {t("soul_app.path_change.confirm_title", forms)}
+        </Txt>
+        <Txt variant="bodyLg">{t("soul_app.path_change.confirm_body", forms)}</Txt>
+        <ButtonPair>
+          <Button testID="path-change-confirm-cancel" kind="secondary" title={t("soul_app.common.cancel")} onPress={() => setAsking(false)} style={styles.fill} />
+          <Button testID="path-change-confirm" title={t("soul_app.path_change.accept", forms)} onPress={() => void answer(true)} busy={busy} style={styles.fill} />
+        </ButtonPair>
+      </MfaSheet>
     </Block>
   );
 }

@@ -32,6 +32,18 @@ describe("soulRoute", () => {
     expect([live.headline, live.count, live.compact, live.first, live.last]).toEqual(["李青竹 · 第 10 站 · 十殿", "10 / 11", "10/11", "土地庙", "六道轮回"]);
   });
 
+  it("地府 judged, station still 酆都城: never 「候十殿审判」 — the court it serves at, or 孟婆 next", () => {
+    const at = (current_state: string, p?: MeSentencePlan) =>
+      soulRoute({ me: me({ current_state, diyu_station: "FENGDU_CITY" } as never), civ: "cn", plan: p, hall: "第五殿", now: NOW }, tr)!;
+    const serving = at("DISPOSED", plan("DY_COURT_02_CHUJIANG"));
+    expect(serving.steps[serving.at]).toMatchObject({ id: "TEN_COURTS", sub: "第二殿楚江王" });
+    expect([serving.place, serving.line]).toEqual(["十殿 · 第二殿楚江王", "你在第二殿楚江王。"]);
+    const rebirth = at("REINCARNATING");
+    expect([rebirth.place, rebirth.line]).toEqual(["第十殿 · 六桥 · 孟婆", undefined]);
+    const notYet = at("DISPOSED");
+    expect([notYet.place, notYet.line]).toEqual(["十殿", undefined]);
+  });
+
   it("地府 moved onto a branch: the branch is drawn as the current step, marked as an officer's move", () => {
     const r = soulRoute({ me: me({ diyu_station: "EIGHTEEN_HELLS" } as never), civ: "cn", hall: "", now: NOW }, tr)!;
     expect(r.steps[r.at]).toMatchObject({ id: "EIGHTEEN_HELLS", sub: "官员挪站" });

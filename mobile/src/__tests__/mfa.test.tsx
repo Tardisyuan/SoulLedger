@@ -887,7 +887,7 @@ describe("changing the password signs the other devices out", () => {
     fireEvent.changeText(screen.getByTestId("new-password"), "a-new-long-password");
     fireEvent.changeText(screen.getByTestId("confirm-password"), "a-new-long-password");
     fireEvent.press(screen.getByTestId("change-password-submit"));
-    expect((await screen.findByTestId("toast")).props.children).toBe("密码已修改,其他设备上的登录已退出");
+    expect((await screen.findByTestId("toast")).props.children).toBe("密码已修改，其他设备上的登录已退出");
     expect(bodies(calls, "POST /me/password/")).toEqual([
       { old_password: "old-long-password", new_password: "a-new-long-password", push_token: "ExponentPushToken[this-phone]" },
     ]);

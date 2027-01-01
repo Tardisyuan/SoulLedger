@@ -189,7 +189,7 @@ describe("第四十批 S-d: no letters here", () => {
     fireEvent.press(await screen.findByTestId("open-help"));
     const block = await screen.findByTestId("help-in-person-block");
     expect(within(block).getByText("还是没解决")).toBeTruthy();
-    expect(within(block).getByText("请到酆都第十殿,带上交付单")).toBeTruthy();
+    expect(within(block).getByText("请到酆都第十殿，带上交付单")).toBeTruthy();
     expect(within(block).getByText("本殿还没开通书信，问题要到殿里当面办。")).toBeTruthy();
     expect(screen.queryByTestId("help-write")).toBeNull();
   });

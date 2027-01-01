@@ -357,7 +357,7 @@ export function SentenceSection({
       testID="section-sentence"
       index={index}
       title={t(hasPlan && current ? placeKey(t, "soul_app.sentence.section_title", current, plan.greek_account) : civKey(t, "soul_app.sentence.section_title", home))}
-      count={hasPlan && current && !final ? t("soul_app.sentence.progress", { cur: String(current.n), total: String(plan.stations.length) }) : undefined}
+      count={hasPlan && current && !final ? t("soul_app.sentence.progress", { cur: String(current.n), total: String(plan.stations.length) }) : plan && !hasPlan ? t("soul_app.common.empty") : undefined}
       countTestID="sentence-progress"
       open={open || !!landing}
       onToggle={onToggle}

@@ -1832,7 +1832,7 @@
         "five_heinous_must_fail": "这件审判犯五逆却判了通过：不能批准。",
         "no_successor": "这一站后面没有可去的站，流程不能再推进。",
         "final_review_required": "推进不能越过终审：终审要由审批人判。",
-        "own_sealed_case": "这件案子的判决是你落印的，推进与越级要由别人来做。",
+        "own_sealed_case": "这件案子你判过，推进与越级要由别人来做。",
         "signed_elsewhere": "你已经审过这条流程的另一站：每一站要由不同的人来审。",
         "no_approver": "这一站没有指定审批人，谁都不能审。请用「越级推进」把流程推到下一站，并在模板里给这一站配上审批人。",
         "original_judge": "原判由你作出或经手，这条申诉流程的每一站都要由别人来审。",
@@ -3287,7 +3287,7 @@
     "confirm_password": "确认密码",
     "password_too_short": "密码至少8位",
     "password_change_failed": "密码修改失败",
-    "password_changed_others_out": "密码已修改,其他设备上的登录已退出",
+    "password_changed_others_out": "密码已修改，其他设备上的登录已退出",
     "password_reason_common": "这个密码太常见,请换一个",
     "password_reason_numeric": "密码不能全是数字",
     "password_reason_similar": "密码与用户名或个人信息太像,请换一个",
@@ -5126,7 +5126,7 @@
     "edit_media_locked": "图片不能修改",
     "screening": {
       "masked": "已发布。部分内容已被替换。",
-      "pending_review": "已发出,正在审核。审核通过前只有作者本人看得到。",
+      "pending_review": "已发出，正在审核。审核通过前只有作者本人看得到。",
       "hidden": "这条内容没有通过筛查,已被隐藏。"
     },
     "no_posts": "暂无帖子",
@@ -5612,7 +5612,7 @@
       "hours_left_consequence": "剩余 {{hours}} 小时 · 过期后须由官员重置",
       "under_hour_consequence": "剩余不足 1 小时 · 过期后须由官员重置",
       "expired_consequence": "已过期 · 须由官员重置",
-      "success_others_out": "密码已修改,其他设备上的登录已退出",
+      "success_others_out": "密码已修改，其他设备上的登录已退出",
       "current_password": "当前密码"
     },
     "forgot_password": {
@@ -5879,7 +5879,7 @@
       "weak_password": "新密码强度不足，请换一个更长、更不常见的密码",
       "password_change_required": "请先修改初始密码",
       "account_retired": "账号已停用",
-      "soul_recycled": "灵魂已移入回收站,账号暂停使用",
+      "soul_recycled": "灵魂已移入回收站，账号暂停使用",
       "application_open": "已有一份进行中的转生申请",
       "cooldown": "驳回后的冷却期内不能重新申请",
       "terminal_cosmology": "你所属的文明没有转生。此处的去向是终局。",
@@ -6256,7 +6256,7 @@
       },
       "screening": {
         "masked": "已发布。部分内容已被替换。",
-        "pending_review": "已发出,正在审核。审核通过前只有你看得到。",
+        "pending_review": "已发出，正在审核。审核通过前只有你看得到。",
         "hidden": "这条内容没有通过筛查，先隐藏了。殿司会再看一遍，看过后告诉你结果。"
       },
       "comment": {
@@ -6917,7 +6917,7 @@
       "a_slip": "你到殿时领的那张纸，上面有你的编号和第一次登录用的密码。第一次登录后，这个密码就不能再用了。交付单请收好，到窗口办事时要用。",
       "q_contact": "怎么联系本殿",
       "a_contact": "在这页底部点「写信给殿司」，回复会出现在书信里。急事请到本殿窗口。",
-      "in_person_title": "请到{{hall}},带上交付单",
+      "in_person_title": "请到{{hall}}，带上交付单",
       "in_person_body": "本殿还没开通书信，问题要到殿里当面办。",
       "address": "地址",
       "hours": "办理时间",
@@ -7094,7 +7094,10 @@
       "accept": "同意改去{{to}}",
       "decline": "保留{{from}}",
       "accepted": "已同意改去{{to}}",
-      "declined": "已保留{{from}}"
+      "declined": "已保留{{from}}",
+      "answer": "去答复",
+      "confirm_title": "改去{{to}}？",
+      "confirm_body": "同意以后，你愿转的道就是{{to}}，自己不能再改回{{from}}。"
     }
   },
   "soul_push": {

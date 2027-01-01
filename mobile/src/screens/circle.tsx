@@ -566,7 +566,7 @@ export function ComposePostScreen() {
       posted.current = true;
       guard.release();
       uploads.clear();
-      // 送审的由朋友圈顶上的「已发出,正在审核」横幅说;打码、隐藏没有别处说,这里补一条。
+      // 送审的由朋友圈顶上的「已发出，正在审核」横幅说;打码、隐藏没有别处说,这里补一条。
       if (post.screening !== "pending_review") tellScreening(toast, tr, post.screening);
       navigation.popTo("Tabs", { screen: "Circle", params: { pendingId: post.moderation_status === "PENDING" ? post.id : undefined } });
     } catch (e) {

@@ -55,7 +55,7 @@ it("sends old and new, goes back, and does not sign the officer out", async () =
   expect(mockChange).toHaveBeenCalledWith("oldpw-123", "newpw-4567", undefined); // never registered: no token to keep
   expect(onBack).toHaveBeenCalledTimes(1);
   expect(session.signOut).not.toHaveBeenCalled();
-  expect(screen.getByText("密码已修改,其他设备上的登录已退出")).toBeTruthy();
+  expect(screen.getByText("密码已修改，其他设备上的登录已退出")).toBeTruthy();
 });
 
 it("sends this device's push token so the server keeps only that registration", async () => {

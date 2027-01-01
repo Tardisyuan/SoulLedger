@@ -101,6 +101,19 @@ export function soulRoute({ me, civ, plan, hall }: RouteInput, tr: Tr): SoulRout
       steps[at] = { ...steps[at], sub: hall || undefined };
       place = hall ? `${steps[at].label} · ${hall}` : steps[at].label;
       line = hall ? tr("soul.here.cn_court", { court: hall }) : undefined;
+    } else if (station === "FENGDU_CITY") {
+      // Judged: no event moves the station until the soup, but 「候十殿审判」 is over (seen 2027-01-02 on a soul
+      // serving at 第二殿). It serves at a court, or waits for 孟婆, or its plan has not begun.
+      const r = realmOf(plan);
+      const court = r?.code.startsWith("DY_COURT_") ? realm(r.code) : null;
+      at = steps.findIndex((s) => s.id === (!court && me.current_state === "REINCARNATING" ? "COURT10" : "TEN_COURTS"));
+      place = steps[at].label;
+      line = undefined;
+      if (court) {
+        steps[at] = { ...steps[at], sub: court };
+        place = `${place} · ${court}`;
+        line = tr("soul.here.eu_realm", { realm: court });
+      }
     } else {
       at = steps.findIndex((s) => s.id === station);
     }

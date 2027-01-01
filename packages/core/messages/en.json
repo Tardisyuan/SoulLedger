@@ -1832,7 +1832,7 @@
         "five_heinous_must_fail": "This judgment is passed on one of the five heinous crimes: it cannot be approved.",
         "no_successor": "There is no stop after this one, so the workflow cannot advance.",
         "final_review_required": "Advancing cannot pass the final review: it has to be decided by its approver.",
-        "own_sealed_case": "You sealed the verdict in this case, so someone else has to advance or escalate it.",
+        "own_sealed_case": "You have judged this case, so someone else has to advance or escalate it.",
         "signed_elsewhere": "You already decided another stop of this workflow: each stop needs a different person.",
         "no_approver": "This stop names no approver, so nobody can decide it. Escalate to move the workflow on, and set an approver for this stop in the template.",
         "original_judge": "You made or handled the original ruling, so every stop of this appeal must be decided by someone else.",
@@ -7094,7 +7094,10 @@
       "accept": "Take {{to}}",
       "decline": "Keep {{from}}",
       "accepted": "You agreed to take {{to}}",
-      "declined": "You kept {{from}}"
+      "declined": "You kept {{from}}",
+      "answer": "Answer",
+      "confirm_title": "Take {{to}}?",
+      "confirm_body": "Once you agree, the path you ask for is {{to}}, and you cannot change it back to {{from}} yourself."
     }
   },
   "soul_push": {

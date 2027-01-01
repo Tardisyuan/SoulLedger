@@ -612,7 +612,7 @@ describe("replying", () => {
 
   it.each([
     ["masked", "已发布。部分内容已被替换。"],
-    ["pending_review", "已发出,正在审核。审核通过前只有你看得到。"],
+    ["pending_review", "已发出，正在审核。审核通过前只有你看得到。"],
     ["hidden", "这条内容没有通过筛查，先隐藏了。殿司会再看一遍，看过后告诉你结果。"],
   ])("a comment the word list touched (%s) tells the author", async (screening, text) => {
     stubApi({
