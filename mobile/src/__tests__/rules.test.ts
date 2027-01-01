@@ -223,10 +223,11 @@ describe("buildFlow (handoff 2e)", () => {
     expect(first.at).toBeUndefined();
   });
 
-  it("D · approved and not appealable: exactly two steps, nothing invented after", () => {
+  it("D · approved and not appealable: the decision, then the rebirth still to come (M1)", () => {
     expect(shape(app({ created_at: CREATED, status: "APPROVED", decided_at: DECIDED, current_step: null }))).toEqual([
       `submitted:done@${CREATED}`,
       `decided:done@${DECIDED}`,
+      "rebirth:now",
     ]);
   });
 

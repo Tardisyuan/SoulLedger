@@ -3,6 +3,7 @@ import {
   rejectionReasonOf,
   soulApi,
   soulCodeMessage,
+  soulErrorCode,
   rebirthGrabWait,
   soulErrorMessage,
   type DesiredRebirthForm,
@@ -121,13 +122,19 @@ export function EligibilityCard({
 /**
  * The month's rebirth places (user 2027-01-01): half by waiting order, half opened on the 1st to be taken here. A held
  * place is said first; without one, the number in line, what is left, and the button. The server decides (`can_grab`).
+ * `grab_left` null = nothing is opened to be taken (any more) this month: no button. `limit` null = the path has no
+ * limit: no line, only what the soul still waits for.
  */
-export function SeatCard({ seat, onChanged }: { seat: MeRebirthSeat; onChanged: () => void }) {
+export function SeatCard({ seat: given, onChanged }: { seat: MeRebirthSeat; onChanged: () => void }) {
   const theme = useTheme();
   const { t } = useI18n();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [wait, setWait] = useState<ReturnType<typeof rebirthGrabWait>>(null);
+  // Told that the places are gone, the card says so itself: everybody reading the list again in that second doubled the
+  // load of the opening. A fresh `given` takes over.
+  const [full, setFull] = useState<MeRebirthSeat | null>(null);
+  const seat: MeRebirthSeat = full === given ? { ...given, can_grab: false, grab_left: 0, reason: "rebirth_grab_full" } : given;
   const here = useRef(true);
   useEffect(() => {
     here.current = true;
@@ -150,15 +157,18 @@ export function SeatCard({ seat, onChanged }: { seat: MeRebirthSeat; onChanged: 
   };
   const grab = async () => {
     setBusy(true);
+    let isFull = false;
     try {
       if (await ask()) toast(t("soul_app.seat.grabbed"));
     } catch (e) {
       const m = soulErrorMessage(e);
       toast(t(m.key, m.params), "failure");
+      isFull = soulErrorCode(e) === "rebirth_grab_full";
+      if (isFull) setFull(given);
     } finally {
       setBusy(false);
       setWait(null);
-      if (here.current) onChanged();
+      if (here.current && !isFull) onChanged();
     }
   };
   // A page open at the opening gets its button without asking: not every phone reloads in the same second.
@@ -175,7 +185,7 @@ export function SeatCard({ seat, onChanged }: { seat: MeRebirthSeat; onChanged: 
   return (
     <Block testID="rebirth-seat">
       <View style={[styles.panel, { backgroundColor: theme.s1, borderColor: theme.hair }]}>
-        <SectionLabel>{t("soul_app.seat.title")}</SectionLabel>
+        <SectionLabel>{t(seat.limit === null && !seat.held ? "soul_app.seat.next_title" : "soul_app.seat.title")}</SectionLabel>
         {seat.held ? (
           <>
             <Txt variant="bodyLg">{t(`soul_app.seat.held_${seat.held}`)}</Txt>
@@ -183,21 +193,31 @@ export function SeatCard({ seat, onChanged }: { seat: MeRebirthSeat; onChanged: 
               {t("soul_app.seat.held_until", { date: formatStamp(seat.held_until) ?? "" })}
             </Txt>
           </>
+        ) : seat.limit === null ? (
+          <Txt testID="seat-next" variant="bodyLg">
+            {t(seat.reason === "soup_not_taken" ? "soul_app.seat.soup_first" : "soul_app.seat.waiting_for_hall")}
+          </Txt>
         ) : (
           <>
             {seat.position ? <Txt testID="seat-position" variant="bodyLg">{t("soul_app.seat.position", { n: String(seat.position) })}</Txt> : null}
             <Txt variant="caption" tone="muted" style={styles.gap4}>{t("soul_app.seat.queue_left", { n: String(seat.queue_left ?? 0) })}</Txt>
-            <Txt variant="caption" tone="muted" style={styles.gap4}>{t("soul_app.seat.grab_left", { n: String(seat.grab_left ?? 0) })}</Txt>
-            <View style={styles.gap10}>
-              <Button
-                testID="grab-seat"
-                title={t(busy ? "soul_app.seat.grabbing" : "soul_app.seat.grab")}
-                onPress={() => void grab()}
-                disabled={!canGrab || busy}
-                reasonTestID="grab-reason"
-                reason={why ? t(why.key, why.params) : undefined}
-              />
-            </View>
+            {seat.grab_left === null ? (
+              why ? <Txt testID="seat-reason" variant="caption" tone="muted" style={styles.gap4}>{t(why.key, why.params)}</Txt> : null
+            ) : (
+              <>
+                <Txt variant="caption" tone="muted" style={styles.gap4}>{t("soul_app.seat.grab_left", { n: String(seat.grab_left) })}</Txt>
+                <View style={styles.gap10}>
+                  <Button
+                    testID="grab-seat"
+                    title={t(busy ? "soul_app.seat.grabbing" : "soul_app.seat.grab")}
+                    onPress={() => void grab()}
+                    disabled={!canGrab || busy}
+                    reasonTestID="grab-reason"
+                    reason={why ? t(why.key, why.params) : undefined}
+                  />
+                </View>
+              </>
+            )}
             {wait ? (
               <Txt testID="seat-waiting" variant="caption" style={styles.gap4} accessibilityLiveRegion="polite">
                 {wait.ahead === null
@@ -205,7 +225,7 @@ export function SeatCard({ seat, onChanged }: { seat: MeRebirthSeat; onChanged: 
                   : t("soul_app.seat.waiting", { n: String(wait.ahead), s: String(wait.seconds) })}
               </Txt>
             ) : null}
-            {!canGrab && seat.opens_at ? (
+            {!canGrab && seat.opens_at && Date.parse(seat.opens_at) > Date.now() ? (
               <Txt testID="seat-opens" variant="caption" tone="muted" style={styles.gap4}>
                 {t("soul_app.seat.next_open", { date: formatStamp(seat.opens_at) ?? "" })}
               </Txt>

@@ -200,6 +200,37 @@ describe("rebirth places this month (2027-01-01)", () => {
     expect(calls.filter((c) => c.method === "POST")).toHaveLength(3);
   }, 10_000);
 
+  it("told that the places are gone, the card changes where it is and the list is not read again", async () => {
+    stubApi({ "POST /me/rebirth-applications/seat/": { status: 409, data: { code: "rebirth_grab_full" } } });
+    const onChanged = jest.fn();
+    wrap(<SeatCard seat={seat as never} onChanged={onChanged} />);
+    fireEvent.press(screen.getByTestId("grab-seat"));
+    expect(await screen.findByText(zh("soul_app.seat.grab_left", { n: "0" }))).toBeTruthy();
+    expect(screen.getByTestId("grab-seat").props.accessibilityState.disabled).toBe(true);
+    expect(screen.getByTestId("grab-reason").props.children).toBe(zh("soul_app.errors.rebirth_grab_full"));
+    expect(onChanged).not.toHaveBeenCalled();
+  });
+
+  it("once the open half is over there is no button and no count to take, only the line", () => {
+    wrap(<SeatCard seat={{ ...seat, can_grab: false, grab_left: null, opens_at: null, reason: "rebirth_queue_only" } as never} onChanged={jest.fn()} />);
+    expect(screen.getByTestId("seat-position")).toBeTruthy();
+    expect(screen.getByTestId("seat-reason").props.children).toBe(zh("soul_app.errors.rebirth_queue_only"));
+    expect(screen.queryByTestId("grab-seat")).toBeNull();
+    expect(screen.queryByTestId("seat-opens")).toBeNull();
+    expect(screen.queryByText(zh("soul_app.seat.grab_left", { n: "0" }))).toBeNull();
+  });
+
+  it.each([
+    ["soup_not_taken", "soup_first"],
+    ["waiting_for_hall", "waiting_for_hall"],
+  ])("a path without a limit says what is still needed: %s", (reason, key) => {
+    const open = { ...seat, limit: null, position: null, queue_left: null, grab_left: null, opens_at: null, can_grab: false, reason };
+    wrap(<SeatCard seat={open as never} onChanged={jest.fn()} />);
+    expect(screen.getByTestId("seat-next").props.children).toBe(zh(`soul_app.seat.${key}`));
+    expect(screen.getByText(zh("soul_app.seat.next_title"))).toBeTruthy();
+    expect(screen.queryByTestId("grab-seat")).toBeNull();
+  });
+
   it("leaving the page leaves the waiting room", async () => {
     const calls = stubApi({
       "POST /me/rebirth-applications/seat/": { status: 409, data: { code: "rebirth_grab_busy", ahead: 1, retry_after: 1 } },
@@ -229,7 +260,7 @@ describe("rebirth places this month (2027-01-01)", () => {
     }
   });
 
-  it("a held place shows no button; no limit shows no card", async () => {
+  it("a held place shows no button; nothing approved shows no card", async () => {
     stubApi({ "/me/rebirth-applications/": list({ held: "QUEUE", held_until: "2027-01-08T00:00:00Z", position: null, can_grab: false }) });
     const held = wrap(<ApplicationsScreen />);
     await screen.findByTestId("rebirth-seat");

@@ -395,6 +395,10 @@ export function buildFlow(a: MeRebirthApplication): FlowStep[] {
       name: { key: "soul_app.timeline.decided", status: a.status },
       at: a.decided_at,
     });
+    // Approved is not reborn: this account ends with the rebirth, so its owner always still waits for one (M1).
+    if (a.status === "APPROVED") {
+      steps.push({ key: "rebirth", state: "now", name: { key: "soul_app.timeline.rebirth" }, note: "soul_app.timeline.rebirth_note" });
+    }
     if (a.can_appeal) {
       steps.push({ key: "appeal", state: "todo", name: { key: "soul_app.timeline.appealed" }, note: "soul_app.timeline.appeal_once" });
     }
