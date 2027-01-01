@@ -70,6 +70,7 @@ export const DECISION_FAILURE_CODES = [
   "deadline_passed",
   "permission_changed",
   "signed_elsewhere", // 炼狱复核 / 封圣审查: this officer already decided another stop of the flow
+  "upheld_on_review", // 申诉流程: this officer upheld the judgment on its review
   "no_approver",
   "reason_required",
 ] as const;

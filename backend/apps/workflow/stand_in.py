@@ -14,8 +14,8 @@ Such a stop — and only such a stop — is decided by an administrator who reac
 
 Never by whoever concluded the judgment the flow reviews: a second pair of eyes is what the flow is for.
 
-An appeal's flow goes further (user 2027-01-01): the officers of the original judgment (`recused_ids`) decide none of its
-stops, not even one naming the deity they act as. A stop only they could decide falls to an administrator the same way.
+An appeal's flow goes further (user 2027-01-01): the officers of the original judgment, and whoever upheld it on review
+(`recused_ids`), decide none of its stops, not even one naming the deity they act as. A stop only they could decide falls to an administrator the same way.
 An ordinary approval flow, and Minos's own final review, are as before.
 """
 from __future__ import annotations
@@ -58,13 +58,24 @@ def concluder_id(workflow):
     return judgment.concluded_by_id if judgment is not None else None
 
 
+def upheld_by_ids(workflow) -> set:
+    """Who upheld the judgment of an appeal's flow on an earlier review: the flow is that decision heard again."""
+    judgment = _reviewed(workflow) if workflow.case_type == "APPEAL" else None
+    if judgment is None:
+        return set()
+    return set(judgment.appeals.filter(status="UPHELD", is_deleted=False, reviewer__isnull=False)
+               .values_list("reviewer_id", flat=True))
+
+
 def recused_ids(workflow) -> set:
     """Who may decide no stop of an appeal's flow: whoever concluded, or had claimed, the judgment appealed
-    (`appeals.original_officers`). Empty for every other flow."""
+    (`appeals.original_officers`), and whoever upheld it on review (`upheld_by_ids`). Empty for every other flow."""
     if workflow.case_type != "APPEAL":
         return set()
     judgment = _reviewed(workflow)
-    return {judgment.concluded_by_id, judgment.claimed_by_id} - {None} if judgment is not None else set()
+    if judgment is None:
+        return set()
+    return ({judgment.concluded_by_id, judgment.claimed_by_id} - {None}) | upheld_by_ids(workflow)
 
 
 def signed_elsewhere(node) -> set:
@@ -79,7 +90,7 @@ def signed_elsewhere(node) -> set:
 
 def barred_from(node) -> set:
     """Who may not decide this stop: who decided another stop of the flow (`signed_elsewhere`), and in an appeal's flow
-    the officers of the original judgment (`recused_ids`)."""
+    the officers of the original judgment and of its review (`recused_ids`)."""
     return signed_elsewhere(node) | recused_ids(node.workflow)
 
 

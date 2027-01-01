@@ -56,7 +56,7 @@ describe("the keys the code asks for", () => {
   it("the generated login and two-step failure keys exist", () => {
     for (const key of ["bad_credentials", "locked", "network", "other"]) expect(typeof at(zh, `officer_app.login.reasons.${key}`)).toBe("string");
     for (const key of ["wrong", "expired", "locked", "network", "other"]) expect(typeof at(zh, `officer_app.mfa.reasons.${key}`)).toBe("string");
-    for (const key of ["already_handled", "deadline_passed", "permission_changed", "signed_elsewhere", "network", "other"]) {
+    for (const key of ["already_handled", "deadline_passed", "permission_changed", "signed_elsewhere", "upheld_on_review", "network", "other"]) {
       expect(typeof at(zh, `officer_app.confirm.reasons.${key}`)).toBe("string");
       expect(typeof at(en, `officer_app.confirm.reasons.${key}`)).toBe("string");
     }

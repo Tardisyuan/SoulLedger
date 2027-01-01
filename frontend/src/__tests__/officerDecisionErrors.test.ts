@@ -19,6 +19,7 @@ describe("decisionFailureOf", () => {
 
   it("a stop of a review another of whose stops this officer decided is its own reason, not a lost permission", () => {
     expect(decisionFailureOf(refused(403, { code: "signed_elsewhere" }))).toEqual({ code: "signed_elsewhere", handledBy: null });
+    expect(decisionFailureOf(refused(403, { code: "upheld_on_review" }))).toEqual({ code: "upheld_on_review", handledBy: null });
   });
 
   it("reads a bare 403 as permission_changed", () => {

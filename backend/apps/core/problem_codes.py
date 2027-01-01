@@ -595,6 +595,7 @@ class ProblemCode(StrEnum):
     UNTESTED_CONNECTION = "untested_connection"
     UNTESTED_EMBEDDING = "untested_embedding"
     USER_INACTIVE = "user_inactive"
+    UPHELD_ON_REVIEW = "upheld_on_review"
     USER_NOT_FOUND = "user_not_found"
     SELF_SELF = "self"
     IMPERSONATE_SELF = "impersonate_self"

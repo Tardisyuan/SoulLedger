@@ -153,6 +153,7 @@ export function failureReasonKey(reason: FailureReason): string {
     case "deadline_passed":
     case "permission_changed":
     case "signed_elsewhere":
+    case "upheld_on_review":
     case "network":
       return `officer_app.confirm.reasons.${reason}`;
     case "reason_required":

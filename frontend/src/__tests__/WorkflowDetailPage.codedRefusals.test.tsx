@@ -101,12 +101,12 @@ it("five_heinous_must_fail on approval reads as its own sentence", async () => {
   );
 });
 
-it("signed_elsewhere: a review whose stops need different people says so", async () => {
-  workflowApi.approveNode.mockImplementation(() => refused("signed_elsewhere", "You can't approve this step"));
+it.each(["signed_elsewhere", "upheld_on_review"])("%s: an officer barred from this stop reads why", async (code) => {
+  workflowApi.approveNode.mockImplementation(() => refused(code, "You can't approve this step"));
   renderPage();
   fireEvent.click(await screen.findByLabelText(tZh("workflow.detail.decision.other.approve")));
   fireEvent.click(screen.getByRole("button", { name: tZh("workflow.detail.submit_decision") }));
-  await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith(tZh("workflow.detail.refusals.signed_elsewhere"), "error"));
+  await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith(tZh(`workflow.detail.refusals.${code}`), "error"));
 });
 
 it("a heresy trial's approver rules on the repentance; any other flow is not asked", async () => {

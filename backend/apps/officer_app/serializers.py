@@ -144,7 +144,7 @@ class HandledBySerializer(serializers.Serializer):
 
 
 class TodoItemDetailSerializer(serializers.Serializer):
-    """`state`:actionable / already_handled / deadline_passed / permission_changed / signed_elsewhere
+    """`state`:actionable / already_handled / deadline_passed / permission_changed / signed_elsewhere / upheld_on_review
     (与决定失败的 `code` 同一组词)。`handled_by` 在调拨上恒为 null(调拨记录不存决定人)。"""
 
     kind = serializers.CharField(help_text="approval / reassignment / cooldown / rebirth")

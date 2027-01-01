@@ -249,7 +249,7 @@ path, else 400 `rebirth_continent_not_applicable`.
 - Europe: failing for `MORTAL_SIN` needs an admitted demerit marked mortal and unrepented
   (400 `fail_reason_contradicts_record`).
 - An appeal withdrawn before anybody claims it does not use up a round; in an appeal's flow the officers of the original
-  judgment decide no station; refusing any approval station needs `notes` (400 `reason_required`).
+  judgment, and whoever upheld it on review (403 `upheld_on_review`), decide no station; refusing any approval station needs `notes` (400 `reason_required`).
 
 ### Workflow rules added 2026-10-29
 

@@ -452,7 +452,7 @@ def test_a_corrected_settlement_leaves_a_case_to_hear(cn):
 # ── 2-R5: an appeal's flow recuses the officers of the original judgment ───
 
 
-def test_the_original_judge_decides_no_station_of_the_appeal(case):
+def test_neither_the_original_judge_nor_who_upheld_it_decides_a_station_of_the_appeal(case):
     _upheld_once(case)
     flow = JudgmentAppeal.all_objects.get(pk=_escalate(case).data["id"]).workflow
     node = flow.nodes.get(pk=flow.current_node_id)
@@ -468,10 +468,18 @@ def test_the_original_judge_decides_no_station_of_the_appeal(case):
     assert node.can_approve(lead) is True  # nobody else acts as the deity: an administrator stands in
     reviewer.actor = deity
     reviewer.save(update_fields=["actor"])
-    assert node.can_approve(reviewer) is True and node.can_approve(lead) is False
+    assert node.can_approve(reviewer) is False and node.can_approve(lead) is True
+    refused = officer_client(reviewer).post(f"/api/v1/workflows/{flow.pk}/approve_node/",
+                                            {"node_id": str(node.pk), "verdict": "PASSED"}, format="json")
+    assert (refused.status_code, refused.data["code"]) == (403, "upheld_on_review")
+    third = sp.officer("w2_third", "JUDGE", flow.tenant)
+    third.actor = deity
+    third.save(update_fields=["actor"])
+    assert node.can_approve(third) is True and node.can_approve(lead) is False
     # Only an appeal: the same officer still decides an ordinary flow's stop that names the deity they act as.
     type(flow).all_objects.filter(pk=flow.pk).update(case_type="ROUTINE")
-    assert type(node).all_objects.get(pk=node.pk).can_approve(decider) is True
+    for officer in (decider, reviewer):
+        assert type(node).all_objects.get(pk=node.pk).can_approve(officer) is True
 
 
 # ── 2-小4: the sealer hears that the flow was ended, and that the case was reopened ───
