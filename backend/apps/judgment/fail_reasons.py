@@ -29,8 +29,10 @@
 千年那一路),文书按它渲染(`verdict_doc.gr.*` / `verdict_doc.gr_er.*`)。两篇不合并(Design 第五批)。经接口结
 希腊的 PASSED / FAILED 必选;它只决定文书,不改路由。
 """
+import copy
+
 from apps.core.problems import Refusal
-from apps.judgment.models import ChineseOffence, GreekAccount, GreekCurability, Verdict
+from apps.judgment.models import ChineseOffence, GreekAccount, GreekCurability, Verdict, case_civilization
 from apps.souls.models import Civilization
 from apps.souls.record_models import SinGravity
 
@@ -115,6 +117,17 @@ def admitted_mortal_sin(judgment) -> bool:
     left_out = list(judgment.evidence_admissions.filter(admitted=False).values_list("record_id", flat=True))
     return (judgment.soul.current_life_records()
             .filter(record_type="DEMERIT", sin_gravity=SinGravity.MORTAL).exclude(pk__in=left_out).exists())
+
+
+def as_reasoned(judgment, reasons):
+    """这件案子落印后路由会读到的样子:本次选的罪目已写回 `offence`(`apply`),不动原对象。落印前算去处、默认年数都用它;
+    拿还没写罪目的案子算,校验的是另一座殿的年数(复查 2027-01-01 N1)。"""
+    chosen = next((r for r in reasons or () if r in ChineseOffence.values), None)
+    if chosen is None or case_civilization(judgment) != Civilization.CHINESE:
+        return judgment
+    seen = copy.copy(judgment)
+    seen.offence = chosen
+    return seen
 
 
 def apply(judgment, verdict, civilization, *, reasons, note, account, curability) -> None:

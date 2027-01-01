@@ -2728,7 +2728,10 @@
         "needs_baptised": "未受洗或生于基督之前的灵魂不入天国，判通过入林勃"
       },
       "term_reason": "长刑期的理由",
-      "term_reason_hint": "超过此处默认 {{n}} 年的十倍，要写明理由，记入处置。"
+      "term_reason_hint": "超过此处默认 {{n}} 年的十倍，要写明理由，记入处置。",
+      "term_years": "{{n}} 年",
+      "term_by_default": "{{n}} 年（默认）",
+      "long_term_notice": "刑期 {{n}} 年，超过此处默认 {{d}} 年的 10 倍。"
     },
     "row_mark": {
       "mine": "待我处理"
@@ -4949,7 +4952,9 @@
       "soul_not_disposed": "灵魂此刻不在「已处置」，不能执行。",
       "soul_lost": "灵魂失踪，找回之后才能执行。",
       "plan_in_progress": "灵魂还在走去处计划，这份处置由计划执行。"
-    }
+    },
+    "term_reason": "长刑期理由：{{reason}}",
+    "ended_early_on": "提前结束 {{date}}"
   },
   "reincarnation": {
     "form_label": "轮回形态",

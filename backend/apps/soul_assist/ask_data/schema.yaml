@@ -284,6 +284,7 @@ tables:
       - {name: expired_at, type: timestamptz, granted: true, label: 刑满时间(空 = 未满), synonyms: [刑满, 期满, 出狱]}
       - {name: lost_since, type: timestamptz, granted: true, label: 失踪起(空 = 未失踪;失踪期间刑期不走)}
       - {name: lost_days, type: integer, granted: true, label: 累计失踪天数}
+      - {name: term_reason, type: varchar, granted: false, label: 长刑期的理由(自由文本)}
       - {name: notes, type: text, granted: false, label: 备注(自由文本)}
       - {name: created_at, type: timestamptz, granted: true, label: 处置建立时间}
       - {name: tenant_id, type: bigint, granted: true, label: 所属殿(RLS 已限定为本殿)}

@@ -564,7 +564,12 @@ class TestTermLength:
         assert given.is_valid(), given.errors
         given.save()
         row.refresh_from_db()
-        assert row.sentence_years == 101 and "屡犯" in row.notes
+        assert (row.sentence_years, row.term_reason) == (101, "屡犯")
+        shorter = self._patch(row, sentence_years=50)
+        assert shorter.is_valid(), shorter.errors
+        shorter.save()
+        row.refresh_from_db()
+        assert row.term_reason == ""  # 理由说的是那个长刑期,改短了就不再挂着
 
     def test_the_system_maximum(self, row):
         refused = self._patch(row, sentence_years=100_001, term_reason="屡犯")

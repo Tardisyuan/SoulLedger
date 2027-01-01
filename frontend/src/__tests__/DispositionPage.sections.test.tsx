@@ -183,6 +183,19 @@ describe("处置页按服务端分三段", () => {
     }
   });
 
+  it("没服满就结束的写「提前结束」与实际那天,不写将来的期满日(复查 3 小2)", async () => {
+    const results = [row({ id: "early", expired_at: "2026-06-01T12:00:00Z", term_end: { year: year + 90, month: 6, day: 1 }, term_reason: "屡犯" })];
+    (dispositionApi.list as jest.Mock).mockImplementation(async (params: Record<string, string>) => ({
+      data: { next: null, previous: null, section_counts: {}, count: 1, results: params.section === "pending" ? [] : results },
+    }));
+    renderPage();
+    const [expired] = await screen.findAllByTestId("disposition-expired-row");
+    expect(within(expired).getByText(/^disposition\.ended_early_on:/)).not.toHaveTextContent(String(year + 90));
+    expect(within(expired).queryByText(/^disposition\.expired_on:/)).toBeNull();
+    // 执行中的一段写出长刑期的理由(小1)。
+    expect(within(screen.getAllByTestId("disposition-running-row")[0]).getByTestId("disposition-term-reason")).toHaveTextContent("屡犯");
+  });
+
   it("期满但还不能转世的:没有「安排轮回」,写明卡在哪(走查 2026-12-30)", async () => {
     const expiredAt = "2026-06-01T00:00:00Z";
     const results = [

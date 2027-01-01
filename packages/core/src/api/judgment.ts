@@ -852,10 +852,11 @@ export const judgmentApi = {
     if (params.includeDeferred) search.set("include_deferred", "true");
     return api.get<JudgmentQueueCursor>(`/judgment/previous/?${search.toString()}`);
   },
-  /** Where this case may be sent under `verdict` (filtered by the routing rules). */
-  destinations: (id: string, verdict: JudgmentVerdict) =>
+  /** Where this case may be sent under `verdict` (filtered by the routing rules). `failReason`: the reason picked for a
+   *  FAILED verdict -- a Diyu offence or DENIED_IMMORTALITY decides the default realm, and its default term with it. */
+  destinations: (id: string, verdict: JudgmentVerdict, failReason?: string) =>
     api.get<JudgmentDestinations>(`/judgment/${id}/destinations/`, {
-      params: { candidate_verdict: verdict },
+      params: { candidate_verdict: verdict, ...(failReason ? { fail_reason: failReason } : {}) },
     }),
   claim: (id: string) => api.post<Judgment>(`/judgment/${id}/claim/`, {}),
   /** `reason`: releasing someone else's claim (needs `judgment.assign`) -- it reaches them with the notice. */

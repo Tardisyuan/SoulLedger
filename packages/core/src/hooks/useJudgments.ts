@@ -83,11 +83,13 @@ export function useDeleteCaseAttachment(id: string) {
 }
 
 /** 「戊 · 发落」's options for one candidate verdict — see `judgmentApi.destinations`. */
-export function useJudgmentDestinations(id: string, verdict: JudgmentVerdict | null | undefined) {
+export function useJudgmentDestinations(id: string, verdict: JudgmentVerdict | null | undefined, failReason?: string) {
   return useQuery({
-    queryKey: judgmentKeys.destinations(id, verdict ?? ""),
+    queryKey: judgmentKeys.destinations(id, verdict ?? "", failReason),
     queryFn: async () => {
-      const res = await judgmentApi.destinations(id, verdict as JudgmentVerdict);
+      const res = await (failReason
+        ? judgmentApi.destinations(id, verdict as JudgmentVerdict, failReason)
+        : judgmentApi.destinations(id, verdict as JudgmentVerdict));
       return res.data;
     },
     enabled: !!id && !!verdict,

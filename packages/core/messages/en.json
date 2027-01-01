@@ -2728,7 +2728,10 @@
         "needs_baptised": "not for a soul unbaptised or born before Christ; Passed sends it to Limbo"
       },
       "term_reason": "Reason for the long term",
-      "term_reason_hint": "More than ten times this realm’s default of {{n}} years: give the reason; it is kept with the disposition."
+      "term_reason_hint": "More than ten times this realm’s default of {{n}} years: give the reason; it is kept with the disposition.",
+      "term_years": "{{n}} years",
+      "term_by_default": "{{n}} years (default)",
+      "long_term_notice": "The term is {{n}} years, more than ten times the default of {{d}} years here."
     },
     "row_mark": {
       "mine": "Awaiting me"
@@ -4949,7 +4952,9 @@
       "soul_not_disposed": "The soul is not awaiting its disposition right now, so this cannot be executed.",
       "soul_lost": "The soul is missing; this can be executed once it is found.",
       "plan_in_progress": "The soul is still on its placement plan, which executes this disposition itself."
-    }
+    },
+    "term_reason": "Reason for the long term: {{reason}}",
+    "ended_early_on": "Ended early {{date}}"
   },
   "reincarnation": {
     "form_label": "Rebirth form",

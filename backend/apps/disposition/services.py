@@ -234,6 +234,7 @@ class DispositionService:
                     else MemoryResetMechanism.NONE
                 ),
                 notes=f"Auto-created from {civilization} judgment {judgment.id}",
+                term_reason=term_reason,
                 tenant=soul.tenant,
             )
             # 行程拓扑:判决把灵魂送进目的地(没有目的地 = 离开了法庭、去向未知)。

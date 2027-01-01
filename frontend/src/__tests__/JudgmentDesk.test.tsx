@@ -972,6 +972,31 @@ describe("戊 · 发落", () => {
     expect(judgmentApi.conclude.mock.calls[0][1]).toMatchObject({ term_years: 101, term_reason: "屡犯" });
   });
 
+  it("落印层按选好的罪目读出真正的去处与默认年数;超过它默认的十倍就写明、没写理由不能落印(复查 N1)", async () => {
+    const options = DESTINATIONS.map((o) => ({ ...o, default_term_years: ({ "r-5": 40, "r-9": 2 } as Record<string, number>)[o.id] ?? null }));
+    judgmentApi.destinations.mockImplementation((_id: string, verdict: string, reason?: string) =>
+      Promise.resolve({ data: { verdict, default_realm_id: reason === "TRADE_FRAUD" ? "r-9" : "r-5", default_term_years: null, not_applicable: [], options } }));
+    renderPage();
+    await screen.findAllByRole("radio");
+    fireEvent.keyDown(document.body, { key: "2" });
+    await screen.findByLabelText(tZh("judgment.placement.destination"));
+    fireEvent.change(termBox(), { target: { value: "30" } });
+    fireEvent.click(toConfirm());
+    const layer = await screen.findByTestId("confirm-layer");
+    expect(await within(layer).findByTestId("placement-readback")).toHaveTextContent(`第五殿 · ${tZh("judgment.placement.term_years", { n: "30" })}`);
+    expect(within(layer).queryByLabelText(new RegExp(tZh("judgment.placement.term_reason")))).toBeNull();
+
+    fireEvent.click(layer.querySelector<HTMLInputElement>('input[value="TRADE_FRAUD"]')!);
+    expect(await within(layer).findByText(tZh("judgment.placement.long_term_notice", { n: "30", d: "2" }))).toBeInTheDocument();
+    expect(within(layer).getByTestId("placement-readback")).toHaveTextContent(`第九殿 · ${tZh("judgment.placement.term_years", { n: "30" })}`);
+    const stamp = within(layer).getByRole("button", { name: tZh("reject.sheet.confirm") });
+    expect(stamp).toBeDisabled();
+    fireEvent.change(within(layer).getByLabelText(new RegExp(tZh("judgment.placement.term_reason"))), { target: { value: "屡犯" } });
+    fireEvent.click(stamp);
+    await waitFor(() => expect(judgmentApi.conclude).toHaveBeenCalledTimes(1));
+    expect(judgmentApi.conclude.mock.calls[0][1]).toMatchObject({ term_years: 30, term_reason: "屡犯", fail_reasons: ["TRADE_FRAUD"] });
+  });
+
   it("换了裁决,为旧裁决选的发落就不再随请求发出", async () => {
     renderPage();
     await screen.findAllByRole("radio");

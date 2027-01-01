@@ -23,7 +23,7 @@ from apps.judgment.models import (
     case_civilization,
     hears_again,
 )
-from apps.realms.models import RETIRED_REALM_CODES, Realm, SoulPathEntry
+from apps.realms.models import RETIRED_REALM_CODES, Realm, SoulPathEntry, realm_by_code
 from apps.realms.path import held_now
 from apps.souls.models import Civilization, Soul
 
@@ -123,11 +123,21 @@ def destinations_for(judgment, verdict) -> tuple[list, list]:
     return options, rest
 
 
+def heresy_circle(judgment, verdict, reasons):
+    """The one door of an original case failed for denying immortality (user 2027-01-01; Inf. X.13-15): the sixth circle,
+    or None when that is not this conclusion (or the hall has no such realm)."""
+    if (verdict != Verdict.FAILED or "DENIED_IMMORTALITY" not in (reasons or ()) or judgment.kind != JudgmentKind.ORIGINAL
+            or not judgment.soul.unrepented_heresy):
+        return None
+    return realm_by_code(D.EU_HELL_CIRCLES[D.EU_HERESY_CIRCLE], tenant_id=judgment.tenant_id)
+
+
 def resolve_placement(judgment, verdict, *, realm_id=None, term_years=None, eternal=None, term_reason=""):
     """校验判官选的发落,返回交给 `D.create_from_judgment` 的参数。
 
     容量不拦(`realm_held`):满了照收,选单上写「已满」。
-    刑期超过这扇门默认的 10 倍要写理由(`term_reason`,用户 2027-01-01),理由记进 `DISPOSITION_CREATED`。
+    刑期超过这扇门默认的 10 倍要写理由(`term_reason`,用户 2027-01-01),理由记在处置上(`term_reason`)与 `DISPOSITION_CREATED` 里。
+    `judgment` 是写上本次理由之后的样子(`fail_reasons.as_reasoned`):去处按罪目定,默认年数跟着去处走。
     """
 
     if judgment.kind != JudgmentKind.ORIGINAL:

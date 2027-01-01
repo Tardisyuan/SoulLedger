@@ -90,9 +90,6 @@ class DispositionSerializer(ArchiveSerializerMixin, FieldPermissionMixin, SoulFi
     # 这扇门没写刑期时的默认年数(2026-10-29,`default_terms`):页面在 `sentence_years` 等于它时标「默认 · 可改」。
     default_term_years = serializers.SerializerMethodField()
 
-    #: 刑期超过这扇门默认的 10 倍时必填(用户 2027-01-01),记进 `notes`。
-    term_reason = serializers.CharField(write_only=True, required=False, allow_blank=True, max_length=500)
-
     # 期满之后轮到什么(2026-12-30):候转世才「安排轮回」,其余写明卡在哪。没期满为 null。
     after_term = serializers.SerializerMethodField()
 
@@ -316,20 +313,22 @@ class DispositionSerializer(ArchiveSerializerMixin, FieldPermissionMixin, SoulFi
                      for f in touched}, code="on_sentence_plan")
 
     def _validate_term_length(self, attrs):
-        """写了一个超过默认 10 倍的刑期,要一并写理由;理由并进 `notes`。上限在 `Meta.extra_kwargs`。"""
+        """写了一个超过默认 10 倍的刑期,要一并写理由(`term_reason`);改回不超过的,旧理由随之清掉。上限在 `Meta.extra_kwargs`。"""
         reason = attrs.pop("term_reason", "").strip()
         years, row = attrs.get("sentence_years"), self.instance
         if years is None or (row is not None and years == row.sentence_years):
+            if years is None and "sentence_years" in attrs:
+                attrs["term_reason"] = ""
             return
         realm = attrs.get("destination_realm", row.destination_realm if row else None)
         if not is_long_term(years, realm.realm_code if realm else ""):
+            attrs["term_reason"] = ""
             return
         if not reason:
             raise serializers.ValidationError(
                 {"term_reason": "A term over ten times this realm's default needs a written reason."},
                 code="long_term_reason_required")
-        notes = attrs.get("notes", row.notes if row else "")
-        attrs["notes"] = f"{notes}\n{reason}".strip()
+        attrs["term_reason"] = reason
 
     #: The columns a term is made of. Changing any of them on an expired row may
     #: move its end past today (see `update`).

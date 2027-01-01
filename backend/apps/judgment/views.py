@@ -28,13 +28,14 @@ from apps.core.request_local import clear_current_user, set_current_request, set
 from apps.core.shard_search import ShardOrderingFilter, ShardSearchFilter
 from apps.core.tenant import request_tenant, scope_to_tenant
 from apps.core.viewsets import AuditUserViewSetMixin, CodenameViewSetMixin, DataScopeViewSetMixin
-from apps.disposition.destination import destinations_for
+from apps.disposition.destination import destinations_for, heresy_circle
 from apps.disposition.services import DispositionService
 from apps.judgment import attachments as _attachments  # noqa: F401  (注册 post_delete 收文件的接收器)
 from apps.judgment import claims, script_variants, sources, verdict_pdf, weighing
 from apps.judgment.ai_views import JudgmentAIActionsMixin
 from apps.judgment.attachment_views import CaseAttachmentActionsMixin
 from apps.judgment.confession_views import NegativeConfessionActionsMixin
+from apps.judgment.fail_reasons import as_reasoned
 from apps.judgment.models import Judgment, JudgmentComment, JudgmentKind, Statute, Verdict
 from apps.judgment.precedents import DEFAULT_LIMIT as DEFAULT_PRECEDENTS
 from apps.judgment.precedents import MAX_LIMIT as MAX_PRECEDENTS
@@ -733,6 +734,11 @@ class JudgmentViewSet(JudgmentAIActionsMixin, NegativeConfessionActionsMixin, Ca
                 enum=[v.value for v in Verdict],
                 description="The candidate verdict; only realms it can route to are listed.",
             ),
+            OpenApiParameter(
+                "fail_reason", OpenApiTypes.STR, OpenApiParameter.QUERY,
+                description="The reason picked for a FAILED verdict (`fail_reasons` of conclude): a Diyu offence or "
+                            "DENIED_IMMORTALITY decides the default realm and its default term.",
+            ),
         ],
         responses=JudgmentDestinationsSerializer,
     )
@@ -764,7 +770,9 @@ class JudgmentViewSet(JudgmentAIActionsMixin, NegativeConfessionActionsMixin, Ca
         default_term = None
         if judgment.kind == JudgmentKind.ORIGINAL:
             options, not_applicable = destinations_for(judgment, verdict)
-            default = DispositionService.route_realm(judgment.soul, verdict, judgment.judgment_method, judgment=judgment)
+            reasons = [request.query_params.get("fail_reason", "")] if verdict == Verdict.FAILED else []
+            default = heresy_circle(judgment, verdict, reasons) or DispositionService.route_realm(
+                judgment.soul, verdict, judgment.judgment_method, judgment=as_reasoned(judgment, reasons))
             if default is not None and any(r.pk == default.pk for r in options):
                 default_realm_id = default.pk
                 from apps.disposition.default_terms import default_term_years

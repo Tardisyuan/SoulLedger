@@ -90,8 +90,10 @@ import { CrossJudgmentBlockedNotice, isCrossJudgmentOpen } from "@/src/component
 import {
   EMPTY_PLACEMENT,
   JudgmentPlacement,
+  PlacementReadback,
   placementFor,
   placementFromDraft,
+  useLongTermReasonMissing,
   type Placement,
 } from "@/src/components/judgment/JudgmentPlacement";
 import { useArchiveJudgment, useCaseAttachments, useDeferJudgment, useJudgmentNextAfter, useJudgmentPrevious, useNegativeConfessions, useUnarchiveJudgment, useUndeferJudgment } from "@soulledger/core/hooks/useJudgments";
@@ -441,6 +443,13 @@ export default function JudgmentDetailPage({ params }: PageProps) {
   const reasonsPanel = isOriginal && reasonsShown(civ, selectedVerdict);
   const reasonsOk = !isOriginal || reasonsReady(civ, selectedVerdict, reasonDraft);
   const incurable = isOriginal && isIncurable(civ, selectedVerdict, reasonDraft);
+  /** 决定去处的那一条理由:地府的罪目、欧洲的「否认灵魂不灭」。别的文明与「其他」不改去处。 */
+  const routingReason =
+    isOriginal && selectedVerdict === "FAILED" && (civ === "CHINESE" || civ === "EUROPEAN") && reasonDraft.reasons[0] !== "OTHER"
+      ? reasonDraft.reasons[0]
+      : undefined;
+  const longTermReasonMissing = useLongTermReasonMissing(
+    id, isOriginal && !incurable && !judgment?.is_final ? selectedVerdict : "", placement, routingReason);
   const myTenant = user?.tenant?.code ?? null;
   const soulHome = soulData?.home_tenant?.code ?? soulData?.tenant_code ?? null;
   /* 开联审(§2.1):原属的 ORIGINAL 审判,持 cross_judgment.create;按钮只在未结案的结案区里。服务端再判一次。 */
@@ -479,6 +488,10 @@ export default function JudgmentDetailPage({ params }: PageProps) {
     // v4 S10:原审的理由没选够就不发(后端同一条,400 fail_reason_required 等)。
     if (!reasonsOk) {
       showToast(t("judgment.fail_reason_errors.fail_reason_required"), "error");
+      return;
+    }
+    if (longTermReasonMissing) {
+      showToast(t("judgment.placement.errors.long_term_reason_required"), "error");
       return;
     }
     // 加减项审判(情况 1):改动随裁决一起交,系统生成一条请求给原审判官;没改动就不带(不生成请求)。
@@ -612,7 +625,7 @@ export default function JudgmentDetailPage({ params }: PageProps) {
       ),
       "mod+Enter": () => {
         if (!canExecute || atCityGod || concludeHeld || !selectedVerdict || concludeMutation.isPending || crossBlocked || crossRefused) return;
-        if (confirming && !reasonsOk) return; // 理由没选够:「不过 · 落印」是灰的,⌘⏎ 同样不接
+        if (confirming && (!reasonsOk || longTermReasonMissing)) return; // 理由没选够:「不过 · 落印」是灰的,⌘⏎ 同样不接
         if (confirming && sealFlows && !noPick && confirmStep === 1) setConfirmStep(2);
         else if (confirming) handleConclude();
         else openConfirm();
@@ -1430,6 +1443,7 @@ export default function JudgmentDetailPage({ params }: PageProps) {
                     civilization={judgment.civilization}
                     judgmentId={judgment.id}
                     verdict={selectedVerdict}
+                    failReason={routingReason}
                     value={placement}
                     onChange={(next) => {
                       concludeMutation.reset(); // 改了发落,上一次的拒绝就不再是这一份的
@@ -1597,7 +1611,23 @@ export default function JudgmentDetailPage({ params }: PageProps) {
             />
           ) : undefined
         }
-        reasonsReady={reasonsOk}
+        reasonsReady={reasonsOk && !longTermReasonMissing}
+        placement={
+          isOriginal && !isFinal ? (
+            <PlacementReadback
+              judgmentId={id}
+              verdict={selectedVerdict}
+              value={placement}
+              failReason={routingReason}
+              noTerm={judgment.civilization === "EGYPTIAN"}
+              permanent={incurable}
+              onChange={(next) => {
+                concludeMutation.reset();
+                setPlacement(next);
+              }}
+            />
+          ) : undefined
+        }
       />
     ) : null}
     <DeferDialog

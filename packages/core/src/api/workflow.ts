@@ -24,6 +24,14 @@ export type ApprovalWorkflow = Omit<Required<Schemas["ApprovalWorkflow"]>, "curr
   readonly current_node_detail: ApprovalNode | null;
   readonly nodes: ApprovalNode[];
   readonly segments: WorkflowSegment[];
+  /** The term the verdict under review gave; null when it gave none, or for another realm. `term_reason` is the judge's
+   *  reason for a term over ten times the default. */
+  readonly sentence?: {
+    sentence_years: number | null;
+    default_term_years: number | null;
+    is_eternal: boolean;
+    term_reason: string;
+  } | null;
 };
 
 /** `WorkflowSegment.state` as shown: AWAITING_PICK / PICKED (not started) / RUNNING / DONE / SKIPPED. */

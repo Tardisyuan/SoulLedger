@@ -135,3 +135,14 @@ it("the history tab draws the rounds a return re-opened, and counts what it draw
   expect(rows[1]).toHaveTextContent(tZh("workflow.history.round", { n: "1" }));
   expect(rows[2]).not.toHaveTextContent(tZh("workflow.history.round", { n: "1" }));
 });
+
+it("the term under review and the judge's reason for a long one are on the page", async () => {
+  const held = workflow("n1");
+  workflowApi.get.mockResolvedValue({
+    data: { ...held.data, sentence: { sentence_years: 401, default_term_years: 40, is_eternal: false, term_reason: "屡犯" } },
+  });
+  renderPage();
+  const row = await screen.findByTestId("workflow-sentence");
+  expect(row).toHaveTextContent(tZh("judgment.placement.term_years", { n: "401" }));
+  expect(row).toHaveTextContent(tZh("disposition.term_reason", { reason: "屡犯" }));
+});

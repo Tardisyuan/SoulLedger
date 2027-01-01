@@ -157,6 +157,8 @@ class Disposition(ArchivableMixin, AuditUserFields, models.Model):
     lost_since = models.DateTimeField(null=True, blank=True)
     lost_days = models.PositiveIntegerField(default=0)
     notes = models.TextField(blank=True)
+    # 刑期超过这扇门默认的 10 倍时写的理由(用户 2027-01-01);刑期没有超过的为空。
+    term_reason = models.CharField(max_length=500, blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True)
 
     tenant = models.ForeignKey(
