@@ -90,7 +90,7 @@ MESSAGES = {
         "rebirth_terminated": {"title": "Rebirth application ended", "body": "Your hall ended your rebirth application. Open Soul Ledger to see why."},
         "rebirth_path_proposed": {"title": "Your hall asks you to take another path", "body": "The path you asked for has no place now, and your hall asks you to take another. Open Soul Ledger to answer."},
         "rebirth_seat_given": {"title": "Your turn for rebirth", "body": "A rebirth place this month is held for you by waiting order. Open Soul Ledger to see it."},
-        "rebirth_grab_open": {"title": "Rebirth places are open", "body": "This month's open rebirth places can be taken now, first come, first served. Open Soul Ledger to take one."},
+        "rebirth_grab_open": {"title": "Rebirth places are open", "body": "This month’s open rebirth places can be taken now, first come, first served. Open Soul Ledger to take one."},
         "stop_served": {"title": "This stop is over", "body": "Your time at this stop is over. Open Soul Ledger to see it.", "title_by_civ": {"eu": {"PURGATORY": "Cleansing time over"}}, "body_by_civ": {"eu": {"PURGATORY": "Your cleansing time on this terrace is over. Open Soul Ledger to see it."}}},
         "term_extended": {"title": "Your end date moved later", "body": "The days you were missing do not count toward your term, so it now ends later. Open Soul Ledger to see it."},
         "cooldown_shortening_approved": {
