@@ -1,10 +1,10 @@
 {
-  "measured": "2026-12-29",
+  "measured": "2027-01-01",
   "tests": {
-    "backend": "12,076",
-    "web": "7,189",
-    "soul_app": "1,466",
-    "officer_app": "1,360",
+    "backend": "12,817",
+    "web": "7,498",
+    "soul_app": "1,511",
+    "officer_app": "1,366",
     "e2e": "≈ 270"
   },
   "github": "https://github.com/Tardisyuan/SoulLedger",
