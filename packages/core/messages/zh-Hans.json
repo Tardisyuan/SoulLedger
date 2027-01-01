@@ -5813,6 +5813,7 @@
       "not_in_line": "现在还不能排名额，请写信给殿司",
       "rebirth_grab_not_open": "本月还没到开抢时间",
       "rebirth_grab_full": "本月可以抢的名额已经抢完",
+      "rebirth_grab_busy": "抢的人太多，请再点一次",
       "rebirth_seat_held": "你已经有名额了",
       "rebirth_path_unlimited": "这一道本月不限名额，不用抢",
       "rebirth_not_approved": "转生申请还没获批，不能抢名额",

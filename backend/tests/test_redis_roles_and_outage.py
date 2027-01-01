@@ -132,6 +132,7 @@ def test_an_outage_is_paid_once_not_once_per_request(redis_down, monkeypatch):
     for _ in range(3):  # three requests: three cache objects
         assert core_cache.FailOpenRedisCache(DEAD, {}).get("k", "miss") == "miss"
     assert calls == [1]
+    assert core_cache.FailOpenRedisCache(DEAD, {}).decr("k") is None  # a count is a miss too, not an error
 
 
 def test_a_write_to_control_survives_a_redis_that_cannot_queue_the_sync(db, monkeypatch, django_capture_on_commit_callbacks):

@@ -45781,6 +45781,7 @@ components:
       - rebirth_form_not_applicable
       - rebirth_form_reason_required
       - rebirth_form_required
+      - rebirth_grab_busy
       - rebirth_grab_full
       - rebirth_grab_not_open
       - rebirth_not_applicable
@@ -46380,6 +46381,7 @@ components:
         * `rebirth_form_not_applicable` - rebirth_form_not_applicable
         * `rebirth_form_reason_required` - rebirth_form_reason_required
         * `rebirth_form_required` - rebirth_form_required
+        * `rebirth_grab_busy` - rebirth_grab_busy
         * `rebirth_grab_full` - rebirth_grab_full
         * `rebirth_grab_not_open` - rebirth_grab_not_open
         * `rebirth_not_applicable` - rebirth_not_applicable

@@ -7,7 +7,7 @@ from django.utils import timezone
 
 from apps.events.models import SoulEvent
 from apps.notifications.models import UserNotification
-from apps.reincarnation import seats
+from apps.reincarnation import seats, services
 from apps.reincarnation.models import Reincarnation
 from apps.reincarnation.services import ReincarnationService, quota_usage
 from apps.reincarnation.tasks import announce_grab_for_tenant
@@ -85,6 +85,71 @@ def test_the_open_half_opens_at_its_hour_and_one_soul_holds_one(cn_tenant, at):
     at(OPEN)
     assert client.post(SEAT).status_code == 200
     assert client.post(SEAT).data["code"] == "rebirth_seat_held"
+
+
+def _two_in_line(cn_tenant):
+    """One open place, two souls after it."""
+    clients = [_approved(cn_tenant, name, day)[1] for name, day in (("甲", 1), ("乙", 2))]
+    _limit(cn_tenant, 2)
+    return clients
+
+
+def test_once_the_places_are_gone_nobody_waits_for_the_halls_lock(cn_tenant, at, monkeypatch):
+    """Mutation: drop `_ticket` -> the second soul reaches the lock."""
+    first, second = _two_in_line(cn_tenant)
+    assert first.post(SEAT).status_code == 200
+
+    def reached(_soul):
+        raise AssertionError("queued on the hall's row")
+
+    with monkeypatch.context() as m:
+        m.setattr(seats, "_lock_hall", reached)
+        assert second.post(SEAT).data["code"] == "rebirth_grab_full"
+    # A raised limit is open to all once the tickets are counted again.
+    _limit(cn_tenant, 4)
+    at(OPEN + datetime.timedelta(seconds=seats.TICKET_SECONDS))
+    assert second.post(SEAT).status_code == 200
+
+
+def test_a_soul_refused_inside_gives_its_ticket_back(cn_tenant, at, monkeypatch):
+    first, second = _two_in_line(cn_tenant)
+
+    def blocked(_soul):
+        raise services.RebirthBlocked("open_judgment", "x")
+
+    with monkeypatch.context() as m:
+        m.setattr(services, "assert_may_be_reborn", blocked)
+        assert first.post(SEAT).data["code"] == "open_judgment"
+    assert second.post(SEAT).status_code == 200
+
+
+def test_more_places_than_tickets_says_ask_again(cn_tenant, at, monkeypatch):
+    monkeypatch.setattr(seats, "MAX_TICKETS", 1)
+    first, second = _two_in_line(cn_tenant)
+    _limit(cn_tenant, 4)
+    assert first.post(SEAT).status_code == 200
+    assert second.post(SEAT).data["code"] == "rebirth_grab_busy"
+    at(OPEN + datetime.timedelta(seconds=seats.TICKET_SECONDS))
+    assert second.post(SEAT).status_code == 200
+
+
+def test_a_long_line_is_numbered_once(cn_tenant, at, monkeypatch):
+    monkeypatch.setattr(seats, "LONG_LINE", 1)
+    first, second = _two_in_line(cn_tenant)
+    assert first.get(LIST).data["seat"]["position"] == 1  # numbers the line
+    with monkeypatch.context() as m:
+        m.setattr(seats, "ahead_of", lambda *_: pytest.fail("counted again"))
+        assert second.get(LIST).data["seat"]["position"] == 2
+
+
+def test_without_redis_the_count_is_as_right(cn_tenant, at, monkeypatch):
+    class Down:  # what `FailOpenRedisCache` answers during an outage
+        get = add = decr = incr = staticmethod(lambda *a, **k: None)
+
+    monkeypatch.setattr(seats, "data_cache", Down)
+    first, second = _two_in_line(cn_tenant)
+    assert first.post(SEAT).status_code == 200
+    assert second.post(SEAT).data["code"] == "rebirth_grab_full"
 
 
 def test_no_soup_no_place(cn_tenant, at):

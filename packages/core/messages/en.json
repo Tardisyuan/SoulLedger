@@ -5813,6 +5813,7 @@
       "not_in_line": "You cannot wait for a place right now. Please write to the hall",
       "rebirth_grab_not_open": "This month’s places are not open yet",
       "rebirth_grab_full": "This month’s open places are all taken",
+      "rebirth_grab_busy": "Many are asking right now. Please try again.",
       "rebirth_seat_held": "You already hold a place",
       "rebirth_path_unlimited": "This path has no limit this month; no place is needed",
       "rebirth_not_approved": "Your rebirth application is not approved yet",

@@ -360,6 +360,7 @@ class ProblemCode(StrEnum):
     REBIRTH_FORM_NOT_APPLICABLE = "rebirth_form_not_applicable"
     REBIRTH_FORM_REASON_REQUIRED = "rebirth_form_reason_required"
     REBIRTH_FORM_REQUIRED = "rebirth_form_required"
+    REBIRTH_GRAB_BUSY = "rebirth_grab_busy"
     REBIRTH_GRAB_FULL = "rebirth_grab_full"
     REBIRTH_GRAB_NOT_OPEN = "rebirth_grab_not_open"
     REBIRTH_NOT_APPLICABLE = "rebirth_not_applicable"

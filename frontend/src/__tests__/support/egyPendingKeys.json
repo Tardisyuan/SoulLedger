@@ -460,6 +460,7 @@
   "soul_app.errors.account_reincarnated",
   "soul_app.errors.initial_password_expired",
   "soul_app.errors.not_in_line",
+  "soul_app.errors.rebirth_grab_busy",
   "soul_app.errors.rebirth_grab_full",
   "soul_app.errors.rebirth_grab_not_open",
   "soul_app.errors.rebirth_not_approved",

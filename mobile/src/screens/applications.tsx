@@ -3,6 +3,7 @@ import {
   rejectionReasonOf,
   soulApi,
   soulCodeMessage,
+  soulErrorCode,
   soulErrorMessage,
   type DesiredRebirthForm,
   type MeRebirthApplication,
@@ -117,6 +118,18 @@ export function EligibilityCard({
   );
 }
 
+/** `rebirth_grab_busy` = places are left but the door is crowded: ask again for the soul, some fifteen seconds at most. */
+async function grabPatiently() {
+  for (let tries = 0; ; tries += 1) {
+    try {
+      return await soulApi.grabRebirthSeat();
+    } catch (e) {
+      if (tries >= 9 || soulErrorCode(e) !== "rebirth_grab_busy") throw e;
+      await new Promise((resolve) => setTimeout(resolve, 1000 + Math.random() * 1000));
+    }
+  }
+}
+
 /**
  * The month's rebirth places (user 2027-01-01): half by waiting order, half opened on the 1st to be taken here. A held
  * place is said first; without one, the number in line, what is left, and the button. The server decides (`can_grab`).
@@ -129,7 +142,7 @@ export function SeatCard({ seat, onChanged }: { seat: MeRebirthSeat; onChanged: 
   const grab = async () => {
     setBusy(true);
     try {
-      await soulApi.grabRebirthSeat();
+      await grabPatiently();
       toast(t("soul_app.seat.grabbed"));
     } catch (e) {
       const m = soulErrorMessage(e);
@@ -139,6 +152,15 @@ export function SeatCard({ seat, onChanged }: { seat: MeRebirthSeat; onChanged: 
       onChanged();
     }
   };
+  // A page open at the opening wakes up by itself, within a second so that not every phone asks at once. A phone whose
+  // clock runs ahead asks again every ten seconds.
+  const opening = seat.reason === "rebirth_grab_not_open" ? seat.opens_at : null;
+  useEffect(() => {
+    const wait = opening ? Date.parse(opening) - Date.now() : Infinity;
+    if (!(wait < 3_600_000)) return;
+    const timer = setTimeout(onChanged, wait > 0 ? wait + Math.random() * 1000 : 10_000);
+    return () => clearTimeout(timer);
+  }, [opening, seat, onChanged]);
   const why = seat.reason ? soulCodeMessage(seat.reason) : null;
   return (
     <Block testID="rebirth-seat">

@@ -222,7 +222,11 @@ class RebirthApplication(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
-        indexes = [models.Index(fields=["soul", "cycle"])]
+        indexes = [
+            models.Index(fields=["soul", "cycle"]),
+            # 本月占着的名额(`reincarnation/seats.py::usage_by_form`):抢名额时在殿的行锁里数。
+            models.Index(fields=["seat_month"], condition=Q(seat_month__isnull=False), name="rebirth_application_seat_month"),
+        ]
         constraints = [
             # 「同时只能有一份进行中的申请」由数据库兜底;服务层另外锁账号行给出可读的 409。
             models.UniqueConstraint(

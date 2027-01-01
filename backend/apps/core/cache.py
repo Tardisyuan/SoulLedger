@@ -85,6 +85,10 @@ class FailOpenRedisCache(SharedPoolRedisCache):
     def add(self, key, value, timeout=DEFAULT_TIMEOUT, version=None):
         return self._guard(False, "add", key, value, timeout, version)
 
+    def incr(self, key, delta=1, version=None):
+        """None when Redis is down; `ValueError` when the key is gone, as in Django. `decr` comes through here."""
+        return self._guard(None, "incr", key, delta, version)
+
     def set_many(self, data, timeout=DEFAULT_TIMEOUT, version=None):
         return self._guard(list(data), "set_many", data, timeout, version)
 

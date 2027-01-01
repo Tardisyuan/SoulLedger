@@ -8,6 +8,10 @@ A held place is three columns on the approved `RebirthApplication` (`seat_month`
 table: one application is one soul's one life. The rebirth moves it to the `Reincarnation` row (`quota_month` /
 `quota_source`), so a place of January used in February still counts against January.
 
+WHO GETS A PLACE is decided in PostgreSQL, under the hall's row lock. Redis only stands at the door (`_ticket`): at the
+opening it lets in as many as there are places, and tells the rest at once that they are gone, so a crowd does not
+queue on that lock holding the connections everybody else needs. Without Redis the crowd queues and the count is as right.
+
 LOCK ORDER: soul, then hall. Never lock another soul while holding a hall row, so the daily allotment takes one
 transaction per soul.
 """
@@ -19,6 +23,7 @@ from django.db.models import Count, Exists, OuterRef, Q
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 
+from apps.core.cache import data_cache
 from apps.core.dates import hall_month_start
 from apps.core.problems import Problem
 from apps.events.services import EventService
@@ -38,9 +43,20 @@ SEAT_REFUSALS = {
     "rebirth_path_unlimited": "This path has no limit this month; no place is needed.",
     "rebirth_grab_not_open": "This month's open places are not released yet.",
     "rebirth_grab_full": "This month's open places are all taken.",
+    "rebirth_grab_busy": "Many are asking at this moment; ask again in a second.",
     "rebirth_seat_required": "Souls ahead in line come first; the places left are for them or to be taken in the App.",
 }
 HOLD = datetime.timedelta(days=7)
+#: Seconds one count of tickets is good for; then it is counted again from the database. A place given back, a raised
+#: limit or a ticket lost in a crash is open to all again after that.
+TICKET_SECONDS = 5
+#: Tickets one count hands out at most, however many places are left: about what the hall's lock serves in that time
+#: (measured 2027-01-01). The rest are told to ask again, not that the places are gone.
+MAX_TICKETS = 100
+#: A line longer than this is numbered once every `LINE_SECONDS` and read from Redis: counting those ahead costs more
+#: the longer the line, and at the opening everybody in it looks.
+LONG_LINE = 1000
+LINE_SECONDS = 30
 
 
 class SeatRefused(Problem):
@@ -115,6 +131,20 @@ def ahead_of(application, line) -> int:
     return line.filter(Q(since__lt=since) | Q(since=since, pk__lt=application.pk)).count()
 
 
+def position_in_line(hall, form, application) -> int | None:
+    """1 = next; None = not in line. In a long line up to `LINE_SECONDS` old."""
+    base = f"rebirth-line:{hall.pk}:{form}"
+    known = data_cache.get(f"{base}:{application.pk}")
+    if known is not None:
+        return known
+    line = waiting(hall, form)
+    if data_cache.add(base, 1, LINE_SECONDS):  # whoever comes first numbers the line for the others
+        order = list(line.values_list("pk", flat=True))
+        if len(order) > LONG_LINE:
+            data_cache.set_many({f"{base}:{pk}": n for n, pk in enumerate(order, 1)}, LINE_SECONDS)
+    return ahead_of(application, line) + 1 if line.filter(pk=application.pk).exists() else None
+
+
 def application_of(soul):
     """This life's approved application, or None."""
     return (RebirthApplication.objects.filter(soul=soul, cycle=soul.life_index, status=RebirthApplicationStatus.APPROVED)
@@ -141,7 +171,8 @@ def _hold(application, soul, source):
 
 
 def _lock_hall(soul):
-    return Tenant.objects.select_for_update().get(pk=soul.tenant_id)
+    # NO KEY: an insert that points at the hall (every soul, case and event) need not wait for a grab.
+    return Tenant.objects.select_for_update(no_key=True).get(pk=soul.tenant_id)
 
 
 def state_of(soul) -> dict | None:
@@ -158,42 +189,87 @@ def state_of(soul) -> dict | None:
     limit = services.quota_of(soul.tenant).get(form)
     if limit is None:
         return None
-    line, free = waiting(soul.tenant, form), left(soul.tenant, form, limit)
-    in_line = line.filter(pk=application.pk).exists()
+    position, free = position_in_line(soul.tenant, form, application), left(soul.tenant, form, limit)
     reason = None
-    if not in_line:
+    if position is None:
         reason = "soup_not_taken" if getattr(settings, "MENGPO_SOUP_REQUIRED", True) and services.needs_soup(soul) and soul.soup_taken_at is None else "not_in_line"
     elif timezone.now() < grab_opens_at(soul.tenant):
         reason = "rebirth_grab_not_open"
     elif free["grab"] <= 0:
         reason = "rebirth_grab_full"
     return {"rebirth_form": form, "held": None, "held_until": None, "limit": limit,
-            "position": ahead_of(application, line) + 1 if in_line else None,
+            "position": position,
             "queue_left": free["queue"], "grab_left": free["grab"], "opens_at": next_opening(soul.tenant),
             "can_grab": reason is None, "reason": reason}
 
 
+def _may_grab(soul):
+    """The soul's application, or the refusal that is its own affair."""
+    application = application_of(soul)
+    if application is None or soul.current_state != SoulState.REINCARNATING:
+        raise SeatRefused("rebirth_not_approved")
+    if application.seat_month is not None:
+        raise SeatRefused("rebirth_seat_held")
+    if getattr(settings, "MENGPO_SOUP_REQUIRED", True) and services.needs_soup(soul) and soul.soup_taken_at is None:
+        raise services.SoupNotTaken()
+    return application
+
+
+def _open_limit(hall, form) -> int:
+    limit = services.quota_of(hall).get(form)
+    if limit is None:
+        raise SeatRefused("rebirth_path_unlimited")
+    if timezone.now() < grab_opens_at(hall):
+        raise SeatRefused("rebirth_grab_not_open")
+    return limit
+
+
+def _ticket(hall, form, limit) -> str:
+    """One of the tickets for the places left, or `rebirth_grab_full` (`rebirth_grab_busy` when more places are left than
+    tickets). A ticket is no place, only leave to ask for one. The key carries its own window, so a count never
+    outlives it."""
+    key = f"rebirth-grab:{hall.pk}:{form}:{int(timezone.now().timestamp() // TICKET_SECONDS)}"
+    if data_cache.get(key) is None:
+        places = left(hall, form, limit)["grab"]
+        data_cache.add(f"{key}:places", places, TICKET_SECONDS * 2)
+        data_cache.add(key, min(places, MAX_TICKETS), TICKET_SECONDS * 2)
+    try:
+        n = data_cache.decr(key)
+    except ValueError:  # evicted between the two calls
+        n = None
+    if n is not None and n < 0:
+        more = (data_cache.get(f"{key}:places") or 0) > MAX_TICKETS
+        raise SeatRefused("rebirth_grab_busy" if more else "rebirth_grab_full")
+    return key
+
+
+def _return_ticket(key):
+    try:
+        data_cache.incr(key)
+    except ValueError:
+        pass  # its window is over
+
+
 def grab(soul_id) -> dict:
-    """The soul takes one of this month's open places. First come, first served under the hall's row lock."""
-    with transaction.atomic():
-        soul = Soul.lock(soul_id)
-        application = application_of(soul)
-        if application is None or soul.current_state != SoulState.REINCARNATING:
-            raise SeatRefused("rebirth_not_approved")
-        if application.seat_month is not None:
-            raise SeatRefused("rebirth_seat_held")
-        if getattr(settings, "MENGPO_SOUP_REQUIRED", True) and services.needs_soup(soul) and soul.soup_taken_at is None:
-            raise services.SoupNotTaken()
-        services.assert_may_be_reborn(soul)
-        hall = _lock_hall(soul)
-        limit = services.quota_of(hall).get(application.desired_form)
-        if limit is None:
-            raise SeatRefused("rebirth_path_unlimited")
-        if timezone.now() < grab_opens_at(hall):
-            raise SeatRefused("rebirth_grab_not_open")
-        if left(hall, application.desired_form, limit)["grab"] <= 0:
-            raise SeatRefused("rebirth_grab_full")
-        _hold(application, soul, SeatSource.GRAB)
+    """The soul takes one of this month's open places. First come, first served under the hall's row lock. Everything
+    that can be refused without a lock is, first; the locked half asks it all again."""
+    soul = Soul.all_objects.select_related("tenant").get(pk=soul_id)
+    form = _may_grab(soul).desired_form
+    ticket = _ticket(soul.tenant, form, _open_limit(soul.tenant, form))
+    try:
+        with transaction.atomic():
+            soul = Soul.lock(soul_id)
+            application = _may_grab(soul)
+            services.assert_may_be_reborn(soul)
+            hall = _lock_hall(soul)
+            limit = _open_limit(hall, application.desired_form)
+            if left(hall, application.desired_form, limit)["grab"] <= 0:
+                raise SeatRefused("rebirth_grab_full")
+            _hold(application, soul, SeatSource.GRAB)
+    except Exception as refused:
+        if getattr(refused, "code", None) != "rebirth_grab_full":
+            _return_ticket(ticket)
+        raise
     return state_of(soul)
 
 

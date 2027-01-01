@@ -1,11 +1,11 @@
 import { NavigationContainer } from "@react-navigation/native";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react-native";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-native";
 import { useState, type ReactNode } from "react";
 import { StyleSheet } from "react-native";
 
 import { clearGone } from "../gone";
 import { installMobilePlatform } from "@soulledger/mobile-ui/src/platform";
-import { ApplicationDetailScreen, ApplicationsScreen, NewApplicationScreen } from "../screens/applications";
+import { ApplicationDetailScreen, ApplicationsScreen, NewApplicationScreen, SeatCard } from "../screens/applications";
 import { PastLivesSection } from "../screens/life";
 import { SessionContext } from "../session";
 import { renderSoul } from "./harness";
@@ -177,6 +177,38 @@ describe("rebirth places this month (2027-01-01)", () => {
     expect((await screen.findByTestId("grab-seat")).props.accessibilityState.disabled).toBe(true);
     expect(screen.getByTestId("grab-reason").props.children).toBe("本月还没到开抢时间");
     expect(screen.getByTestId("seat-opens")).toBeTruthy();
+  });
+
+  it("asks again by itself while the door is crowded", async () => {
+    const calls = stubApi({
+      "POST /me/rebirth-applications/seat/": [
+        { status: 409, data: { code: "rebirth_grab_busy" } },
+        { status: 200, data: { ...seat, held: "GRAB" } },
+      ],
+    });
+    const onChanged = jest.fn();
+    wrap(<SeatCard seat={seat as never} onChanged={onChanged} />);
+    fireEvent.press(screen.getByTestId("grab-seat"));
+    await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1), { timeout: 4000 });
+    expect(calls.filter((c) => c.method === "POST")).toHaveLength(2);
+  });
+
+  it("a page open at the opening asks again by itself", async () => {
+    jest.useFakeTimers({ now: Date.parse(seat.opens_at) - 60_000 });
+    try {
+      const onChanged = jest.fn();
+      const shut = { ...seat, can_grab: false, reason: "rebirth_grab_not_open" } as never;
+      const view = wrap(<SeatCard seat={shut} onChanged={onChanged} />);
+      act(() => jest.advanceTimersByTime(59_000));
+      expect(onChanged).not.toHaveBeenCalled();
+      act(() => jest.advanceTimersByTime(2_100));
+      expect(onChanged).toHaveBeenCalledTimes(1);
+      view.unmount();
+      act(() => jest.advanceTimersByTime(60_000));
+      expect(onChanged).toHaveBeenCalledTimes(1);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it("a held place shows no button; no limit shows no card", async () => {

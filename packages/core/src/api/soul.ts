@@ -530,6 +530,7 @@ export const SOUL_ERROR_CODES = [
   "not_in_line",
   "rebirth_grab_not_open",
   "rebirth_grab_full",
+  "rebirth_grab_busy",
   "rebirth_seat_held",
   "rebirth_path_unlimited",
   "rebirth_not_approved",
