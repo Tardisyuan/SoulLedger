@@ -296,6 +296,15 @@ describe("application detail", () => {
     expect(calls.find((c) => c.method === "POST")?.body).toEqual({ accept: false });
   });
 
+  it("the list row says the hall is waiting for an answer, and only that row", async () => {
+    const path_change = { rebirth_form: "ASURA", reason: "人道本月已满", proposed_at: "2027-01-02T00:00:00Z" };
+    const results = [application({ id: "a1", status: "APPROVED", path_change }), application({ id: "a2", path_change: null })];
+    stubApi({ "/me/rebirth-applications/": { status: 200, data: { results, can_apply: false, reason: "already_approved", cooldown_until: null } } });
+    wrap(<ApplicationsScreen />);
+    expect((await screen.findByTestId("asked-a1")).props.children).toBe("殿里请你改一道转生");
+    expect(screen.queryByTestId("asked-a2")).toBeNull();
+  });
+
   it("a 404 says it is no longer there, with no retry and the way back (audit 2026-10-17 #8, 第四十批 O-c)", async () => {
     stubApi({ "/me/rebirth-applications/a1/": { status: 404, data: { detail: "Not found." } } });
     wrap(<ApplicationDetailScreen id="a1" />);

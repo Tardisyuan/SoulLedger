@@ -181,6 +181,7 @@ export function SeatCard({ seat, onChanged }: { seat: MeRebirthSeat; onChanged: 
 /** `gone`: its detail turned out to be gone (O-c) -- greyed, and it opens nothing. */
 function ApplicationRow({ a, onOpen, gone }: { a: MeRebirthApplication; onOpen: () => void; gone?: boolean }) {
   const theme = useTheme();
+  const { t } = useI18n();
   const { gutter } = useLayout();
   const press = gone ? undefined : onOpen;
   return (
@@ -200,6 +201,12 @@ function ApplicationRow({ a, onOpen, gone }: { a: MeRebirthApplication; onOpen: 
         <OneLine variant="value" tone="subtle" style={styles.gap4} onPress={press}>
           {formatStamp(a.created_at) ?? ""}
         </OneLine>
+        {/* The hall waits for an answer here: said on the row too, for a soul that missed the push. */}
+        {a.path_change ? (
+          <Txt testID={`asked-${a.id}`} variant="caption" style={styles.gap4}>
+            {t("soul_app.path_change.title")}
+          </Txt>
+        ) : null}
       </View>
       <Icon name="chevron" size={15} color={theme.inkSubtle} />
     </Press>
