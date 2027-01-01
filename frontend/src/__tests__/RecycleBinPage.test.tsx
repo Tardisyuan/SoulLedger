@@ -308,3 +308,22 @@ describe("RecycleBinPage list request", () => {
     await waitFor(() => expect(recycleBinApi.list).toHaveBeenCalled());
   });
 });
+
+describe("restoring refreshes the restored kind's own lists", () => {
+  it.each([
+    ["soul", ["souls", "judgments", "statutes"], ["users"]],
+    ["user", ["users", "roles"], ["souls"]],
+    ["menu", ["menus", "menus-sidebar"], ["souls", "users"]],
+    ["city_god", ["city-gods"], ["souls"]],
+  ])("%s", async (entity_type, stale, untouched) => {
+    mockUser = { role: "JUDGE", permissions: READ_RESTORE };
+    (recycleBinApi.list as jest.Mock).mockResolvedValue({ data: { results: [row({ entity_type })], count: 1 } });
+    (recycleBinApi.restore as jest.Mock).mockResolvedValue({ data: { restored: 1 } });
+    const { client } = renderPage();
+    for (const key of [...stale, ...untouched]) client.setQueryData([key], []);
+    fireEvent.click(await screen.findByRole("button", { name: "recycle_bin.restore" }));
+    await waitFor(() => expect(mockShowToast).toHaveBeenCalled());
+    expect(stale.map((key) => client.getQueryState([key])?.isInvalidated)).toEqual(stale.map(() => true));
+    expect(untouched.map((key) => client.getQueryState([key])?.isInvalidated)).toEqual(untouched.map(() => false));
+  });
+});

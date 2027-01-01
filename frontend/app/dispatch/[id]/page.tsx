@@ -94,7 +94,7 @@ export default function DispatchDetailPage({ params }: { params: Promise<{ id: s
   const buttonOn = useMenuButtonConfig();
   const { user } = useTenant();
   // 四个种子殿读语言包;后来建的殿要名册里有,没有时退回代码。
-  const tenantNames = useTenantNames({ enabled: !!user, staleTime: 60_000 });
+  const tenantNames = useTenantNames({ enabled: !!user });
   const hallName = (code: string | null) => tenantLabel(t, tenantNames.data?.find((h) => h.code === code) ?? { code }, locale);
   const { ownsHall } = usePermissions();
   const { showToast } = useToast();

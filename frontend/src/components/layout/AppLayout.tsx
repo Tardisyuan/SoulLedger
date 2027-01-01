@@ -4,7 +4,7 @@ import React, { useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Popover } from "@base-ui/react/popover";
 import { notificationsApi, type Notification } from "@soulledger/core/api";
 import { notificationKeys } from "@soulledger/core/query_keys";
@@ -96,7 +96,6 @@ export function AppLayout({ children, bare = false }: { children: React.ReactNod
   const { user, logout } = useTenant();
   const { theme, toggleTheme } = useTheme();
   const router = useRouter();
-  const queryClient = useQueryClient();
   // The main column (everything right of the door rail) must keep 720 px beside the pushed
   // 420 px panel — Design E 组. Measured, not a media query, so the rule does not have to
   // know the rail's width.
@@ -117,7 +116,6 @@ export function AppLayout({ children, bare = false }: { children: React.ReactNod
 
   const handleLogout = async () => {
     try { await authApi.logout(); } catch (err) { console.error("Logout failed:", err); }
-    queryClient.invalidateQueries({ queryKey: ["menus-sidebar"] });
     // 先给「再会」页留下名字与文明(退出之后就读不到了),再退出、去 /goodbye(2026-11-10)。
     leaveGoodbye({ name: user?.display_name || user?.username, civ: civSkinOf(user?.tenant?.code ?? null) });
     logout();

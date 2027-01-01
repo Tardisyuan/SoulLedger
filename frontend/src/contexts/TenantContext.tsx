@@ -10,6 +10,7 @@ import {
   useEffect,
   type ReactNode,
 } from "react";
+import { QueryClientContext } from "@tanstack/react-query";
 import { permApi } from "@soulledger/core/api";
 import { onMfaSetupRequired, onPasswordChangeRequired } from "@soulledger/core/api/client";
 import type { UserRole } from "@soulledger/core/api";
@@ -19,6 +20,8 @@ import {
   platform,
 } from "@soulledger/core/platform";
 import { civSkinOf } from "@/src/lib/civSkin";
+import { forgetLastOpenCase } from "@/src/lib/lastOpenCase";
+import { forgetRecent } from "@/src/lib/recentOpened";
 import { clearReturnTo } from "@/src/lib/returnTo";
 import { onSessionMessage } from "@/src/lib/sessionChannel";
 import { prefersReducedMotion } from "@/lib/motion";
@@ -141,6 +144,11 @@ const USER_KEY = "soulledger_user";
 /** 窗口聚焦重取权限的最短间隔。 */
 export const PERMISSION_REFRESH_MS = 30_000;
 
+/** What decides which rows the server answers with: another value means every cached answer is someone else's. */
+const identityOf = (u: AuthUser) =>
+  JSON.stringify([u.id, u.tenant?.code ?? null, u.civilization ?? null, u.role, [...(u.extra_roles ?? [])].sort()]);
+const permissionsOf = (u: AuthUser) => JSON.stringify([...u.permissions].sort());
+
 // ── Context ──────────────────────────────────────────────────────────
 
 const TenantContext = createContext<TenantContextValue>({
@@ -206,39 +214,41 @@ export function TenantProvider({ children }: { children: ReactNode }) {
       .myRolePermissions()
       .then(({ data }) => {
         setPermissionsFailed(false);
-        setUserState((prev) =>
-          prev
-            ? {
-                ...prev,
-                permissions: data?.permissions ?? [],
-                // The role comes back in the same response and used to be
-                // **dropped on the floor** — only `data.permissions` was
-                // read. `role` therefore stayed whatever the localStorage
-                // envelope said, and that envelope has a 24-hour TTL with
-                // nothing else correcting it.
-                //
-                // That matters more than a stale label, because
-                // `usePermissions.hasPermission` opens with
-                // `if (user?.role === "ADMIN") return true`. An ADMIN
-                // demoted to VIEWER kept sailing through **every**
-                // `<RequirePermission>` in the app for up to 24 hours,
-                // across reloads. The backend answers 403, so nothing is
-                // leaked — what the user gets is a screenful of 403s
-                // instead of a UI that simply does not offer the feature.
-                //
-                // `?? prev.role`: on the one hand a server that omits the
-                // field must not blank the role; on the other, when it
-                // does send one, the server's answer wins.
-                role: (data?.role as AuthUser["role"]) ?? prev.role,
-                // 同一个应答带回此刻的身份;老后端没有这几项时保留原值。
-                id: data?.id ?? prev.id,
-                tenant: data?.tenant !== undefined ? data.tenant : prev.tenant,
-                extra_roles: data?.extra_roles ?? prev.extra_roles,
-                // 文明 ADMIN 的文明(`ownsHall` 读它):旧信封里没有时也从这里补上,不必重新登录。
-                civilization: data?.civilization !== undefined ? data.civilization : prev.civilization,
-              }
-            : prev
-        );
+        setUserState((prev) => {
+          if (!prev) return prev;
+          const next: AuthUser = {
+            ...prev,
+            permissions: data?.permissions ?? [],
+            // The role comes back in the same response and used to be
+            // **dropped on the floor** — only `data.permissions` was
+            // read. `role` therefore stayed whatever the localStorage
+            // envelope said, and that envelope has a 24-hour TTL with
+            // nothing else correcting it.
+            //
+            // That matters more than a stale label, because
+            // `usePermissions.hasPermission` opens with
+            // `if (user?.role === "ADMIN") return true`. An ADMIN
+            // demoted to VIEWER kept sailing through **every**
+            // `<RequirePermission>` in the app for up to 24 hours,
+            // across reloads. The backend answers 403, so nothing is
+            // leaked — what the user gets is a screenful of 403s
+            // instead of a UI that simply does not offer the feature.
+            //
+            // `?? prev.role`: on the one hand a server that omits the
+            // field must not blank the role; on the other, when it
+            // does send one, the server's answer wins.
+            role: (data?.role as AuthUser["role"]) ?? prev.role,
+            // 同一个应答带回此刻的身份;老后端没有这几项时保留原值。
+            id: data?.id ?? prev.id,
+            tenant: data?.tenant !== undefined ? data.tenant : prev.tenant,
+            extra_roles: data?.extra_roles ?? prev.extra_roles,
+            // 文明 ADMIN 的文明(`ownsHall` 读它):旧信封里没有时也从这里补上,不必重新登录。
+            civilization: data?.civilization !== undefined ? data.civilization : prev.civilization,
+          };
+          // Same answer, same object: a new one on every window focus re-ran every effect keyed on `user`.
+          const rest = (u: AuthUser) => JSON.stringify({ ...u, permissions: [] });
+          return permissionsOf(next) === permissionsOf(prev) && rest(next) === rest(prev) ? prev : next;
+        });
       })
       .catch(() => {
         // Leave permissions as they are — on load they were just emptied (gates closed, not guessed open).
@@ -300,6 +310,35 @@ export function TenantProvider({ children }: { children: ReactNode }) {
       if (!refreshing) setPermissionsReady(true);
     }
   }, [refreshFromServer]);
+
+  /**
+   * The query cache belongs to one identity. In an effect, not in `logout`: by now every page has re-rendered without
+   * its user, so dropping the entries does not make a still-mounted query ask again with no token.
+   * - signed out: everything goes (`clear` also cancels what is in flight), with this browser's notes naming souls;
+   * - another person, hall, civilization or role: every entry is reset, and the ones on screen are asked again.
+   *   `resetQueries`, not `clear`: a mounted query keeps showing its removed entry until something re-renders it;
+   * - other permissions: unseen entries go and the ones on screen are re-asked in place, so an administrator editing
+   *   a role does not blank the form somebody is typing in.
+   * `permissionsReady`: the empty permissions between the stored envelope and the server's answer are not a change.
+   */
+  const queryClient = useContext(QueryClientContext);
+  const cachedFor = useRef<AuthUser | null>(null);
+  useEffect(() => {
+    if (user && !permissionsReady) return;
+    const before = cachedFor.current;
+    cachedFor.current = user;
+    if (!before || before === user) return;
+    if (!user) {
+      queryClient?.clear();
+      forgetRecent(before.id);
+      forgetLastOpenCase(before.id);
+    } else if (identityOf(before) !== identityOf(user)) {
+      void queryClient?.resetQueries();
+    } else if (permissionsOf(before) !== permissionsOf(user)) {
+      queryClient?.removeQueries({ type: "inactive" });
+      void queryClient?.invalidateQueries();
+    }
+  }, [user, permissionsReady, queryClient]);
 
   const setUser = useCallback((u: AuthUser | null) => {
     setUserState(u);

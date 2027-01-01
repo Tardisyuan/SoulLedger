@@ -9,8 +9,10 @@
  * they wouldn't catch the list arriving empty and staying empty.
  */
 import { act, renderHook, waitFor } from "@testing-library/react";
+import { QueryClientProvider, useQuery, type QueryClient } from "@tanstack/react-query";
 import { createElement } from "react";
-import { TenantProvider, useTenant } from "@/src/contexts/TenantContext";
+import { createTestQueryClient } from "./support/render";
+import { PERMISSION_REFRESH_MS, TenantProvider, useTenant } from "@/src/contexts/TenantContext";
 
 import { permApi } from "@soulledger/core/api";
 import { getAccessToken, getRefreshToken } from "@soulledger/core/platform";
@@ -316,5 +318,92 @@ describe("logout clears the session, not just the cookies", () => {
     expect(getRefreshToken()).toBeNull();
     expect(document.cookie).not.toContain("soulledger_refresh=LIVE-REFRESH");
     expect(localStorage.getItem(USER_KEY)).toBeNull();
+  });
+});
+
+describe("one identity, one query cache", () => {
+  const answer = (over: Record<string, unknown> = {}) => ({
+    data: { id: 1, role: "JUDGE", permissions: ["soul.read", "judgment.read"], tenant: { id: 1, code: "CN_DIYU", display_name: "CN_DIYU" }, ...over },
+  });
+  let client: QueryClient;
+  const fetchOpen = jest.fn();
+  let now: jest.SpyInstance;
+
+  /** Signed in, permissions read, one query on screen (`open`) and one left behind by another page (`left`). */
+  async function mount() {
+    seedStoredUser();
+    client = createTestQueryClient({ queries: { staleTime: Infinity } });
+    const { result } = renderHook(
+      () => {
+        const tenant = useTenant();
+        const open = useQuery({ queryKey: ["open"], queryFn: fetchOpen, enabled: !!tenant.user });
+        return { ...tenant, open: open.data };
+      },
+      {
+        wrapper: ({ children }: { children: React.ReactNode }) =>
+          createElement(QueryClientProvider, { client }, createElement(TenantProvider, null, children)),
+      },
+    );
+    await waitFor(() => expect(result.current.user?.permissions).toHaveLength(2));
+    await waitFor(() => expect(result.current.open).toBe("rows 1"));
+    client.setQueryData(["left"], "rows");
+    return result;
+  }
+  const focusAgain = async (calls: number) => {
+    now.mockReturnValue(Date.now() + PERMISSION_REFRESH_MS + 1);
+    await act(async () => {
+      window.dispatchEvent(new Event("focus"));
+    });
+    expect(mockMyRolePermissions).toHaveBeenCalledTimes(calls);
+  };
+
+  beforeEach(() => {
+    installWebPlatform();
+    localStorage.clear();
+    now = jest.spyOn(Date, "now").mockReturnValue(Date.now());
+    let n = 0;
+    fetchOpen.mockReset().mockImplementation(async () => `rows ${++n}`);
+    mockMyRolePermissions.mockReset().mockResolvedValue(answer());
+  });
+  afterEach(() => now.mockRestore());
+
+  it("keeps the same user object, and the cache, when a focus brings the same answer", async () => {
+    const result = await mount();
+    const before = result.current.user;
+    mockMyRolePermissions.mockResolvedValue(answer({ permissions: ["judgment.read", "soul.read"] })); // order is not a change
+    await focusAgain(2);
+    expect(result.current.user).toBe(before);
+    expect(client.getQueryData(["left"])).toBe("rows");
+    expect(fetchOpen).toHaveBeenCalledTimes(1);
+  });
+
+  it("signing out empties the cache and this user's notes naming souls, without asking again", async () => {
+    const result = await mount();
+    localStorage.setItem("soulledger.search.recent.1", "[1]");
+    localStorage.setItem("soulledger_last_open_case:1", "{}");
+    localStorage.setItem("soulledger_last_open_case:2", "{}");
+    act(() => result.current.logout());
+    await act(async () => {});
+    expect(client.getQueryData(["left"])).toBeUndefined();
+    expect(client.getQueryData(["open"])).toBeUndefined();
+    expect(fetchOpen).toHaveBeenCalledTimes(1);
+    expect(localStorage.getItem("soulledger.search.recent.1")).toBeNull();
+    expect(localStorage.getItem("soulledger_last_open_case:1")).toBeNull();
+    expect(localStorage.getItem("soulledger_last_open_case:2")).toBe("{}"); // somebody else's
+  });
+
+  it.each([
+    ["hall", { tenant: { id: 2, code: "EG_DUAT", display_name: "EG_DUAT" } }],
+    ["role", { role: "VIEWER" }],
+    ["extra role", { extra_roles: ["CLERK"] }],
+    ["civilization", { civilization: "EGYPTIAN" }],
+    ["permissions", { permissions: ["soul.read"] }],
+  ])("another %s drops what is cached and re-asks what is on screen", async (_what, change) => {
+    const result = await mount();
+    mockMyRolePermissions.mockResolvedValue(answer(change));
+    await focusAgain(2);
+    await waitFor(() => expect(result.current.open).toBe("rows 2"));
+    expect(client.getQueryData(["left"])).toBeUndefined();
+    expect(fetchOpen).toHaveBeenCalledTimes(2);
   });
 });

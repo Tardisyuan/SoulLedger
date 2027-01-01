@@ -301,6 +301,13 @@ describe("WebSocketProvider catch-up after a reconnect", () => {
     '["death-sync"]',
     '["social"]',
     '["scheduler"]',
+    '["judgments"]',
+    '["judgment-appeals"]',
+    '["cross-judgments"]',
+    '["city-gods"]',
+    '["sentence-plans"]',
+    '["soul-accounts"]',
+    '["dashboard","todo"]',
   ];
 
   it("the first connect invalidates nothing; a reconnect invalidates the missed families", () => {
@@ -328,7 +335,7 @@ describe("WebSocketProvider catch-up after a reconnect", () => {
   it("reaches a cached soul detail and the unread badge, and not a family no handler maintains", () => {
     queryClient.setQueryData(["souls", "detail", "s1"], { id: "s1" });
     queryClient.setQueryData(["notifications-unread-count"], { count: 0 });
-    queryClient.setQueryData(["judgments", "detail", "j1"], { id: "j1" });
+    queryClient.setQueryData(["statutes", "detail", "en", "t1"], { id: "t1" });
 
     renderProvider();
     act(() => lastSocket().open());
@@ -343,7 +350,7 @@ describe("WebSocketProvider catch-up after a reconnect", () => {
     expect(queryClient.getQueryState(["souls", "detail", "s1"])?.isInvalidated).toBe(true);
     expect(queryClient.getQueryState(["notifications-unread-count"])?.isInvalidated).toBe(true);
     // Absence: a family no realtime handler maintains is not swept along.
-    expect(queryClient.getQueryState(["judgments", "detail", "j1"])?.isInvalidated).toBe(false);
+    expect(queryClient.getQueryState(["statutes", "detail", "en", "t1"])?.isInvalidated).toBe(false);
   });
 });
 

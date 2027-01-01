@@ -70,24 +70,29 @@ export function hideTheWheel(menus: SidebarMenu[], civilization: string | undefi
 }
 
 /**
+ * 本人看得见的菜单,原样(隐藏项也在)。侧栏与按钮配置页同一个请求、同一把键;侧栏的整理在 `useSidebarMenus` 的 `select` 里。
+ */
+export function useMenuRows<T = SidebarMenu[]>(select?: (rows: SidebarMenu[]) => T) {
+  const { user } = useTenant();
+  return useQuery<SidebarMenu[], Error, T>({
+    queryKey: menuKeys.sidebar(user?.role, !!user, user?.extra_roles),
+    // Everyone reads /menus/list-public/: unpaginated and already role-filtered
+    // by the same `menu_is_visible_to` as /menus/. The paginated /menus/ list
+    // (PAGE_SIZE 20) used to serve non-ADMIN roles and silently dropped every
+    // row past page 1 -- the visible set for a JUDGE is larger than that.
+    queryFn: async () => (await menusApi.all()).data,
+    select,
+    staleTime: 5 * 60 * 1000,
+    enabled: !!user, // Only fetch when user is logged in
+  });
+}
+
+/**
  * 侧边栏菜单树 —— AppLayout（侧边栏本身 + 面包屑）和需要展示"译名 + 中文原名"
  * 对照的页面标题（见 src/lib/menuI18n.ts、src/components/layout/MenuGloss.tsx）
  * 共用同一个 queryKey，后者挂载时命中前者已经填好的缓存，不会重复请求。
  */
 export function useSidebarMenus() {
-  const { user } = useTenant();
-  return useQuery<SidebarMenu[]>({
-    queryKey: menuKeys.sidebar(user?.role, !!user, user?.extra_roles),
-    queryFn: async () => {
-      // Everyone reads /menus/list-public/: unpaginated and already role-filtered
-      // by the same `menu_is_visible_to` as /menus/. The paginated /menus/ list
-      // (PAGE_SIZE 20) used to serve non-ADMIN roles and silently dropped every
-      // row past page 1 -- the visible set for a JUDGE is larger than that.
-      const res = await menusApi.all();
-      return normalizeMenus(res.data);
-    },
-    select: (menus) => hideTheWheel(hideOutsideDiyu(menus, user?.tenant?.civilization), user?.tenant?.civilization),
-    staleTime: 5 * 60 * 1000,
-    enabled: !!user, // Only fetch when user is logged in
-  });
+  const civilization = useTenant().user?.tenant?.civilization;
+  return useMenuRows((rows) => hideTheWheel(hideOutsideDiyu(normalizeMenus(rows), civilization), civilization));
 }

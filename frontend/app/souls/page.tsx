@@ -10,6 +10,7 @@ import { SoulBatchBar, useSoulSelection } from "@/src/components/souls/SoulBatch
 import { CIVILIZATION_OPTIONS } from "@soulledger/core/config/civilizations";
 import { balanceApplies } from "@soulledger/core/domain/karmicBalance";
 import { useI18n } from "@/src/contexts/I18nContext";
+import { useRowPrefetch } from "@/src/hooks/usePrefetchRecord";
 import { useInitialUrlFilters, useUrlFilters, type UrlFieldRule } from "@/src/lib/useUrlFilters";
 import { usePlaque } from "@/src/components/plaque/Plaque";
 import { useHall } from "@/src/components/plaque/useHall";
@@ -103,6 +104,7 @@ function SoulsList() {
   const { t, locale } = useI18n();
   const hall = useHall(t("plaque.office.records"));
   usePlaque({ hall });
+  const rowPrefetch = useRowPrefetch();
   const { values: fromUrl, page: urlPage } = useInitialUrlFilters(SOULS_URL_FIELDS);
   const [page, setPage] = useState(urlPage);
   const [stateFilter, setStateFilter] = useState(fromUrl.state);
@@ -446,6 +448,7 @@ function SoulsList() {
       {/* `compact` (~36px rows) because this page is scan-and-find: the operator
           is looking for a row, not deciding on each one. Decision surfaces
           (the judgment list) stay `comfortable`. */}
+      <div {...rowPrefetch}>
       <DataTable<SoulListItem>
         linkedRows
         caption={t("souls.title")}
@@ -601,6 +604,7 @@ function SoulsList() {
         onPageChange={setPage}
         selection={selection.tableSelection}
       />
+      </div>
 
       <SoulBatchBar selection={selection} canRecycle={canRecycle} canDispatch={canDispatch} canExport={canExport} />
 

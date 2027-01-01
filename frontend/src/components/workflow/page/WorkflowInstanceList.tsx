@@ -82,7 +82,7 @@ export function WorkflowInstancesPanel({ hall }: { hall?: string }) {
     // Pushed: workflow events invalidate `workflowKeys.all` (["workflows"]) —— 前缀匹配,带参数的键也会刷新。
     queryKey: ["workflows", page, filterParams],
     queryFn: async () => (await workflowApi.list({ page: String(page), ...filterParams })).data,
-    staleTime: 0,
+    staleTime: 15_000,
     placeholderData: (previous) => previous,
   });
 

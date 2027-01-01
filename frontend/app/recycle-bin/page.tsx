@@ -3,6 +3,12 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { recycleBinApi, type RecycleBinEntry } from "@soulledger/core/api";
+import { cityGodKeys, judgmentAppealKeys } from "@soulledger/core/api/judgment";
+import { tudiGodKeys } from "@soulledger/core/api/death-sync";
+import {
+  dispatchKeys, dispositionKeys, judgmentKeys, menuKeys, permKeys, recycleBinKeys, sentencePlanKeys, socialKeys, socialModerationKeys,
+  soulAccountKeys, soulKeys, statuteKeys, todoKeys, userKeys, workflowKeys,
+} from "@soulledger/core/query_keys";
 import { formatListDate } from "@soulledger/core/domain/dates";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { usePlaque } from "@/src/components/plaque/Plaque";
@@ -31,6 +37,22 @@ const RESTORE_REFUSALS = new Set([
   // 官员(5-U8):邮箱已给了别人,或原来的角色没有了
   "email_taken", "role_invalid",
 ]);
+
+/** 恢复一条之后哪些缓存旧了,按 `entity_type`(登记表在 backend/apps/core/recycle_bin.py 与各 app 的 recycle.py)。 */
+const RESTORED_KEYS: Record<string, readonly (readonly unknown[])[]> = {
+  // 灵魂带着它的案子、发落与账号一起回来;案子上的引用也重新计数。
+  soul: [soulKeys.all, judgmentKeys.all, judgmentAppealKeys.all, dispositionKeys.all, sentencePlanKeys.all, soulAccountKeys.all, statuteKeys.all, todoKeys.all],
+  judgment: [judgmentKeys.all, judgmentAppealKeys.all, soulKeys.all, statuteKeys.all, todoKeys.all],
+  user: [userKeys.all, permKeys.roles],
+  role: [permKeys.roles, permKeys.allRolePermissions],
+  menu: menuKeys.invalidateAll,
+  workflow_template: [workflowKeys.templates.all],
+  dispatch_draft: [dispatchKeys.all],
+  city_god: [cityGodKeys.all],
+  tudi_god: [tudiGodKeys.all],
+  social_post: [socialKeys.all, socialModerationKeys.all],
+  social_comment: [socialKeys.all, socialModerationKeys.all],
+};
 
 /**
  * Global recycle bin (Stage 4 §4.7) — one screen listing soft-deleted
@@ -80,9 +102,12 @@ export default function RecycleBinPage() {
     mutationFn: ({ cascadeId, allowDuplicate }: { cascadeId: string; allowDuplicate?: boolean }) =>
       recycleBinApi.restore(cascadeId, allowDuplicate),
     onSuccess: (_, { cascadeId }) => {
-      const officer = all.some((e) => e.cascade_id === cascadeId && e.entity_type === "user");
+      const entityType = all.find((e) => e.cascade_id === cascadeId)?.entity_type ?? "";
+      const officer = entityType === "user";
       setDuplicate(null);
-      queryClient.invalidateQueries({ queryKey: ["recycle-bin"] });
+      for (const queryKey of [recycleBinKeys.all, ...(RESTORED_KEYS[entityType] ?? [])]) {
+        queryClient.invalidateQueries({ queryKey });
+      }
       showToast(t(officer ? "recycle_bin.restore_success_user" : "recycle_bin.restore_success"), "success");
     },
     // `template_role_missing` (backend/apps/perm/matrix.py::template_restore_refusal):

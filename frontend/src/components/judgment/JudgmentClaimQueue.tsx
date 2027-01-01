@@ -20,11 +20,13 @@ import {
   useBatchJudgments,
   useClaimJudgment,
   useJudgmentCourts,
+  CLAIM_POLL_MS,
   useJudgmentQueueCounts,
   useReleaseJudgment,
   useUndeferJudgment,
 } from "@soulledger/core/hooks/useJudgments";
 import { useI18n } from "@/src/contexts/I18nContext";
+import { useRowPrefetch } from "@/src/hooks/usePrefetchRecord";
 import { useToast } from "@/src/contexts/ToastContext";
 import { useTenant } from "@/src/contexts/TenantContext";
 import { usePermissions } from "@/src/hooks/usePermissions";
@@ -250,6 +252,7 @@ export function JudgmentClaimQueue({
   const counts = useJudgmentQueueCounts(filters);
   const tabCounts = useJudgmentQueueCounts(tabFilters);
   const hall = useHall(t("plaque.office.trials"));
+  const rowPrefetch = useRowPrefetch();
   const groupQueries = useQueries({
     queries: GROUPS.map((group) => {
       const params = { ...filters, group, page: String(pages[group]), ordering };
@@ -257,6 +260,8 @@ export function JudgmentClaimQueue({
         queryKey: judgmentKeys.list(params),
         queryFn: async () => (await judgmentApi.list(params)).data,
         placeholderData: (previous: unknown) => previous as never,
+        // 认领没有推送:页面开着时每分钟重取一次(切到别的标签页就停)。
+        refetchInterval: CLAIM_POLL_MS,
       };
     }),
   });
@@ -660,7 +665,7 @@ export function JudgmentClaimQueue({
           文档不再变宽;表格自己横向滚。
           `relative` 不能省:滚动框只裁「包含块在框里」的后代。表头「⋯」一格的 sr-only 文字是 absolute,而表头那一行
           没有定位,不加 relative 时它的包含块在框外,照样把文档撑到 414(2026-11-06 在演示站 393 宽下实测)。 */}
-      <div data-testid="queue-table-scroll" className="relative overflow-x-auto">
+      <div {...rowPrefetch} data-testid="queue-table-scroll" className="relative overflow-x-auto">
         <table
           key={mineOnly ? "mine" : "all"}
           ref={tableRef}

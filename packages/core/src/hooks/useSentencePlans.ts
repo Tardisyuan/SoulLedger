@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { sentencePlansApi, type FileSentenceRequestBody, type SentencePlanFilters } from "../api/sentence-plans";
-import { sentencePlanKeys, soulKeys } from "../query_keys";
+import { keepPageOfSoul, sentencePlanKeys, soulKeys } from "../query_keys";
 
 /**
  * Sentence plans, officer side. Every write invalidates the plan root, and the
@@ -15,7 +15,7 @@ export function useSentencePlans(filters: SentencePlanFilters, enabled = true) {
     queryKey: sentencePlanKeys.list({ ...filters }),
     queryFn: async () => (await sentencePlansApi.list(filters)).data,
     enabled,
-    placeholderData: (previous) => previous,
+    placeholderData: keepPageOfSoul(filters.soul),
   });
 }
 

@@ -2,6 +2,8 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { actorsApi, Actor } from "@soulledger/core/api";
+import { getLocale } from "@soulledger/core/platform";
+import { ACTOR_CACHE } from "@soulledger/core/query_keys";
 import { cn } from "@/lib/utils";
 import { useTenant } from "@/src/contexts/TenantContext";
 import { useI18n } from "@/src/contexts/I18nContext";
@@ -151,9 +153,10 @@ function ActorsPageContent() {
   const [benchOpen, setBenchOpen] = useState<Record<string, boolean>>({});
 
   const { data: actors = [], isLoading, isError, error: listError, refetch } = useQuery({
-    queryKey: ["actors"],
+    queryKey: ["actors", getLocale()],
     queryFn: () => actorsApi.list().then(r => r.data.results || []),
     enabled: !!user,
+    ...ACTOR_CACHE,
   });
 
   const groups: CivilizationGroup[] = useMemo(() => {

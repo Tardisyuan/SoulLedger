@@ -5,6 +5,7 @@ import { use, useState } from "react";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { judgmentAppealKeys, judgmentAppealsApi, type JudgmentAppeal } from "@soulledger/core/api";
+import { todoKeys } from "@soulledger/core/query_keys";
 import { responseStatus } from "@soulledger/core/api/client";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { useTenant } from "@/src/contexts/TenantContext";
@@ -105,16 +106,19 @@ function AppealReviewContent({ id }: { id: string }) {
   const queryClient = useQueryClient();
   const [deciding, setDeciding] = useState(false);
   const query = useQuery({ queryKey: judgmentAppealKeys.detail(id), queryFn: () => judgmentAppealsApi.get(id).then((r) => r.data) });
-  const refresh = () => queryClient.invalidateQueries({ queryKey: judgmentAppealKeys.all });
+  const refresh = () => {
+    void queryClient.invalidateQueries({ queryKey: judgmentAppealKeys.all });
+    void queryClient.invalidateQueries({ queryKey: todoKeys.all });
+  };
   const claim = useMutation({
     mutationFn: () => judgmentAppealsApi.claim(id),
     onSuccess: () => {
       showToast(t("appeals.claimed_toast"), "success");
-      void refresh();
+      refresh();
     },
     onError: (err) => {
       showToast(appealRefusalMessage(err, t), "error");
-      void refresh();
+      refresh();
     },
   });
 

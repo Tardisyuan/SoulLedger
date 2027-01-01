@@ -12,7 +12,8 @@ export function useRealms(civilization?: string, options: { enabled?: boolean } 
   return useQuery({
     queryKey: realmKeys.list(civilization),
     queryFn: async () => (await (civilization ? realmsApi.list({ civilization }) : realmsApi.list())).data.results,
-    staleTime: 5 * 60_000,
+    staleTime: 30 * 60_000,
+    gcTime: 60 * 60_000,
     enabled: options.enabled ?? true,
   });
 }

@@ -26,6 +26,7 @@ export const cityGodOfficerChoicesQuery = () =>
   queryOptions({
     queryKey: [...cityGodKeys.all, "officer-choices"],
     queryFn: () => cityGodsApi.officerChoices().then((r) => r.data),
+    staleTime: 60_000,
   });
 
 /** 一个灵魂在地府各站之间的移动(详情页的站点行与地府图)。 */
@@ -44,4 +45,5 @@ export const workflowTemplatesQuery = () =>
   queryOptions({
     queryKey: workflowKeys.templates.all,
     queryFn: async () => (await workflowApi.templates.list()).data,
+    staleTime: 5 * 60_000,
   });

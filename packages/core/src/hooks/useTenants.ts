@@ -15,8 +15,8 @@ function allTenants(): Promise<Tenant[]> {
  * filter and name lookup. Creating, deactivating or editing a hall invalidates `tenantKeys.all`,
  * which this sits under.
  */
-export function useTenantNames(options: { enabled?: boolean; staleTime?: number } = {}) {
-  return useQuery({ queryKey: tenantKeys.names, queryFn: allTenants, ...options });
+export function useTenantNames(options: { enabled?: boolean } = {}) {
+  return useQuery({ queryKey: tenantKeys.names, queryFn: allTenants, staleTime: 10 * 60_000, gcTime: 30 * 60_000, ...options });
 }
 
 /** What each open hall the caller administers still lacks. Never served stale: it is read right after filling a gap. */

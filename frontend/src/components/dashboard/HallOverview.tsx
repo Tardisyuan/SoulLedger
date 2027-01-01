@@ -9,7 +9,7 @@ import { formatListDate } from "@soulledger/core/domain/dates";
 import type { JudgmentHallStats } from "@soulledger/core/api/judgment";
 import { localName } from "@soulledger/core/domain/localName";
 import { getCivilizationFromTenantCode } from "@soulledger/core/config/civilizations";
-import { judgmentKeys } from "@soulledger/core/query_keys";
+import { judgmentKeys, todoKeys } from "@soulledger/core/query_keys";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { useTenant } from "@/src/contexts/TenantContext";
 import { useToast } from "@/src/contexts/ToastContext";
@@ -368,15 +368,15 @@ function TodoCard() {
   const { hasPermission } = usePermissions();
   const canCross = hasPermission("cross_judgment.read");
   const returnedQ = useQuery({
-    queryKey: ["overview", "todo", "returned"],
+    queryKey: todoKeys.item("returned"),
     queryFn: async () => (await judgmentApi.list({ returned: "true", page_size: "3" })).data.results,
   });
   const appealsQ = useQuery({
-    queryKey: ["overview", "todo", "appeals"],
+    queryKey: todoKeys.item("appeals"),
     queryFn: async () => (await judgmentAppealsApi.list({ status: "PENDING", page_size: "3" })).data.results,
   });
   const jointQ = useQuery({
-    queryKey: ["overview", "todo", "joint"],
+    queryKey: todoKeys.item("joint"),
     queryFn: async () =>
       (await crossTenantJudgmentsApi.list({ side: "participating", status: "PROPOSED", page_size: "3" })).data.results,
     enabled: canCross,

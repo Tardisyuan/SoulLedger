@@ -3,7 +3,7 @@
 import { localNodeName } from "@soulledger/core/domain/localName";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { useParams } from "next/navigation";
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   officerAppApi,
   workflowApi,
@@ -11,7 +11,7 @@ import {
   REJECTION_REASON_FOR_SOUL_MAX,
   type NodeDecisionBody,
 } from "@soulledger/core/api";
-import { workflowKeys } from "@soulledger/core/query_keys";
+import { todoKeys, workflowKeys } from "@soulledger/core/query_keys";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { HandledBy } from "@/src/components/ui/HandledBy";
 import { useToast } from "@/src/contexts/ToastContext";
@@ -177,8 +177,14 @@ export default function WorkflowDetailPage() {
   const { data: workflow, isLoading, error, refetch } = useQuery({
     queryKey: workflowKeys.detail(id),
     queryFn: () => workflowApi.get(id).then((res) => res.data),
-    staleTime: 0,
+    staleTime: 15_000,
   });
+  const queryClient = useQueryClient();
+  // 裁决、推进、上呈、结束都让流程列表与待办的数变了,不只这一页。
+  const refreshAfterDecision = () => {
+    void queryClient.invalidateQueries({ queryKey: workflowKeys.all });
+    void queryClient.invalidateQueries({ queryKey: todoKeys.all });
+  };
 
   // Any node that was rejected makes the outcome a rejection, however many
   // others passed: the ten courts divide the decision, they do not vote.
@@ -210,7 +216,7 @@ export default function WorkflowDetailPage() {
       setReasonForSoul("");
       setReasonForSoulError("");
       setDenialRepented("");
-      refetch();
+      refreshAfterDecision();
     },
     onError: (err: unknown) => {
       // The backend's one field-shaped refusal here: land it beside the field, not in a toast.
@@ -241,7 +247,7 @@ export default function WorkflowDetailPage() {
       }
       setAdvanceReason("");
       setAdvanceOpen(false);
-      refetch();
+      refreshAfterDecision();
     },
     onError: (err: unknown) => {
       showToast(codedRefusal(err, t) ?? (problemDetail(err) || t("workflow.detail.advance_error")), "error");
@@ -261,7 +267,7 @@ export default function WorkflowDetailPage() {
       showToast(t("workflow.detail.escalate_success"), "success");
       setEscalateReason("");
       setEscalateOpen(false);
-      refetch();
+      refreshAfterDecision();
     },
     onError: (err: unknown) => {
       showToast(
@@ -281,7 +287,7 @@ export default function WorkflowDetailPage() {
       setTerminateReason("");
       setTerminateOpen(false);
       setTerminateConfirming(false);
-      refetch();
+      refreshAfterDecision();
     },
     onError: (err: unknown) => {
       setTerminateConfirming(false);

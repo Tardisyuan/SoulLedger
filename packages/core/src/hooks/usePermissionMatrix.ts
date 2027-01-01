@@ -25,11 +25,15 @@ import { permKeys } from "../query_keys";
  * The role table. One key for every screen that reads it (permissions page, the users page and its
  * dialogs, the menu form), so a role created / renamed / deleted on the permissions page refreshes
  * them all — the users screens used to read it under a second key nothing invalidated.
+ * Names are what most screens want, so ten minutes; the permissions page shows the member counts, which user
+ * edits move, and passes a shorter `staleTime`.
  */
 export function useRoles(options: { enabled?: boolean; staleTime?: number } = {}) {
   return useQuery({
     queryKey: permKeys.roles,
     queryFn: async () => (await permApi.roles.list()).data,
+    staleTime: 10 * 60_000,
+    gcTime: 30 * 60_000,
     ...options,
   });
 }

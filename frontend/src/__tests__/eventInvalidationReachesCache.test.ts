@@ -90,6 +90,8 @@ const CACHED: { label: string; owner: string; key: readonly unknown[] }[] = [
   { label: "another soul's timeline", owner: "app/souls/[id]/page.tsx", key: [...soulKeys.all, "events", "timeline", "s2"] },
   { label: "workflow detail", owner: "app/workflow/[id]/page.tsx", key: workflowKeys.detail("w1") },
   { label: "judgment detail", owner: "app/judgment/[id]/page.tsx", key: judgmentKeys.detail("j1") },
+  { label: "another judgment's detail", owner: "app/judgment/[id]/page.tsx", key: judgmentKeys.detail("j2") },
+  { label: "claim queue page", owner: "src/components/judgment/JudgmentClaimQueue.tsx", key: judgmentKeys.list({ group: "unclaimed" }) },
   { label: "disposition section", owner: "app/disposition/page.tsx", key: dispositionKeys.list({ section: "pending" }) },
   { label: "notification list", owner: "app/notifications/page.tsx", key: notificationKeys.list() },
   { label: "unread badge", owner: "src/components/layout/AppLayout.tsx", key: notificationKeys.unreadCount },
@@ -176,6 +178,11 @@ describe("a realtime push reaches the cache", () => {
       name: "DISPOSITION_CREATED / _EXPIRED refresh the soul and the /disposition sections (another key family)",
       payload: { domain: "soul", event: "DISPOSITION_EXPIRED", soul_id: "s1" } as EventPayload,
       reaches: [...SOUL_S1, "disposition section"],
+    },
+    {
+      name: "JUDGMENT_CONCLUDED refreshes the queue and that case, not the case another judge has open",
+      payload: { domain: "soul", event: "JUDGMENT_CONCLUDED", soul_id: "s1", judgment_id: "j1" } as unknown as EventPayload,
+      reaches: [...SOUL_S1, "judgment detail", "claim queue page"],
     },
     {
       name: "a plain soul event does not touch the disposition sections",

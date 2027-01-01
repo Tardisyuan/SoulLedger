@@ -15,17 +15,25 @@
 
 import {
   eventLabel,
+  handleAppealEvent,
+  handleCityGodEvent,
+  handleConclusionWithdrawn,
+  handleCrossJudgmentEvent,
   handleDeathSyncEvent,
   handleDispatchEvent,
   handleDispatchStateChanged,
   handleDispositionEvent,
+  handleJudgmentEvent,
   handleNotificationEvent,
   handleSchedulerEvent,
+  handleSentencePlanEvent,
   handleSocialEvent,
+  handleSoulAccountEvent,
   handleSoulCreated,
   handleSoulEvent,
   handleSoulStateChanged,
   handleUnknownEvent,
+  handleWangsiEvent,
   handleWorkflowEvent,
 } from "./eventHandlers";
 export { REALTIME_KEY_FAMILIES } from "./eventHandlers";
@@ -59,24 +67,24 @@ const EVENT_REGISTRY: Record<string, Record<string, EventHandler>> = {
     RECORD_ADDED: handleSoulEvent,
     // 超度回向由另一名官员确认或不予确认(backend/apps/judgment/late_records.py::decide_dedication)。
     DEDICATION_DECIDED: handleSoulEvent,
-    JUDGMENT_INITIATED: handleSoulEvent,
-    JUDGMENT_CONCLUDED: handleSoulEvent,
+    JUDGMENT_INITIATED: handleJudgmentEvent,
+    JUDGMENT_CONCLUDED: handleJudgmentEvent,
     // The sealing judge took the seal back before any approver acted: its disposition is voided (weighing.withdraw_conclusion).
-    JUDGMENT_CONCLUSION_WITHDRAWN: handleDispositionEvent,
+    JUDGMENT_CONCLUSION_WITHDRAWN: handleConclusionWithdrawn,
     DISPOSITION_CREATED: handleDispositionEvent,
     // The daily expiry check (backend apps/disposition/expiry.py).
     DISPOSITION_EXPIRED: handleDispositionEvent,
     DISPOSITION_EXECUTED: handleDispositionEvent,
-    CROSS_JUDGMENT_CONVENED: handleSoulEvent,
-    CROSS_JUDGMENT_ENDED: handleSoulEvent,
+    CROSS_JUDGMENT_CONVENED: handleCrossJudgmentEvent,
+    CROSS_JUDGMENT_ENDED: handleCrossJudgmentEvent,
     REINCARNATION_TRIGGERED: handleSoulEvent,
     // complete_rebirth (apps/reincarnation/services.py): the soul starts its next life.
     REINCARNATION_COMPLETED: handleSoulStateChanged,
     REBIRTH_ARRIVED: handleSoulStateChanged,
     // A place in the month's rebirth quota (backend/apps/reincarnation/seats.py).
     REBIRTH_SEAT_TAKEN: handleSoulEvent,
-    REBIRTH_PATH_PROPOSED: handleSoulEvent,
-    REBIRTH_PATH_DECIDED: handleSoulEvent,
+    REBIRTH_PATH_PROPOSED: handleSoulAccountEvent,
+    REBIRTH_PATH_DECIDED: handleSoulAccountEvent,
     KARMA_RECALCULATED: handleSoulEvent,
     // `Soul.correct_settlement` writes this. Without a handler it fell to
     // `handleUnknownEvent`, which shows a bare English toast and **invalidates
@@ -85,22 +93,22 @@ const EVENT_REGISTRY: Record<string, Record<string, EventHandler>> = {
     // prevent (see the docstring on that method).
     SETTLEMENT_CORRECTED: handleSoulStateChanged,
     // Soul accounts & rebirth applications (apps/soul_accounts). They land on
-    // the soul's timeline, so they invalidate what handleSoulEvent invalidates.
-    SOUL_ACCOUNT_CREATED: handleSoulEvent,
-    SOUL_ACCOUNT_RETIRED: handleSoulEvent,
-    REBIRTH_APPLICATION_SUBMITTED: handleSoulEvent,
-    REBIRTH_STATUS_CHANGED: handleSoulEvent,
-    REBIRTH_CROSS_CIV_DECIDED: handleSoulEvent,
-    COOLDOWN_SHORTENING_REQUESTED: handleSoulEvent,
-    COOLDOWN_SHORTENING_DECIDED: handleSoulEvent,
+    // the soul's timeline, and on the credential / application lists.
+    SOUL_ACCOUNT_CREATED: handleSoulAccountEvent,
+    SOUL_ACCOUNT_RETIRED: handleSoulAccountEvent,
+    REBIRTH_APPLICATION_SUBMITTED: handleSoulAccountEvent,
+    REBIRTH_STATUS_CHANGED: handleSoulAccountEvent,
+    REBIRTH_CROSS_CIV_DECIDED: handleSoulAccountEvent,
+    COOLDOWN_SHORTENING_REQUESTED: handleSoulAccountEvent,
+    COOLDOWN_SHORTENING_DECIDED: handleSoulAccountEvent,
     // 申诉(backend/apps/judgment/appeals.py):同样落在灵魂时间线上。
-    JUDGMENT_APPEAL_FILED: handleSoulEvent,
-    JUDGMENT_APPEAL_WITHDRAWN: handleSoulEvent,
-    JUDGMENT_APPEAL_DECIDED: handleSoulEvent,
+    JUDGMENT_APPEAL_FILED: handleAppealEvent,
+    JUDGMENT_APPEAL_WITHDRAWN: handleAppealEvent,
+    JUDGMENT_APPEAL_DECIDED: handleAppealEvent,
     // 城隍初审(backend/apps/judgment/city_gods.py):收案 / 解送 / 退回,落在灵魂时间线上。
-    CITY_GOD_RECEIVED: handleSoulEvent,
-    CITY_GOD_SENT_ON: handleSoulEvent,
-    CITY_GOD_RETURNED: handleSoulEvent,
+    CITY_GOD_RECEIVED: handleCityGodEvent,
+    CITY_GOD_SENT_ON: handleCityGodEvent,
+    CITY_GOD_RETURNED: handleCityGodEvent,
     // 孟婆汤(backend/apps/reincarnation/services.py::drink_soup):地府转世前饮汤,落在灵魂时间线上。
     MENGPO_SOUP_TAKEN: handleSoulEvent,
     PURGATORY_ASCENDED: handleSoulEvent,
@@ -108,7 +116,7 @@ const EVENT_REGISTRY: Record<string, Record<string, EventHandler>> = {
     SOUL_CANONIZED: handleSoulEvent,
     HERESY_TRIAL_DECIDED: handleSoulEvent,
     // 官员交接(backend/apps/judgment/handover.py::commit)与杜阿特行程改动(Soul.follow_duat_passage)。
-    OFFICER_HANDOVER: handleSoulEvent,
+    OFFICER_HANDOVER: handleJudgmentEvent,
     DUAT_PASSAGE_CHANGED: handleSoulEvent,
     // 希腊:死后补记已葬 / 渡资,或标回未葬(Soul.follow_ferry_passage)。
     FERRY_PASSAGE_CHANGED: handleSoulEvent,
@@ -116,15 +124,15 @@ const EVENT_REGISTRY: Record<string, Record<string, EventHandler>> = {
     DIYU_STATION_CHANGED: handleSoulEvent,
     CAPTURE_WARRANT_ISSUED: handleSoulEvent,
     SOUL_CAPTURED: handleSoulEvent,
-    CAPTURE_HANDED_OVER: handleSoulEvent,
+    CAPTURE_HANDED_OVER: handleCityGodEvent,
     CAPTURE_WARRANT_CANCELLED: handleSoulEvent,
     // 枉死城的冤情申诉(backend/apps/judgment/wangsi.py):提出 / 属实即提前释放 / 不属实。
-    WANGSI_GRIEVANCE_FILED: handleSoulEvent,
-    WANGSI_GRIEVANCE_UPHELD: handleSoulEvent,
-    WANGSI_GRIEVANCE_REJECTED: handleSoulEvent,
-    WANGSI_GRIEVANCE_DELIVERED: handleSoulEvent,
+    WANGSI_GRIEVANCE_FILED: handleWangsiEvent,
+    WANGSI_GRIEVANCE_UPHELD: handleWangsiEvent,
+    WANGSI_GRIEVANCE_REJECTED: handleWangsiEvent,
+    WANGSI_GRIEVANCE_DELIVERED: handleWangsiEvent,
     // 埃及四十二条否定告白整轮记完(backend/apps/judgment/confessions.py):一轮一条汇总。
-    NEGATIVE_CONFESSION_HEARD: handleSoulEvent,
+    NEGATIVE_CONFESSION_HEARD: handleJudgmentEvent,
   },
 
   // Workflow domain
@@ -153,19 +161,19 @@ const EVENT_REGISTRY: Record<string, Record<string, EventHandler>> = {
   },
 
   // 受刑计划(backend apps/sentence_plan/services.py::record_event,2026-10-30 起走 sentence_plan 域,
-  // 此前只写 SoulEvent、不推送)。落在灵魂时间线上,同灵魂域的事件处理。
+  // 此前只写 SoulEvent、不推送)。落在灵魂时间线上,另刷新受刑计划与待办。
   sentence_plan: {
-    SENTENCE_PLAN_CREATED: handleSoulEvent,
-    SENTENCE_NODE_ACTIVATED: handleSoulEvent,
-    SENTENCE_NODE_WAITING: handleSoulEvent,
-    SENTENCE_NODE_COMPLETED: handleSoulEvent,
-    SENTENCE_NODE_REFUSED: handleSoulEvent,
-    SENTENCE_NODE_REDISPATCHED: handleSoulEvent,
-    SENTENCE_PLAN_AMENDED: handleSoulEvent,
-    SENTENCE_REQUEST_CREATED: handleSoulEvent,
-    SENTENCE_REQUEST_DECIDED: handleSoulEvent,
-    SENTENCE_PLAN_COMPLETED: handleSoulEvent,
-    SENTENCE_PLAN_CANCELLED: handleSoulEvent,
+    SENTENCE_PLAN_CREATED: handleSentencePlanEvent,
+    SENTENCE_NODE_ACTIVATED: handleSentencePlanEvent,
+    SENTENCE_NODE_WAITING: handleSentencePlanEvent,
+    SENTENCE_NODE_COMPLETED: handleSentencePlanEvent,
+    SENTENCE_NODE_REFUSED: handleSentencePlanEvent,
+    SENTENCE_NODE_REDISPATCHED: handleSentencePlanEvent,
+    SENTENCE_PLAN_AMENDED: handleSentencePlanEvent,
+    SENTENCE_REQUEST_CREATED: handleSentencePlanEvent,
+    SENTENCE_REQUEST_DECIDED: handleSentencePlanEvent,
+    SENTENCE_PLAN_COMPLETED: handleSentencePlanEvent,
+    SENTENCE_PLAN_CANCELLED: handleSentencePlanEvent,
   },
 
   // Death sync domain

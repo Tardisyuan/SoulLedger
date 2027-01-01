@@ -31,6 +31,15 @@ export function rememberOpenCase(userId: string | number, c: RememberedCase): vo
   }
 }
 
+/** Signing out: the note carries a soul's name. */
+export function forgetLastOpenCase(userId: string | number): void {
+  try {
+    localStorage.removeItem(key(userId));
+  } catch {
+    /* nothing to forget */
+  }
+}
+
 export function forgetOpenCase(userId: string | number, id: string): void {
   try {
     if (lastOpenCase(userId)?.id === id) localStorage.removeItem(key(userId));

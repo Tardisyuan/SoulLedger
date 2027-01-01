@@ -3,7 +3,8 @@
 import { useState, useEffect, useId, useMemo, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { actorsApi, usersApi, type User, type CreateUserInput, type UpdateUserInput } from "@soulledger/core/api";
-import { userKeys } from "@soulledger/core/query_keys";
+import { getLocale } from "@soulledger/core/platform";
+import { ACTOR_CACHE, userKeys } from "@soulledger/core/query_keys";
 import { useRoles } from "@soulledger/core/hooks/usePermissionMatrix";
 import { useAllOrganizations } from "@soulledger/core/hooks/useOrganizations";
 import { useTenantNames } from "@soulledger/core/hooks/useTenants";
@@ -162,9 +163,10 @@ function UserForm({ isOpen, onClose, user }: UserModalProps) {
   const userTenant = isEditing ? user?.tenant?.id : formData.tenant;
   // 担任神祇:只列本殿的;四十二审判官不是审批站,不列。
   const actorsQuery = useQuery({
-    queryKey: ["actors", "of-hall", userTenant],
+    queryKey: ["actors", getLocale(), "of-hall", userTenant],
     queryFn: async () => (await actorsApi.list({ tenant: String(userTenant) })).data.results,
     enabled: isOpen && userTenant != null,
+    ...ACTOR_CACHE,
   });
   const actorOptions = [
     { value: "", label: t("users.actor_none") },

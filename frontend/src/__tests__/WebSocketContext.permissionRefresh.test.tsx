@@ -9,30 +9,33 @@
 import { act } from "@testing-library/react";
 import { WebSocketProvider } from "@/src/contexts/WebSocketContext";
 
-import { installWsHarness, lastSocket } from "./support/wsHarness";
+import { FakeWebSocket, installWsHarness, lastSocket } from "./support/wsHarness";
 import { renderWithProviders } from "./support/render";
 
 const mockRefresh = jest.fn();
-const mockUser = { id: 1, username: "yama" };
+let mockUser: Record<string, unknown> = { id: 1, username: "yama" };
 
 jest.mock("@/src/contexts/TenantContext", () => ({
   useTenant: () => ({ user: mockUser, refreshFromServer: mockRefresh }),
 }));
 
+// One stable function, as the real provider gives: a new one per render would itself reconnect the socket.
+const mockToast = jest.fn();
 jest.mock("@/src/contexts/ToastContext", () => ({
-  useToast: () => ({ showToast: jest.fn() }),
+  useToast: () => ({ showToast: mockToast }),
 }));
 
 installWsHarness();
 
 function mount() {
-  renderWithProviders(
+  const view = renderWithProviders(
     <WebSocketProvider>
       <span />
     </WebSocketProvider>,
     { retryOff: false, i18n: false },
   );
   act(() => lastSocket().open());
+  return view;
 }
 
 beforeEach(() => mockRefresh.mockClear());
@@ -48,4 +51,28 @@ it("other frames do not", () => {
   act(() => lastSocket().receive({ type: "pong" }));
   act(() => lastSocket().receive({ type: "notification", notification: { id: 1 } }));
   expect(mockRefresh).not.toHaveBeenCalled();
+});
+
+it("a pushed permission.refreshed also re-asks the sidebar and the button configuration", () => {
+  const { client } = mount();
+  const keys = [["menus-sidebar", "JUDGE"], ["menu-buttons", "config"], ["souls"]];
+  for (const key of keys) client.setQueryData(key, []);
+  act(() => lastSocket().receive({ type: "permission.refreshed", permissions: [] }));
+  expect(keys.map((key) => client.getQueryState(key)?.isInvalidated)).toEqual([true, true, false]);
+});
+
+it("keeps the socket when the user object is new but the person, hall and role are not", () => {
+  const hall = { code: "CN_DIYU" };
+  mockUser = { id: 1, role: "JUDGE", tenant: hall, permissions: [] };
+  const view = mount();
+  const first = FakeWebSocket.instances.length;
+
+  mockUser = { id: 1, role: "JUDGE", tenant: { ...hall }, permissions: ["soul.read"] };
+  view.rerender(<WebSocketProvider><i /></WebSocketProvider>);
+  expect(FakeWebSocket.instances).toHaveLength(first);
+
+  // The server joins the hall's group when the socket opens: another hall needs another socket.
+  mockUser = { ...mockUser, tenant: { code: "EG_DUAT" } };
+  view.rerender(<WebSocketProvider><b /></WebSocketProvider>);
+  expect(FakeWebSocket.instances).toHaveLength(first + 1);
 });

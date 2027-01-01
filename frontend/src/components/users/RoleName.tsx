@@ -16,7 +16,7 @@ import type { SelectOption } from "@/src/components/ui/Field";
  * the delete dialog are the same decision in three more places.
  */
 function useRoleTable() {
-  return useRoles({ staleTime: 60_000 });
+  return useRoles();
 }
 
 /** `display_name` for a custom role, null for a built-in or an unknown name —

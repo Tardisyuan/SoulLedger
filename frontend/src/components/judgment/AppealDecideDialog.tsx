@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { judgmentAppealKeys, judgmentAppealsApi, type JudgmentAppeal } from "@soulledger/core/api";
+import { judgmentKeys, sentencePlanKeys, soulKeys, todoKeys } from "@soulledger/core/query_keys";
 import { useSentencePlans } from "@soulledger/core/hooks/useSentencePlans";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { useToast } from "@/src/contexts/ToastContext";
@@ -64,7 +65,12 @@ export function AppealDecideDialog({
   const plans = useSentencePlans({ soul: appeal.soul }, !!foreignOrders);
   const nodes = (plans.data?.results ?? []).flatMap((p) => p.nodes).filter((n) => foreignOrders?.includes(n.order));
 
-  const refresh = () => queryClient.invalidateQueries({ queryKey: judgmentAppealKeys.all });
+  // 改判会换掉案子的裁决与灵魂的状态、受刑计划;待办少一件。
+  const refresh = () => {
+    for (const queryKey of [judgmentAppealKeys.all, judgmentKeys.all, soulKeys.all, sentencePlanKeys.all, todoKeys.all]) {
+      void queryClient.invalidateQueries({ queryKey });
+    }
+  };
   const decide = useMutation({
     mutationFn: () =>
       judgmentAppealsApi.decide(appeal.id, {
@@ -75,7 +81,7 @@ export function AppealDecideDialog({
       }),
     onSuccess: () => {
       showToast(t("appeals.decided_toast"), "success");
-      void refresh();
+      refresh();
       onClose();
     },
     onError: (err) => {
@@ -90,7 +96,7 @@ export function AppealDecideDialog({
         return;
       }
       showToast(appealRefusalMessage(err, t), "error");
-      void refresh();
+      refresh();
       onClose();
     },
   });

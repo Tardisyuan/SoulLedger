@@ -7,7 +7,7 @@ import { isArchivableConflict, isResidingDeleteRefusal } from "../api/archive";
 import { problemErrors } from "../api/problem";
 import { responseCode, responseStatus } from "../api/client";
 import { notify } from "../platform/index";
-import { judgmentKeys, recycleBinKeys, soulKeys } from "../query_keys";
+import { judgmentKeys, recycleBinKeys, soulKeys, statuteKeys } from "../query_keys";
 
 // ── Souls ───────────────────────────────────────────────────────────
 
@@ -160,6 +160,9 @@ export function useDeleteSoul() {
     mutationFn: ({ id, reason }: { id: string; reason: string }) => soulsApi.delete(id, reason),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: soulKeys.all });
+      qc.invalidateQueries({ queryKey: recycleBinKeys.all });
+      // Its cases went with it, and their citations no longer count.
+      qc.invalidateQueries({ queryKey: statuteKeys.all });
       // The delete is soft — the record is in /recycle-bin — and this said
       // nothing at all, so the safety net existed and was undiscoverable.
       // The wording names what the backend did, the way the menus delete
@@ -222,6 +225,7 @@ export function useBatchRecycleSouls() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: soulKeys.all });
       qc.invalidateQueries({ queryKey: recycleBinKeys.all });
+      qc.invalidateQueries({ queryKey: statuteKeys.all });
       notify("souls.detail.delete_to_recycle_bin", "success");
     },
     onError: (error) => {

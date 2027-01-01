@@ -39,14 +39,20 @@
 import type { InvalidateQueryFilters } from "@tanstack/react-query";
 import { getLocale } from "@soulledger/core/platform";
 import { translate } from "@/lib/i18n/activeTranslator";
+import { cityGodKeys, judgmentAppealKeys } from "@soulledger/core/api/judgment";
 import {
+  crossJudgmentKeys,
   deathSyncKeys,
   dispatchKeys,
   dispositionKeys,
+  judgmentKeys,
   notificationKeys,
   schedulerKeys,
+  sentencePlanKeys,
   socialKeys,
+  soulAccountKeys,
   soulKeys,
+  todoKeys,
   workflowKeys,
 } from "@soulledger/core/query_keys";
 
@@ -66,12 +72,20 @@ export const REALTIME_KEY_FAMILIES = [
   deathSyncKeys.all,
   socialKeys.all,
   schedulerKeys.all,
+  judgmentKeys.all,
+  judgmentAppealKeys.all,
+  crossJudgmentKeys.all,
+  cityGodKeys.all,
+  sentencePlanKeys.all,
+  soulAccountKeys.all,
+  todoKeys.all,
 ] as const;
 
 import type {
   DeathSyncEventPayload,
   DispatchEventPayload,
   EventContext,
+  EventHandler,
   EventPayload,
   HandlerResult,
   NotificationEventPayload,
@@ -246,14 +260,53 @@ const PER_SOUL_SEGMENTS = new Set([
  * so a new key family errs on the side of refetching. No `soul_id` on the frame → the whole family, as before.
  */
 export function soulScope(soulId?: string | number | null): InvalidateQueryFilters {
-  if (soulId === undefined || soulId === null || soulId === "") return { queryKey: soulKeys.all };
-  const id = String(soulId);
+  return oneOf(soulKeys.all, PER_SOUL_SEGMENTS, soulId);
+}
+
+/** `family`, minus the entries of its `perItem` kinds that belong to another item than `itemId`. */
+function oneOf(family: readonly unknown[], perItem: ReadonlySet<string>, itemId: unknown): InvalidateQueryFilters {
+  if (itemId === undefined || itemId === null || itemId === "") return { queryKey: family };
+  const id = String(itemId);
   return {
-    queryKey: soulKeys.all,
+    queryKey: family,
     predicate: ({ queryKey }) =>
-      !PER_SOUL_SEGMENTS.has(String(queryKey[1])) || queryKey.some((segment) => String(segment) === id),
+      !perItem.has(String(queryKey[1])) || queryKey.some((segment) => String(segment) === id),
   };
 }
+
+/** The `judgments` kinds that belong to one case: another case's event does not refetch the one a judge has open. */
+const PER_CASE_SEGMENTS = new Set(["detail", "dossier", "comments", "attachments", "negative-confessions"]);
+
+const judgmentScope = (payload: EventPayload) => oneOf(judgmentKeys.all, PER_CASE_SEGMENTS, payload.judgment_id);
+
+/** One to-do number, not `todoKeys.all`: the whole strip is a dozen requests, and a batch of events would repeat them. */
+const todo = (...names: string[]) => () => names.map((name) => ({ queryKey: todoKeys.item(name) }));
+const family = (...keys: (readonly unknown[])[]) => () => keys.map((queryKey) => ({ queryKey }));
+
+/** A soul-timeline event that also changes other families: the soul's own keys, then whatever `also` names. */
+const soulEventAlso =
+  (...also: ((payload: EventPayload) => InvalidateQueryFilters | InvalidateQueryFilters[])[]): EventHandler =>
+  (payload, ctx) => {
+    const filters = [soulScope(payload.soul_id as string | undefined), ...also.flatMap((f) => f(payload))];
+    for (const f of filters) ctx.queryClient.invalidateQueries(f);
+    return { success: true, invalidatedKeys: [...new Set(filters.map((f) => String(f.queryKey?.[0])))] };
+  };
+
+const QUEUE_TODO = todo("judgment-queue", "returned", "reassign-requests");
+
+/** A case was opened, concluded, or handed over. */
+export const handleJudgmentEvent = soulEventAlso(judgmentScope, QUEUE_TODO);
+/** The seal was taken back: the disposition it created is void, and the case is open again. */
+export const handleConclusionWithdrawn = soulEventAlso(judgmentScope, family(dispositionKeys.all), QUEUE_TODO);
+export const handleCrossJudgmentEvent = soulEventAlso(judgmentScope, family(crossJudgmentKeys.all), todo("joint"));
+export const handleAppealEvent = soulEventAlso(judgmentScope, family(judgmentAppealKeys.all), todo("appeals", "officer"));
+/** 城隍初审:收案 / 解送 / 退回;勾魂交差时案子也到城隍手上。 */
+export const handleCityGodEvent = soulEventAlso(judgmentScope, family(cityGodKeys.all), todo("officer", "judgment-queue"));
+/** 枉死城申诉;候着的与已处理的两张表在 `judgments` 下。 */
+export const handleWangsiEvent = soulEventAlso(judgmentScope, todo("wangsi-list", "officer"));
+/** 灵魂账号、转生申请、缩短冷却。 */
+export const handleSoulAccountEvent = soulEventAlso(family(soulAccountKeys.all), todo("officer"));
+export const handleSentencePlanEvent = soulEventAlso(family(sentencePlanKeys.all), todo("redispatch", "sentence-requests"));
 
 export function handleSoulCreated(payload: SoulEventPayload, ctx: EventContext): HandlerResult {
   ctx.queryClient.invalidateQueries(soulScope(payload.soul_id));
@@ -281,6 +334,7 @@ export function handleDispositionEvent(payload: SoulEventPayload, ctx: EventCont
 
 export function handleWorkflowEvent(payload: WorkflowEventPayload, ctx: EventContext): HandlerResult {
   ctx.queryClient.invalidateQueries({ queryKey: workflowKeys.all });
+  ctx.queryClient.invalidateQueries({ queryKey: todoKeys.item("officer") });
   if (payload.workflow_id) {
     ctx.queryClient.invalidateQueries({
       queryKey: workflowKeys.detail(payload.workflow_id),
@@ -296,7 +350,7 @@ export function handleWorkflowEvent(payload: WorkflowEventPayload, ctx: EventCon
 
   return {
     success: true,
-    invalidatedKeys: ["workflows", "souls"],
+    invalidatedKeys: ["workflows", "dashboard", "souls"],
     toastMessage: toastMsg,
   };
 }
@@ -325,6 +379,7 @@ export function handleNotificationEvent(payload: NotificationEventPayload, ctx: 
 
 export function handleDispatchEvent(payload: DispatchEventPayload, ctx: EventContext): HandlerResult {
   ctx.queryClient.invalidateQueries({ queryKey: dispatchKeys.all });
+  ctx.queryClient.invalidateQueries({ queryKey: todoKeys.item("dispatch-proposed") });
 
   const toastMsg = withName(eventLabel(payload.event, "events.realtime.fallback_dispatch"), payload.soul_name);
   // `DISPATCH_CANCELLED` is not a registered event (see `event_registry.ts` —
@@ -336,7 +391,7 @@ export function handleDispatchEvent(payload: DispatchEventPayload, ctx: EventCon
 
   return {
     success: true,
-    invalidatedKeys: ["dispatch"],
+    invalidatedKeys: ["dispatch", "dashboard"],
     toastMessage: toastMsg,
   };
 }
@@ -349,19 +404,23 @@ export function handleDispatchEvent(payload: DispatchEventPayload, ctx: EventCon
  */
 export function handleDispatchStateChanged(payload: SoulEventPayload, ctx: EventContext): HandlerResult {
   ctx.queryClient.invalidateQueries({ queryKey: dispatchKeys.all });
+  ctx.queryClient.invalidateQueries({ queryKey: todoKeys.item("dispatch-proposed") });
+  // A refused or cancelled dispatch leaves its plan waiting to be sent again.
+  ctx.queryClient.invalidateQueries({ queryKey: todoKeys.item("redispatch") });
   ctx.queryClient.invalidateQueries(soulScope(payload.soul_id));
-  return { success: true, invalidatedKeys: ["dispatch", "souls"] };
+  return { success: true, invalidatedKeys: ["dispatch", "dashboard", "souls"] };
 }
 
 export function handleDeathSyncEvent(payload: DeathSyncEventPayload, ctx: EventContext): HandlerResult {
   ctx.queryClient.invalidateQueries({ queryKey: deathSyncKeys.all });
+  ctx.queryClient.invalidateQueries({ queryKey: todoKeys.item("death-sync") });
 
   const label = eventLabel(payload.event, "events.realtime.fallback_death_sync");
   ctx.showToast(label, "info", 5000);
 
   return {
     success: true,
-    invalidatedKeys: ["death-sync"],
+    invalidatedKeys: ["death-sync", "dashboard"],
     toastMessage: label,
   };
 }

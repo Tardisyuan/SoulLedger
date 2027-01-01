@@ -25,6 +25,7 @@ export function useDispatchTargetHalls(options: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: dispatchKeys.targetHalls(),
     queryFn: async () => (await dispatchApi.targetHalls()).data,
+    staleTime: 5 * 60_000,
     ...options,
   });
 }

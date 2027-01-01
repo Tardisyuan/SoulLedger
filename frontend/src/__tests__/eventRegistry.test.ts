@@ -205,7 +205,7 @@ describe("workflow events", () => {
 
     // The handler still asks for `workflows.detail(w1)` too; the batch drops it because `workflows` (no predicate)
     // is its prefix and already reaches it — the real-cache test shows the detail entry going stale.
-    expect(invalidatedKeys(invalidateQueries)).toEqual(['["workflows"]', '["souls"]']);
+    expect(invalidatedKeys(invalidateQueries)).toEqual(['["workflows"]', '["dashboard","todo","officer"]', '["souls"]']);
     expect(typeof soulCall(invalidateQueries)?.predicate).toBe("function");
   });
 
@@ -395,7 +395,7 @@ describe("dispatch events", () => {
       ctx,
     );
 
-    expect(invalidatedKeys(invalidateQueries)).toEqual(['["dispatch"]']);
+    expect(invalidatedKeys(invalidateQueries)).toEqual(['["dispatch"]', '["dashboard","todo","dispatch-proposed"]']);
     expect(showToast).toHaveBeenCalledWith("Dispatch executed — Ka", "info", 6000);
   });
 
@@ -424,8 +424,40 @@ describe("dispatch events", () => {
     );
 
     expect(result.success).toBe(true);
-    expect(invalidatedKeys(invalidateQueries).sort()).toEqual(['["dispatch"]', '["souls"]']);
+    expect(invalidatedKeys(invalidateQueries)).toEqual([
+      '["dispatch"]',
+      '["dashboard","todo","dispatch-proposed"]',
+      '["dashboard","todo","redispatch"]',
+      '["souls"]',
+    ]);
     expect(showToast).not.toHaveBeenCalled();
+  });
+});
+
+describe("case events", () => {
+  const families = (event: string) => {
+    const { ctx, invalidateQueries } = makeContext();
+    dispatchEvent({ domain: "soul", event, soul_id: "s1", judgment_id: "j1" } as unknown as EventPayload, ctx);
+    return invalidatedKeys(invalidateQueries);
+  };
+
+  it.each([
+    ["JUDGMENT_CONCLUDED", ["souls", "judgments"]],
+    ["JUDGMENT_CONCLUSION_WITHDRAWN", ["souls", "judgments", "dispositions"]],
+    ["JUDGMENT_APPEAL_DECIDED", ["souls", "judgments", "judgment-appeals"]],
+    ["CROSS_JUDGMENT_ENDED", ["souls", "judgments", "cross-judgments"]],
+    ["CITY_GOD_SENT_ON", ["souls", "judgments", "city-gods"]],
+    ["WANGSI_GRIEVANCE_FILED", ["souls", "judgments"]],
+    ["REBIRTH_APPLICATION_SUBMITTED", ["souls", "soul-accounts"]],
+  ])("%s refreshes its own families and one or more to-do numbers, never the whole strip", (event, expected) => {
+    const keys = families(event);
+    expect(keys.filter((k) => !k.startsWith('["dashboard"'))).toEqual(expected.map((f) => `["${f}"]`));
+    expect(keys.filter((k) => k.startsWith('["dashboard","todo",')).length).toBeGreaterThan(0);
+    expect(keys).not.toContain('["dashboard","todo"]');
+  });
+
+  it("a plain soul event leaves the cases alone", () => {
+    expect(families("RECORD_ADDED")).toEqual(['["souls"]']);
   });
 });
 
@@ -439,7 +471,12 @@ describe("sentence plan events", () => {
     );
 
     expect(result.success).toBe(true);
-    expect(invalidatedKeys(invalidateQueries)).toEqual(['["souls"]']);
+    expect(invalidatedKeys(invalidateQueries)).toEqual([
+      '["souls"]',
+      '["sentence-plans"]',
+      '["dashboard","todo","redispatch"]',
+      '["dashboard","todo","sentence-requests"]',
+    ]);
     expect(showToast).not.toHaveBeenCalled();
     // The soul domain no longer carries them: the backend publishes them as sentence_plan only.
     expect(isEventRegistered("soul", "SENTENCE_NODE_ACTIVATED")).toBe(false);
@@ -452,7 +489,7 @@ describe("death sync events", () => {
 
     dispatchEvent({ domain: "deathsync", event: "DEATH_SYNC_PROCESSED" } as EventPayload, ctx);
 
-    expect(invalidatedKeys(invalidateQueries)).toEqual(['["death-sync"]']);
+    expect(invalidatedKeys(invalidateQueries)).toEqual(['["death-sync"]', '["dashboard","todo","death-sync"]']);
     expect(showToast).toHaveBeenCalledWith("Death sync processed", "info", 5000);
   });
 });
@@ -690,7 +727,12 @@ describe("unhandled events", () => {
     dispatchEvent({ domain: "dispatch", event: "STATE_CHANGED", soul_id: "s1" } as EventPayload, ctx);
     expect(() => flushEventInvalidations()).not.toThrow();
 
-    expect(invalidateQueries.mock.calls.map(([f]) => JSON.stringify(f.queryKey))).toEqual(['["dispatch"]', '["souls"]']);
+    expect(invalidateQueries.mock.calls.map(([f]) => JSON.stringify(f.queryKey))).toEqual([
+      '["dispatch"]',
+      '["dashboard","todo","dispatch-proposed"]',
+      '["dashboard","todo","redispatch"]',
+      '["souls"]',
+    ]);
     expect(errorSpy).toHaveBeenCalledWith("[EventRegistry] invalidation failed:", expect.any(Error));
   });
 });
@@ -825,6 +867,7 @@ describe("REALTIME_KEY_FAMILIES (what a reconnect refetches) is what the handler
   it("includes dispatch and death-sync (the hand-copied list had lost both until 2026-10-31)", () => {
     const listed = REALTIME_KEY_FAMILIES.map((f) => JSON.stringify(f));
     expect(listed).toEqual(expect.arrayContaining(['["dispatch"]', '["death-sync"]']));
-    expect(listed).not.toContain('["judgments"]');
+    // …and the case, appeal, 城隍 and application families until 2027-01-02: their events only reached `souls`.
+    expect(listed).toEqual(expect.arrayContaining(['["judgments"]', '["dashboard","todo"]']));
   });
 });

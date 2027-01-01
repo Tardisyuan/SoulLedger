@@ -38,6 +38,15 @@ export function pushRecent(userId: number | string | undefined, item: RecentItem
   }
 }
 
+/** 退出登录时清掉:这一组里有灵魂的姓名。 */
+export function forgetRecent(userId: number | string): void {
+  try {
+    window.localStorage.removeItem(recentKey(userId));
+  } catch {
+    /* 没有可清的。 */
+  }
+}
+
 /**
  * 详情页挂载、数据到了就记一次。`item` 为 null(还在加载、或没有用户)时不记;
  * 用户没登录(`userId` 为空)也不记 —— 不写进 `anon` 那一格。

@@ -233,8 +233,8 @@ function AuditPageContent() {
       const res = await auditApi.list({ page: String(page), page_size: String(PAGE_SIZE), ...filterParams });
       return res.data;
     },
-    // 翻页 / 换筛选时留着上一页，不闪骨架。
-    placeholderData: (previous) => previous,
+    // 翻页 / 换筛选时留着上一页，不闪骨架;换殿不留。
+    placeholderData: (previous, previousQuery) => (previousQuery?.queryKey[4] === hallFilter ? previous : undefined),
   });
 
   // `data?.results ?? []` lives *inside* the callback rather than above it: hoisted, the

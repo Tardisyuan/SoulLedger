@@ -6,7 +6,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { tenantsApi, CLAIM_LIMIT_SETTING, REBIRTH_COOLDOWN_SETTING, REBIRTH_QUOTA_SETTING, SOUL_EMAIL_SELF_SERVICE_SETTING, WANGSI_REFILE_SETTING, VISIT_SETTING_LIMITS, type Tenant, type TenantMfaRoleRow, type TenantSettingsPatch } from "@soulledger/core/api";
 import { problemErrors, responseStatus } from "@soulledger/core/api/client";
-import { tenantKeys } from "@soulledger/core/query_keys";
+import { dispatchKeys, tenantKeys } from "@soulledger/core/query_keys";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { tenantLabel } from "@/src/lib/domainNames";
 import { useTenant } from "@/src/contexts/TenantContext";
@@ -138,6 +138,7 @@ export function TenantSettingsDialog({ tenant, onClose }: { tenant: Tenant; onCl
     mutationFn: (patch: TenantSettingsPatch) => tenantsApi.updateSettings(tenant.code, patch).then((r) => r.data),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: tenantKeys.all });
+      void queryClient.invalidateQueries({ queryKey: dispatchKeys.targetHalls() });
       void queryClient.invalidateQueries({ queryKey: userKeys.all });
       void queryClient.invalidateQueries({ queryKey: REBIRTH_QUOTA_KEY });
       showToast(t("tenants.settings.saved"), "success");

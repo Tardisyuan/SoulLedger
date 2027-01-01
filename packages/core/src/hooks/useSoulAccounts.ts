@@ -10,7 +10,7 @@ import {
   type SoulContactUpdate,
 } from "../api/index";
 import { problemFieldMessages, problemOf } from "../api/problem";
-import { soulAccountKeys } from "../query_keys";
+import { keepPageOfSoul, soulAccountKeys } from "../query_keys";
 
 /**
  * Officer-side soul accounts. Every write invalidates the whole
@@ -45,7 +45,7 @@ export function useRebirthApplications(filters: RebirthApplicationFilters) {
   return useQuery({
     queryKey: soulAccountKeys.rebirthApplications({ ...filters }),
     queryFn: async () => (await soulAccountsApi.rebirthApplications(filters)).data,
-    placeholderData: (previous) => previous,
+    placeholderData: keepPageOfSoul(filters.soul),
   });
 }
 
@@ -53,7 +53,7 @@ export function useCooldownShortenings(filters: CooldownShorteningFilters) {
   return useQuery({
     queryKey: soulAccountKeys.cooldownShortenings({ ...filters }),
     queryFn: async () => (await soulAccountsApi.cooldownShortenings(filters)).data,
-    placeholderData: (previous) => previous,
+    placeholderData: keepPageOfSoul(filters.soul),
   });
 }
 

@@ -295,6 +295,7 @@ function WebhookDialog({
   const eventTypes = useQuery({
     queryKey: ["death-sync", "webhook-event-types"],
     queryFn: async () => (await deathSyncApi.webhookEventTypes()).data,
+    staleTime: Infinity, // 后端的常量(WEBHOOK_EVENTS),换版本才变
   });
   const delivered = eventTypes.data ?? [];
   const neverSent = eventTypes.data ? (webhook?.events ?? []).filter((ev) => !delivered.includes(ev)) : [];

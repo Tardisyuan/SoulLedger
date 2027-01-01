@@ -2,7 +2,7 @@
 import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useTenant } from "@/src/contexts/TenantContext";
 import { usePermissions } from "@/src/hooks/usePermissions";
 import { useI18n } from "@/src/contexts/I18nContext";
@@ -54,6 +54,7 @@ function TenantsPageContent() {
       return { count: 1, next: null, previous: null, results: [(await tenantsApi.get(located)).data] };
     },
     enabled: !!user,
+    placeholderData: located ? undefined : keepPreviousData,
   });
 
   const gaps = useHallSetupGaps();

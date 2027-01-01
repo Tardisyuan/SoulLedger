@@ -195,7 +195,7 @@ export function GlobalSearch({ menus }: { menus: readonly SidebarMenu[] }) {
     queryFn: async () => (await usersApi.list({ search: term })).data,
   });
   // 全部够得着的殿(后端收窄),与各处的殿名对照表同一份;条数不多,在这里筛。
-  const halls = useTenantNames({ enabled: enabled && !!allowed.hall, staleTime: 30_000 });
+  const halls = useTenantNames({ enabled: enabled && !!allowed.hall });
   const hallHits = useMemo(() => {
     const q = term.toLowerCase();
     const results = (halls.data ?? []).filter((h) =>

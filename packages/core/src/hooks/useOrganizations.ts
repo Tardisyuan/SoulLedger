@@ -11,7 +11,7 @@ const ORGANIZATIONS = organizationKeys.all;
 
 /** Every organization, all pages — the organizations page, the user dialog and filter, data scopes. */
 export function useAllOrganizations(options: { enabled?: boolean } = {}) {
-  return useQuery({ queryKey: ORGANIZATIONS, queryFn: () => organizationsApi.all(), ...options });
+  return useQuery({ queryKey: ORGANIZATIONS, queryFn: () => organizationsApi.all(), staleTime: 10 * 60_000, gcTime: 30 * 60_000, ...options });
 }
 
 /** Create, edit and move are one form: a move is a PATCH with another `parent`. Needs `org.manage`. */

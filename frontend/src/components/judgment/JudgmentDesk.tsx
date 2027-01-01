@@ -6,7 +6,8 @@ import { useKeyLabel } from "@/src/lib/platformKeys";
 import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { judgmentApi, type Judgment, type JudgmentCitation, type Statute } from "@soulledger/core/api";
-import { judgmentKeys } from "@soulledger/core/query_keys";
+import { getLocale } from "@soulledger/core/platform";
+import { STATUTE_CACHE, judgmentKeys, statuteKeys } from "@soulledger/core/query_keys";
 import { useJudgmentPrecedents } from "@soulledger/core/hooks/useJudgments";
 import { useAllStatutes } from "@soulledger/core/hooks/useStatutes";
 import { useDebouncedValue } from "@soulledger/core/hooks/useDebouncedValue";
@@ -255,13 +256,13 @@ export function StatuteSearch({
   // 本地解析跟着原值走;发到服务端的全文检索停手 300ms 再发。
   const searchQuery = useDebouncedValue(query);
   const { data, isFetching, isError } = useQuery({
-    queryKey: [...judgmentKeys.all, "statute-search", civilization, searchQuery],
+    queryKey: statuteKeys.search(getLocale(), searchQuery, civilization),
     queryFn: () =>
       judgmentApi.statutes({ search: searchQuery, civilization }).then((r) => r.data.results ?? []),
     // Wait for the local resolve to have had its chance (or to have failed), so a
     // pasted sigil never also goes out as a text search.
     enabled: searchQuery.length > 0 && !corpus.isPending && !resolved,
-    staleTime: 60_000,
+    ...STATUTE_CACHE,
   });
   const results: Statute[] = resolved ? [resolved] : (data ?? []);
 
@@ -394,10 +395,10 @@ export function CiteFromCorpus({
 
   const asking = !!citeId && !handled && !judgment.is_final && canCite;
   const { data: statute } = useQuery({
-    queryKey: [...judgmentKeys.all, "statute", citeId],
+    queryKey: statuteKeys.detail(getLocale(), citeId ?? ""),
     queryFn: () => judgmentApi.statute(citeId as string).then((r) => r.data),
     enabled: asking,
-    staleTime: 60_000,
+    ...STATUTE_CACHE,
   });
 
   const done = () => {

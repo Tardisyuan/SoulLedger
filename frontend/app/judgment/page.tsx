@@ -8,6 +8,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "@/src/contexts/I18nContext";
+import { useRowPrefetch } from "@/src/hooks/usePrefetchRecord";
 import { usePlaque } from "@/src/components/plaque/Plaque";
 import { useHall } from "@/src/components/plaque/useHall";
 import { useMenuButtonConfig } from "@/src/hooks/useMenuButtonConfig";
@@ -112,6 +113,7 @@ function JudgmentQueuePageContent() {
   const { t, locale } = useI18n();
   const hall = useHall(t("plaque.office.trials"));
   usePlaque({ hall });
+  const rowPrefetch = useRowPrefetch();
   const buttonOn = useMenuButtonConfig();
   const router = useRouter();
   // 全局搜索「查看全部 N 个案件 →」带来的 `?q=`:待审一面填进搜索框,已结案一面同样按它筛。
@@ -178,9 +180,9 @@ function JudgmentQueuePageContent() {
     },
     // The pending tab is a shared worklist other officers are taking cases from.
     staleTime: 0,
-    // 翻页 / 换排序时留着上一页，不闪骨架;换分段不留(另一段的行不能当这一段的显示)。
+    // 翻页 / 换排序时留着上一页，不闪骨架;换分段、换灵魂不留(别的段、别的灵魂的行不能当这里的显示)。
     placeholderData: <T,>(previous: T | undefined, previousQuery?: { queryKey: readonly unknown[] }) =>
-      previousQuery?.queryKey[1] === which ? previous : undefined,
+      previousQuery?.queryKey[1] === which && previousQuery.queryKey[4] === soul ? previous : undefined,
   });
   // Params live in the queryKey, so tab/page/ordering changes refetch on their own.
   const { data: judgmentData, isLoading, isError, error: listError, refetch } = useQuery(listQuery(tab, page));
@@ -342,6 +344,7 @@ function JudgmentQueuePageContent() {
           </>
         }
       />
+      <div {...rowPrefetch}>
       <DataTable<Judgment>
         linkedRows
         caption={t("judgment.title")}
@@ -405,6 +408,7 @@ function JudgmentQueuePageContent() {
         totalCount={judgmentData?.count}
         onPageChange={setPage}
       />
+      </div>
       </>
       )}
     </PageShell>

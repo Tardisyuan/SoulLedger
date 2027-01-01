@@ -3,29 +3,29 @@
 import { useQuery } from "@tanstack/react-query";
 import { judgmentApi, type Statute, type StatuteCorpus } from "../api/index";
 import { collectPages } from "../api/client";
-import { judgmentKeys } from "../query_keys";
+import { getLocale } from "../platform/index";
+import { STATUTE_CACHE, statuteKeys } from "../query_keys";
 
 /**
  * A page of the corpus — the 175 transcribed articles four cosmologies judge by.
  *
- * `staleTime` is minutes rather than the 30s the judgment lists use, and that
+ * `staleTime` is an hour rather than the 30s the judgment lists use, and that
  * is a claim about the data rather than a tuning preference: `StatuteViewSet`
  * is a `ReadOnlyModelViewSet` with no create/update route, because corrections
  * go through `manage.py seed_mythology --update` next to the document they were
  * transcribed from. Nothing a logged-in operator can do changes an article's
  * text. The one field that *does* move under them is `citation_count`, which is
- * annotated from `JudgmentCitation` — hence the key sitting under
- * `judgmentKeys.all` (see ../query_keys.ts), so filing grounds on a verdict
- * invalidates these pages along with the judgment they were filed on.
+ * annotated from `JudgmentCitation` — so citing and withdrawing a citation
+ * invalidate `statuteKeys.all` (see ../query_keys.ts).
  */
 export function useStatutes(params?: Record<string, string>) {
   return useQuery({
-    queryKey: judgmentKeys.statutes(params),
+    queryKey: statuteKeys.list(getLocale(), params),
     queryFn: async () => {
       const res = await judgmentApi.statutes(params);
       return res.data;
     },
-    staleTime: 5 * 60_000,
+    ...STATUTE_CACHE,
   });
 }
 
@@ -89,10 +89,10 @@ export function groupStatutesByCorpus(statutes: Statute[]): CorpusGroup[] {
 export function useAllStatutes({ enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({
     enabled,
-    queryKey: judgmentKeys.statutes({ all: "true", ordering: "code" }),
+    queryKey: statuteKeys.list(getLocale(), { all: "true", ordering: "code" }),
     // Page 1, then the rest in parallel (four at a time) — see `collectPages`.
     queryFn: () =>
       collectPages<Statute>(async (n) => (await judgmentApi.statutes({ ordering: "code", page: String(n) })).data),
-    staleTime: 5 * 60_000,
+    ...STATUTE_CACHE,
   });
 }

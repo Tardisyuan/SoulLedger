@@ -18,6 +18,7 @@ import {
   useUndeferJudgment,
 } from "@soulledger/core/hooks/useJudgments";
 import { judgmentApi } from "@soulledger/core/api";
+import { judgmentKeys, statuteKeys } from "@soulledger/core/query_keys";
 import { createTestQueryClient, testProviders } from "./support/render";
 
 const mockNotify = jest.fn();
@@ -64,6 +65,18 @@ describe("useJudgmentQueueCounts", () => {
     expect(judgmentApi.queueCounts).toHaveBeenCalledWith({ court: "第一殿" });
     expect(result.current.data).toEqual({ mine: 1, unclaimed: 2, others: 3, deferred: 4, total: 10 });
   });
+});
+
+it("a claim leaves the cached corpus alone", async () => {
+  const { queryClient, wrapper } = createWrapper();
+  const corpus = statuteKeys.list("zh-Hans", { all: "true" });
+  queryClient.setQueryData(corpus, []);
+  queryClient.setQueryData(judgmentKeys.queueCounts(), {});
+  const { result } = renderHook(() => useClaimJudgment(), { wrapper });
+  act(() => result.current.mutate("j1" as never));
+  await waitFor(() => expect(result.current.isSuccess).toBe(true));
+  expect(queryClient.getQueryState(judgmentKeys.queueCounts())?.isInvalidated).toBe(true);
+  expect(queryClient.getQueryState(corpus)?.isInvalidated).toBe(false);
 });
 
 const cases: Array<{

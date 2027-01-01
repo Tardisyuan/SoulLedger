@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { menusApi, permApi, PAGE_SIZE, type Permission } from "@soulledger/core/api";
-import { menuKeys } from "@soulledger/core/query_keys";
+import { menuKeys, permKeys } from "@soulledger/core/query_keys";
 import { problemFieldCodes } from "@soulledger/core/api/client";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { menuGlossParts } from "@/src/lib/menuI18n";
@@ -109,7 +109,7 @@ function MenusPageContent() {
   // (views.py:CanReadPermissionCatalogue); on a 403 `permissionsLoaded` stays
   // false and the editor simply skips the check.
   const { data: allPermissions = [], isSuccess: permissionsLoaded } = useQuery<Permission[]>({
-    queryKey: ["permissions-for-menu-codename-check"],
+    queryKey: permKeys.permissions,
     queryFn: async () => (await permApi.list()).data,
   });
   const realCodenames = useMemo(

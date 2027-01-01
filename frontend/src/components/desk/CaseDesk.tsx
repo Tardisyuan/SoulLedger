@@ -12,7 +12,7 @@ import { concludeRefusalOf, judgmentApi, type JudgmentQueueSource } from "@soull
 import { UNDO_MS, useStagedCommit } from "@soulledger/core/hooks/useJudgmentQueue";
 import { useDeferJudgment, useReassignJudgment, useUndeferJudgment } from "@soulledger/core/hooks/useJudgments";
 import { QUEUE_SHORTCUTS } from "@/src/lib/queueShortcuts";
-import { judgmentKeys } from "@soulledger/core/query_keys";
+import { judgmentKeys, statuteKeys } from "@soulledger/core/query_keys";
 import { courtLabel } from "@soulledger/core/domain/courts";
 import { formatIsoDay } from "@soulledger/core/domain/dates";
 import { useI18n } from "@/src/contexts/I18nContext";
@@ -233,7 +233,10 @@ export function CaseDesk() {
 
   const sendSeal = (v: DeskSeal) =>
     judgmentApi.conclude(v.id, { verdict: v.verdict, notes: v.notes, ...(v.createWorkflow ? { create_workflow: true } : {}) }).then(
-      () => void queryClient.invalidateQueries({ queryKey: judgmentKeys.all }),
+      () => {
+        void queryClient.invalidateQueries({ queryKey: judgmentKeys.all });
+        void queryClient.invalidateQueries({ queryKey: statuteKeys.all }); // 再审另开一案时引用跟着抄过去
+      },
       (e: unknown) => {
         // 没落下(或说不清):这一件回到摞上,说清是哪一件、为什么。
         setGone((prev) => prev.filter((x) => x !== v.id));

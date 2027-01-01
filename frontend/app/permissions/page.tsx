@@ -102,7 +102,7 @@ function PermissionsPageContent() {
     queryFn: async () => (await permApi.list()).data,
   });
 
-  const rolesQuery = useRoles();
+  const rolesQuery = useRoles({ staleTime: 30_000 });
 
   const roleNames = useMemo(() => (rolesQuery.data ?? []).map((r) => r.name), [rolesQuery.data]);
 

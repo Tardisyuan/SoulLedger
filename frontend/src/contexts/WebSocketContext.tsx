@@ -17,6 +17,7 @@ import { authApi } from "@soulledger/core/api/auth";
 import { useTenant } from "./TenantContext";
 import { useToast } from "./ToastContext";
 import { dispatchEvent, REALTIME_KEY_FAMILIES, type EventPayload } from "@/lib/events/event_registry";
+import { menuKeys } from "@soulledger/core/query_keys";
 import { runTopLine } from "@/lib/topLine";
 
 /**
@@ -69,6 +70,9 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
   // `following_id` arrives as a string off the wire, so comparing them raw
   // would be false for the one case the gate exists to catch.
   const currentUserId = user ? String(user.id) : undefined;
+  // What the server binds a socket to when it opens (its user and hall groups, the role's data scope). Nothing else
+  // on `user` reconnects it: a reconnect starts a new client, which no longer knows it has events to catch up on.
+  const socketIdentity = user ? JSON.stringify([user.id, user.tenant?.code ?? null, user.role]) : null;
   const [status, setStatus] = useState<WSStatus>("disconnected");
   const clientRef = useRef<WSClient | null>(null);
   const listenersRef = useRef(new Set<RealtimeListener>());
@@ -126,7 +130,7 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     // The demo has no server to hold a socket open: every attempt failed and the pill said 「已断开 · 重连」.
     if (process.env.NEXT_PUBLIC_DEMO_MODE === "1") return;
-    if (!user) {
+    if (!socketIdentity) {
       clientRef.current?.disconnect();
       clientRef.current = null;
       return;
@@ -156,6 +160,9 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
       // socket's own gate is already updated server-side; re-read the permissions the pages gate on.
       onPermissionsRefreshed: () => {
         refreshFromServer?.();
+        // The server filters the menus by role and grants, and both sit in the cache for five minutes.
+        queryClient.invalidateQueries({ queryKey: ["menus-sidebar"] });
+        queryClient.invalidateQueries({ queryKey: menuKeys.buttons });
       },
     });
 
@@ -166,7 +173,7 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
       client.disconnect();
       clientRef.current = null;
     };
-  }, [user, handleNotification, handleWorkflowEvent, handleGenericEvent, refreshFromServer, queryClient]);
+  }, [socketIdentity, handleNotification, handleWorkflowEvent, handleGenericEvent, refreshFromServer, queryClient]);
 
   /**
    * A suspended session coming back re-opens the socket.

@@ -94,7 +94,7 @@ function DispatchPageContent() {
       if (saved.target_tenant) setTargetTenant(saved.target_tenant);
     }
   );
-  const tenantsQuery = useTenantNames({ enabled: !!user, staleTime: 60_000 });
+  const tenantsQuery = useTenantNames({ enabled: !!user });
   const tenantOptions = [
     { value: "", label: t("dispatch.filter.all_tenants") },
     ...(tenantsQuery.data ?? []).map((tenant) => ({ value: String(tenant.id), label: tenantLabel(t, tenant, locale) })),

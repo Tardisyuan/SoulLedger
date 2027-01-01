@@ -233,10 +233,12 @@ describe("WorkflowPage instances tab", () => {
     fireEvent.click(screen.getByRole("button", { name: /common.export_scope/ }));
     await waitFor(() => expect(mockedWorkflowExport).toHaveBeenCalledWith(expected));
 
-    // 清除筛选回到无参数;「已超时」不归它管,也没被按下。
+    // 清除筛选回到无参数;「已超时」不归它管,也没被按下。无参数那一页 15 秒内刚取过,从缓存里画,不再发请求,
+    // 所以看导出带的参数。
     fireEvent.click(screen.getByRole("button", { name: "workflow.filter.clear" }));
-    await waitFor(() => expect(mockedWorkflows).toHaveBeenLastCalledWith({ page: "1" }));
-    expect(screen.queryByRole("button", { name: "workflow.filter.clear" })).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("button", { name: "workflow.filter.clear" })).not.toBeInTheDocument());
+    fireEvent.click(screen.getByRole("button", { name: /common.export_scope/ }));
+    await waitFor(() => expect(mockedWorkflowExport).toHaveBeenLastCalledWith({}));
   });
 
   // 用户 2026-11-14:筛选走共享的 FilterBar。桌面一行不折行(此前 1280 两行、393 五行);

@@ -13,9 +13,10 @@ import { crossTenantJudgmentsApi, judgmentApi, soulsApi } from "@soulledger/core
 import { fetchFailureOf } from "@soulledger/core/api/client";
 import { recordCounts } from "@soulledger/core/api/ledgerQuantities";
 import { concludeRefusalOf } from "@soulledger/core/api/judgment";
-import { judgmentKeys, soulKeys, crossJudgmentKeys } from "@soulledger/core/query_keys";
+import { judgmentKeys, soulKeys, crossJudgmentKeys, statuteKeys } from "@soulledger/core/query_keys";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { useToast } from "@/src/contexts/ToastContext";
+import { usePrefetchNeighbours } from "@/src/hooks/usePrefetchRecord";
 import { RequirePermission } from "@/src/components/rbac/RequirePermission";
 import { DomainEnum, DomainText, IdentifierChip, MissingValue } from "@/src/components/ui/DomainValue";
 import {
@@ -347,6 +348,7 @@ export default function JudgmentDetailPage({ params }: PageProps) {
     onSuccess: () => {
       setStamp((n) => n + 1); // 落判即盖印:落印带翻成结案态时,印按这一次的 key 落下
       queryClient.invalidateQueries({ queryKey: judgmentKeys.all });
+      queryClient.invalidateQueries({ queryKey: statuteKeys.all }); // 再审另开一案时引用跟着抄过去,`citation_count` 变了
       // 不进审批的两种:再审裁决另开一案,非原审不要流程的当场落定 —— 都不说「待审批」。
       showToast(
         t(sealFlows ? "judgment.detail.conclude_success" : withWorkflow ? "judgment.detail.conclude_success_retry" : "judgment.desk.recorded"),
@@ -600,9 +602,12 @@ export default function JudgmentDetailPage({ params }: PageProps) {
   const spineCiv = spine.civ;
   const soulTabHref = dossierTabHrefs(soulId, `/judgment/${id}`);
 
-  /* 据 · 引用 / 撤回:`/judgment/{id}/citations/`,持 judgment.execute。成功后整族失效 ——
-     详情里的 `citations` 与语料页的 `citation_count` 都挂在 `judgmentKeys.all` 下。 */
-  const groundsChanged = () => queryClient.invalidateQueries({ queryKey: judgmentKeys.all });
+  /* 据 · 引用 / 撤回:`/judgment/{id}/citations/`,持 judgment.execute。成功后两族失效 ——
+     详情里的 `citations` 在 `judgmentKeys.all` 下,语料页的 `citation_count` 在 `statuteKeys.all` 下。 */
+  const groundsChanged = () => {
+    void queryClient.invalidateQueries({ queryKey: statuteKeys.all });
+    return queryClient.invalidateQueries({ queryKey: judgmentKeys.all });
+  };
   const citeMutation = useMutation({
     mutationFn: (statuteId: string) => judgmentApi.cite(id, statuteId),
     onSuccess: groundsChanged,
@@ -691,6 +696,7 @@ export default function JudgmentDetailPage({ params }: PageProps) {
   const { data: nextCase } = useJudgmentNextAfter(id);
   const nextId = nextCase?.judgment?.id ?? null;
   useHotkeys({ j: () => nextLink.current?.click() }, !!nextId && !confirming);
+  usePrefetchNeighbours(nextId, previousId);
 
   /* A known route, so a link and not a router.back() button — the source queue when the link said so. */
   const backLink = (

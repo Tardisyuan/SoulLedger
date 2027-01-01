@@ -293,27 +293,14 @@ describe("WebSocketProvider carries the hydrated user id into its handlers", () 
   });
 
   /**
-   * Hydration costs two sockets, and the second one is the permissions
-   * response — not anything a frame does later.
+   * Hydration costs ONE socket. Until 2027-01-02 the connect effect depended on the `user` object, so the permissions
+   * response — a new object for the same person — closed the socket and opened a second, whose client no longer knew
+   * it had events to catch up on. It now depends on who the socket belongs to (id, hall, role).
    *
-   * ─────────────────────────────────────────────────────────────────────────
-   * THIS IS THE FLAKE FROM 2026-09-05, MADE DETERMINISTIC.
-   * ─────────────────────────────────────────────────────────────────────────
-   *
-   * That day "opens no extra socket to learn the id" failed once in a full
-   * run with `Expected: 1, Received: 2`, then passed eight consecutive full
-   * runs. The count was never random: `renderAndHydrate` waited for the FIRST
-   * socket, and whether the second had been created by the time it returned
-   * depended on whether the permissions promise callback ran before the last
-   * `act` closed. Under load it sometimes did not, and the second socket was
-   * then created inside `deliver()` — one after the snapshot.
-   *
-   * Holding the response open puts that window under this test's control
-   * instead of the scheduler's, so the same fact is checked without the race.
-   * Written as the honest assertion (two sockets, both from hydration) rather
-   * than the one the flaky test implied (one).
+   * The response is held open here so the count is read on both sides of it. Left to the scheduler, this was the
+   * 2026-09-05 flake: whether the second socket existed when the test looked was a race.
    */
-  it("权限响应恰好换一次 socket,而且那次属于 hydration", async () => {
+  it("权限响应不换 socket:还是同一个人、同一座殿、同一个角色", async () => {
     const { permApi } = require("@soulledger/core/api");
     let resolvePerms: (_v: unknown) => void = () => {};
     (permApi.myRolePermissions as jest.Mock).mockImplementationOnce(
@@ -334,21 +321,18 @@ describe("WebSocketProvider carries the hydrated user id into its handlers", () 
     expect(screen.getByTestId("perms")).toHaveTextContent("");
     await act(async () => { lastSocket().open(); });
 
-    // 第二段:权限落地。`setUserState(prev => ({...prev, …}))` 换了对象身份,
-    // 而连接 effect 依赖 `user` —— 所以这一次**必然**换一个 socket。
+    // 第二段:权限落地。`user` 换了对象,人没换。
     await act(async () => {
       resolvePerms({ data: { permissions: [HYDRATED_PERMISSION], role: "VIEWER" } });
     });
     await waitFor(() =>
       expect(screen.getByTestId("perms")).toHaveTextContent(HYDRATED_PERMISSION),
     );
-    expect(FakeWebSocket.instances.length).toBe(2);
+    expect(FakeWebSocket.instances.length).toBe(1);
 
-    // 而这就是全部。此后收帧一个都不加 —— 那正是「opens no extra socket」
-    // 想说的话,只是它此前是在一个还没结束的 hydration 上说的。
-    await act(async () => { lastSocket().open(); });
+    // 此后收帧也一个都不加。
     await deliver(follow(String(VIEWER_ID)));
-    expect(FakeWebSocket.instances.length).toBe(2);
+    expect(FakeWebSocket.instances.length).toBe(1);
   });
 
   it("opens no extra socket to learn the id", async () => {
@@ -358,15 +342,7 @@ describe("WebSocketProvider carries the hydrated user id into its handlers", () 
     await deliver(follow(String(VIEWER_ID)));
 
     expect(FakeWebSocket.instances.length).toBe(openedByHydration);
-    // EXACTLY two, not "at most two". `toBeLessThanOrEqual(2)` was true with
-    // ZERO margin — hydration has always opened exactly two — so it read as a
-    // tolerance while being an equality, and it could not distinguish "the
-    // second socket is part of hydration" from "the second socket arrived
-    // late". Now the wait makes the number settled, so the number is stated:
-    // one socket per `setUserState` in `TenantProvider`'s two-step hydration.
-    // A third would mean a new rebuild; a first alone would mean the
-    // permissions step stopped changing `user`'s identity, and the test above
-    // is the one that says why that matters.
-    expect(openedByHydration).toBe(2);
+    // EXACTLY one: a second would mean the permissions step reconnects again (see the test above).
+    expect(openedByHydration).toBe(1);
   });
 });

@@ -2,7 +2,8 @@
 
 import { useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { menuButtonsApi, menusApi, type MenuItem } from "@soulledger/core/api";
+import { menuButtonsApi } from "@soulledger/core/api";
+import { menuKeys } from "@soulledger/core/query_keys";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { usePlaque } from "@/src/components/plaque/Plaque";
 import { useHall } from "@/src/components/plaque/useHall";
@@ -11,7 +12,7 @@ import { usePermissions } from "@/src/hooks/usePermissions";
 import { MENU_BUTTON_CONFIG_KEY } from "@/src/hooks/useMenuButtonConfig";
 import { findMenuByPath, menuNameOfPath } from "@/src/lib/menuI18n";
 import { WIRED_BUTTONS, buttonKey, type WiredButton } from "@/src/lib/menuButtons";
-import type { SidebarMenu } from "@/src/hooks/useSidebarMenus";
+import { useMenuRows } from "@/src/hooks/useSidebarMenus";
 import { PageShell } from "@/src/components/ui/PageShell";
 import { QueryError } from "@/src/components/ui/PageError";
 import { EmptyState } from "@/src/components/ui/EmptyState";
@@ -50,10 +51,7 @@ function MenuButtonsPageContent() {
   const canManage = hasPermission("menu.manage");
   const queryClient = useQueryClient();
 
-  const { data: menus = [] } = useQuery<MenuItem[]>({
-    queryKey: ["menus-all"],
-    queryFn: async () => (await menusApi.all()).data,
-  });
+  const { data: menus = [] } = useMenuRows();
   const config = useQuery({
     queryKey: MENU_BUTTON_CONFIG_KEY,
     queryFn: async () => (await menuButtonsApi.config()).data,
@@ -68,7 +66,7 @@ function MenuButtonsPageContent() {
       const row = rows.get(buttonKey(button.menu, button.code));
       if (row) return menuButtonsApi.update(row.id, { is_active: !row.is_active });
       // 没有行 = 开着;关掉时建一行。
-      const menu = findMenuByPath(menus as SidebarMenu[], button.menu);
+      const menu = findMenuByPath(menus, button.menu);
       if (!menu) throw new Error(`no menu at ${button.menu}`);
       return menuButtonsApi.create({
         menu: menu.id,
@@ -78,7 +76,7 @@ function MenuButtonsPageContent() {
         is_active: false,
       });
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["menu-buttons"] }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: menuKeys.buttons }),
     onError: () => showToast(t("menu_buttons.update_error"), "error"),
   });
 
@@ -102,7 +100,7 @@ function MenuButtonsPageContent() {
       ) : (
         <div className="space-y-3">
           {groups.map(([path, buttons]) => {
-            const menuName = menuNameOfPath(menus as SidebarMenu[], path, locale, t);
+            const menuName = menuNameOfPath(menus, path, locale, t);
             return (
               <details key={path} open className="border-t border-[oklch(var(--color-block))]" data-testid={`menu-buttons-${path}`}>
                 <summary className="cursor-pointer py-2 text-sm font-medium text-[oklch(var(--color-ink))]">

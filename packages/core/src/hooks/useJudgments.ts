@@ -13,6 +13,9 @@ import type { JudgmentBatchPayload, JudgmentQueueCountsParams } from "../api/ind
 import { notify } from "../platform/index";
 import { judgmentKeys } from "../query_keys";
 
+/** How often an open claim queue re-asks: another officer's claim sends no event. */
+export const CLAIM_POLL_MS = 60_000;
+
 // ── Queries ──────────────────────────────────────────────────────────
 
 /** `enabled: false` sends no request (a caller without `judgment.read` would only get a 403). */
@@ -136,6 +139,8 @@ export function useJudgmentQueueCounts(params?: JudgmentQueueCountsParams) {
       return res.data;
     },
     staleTime: 30_000,
+    // Claims are not pushed. Paused while the tab is hidden (`refetchIntervalInBackground` is off by default).
+    refetchInterval: CLAIM_POLL_MS,
   });
 }
 

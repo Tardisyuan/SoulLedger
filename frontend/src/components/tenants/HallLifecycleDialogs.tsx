@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { tenantsApi, type Tenant, type TenantCreateBody } from "@soulledger/core/api";
 import { problemFieldCodes, problemFieldErrors, responseStatus } from "@soulledger/core/api/client";
-import { tenantKeys } from "@soulledger/core/query_keys";
+import { dispatchKeys, tenantKeys } from "@soulledger/core/query_keys";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { tenantLabel } from "@/src/lib/domainNames";
 import { useToast } from "@/src/contexts/ToastContext";
@@ -57,6 +57,7 @@ export function CreateHallDialog({ onClose, onCreated }: { onClose: () => void; 
     mutationFn: () => tenantsApi.create(form).then((r) => r.data),
     onSuccess: (hall) => {
       void queryClient.invalidateQueries({ queryKey: tenantKeys.all });
+      void queryClient.invalidateQueries({ queryKey: dispatchKeys.targetHalls() });
       showToast(t("halls.created_toast", { name: hall.display_name }), "success");
       onClose();
       onCreated?.(hall);
@@ -228,6 +229,7 @@ export function useHallActiveMutation(onDone?: () => void) {
       (active ? tenantsApi.activate(tenant.code) : tenantsApi.deactivate(tenant.code)).then((r) => r.data),
     onSuccess: (hall, { active }) => {
       void queryClient.invalidateQueries({ queryKey: tenantKeys.all });
+      void queryClient.invalidateQueries({ queryKey: dispatchKeys.targetHalls() });
       showToast(t(active ? "halls.activated_toast" : "halls.deactivated_toast", { name: hall.display_name }), "success");
       onDone?.();
     },

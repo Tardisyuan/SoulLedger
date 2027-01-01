@@ -263,6 +263,9 @@ describe("useDeleteSoul behavior", () => {
     expect(queryClient.invalidateQueries).toHaveBeenCalledWith(
       expect.objectContaining({ queryKey: ["souls"] })
     );
+    // The row now sits in the recycle bin, and its cases' citations stop counting.
+    expect(queryClient.invalidateQueries).toHaveBeenCalledWith({ queryKey: ["recycle-bin"] });
+    expect(queryClient.invalidateQueries).toHaveBeenCalledWith({ queryKey: ["statutes"] });
   });
 
   it("shows error toast on failure", async () => {

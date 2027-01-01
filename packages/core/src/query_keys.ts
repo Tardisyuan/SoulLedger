@@ -105,13 +105,6 @@ export const judgmentKeys = {
    * that list — walks straight back to a cached response.
    */
   queue: (skip: string[], at?: string) => [...judgmentKeys.all, "queue", { skip, at: at ?? null }] as const,
-  /**
-   * A page of the corpus. Under `judgmentKeys.all` rather than a key family of
-   * its own because `citation_count` is annotated from `JudgmentCitation`:
-   * filing a verdict's grounds changes a statute row's number, so an
-   * invalidate of `judgmentKeys.all` has to reach these pages too.
-   */
-  statutes: (params?: Record<string, string>) => [...judgmentKeys.all, "statutes", params] as const,
   /** 概览的数(`hall-stats/`);`civilization` 给了就是那一文明的(总簿分栏)。Under `all`: a conclusion's invalidate reaches it. */
   hallStats: (civilization?: string) =>
     (civilization ? [...judgmentKeys.all, "hall-stats", { civilization }] : [...judgmentKeys.all, "hall-stats"]) as readonly unknown[],
@@ -145,6 +138,36 @@ export const judgmentKeys = {
   /** Who the given cases may be reassigned to. Keyed by the ids: the tenant comes from the cases. */
   assignableOfficers: (ids: readonly string[]) => [...judgmentKeys.all, "assignable-officers", [...ids]] as const,
 };
+
+/**
+ * The corpus. Its own root, not under `judgments`: the text is seeded and never edited, while every claim,
+ * release and deferral invalidates `judgmentKeys.all` and used to refetch all nine pages of it. The one field
+ * that moves is `citation_count`, so whatever files, withdraws, copies or bins a citation invalidates `all`.
+ * `locale` is in the keys because `display_title` / `display_text` come back in the request's language.
+ */
+export const statuteKeys = {
+  all: ["statutes"] as const,
+  list: (locale: string, params?: Record<string, string>) => [...statuteKeys.all, "list", locale, params] as const,
+  /** Type-ahead hits: an array, where `list` holds a page. */
+  search: (locale: string, search: string, civilization = "") =>
+    [...statuteKeys.all, "search", locale, civilization, search] as const,
+  detail: (locale: string, id: string) => [...statuteKeys.all, "detail", locale, id] as const,
+};
+
+/** How long a corpus entry is fresh and kept (`statuteKeys`). */
+export const STATUTE_CACHE = { staleTime: 60 * 60_000, gcTime: 2 * 60 * 60_000 } as const;
+
+/**
+ * `placeholderData` for a paged list whose last key segment is its filters: keep the last page on screen while the
+ * next loads, but only for the same soul -- one soul's rows must never stand in for another's.
+ */
+export const keepPageOfSoul =
+  (soul?: string) =>
+  <T>(previous: T | undefined, previousQuery?: { queryKey: readonly unknown[] }): T | undefined =>
+    (previousQuery?.queryKey[previousQuery.queryKey.length - 1] as { soul?: string } | undefined)?.soul === soul ? previous : undefined;
+
+/** The gods are seeded; no route writes them. Keys carry the locale: the server localizes `display_name`. */
+export const ACTOR_CACHE = { staleTime: 60 * 60_000, gcTime: 2 * 60 * 60_000 } as const;
 
 export const workflowKeys = {
   all: ["workflows"] as const,
@@ -196,12 +219,14 @@ export const menuKeys = {
    * Both roots a menu write touches. Spread into separate invalidate calls —
    * TanStack matches one key per call, so a single call cannot cover two roots.
    *
-   * `["menu-buttons"]` is deliberately NOT here. Buttons are a separate resource
+   * `buttons` is deliberately NOT here. Buttons are a separate resource
    * with its own page and its own root; `normalizeMenus` keeps only
    * `parent == null` rows, so buttons never enter the sidebar tree and a button
    * write has nothing to invalidate here.
    */
   invalidateAll: [["menus"], ["menus-sidebar"]] as const,
+  /** Menu button configuration: the admin page's rows and what every gated button reads. */
+  buttons: ["menu-buttons"] as const,
 };
 
 export const notificationKeys = {

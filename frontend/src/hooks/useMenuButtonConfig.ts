@@ -3,11 +3,12 @@
 import { useCallback, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { menuButtonsApi } from "@soulledger/core/api";
+import { menuKeys } from "@soulledger/core/query_keys";
 import { useTenant } from "@/src/contexts/TenantContext";
 import { WIRED_BUTTONS, buttonKey, type WiredButtonId } from "@/src/lib/menuButtons";
 
 /** 与配置页的列表同一个根(`["menu-buttons"]`),配置页一改,这里跟着失效。 */
-export const MENU_BUTTON_CONFIG_KEY = ["menu-buttons", "config"] as const;
+export const MENU_BUTTON_CONFIG_KEY = [...menuKeys.buttons, "config"] as const;
 
 const BY_ID = new Map<string, (typeof WIRED_BUTTONS)[number]>(WIRED_BUTTONS.map((b) => [b.id, b]));
 

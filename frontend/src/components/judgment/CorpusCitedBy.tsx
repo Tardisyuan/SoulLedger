@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { judgmentApi, PAGE_SIZE } from "@soulledger/core/api";
 import { judgmentKeys } from "@soulledger/core/query_keys";
 import { formatListDate } from "@soulledger/core/domain/dates";
@@ -27,6 +27,7 @@ export function CorpusCitedBy({ statuteId }: { statuteId: string }) {
       judgmentApi
         .list({ statute: statuteId, ordering: "-created_at", page: String(page) })
         .then((r) => r.data),
+    placeholderData: keepPreviousData, // 只有翻页会换键:律条换了整个组件重挂
   });
   if (isError) return <p className="py-2 text-xs text-[oklch(var(--color-ink-subtle))]">{t("judgment.corpus.cited_by_error")}</p>;
   if (isLoading || !data) return <p className="py-2 text-xs text-[oklch(var(--color-ink-subtle))]">{t("common.loading")}</p>;
