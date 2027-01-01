@@ -8,7 +8,7 @@
  * 有人请求改派时主按钮就是「改派给…」;没有就只有 ⋯。改派的选人底页与转信同一个(`PeoplePickerSheet`)。
  */
 import { errorStatus } from "@soulledger/core/api/errors";
-import { judgmentApi, type AssignableOfficer, type Judgment } from "@soulledger/core/api/judgment";
+import { judgmentApi, type AssignableOfficer, type Judgment, type JudgmentDetail } from "@soulledger/core/api/judgment";
 import { formatIsoDay, isDuatBarred, isHeldUntilFatedDate } from "@soulledger/core/domain/dates";
 import { useCallback, useState } from "react";
 import { View } from "react-native";
@@ -19,6 +19,7 @@ import {
   judgmentActionState,
   judgmentAdminItems,
   judgmentMoreItems,
+  mayAskRehearing,
   reasonBlank,
   reassignCandidates,
   type AdminAction,
@@ -29,7 +30,7 @@ import { useCan } from "../session";
 import { Input, Notice, Sheet, Txt, radius, space, useI18n, useOnline, useRemote, useTheme, useToast, Press } from "../shared";
 import { PeoplePickerSheet, type PickPerson } from "./letterActions";
 
-type Overlay = "menu" | "release" | "defer" | "request_reassign" | "reassign_to" | "release_for" | "defer_for" | "undefer_for" | null;
+type Overlay = "menu" | "ask_rehearing" | "release" | "defer" | "request_reassign" | "reassign_to" | "release_for" | "defer_for" | "undefer_for" | null;
 
 /** ⋯ 里的管理员一项打开哪一个底页(自己的暂缓与替别人的暂缓不是同一个:理由写给谁不同)。 */
 const ADMIN_OVERLAY: Record<AdminAction, Overlay> = {
@@ -50,7 +51,7 @@ export function JudgmentActionBar({
   onDesk,
   onJudge,
 }: {
-  data: Judgment;
+  data: Judgment & Pick<Partial<JudgmentDetail>, "barred_verdicts" | "rehearing">;
   /** 本机存的旧内容,服务端还没回话:这时什么都不能做,按钮全部置灰。 */
   cached?: boolean;
   me: number | null;
@@ -85,7 +86,7 @@ export function JudgmentActionBar({
   const closeOnly = (name: Overlay) => () => setOverlay((current) => (current === name ? null : current));
   // 认领 / 放回 / 暂缓 / 恢复 / 请求改派 都要 `judgment.execute`(只有 judgment.read 的角色点了只会 403):没有就不画。
   const canExecute = useCan("judgment.execute");
-  const more = canExecute ? judgmentMoreItems(state) : [];
+  const more = canExecute ? judgmentMoreItems(state, mayAskRehearing(data)) : [];
   // 替别人做的四件事要 `judgment.assign`(与服务端 `_may_override` 同一码名)。
   const admin = judgmentAdminItems(data, me, useCan("judgment.assign"));
   const holder = data.claimed_by_name ?? "";
@@ -212,7 +213,7 @@ export function JudgmentActionBar({
                 <Row key={item} testID={`judgment-menu-${item}`} minHeight={56} title={adminLabel(item)} onPress={() => open(ADMIN_OVERLAY[item])} />
               ))
             : more.map((item) => (
-                <Row key={item} testID={`judgment-menu-${item}`} minHeight={56} title={t(`officer_app.case.${item}`)} onPress={() => open(item)} />
+                <Row key={item} testID={`judgment-menu-${item}`} minHeight={56} title={t(item === "ask_rehearing" ? "judgment.rehearing.ask" : `officer_app.case.${item}`)} onPress={() => open(item)} />
               ))}
         </View>
       </Sheet>
@@ -226,6 +227,18 @@ export function JudgmentActionBar({
         busy={busy}
         onClose={closeOnly("release")}
         onConfirm={() => run(() => judgmentApi.release(data.id), "officer_app.case.done_released").catch(() => toast(t("officer_app.state.error_title"), "failure"))}
+      />
+      <ReasonSheet
+        key={`ask-rehearing-${opened}`}
+        open={overlay === "ask_rehearing"}
+        testID="judgment-ask_rehearing-sheet"
+        title={t("judgment.rehearing.ask")}
+        body={t("sentence_plan.errors.retry_needs_lead")}
+        label={t("judgment.rehearing.reason")}
+        confirm={t("judgment.rehearing.ask")}
+        data={data}
+        onClose={closeOnly("ask_rehearing")}
+        onSubmit={(reason) => run(() => judgmentApi.requestRehearing(data.id, reason.trim()), "judgment.rehearing.sent")}
       />
       <ReasonSheet
         key={`defer-${opened}`}

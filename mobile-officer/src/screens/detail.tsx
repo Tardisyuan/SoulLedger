@@ -37,6 +37,7 @@ import { PickStations, WorkflowSegmentsFor } from "./pick";
 import { CityGodCase } from "./cityGod";
 import { JudgmentFlowBlock } from "./judgmentFlow";
 import { WangsiReview } from "./wangsi";
+import { RehearingBlock } from "./rehearing";
 import { CosignSheet, DecisionSheet, type CooldownFacts } from "./sheets";
 
 export type DetailTarget =
@@ -570,6 +571,9 @@ function JudgmentDetail({
               </Txt>
               {data.reassign_reason ? <Txt variant="body">{t("officer_app.dispatch_status.reason", { reason: data.reassign_reason })}</Txt> : null}
             </View>
+          ) : null}
+          {data.rehearing && !data.is_final && !data.concluded_at ? (
+            <RehearingBlock data={data} rehearing={data.rehearing} canDecide={canAssign} held={offline || cached} onChanged={() => void reload()} />
           ) : null}
           {/* 第五十九批 M-1:罪目一行与审批流程那一块,只读;执行只在网页上,这里不画执行按钮。 */}
           <JudgmentFlowBlock data={data} onOpenFlow={onOpenFlow} />

@@ -136,6 +136,36 @@ describe("approve with several passing verdicts", () => {
   });
 });
 
+describe("approving a heresy trial asks about the repentance before death", () => {
+  const TRIAL = { ...ITEM, case_type: "HERESY_TRIAL" };
+
+  it.each([
+    ["YES", { denial_repented: true }],
+    ["NO", { denial_repented: false }],
+    [null, {}],
+  ])("%s", async (pick, extra) => {
+    mockApproveNode.mockResolvedValue({});
+    await open(TRIAL);
+    fireEvent.press(screen.getByTestId("action-approve"));
+    await screen.findByTestId("decision-repented");
+    if (pick) fireEvent.press(screen.getByTestId(`decision-repented-${pick}`));
+    fireEvent.press(screen.getByTestId("decision-confirm"));
+    await waitFor(() => expect(mockApproveNode).toHaveBeenCalledWith("wf-1", "node-1", { verdict: "PASSED", notes: "", require_reason: true, ...extra }));
+  });
+
+  it("is not asked when refusing it, nor on any other flow", async () => {
+    await open(TRIAL);
+    fireEvent.press(screen.getByTestId("action-reject"));
+    await screen.findByTestId("sheet-reject");
+    expect(screen.queryByTestId("decision-repented")).toBeNull();
+    screen.unmount();
+    await open();
+    fireEvent.press(screen.getByTestId("action-approve"));
+    await screen.findByTestId("sheet-approve");
+    expect(screen.queryByTestId("decision-repented")).toBeNull();
+  });
+});
+
 describe("add signer", () => {
   it("adds the picked colleague through the server and reloads the item", async () => {
     mockAddCosigner.mockResolvedValue({ data: {} });

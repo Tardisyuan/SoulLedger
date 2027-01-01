@@ -13,8 +13,8 @@ import { readdirSync, readFileSync, statSync } from "fs";
 import { join, relative } from "path";
 
 const SRC = join(__dirname, "..");
-const DECISION = /\b(submitDecision|submitVerdict|decideGrievance|dispositionApi\s*\.\s*release|sendOn|returnCase)\s*\(/g;
-const LOW_LEVEL = /\b(judgmentApi\s*\.\s*conclude|approveNode|approveCooldownShortening|rejectCooldownShortening|dispatchApi\s*\.\s*(approve|reject))\s*\(/g;
+const DECISION = /\b(submitDecision|submitVerdict|answerRehearing|decideGrievance|dispositionApi\s*\.\s*release|sendOn|returnCase)\s*\(/g;
+const LOW_LEVEL = /\b(judgmentApi\s*\.\s*(conclude|decideRehearing)|approveNode|approveCooldownShortening|rejectCooldownShortening|dispatchApi\s*\.\s*(approve|reject))\s*\(/g;
 const WRAP = 'confirmedDecision(t("officer_app.biometric.prompt"), () =>';
 
 function sources(dir: string): string[] {
@@ -44,7 +44,7 @@ const texts = files.map((f) => [relative(SRC, f), readFileSync(f, "utf8")] as co
 it("every decision call site goes through confirmedDecision", () => {
   const sites = texts.filter(([f]) => f !== "decisions.ts").flatMap(([f, s]) => [...s.matchAll(DECISION)].map(() => f));
   // Not vacuous: the scan still finds the four screens that send decisions.
-  expect(new Set(sites)).toEqual(new Set(["screens/sheets.tsx", "screens/wangsi.tsx", "screens/servingFact.tsx", "screens/cityGod.tsx", "screens/swipe.tsx", "screens/sealSheet.tsx"]));
+  expect(new Set(sites)).toEqual(new Set(["screens/sheets.tsx", "screens/wangsi.tsx", "screens/servingFact.tsx", "screens/cityGod.tsx", "screens/swipe.tsx", "screens/sealSheet.tsx", "screens/rehearing.tsx"]));
   expect(sites.length).toBeGreaterThanOrEqual(5);
   expect(texts.flatMap(([f, s]) => unchecked(f, s))).toEqual([]);
 });

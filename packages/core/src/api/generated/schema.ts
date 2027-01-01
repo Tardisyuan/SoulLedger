@@ -24046,6 +24046,8 @@ export interface components {
             facts?: components["schemas"]["TodoFacts"];
             /** @description 审批节点与转生申请:决定走 workflows/<id>/approve_node/。 */
             workflow_id?: string;
+            /** @description 审批节点与转生申请:流程的案件类型。HERESY_TRIAL 的批准可以带 `denial_repented`(临终悔改)。 */
+            case_type?: string;
             /** @description 待决的节点;决定时作为 node_id 传回。 */
             node_id?: string;
             /** @description 该节点接受的裁决(PASSED / CONFIRMED / FAILED / REJECTED …);空 = 不限。批准只在其中的通过类里选。 */

@@ -160,6 +160,8 @@ class TodoItemDetailSerializer(serializers.Serializer):
     is_appeal = serializers.BooleanField(required=False, help_text="仅转生申请:是否申诉(客户端据此选标题措辞)。")
     facts = TodoFactsSerializer(required=False, help_text="申请内容(O-01):节点、对象字段、事由、前面几步、附件。")
     workflow_id = serializers.CharField(required=False, help_text="审批节点与转生申请:决定走 workflows/<id>/approve_node/。")
+    case_type = serializers.CharField(
+        required=False, help_text="审批节点与转生申请:流程的案件类型。HERESY_TRIAL 的批准可以带 `denial_repented`(临终悔改)。")
     node_id = serializers.CharField(required=False, help_text="待决的节点;决定时作为 node_id 传回。")
     required_verdicts = serializers.ListField(
         child=serializers.CharField(), required=False,

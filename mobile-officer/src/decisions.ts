@@ -9,7 +9,7 @@ import type { TodoItemDetail } from "@soulledger/core/api/officer-app";
 import { soulAccountsApi } from "@soulledger/core/api/soul-accounts";
 import { workflowApi } from "@soulledger/core/api/workflow";
 
-import { passVerdictsOf, refuseVerdictOf, type PassVerdict, type Verdict } from "./rules";
+import { passVerdictsOf, refuseVerdictOf, rulesOnRepentance, type PassVerdict, type Verdict } from "./rules";
 
 export interface DecisionInput {
   detail: TodoItemDetail;
@@ -20,6 +20,8 @@ export interface DecisionInput {
   reason: string;
   /** Cooldown shortening only: the days to approve. */
   days?: number;
+  /** Approving a heresy trial only: was the denial repented before death. Left out = what is on record stays. */
+  denialRepented?: boolean;
 }
 
 /**
@@ -27,7 +29,7 @@ export interface DecisionInput {
  * asks the server to enforce the same rule (400 `reason_required`). Rejects with the axios error;
  * `decisionFailure` reads it.
  */
-export async function submitDecision({ detail, verdict, reason, days, passVerdict }: DecisionInput): Promise<void> {
+export async function submitDecision({ detail, verdict, reason, days, passVerdict, denialRepented }: DecisionInput): Promise<void> {
   const note = reason.trim();
   if (verdict === "reject" && note === "") throw new Error("reason_required");
   if (detail.kind === "approval" || detail.kind === "rebirth") {
@@ -38,6 +40,7 @@ export async function submitDecision({ detail, verdict, reason, days, passVerdic
       require_reason: true,
       // A rebirth rejection is read by the soul; the same words, since the officer wrote one reason.
       ...(detail.kind === "rebirth" && verdict === "reject" ? { rejection_reason_for_soul: note } : {}),
+      ...(rulesOnRepentance(detail, verdict) && denialRepented !== undefined ? { denial_repented: denialRepented } : {}),
     });
     return;
   }
@@ -61,4 +64,9 @@ export async function submitDecision({ detail, verdict, reason, days, passVerdic
  */
 export function submitVerdict(id: string, payload: ConcludeJudgmentPayload): Promise<unknown> {
   return judgmentApi.conclude(id, payload);
+}
+
+/** 殿管理员答复「提请再审」(第三次起的再审,后端 `rehearing.decide`);驳回要写理由。同意后由判官自己落印。 */
+export function answerRehearing(id: string, approve: boolean, reason?: string): Promise<unknown> {
+  return judgmentApi.decideRehearing(id, approve, reason);
 }

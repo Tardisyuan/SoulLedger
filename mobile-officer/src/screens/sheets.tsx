@@ -19,6 +19,7 @@ import {
   passVerdictsOf,
   reasonMaxLength,
   reasonMissing,
+  rulesOnRepentance,
   todoTitle,
   type FailureReason,
   type PassVerdict,
@@ -32,6 +33,9 @@ import { PEOPLE_SHOWN } from "./letterActions";
 
 /** How long the 加签 search waits after the last keystroke before it asks the server. */
 const SEARCH_PAUSE_MS = 300;
+
+/** 临终悔改:不选(未记录)就不发,保留原来的登记。 */
+const REPENTED = ["UNRECORDED", "YES", "NO"] as const;
 
 export interface CooldownFacts {
   reason: string;
@@ -79,6 +83,8 @@ export function DecisionSheet({
   const passChoices = detail.kind === "approval" || detail.kind === "rebirth" ? passVerdictsOf(detail) : [];
   const [passVerdict, setPassVerdict] = useState<PassVerdict | null>(null);
   const chosenPass = passVerdict ?? passChoices[0];
+  const asksRepentance = rulesOnRepentance(detail, verdict);
+  const [repented, setRepented] = useState<(typeof REPENTED)[number]>("UNRECORDED");
 
   // A sheet opened again starts clean (the caller gives it a new `key` per opening) except for the reason, which is
   // kept above; a failed submit never resets anything.
@@ -110,6 +116,7 @@ export function DecisionSheet({
         reason,
         days: parsedDays ?? undefined,
         passVerdict: verdict === "approve" ? chosenPass : undefined,
+        denialRepented: asksRepentance && repented !== "UNRECORDED" ? repented === "YES" : undefined,
       })
     )
       .then(() => {
@@ -155,6 +162,18 @@ export function DecisionSheet({
               onChange={setPassVerdict}
               options={passChoices.map((key) => ({ key, label: t(`workflow.verdicts.${key.toLowerCase()}`) }))}
             />
+          </View>
+        ) : null}
+        {asksRepentance ? (
+          <View style={{ gap: space[2] }}>
+            <Txt variant="caption" tone="muted">{t("souls.denial_repented.label")}</Txt>
+            <Segmented
+              testID="decision-repented"
+              value={repented}
+              onChange={setRepented}
+              options={REPENTED.map((key) => ({ key, label: t(`souls.denial_repented.${key}`) }))}
+            />
+            <Txt variant="caption" tone="muted">{t("workflow.detail.denial_repented_hint")}</Txt>
           </View>
         ) : null}
         {needsDays ? (

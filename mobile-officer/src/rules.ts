@@ -514,9 +514,19 @@ export function judgmentActionState(
   return "mine";
 }
 
+/** 批准异端审判的人可以记「临终悔改」(用户 2027-01-01,网页审批页同一条)。 */
+export function rulesOnRepentance(detail: Pick<TodoItemDetail, "case_type">, verdict: Verdict): boolean {
+  return detail.case_type === "HERESY_TRIAL" && verdict === "approve";
+}
+
+/** 认领人能不能提请再审:「重审」只差殿管理员同意,而且没有一条正等着答复(网页 `AskRehearingButton` 同一条)。 */
+export function mayAskRehearing(j: { barred_verdicts?: Record<string, string> | null; rehearing?: { state: string } | null }): boolean {
+  return j.barred_verdicts?.RETRY === "retry_needs_lead" && j.rehearing?.state !== "PENDING";
+}
+
 /** ⋯ 里有什么,按顺序(放回永远最后)。 */
-export function judgmentMoreItems(state: JudgmentActionState): ("defer" | "request_reassign" | "release")[] {
-  if (state === "mine") return ["defer", "request_reassign", "release"];
+export function judgmentMoreItems(state: JudgmentActionState, askRehearing = false): ("ask_rehearing" | "defer" | "request_reassign" | "release")[] {
+  if (state === "mine") return [...(askRehearing ? ["ask_rehearing" as const] : []), "defer", "request_reassign", "release"];
   if (state === "deferred" || state === "reassign") return ["release"];
   return [];
 }

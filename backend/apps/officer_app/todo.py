@@ -362,7 +362,7 @@ def detail(user, kind, pk, request=None):
             facts["reason"] = app.appeal_statement if wf.is_appeal and app.appeal_statement else app.statement
         return {"kind": kind, "id": str(pk), "title": wf.soul.name if kind == "rebirth" else wf.workflow_name,
                 "title_en": "" if kind == "rebirth" else wf.workflow_name_en,
-                "workflow_id": str(wf.pk), "created_at": wf.created_at, "facts": facts,
+                "workflow_id": str(wf.pk), "case_type": wf.case_type, "created_at": wf.created_at, "facts": facts,
                 **(_rebirth_facts(wf) if kind == "rebirth" else {}), **_workflow_state(wf, user)}
     if kind == "cooldown":
         row = _cooldowns(scope).filter(pk=pk).first()
