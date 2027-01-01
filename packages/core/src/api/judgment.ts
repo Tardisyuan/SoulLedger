@@ -83,7 +83,7 @@ export interface Judgment extends ArchiveFields {
    */
   claimed_by?: number | null;
   claimed_by_name?: string | null;
-  /** 落印的官员(User 的显示名);判官没有关联神祇时 `judge_name` 为空,案卷与文书落这个名字。 */
+  /** 落印的官员(User 的显示名);判官没有关联神祇时 `judge_name` 也是它,代办落印(`sealed_on_behalf`)的除外。 */
   concluded_by_name?: string | null;
   /** 没有殿的管理员落的印:案卷与文书注明「代办」。 */
   sealed_on_behalf?: boolean;

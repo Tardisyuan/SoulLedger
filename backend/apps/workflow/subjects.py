@@ -10,10 +10,18 @@ from apps.disposition.expiry import ascend_from_purgatory, effective_term_start,
 from apps.disposition.models import Disposition
 from apps.disposition.services import DispositionService
 from apps.events.services import EventService
+from apps.judgment import claims
 from apps.judgment.models import OPEN_Q, Judgment, JudgmentKind
 from apps.realms.models import SoulPathEntry, realm_by_code
 from apps.souls.models import Soul, SoulState
-from apps.workflow.models import SYSTEM_END_REASONS, ApprovalWorkflowStatus, CaseType
+from apps.workflow.models import (
+    END_REASON_TERM_SERVED,
+    SYSTEM_END_REASONS,
+    TERMINAL_WORKFLOW_STATUSES,
+    ApprovalWorkflow,
+    ApprovalWorkflowStatus,
+    CaseType,
+)
 
 
 class SubjectRefusedError(Refusal):
@@ -103,6 +111,23 @@ def _purgatory_review_ended(flow, passed, now) -> None:
             Disposition.all_objects.filter(pk=disposition.pk).update(expired_at=now)
         # 复核通过算服满(同上):受刑中的那一站结束,计划往下走(用户 2026-10-29)。
         DispositionService.finish_serving(disposition)
+
+
+def end_purgatory_reviews(soul) -> None:
+    """The term was served out and the soul went up (`ascend_from_purgatory`): a review still running has nothing left to
+    decide. It ends CANCELLED in the caller's transaction; whoever its stop waited for, and its starter, hear of it."""
+    from apps.workflow.services import WorkflowService  # cycle: services imports this module
+
+    for flow in ApprovalWorkflow.all_objects.filter(
+            soul_id=soul.pk, case_type=CaseType.PURGATORY_REVIEW).exclude(status__in=TERMINAL_WORKFLOW_STATUSES):
+        told = {flow.create_user_id} - {None}
+        if flow.current_node is not None:
+            told |= {u.pk for u in WorkflowService.designated_users(flow.current_node, flow.tenant_id)}
+        if flow.terminate(reason="purgatory term served", end_reason=END_REASON_TERM_SERVED):
+            claims.notify_after_commit(
+                sorted(told), "WORKFLOW_ASSIGNED", "workflow_purgatory_served", flow.pk,
+                {"soul": soul.name, "workflow": flow.workflow_name, "workflow_en": flow.workflow_name_en},
+                related_resource="workflow")
 
 
 def _canonization_ended(flow, passed, now) -> None:

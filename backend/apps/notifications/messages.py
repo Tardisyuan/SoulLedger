@@ -133,6 +133,7 @@ MESSAGES = {
         "workflow_cosigners_signed": {"title": "加签人已签完，等你裁决", "body": "{{by}} 已签灵魂「{{soul}}」的审批流「{{workflow}}」的「{{node}}」，加签人都签完了，等你裁决。"},
         "workflow_finished_passed": {"title": "你发起的审批已通过", "body": "你为灵魂「{{soul}}」发起的审批流「{{workflow}}」已全部通过。"},
         "workflow_finished_rejected": {"title": "你发起的审批被驳回", "body": "你为灵魂「{{soul}}」发起的审批流「{{workflow}}」最终被驳回。"},
+        "workflow_purgatory_served": {"title": "炼狱复核已结束", "body": "灵魂「{{soul}}」炼狱刑期已满，已升入天堂。审批流「{{workflow}}」随之结束，不必再批。"},
         "city_god_case_returned": {"title": "城隍退回补正", "body": "{{city_god}}退回了灵魂「{{soul}}」的案子，需要补正资料。经办：{{by}}。批语：{{reason}}"},
         "push_device_claimed": {"title": "推送设备已被另一个账号登记", "body": "这个推送设备已被另一个账号登记，这部手机不再收到待办推送。如果不是本人换的手机，请联系管理员。"},
         "wangsi_grievance_filed": {"title": "枉死城有新申诉", "body": "灵魂「{{soul}}」提出了冤情申诉，等待审核。"},
@@ -271,6 +272,7 @@ MESSAGES = {
         "workflow_cosigners_signed": {"title": "Co-signers have signed; it waits on you", "body": "{{by}} has signed {{node}} in the approval flow {{workflow}} of soul {{soul}}. Every co-signer has signed; the decision is yours."},
         "workflow_finished_passed": {"title": "The flow you started has passed", "body": "The approval flow {{workflow}} you started for soul {{soul}} has passed every station."},
         "workflow_finished_rejected": {"title": "The flow you started was refused", "body": "The approval flow {{workflow}} you started for soul {{soul}} was refused."},
+        "workflow_purgatory_served": {"title": "Purgatory review ended", "body": "{{soul}} has served the term in purgatory and entered heaven. The approval flow {{workflow}} ended with it; there is nothing left to decide."},
         "city_god_case_returned": {"title": "Case returned for correction", "body": "{{city_god}} returned the case of {{soul}}: the record needs correcting. By {{by}}. Note: {{reason}}"},
         "push_device_claimed": {"title": "Your push device was registered by another account", "body": "This push device was registered by another account and no longer gets to-do pushes. If the phone was not changed by its owner, contact an administrator."},
         "wangsi_grievance_filed": {"title": "New grievance in the City of Wrongful Death", "body": "{{soul}} has filed a grievance, waiting for review."},
@@ -452,6 +454,7 @@ VARIANTS = {
                           "workflow_timeout_failed",
                           # 加签人签完(告诉这一站的审批人)、手动发起的流程走完(告诉发起人)。
                           "workflow_cosigners_signed", "workflow_finished_passed", "workflow_finished_rejected",
+                          "workflow_purgatory_served",  # 炼狱期满升了天堂,在走的复核随之结束
                           "workflow_pick_nodes", "workflow_pick_waiting", "workflow_pick_overdue",
                           "workflow_nodes_adjusted", "workflow_pick_withdrawn"},
     # 执行 / 暂居结束告诉另一殿(apps/dispatch/services.py::tell_other_halls):同一次移交的后续,同一个类型。

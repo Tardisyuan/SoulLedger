@@ -296,6 +296,7 @@ SITES = [
     ('apps/disposition/expiry.py', 'SoulPathEntry.all_objects', 1, 'PK', 'CONTEXT', "the soul's own open path entry, by soul_id of a disposition the caller already holds"),
     ('apps/workflow/subjects.py', 'Disposition.all_objects', 2, 'PK', 'CONTEXT', "the workflow's own soul's purgatory dispositions, by soul_id; then one row by its pk"),
     ('apps/workflow/subjects.py', 'SoulPathEntry.all_objects', 1, 'PK', 'CONTEXT', "the soul's own open path entry, by soul_id of a soul the caller already holds"),
+    ('apps/workflow/subjects.py', 'ApprovalWorkflow.all_objects', 1, 'PK', 'CONTEXT', "the soul's own running purgatory reviews, by soul_id of the disposition whose term ended"),
     ('apps/workflow/subjects.py', 'Judgment.all_objects', 1, 'PK', 'CONTEXT', "the soul's own open original case, by soul_id and its tenant_id"),
     ('apps/realms/models.py', 'Realm.all_objects', 1, 'FILTERED', 'CONTEXT', 'explicit tenant (by id or code) filter; falls back only to hall-less rows (tenant IS NULL)'),
     ('apps/reincarnation/seats.py', 'Soul.all_objects', 1, 'PK', 'CONTEXT', "grab: the signed-in soul's own row by pk, before any lock; read again under Soul.lock"),

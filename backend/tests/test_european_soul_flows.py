@@ -10,10 +10,12 @@ from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
+from apps.disposition import expiry
 from apps.disposition.models import Disposition
 from apps.events.models import SoulEvent
 from apps.judgment import claims
 from apps.judgment.models import Judgment
+from apps.notifications.models import UserNotification
 from apps.realms.models import Realm, SoulPathEntry
 from apps.realms.path import SoulPathService
 from apps.souls.models import Soul, SoulState
@@ -159,6 +161,33 @@ def test_a_heresy_registered_while_a_purgatory_review_runs_keeps_the_soul_there(
     _pass(ApprovalWorkflow.objects.get(pk=flow.pk))
     assert SoulPathEntry.all_objects.get(soul_id=soul.pk, left_at__isnull=True).realm.realm_code == "EU_PURGATORY"
     assert not _events(soul, "PURGATORY_ASCENDED").exists()
+
+
+def test_a_term_served_out_ends_the_purgatory_review_still_running(eu, django_capture_on_commit_callbacks):
+    """It used to stay IN_PROGRESS for a soul in heaven, every stop still approvable to no effect (复查 3 小4)."""
+    michael = sp.officer("eu_review_judge", "JUDGE", eu)
+    starter = sp.officer("eu_review_starter", "MODERATOR", eu)
+    soul = _standing_in(eu, "EU_PURGATORY", "PURGATORY", sentence_years=1)
+    _realm(eu, "EU_HEAVEN", "BLISS")
+    flow = _start(soul, "PURGATORY_REVIEW")
+    ApprovalWorkflow.objects.filter(pk=flow.pk).update(create_user=starter)
+    ApprovalNode.objects.filter(pk=flow.current_node_id).update(
+        approver_type="ROLE", approver_role="JUDGE", approver_actor=None)
+    term = Disposition.objects.get(soul=soul)
+    with django_capture_on_commit_callbacks(execute=True):
+        assert expiry.ascend_from_purgatory(term, via="TERM_SERVED")
+    flow = ApprovalWorkflow.objects.get(pk=flow.pk)
+    assert (flow.status, flow.end_reason, flow.current_node_id) == ("CANCELLED", "TERM_SERVED", None)
+    assert not flow.nodes.filter(status="PENDING").exists()
+    told = UserNotification.objects.filter(params__kind="workflow_purgatory_served").values_list("user_id", flat=True)
+    assert set(told) == {michael.pk, starter.pk}
+
+
+def test_an_approved_purgatory_review_still_completes(eu):
+    soul = _standing_in(eu, "EU_PURGATORY", "PURGATORY")
+    _realm(eu, "EU_HEAVEN", "BLISS")
+    _pass(_start(soul, "PURGATORY_REVIEW"))
+    assert _events(soul, "PURGATORY_ASCENDED").get().payload["via"] == "PURGATORY_REVIEW"
 
 
 def test_the_approver_of_a_heresy_trial_rules_on_the_repentance_too(eu):

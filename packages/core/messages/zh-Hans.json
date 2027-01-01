@@ -7855,6 +7855,10 @@
     "judgment_sealed_for_you": {
       "title": "案件已由别人落印",
       "body": "你认领的案件 {{soul}} 已由 {{by}} 落印。"
+    },
+    "workflow_purgatory_served": {
+      "title": "炼狱复核已结束",
+      "body": "灵魂「{{soul}}」炼狱刑期已满，已升入天堂。审批流「{{workflow}}」随之结束，不必再批。"
     }
   },
   "social_moderation": {

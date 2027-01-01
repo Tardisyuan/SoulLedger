@@ -181,7 +181,7 @@ class JudgmentSerializer(ArchiveSerializerMixin, FieldPermissionMixin, SoulField
     # 认领 / 暂缓(apps/judgment/claims.py)。全部只读:只有那几个动作能写,它们在行锁下写。
     claimed_by_name = serializers.SerializerMethodField()
     deferred_by_name = serializers.SerializerMethodField()
-    # 落印的官员:判官没有关联神祇(`judge` 为空)时,文书与案卷落他的名字。
+    # 落印的官员。判官没有关联神祇(`judge` 为空)时 `judge_name` 也写他(`to_representation`)。
     concluded_by_name = serializers.SerializerMethodField()
     # 官员端「{name}请求改派」那一行要名字(Design 第四十批 O-a)。
     reassign_requested_by_name = serializers.SerializerMethodField()
@@ -447,6 +447,9 @@ class JudgmentSerializer(ArchiveSerializerMixin, FieldPermissionMixin, SoulField
                           "reassign_requested_by", "reassign_requested_by_name"):
                 if field in data:
                     data[field] = None
+        # 没关联神祇的判官落的印,判官就是落印的人(复查 2 小17):文书、案卷、导出同一个名字。没有殿的管理员代办的不算。
+        if "judge_name" in self.fields and instance.judge_id is None and not instance.sealed_on_behalf:
+            data["judge_name"] = data.get("concluded_by_name")
         return data
 
     def validate_soul(self, value):

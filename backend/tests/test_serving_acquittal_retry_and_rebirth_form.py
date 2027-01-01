@@ -327,6 +327,7 @@ def test_without_an_application_the_merit_balance_suggests_and_another_path_need
     refused = _reborn(client, soul, rebirth_form="ASURA")
     assert (refused.status_code, refused.data["code"], refused.data["suggested_form"]) == (
         400, "rebirth_form_reason_required", "HUMAN")
+    assert refused.data["desired_form"] is None  # was the string "None", which the page printed (复查 3 小3)
     response = _reborn(client, soul, rebirth_form="ASURA", rebirth_form_reason="常怀忌慢")
     assert (response.status_code, response.data["rebirth_form"]) == (201, "ASURA")
 

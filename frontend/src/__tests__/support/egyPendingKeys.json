@@ -365,6 +365,8 @@
   "official_notify.workflow_finished_passed.title",
   "official_notify.workflow_finished_rejected.body",
   "official_notify.workflow_finished_rejected.title",
+  "official_notify.workflow_purgatory_served.body",
+  "official_notify.workflow_purgatory_served.title",
   "org.form.code_taken",
   "permission.ask_system_admin",
   "permission.names.cross_judgment.export",

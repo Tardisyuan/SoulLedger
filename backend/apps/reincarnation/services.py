@@ -111,19 +111,15 @@ def rebirth_form_for(soul, requested=None) -> str:
     return RebirthForm.OTHER
 
 
-class RebirthFormReasonRequired(APIException):
+class RebirthFormReasonRequired(Problem):
     """官员办转世选的道与灵魂已批准申请里的意愿不同,却没写原因(用户 2026-10-29):400,什么都不写。
     没有申请的灵魂,与系统按功过建议的道不同也一样(用户 2027-01-01):`desired_form` 为 null,看 `suggested_form`。
     写了原因就照官员选的办,原因与灵魂所愿一起记进 REINCARNATION_COMPLETED 的 payload(留痕)。"""
 
-    status_code = 400
-    default_code = "rebirth_form_reason_required"
-
     def __init__(self, desired, suggested, chosen):
         asks = f"The soul's approved application asks for {desired}" if desired else f"The merit balance suggests {suggested}"
-        super().__init__({"code": "rebirth_form_reason_required", "desired_form": desired, "suggested_form": suggested,
-                          "rebirth_form": chosen,
-                          "detail": f"{asks}; give a reason for {chosen} (rebirth_form_reason)."})
+        super().__init__(400, "rebirth_form_reason_required", f"{asks}; give a reason for {chosen} (rebirth_form_reason).",
+                         desired_form=desired, suggested_form=suggested, rebirth_form=chosen)
 
 
 class RebirthFormRequired(Problem):

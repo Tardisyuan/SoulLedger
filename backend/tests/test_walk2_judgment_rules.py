@@ -212,6 +212,25 @@ def test_a_rehearing_that_needs_no_consent_is_not_asked_for(cn, judge):
     assert (early.status_code, early.data["code"]) == (409, "rehearing_needs_no_consent")
 
 
+def test_a_judge_who_acts_as_no_deity_is_named_as_the_judge(cn, judge):
+    """R2-小17: `judge_name` stayed null, and the export's Judge column empty. A seal set on the hall's behalf by an
+    administrator without one is not its judge's."""
+    case, on_behalf = (sp.open_case(cn)[1] for _ in range(2))
+    for each in (case, on_behalf):
+        conclude(each, Verdict.FAILED, "判", by=judge)
+    Judgment.all_objects.filter(pk=on_behalf.pk).update(sealed_on_behalf=True)
+    client = officer_client(judge)
+    name = judge.display_name or judge.username
+
+    def named(pk):
+        return client.get(f"/api/v1/judgment/{pk}/").data["judge_name"]
+
+    assert named(case.pk) == name
+    assert not named(on_behalf.pk)
+    rows = b"".join(client.get("/api/v1/judgment/export/")).decode()
+    assert name in rows
+
+
 def test_the_claimant_hears_that_someone_else_sealed_the_case(cn, judge, django_capture_on_commit_callbacks):
     """R2-新13. Sealing one's own case tells nobody."""
     def sealed_for(user):

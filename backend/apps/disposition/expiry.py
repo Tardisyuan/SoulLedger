@@ -347,6 +347,10 @@ def ascend_from_purgatory(disposition, *, via: str) -> bool:
             "through": summit.realm_code if summit is not None else "",
             "waters": ["LETHE", "EUNOE"] if summit is not None else [],
         })
+        if via == "TERM_SERVED":
+            from apps.workflow.subjects import end_purgatory_reviews  # cycle: subjects imports this module
+
+            end_purgatory_reviews(soul)
     return True
 
 
