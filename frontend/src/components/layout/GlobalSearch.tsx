@@ -11,6 +11,7 @@ import { useTenantNames } from "@soulledger/core/hooks/useTenants";
 import { citationOf } from "@soulledger/core/config/statuteCitation";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { useTenant } from "@/src/contexts/TenantContext";
+import { useOfflineRefusal } from "@/src/hooks/useOfflineRefusal";
 import { usePermissions } from "@/src/hooks/usePermissions";
 import { isDirectory, type SidebarMenu } from "@/src/hooks/useSidebarMenus";
 import { menuTranslationKey } from "@/src/lib/menuI18n";
@@ -118,6 +119,7 @@ export function GlobalSearch({ menus }: { menus: readonly SidebarMenu[] }) {
   const { t, locale } = useI18n();
   const { user } = useTenant();
   const router = useRouter();
+  const refuseOffline = useOfflineRefusal();
   // 审判与律条要 judgment.read,灵魂要 soul.read:不持码就不发(rbac-web L-6),那一组也不出现 —— 与 403 时一样。
   const { hasPermission, isAdmin } = usePermissions();
   const allowed: Partial<Record<Kind, boolean>> = { judgment: hasPermission("judgment.read"), soul: hasPermission("soul.read"), statute: hasPermission("judgment.read"), user: hasPermission("user.manage"), hall: isAdmin };
@@ -228,6 +230,8 @@ export function GlobalSearch({ menus }: { menus: readonly SidebarMenu[] }) {
       option.run();
       return;
     }
+    // 断网:说一句,面板与输入都留着,联网后再按一次。
+    if (!newTab && refuseOffline()) return;
     if (option.recent) {
       pushRecent(user?.id, option.recent);
       setRecent(readRecent(user?.id));

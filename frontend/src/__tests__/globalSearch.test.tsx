@@ -17,6 +17,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { GlobalSearch } from "@/src/components/layout/GlobalSearch";
 import { useShellCommands } from "@/src/lib/shellCommands";
 import type { SidebarMenu } from "@/src/hooks/useSidebarMenus";
+import { mockShowToast } from "./support/mocks";
 import { tZh } from "./support/zhBundle";
 
 jest.mock("@soulledger/core/api", () => ({
@@ -31,6 +32,7 @@ const mockPush = jest.fn();
 jest.mock("next/navigation", () => ({ useRouter: () => ({ push: mockPush }) }));
 let mockUser: { id: number; role?: string; permissions?: string[] } | null = { id: 7, role: "ADMIN" };
 jest.mock("@/src/contexts/TenantContext", () => ({ useTenant: () => ({ user: mockUser }) }));
+jest.mock("@/src/contexts/ToastContext", () => require("./support/mocks").toastMock());
 jest.mock("@/src/contexts/I18nContext", () => require("./support/mocks").i18nMock({ actual: true, zh: "stable", locale: "zh-Hans", formatDate: String, formatDateTime: String, hydrated: true }));
 
 const page = <T,>(results: T[], count = results.length) => ({ data: { count, next: null, previous: null, results } });
@@ -247,6 +249,28 @@ describe("全局搜索", () => {
     fireEvent.keyDown(input(), { key: "Enter" });
     expect(mockPush).toHaveBeenCalledWith("/souls/s1");
     openSpy.mockRestore();
+  });
+
+  it("断网:↵ 与点选都不跳,说一句,面板与输入都留着、不记进最近打开;联网后再按一次就打开", async () => {
+    const online = (on: boolean) => Object.defineProperty(window.navigator, "onLine", { configurable: true, get: () => on });
+    renderSearch();
+    await open();
+    await search("魂");
+    await waitFor(() => expect(options()).toHaveLength(4));
+    try {
+      online(false);
+      fireEvent.keyDown(input(), { key: "Enter" });
+      fireEvent.mouseDown(options()[1]);
+      expect(mockPush).not.toHaveBeenCalled();
+      expect(mockShowToast).toHaveBeenCalledTimes(2);
+      expect(mockShowToast).toHaveBeenCalledWith(tZh("connection.offline_link"), "info");
+      expect(input()).toHaveValue("魂");
+      expect(JSON.stringify({ ...window.localStorage })).not.toContain("/judgment/j1");
+    } finally {
+      online(true);
+    }
+    fireEvent.keyDown(input(), { key: "Enter" });
+    expect(mockPush).toHaveBeenCalledWith("/judgment/j1");
   });
 
   it("最近打开:没输入时列出(按用户存),带类型;没有记录只显示提示行", async () => {

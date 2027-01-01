@@ -5,6 +5,7 @@ import { useI18n } from "@/src/contexts/I18nContext";
 import { useTenant } from "@/src/contexts/TenantContext";
 import { onThrottled } from "@soulledger/core/api/client";
 import { useToast } from "@/src/contexts/ToastContext";
+import { useOfflineRefusal } from "@/src/hooks/useOfflineRefusal";
 import { useWebSocket } from "@/src/contexts/WebSocketContext";
 
 /**
@@ -91,27 +92,23 @@ export function useBrowserOffline(): boolean {
 }
 
 /**
- * 断网时点站内链接,Next 取不到页面数据就退回整页跳转,落到浏览器的错误页,原页没保存的内容一起丢掉。
- * 断网期间在捕获阶段拦下站内链接并说一句;新标签页、下载与页内锚点不拦。
+ * 断网期间在捕获阶段拦下站内链接(`useOfflineRefusal`);新标签页、下载与页内锚点不拦。
  */
 export function useOfflineNavigationGuard() {
-  const { t } = useI18n();
-  const { showToast } = useToast();
-  const offline = useBrowserOffline();
+  const refuseOffline = useOfflineRefusal();
   useEffect(() => {
-    if (!offline) return;
     const onClick = (event: MouseEvent) => {
       const link = (event.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
       if (!link || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       if ((link.target && link.target !== "_self") || link.hasAttribute("download") || link.origin !== window.location.origin) return;
       if (link.hash && link.pathname === window.location.pathname && link.search === window.location.search) return;
+      if (!refuseOffline()) return;
       event.preventDefault();
       event.stopPropagation();
-      showToast(t("connection.offline_link"), "info");
     };
     document.addEventListener("click", onClick, true);
     return () => document.removeEventListener("click", onClick, true);
-  }, [offline, showToast, t]);
+  }, [refuseOffline]);
 }
 
 /** 写操作被通用限流挡下(429 `throttled`)时,说太频繁、还要等多久;各按钮自己的「…失败」照旧。 */
