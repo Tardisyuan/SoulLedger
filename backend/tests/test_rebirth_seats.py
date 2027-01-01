@@ -417,6 +417,20 @@ def test_with_a_place_on_its_own_path_a_written_reason_is_enough(cn_tenant, admi
     assert officer.post(REBORN, {**body, "rebirth_form_reason": "改道"}, format="json").status_code == 201
 
 
+def test_who_arrives_while_the_door_is_being_opened_still_gets_the_place(cn_tenant, at):
+    """Red on real PostgreSQL once (2027-01-01): of two at the same moment one reads "busy", the other "full"."""
+    from apps.core.cache import data_cache
+
+    (_, first), (_, second) = (_approved(cn_tenant, name, day) for name, day in (("甲", 1), ("乙", 2)))
+    _limit(cn_tenant, 2)
+    door = f"rebirth-room:{cn_tenant.pk}:HUMAN:{int(OPEN.timestamp() // seats.BATCH_SECONDS)}"
+    data_cache.set(door, 1, 10)  # somebody else is counting the places
+    assert first.post(SEAT).data["code"] == "rebirth_grab_busy"
+    data_cache.delete(door)
+    assert second.post(SEAT).data["code"] == "rebirth_grab_full"
+    assert first.post(SEAT).status_code == 200
+
+
 @pytest.mark.skipif(connection.vendor == "sqlite", reason="Requires real row-level locking (select_for_update)")
 @pytest.mark.django_db(transaction=True)
 def test_two_souls_at_once_cannot_both_take_the_last_place(cn_tenant, at):
@@ -424,6 +438,15 @@ def test_two_souls_at_once_cannot_both_take_the_last_place(cn_tenant, at):
 
     clients = {name: _approved(cn_tenant, name, day)[1] for name, day in (("甲", 1), ("乙", 2))}
     _limit(cn_tenant, 2)
-    results = _race({name: (lambda c=c: c.post(SEAT).status_code) for name, c in clients.items()})
+
+    def press(client):
+        """Like the App: told others are before it, the soul asks again."""
+        for _ in range(10):
+            res = client.post(SEAT)
+            if res.data.get("code") != "rebirth_grab_busy":
+                break
+        return res.status_code
+
+    results = _race({name: (lambda c=c: press(c)) for name, c in clients.items()})
     assert sorted(results.values()) == [200, 409], results
     assert RebirthApplication.objects.filter(seat_source="GRAB").count() == 1

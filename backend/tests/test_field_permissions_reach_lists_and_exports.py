@@ -96,7 +96,7 @@ def test_the_soul_column_of_another_export_follows_the_soul_rule(hall):
     assert _csv_row(judge, "/api/v1/judgment/export/", "Case ID", case_id)["Soul"] == "Ruled Soul"
     _hide_from_judges()
     row = _csv_row(judge, "/api/v1/judgment/export/", "Case ID", case_id)
-    assert row["Soul"] == "" and row["Court"] == "第一殿"
+    assert row["Soul"] == "" and row["Court"] == "First Court"
 
 
 def test_karma_nulls_the_hidden_keys_and_the_reading_scores(hall):

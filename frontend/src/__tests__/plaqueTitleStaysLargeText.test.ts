@@ -49,7 +49,7 @@ function weight(name: string): number {
 
 /** PageShell.tsx 里每个字面 `<h1 className="…">`:它的 `text-*` 档名与整串类名。 */
 function titles(): { name: string; line: string }[] {
-  return [...SHELL.matchAll(/<h1 className="([^"]*)"/g)]
+  return [...SHELL.matchAll(/<h1 [^\n]*?className="([^"]*)"/g)]
     .map((m) => ({ line: m[1], name: /(?<![\w-])text-(?!\[)([a-z0-9-]+)\b/.exec(m[1])?.[1] }))
     .filter((t): t is { name: string; line: string } => t.name !== undefined);
 }

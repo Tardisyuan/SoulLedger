@@ -10,18 +10,20 @@ CODE, OLD, NEW = "GR_PLATO_MEADOW", "岔路口草地", "岔路口的草地"
 
 
 def _rename(apps, schema_editor, old, new):
-    if not placed_here(schema_editor, apps, "realms.Realm"):
-        return
     Realm = apps.get_model("realms", "Realm")
     rows = Realm._base_manager.using(schema_editor.connection.alias)
     rows.filter(realm_code=CODE, name_local=old).update(name_local=new)
 
 
 def forwards(apps, schema_editor):
+    if not placed_here(schema_editor, apps, "realms.Realm"):
+        return
     _rename(apps, schema_editor, OLD, NEW)
 
 
 def backwards(apps, schema_editor):
+    if not placed_here(schema_editor, apps, "realms.Realm"):
+        return
     _rename(apps, schema_editor, NEW, OLD)
 
 
