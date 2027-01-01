@@ -432,9 +432,9 @@ export function PageHead({
       <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
         {/* 两个字面 `<h1>` 各写自己的档,PageShell.test 的「页面标题」逐个读它们。 */}
         {kind === "dossier" ? (
-          <h1 className="font-title text-dossier text-[oklch(var(--color-ink))] flex-1 min-w-0 basis-60 [overflow-wrap:anywhere]">{title}</h1>
+          <h1 title={typeof title === "string" ? title : undefined} className="font-title text-dossier text-[oklch(var(--color-ink))] flex-1 min-w-0 basis-60 [overflow-wrap:anywhere] line-clamp-3">{title}</h1>
         ) : (
-          <h1 className="font-title text-head text-[oklch(var(--color-ink))] flex-1 min-w-0 basis-60 [overflow-wrap:anywhere]">{title}</h1>
+          <h1 title={typeof title === "string" ? title : undefined} className="font-title text-head text-[oklch(var(--color-ink))] flex-1 min-w-0 basis-60 [overflow-wrap:anywhere] line-clamp-3">{title}</h1>
         )}
         {actions ? (
           <div data-page-shell-actions="" className="[--button-fill:oklch(var(--color-canvas))] max-w-full shrink-0 ml-auto flex flex-wrap items-center gap-2">

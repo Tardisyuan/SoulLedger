@@ -34,7 +34,7 @@ from apps.souls.dates import (
 )
 from apps.souls.fields import HistoricalDateField
 from apps.souls.models import CIVILIZATION_TENANT, Civilization, Soul, SoulState
-from apps.souls.names import NameField
+from apps.souls.names import NAME_MAX, NameField
 from apps.souls.record_models import DEMERIT_CATEGORIES, MERIT_CATEGORIES, RecordCategory, RecordType, SoulRecord
 from apps.tenants.models import Tenant
 
@@ -817,6 +817,19 @@ class SoulSerializer(ArchiveSerializerMixin, FieldPermissionMixin, serializers.M
     owner_org = owner_org_field()
     owner_org_name = serializers.CharField(source="owner_org.name", read_only=True, default=None)
     owner_org_name_en = serializers.CharField(source="owner_org.name_en", read_only=True, default=None)
+
+    def _within_name_max(self, field, value):
+        """`NAME_MAX` for a name being written; one stored longer before the limit may be sent back unchanged."""
+        if len(value) > NAME_MAX and value != getattr(self.instance, field, None):
+            raise serializers.ValidationError(
+                serializers.CharField.default_error_messages["max_length"].format(max_length=NAME_MAX), code="max_length")
+        return value
+
+    def validate_name(self, value):
+        return self._within_name_max("name", value)
+
+    def validate_birth_name(self, value):
+        return self._within_name_max("birth_name", value)
 
     def validate_owner_org(self, value):
         if self.instance is None and self._creates_for_any_hall():

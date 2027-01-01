@@ -167,6 +167,9 @@ describe("PageShell · 页头两行", () => {
     const { container: dossier } = render(<PageShell title="赵志强" kind="dossier">body</PageShell>);
     expect(dossier.querySelectorAll("h1")).toHaveLength(1);
     expect(dossier.querySelector("h1")!.className).toMatch(/\btext-dossier\b/);
+    // A very long name does not take a dozen lines; the whole of it is in the tooltip.
+    for (const h1 of [h1s[0], dossier.querySelector("h1")!]) expect(h1).toHaveClass("line-clamp-3");
+    expect(dossier.querySelector("h1")).toHaveAttribute("title", "赵志强");
   });
 
   it("标题上方那行是等宽小字(`.page-head-meta`,mono 12/18),不再是 v3 的 text-2xs uppercase 眉题", () => {

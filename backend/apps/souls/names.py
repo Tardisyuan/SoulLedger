@@ -7,6 +7,10 @@ import re
 
 from rest_framework import serializers
 
+#: 新写的名字最长多少字。列宽仍是 255(已有的长名照旧留着、照旧能改别的栏);150 容得下最长的真名
+#: (毕加索的洗礼名约 120 字),再长的在名册里只会把别的列挤出屏幕(R2-新8)。
+NAME_MAX = 150
+
 _SPACES = re.compile(r"[\t\n\v\f\r\x85\u2028\u2029]+")
 _INVISIBLE = re.compile(r"[\x01-\x1f\x7f-\x9f\u061c\u200b\u200e\u200f\u202a-\u202e\u2060-\u206f\ufeff]")
 

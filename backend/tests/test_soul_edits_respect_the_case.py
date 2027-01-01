@@ -10,6 +10,7 @@ from apps.dispatch.models import CaptureStatus, CaptureWarrant
 from apps.events.models import SoulEvent
 from apps.judgment import claims
 from apps.souls.models import Soul, SoulState
+from apps.souls.names import NAME_MAX
 from apps.souls.record_models import SoulRecord
 from tests.city_god_support import default_city_god
 from tests.soul_account_support import officer_client
@@ -285,3 +286,15 @@ def test_a_name_keeps_no_invisible_control_characters(cn_admin, given, kept):
     soul = Soul.objects.get(pk=res.data["id"])
     assert soul.name == kept
     assert _patch(cn_admin, soul, name="\u202e\u200b").status_code == 400  # nothing left of it
+
+
+def test_a_name_has_a_length_a_list_can_show_and_an_old_long_one_keeps_working(cn_tenant, cn_admin):
+    """R2-新8. The column holds 255; what is written now is capped at `NAME_MAX`."""
+    url = "/api/v1/souls/"
+    assert cn_admin.post(url, {"name": "甲" * NAME_MAX, "civilization": "CHINESE"}, format="json").status_code == 201
+    res = cn_admin.post(url, {"name": "甲" * (NAME_MAX + 1), "civilization": "CHINESE"}, format="json")
+    assert res.status_code == 400 and "name" in field_errors(res.data), res.data
+
+    old = Soul.objects.create(name="乙" * 255, tenant=cn_tenant)
+    assert _patch(cn_admin, old, name=old.name, description="改别的栏").status_code == 200
+    assert _patch(cn_admin, old, name="丙" * 200).status_code == 400

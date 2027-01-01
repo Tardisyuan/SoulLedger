@@ -490,7 +490,9 @@ function SoulsList() {
                 )}
                 <Link href={`/souls/${soul.id}`} className={ROW_LINK}>
                   {/* A field the caller's field permissions hide is absent from the row (P-11), not empty. */}
-                  {soul.name === undefined ? <MissingValue kind="unrecorded" reason={withheld} /> : soul.name}
+                  {soul.name === undefined ? <MissingValue kind="unrecorded" reason={withheld} /> : (
+                    <span className="block max-w-64 truncate" title={soul.name}>{soul.name}</span>
+                  )}
                 </Link>
                 {/* The drawer's trigger. The row stays one link to the full
                     record (click, middle-click, screen readers — unchanged);
