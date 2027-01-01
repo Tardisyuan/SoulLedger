@@ -39,6 +39,7 @@ viewset and fails if a tenant-bearing model's queryset does not pass through
 this module.
 """
 
+from django.contrib.auth.hashers import UNUSABLE_PASSWORD_PREFIX
 from django.db.models import Q
 
 ADMIN_ROLE = "ADMIN"
@@ -150,13 +151,17 @@ def reaches_hall(user, *tenant_ids) -> bool:
     return bool(wanted) and user_civilization_halls(user).filter(pk__in=wanted).exists()
 
 
+#: `User.has_usable_password()` as SQL: False until an invited officer sets a password, and after an administrator
+#: reset it until it is set again. Nobody can sign in as such an account.
+IN_SERVICE_Q = Q(is_active=True) & ~Q(password__startswith=UNUSABLE_PASSWORD_PREFIX)
+
+
 def hall_has_admin(tenant_id) -> bool:
     """An ADMIN bound to this hall who can sign in: one who has not accepted the invitation, or whose password was
     reset and not set again, is not in service yet."""
     from django.contrib.auth import get_user_model
 
-    admins = get_user_model().objects.filter(role=ADMIN_ROLE, tenant_id=tenant_id, is_active=True)
-    return any(admin.has_usable_password() for admin in admins)
+    return get_user_model().objects.filter(IN_SERVICE_Q, role=ADMIN_ROLE, tenant_id=tenant_id).exists()
 
 
 def may_act_for_hall(user, tenant_id) -> bool:

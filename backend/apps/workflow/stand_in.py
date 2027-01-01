@@ -3,7 +3,9 @@
 * A stop naming a deity no account acts as. A template names deities (转轮王, Christ, Osiris …) and
   `ApprovalNode.can_approve` compares `User.actor`: nobody at all could decide the stop, and a FINAL stop can neither
   be advanced nor escalated, so every original case ended there.
-* A stop of the role ADMIN (转生终审 / 申诉终审) in a hall with no active administrator (4-D4).
+* A stop of the role ADMIN (转生终审 / 申诉终审) in a hall with no administrator in service (4-D4). One who
+  was invited and has set no password yet is not (`IN_SERVICE_Q`, 2027-01-01): the flow waited on an account nobody
+  can sign in as.
 * 炼狱复核 and 封圣审查, whose stops are each decided by a different person (2-R10): one whose own officers have all
   decided another stop of the flow.
 
@@ -21,7 +23,7 @@ from __future__ import annotations
 from django.db.models import Q
 
 from apps.authentication.models import User
-from apps.core.tenant import ADMIN_ROLE, ADMIN_ROLES, hall_less_admins_q, is_admin, reaches_hall
+from apps.core.tenant import ADMIN_ROLE, ADMIN_ROLES, IN_SERVICE_Q, hall_less_admins_q, is_admin, reaches_hall
 from apps.perm.checker import check_permission
 
 #: `CaseType` values (this module is imported by the models): each stop of these flows by a different person.
@@ -31,10 +33,10 @@ BARRING_CASE_TYPES = (*DISTINCT_CASE_TYPES, "APPEAL")
 
 
 def holders(actor_id) -> list:
-    """The accounts that act as this deity and may approve at all (a guardian named Michael may not)."""
+    """The accounts in service that act as this deity and may approve at all (a guardian named Michael may not)."""
     if actor_id is None:
         return []
-    return [u for u in User.objects.filter(actor_id=actor_id, is_active=True).order_by("pk")
+    return [u for u in User.objects.filter(IN_SERVICE_Q, actor_id=actor_id).order_by("pk")
             if check_permission(u, "workflow.approve")]
 
 
@@ -82,8 +84,8 @@ def barred_from(node) -> set:
 
 
 def role_holders(node, role):
-    """The hall's active officers of `role` who may still decide this stop."""
-    return User.objects.filter(role=role, tenant_id=hall_of(node), is_active=True).exclude(
+    """The hall's officers of `role`, in service, who may still decide this stop."""
+    return User.objects.filter(IN_SERVICE_Q, role=role, tenant_id=hall_of(node)).exclude(
         pk__in=barred_from(node)).order_by("pk")
 
 
@@ -127,7 +129,7 @@ def deciders(node, *, actor_id=None, role=None) -> list:
         return found
     hall_id = hall_of(node)
     active = User.objects.filter(is_active=True).exclude(pk__in={*used, concluder_id(node.workflow)} - {None}).order_by("pk")
-    return (list(active.filter(role__in=ADMIN_ROLES, tenant_id=hall_id).exclude(tenant_id=None))
+    return (list(active.filter(IN_SERVICE_Q, role__in=ADMIN_ROLES, tenant_id=hall_id).exclude(tenant_id=None))
             or list(active.filter(hall_less_admins_q(hall_id))))
 
 
@@ -136,7 +138,7 @@ def candidates_q(workflows) -> Q:
     half of `may_stand_in`, for the lists that narrow before asking `can_approve`."""
     named = set(workflows.filter(current_node__approver_type="ACTOR", current_node__approver_actor_id__isnull=False)
                 .order_by().values_list("current_node__approver_actor_id", flat=True).distinct())
-    staffed = list(User.objects.filter(role=ADMIN_ROLE, is_active=True, tenant__isnull=False)
+    staffed = list(User.objects.filter(IN_SERVICE_Q, role=ADMIN_ROLE, tenant__isnull=False)
                    .order_by().values_list("tenant_id", flat=True).distinct())
     return (Q(current_node__approver_actor_id__in=[pk for pk in named if not holders(pk)])
             | Q(case_type__in=BARRING_CASE_TYPES)

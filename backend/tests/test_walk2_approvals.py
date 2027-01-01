@@ -6,6 +6,7 @@ import pytest
 from django.apps import apps as django_apps
 from django.utils import timezone
 
+from apps.actors.models import Actor
 from apps.audit.models import AuditLog
 from apps.authentication.models import User
 from apps.disposition.expiry import has_served_a_tenth
@@ -67,6 +68,44 @@ def test_a_hall_that_has_an_administrator_keeps_its_own_stop():
     assert final.can_approve(system) is False
     assert _decide(admin, final).status_code == 200
     assert not AuditLog.objects.filter(resource="workflow.stand_in").exists()
+
+
+def test_an_administrator_who_never_signed_in_does_not_hold_the_stop():
+    """2027-01-01. Mutation: `is_active=True` instead of `IN_SERVICE_Q` -> the one above gets a 403, and the stop waits
+    on an account nobody can sign in as."""
+    hall = sp.tenant("EU_HEAVEN_HELL")
+    system, invited = sp.officer("w2_system", "SYSTEM_ADMIN", None), sp.officer("w2_invited", "ADMIN", hall)
+    invited.set_unusable_password()
+    invited.save(update_fields=["password"])
+    flow, [final] = _flow(hall, "ADMIN")
+    told = WorkflowService.designated_users(final, hall.pk)
+    assert system in told and invited not in told
+    todo = officer_client(system).get("/api/v1/officer-app/todo/?kind=approval&offset=0").data
+    assert [row["id"] for row in todo["items"]] == [str(flow.pk)]
+
+    # The invitation accepted, the stop is the hall's own again.
+    invited.set_password("x")
+    invited.save(update_fields=["password"])
+    assert final.can_approve(system) is False and final.can_approve(invited) is True
+    assert set(WorkflowService.designated_users(final, hall.pk)) == {invited}
+
+    invited.set_unusable_password()
+    invited.save(update_fields=["password"])
+    assert _decide(system, final).status_code == 200
+    assert AuditLog.objects.filter(resource="workflow.stand_in", user=system).count() == 1
+
+
+def test_a_deity_only_an_invited_officer_acts_as_is_nobodys():
+    hall = sp.tenant("EU_HEAVEN_HELL")
+    actor = Actor.objects.first() or Actor.objects.create(name="代审神", civilization="EUROPEAN")
+    system, judge = sp.officer("w2_system", "SYSTEM_ADMIN", None), sp.officer("w2_judge", "JUDGE", hall, actor=actor)
+    _flow_, [final] = _flow(hall, "JUDGE")
+    final.approver_type, final.approver_actor = "ACTOR", actor
+    final.save(update_fields=["approver_type", "approver_actor"])
+    assert final.can_approve(system) is False
+    judge.set_unusable_password()
+    judge.save(update_fields=["password"])
+    assert final.can_approve(system) is True
 
 
 def test_a_stop_of_another_role_waits_for_that_role():
