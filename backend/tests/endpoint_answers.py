@@ -24,9 +24,9 @@ from django.urls import get_resolver, reverse
 #: Response keys whose value is the moment of the request, not data: the clock, and a problem response's
 #: `instance` (the request's trace id).
 VOLATILE = {"as_of", "generated_at", "server_time", "now", "instance"}
-#: Endpoints whose GET writes the row it answers with (each request is rolled back, so each makes a new one):
-#: the keys that are new every time.
-WRITES_ON_READ = {"social-profile-me": {"id"}}
+#: Endpoints whose GET writes the row it answers with (each request is rolled back, so each makes a new one), or
+#: measures the machine, this request included: the keys that are new every time.
+WRITES_ON_READ = {"social-profile-me": {"id"}, "scheduler-job-system-status": {"redis", "requests"}}
 
 
 # ---- endpoints, from the URLconf ------------------------------------------------------------------------
