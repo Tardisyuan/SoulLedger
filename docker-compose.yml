@@ -206,8 +206,8 @@ services:
     # ~267 MB PSS for all three — 2 children fit production's 512m limit;
     # --max-memory-per-child (KiB) replaces a child that grew past ~200 MB
     # after its current task instead of letting the cgroup OOM-kill the lot.
-    # `-Q celery`: mail, push, webhooks and the frequent sweeps. The long jobs are celery-batch's
-    # (apps/scheduler/registry.py `route_task`): both workers must run, or one queue is never read.
+    # `-Q celery`: mail and the frequent sweeps. The long jobs are celery-batch's, push and webhooks are
+    # celery-outbound's (apps/scheduler/registry.py `route_task`): all three must run, or one queue is never read.
     command: celery -A config.celery worker -Q celery --loglevel=info --concurrency=2 --max-memory-per-child=200000
     # `docker stop` waits this long for the running tasks before it kills them (default 10 s).
     stop_grace_period: 2m
@@ -240,6 +240,26 @@ services:
     command: celery -A config.celery worker -Q batch --loglevel=info --concurrency=1 --disable-prefetch --max-memory-per-child=200000
     # A longer job is cut off here and runs again on its next schedule; the recalculation resumes from its cursor.
     stop_grace_period: 5m
+    volumes:
+      - media_files:/app/media
+    environment: *django-env
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A config.celery inspect ping -d celery@$$HOSTNAME --timeout 10"]
+      interval: 60s
+      timeout: 30s
+      retries: 3
+      start_period: 60s
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  celery-outbound:
+    logging: *logging
+    image: soulledger-backend
+    # Push, tenant webhooks and Matrix: calls to other people's servers. Apart from the mail, so that an address that
+    # does not answer delays only its own kind. This is the worker to scale (`--concurrency`, or more of them).
+    command: celery -A config.celery worker -Q outbound --loglevel=info --concurrency=2 --max-memory-per-child=200000
+    stop_grace_period: 2m
     volumes:
       - media_files:/app/media
     environment: *django-env

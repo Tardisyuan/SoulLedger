@@ -448,7 +448,9 @@ def request_cooldown_shortening(account, reason, desired_remaining_days=None):
     from apps.officer_app.push import notify_users
 
     # 本殿官员端的「待我处理」多了一件;决定不了的人(只有殿管理员能批,2027-01-01)在计数里是 0,不会被推。
-    notify_users(User.objects.filter(tenant_id=account.soul.home_tenant_id, is_active=True),
+    # 只取登记了手机的:同一张表里还有这个殿的全部灵魂账号。
+    notify_users(User.objects.filter(tenant_id=account.soul.home_tenant_id, is_active=True,
+                                     officer_push_devices__is_active=True).distinct(),
                  target={"kind": "cooldown", "id": str(shortening.id)})
     return shortening
 

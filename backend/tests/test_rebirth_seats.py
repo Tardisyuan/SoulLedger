@@ -424,6 +424,20 @@ def test_the_opening_is_pushed_once_to_the_souls_in_line(cn_tenant, at):
     assert seats.announce_opening(cn_tenant) == 2
 
 
+def test_the_opening_is_told_a_batch_of_phones_at_a_time(cn_tenant, at, monkeypatch):
+    for n, name in enumerate(("甲", "乙", "丙", "丁")):
+        soul, _ = _approved(cn_tenant, name, n + 1)
+        PushDevice.objects.create(account=SoulAccount.objects.get(soul=soul), soul=soul,
+                                  token=f"ExponentPushToken[{n}]", platform="ios", last_seen_at=timezone.now())
+    _limit(cn_tenant, 8)
+    at(OPEN - seats.PREQUEUE)
+    sent = []
+    monkeypatch.setattr(seats.push, "SEND_BATCH", 3)
+    monkeypatch.setattr(seats.push, "enqueue_on_commit", lambda ids: sent.append(len(ids)))
+    told = seats.announce_opening(cn_tenant)
+    assert sum(sent) == told == 4 and sent == [3, 1]
+
+
 def test_no_open_place_no_push(cn_tenant, at):
     _approved(cn_tenant, "甲", 1)
     _limit(cn_tenant, 1)  # the one place is the waiting half's

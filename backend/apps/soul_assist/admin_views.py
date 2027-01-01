@@ -325,7 +325,8 @@ class EvalRunListView(AdminView):
         run = evals.start(body.validated_data["confirm_token"], request.user)
         if run is None:
             return _error("确认已过期或已用过,请重新预估。", "invalid_confirm_token")
-        transaction.on_commit(lambda: run_eval.delay(run.pk))
+        # robust: the run exists; with the broker down it stays queued and `fail_stale` ends it, not a 500 here.
+        transaction.on_commit(lambda: run_eval.delay(run.pk), robust=True)
         return Response(EvalRunSerializer(run).data, status=status.HTTP_202_ACCEPTED)
 
 

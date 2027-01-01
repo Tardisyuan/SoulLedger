@@ -480,10 +480,15 @@ def announce_opening(hall) -> int:
     for form, limit in services.quota_of(hall).items():
         if left(hall, form, limit)["grab"] <= 0:
             continue
-        for application in waiting(hall, form).select_related("account"):
+        ready = []  # one message per SEND_BATCH phones, not one per soul; the front of the line goes first
+        for application in waiting(hall, form).select_related("account").iterator(chunk_size=500):
             ids = push.record_rebirth_grab_open(application, month)
-            push.enqueue_on_commit(ids)
+            ready += ids
             told += bool(ids)
+            if len(ready) >= push.SEND_BATCH:
+                push.enqueue_on_commit(ready)
+                ready = []
+        push.enqueue_on_commit(ready)
     return told
 
 

@@ -22,15 +22,20 @@ def test_long_work_goes_to_the_batch_queue(name):
     assert _queue(name) == registry.BATCH_QUEUE
 
 
-@pytest.mark.parametrize("name", ["authentication.send_reset_code_mail", "soul_push.send", "soul_push.sweep",
-                                  "events.deliver_webhook", "workflow.process_timeouts_for_tenant"])
-def test_mail_push_and_frequent_sweeps_stay_on_the_default_queue(name):
+@pytest.mark.parametrize("name", ["authentication.send_reset_code_mail", "soul_push.sweep",
+                                  "workflow.process_timeouts_for_tenant", "reincarnation.announce_grab_for_tenant"])
+def test_mail_and_frequent_sweeps_stay_on_the_default_queue(name):
     assert _queue(name) == registry.DEFAULT_QUEUE
+
+
+@pytest.mark.parametrize("name", ["soul_push.send", "events.deliver_webhook", "chat.sync_rooms"])
+def test_calls_to_outside_servers_do_not_wait_with_the_mail(name):
+    assert _queue(name) == registry.OUTBOUND_QUEUE
 
 
 def test_the_routed_names_are_real_tasks():
     app.loader.import_default_modules()
-    assert set(app.tasks) >= registry.BATCH_TASKS
+    assert set(app.tasks) >= registry.BATCH_TASKS | registry.OUTBOUND_TASKS | registry.PROMPT_TASKS
 
 
 def test_every_queue_has_a_worker_in_compose_and_every_worker_has_the_media():

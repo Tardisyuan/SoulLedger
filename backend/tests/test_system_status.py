@@ -43,7 +43,7 @@ def test_only_the_system_administrator_reads_it(system_admin):
     assert _client(hall_admin).get(URL).status_code == 403
     body = _client(system_admin).get(URL).json()
     assert body["redis"]["used"] > 0
-    assert {q["name"] for q in body["queues"]} == {"celery", "batch"}
+    assert {q["name"] for q in body["queues"]} == {"celery", "batch", "outbound"}
     assert len(body["requests"]) == 24
 
 

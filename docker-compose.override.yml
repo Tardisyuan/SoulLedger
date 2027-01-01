@@ -36,6 +36,10 @@ services:
     environment:
       DEBUG: "true"
 
+  celery-outbound:
+    environment:
+      DEBUG: "true"
+
   celery-beat:
     environment:
       DEBUG: "true"

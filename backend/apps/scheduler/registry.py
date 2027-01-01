@@ -126,8 +126,8 @@ REGISTRY: tuple[JobSpec, ...] = (
     # 还没办的。每天 00:10(UTC)。开抢是殿的时区每月 1 日 20:00;那之前这一条在每个时区都已在殿的 1 日跑过一次,所以先发排队的。幂等,漏跑一天由第二天补上。
     JobSpec("reincarnation.rebirth_seats_for_tenant", TENANT, "10 0 * * *", max_runtime=1800, critical=True),
     # 转生名额开抢提醒(用户 2027-01-01,apps/reincarnation/seats.py::announce_opening):殿的时区每月 1 日 19:50,候场页开的那一刻(开抢前 10 分钟,`PREQUEUE`)。
-    # 一个月对一份申请只推一次,重跑不重发。
-    JobSpec("reincarnation.announce_grab_for_tenant", TENANT, "50 19 1 * *", max_runtime=1800, hall_time=True),
+    # 一个月对一份申请只推一次,重跑不重发:19:55 再跑一次,补上 19:50 那次没跑成的。
+    JobSpec("reincarnation.announce_grab_for_tenant", TENANT, "50,55 19 1 * *", max_runtime=1800, hall_time=True),
     # 余额月快照(apps/ledger/snapshots.py):仪表盘「平均余额 · 较上月」的上月那一半。
     # 每天覆盖当月那一行,所以过去的月份留下的是它最后一天 23:55(殿的时区)的值;漏跑一天
     # 只是那个月停在前一天。一条聚合查询加一次 upsert。
@@ -237,15 +237,26 @@ def time_limits(key: str) -> dict:
 #: Two queues (2026-12-31): a nightly recalculation used to hold both worker slots while a password-reset mail, whose
 #: code lives 300 s, waited behind it. `batch` has a worker of its own (docker-compose.yml `celery-batch`); a worker
 #: started without `-Q` consumes both (settings.CELERY_TASK_QUEUES).
-DEFAULT_QUEUE, BATCH_QUEUE = "celery", "batch"
+DEFAULT_QUEUE, BATCH_QUEUE, OUTBOUND_QUEUE = "celery", "batch", "outbound"
 #: A registered job allowed this long is a batch job; the every-few-minutes sweeps (240 s) are not.
 BATCH_MIN_RUNTIME = 600
 #: Long tasks a person starts, not in REGISTRY.
 BATCH_TASKS = frozenset({"soul_assist.run_eval", "soul_accounts.build_data_export"})
+#: Calls to other people's servers, each able to wait out its 10 s timeout: one dead webhook address used to hold both
+#: slots the reset-code mail needs (2027-01-02).
+OUTBOUND_TASKS = frozenset({"events.deliver_webhook", "soul_push.send", "officer_app.send_todo_push",
+                            "chat.sync_rooms", "chat.deactivate_matrix"})
+#: Long by its time limit, but due at a minute: it must not wait behind a clean-up in the batch queue.
+PROMPT_TASKS = frozenset({"reincarnation.announce_grab_for_tenant"})
 
 
 def route_task(name, *_args, **_kwargs):
-    """settings.CELERY_TASK_ROUTES: long jobs to the batch queue, everything else to the default one."""
+    """settings.CELERY_TASK_ROUTES: long jobs to the batch queue, calls to outside servers to the outbound one,
+    everything else to the default one."""
+    if name in OUTBOUND_TASKS:
+        return {"queue": OUTBOUND_QUEUE}
+    if name in PROMPT_TASKS:
+        return None
     spec = _BY_KEY.get(name)
     if name in BATCH_TASKS or (spec is not None and spec.max_runtime >= BATCH_MIN_RUNTIME):
         return {"queue": BATCH_QUEUE}
