@@ -253,6 +253,7 @@ for (const [way, testId] of WAYS_IN) {
 }
 
 test("the seal goes once the console is under it, and Esc skips it", async ({ page }) => {
+  test.setTimeout(60000);
   await page.goto("/");
   await page.waitForLoadState("networkidle");
   // A slow machine, where the sign-in outlasts the seal: the seal used to go at 700 ms and leave the landing page up for
@@ -279,7 +280,9 @@ test("the seal goes once the console is under it, and Esc skips it", async ({ pa
   });
   await page.getByTestId("landing-card-cn").click();
   await expect(page.getByTestId("demo-entrance")).toBeVisible();
-  await expect(page.getByTestId("demo-entrance")).toHaveCount(0, { timeout: 6000 });
+  // Waited for, not timed: on a busy machine the throttled sign-in alone took 6.4–7.7 s, before and after the same
+  // change (2027-01-03). What is checked is what shows once the seal has gone.
+  await expect(page.getByTestId("demo-entrance")).toHaveCount(0, { timeout: 15000 });
   await expect(page).not.toHaveURL(/\/$/);
   await page.waitForTimeout(1000);
   // Frames after the seal went in which the landing page, or a route still waiting, was what showed.
