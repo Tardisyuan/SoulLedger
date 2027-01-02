@@ -10780,13 +10780,21 @@
         "inspector_go": "审核员入口"
       },
       "peek_title": "先看 30 秒",
-      "peek_sub": "四个画面，每张 7 秒，可左右翻",
+      "peek_sub": "从受审到转世，四张真实画面",
       "peek_frames": {
-        "bench": "审判台 · 落印",
-        "road": "行程",
-        "app": "灵魂端 App",
-        "farewell": "再会页"
+        "bench": "审案",
+        "road": "上路",
+        "app": "灵魂手机",
+        "rebirth": "转世"
       },
+      "peek_lines": {
+        "bench": "判官看完功过，写下判词，落印定案。",
+        "road": "灵魂照判决上路，走到哪一站一眼看得见。",
+        "app": "灵魂在自己的手机上看进度，给殿司写信。",
+        "rebirth": "刑期走完，带着前世的功过转去下一世。"
+      },
+      "peek_pause": "暂停",
+      "peek_resume": "继续播放",
       "peek_prev": "上一张",
       "peek_next": "下一张",
       "peek_done": "看完了，从第一步开始",

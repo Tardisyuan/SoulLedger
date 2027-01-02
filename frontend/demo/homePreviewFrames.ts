@@ -51,7 +51,7 @@ export const previewMode = ({ reduced, narrow }: { reduced: boolean; narrow: boo
 export const nextCiv = (skin: SealCiv): SealCiv => PREVIEW_ORDER[(PREVIEW_ORDER.indexOf(skin) + 1) % PREVIEW_ORDER.length];
 
 /** The 30-second look (§一.6): four frames, 7 s each. */
-export const PEEK_FRAMES = ["bench", "road", "app", "farewell"] as const;
+export const PEEK_FRAMES = ["bench", "road", "app", "rebirth"] as const;
 export const PEEK_MS = 7_000;
 /** The frame after `i` when stepping by `by` (±1), clamped at both ends: the look does not wrap. */
 export const peekStep = (i: number, by: number): number => Math.min(PEEK_FRAMES.length - 1, Math.max(0, i + by));

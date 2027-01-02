@@ -346,9 +346,7 @@ describe("scrim and the sheet radius (batch 55)", () => {
     expect(radiusOf(CSS, ".demo-home-card")).toBe("var(--radius-sheet)");
     expect(radiusOf(CSS, ".demo-peek")).toBe("var(--radius-sheet)");
     expect(radiusOf(CSS, ".demo-home-enter")).toBe("var(--radius-control)");
-    expect(radiusOf(CSS, ".demo-peek-sheet,\n.demo-peek-phone")).toBe("var(--radius-sheet)");
-    // The phone's own block (after the shared one) no longer overrides it with a literal.
-    expect(CSS.split(".demo-peek-phone {")[2]?.split("}")[0]).not.toMatch(/border-radius/);
+    expect(radiusOf(CSS, ".demo-peek-shot")).toBe("var(--radius-panel)");
     const demo = CSS.split("\n").filter((l) => /^\s*border-radius:\s*(14|8)px;/.test(l));
     expect(demo).toEqual([]);
   });

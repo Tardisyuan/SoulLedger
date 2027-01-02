@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { zh } from "../fixtures";
 import { clean, enter, expectSealHandedOver, handOff, recording, rows, watch, watchHandOff, type Role } from "./support";
 
 const SKINS: [string, Role][] = [["cn", "judge"], ["eu", "judge_eu"], ["eg", "judge_eg"], ["gr", "judge_gr"]];
@@ -489,7 +490,17 @@ test("home: 先看 30 秒 opens as an overlay and Escape closes it", async ({ pa
   await page.getByTestId("demo-home-peek-open").click();
   const peek = page.getByRole("dialog");
   await expect(peek).toBeVisible();
+  // One picture at a time, each a real file that loads; stepping moves to the next and the last one offers no further step.
+  const shown = peek.locator("[data-frame][aria-hidden=false]");
   await expect(peek.locator("[data-frame]")).toHaveCount(4);
+  for (const frame of ["bench", "road", "app", "rebirth"]) {
+    await expect(shown).toHaveCount(1);
+    await expect(shown).toHaveAttribute("data-frame", frame);
+    await expect.poll(() => shown.locator("img").evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(1440);
+    const next = peek.getByRole("button", { name: zh("demo.home.peek_next") });
+    if (frame === "rebirth") await expect(next).toBeDisabled();
+    else await next.click();
+  }
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("demo-home-peek")).toHaveCount(0);
   await expect(page.getByTestId("demo-home-peek-open")).toBeFocused();

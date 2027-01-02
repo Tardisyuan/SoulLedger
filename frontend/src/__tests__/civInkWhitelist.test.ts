@@ -59,7 +59,6 @@ const CSS_ALLOWED: Record<string, Kind> = {
   "app/globals.css :: .demo-home-feat": "CIV_PICK_CARD",
   "app/globals.css :: .demo-shape-walked, .demo-shape-ahead": "CIV_PICK_CARD",
   "app/globals.css :: .demo-shape-stop": "CIV_PICK_CARD",
-  "app/globals.css :: .demo-peek-accent": "CIV_PICK_CARD",
 };
 
 /** TS / TSX:「文件 :: 次数」→ 类。 */

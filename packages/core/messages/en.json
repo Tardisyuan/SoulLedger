@@ -10780,13 +10780,21 @@
         "inspector_go": "Moderator entrance"
       },
       "peek_title": "A 30-second look",
-      "peek_sub": "Four frames, 7 s each, swipe to browse",
+      "peek_sub": "From judgment to rebirth, in four real screens",
       "peek_frames": {
-        "bench": "The bench · sealing",
+        "bench": "Judgment",
         "road": "The road",
-        "app": "Soul app",
-        "farewell": "Farewell"
+        "app": "The soul's phone",
+        "rebirth": "Rebirth"
       },
+      "peek_lines": {
+        "bench": "The judge weighs merit against harm, writes the verdict and seals it.",
+        "road": "The soul sets out as sentenced, and every stop shows on the map.",
+        "app": "On its own phone the soul follows its progress and writes to the hall.",
+        "rebirth": "The sentence served, it goes on to the next life with its record carried over."
+      },
+      "peek_pause": "Pause",
+      "peek_resume": "Resume",
       "peek_prev": "Previous",
       "peek_next": "Next",
       "peek_done": "Done — start with step 1",

@@ -1,53 +1,18 @@
 "use client";
 
-import { useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { useRef, useState, type MouseEvent } from "react";
 import { Dialog } from "@base-ui/react/dialog";
-import { Seal } from "@/src/components/plaque/Seal";
 import { useI18n } from "@/src/contexts/I18nContext";
+import { useTheme } from "@/src/contexts/ThemeContext";
 import { useMedia } from "./HomePreview";
 import { PEEK_FRAMES, PEEK_MS, peekStep } from "./homePreviewFrames";
-import { RouteShape } from "./RouteShape";
-
-type Frame = (typeof PEEK_FRAMES)[number];
-
-/** The four frames, drawn by components (no screenshots): the bench's seal, the road, the soul's phone, the farewell. */
-function FrameArt({ frame }: { frame: Frame }) {
-  const { t } = useI18n();
-  const art: Record<Frame, ReactNode> = {
-    bench: (
-      <div className="flex items-center justify-center gap-4">
-        <div className="demo-peek-sheet flex flex-col gap-2 p-3" aria-hidden="true">
-          <span className="demo-peek-line w-16" />
-          <span className="demo-peek-line w-12" />
-          <span className="demo-peek-line w-16" />
-          <span className="demo-peek-line w-8" />
-        </div>
-        <Seal size={52} civ="cn" glyphs={null} decorative className="demo-peek-seal" />
-      </div>
-    ),
-    road: <RouteShape shape="line" className="h-auto w-full max-w-60" />,
-    app: (
-      <div className="demo-peek-phone flex flex-col gap-2 p-3" aria-hidden="true">
-        <span className="demo-peek-line demo-peek-accent w-12" />
-        <span className="demo-peek-line w-16" />
-        <span className="demo-peek-line w-12" />
-        <span className="demo-peek-line demo-peek-accent mt-auto w-16" />
-      </div>
-    ),
-    farewell: (
-      <div className="text-center">
-        <p className="m-0 font-title text-xl text-[oklch(var(--color-ink))]">{t("auth.goodbye.title")}</p>
-        <p className="m-0 mt-2 text-sm text-[oklch(var(--color-ink-muted))]">{t("auth.goodbye.line.cn")}</p>
-      </div>
-    ),
-  };
-  return <div className="flex h-40 items-center justify-center" data-civ="cn">{art[frame]}</div>;
-}
+import { langOf } from "./store";
 
 /**
- * 「先看 30 秒」(Design 第二十七批 §一.6): an overlay, mounted only while open. Four frames, 7 s each, with a progress
- * bar; prev / next; the last button is the page's primary action. Narrow: full screen, one frame at a time, swipe.
- * Focus trap and Escape come from Base UI's dialog (the same primitive as `BaseModal`).
+ * 「先看 30 秒」(Design 第二十七批 §一.6; redone 2027-01-03, user): an overlay, mounted only while open. One large picture at a
+ * time, 7 s each: the demo's own screens (`public/demo-peek`, one set per language and theme), each with one sentence on what
+ * happens there. It can be paused, stepped and swiped; the last button is the page's primary action. Narrow: full screen,
+ * the picture cropped to the part the sentence is about. Focus trap and Escape come from Base UI's dialog.
  */
 export function HomePeek({ open, onClose, onStart }: { open: boolean; onClose: () => void; onStart: (from: HTMLElement) => void }) {
   const { t } = useI18n();
@@ -75,15 +40,42 @@ export function HomePeek({ open, onClose, onStart }: { open: boolean; onClose: (
 }
 
 function PeekFrames({ onStart }: { onStart: (from: HTMLElement) => void }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const { theme } = useTheme();
   const reduced = useMedia("(prefers-reduced-motion: reduce)");
   const [at, setAt] = useState(0);
+  const [paused, setPaused] = useState(false);
   const swipe = useRef<number | null>(null);
   const step = (by: number) => setAt((i) => peekStep(i, by));
+  const last = at === PEEK_FRAMES.length - 1;
   return (
     <>
-      <ol
-        className="m-0 grid list-none grid-cols-1 gap-3 p-0 md:grid-cols-4"
+      <ol className="m-0 grid list-none grid-cols-4 gap-2 p-0">
+        {PEEK_FRAMES.map((frame, i) => (
+          <li key={frame} className="min-w-0">
+            <button
+              type="button"
+              aria-current={i === at ? "step" : undefined}
+              onClick={() => setAt(i)}
+              className="demo-peek-step flex min-h-11 w-full flex-col justify-center gap-2 text-left text-sm"
+            >
+              <span aria-hidden="true" className="demo-peek-progress">
+                <span
+                  key={i === at ? "run" : "rest"}
+                  className="demo-peek-progress-fill"
+                  data-run={i === at && !reduced ? "" : undefined}
+                  data-full={i < at || (i === at && reduced) ? "" : undefined}
+                  style={{ animationDuration: `${PEEK_MS}ms`, animationPlayState: paused ? "paused" : undefined }}
+                  onAnimationEnd={(e) => e.animationName === "demo-peek-progress" && !reduced && step(1)}
+                />
+              </span>
+              <span className="truncate">{t(`demo.home.peek_frames.${frame}`)}</span>
+            </button>
+          </li>
+        ))}
+      </ol>
+      <div
+        className="demo-peek-stage overflow-hidden"
         onPointerDown={(e) => (swipe.current = e.clientX)}
         onPointerUp={(e) => {
           const from = swipe.current;
@@ -91,36 +83,33 @@ function PeekFrames({ onStart }: { onStart: (from: HTMLElement) => void }) {
           if (from !== null && Math.abs(e.clientX - from) > 40) step(e.clientX < from ? 1 : -1);
         }}
       >
-        {PEEK_FRAMES.map((frame, i) => (
-          <li key={frame} data-frame={frame} aria-current={i === at ? "step" : undefined} className="demo-peek-tile flex min-w-0 flex-col gap-3 p-3">
-            <span aria-hidden="true" className="demo-peek-progress">
-              {i === at ? (
-                <span
-                  className="demo-peek-progress-fill"
-                  data-run={reduced ? undefined : ""}
-                  style={{ animationDuration: `${PEEK_MS}ms` }}
-                  onAnimationEnd={(e) => {
-                    if (e.animationName === "demo-peek-progress" && !reduced) step(1);
-                  }}
-                />
-              ) : (
-                <span className="demo-peek-progress-fill" data-full={i < at ? "" : undefined} />
-              )}
-            </span>
-            <button type="button" onClick={() => setAt(i)} className="flex flex-col gap-3 text-left">
-              <FrameArt frame={frame} />
-              <span className="text-sm text-[oklch(var(--color-ink))]">
-                <span className="text-[oklch(var(--color-ink-subtle))]">{i + 1}</span> {t(`demo.home.peek_frames.${frame}`)}
-              </span>
-            </button>
-          </li>
-        ))}
-      </ol>
-      <div className="flex flex-wrap items-center justify-end gap-3">
+        <div className="demo-peek-track flex" style={{ translate: `${-100 * at}% 0` }}>
+          {PEEK_FRAMES.map((frame, i) => (
+            <figure key={frame} data-frame={frame} aria-hidden={i !== at} className="m-0 w-full shrink-0">
+              <img
+                src={`/demo-peek/${frame}-${langOf(locale)}-${theme}.webp`}
+                alt=""
+                width={1440}
+                height={849}
+                draggable={false}
+                decoding="async"
+                className="demo-peek-shot block w-full object-cover"
+              />
+              <figcaption className="pt-4 font-title text-lg text-balance text-[oklch(var(--color-ink))]">{t(`demo.home.peek_lines.${frame}`)}</figcaption>
+            </figure>
+          ))}
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
+        {!reduced && (
+          <button type="button" disabled={last} onClick={() => setPaused((was) => !was)} className="demo-peek-nav mr-auto h-11 px-3 text-sm disabled:opacity-40">
+            {t(paused ? "demo.home.peek_resume" : "demo.home.peek_pause")}
+          </button>
+        )}
         <button type="button" disabled={at === 0} onClick={() => step(-1)} className="demo-peek-nav h-11 px-3 text-sm disabled:opacity-40">
           ← {t("demo.home.peek_prev")}
         </button>
-        <button type="button" disabled={at === PEEK_FRAMES.length - 1} onClick={() => step(1)} className="demo-peek-nav h-11 px-3 text-sm disabled:opacity-40">
+        <button type="button" disabled={last} onClick={() => step(1)} className="demo-peek-nav h-11 px-3 text-sm disabled:opacity-40">
           {t("demo.home.peek_next")} →
         </button>
         <button

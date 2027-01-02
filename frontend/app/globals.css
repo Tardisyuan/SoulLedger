@@ -3737,7 +3737,7 @@ li:last-child > .route-row {
 }
 /* 「先看 30 秒」浮层:宽 760;窄屏铺满,一次一帧。 */
 .demo-peek {
-  max-width: 760px;
+  max-width: 960px;
   max-height: 100dvh;
   overflow-y: auto;
   border: 1px solid oklch(var(--color-line));
@@ -3745,15 +3745,12 @@ li:last-child > .route-row {
   background: oklch(var(--color-surface-1));
   box-shadow: var(--shadow-overlay);
 }
-.demo-peek-tile {
-  transition: border-color, box-shadow;
-  transition-duration: var(--transition-duration-state);
-  border: 1px solid oklch(var(--color-line));
-  border-radius: 10px;
+.demo-peek-step {
+  color: oklch(var(--color-ink-subtle));
+  transition: color var(--transition-duration-state) var(--ease-standard);
 }
-.demo-peek-tile[aria-current] {
-  border-color: oklch(var(--color-ink));
-  box-shadow: inset 0 0 0 1px oklch(var(--color-ink));
+.demo-peek-step[aria-current] {
+  color: oklch(var(--color-ink));
 }
 .demo-peek-progress {
   position: relative;
@@ -3780,31 +3777,25 @@ li:last-child > .route-row {
     transform: none;
   }
 }
-.demo-peek-sheet,
-.demo-peek-phone {
-  border: 1px solid oklch(var(--color-line-strong));
-  border-radius: var(--radius-sheet);
-  background: oklch(var(--color-surface-2));
+/* 四张图排成一条，换张就是整条平移:旧的出去、新的进来，文字跟着图走。 */
+.demo-peek-stage {
+  touch-action: pan-y;
 }
-.demo-peek-phone {
-  width: 72px;
-  height: 140px;
+.demo-peek-track {
+  transition: translate var(--transition-duration-slow) var(--ease-enter);
 }
-.demo-peek-line {
-  display: block;
-  height: 6px;
-  border-radius: 9999px;
-  background: oklch(var(--color-line-strong));
-}
-.demo-peek-accent {
-  background: oklch(var(--color-main-ink));
-}
-.demo-peek-seal {
-  transform: rotate(-8deg);
+.demo-peek-shot {
+  aspect-ratio: 1440 / 849;
+  max-height: 60dvh;
+  object-position: top;
+  border: 1px solid oklch(var(--color-line));
+  border-radius: var(--radius-panel);
+  user-select: none;
 }
 .demo-peek-nav {
   color: oklch(var(--color-ink));
 }
+/* 手机:整屏一张。图裁成竖的，留下那句话说的那一块(落印栏 / 「你在这里」 / 第一台手机 / 名字)。 */
 @media (max-width: 47.99rem) {
   .demo-peek {
     max-width: none;
@@ -3812,7 +3803,18 @@ li:last-child > .route-row {
     border: 0;
     border-radius: 0;
   }
-  .demo-peek-tile:not([aria-current]) {
-    display: none;
+  .demo-peek-shot {
+    aspect-ratio: auto;
+    height: 50dvh;
+    object-position: 0 0;
+  }
+  [data-frame="bench"] > .demo-peek-shot {
+    object-position: 100% 0;
+  }
+  [data-frame="road"] > .demo-peek-shot {
+    object-position: 62% 0;
+  }
+  [data-frame="app"] > .demo-peek-shot {
+    object-position: 12% 0;
   }
 }
