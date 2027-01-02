@@ -19,7 +19,6 @@ import logging
 import uuid
 from datetime import timedelta
 
-from django.core import signing
 from django.db import transaction
 from django.db.models.signals import post_delete
 from django.dispatch import receiver
@@ -28,6 +27,7 @@ from django.utils import timezone
 from apps.chat import services as svc
 from apps.chat.models import ChatImage, Conversation, ConversationKind
 from apps.core import images
+from apps.core.private_media import sign_link, unsign_link
 from apps.social.soul_circle import SOUL_ROLE
 
 logger = logging.getLogger(__name__)
@@ -175,15 +175,14 @@ def may_view(user, image, tenant_id=None):
 def signed_url(image, viewer, tenant=None):
     """发给 `viewer` 的取图地址(站点根相对路径)。签名只说明「发给谁」,谁能看每次取文件时重算。"""
     value = f"{image.pk}.{viewer.pk}" + (f".{tenant.pk}" if tenant is not None else "")
-    token = signing.TimestampSigner(salt=SIGNING_SALT).sign(value)
+    token = sign_link(value, salt=SIGNING_SALT)
     return f"/api/v1/chat-images/{image.pk}/?t={token}"
 
 
 def viewer_from_token(token, image_id):
     """验签,返回 `(查看者 user_id, 租户 id 或 None)`;坏了、过期了、签的不是这张图 → None。"""
-    try:
-        value = signing.TimestampSigner(salt=SIGNING_SALT).unsign(token or "", max_age=URL_TTL)
-    except signing.BadSignature:
+    value = unsign_link(token, salt=SIGNING_SALT, max_age=URL_TTL)
+    if value is None:
         return None
     signed_image, _, rest = value.partition(".")
     user_id, _, tenant_id = rest.partition(".")

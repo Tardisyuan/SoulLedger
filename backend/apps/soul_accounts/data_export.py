@@ -31,7 +31,6 @@ import tempfile
 import zipfile
 from datetime import timedelta
 
-from django.core import signing
 from django.core.files import File
 from django.core.files.storage import default_storage
 from django.db import IntegrityError, transaction
@@ -39,6 +38,7 @@ from django.db.models import Q
 from django.utils import timezone
 from rest_framework.utils.encoders import JSONEncoder
 
+from apps.core.private_media import sign_link, unsign_link
 from apps.social.soul_circle import visible_comment_count
 from apps.soul_accounts.models import EXPORT_IN_PROGRESS, DataExportStatus, SoulAccount, SoulDataExport
 from apps.soul_accounts.services import SoulAccountError, audit
@@ -323,15 +323,14 @@ def _thread(account, conversation, client):
 
 
 def signed_path(export):
-    token = signing.TimestampSigner(salt=SIGNING_SALT).sign(f"{export.pk}.{export.account_id}")
+    token = sign_link(f"{export.pk}.{export.account_id}", salt=SIGNING_SALT)
     return f"/api/v1/me/export/file/?t={token}"
 
 
 def export_from_token(token, account):
     """验签并取出**这个账号自己的**、仍可取的导出;其余(签名坏了、过期了、别人的、已过期的文件)一律 None。"""
-    try:
-        value = signing.TimestampSigner(salt=SIGNING_SALT).unsign(token or "", max_age=int(LINK_TTL.total_seconds()))
-    except signing.BadSignature:
+    value = unsign_link(token, salt=SIGNING_SALT, max_age=LINK_TTL)
+    if value is None:
         return None
     export_id, _, account_id = value.partition(".")
     if account_id != str(account.pk):

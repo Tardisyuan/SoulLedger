@@ -14,13 +14,13 @@ PDF 页数不取:压缩对象流里的页数无法廉价而可靠地数出,宁�
 """
 import uuid
 
-from django.core import signing
 from django.db import transaction
 from django.db.models.signals import post_delete
 from django.dispatch import receiver
 from django.utils import timezone
 
 from apps.core import images
+from apps.core.private_media import sign_link, unsign_link
 from apps.core.problems import Refusal
 from apps.judgment.models import CaseAttachment, Judgment
 
@@ -182,15 +182,14 @@ def may_view(user, attachment, tenant_id=None):
 
 def signed_url(attachment, viewer, tenant=None):
     value = f"{attachment.pk}.{viewer.pk}" + (f".{tenant.pk}" if tenant is not None else "")
-    token = signing.TimestampSigner(salt=SIGNING_SALT).sign(value)
+    token = sign_link(value, salt=SIGNING_SALT)
     return f"/api/v1/case-attachments/{attachment.pk}/?t={token}"
 
 
 def viewer_from_token(token, attachment_id):
     """验签,返回 `(查看者 user_id, 租户 id 或 None)`;坏了、过期了、签的不是这份 → None。"""
-    try:
-        value = signing.TimestampSigner(salt=SIGNING_SALT).unsign(token or "", max_age=URL_TTL)
-    except signing.BadSignature:  # SignatureExpired 是它的子类
+    value = unsign_link(token, salt=SIGNING_SALT, max_age=URL_TTL)
+    if value is None:
         return None
     signed_id, _, rest = value.partition(".")
     user_id, _, tenant_id = rest.partition(".")

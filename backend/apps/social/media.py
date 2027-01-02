@@ -15,13 +15,13 @@ Pillow 解码 + 去 EXIF)。**服务不同**:头像经 nginx 公开的 `/media/`
 import uuid
 from datetime import timedelta
 
-from django.core import signing
 from django.core.files.storage import default_storage
 from django.db import transaction
 from django.db.models.signals import post_delete
 from django.dispatch import receiver
 from django.utils import timezone
 
+from apps.core.private_media import sign_link, unsign_link
 from apps.social import images
 from apps.social.models import DELETED_BY_OFFICER, PRIVATE_MEDIA_PREFIX, PostMedia
 from apps.social.soul_circle import SOUL_ROLE, SocialError, ensure_can_write, visible_posts_for_soul
@@ -241,15 +241,14 @@ def signed_url(media, viewer, tenant=None):
 
     `tenant` 是这次请求的 `request.tenant`(官员端传;灵魂端不传)—— 取文件时在它里面判可见。"""
     value = f"{media.pk}.{viewer.pk}" + (f".{tenant.pk}" if tenant is not None else "")
-    token = signing.TimestampSigner(salt=SIGNING_SALT).sign(value)
+    token = sign_link(value, salt=SIGNING_SALT)
     return f"/api/v1/social-media/{media.pk}/?t={token}"
 
 
 def viewer_from_token(token, media_id):
     """验签并取出 `(查看者 user_id, 租户 id 或 None)`。签名坏了、过期了、签的不是这张图 → None。"""
-    try:
-        value = signing.TimestampSigner(salt=SIGNING_SALT).unsign(token or "", max_age=URL_TTL)
-    except signing.BadSignature:  # SignatureExpired 是它的子类
+    value = unsign_link(token, salt=SIGNING_SALT, max_age=URL_TTL)
+    if value is None:
         return None
     signed_media, _, rest = value.partition(".")
     user_id, _, tenant_id = rest.partition(".")
