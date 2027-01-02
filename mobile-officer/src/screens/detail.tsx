@@ -459,9 +459,10 @@ function TodoDetail({
             </View>
           ) : null}
         </View>
-        {/* O-3: a workflow merged with a cross-realm judgment, by realm; nothing for one without segments. */}
+        {/* O-3: a workflow merged with a cross-realm judgment, by realm; nothing for one without segments.
+            A new key once decided: asked again, or 「当前」 stayed on the step just signed (emulator 2027-01-02). */}
         {kind === "approval" && data.workflow_id ? (
-          <WorkflowSegmentsFor workflowId={data.workflow_id} onPick={onOpenPick ? () => onOpenPick(data.workflow_id!) : undefined} />
+          <WorkflowSegmentsFor key={decided ? "after" : "before"} workflowId={data.workflow_id} onPick={onOpenPick ? () => onOpenPick(data.workflow_id!) : undefined} />
         ) : null}
         <View style={{ padding: space[5] }}>
           <ContinueOnDesk target={{ kind, id }} />

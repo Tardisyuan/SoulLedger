@@ -249,6 +249,8 @@ export function Sheet({ open, onClose, edge, closeLabel, children }: { open: boo
       ref.current?.present();
     } else if (!open && up.current) {
       up.current = false;
+      // Left up, Android hands the keyboard to the page's first field as the sheet's own goes (评议, emulator 2027-01-02).
+      Keyboard.dismiss();
       if (!reduced) {
         ref.current?.dismiss({ duration: sheetOut, easing: EASE_EXIT });
         return;

@@ -3,6 +3,7 @@
  * only on confirm, a failure that keeps what was typed, and the "already handled" landing.
  */
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-native";
+import { Keyboard } from "react-native";
 
 import { Detail } from "../screens/detail";
 import { ToastProvider } from "../shared";
@@ -10,12 +11,13 @@ import { DISPATCHER, httpError, renderOfficer } from "./harness";
 
 const mockItem = jest.fn();
 const mockApproveNode = jest.fn();
+const mockWorkflow = jest.fn(async (..._a: unknown[]) => ({ data: { segments: [] } }));
 const mockAddCosigner = jest.fn();
 jest.mock("@soulledger/core/api/officer-app", () => ({
   ...jest.requireActual("@soulledger/core/api/officer-app"),
   officerAppApi: { item: (...a: unknown[]) => mockItem(...a), addCosigner: (...a: unknown[]) => mockAddCosigner(...a), signerCandidates: jest.fn(async () => ({ data: [{ id: 2, name: "孟婆", username: "mengpo", role: "JUDGE" }] })) },
 }));
-jest.mock("@soulledger/core/api/workflow", () => ({ workflowApi: { approveNode: (...a: unknown[]) => mockApproveNode(...a) } }));
+jest.mock("@soulledger/core/api/workflow", () => ({ workflowApi: { get: (...a: unknown[]) => mockWorkflow(...a), approveNode: (...a: unknown[]) => mockApproveNode(...a) } }));
 const mockDispatchApprove = jest.fn();
 jest.mock("@soulledger/core/api/dispatch", () => ({
   ...jest.requireActual("@soulledger/core/api/dispatch"),
@@ -70,6 +72,19 @@ describe("approve", () => {
     fireEvent.press(screen.getByTestId("decision-confirm"));
     await waitFor(() => expect(mockApproveNode).toHaveBeenCalledWith("wf-1", "node-1", { verdict: "PASSED", notes: "", require_reason: true }));
     await waitFor(() => expect(onSettled).toHaveBeenCalled());
+  });
+
+  it("then asks the stations again and puts the keyboard away with the sheet", async () => {
+    mockApproveNode.mockResolvedValue({});
+    const dismiss = jest.spyOn(Keyboard, "dismiss");
+    mockItem.mockResolvedValue({ data: ITEM });
+    renderOfficer(<Detail target={{ type: "todo", kind: "approval", id: "wf-1" }} onBack={() => {}} onSettled={() => {}} onLeave={() => {}} />);
+    await screen.findByTestId("todo-detail");
+    expect(mockWorkflow).toHaveBeenCalledTimes(1);
+    fireEvent.press(screen.getByTestId("action-approve"));
+    fireEvent.press(await screen.findByTestId("decision-confirm"));
+    await waitFor(() => expect(mockWorkflow).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(dismiss).toHaveBeenCalled());
   });
 });
 
