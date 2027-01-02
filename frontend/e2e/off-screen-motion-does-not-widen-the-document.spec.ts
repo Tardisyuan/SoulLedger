@@ -134,6 +134,8 @@ test.describe("屏外动效不撑宽文档", () => {
       `抽屉滑入途中文档 ${opening.scroll}px,视口 ${opening.client}px`
     ).toBeLessThanOrEqual(opening.client);
 
+    // The user menu fades out as the drawer comes in: for 160 ms both are in the document, then only the drawer.
+    await expect(page.getByRole("dialog")).toHaveCount(1);
     await expect(page.getByRole("dialog")).toBeVisible();
 
     // 退场是另一条曲线(`ease-exit`),也另测一次:滑出去的终点就在屏外。

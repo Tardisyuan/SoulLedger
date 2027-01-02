@@ -53,7 +53,8 @@ test.describe("问一问", () => {
     expect(b.y + b.height).toBeLessThanOrEqual(bar.y + bar.height);
     expect(b.width).toBeLessThan(1440 / 2);
     const p = (await panel.boundingBox())!;
-    expect(Math.round(p.y)).toBe(0);
+    // Within half a pixel, either side: Math.round(-0.2) is -0, and toBe(0) says -0 is not 0.
+    expect(Math.abs(p.y)).toBeLessThan(0.5);
     expect(b.x + b.width).toBeLessThanOrEqual(p.x);
 
     const head = panel.getByTestId("officer-assist-head");
