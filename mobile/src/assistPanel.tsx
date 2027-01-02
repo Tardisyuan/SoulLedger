@@ -32,6 +32,7 @@ import { quoteFamily } from "@soulledger/mobile-ui/src/fonts";
 import { useI18n } from "@soulledger/mobile-ui/src/i18n";
 import { useCurrentHall } from "./useCurrentHall";
 import { Button, EASE, OneLine, Skeleton, SmallButton, Txt, useLayout, useReducedMotion, useReducedMotionDurations, useTheme, Press } from "@soulledger/mobile-ui/src/ui";
+import { useSubmit } from "@soulledger/mobile-ui/src/useSubmit";
 
 /** Canvas 1a 一: the page's header stays visible above the sheet. */
 const PAGE_PEEK = 56;
@@ -680,7 +681,7 @@ function History({ assist, onOpened }: { assist: Assist; onOpened: () => void })
   const t = useTheme();
   const { t: tr } = useI18n();
   const [asking, setAsking] = useState<AssistConversation | null>(null);
-  const [busy, setBusy] = useState(false);
+  const { busy, run } = useSubmit();
   const [failed, setFailed] = useState(false);
   const list = assist.history;
   const now = new Date();
@@ -690,16 +691,15 @@ function History({ assist, onOpened }: { assist: Assist; onOpened: () => void })
   };
   const remove = async () => {
     if (!asking) return;
-    setBusy(true);
-    try {
-      await assist.remove(asking.id);
-      setAsking(null);
-      setFailed(false);
-    } catch {
-      setFailed(true);
-    } finally {
-      setBusy(false);
-    }
+    await run(async () => {
+      try {
+        await assist.remove(asking.id);
+        setAsking(null);
+        setFailed(false);
+      } catch {
+        setFailed(true);
+      }
+    });
   };
   return (
     <View style={styles.fill}>

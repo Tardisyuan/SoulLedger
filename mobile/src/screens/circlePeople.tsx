@@ -33,6 +33,7 @@ import { useI18n } from "@soulledger/mobile-ui/src/i18n";
 import { SessionContext } from "../session";
 import { radius, touch, typeScale, GUTTER_PT } from "@soulledger/mobile-ui/src/theme";
 import { Button, Empty, FadeModal, Input, Notice, Press, RadioMark, Screen, SectionLabel, shade, Skeleton, SmallButton, StaleLine, Txt, useLayout, useReloadOnRefocus, useTheme } from "@soulledger/mobile-ui/src/ui";
+import { useSubmit } from "@soulledger/mobile-ui/src/useSubmit";
 import { fetchSocialStatus, invalidateSocialStatus } from "../socialStatus";
 import type { AppStackParams } from "../navTypes";
 import { PostList } from "./circle";
@@ -120,20 +121,19 @@ function FollowButton({ following, followedBy, onPress, busy, compact }: { follo
 
 function useFollow(onDone: () => unknown) {
   const fail = useFailure();
-  const [busy, setBusy] = useState<number | null>(null);
+  const { running, run } = useSubmit();
   const toggle = async (userId: number, following: boolean) => {
-    if (busy !== null) return;
-    setBusy(userId);
-    try {
-      await (following ? soulSocialApi.unfollow(userId) : soulSocialApi.follow(userId));
-    } catch (e) {
-      fail(e);
-    } finally {
-      setBusy(null);
-      void onDone();
-    }
+    await run(async () => {
+      try {
+        await (following ? soulSocialApi.unfollow(userId) : soulSocialApi.follow(userId));
+      } catch (e) {
+        fail(e);
+      } finally {
+        void onDone();
+      }
+    }, String(userId));
   };
-  return { busy, toggle };
+  return { busy: running === null ? null : Number(running), toggle };
 }
 
 // ── another soul ───────────────────────────────────────────────────────
@@ -294,23 +294,22 @@ function RenameField({ value, onChange, onDone, onCancel }: { value: string; onC
   const { t: tr } = useI18n();
   const fail = useFailure();
   const toast = useToast();
-  const [busy, setBusy] = useState(false);
+  const { busy, run } = useSubmit();
   const [refusal, setRefusal] = useState<string | null>(null);
   const input = useRef<TextInput>(null);
   const save = async (text: string) => {
-    if (busy) return;
-    setBusy(true);
-    setRefusal(null);
-    try {
-      await soulSocialApi.rename(text.trim());
-      toast(tr("soul_app.circle.me.name_saved"), "success");
-      onDone();
-    } catch (e) {
-      setBusy(false);
-      const code = soulErrorCode(e);
-      if (code && code in RENAME_REFUSALS) setRefusal(RENAME_REFUSALS[code]);
-      else fail(e);
-    }
+    await run(async () => {
+      setRefusal(null);
+      try {
+        await soulSocialApi.rename(text.trim());
+        toast(tr("soul_app.circle.me.name_saved"), "success");
+        onDone();
+      } catch (e) {
+        const code = soulErrorCode(e);
+        if (code && code in RENAME_REFUSALS) setRefusal(RENAME_REFUSALS[code]);
+        else fail(e);
+      }
+    });
   };
   const { press, onEndEditing } = useCommittedSend(input, value, (text) => void save(text));
   return (
@@ -646,22 +645,21 @@ export function ReportScreen({ target, id, preview }: { target: SoulReportTarget
   const fail = useFailure();
   const [reason, setReason] = useState<SoulReportReason | null>(null);
   const [detail, setDetail] = useState("");
-  const [busy, setBusy] = useState(false);
+  const { busy, run } = useSubmit();
   const [done, setDone] = useState(false);
   const input = useRef<TextInput>(null);
 
   const submit = async (text: string) => {
-    if (!reason || busy) return;
-    setBusy(true);
-    try {
-      await soulSocialApi.report(target, id, reason, text.trim());
-      invalidateSocialStatus();
-      setDone(true);
-    } catch (e) {
-      fail(e);
-    } finally {
-      setBusy(false);
-    }
+    if (!reason) return;
+    await run(async () => {
+      try {
+        await soulSocialApi.report(target, id, reason, text.trim());
+        invalidateSocialStatus();
+        setDone(true);
+      } catch (e) {
+        fail(e);
+      }
+    });
   };
   // The detail may be the focused field when the button is pressed: send what the keyboard committed.
   const { press, onEndEditing } = useCommittedSend(input, detail, (text) => void submit(text));

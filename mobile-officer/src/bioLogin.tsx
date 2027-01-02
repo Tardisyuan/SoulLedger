@@ -27,6 +27,7 @@ import {
   useTheme,
   useToast,
   Press,
+  useSubmit,
 } from "./shared";
 
 /**
@@ -59,7 +60,7 @@ export function BioLoginBlock() {
   const [on, setOn] = useState(officerDevice.bioEnabled);
   const [asking, setAsking] = useState(false);
   const [password, setPassword] = useState("");
-  const [busy, setBusy] = useState(false);
+  const { busy, run } = useSubmit();
   const [error, setError] = useState<string | null>(null);
   const unavailable = !on && bio.ready && !bio.enrolled;
 
@@ -71,30 +72,29 @@ export function BioLoginBlock() {
   const press = async () => {
     if (busy || unavailable) return;
     if (!on) return asking ? close() : setAsking(true);
-    setBusy(true);
-    await officerDevice.revokeCredential();
-    setOn(false);
-    setBusy(false);
+    await run(async () => {
+      await officerDevice.revokeCredential();
+      setOn(false);
+    });
   };
   const enable = async () => {
-    if (!password || busy) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await officerDevice.enableWithPassword(password);
-      close();
-      setOn(true);
-    } catch (e) {
-      if (e instanceof CredentialStoreError) {
-        // Walked away from the system prompt (nothing to say), or the phone refused (say so).
+    if (!password) return;
+    await run(async () => {
+      setError(null);
+      try {
+        await officerDevice.enableWithPassword(password);
         close();
-        if (e.failure !== "cancelled") toast(t("officer_app.bio_login.toggle_failed"), "failure");
-      } else {
-        setError(t(enableFailureKey(e)));
+        setOn(true);
+      } catch (e) {
+        if (e instanceof CredentialStoreError) {
+          // Walked away from the system prompt (nothing to say), or the phone refused (say so).
+          close();
+          if (e.failure !== "cancelled") toast(t("officer_app.bio_login.toggle_failed"), "failure");
+        } else {
+          setError(t(enableFailureKey(e)));
+        }
       }
-    } finally {
-      setBusy(false);
-    }
+    });
   };
 
   const title = t("officer_app.bio_login.row", { bio: bio.word });
@@ -153,7 +153,7 @@ export function BioAsk({ username }: { username: string }) {
   // The password sign-in read the phone before landing (session.tsx), so this is known on the first frame.
   const bio = useBio(false);
   const [answered, setAnswered] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const { busy, run } = useSubmit();
   const due = !answered && heldPassword() !== null && bio.enrolled && !officerDevice.bioEnabled() && !wasAsked(username);
   // A password that is not going to be used is dropped at once.
   useEffect(() => {
@@ -169,15 +169,15 @@ export function BioAsk({ username }: { username: string }) {
     const password = heldPassword();
     if (busy) return;
     if (!password) return finish();
-    setBusy(true);
-    try {
-      await officerDevice.enableWithPassword(password);
-    } catch (e) {
-      if (!(e instanceof CredentialStoreError)) toast(t(enableFailureKey(e)), "failure");
-      else if (e.failure !== "cancelled") toast(t("officer_app.bio_login.toggle_failed"), "failure");
-    }
-    setBusy(false);
-    finish();
+    await run(async () => {
+      try {
+        await officerDevice.enableWithPassword(password);
+      } catch (e) {
+        if (!(e instanceof CredentialStoreError)) toast(t(enableFailureKey(e)), "failure");
+        else if (e.failure !== "cancelled") toast(t("officer_app.bio_login.toggle_failed"), "failure");
+      }
+      finish();
+    });
   };
   return (
     <Sheet open={due} onClose={finish} edge={theme.hair} closeLabel={t("officer_app.bio_login.ask_later")}>

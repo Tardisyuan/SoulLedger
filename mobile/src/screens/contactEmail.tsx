@@ -25,6 +25,7 @@ import { stateOfFailure, type StepState } from "../mfa";
 import type { AppStackParams } from "../navTypes";
 import { SessionContext } from "../session";
 import { Button, Input, Notice, Screen, Skeleton, Txt, useLayout, useTheme } from "@soulledger/mobile-ui/src/ui";
+import { useSubmit } from "@soulledger/mobile-ui/src/useSubmit";
 import { radius } from "@soulledger/mobile-ui/src/theme";
 import { DigitField, StepNotice } from "./mfaParts";
 
@@ -41,7 +42,7 @@ export function ContactEmailScreen() {
   const [digits, setDigits] = useState("");
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
-  const [busy, setBusy] = useState(false);
+  const { busy, run: submitOnce } = useSubmit();
   const [inPerson, setInPerson] = useState(false);
   // One message at a time, under the step it belongs to.
   const [error, setError] = useState<string | null>(null);
@@ -62,16 +63,14 @@ export function ContactEmailScreen() {
   };
 
   const run = async (work: () => Promise<void>, refused: (e: unknown) => void) => {
-    if (busy) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await work();
-    } catch (e) {
-      if (!common(e)) refused(e);
-    } finally {
-      setBusy(false);
-    }
+    await submitOnce(async () => {
+      setError(null);
+      try {
+        await work();
+      } catch (e) {
+        if (!common(e)) refused(e);
+      }
+    });
   };
 
   const verify = () =>

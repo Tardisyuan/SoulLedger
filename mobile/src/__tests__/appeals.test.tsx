@@ -3,7 +3,7 @@
  */
 import { appealRefusalKey, type MeAppealableJudgment, type MeJudgmentAppeal } from "@soulledger/core/api/soul";
 import { NavigationContainer } from "@react-navigation/native";
-import { fireEvent, screen, within } from "@testing-library/react-native";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-native";
 import type { ReactNode } from "react";
 import { StyleSheet } from "react-native";
 
@@ -328,6 +328,19 @@ it("the form refuses an empty reason locally, then sends the reason and goes bac
   await new Promise((r) => setTimeout(r, 0));
   expect(calls[0]?.body).toEqual({ judgment: J, reason: "证据有误", evidence: "", escalate: false });
   expect(mockGoBack).toHaveBeenCalled();
+});
+
+it("two quick presses of 提交审判申诉 file one appeal", async () => {
+  const calls = stubApi({ "POST /me/judgment-appeals/": { status: 201, data: round() } });
+  wrap(<JudgmentAppealScreen />);
+  fireEvent.changeText(screen.getByTestId("appeal-reason"), "证据有误");
+  // One `act`: the second press lands before the button is redrawn as busy.
+  await act(async () => {
+    fireEvent.press(screen.getByTestId("appeal-submit"));
+    fireEvent.press(screen.getByTestId("appeal-submit"));
+  });
+  await waitFor(() => expect(mockGoBack).toHaveBeenCalled());
+  expect(calls).toHaveLength(1);
 });
 
 it("roundsOf lists one judgment's rounds, newest first", () => {

@@ -30,7 +30,7 @@ import { formatWhen } from "../format";
 import { ActionButton, StateView, detailStateOf } from "../kit";
 import { deskUrl } from "../rules";
 import { useSession } from "../session";
-import { Notice, Screen, SectionLabel, SmallButton, Txt, radius, space, useI18n, useOnline, useRemote, useTheme, useToast, Press } from "../shared";
+import { Notice, Screen, SectionLabel, SmallButton, Txt, radius, space, useI18n, useOnline, useRemote, useTheme, useToast, Press, useSubmit } from "../shared";
 
 type T = (key: string, vars?: Record<string, string>) => string;
 
@@ -67,7 +67,7 @@ export function PickStations({ id, onDone }: { id: string; onDone: () => void })
   const { data, error, reload } = useRemote(load);
   const segment = data ? pickableSegment(data) : null;
   const [skipped, setSkipped] = useState<Set<string>>(new Set());
-  const [busy, setBusy] = useState(false);
+  const { busy, run } = useSubmit();
   const [stale, setStale] = useState<StaleSegment | null>(null);
   /** 被拒的那一句(译好的,后端的 `error` 是英文);null = 没被拒。 */
   const [failed, setFailed] = useState<string | null>(null);
@@ -106,21 +106,21 @@ export function PickStations({ id, onDone }: { id: string; onDone: () => void })
       return settleJumpTargets(rows, next);
     });
   const confirm = () => {
-    setBusy(true);
-    setFailed(null);
-    workflowApi
-      .pickSegment(id, segment.order, { skip_node_ids: skipNodeIds(nodes, skipped), version: segment.version })
-      .then(() => {
-        toast(t("workflow.pick.confirmed"), "success");
-        onDone();
-      })
-      .catch((e: unknown) => {
-        const refusal = segmentRefusalOf(e);
-        const changed = staleOf(refusal);
-        if (changed) setStale(changed);
-        else setFailed(segmentRefusalText(t, refusal) ?? t("workflow.segment.error"));
-      })
-      .finally(() => setBusy(false));
+    void run(() => {
+      setFailed(null);
+      return workflowApi
+        .pickSegment(id, segment.order, { skip_node_ids: skipNodeIds(nodes, skipped), version: segment.version })
+        .then(() => {
+          toast(t("workflow.pick.confirmed"), "success");
+          onDone();
+        })
+        .catch((e: unknown) => {
+          const refusal = segmentRefusalOf(e);
+          const changed = staleOf(refusal);
+          if (changed) setStale(changed);
+          else setFailed(segmentRefusalText(t, refusal) ?? t("workflow.segment.error"));
+        });
+    });
   };
 
   return (

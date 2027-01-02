@@ -53,6 +53,7 @@ import {
   useRemote,
   useTheme,
 } from "@soulledger/mobile-ui/src/ui";
+import { useSubmit } from "@soulledger/mobile-ui/src/useSubmit";
 import type { AppStackParams } from "../navTypes";
 import { formatSoulCode, spellSoulCode } from "@soulledger/core/domain/soulCode";
 import { BioRow } from "./bio";
@@ -624,7 +625,10 @@ export function NotificationPrimerScreen() {
   const { t } = useI18n();
   const { gutter } = useLayout();
   const navigation = useNavigation<NavigationProp<AppStackParams>>();
-  const [busy, setBusy] = useState(false);
+  const { busy: sending, run } = useSubmit();
+  // On success the screen leaves: the button stays shut until it is gone.
+  const [leaving, setLeaving] = useState(false);
+  const busy = sending || leaving;
   // 第六十一批 E5: the system said yes but the server did not take the device -- the primer stays, says so, and its
   // button becomes 重试. 「以后再说」 still closes it (the settings page then shows 没登记上).
   const [failed, setFailed] = useState(false);
@@ -633,16 +637,17 @@ export function NotificationPrimerScreen() {
     if (navigation.canGoBack()) navigation.goBack();
   };
   const yes = async () => {
-    setBusy(true);
-    if ((await requestPermission()) === "granted") {
-      const registration = await registerDevice();
-      if (!registration.ok && (registration.reason === "token_failed" || registration.reason === "server_failed")) {
-        setFailed(true);
-        setBusy(false);
-        return;
+    await run(async () => {
+      if ((await requestPermission()) === "granted") {
+        const registration = await registerDevice();
+        if (!registration.ok && (registration.reason === "token_failed" || registration.reason === "server_failed")) {
+          setFailed(true);
+          return;
+        }
       }
-    }
-    done();
+      setLeaving(true);
+      done();
+    });
   };
   return (
     <Screen testID="push-primer" edges={["top", "left", "right", "bottom"]}>

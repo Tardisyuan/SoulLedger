@@ -16,7 +16,7 @@ import { View } from "react-native";
 import { confirmedDecision, notConfirmedKey, useBioWord } from "../deviceCheck";
 import { ActionButton } from "../kit";
 import { useCan, useSession } from "../session";
-import { Sheet, Txt, space, useI18n, useOnline, useRemote, useTheme, useToast } from "../shared";
+import { Sheet, Txt, space, useI18n, useOnline, useRemote, useTheme, useToast, useSubmit } from "../shared";
 
 /** 正在服的那一份:已执行、未期满、不是永久、有期满日。 */
 export function servingOf(rows: readonly Disposition[]): Disposition | null {
@@ -49,39 +49,39 @@ function Serving({ soulId }: { soulId: string }) {
   );
   const { data: d, reload } = useRemote(load);
   const [confirming, setConfirming] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const { busy, run } = useSubmit();
   if (!d) return null;
   const date = formatHistoricalDate(d.term_end ?? null) ?? "";
   const due = !!d.can_release;
   const years = defaultTermOf(d);
   const release = () => {
-    setBusy(true);
-    confirmedDecision(t("officer_app.biometric.prompt"), () => dispositionApi.release(d.id))
-      .then(() => {
-        toast(t("disposition.release_success"), "success");
-        setConfirming(false);
-        void reload();
-      })
-      .catch((e: unknown) => {
-        const unconfirmed = notConfirmedKey(e);
-        if (unconfirmed) {
-          // Nothing was sent: the sheet stays, so another tap tries the check again.
-          toast(t(unconfirmed, { bio: bio.start }), "failure");
-          return;
-        }
-        if (!answered(e)) {
-          // No answer at all (o13b: the check passed, nothing reached the server). Not 释放失败: say 网络错误 and
-          // keep the sheet, so one more tap tries again; a release that did land answers that tap with not_serving.
-          toast(t("officer_app.confirm.reasons.network"), "failure");
-          return;
-        }
-        const code = releaseRefusalOf(e);
-        // 认不出的失败说「释放失败」,不说「执行处置失败」(那是另一个动作)。
-        toast(t(`disposition.release_error.${code ?? "generic"}`), "failure");
-        setConfirming(false);
-        void reload();
-      })
-      .finally(() => setBusy(false));
+    void run(() =>
+      confirmedDecision(t("officer_app.biometric.prompt"), () => dispositionApi.release(d.id))
+        .then(() => {
+          toast(t("disposition.release_success"), "success");
+          setConfirming(false);
+          void reload();
+        })
+        .catch((e: unknown) => {
+          const unconfirmed = notConfirmedKey(e);
+          if (unconfirmed) {
+            // Nothing was sent: the sheet stays, so another tap tries the check again.
+            toast(t(unconfirmed, { bio: bio.start }), "failure");
+            return;
+          }
+          if (!answered(e)) {
+            // No answer at all (o13b: the check passed, nothing reached the server). Not 释放失败: say 网络错误 and
+            // keep the sheet, so one more tap tries again; a release that did land answers that tap with not_serving.
+            toast(t("officer_app.confirm.reasons.network"), "failure");
+            return;
+          }
+          const code = releaseRefusalOf(e);
+          // 认不出的失败说「释放失败」,不说「执行处置失败」(那是另一个动作)。
+          toast(t(`disposition.release_error.${code ?? "generic"}`), "failure");
+          setConfirming(false);
+          void reload();
+        })
+    );
   };
   return (
     <View testID="soul-serving" style={{ width: "100%", gap: space[1] }}>

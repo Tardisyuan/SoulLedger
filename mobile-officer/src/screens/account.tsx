@@ -21,7 +21,7 @@ import { passwordMinLength } from "@soulledger/core/domain/passwordRules";
 
 import { useSession } from "../session";
 import { SignOutButton } from "./signOut";
-import { Button, FieldError, Icon, Input, Notice, PasswordMatch, PasswordRules, Screen, Txt, space, useI18n, usePasswordForm, useTheme, useToast, Press } from "../shared";
+import { Button, FieldError, Icon, Input, Notice, PasswordMatch, PasswordRules, Screen, Txt, space, useI18n, usePasswordForm, useTheme, useToast, Press, useSubmit } from "../shared";
 
 /** A back row over a screen. `locked`: leaving is not allowed now (the Android back key is swallowed too). */
 export function AccountFrame({
@@ -72,20 +72,20 @@ export function AccountFrame({
 export function ForgotPassword({ initial, onBack }: { initial: string; onBack: () => void }) {
   const { t } = useI18n();
   const [identifier, setIdentifier] = useState(initial);
-  const [busy, setBusy] = useState(false);
+  const { busy, run } = useSubmit();
   const [sent, setSent] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
 
   const submit = () => {
-    setBusy(true);
-    setFailure(null);
-    authApi
-      .requestOfficerReset(identifier.trim())
-      .then(
-        () => setSent(true),
-        (e: unknown) => setFailure(t(forgotFailureKey(e)))
-      )
-      .finally(() => setBusy(false));
+    void run(() => {
+      setFailure(null);
+      return authApi
+        .requestOfficerReset(identifier.trim())
+        .then(
+          () => setSent(true),
+          (e: unknown) => setFailure(t(forgotFailureKey(e)))
+        );
+    });
   };
 
   if (sent) {
@@ -125,7 +125,7 @@ export function ChangePasswordScreen({ onBack, required }: { onBack: () => void;
   const [oldPassword, setOld] = useState("");
   const [newPassword, setNew] = useState("");
   const [confirm, setConfirm] = useState("");
-  const [busy, setBusy] = useState(false);
+  const { busy, run } = useSubmit();
   const [fail, setFail] = useState<(ReturnType<typeof passwordFailure> & { common?: boolean }) | null>(null);
   const { fields, holdScroller, holdSection, newJudged, confirmJudged, common: commonRejected, check, rejectCommon } = usePasswordForm({ old: oldPassword, next: newPassword, confirm, minLength });
 
@@ -133,25 +133,25 @@ export function ChangePasswordScreen({ onBack, required }: { onBack: () => void;
     setFail(null);
     // The checklist under the box says what is missing; nothing is sent until it is all met.
     if (!check()) return;
-    setBusy(true);
-    authApi
-      .changePassword(oldPassword, newPassword, registeredToken())
-      .then(
-        () => {
-          // The server signed every other device out; `changePassword` stored this device's new token pair.
-          toast(t("profile.password_changed_others_out"), "success");
-          if (required) setPasswordChangeRequired(false);
-          onBack();
-        },
-        (e: unknown) => {
-          const failure = passwordFailure(e);
-          // Too common / too like the name: said in the checklist, not as a line under the field.
-          const { common, rest } = splitCommonReasons(failure.next);
-          if (common) rejectCommon();
-          setFail({ ...failure, next: rest, common });
-        }
-      )
-      .finally(() => setBusy(false));
+    void run(() =>
+      authApi
+        .changePassword(oldPassword, newPassword, registeredToken())
+        .then(
+          () => {
+            // The server signed every other device out; `changePassword` stored this device's new token pair.
+            toast(t("profile.password_changed_others_out"), "success");
+            if (required) setPasswordChangeRequired(false);
+            onBack();
+          },
+          (e: unknown) => {
+            const failure = passwordFailure(e);
+            // Too common / too like the name: said in the checklist, not as a line under the field.
+            const { common, rest } = splitCommonReasons(failure.next);
+            if (common) rejectCommon();
+            setFail({ ...failure, next: rest, common });
+          }
+        )
+    );
   };
 
   const none = fail && !fail.network && !fail.common && !fail.old.length && !fail.next.length && !fail.other.length;
@@ -224,7 +224,7 @@ export function DisplayNameScreen({ onBack }: { onBack: () => void }) {
   const toast = useToast();
   const { state, setDisplayName } = useSession();
   const [name, setName] = useState(state.status === "signedIn" ? state.user.display_name : "");
-  const [busy, setBusy] = useState(false);
+  const { busy, run } = useSubmit();
   const [empty, setEmpty] = useState(false);
 
   const submit = () => {
@@ -234,18 +234,18 @@ export function DisplayNameScreen({ onBack }: { onBack: () => void }) {
       return;
     }
     setEmpty(false);
-    setBusy(true);
-    authApi
-      .updateProfile({ display_name: trimmed })
-      .then(
-        (r) => {
-          setDisplayName(r.data.display_name);
-          toast(t("profile.profile_updated"), "success");
-          onBack();
-        },
-        () => toast(t("profile.profile_update_failed"), "failure")
-      )
-      .finally(() => setBusy(false));
+    void run(() =>
+      authApi
+        .updateProfile({ display_name: trimmed })
+        .then(
+          (r) => {
+            setDisplayName(r.data.display_name);
+            toast(t("profile.profile_updated"), "success");
+            onBack();
+          },
+          () => toast(t("profile.profile_update_failed"), "failure")
+        )
+    );
   };
 
   return (

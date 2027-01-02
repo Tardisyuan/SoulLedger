@@ -17,6 +17,7 @@ import { stateOfFailure, type StepState } from "../mfa";
 import { useSession } from "../session";
 import { useBiometry } from "@soulledger/mobile-ui/src/deviceCredential";
 import { Button, Input, SwitchMark, Txt, useLayout, useTheme, Press } from "@soulledger/mobile-ui/src/ui";
+import { useSubmit } from "@soulledger/mobile-ui/src/useSubmit";
 import { radius, GONE_OPACITY } from "@soulledger/mobile-ui/src/theme";
 import { ButtonPair, MfaSheet, StepNotice } from "./mfaParts";
 
@@ -73,7 +74,7 @@ export function EnableBioSheet({ open, word, onClose, onEnabled }: { open: boole
   const { t } = useI18n();
   const toast = useToast();
   const [password, setPassword] = useState("");
-  const [busy, setBusy] = useState(false);
+  const { busy, run } = useSubmit();
   const [state, setState] = useState<StepState>({ kind: "idle" });
   const field = useRef<TextInput>(null);
   const close = () => {
@@ -82,25 +83,24 @@ export function EnableBioSheet({ open, word, onClose, onEnabled }: { open: boole
     onClose();
   };
   const next = async () => {
-    if (!password || busy || state.kind === "rate_limited") return;
-    setBusy(true);
-    setState({ kind: "idle" });
-    try {
-      await enableWithPassword(password);
-      close();
-      onEnabled();
-    } catch (e) {
-      if (e instanceof CredentialStoreError) {
-        // The soul walked away from the system prompt (nothing to say) or the phone refused (say so).
+    if (!password || state.kind === "rate_limited") return;
+    await run(async () => {
+      setState({ kind: "idle" });
+      try {
+        await enableWithPassword(password);
         close();
-        if (e.failure !== "cancelled") toast(t("soul_app.settings.toggle_failed"), "failure");
-      } else {
-        setState(stateOfFailure(soulMfaFailure(e)));
-        field.current?.focus();
+        onEnabled();
+      } catch (e) {
+        if (e instanceof CredentialStoreError) {
+          // The soul walked away from the system prompt (nothing to say) or the phone refused (say so).
+          close();
+          if (e.failure !== "cancelled") toast(t("soul_app.settings.toggle_failed"), "failure");
+        } else {
+          setState(stateOfFailure(soulMfaFailure(e)));
+          field.current?.focus();
+        }
       }
-    } finally {
-      setBusy(false);
-    }
+    });
   };
   return (
     <MfaSheet testID="bio-enable-sheet" open={open} onClose={close} closeLabel={t("soul_app.common.cancel")}>
@@ -173,18 +173,18 @@ export function BioRow() {
   const bio = useBiometry(knownBiometry);
   const [on, setOn] = useState(bioEnabled);
   const [asking, setAsking] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const { run } = useSubmit();
   const unavailable = !on && bio.ready && !bio.enrolled;
   const press = async () => {
-    if (busy || unavailable) return;
+    if (unavailable) return;
     if (!on) return setAsking(true);
-    setBusy(true);
-    // An explicit off: 「下次用面容登录？」 is not asked of this number again (S3).
-    const code = bioOwner() ?? rememberedAccount()?.code;
-    await revokeCredential();
-    if (code) markAskedForGood(code);
-    setOn(false);
-    setBusy(false);
+    await run(async () => {
+      // An explicit off: 「下次用面容登录？」 is not asked of this number again (S3).
+      const code = bioOwner() ?? rememberedAccount()?.code;
+      await revokeCredential();
+      if (code) markAskedForGood(code);
+      setOn(false);
+    });
   };
   return (
     <>
@@ -225,7 +225,7 @@ export function BioAsk({ soulCode, welcomePending, onSettled }: { soulCode: stri
   const { heldPassword, dropPassword } = useSession();
   const bio = useBiometry(knownBiometry);
   const [answered, setAnswered] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const { busy, run } = useSubmit();
   // Due once the phone has said what it has enrolled, until the soul answers. A password that is not going to be
   // used is dropped at once -- but not while the welcome holds the question back: it is still going to be used.
   const due = bio.ready && !answered && shouldAskBio({ hasPassword: heldPassword() !== null, enrolled: bio.enrolled, enabled: bioEnabled(), asked: wasAsked(soulCode), welcomePending });
@@ -242,21 +242,20 @@ export function BioAsk({ soulCode, welcomePending, onSettled }: { soulCode: stri
     setAnswered(true);
   };
   const turnOn = async () => {
-    const password = heldPassword();
-    if (busy) return;
-    if (!password) return finish();
-    setBusy(true);
-    try {
-      await enableWithPassword(password);
-    } catch (e) {
-      if (e instanceof CredentialStoreError) {
-        if (e.failure !== "cancelled") toast(t("soul_app.settings.toggle_failed"), "failure");
-      } else {
-        toast(t(soulErrorMessage(e).key, soulErrorMessage(e).params), "failure");
+    await run(async () => {
+      const password = heldPassword();
+      if (!password) return finish();
+      try {
+        await enableWithPassword(password);
+      } catch (e) {
+        if (e instanceof CredentialStoreError) {
+          if (e.failure !== "cancelled") toast(t("soul_app.settings.toggle_failed"), "failure");
+        } else {
+          toast(t(soulErrorMessage(e).key, soulErrorMessage(e).params), "failure");
+        }
       }
-    }
-    setBusy(false);
-    finish();
+      finish();
+    });
   };
   return (
     <MfaSheet testID="bio-ask" open={due} onClose={finish} closeLabel={t("soul_app.bio.ask_later")}>

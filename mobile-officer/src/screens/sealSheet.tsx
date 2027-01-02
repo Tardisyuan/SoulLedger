@@ -18,7 +18,7 @@ import { Animated, Easing, Pressable, StyleSheet, View } from "react-native";
 import { submitVerdict } from "../decisions";
 import { DECISION_TOAST, confirmedDecision, decisionFailureKind } from "../deviceCheck";
 import { DossierSeal, sealEasing } from "../dossierSeal";
-import { Input, Sheet, Txt, family, radius, space, useI18n, useOnline, useReducedMotion, useTheme, useToast, Press, GONE_OPACITY, PENDING_OPACITY } from "../shared";
+import { Input, Sheet, Txt, family, radius, space, useI18n, useOnline, useReducedMotion, useTheme, useToast, Press, GONE_OPACITY, PENDING_OPACITY, useSubmit } from "../shared";
 import { GR_ACCOUNTS, NOTES_MAX, NO_SEAL, SEAL_VERDICTS, appealable, barredBy, blockedSide, passBarredBy, sealPayload, sealReady, type SealChoice, type SealVerdict } from "../verdict";
 import { Choice, RejectFields } from "./rejectSheet";
 import { buzz, verdictFailure } from "./swipe";
@@ -36,7 +36,7 @@ export function SealSheet({ open, judgment, onClose, onSealed }: { open: boolean
   const { offline } = useOnline();
   const civ = judgment.civilization;
   const [c, setC] = useState<SealChoice>(() => ({ ...NO_SEAL, notes: judgment.notes ?? "" }));
-  const [busy, setBusy] = useState(false);
+  const { busy, run } = useSubmit();
   const blocked = blockedSide(judgment);
   const ready = sealReady(civ, c) && !offline && !busy;
   // 原审不带 create_workflow 也走审批(服务端强制);再审裁决(重审、地府与埃及的存疑)即定 —— 说法跟着它,不一律「不能撤回」。
@@ -46,18 +46,18 @@ export function SealSheet({ open, judgment, onClose, onSealed }: { open: boolean
 
   const seal = () => {
     if (!ready) return;
-    setBusy(true);
-    confirmedDecision(t("officer_app.biometric.prompt"), () => submitVerdict(judgment.id, sealPayload(civ, c)))
-      .then(() => {
-        buzz(Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success));
-        toast(t(heardAgain ? "officer_app.seal.done_retry" : "officer_app.seal.done"), "success", DECISION_TOAST);
-        onSealed();
-      })
-      .catch((e: unknown) => {
-        if (decisionFailureKind(e) === "failure") buzz(Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error));
-        toast(verdictFailure(t, e), decisionFailureKind(e), DECISION_TOAST);
-      })
-      .finally(() => setBusy(false));
+    void run(() =>
+      confirmedDecision(t("officer_app.biometric.prompt"), () => submitVerdict(judgment.id, sealPayload(civ, c)))
+        .then(() => {
+          buzz(Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success));
+          toast(t(heardAgain ? "officer_app.seal.done_retry" : "officer_app.seal.done"), "success", DECISION_TOAST);
+          onSealed();
+        })
+        .catch((e: unknown) => {
+          if (decisionFailureKind(e) === "failure") buzz(Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error));
+          toast(verdictFailure(t, e), decisionFailureKind(e), DECISION_TOAST);
+        })
+    );
   };
 
   // Barred as the web desk bars them (`barredBy`): 通过 by 五逆, and on a weighed 埃及 case the side the scale ruled out.

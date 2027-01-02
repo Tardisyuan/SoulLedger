@@ -156,6 +156,24 @@ describe("the conversation lives above the tabs", () => {
   });
 });
 
+it("while an answer is on its way the conversation cannot be swapped: it would land in the new one", async () => {
+  mockAsk.mockResolvedValueOnce(answer("有。"));
+  renderOfficer(<Shell />);
+  await openSheet();
+  fireEvent.press(screen.getByTestId("assist-suggestion-0"));
+  await screen.findByText("有。");
+  let land!: (v: ReturnType<typeof answer>) => void;
+  mockAsk.mockReturnValueOnce(new Promise((r) => (land = r)));
+  fireEvent.changeText(screen.getByTestId("ask-input"), "再问");
+  fireEvent.press(screen.getByTestId("ask-send"));
+  fireEvent.press(screen.getByTestId("assist-new"));
+  fireEvent.press(screen.getByTestId("assist-history"));
+  expect(screen.getByText("有。")).toBeTruthy();
+  await act(async () => land(answer("后一答。")));
+  expect(screen.getByText("有。")).toBeTruthy();
+  expect(screen.getByText("后一答。")).toBeTruthy();
+});
+
 describe("history, in the same sheet", () => {
   it("groups today and earlier, with the retention line on top and the end line at the bottom", async () => {
     renderOfficer(<Shell />);

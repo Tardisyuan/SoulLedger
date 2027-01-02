@@ -11,7 +11,7 @@ import { draftIds } from "../drafts";
 import { ActionButton } from "../kit";
 import { retryAll, useOutbox } from "../outbox";
 import { useSession } from "../session";
-import { Notice, Txt, space, useI18n, useOnline, Press } from "../shared";
+import { Notice, Txt, space, useI18n, useOnline, Press, useSubmit } from "../shared";
 
 export function SignOutButton({ testID, kind, ask = false, onAsk }: { testID: string; kind: "outline" | "ink-outline"; ask?: boolean; onAsk?: () => void }) {
   const { t } = useI18n();
@@ -19,7 +19,7 @@ export function SignOutButton({ testID, kind, ask = false, onAsk }: { testID: st
   const { offline } = useOnline();
   const outbox = useOutbox();
   const [asking, setAsking] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const { busy, run } = useSubmit();
   const unsent = outbox.length;
   // A queued reply's words are also its conversation's draft (outbox.ts): counted once, as unsent.
   const drafts = asking ? draftIds().filter((id) => !outbox.some((e) => e.id === id)).length : 0;
@@ -30,8 +30,7 @@ export function SignOutButton({ testID, kind, ask = false, onAsk }: { testID: st
     setAsking(true);
   };
   const retry = () => {
-    setBusy(true);
-    void retryAll().finally(() => setBusy(false));
+    void run(retryAll);
   };
 
   if (!asking) return <ActionButton testID={testID} kind={kind} title={t("officer_app.me.logout")} onPress={start} />;

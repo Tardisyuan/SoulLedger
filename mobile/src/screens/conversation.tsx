@@ -51,6 +51,7 @@ import { mutedReasonOf } from "../socialStatus";
 import { radius, touch, PENDING_OPACITY, RECEDE_OPACITY, typeScale, LETTER_GROUP_GAP, GUTTER_PT } from "@soulledger/mobile-ui/src/theme";
 import { useToast } from "@soulledger/mobile-ui/src/feedback";
 import { Button, FadeModal, Interp, Loader, Notice, OneLine, Skeleton, SmallButton, ThemeContext, Txt, shade, useLandingFade, useReducedMotion, useTheme, Press, useLayout } from "@soulledger/mobile-ui/src/ui";
+import { useSubmit } from "@soulledger/mobile-ui/src/useSubmit";
 import type { AppStackParams } from "../navTypes";
 import { useCurrentHall } from "../useCurrentHall";
 import { useNow } from "../useNow";
@@ -90,7 +91,7 @@ export function ConversationScreen({ id, landed }: { id: string; landed?: boolea
   const [mutedUntil, setMutedUntil] = useState<string | null | undefined>(undefined);
   const [mutedReason, setMutedReason] = useState<string | null>(null);
   // 书信申请的拒绝与拉黑 (2026-11-01): one request at a time; the block asks first.
-  const [deciding, setDeciding] = useState(false);
+  const { busy: deciding, run } = useSubmit();
   const [askBlock, setAskBlock] = useState(false);
   // The server said yes but the list could not be read again: read-only anyway (1c ⑥), until a newer list speaks.
   const [blockedOver, setBlockedOver] = useState<SoulConversation[] | null | undefined>(undefined);
@@ -319,35 +320,33 @@ export function ConversationScreen({ id, landed }: { id: string; landed?: boolea
 
   /** Their unanswered request, turned down this once: it leaves my list, so the screen closes. */
   const decline = async () => {
-    if (!c || deciding) return;
-    setDeciding(true);
-    try {
-      await soulChatApi.decline(c.id);
-      toast(tr("soul_app.chat.request.declined"), "success");
-      await chat.reload(c.id);
-      navigation.goBack();
-    } catch (error) {
-      const m = soulChatErrorMessage(error);
-      toast(tr(m.key, m.params), "failure");
-    } finally {
-      setDeciding(false);
-    }
+    if (!c) return;
+    await run(async () => {
+      try {
+        await soulChatApi.decline(c.id);
+        toast(tr("soul_app.chat.request.declined"), "success");
+        await chat.reload(c.id);
+        navigation.goBack();
+      } catch (error) {
+        const m = soulChatErrorMessage(error);
+        toast(tr(m.key, m.params), "failure");
+      }
+    });
   };
 
   /** After the server says yes the list says `peer_blocked` and the screen turns read-only on its own; if the list cannot be read, `blockedOver` does it. */
   const block = async () => {
-    if (!c || deciding) return;
-    setDeciding(true);
-    try {
-      await soulChatApi.block(c.id);
-      setAskBlock(false);
-      toast(tr("soul_app.chat.block.done"), "success");
-      if (!(await chat.reload())) setBlockedOver(chat.conversations);
-    } catch {
-      toast(tr("soul_app.chat.block.failed"), "failure");
-    } finally {
-      setDeciding(false);
-    }
+    if (!c) return;
+    await run(async () => {
+      try {
+        await soulChatApi.block(c.id);
+        setAskBlock(false);
+        toast(tr("soul_app.chat.block.done"), "success");
+        if (!(await chat.reload())) setBlockedOver(chat.conversations);
+      } catch {
+        toast(tr("soul_app.chat.block.failed"), "failure");
+      }
+    });
   };
 
   if (!c || !mode) {

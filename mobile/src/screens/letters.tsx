@@ -30,6 +30,7 @@ import { useCurrentHall } from "../useCurrentHall";
 import { useNow } from "../useNow";
 import { radius, touch, type Theme, RECEDE_OPACITY, typeScale, GUTTER_PT } from "@soulledger/mobile-ui/src/theme";
 import { Button, Empty, FadeIn, Input, Notice, OneLine, PageEmptyArt, Screen, SectionLabel, Skeleton, Txt, pressedFace, shade, useLayout, usePullRefresh, useReloadOnReconnect, useTheme } from "@soulledger/mobile-ui/src/ui";
+import { useSubmit } from "@soulledger/mobile-ui/src/useSubmit";
 import type { AppStackParams } from "../navTypes";
 
 export const ANDROID = Platform.OS === "android";
@@ -217,18 +218,16 @@ export function LettersScreen() {
   const navigation = useNavigation<NavigationProp<AppStackParams>>();
   const now = useNow();
   const open = (c: SoulConversation) => navigation.navigate("Conversation", { id: c.id });
-  const [opening, setOpening] = useState(false);
+  const { run } = useSubmit();
   const openHall = async (c: SoulConversation | null) => {
     if (c) return open(c);
-    if (opening) return;
-    setOpening(true);
-    try {
-      open(await chat.openInbox());
-    } catch {
-      // The list's own notice says when chat is down; nothing else to add here.
-    } finally {
-      setOpening(false);
-    }
+    await run(async () => {
+      try {
+        open(await chat.openInbox());
+      } catch {
+        // The list's own notice says when chat is down; nothing else to add here.
+      }
+    });
   };
   const lastTs = useCallback((roomId: string) => lastOf(chat, roomId)?.ts ?? 0, [chat]);
   const pull = usePullRefresh(false, () => chat.reload());
@@ -395,7 +394,7 @@ export function FindSoulScreen() {
   // "error": the circle failed to load — said so, with a retry, rather than shown as an empty circle.
   const [circle, setCircle] = useState<{ card: SoulCard; mutual: boolean }[] | null | "error">(null);
   const [circleTry, setCircleTry] = useState(0);
-  const [opening, setOpening] = useState<number | null>(null);
+  const { run } = useSubmit();
 
   useEffect(() => {
     let alive = true;
@@ -434,16 +433,14 @@ export function FindSoulScreen() {
 
   // A soul found by code is opened with the lookup's one-time ticket, a soul from the circle by its id (decision 29).
   const write = async (userId: number, ticket?: string) => {
-    if (opening !== null) return;
-    setOpening(userId);
-    try {
-      const c = await chat.openDirect(ticket ? { ticket } : userId);
-      navigation.navigate("Conversation", { id: c.id });
-    } catch (error) {
-      setLookup({ state: "error", ...soulChatErrorMessage(error) });
-    } finally {
-      setOpening(null);
-    }
+    await run(async () => {
+      try {
+        const c = await chat.openDirect(ticket ? { ticket } : userId);
+        navigation.navigate("Conversation", { id: c.id });
+      } catch (error) {
+        setLookup({ state: "error", ...soulChatErrorMessage(error) });
+      }
+    });
   };
 
   return (

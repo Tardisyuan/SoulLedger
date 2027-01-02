@@ -44,6 +44,7 @@ import { useToast } from "@soulledger/mobile-ui/src/feedback";
 import { useI18n } from "@soulledger/mobile-ui/src/i18n";
 import { useDay, useWaited } from "./lifeProgress";
 import { Button, DataRow, DataRows, FieldError, Input, Quote, Screen, SmallButton, Txt, enumText, useLayout, useTheme, Press } from "@soulledger/mobile-ui/src/ui";
+import { useSubmit } from "@soulledger/mobile-ui/src/useSubmit";
 import { radius } from "@soulledger/mobile-ui/src/theme";
 import type { AppStackParams } from "../navTypes";
 import { useDiscardGuard } from "./discardGuard";
@@ -169,25 +170,24 @@ function Round({
   const toast = useToast();
   const verdict = useVerdict();
   const [asking, setAsking] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const { busy, run } = useSubmit();
   // 没人认领(待复核)的撤回不计次。
   const claimed = round.status !== "PENDING";
   const left = appealsLeftAfterWithdraw(roundsFiled, claimed);
   const withdraw = async () => {
-    setBusy(true);
-    try {
-      await soulApi.withdrawJudgmentAppeal(round.id);
-      setAsking(false);
-      toast(t("appeals.withdrawn_toast"));
-      onWithdrawn();
-    } catch (error) {
-      // 撤回被拒(已有结论 / 已进申诉流程)有专门的一句;其余照通用分类。
-      const refusal = appealRefusalKey(soulErrorCode(error));
-      const m = soulErrorMessage(error);
-      toast(refusal ? t(refusal) : t(m.key, m.params), "failure");
-    } finally {
-      setBusy(false);
-    }
+    await run(async () => {
+      try {
+        await soulApi.withdrawJudgmentAppeal(round.id);
+        setAsking(false);
+        toast(t("appeals.withdrawn_toast"));
+        onWithdrawn();
+      } catch (error) {
+        // 撤回被拒(已有结论 / 已进申诉流程)有专门的一句;其余照通用分类。
+        const refusal = appealRefusalKey(soulErrorCode(error));
+        const m = soulErrorMessage(error);
+        toast(refusal ? t(refusal) : t(m.key, m.params), "failure");
+      }
+    });
   };
   return (
     <View testID={`appeal-round-${round.id}`} style={styles.round}>
@@ -434,32 +434,30 @@ export function JudgmentAppealScreen() {
   const [reason, setReason] = useState("");
   const [evidence, setEvidence] = useState("");
   const [missing, setMissing] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const { busy, run } = useSubmit();
   const [error, setError] = useState<string | null>(null);
   const dirty = !!(reason.trim() || evidence.trim());
   const guard = useDiscardGuard(dirty, "appeal");
 
   const submit = async () => {
-    if (busy) return;
     // 上诉的理由选填:第一次申诉已经写过(U-2)。
     if (!reason.trim() && !params.escalate) return setMissing(true);
-    setBusy(true);
-    setError(null);
-    try {
-      await soulApi.fileJudgmentAppeal(params.judgment, reason.trim(), evidence.trim(), !!params.escalate);
-      guard.release();
-      toast(t("appeals.submitted_toast"));
-      navigation.goBack();
-    } catch (e) {
-      const refusal = appealRefusalKey(soulErrorCode(e));
-      if (refusal) setError(t(refusal, { date: day(params.deadline) }));
-      else {
-        const m = soulErrorMessage(e);
-        setError(t(m.key, m.params));
+    await run(async () => {
+      setError(null);
+      try {
+        await soulApi.fileJudgmentAppeal(params.judgment, reason.trim(), evidence.trim(), !!params.escalate);
+        guard.release();
+        toast(t("appeals.submitted_toast"));
+        navigation.goBack();
+      } catch (e) {
+        const refusal = appealRefusalKey(soulErrorCode(e));
+        if (refusal) setError(t(refusal, { date: day(params.deadline) }));
+        else {
+          const m = soulErrorMessage(e);
+          setError(t(m.key, m.params));
+        }
       }
-    } finally {
-      setBusy(false);
-    }
+    });
   };
 
   return (

@@ -129,6 +129,8 @@ export function SwipeScreen({ onBack }: { onBack: () => void }) {
 
   const [overlay, setOverlay] = useState<Overlay>(null);
   const [busy, setBusy] = useState(false);
+  // The cases whose verdict is out: two taps on 确认 before a redraw both read `busy` as false.
+  const sending = useRef(new Set<string>());
   const [held, setHeld] = useState(false);
   const [hint, setHint] = useState(false);
   const [undo, setUndo] = useState<Judgment | null>(null);
@@ -205,6 +207,8 @@ export function SwipeScreen({ onBack }: { onBack: () => void }) {
     return submit();
   };
 
+  // 不用 `useSubmit`:3 秒撤回期间要放开 `busy`,下一张才能判,而这一件还没发。
+  /* eslint-disable no-restricted-syntax */
   // 通过:面容过后先等 3 秒撤回(不占 `busy`,下一张能判;判它就先把这一件发出去)。别的判决直接放行。
   // 「落印前先确认」打开时没有这个窗口:回读底页上按了「落印」就是决定,当场发(WCAG 2.2.1 的「可关」)。
   const undoWindow = (id: string, payload: ConcludeJudgmentPayload, settled: Promise<boolean>): Promise<void> => {
@@ -222,8 +226,9 @@ export function SwipeScreen({ onBack }: { onBack: () => void }) {
   // 提交期间 `busy`:下一张卡能看,不能落印(`canAct`)。还有一件通过在等撤回时,先把它发出去,它落印了才判这一张;
   // 它被拒回到顶上,这一张就不判了(卡还在卡堆里)。
   const send = (payload: ConcludeJudgmentPayload) => {
-    if (!top || busy) return;
+    if (!top || busy || sending.current.has(top.id)) return;
     const id = top.id;
+    sending.current.add(id);
     const x = (payload.verdict === "PASSED" ? 1.5 : -1.5) * width;
     const before = pending ? (pending.commit(), pending.settled) : Promise.resolve(true);
     let landed: (ok: boolean) => void = () => {};
@@ -258,11 +263,13 @@ export function SwipeScreen({ onBack }: { onBack: () => void }) {
         else setBack({ id, x });
       })
       .finally(() => {
+        sending.current.delete(id);
         setBusy(false);
         // 在 `setBusy(false)` 之后:等着它的下一张随后 `setBusy(true)`,不被这里盖掉。
         landed(ok);
       });
   };
+  /* eslint-enable no-restricted-syntax */
 
   // 被拒的那张回到顶上时,它的 pan 从飞出去的位置起(上面的 useMemo),这里在绘制之前开始弹回。
   useLayoutEffect(() => {
@@ -540,6 +547,7 @@ export function SwipeScreen({ onBack }: { onBack: () => void }) {
               hold.setValue(0);
               finish(top.id);
               setUndo(top);
+              return true as const;
             })
           }
         />

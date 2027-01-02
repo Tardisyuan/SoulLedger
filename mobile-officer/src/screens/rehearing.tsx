@@ -11,7 +11,7 @@ import { answerRehearing } from "../decisions";
 import { confirmedDecision, decisionFailureKind, notConfirmedKey } from "../deviceCheck";
 import { formatWhen } from "../format";
 import { ActionButton } from "../kit";
-import { Txt, space, useI18n, useToast } from "../shared";
+import { Txt, space, useI18n, useToast, useSubmit } from "../shared";
 import { ReasonSheet } from "./judgmentActions";
 
 export function RehearingBlock({
@@ -31,7 +31,7 @@ export function RehearingBlock({
   const { t } = useI18n();
   const toast = useToast();
   const [refusing, setRefusing] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const { busy, run } = useSubmit();
 
   if (rehearing.state !== "PENDING") {
     return (
@@ -41,14 +41,13 @@ export function RehearingBlock({
     );
   }
   const answer = (approve: boolean, reason?: string) => {
-    setBusy(true);
-    return confirmedDecision(t("officer_app.biometric.prompt"), () => answerRehearing(data.id, approve, reason))
-      .then(() => {
-        toast(t("judgment.rehearing.decided"), "success");
-        setRefusing(false);
-        onChanged();
-      })
-      .finally(() => setBusy(false));
+    return run(async () => {
+      await confirmedDecision(t("officer_app.biometric.prompt"), () => answerRehearing(data.id, approve, reason));
+      toast(t("judgment.rehearing.decided"), "success");
+      setRefusing(false);
+      onChanged();
+      return true as const;
+    });
   };
   const approve = () =>
     void answer(true).catch((e: unknown) => {

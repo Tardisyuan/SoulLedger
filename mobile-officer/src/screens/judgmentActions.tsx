@@ -27,7 +27,7 @@ import {
 } from "../rules";
 import { useKeptText } from "../keptText";
 import { useCan } from "../session";
-import { Input, Notice, Sheet, Txt, radius, space, useI18n, useOnline, useRemote, useTheme, useToast, Press } from "../shared";
+import { Input, Notice, Sheet, Txt, radius, space, useI18n, useOnline, useRemote, useTheme, useToast, Press, useSubmit } from "../shared";
 import { PeoplePickerSheet, type PickPerson } from "./letterActions";
 
 type Overlay = "menu" | "ask_rehearing" | "release" | "defer" | "request_reassign" | "reassign_to" | "release_for" | "defer_for" | "undefer_for" | null;
@@ -76,7 +76,7 @@ export function JudgmentActionBar({
   const [overlay, setOverlay] = useState<Overlay>(null);
   // 每次打开一个新 key:再次打开的底页从空白开始。
   const [opened, setOpened] = useState(0);
-  const [busy, setBusy] = useState(false);
+  const { busy, run: send } = useSubmit();
   const open = (next: Overlay) => {
     setOpened((n) => n + 1);
     setOverlay(next);
@@ -91,35 +91,33 @@ export function JudgmentActionBar({
   const admin = judgmentAdminItems(data, me, useCan("judgment.assign"));
   const holder = data.claimed_by_name ?? "";
 
+  // Undefined when the press was dropped (the bar is still sending something else): `ReasonSheet` then keeps the words.
   const run = (call: () => Promise<unknown>, doneKey: string, after?: () => void, values?: Record<string, string>) => {
-    setBusy(true);
-    return call()
-      .then(() => {
-        toast(t(doneKey, values), "success");
-        setOverlay(null);
-        after?.();
-        onChanged();
-      })
-      .finally(() => setBusy(false));
+    return send(async () => {
+      await call();
+      toast(t(doneKey, values), "success");
+      setOverlay(null);
+      after?.();
+      onChanged();
+      return true as const;
+    });
   };
   const claim = () => {
-    if (busy) return;
-    setBusy(true);
-    judgmentApi
-      .claim(data.id)
-      .then(onChanged, () => toast(t("officer_app.queue.claim_failed"), "failure"))
-      .finally(() => setBusy(false));
+    void send(() =>
+      judgmentApi
+        .claim(data.id)
+        .then(onChanged, () => toast(t("officer_app.queue.claim_failed"), "failure"))
+    );
   };
   const undefer = () => {
-    if (busy) return;
-    setBusy(true);
-    judgmentApi
-      .undefer(data.id)
-      .then(() => {
-        toast(t("judgment.claim.done_undefer"), "success");
-        onChanged();
-      }, () => toast(t("officer_app.queue.claim_failed"), "failure"))
-      .finally(() => setBusy(false));
+    void send(() =>
+      judgmentApi
+        .undefer(data.id)
+        .then(() => {
+          toast(t("judgment.claim.done_undefer"), "success");
+          onChanged();
+        }, () => toast(t("officer_app.queue.claim_failed"), "failure"))
+    );
   };
 
   if (state === "closed") return null;
@@ -268,7 +266,7 @@ export function JudgmentActionBar({
             if (errorStatus(e) === 429) {
               setOverlay(null);
               onAsked();
-              return;
+              return true;
             }
             throw e;
           })
@@ -438,26 +436,27 @@ export function ReasonSheet({
   confirm: string;
   data: Judgment;
   onClose: () => void;
-  onSubmit: (reason: string) => Promise<unknown>;
+  /** True once the server took it; undefined when the press was dropped, and the words stay. */
+  onSubmit: (reason: string) => Promise<true | undefined>;
 }) {
   const { t } = useI18n();
   const theme = useTheme();
   // Kept per sheet and case (keptText.ts): 取消 or a tab switch no longer throws away a half-written reason.
   const [reason, setReason, dropReason] = useKeptText(`${testID}:${data.id}`);
   const [flagged, setFlagged] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const { busy, run } = useSubmit();
   const [failed, setFailed] = useState(false);
   const confirm = () => {
     if (reasonBlank(reason)) {
       setFlagged(true);
       return;
     }
-    setBusy(true);
-    setFailed(false);
-    onSubmit(reason)
-      .then(() => dropReason())
-      .catch(() => setFailed(true))
-      .finally(() => setBusy(false));
+    void run(() => {
+      setFailed(false);
+      return onSubmit(reason)
+        .then((sent) => sent && dropReason())
+        .catch(() => setFailed(true));
+    });
   };
   return (
     <Sheet open={open} onClose={onClose} edge={theme.hair} closeLabel={t("soul_app.common.cancel")}>

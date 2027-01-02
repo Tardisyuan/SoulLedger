@@ -12,6 +12,7 @@ import { RowOut, useLeavingRows } from "@soulledger/mobile-ui/src/leavingRows";
 import { useToast } from "@soulledger/mobile-ui/src/feedback";
 import { useI18n } from "@soulledger/mobile-ui/src/i18n";
 import { Empty, Press, Screen, SectionError, Skeleton, StaleLine, Txt, useLayout, useReloadOnRefocus, useRemote, useTheme } from "@soulledger/mobile-ui/src/ui";
+import { useSubmit } from "@soulledger/mobile-ui/src/useSubmit";
 import { PENDING_OPACITY } from "@soulledger/mobile-ui/src/theme";
 
 function BlockRow({ block, busy, onUnblock }: { block: SoulChatBlock; busy: boolean; onUnblock: () => void }) {
@@ -45,24 +46,24 @@ export function ChatBlocksScreen() {
   const { gutter } = useLayout();
   const blocks = useRemote(soulChatApi.blocks);
   const [gone, setGone] = useState<Set<string>>(new Set());
-  const [busy, setBusy] = useState<string | null>(null);
+  const { running, run } = useSubmit();
   useReloadOnRefocus(blocks.reload, { data: blocks.data, error: blocks.error });
   const { reload } = useChat();
 
   const unblock = (id: string) => {
-    if (busy) return;
-    setBusy(id);
-    soulChatApi
-      .unblock(id)
-      .then(
-        () => {
-          setGone((prev) => new Set(prev).add(id));
-          toast(t("soul_app.chat.blocks.unblocked"), "success");
-          void reload(); // the list and any open conversation read `peer_blocked` from it
-        },
-        () => toast(t("soul_app.chat.blocks.failed"), "failure")
-      )
-      .finally(() => setBusy(null));
+    void run(() =>
+      soulChatApi
+        .unblock(id)
+        .then(
+          () => {
+            setGone((prev) => new Set(prev).add(id));
+            toast(t("soul_app.chat.blocks.unblocked"), "success");
+            void reload(); // the list and any open conversation read `peer_blocked` from it
+          },
+          () => toast(t("soul_app.chat.blocks.failed"), "failure")
+        ),
+      id
+    );
   };
 
   const rows = blocks.data?.filter((b) => !gone.has(b.id)) ?? null;
@@ -76,7 +77,7 @@ export function ChatBlocksScreen() {
         ) : (
           shown.map(({ key, item: b, leaving }) => (
             <RowOut key={key} leaving={leaving}>
-              <BlockRow block={b} busy={busy === b.id} onUnblock={() => unblock(b.id)} />
+              <BlockRow block={b} busy={running === b.id} onUnblock={() => unblock(b.id)} />
             </RowOut>
           ))
         )

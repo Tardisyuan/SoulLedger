@@ -20,7 +20,7 @@ import { Linking, TextInput, View } from "react-native";
 import { ActionButton, Segmented } from "../kit";
 import { mfaManageFailureKey } from "../rules";
 import { useSession } from "../session";
-import { Button, FieldError, Input, Notice, Txt, family, space, useI18n, useRemote, useTheme, useToast } from "../shared";
+import { Button, FieldError, Input, Notice, Txt, family, space, useI18n, useRemote, useTheme, useToast, useSubmit } from "../shared";
 import { AccountFrame } from "./account";
 
 const STEPS = 4;
@@ -164,42 +164,42 @@ function Enabled({ status, onChanged, onDisabled }: { status: MfaStatus; onChang
   const { t } = useI18n();
   const toast = useToast();
   const [asking, setAsking] = useState<"regen" | "disable" | null>(null);
-  const [busy, setBusy] = useState(false);
+  const { busy, run } = useSubmit();
   const [failure, setFailure] = useState<string | null>(null);
   const [fresh, setFresh] = useState<string[] | null>(null);
   const [method, setMethod] = useState<ConfirmMethod>("totp");
   const [code, setCode] = useState("");
 
   const regenerate = () => {
-    setBusy(true);
-    setFailure(null);
-    mfaApi
-      .regenerateRecoveryCodes({ method: "totp", code })
-      .then(
-        (r) => {
-          setFresh(r.data.recovery_codes);
-          setAsking(null);
-          setCode("");
-          onChanged();
-        },
-        (e: unknown) => setFailure(t(mfaManageFailureKey(e, "mfa.manage.regenerate_failed")))
-      )
-      .finally(() => setBusy(false));
+    void run(() => {
+      setFailure(null);
+      return mfaApi
+        .regenerateRecoveryCodes({ method: "totp", code })
+        .then(
+          (r) => {
+            setFresh(r.data.recovery_codes);
+            setAsking(null);
+            setCode("");
+            onChanged();
+          },
+          (e: unknown) => setFailure(t(mfaManageFailureKey(e, "mfa.manage.regenerate_failed")))
+        );
+    });
   };
 
   const disable = () => {
-    setBusy(true);
-    setFailure(null);
-    mfaApi
-      .disable({ method: method === "recovery" ? "recovery" : "totp", code: code.trim() })
-      .then(
-        () => {
-          toast(t("mfa.manage.disabled_toast"), "success");
-          onDisabled();
-        },
-        (e: unknown) => setFailure(t(mfaManageFailureKey(e, "mfa.manage.turn_off_failed")))
-      )
-      .finally(() => setBusy(false));
+    void run(() => {
+      setFailure(null);
+      return mfaApi
+        .disable({ method: method === "recovery" ? "recovery" : "totp", code: code.trim() })
+        .then(
+          () => {
+            toast(t("mfa.manage.disabled_toast"), "success");
+            onDisabled();
+          },
+          (e: unknown) => setFailure(t(mfaManageFailureKey(e, "mfa.manage.turn_off_failed")))
+        );
+    });
   };
 
   const ready = method === "totp" ? code.length === 6 : code.trim().length >= 8;
@@ -272,7 +272,7 @@ function Wizard({ onLeave, onEnabled, onLocked }: { onLeave: () => void; onEnabl
   const [codeError, setCodeError] = useState<string | null>(null);
   const [codes, setCodes] = useState<string[]>([]);
   const [saved, setSaved] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const { busy, run } = useSubmit();
   const [completeError, setCompleteError] = useState<string | null>(null);
   const [password, setPassword] = useState("");
   const [passwordError, setPasswordError] = useState<string | null>(null);
@@ -305,50 +305,50 @@ function Wizard({ onLeave, onEnabled, onLocked }: { onLeave: () => void; onEnabl
   // 第一步「下一步」带着当前密码去要一把新密钥(已登录不等于是本人);要到了就不再要,往返不换码,也不再问密码。
   const start = () => {
     if (setup) return setStep(2);
-    if (busy || locked) return;
-    setBusy(true);
-    setPasswordError(null);
-    setSetupFailed(null);
-    mfaApi
-      .setup(password)
-      .then(
-        (r) => {
-          requested.current = true;
-          setSetup(r.data);
-          setPassword("");
-          setStep(2);
-        },
-        (e: unknown) => {
-          const code = errorCode(e);
-          if (code === "wrong_password") {
-            setPasswordError(t("mfa.setup.password_wrong"));
-            setRefusals((n) => n + 1);
-          } else if (code === "login_locked") {
-            setPasswordError(t("mfa.setup.password_locked"));
-            setLocked(true);
-            setRefusals((n) => n + 1);
-          } else setSetupFailed(t(mfaManageFailureKey(e, "mfa.setup.setup_failed")));
-        }
-      )
-      .finally(() => setBusy(false));
+    if (locked) return;
+    void run(() => {
+      setPasswordError(null);
+      setSetupFailed(null);
+      return mfaApi
+        .setup(password)
+        .then(
+          (r) => {
+            requested.current = true;
+            setSetup(r.data);
+            setPassword("");
+            setStep(2);
+          },
+          (e: unknown) => {
+            const code = errorCode(e);
+            if (code === "wrong_password") {
+              setPasswordError(t("mfa.setup.password_wrong"));
+              setRefusals((n) => n + 1);
+            } else if (code === "login_locked") {
+              setPasswordError(t("mfa.setup.password_locked"));
+              setLocked(true);
+              setRefusals((n) => n + 1);
+            } else setSetupFailed(t(mfaManageFailureKey(e, "mfa.setup.setup_failed")));
+          }
+        );
+    });
   };
 
   const confirm = () => {
-    setBusy(true);
-    setCodeError(null);
-    mfaApi
-      .confirm(code)
-      .then(
-        (r) => {
-          setCodes(r.data.recovery_codes);
-          setStep(4);
-        },
-        (e: unknown) => {
-          setCodeError(t(mfaManageFailureKey(e, "mfa.setup.step3_error")));
-          setCode("");
-        }
-      )
-      .finally(() => setBusy(false));
+    void run(() => {
+      setCodeError(null);
+      return mfaApi
+        .confirm(code)
+        .then(
+          (r) => {
+            setCodes(r.data.recovery_codes);
+            setStep(4);
+          },
+          (e: unknown) => {
+            setCodeError(t(mfaManageFailureKey(e, "mfa.setup.step3_error")));
+            setCode("");
+          }
+        );
+    });
   };
 
   const finish = () => {
@@ -359,18 +359,18 @@ function Wizard({ onLeave, onEnabled, onLocked }: { onLeave: () => void; onEnabl
   };
 
   const complete = () => {
-    setBusy(true);
-    setCompleteError(null);
-    mfaApi
-      .complete()
-      .then(finish, (e: unknown) =>
-        // The answer may have been lost after the server said yes: ask before telling the officer it failed.
-        mfaApi
-          .status()
-          .then((r) => (r.data.enabled ? finish() : Promise.reject(e)))
-          .catch(() => setCompleteError(t(mfaManageFailureKey(e, "mfa.setup.complete_failed"))))
-      )
-      .finally(() => setBusy(false));
+    void run(() => {
+      setCompleteError(null);
+      return mfaApi
+        .complete()
+        .then(finish, (e: unknown) =>
+          // The answer may have been lost after the server said yes: ask before telling the officer it failed.
+          mfaApi
+            .status()
+            .then((r) => (r.data.enabled ? finish() : Promise.reject(e)))
+            .catch(() => setCompleteError(t(mfaManageFailureKey(e, "mfa.setup.complete_failed"))))
+        );
+    });
   };
 
   const openAuthenticator = () => {

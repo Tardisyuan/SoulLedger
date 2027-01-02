@@ -17,7 +17,7 @@ import { confirmedDecision, notConfirmedKey, useBioWord } from "../deviceCheck";
 import { ActionButton, Segmented, StateView, detailStateOf } from "../kit";
 import { useKeptText } from "../keptText";
 import { useCan, useSession } from "../session";
-import { Input, Notice, Screen, SectionLabel, Sheet, Txt, family, space, useI18n, useOnline, useRemote, useTheme } from "../shared";
+import { Input, Notice, Screen, SectionLabel, Sheet, Txt, family, space, useI18n, useOnline, useRemote, useTheme, useSubmit } from "../shared";
 
 type T = (key: string, vars?: Record<string, string>) => string;
 
@@ -69,7 +69,7 @@ export function WangsiReview({ id, onSettled, onDone }: { id: string; onSettled:
   const [note, setNote, dropNote] = useKeptText(`wangsi:${id}`);
   // Every conclusion is final, so each is asked once more at the bottom: 不属实 and 属实(只记结论) as well (review 2026-11-01).
   const [confirming, setConfirming] = useState<"release" | "deliver" | "reject" | "late" | null>(null);
-  const [busy, setBusy] = useState(false);
+  const { busy, run } = useSubmit();
   const [failure, setFailure] = useState<string | null>(null);
 
   const state = detailStateOf({ data: j, error });
@@ -84,34 +84,34 @@ export function WangsiReview({ id, onSettled, onDone }: { id: string; onSettled:
   // 申诉审核不开案,服务端不会答 409 `no_city_god`(用户 2026-10-29 删了那条分支):拒绝一律写在行内。
   const refused = (e: unknown) => setFailure(wangsiRefusalText(e, t));
   const setLevel = (next: string) => {
-    if (next === level || busy) return;
-    setBusy(true);
-    setFailure(null);
-    judgmentApi
-      .update(id, { grievance_level: next as Judgment["grievance_level"] })
-      .then(() => reload())
-      .catch(refused)
-      .finally(() => setBusy(false));
+    if (next === level) return;
+    void run(() => {
+      setFailure(null);
+      return judgmentApi
+        .update(id, { grievance_level: next as Judgment["grievance_level"] })
+        .then(() => reload())
+        .catch(refused);
+    });
   };
   const decide = (upheld: boolean, deliver = false) => {
-    setBusy(true);
-    setFailure(null);
-    // A conclusion is a decision: the phone's own check first, when the officer keeps it on (deviceCheck.ts).
-    confirmedDecision(t("officer_app.biometric.prompt"), () => wangsiApi.decideGrievance(id, upheld, note.trim(), deliver))
-      .then(() => {
-        setConfirming(null);
-        dropNote();
-        onSettled();
-        onDone();
-      })
-      .catch((e: unknown) => {
-        setConfirming(null);
-        const unconfirmed = notConfirmedKey(e);
-        if (unconfirmed) return setFailure(t(unconfirmed, { bio: bio.start }));
-        refused(e);
-        void reload();
-      })
-      .finally(() => setBusy(false));
+    void run(() => {
+      setFailure(null);
+      // A conclusion is a decision: the phone's own check first, when the officer keeps it on (deviceCheck.ts).
+      return confirmedDecision(t("officer_app.biometric.prompt"), () => wangsiApi.decideGrievance(id, upheld, note.trim(), deliver))
+        .then(() => {
+          setConfirming(null);
+          dropNote();
+          onSettled();
+          onDone();
+        })
+        .catch((e: unknown) => {
+          setConfirming(null);
+          const unconfirmed = notConfirmedKey(e);
+          if (unconfirmed) return setFailure(t(unconfirmed, { bio: bio.start }));
+          refused(e);
+          void reload();
+        });
+    });
   };
 
   const fact = (label: string, value: string, testID?: string) => (

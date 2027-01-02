@@ -28,7 +28,7 @@ import { useAccessEpoch, useCachedRemote, useOnBump } from "../readCache";
 import { forget, remembered } from "../remembered";
 import { goneKey, isDenied } from "../rules";
 import { useCan, useSession } from "../session";
-import { GONE_OPACITY, GUTTER, OneLine, Screen, Txt, family, space, useI18n, useOnline, useReloadOnReconnect, useRemote, useTheme, useToast, Press, typeScale } from "../shared";
+import { GONE_OPACITY, GUTTER, OneLine, Screen, Txt, family, space, useI18n, useOnline, useReloadOnReconnect, useRemote, useTheme, useToast, Press, typeScale, useSubmit } from "../shared";
 import { deadlineText, heldBeforeClaim } from "../verdict";
 
 type DeskGroup = JudgmentQueueGroup;
@@ -156,7 +156,7 @@ export function QueueTab({
   const { offline } = useOnline();
   // 认领 / 放回 need `judgment.execute`; a judgment.read role sees the desk without the swipe.
   const canClaim = useCan("judgment.execute");
-  const [busy, setBusy] = useState<string | null>(null);
+  const { busy, run } = useSubmit();
   // Counts (the overview and the group headings) and the hall's month: not in the read cache, asked again on reconnect.
   // Unfiltered: the overview, the chips and (under 全部) the group headings are the whole desk.
   const loadCounts = useCallback(() => judgmentApi.queueCounts().then((r) => r.data), []);
@@ -212,17 +212,17 @@ export function QueueTab({
   const failed = groups.find((g) => g.rows !== null && g.error);
 
   const move = (row: Judgment, kind: "claim" | "release") => {
-    setBusy(row.id);
-    (kind === "claim" ? judgmentApi.claim(row.id) : judgmentApi.release(row.id))
-      .then(refresh)
-      .catch((e: unknown) => {
-        // 409 on a claim: someone was first. Say so; the list and the counts are asked again.
-        if (kind === "claim" && errorStatus(e) === 409) {
-          toast(t("officer_app.queue.claim_taken"), "failure");
-          void refresh();
-        } else toast(t(kind === "claim" ? "officer_app.queue.claim_failed" : "officer_app.desk.release_failed"), "failure");
-      })
-      .finally(() => setBusy(null));
+    void run(() =>
+      (kind === "claim" ? judgmentApi.claim(row.id) : judgmentApi.release(row.id))
+        .then(refresh)
+        .catch((e: unknown) => {
+          // 409 on a claim: someone was first. Say so; the list and the counts are asked again.
+          if (kind === "claim" && errorStatus(e) === 409) {
+            toast(t("officer_app.queue.claim_taken"), "failure");
+            void refresh();
+          } else toast(t(kind === "claim" ? "officer_app.queue.claim_failed" : "officer_app.desk.release_failed"), "failure");
+        })
+    );
   };
 
   const c = counts.data;
@@ -336,7 +336,7 @@ export function QueueTab({
                         ? {
                             testID: `queue-${action}-${row.id}`,
                             label: t(action === "claim" ? "officer_app.queue.claim" : "officer_app.desk.release"),
-                            disabled: offline || cached || busy === row.id,
+                            disabled: offline || cached || busy,
                             onPress: () => move(row, action),
                           }
                         : null

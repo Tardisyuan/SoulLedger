@@ -27,6 +27,7 @@ import { SessionContext } from "../session";
 import { publishVoiceNumber } from "@soulledger/mobile-ui/src/voiceCache";
 import { radius, space, GONE_OPACITY, typeScale } from "@soulledger/mobile-ui/src/theme";
 import { Block, Button, DataRow, DataRows, EnumBadge, enumText, EnumValue, FadeIn, GUTTER, Input, Interp, Notice, OneLine, PageEmptyArt, Quote, RadioMark, Screen, ScreenError, SectionLabel, Skeleton, StaleLine, Txt, useLandingFade, useLayout, useReducedMotion, useReloadOnRefocus, useTheme, Press } from "@soulledger/mobile-ui/src/ui";
+import { useSubmit } from "@soulledger/mobile-ui/src/useSubmit";
 import { CooldownShorteningBlock } from "./cooldown";
 import { useDiscardGuard } from "./discardGuard";
 import { ButtonPair, MfaSheet } from "./mfaParts";
@@ -354,7 +355,10 @@ export function NewApplicationScreen() {
   const navigation = useNavigation<NavigationProp<AppStackParams>>();
   const [form, setForm] = useState<DesiredRebirthForm | null>(null);
   const [statement, setStatement] = useState("");
-  const [busy, setBusy] = useState(false);
+  const { busy: sending, run } = useSubmit();
+  // On success the screen leaves: the button stays shut until it is gone.
+  const [leaving, setLeaving] = useState(false);
+  const busy = sending || leaving;
   const [error, setError] = useState<SoulErrorMessage | null>(null);
   const guard = useDiscardGuard(!!statement.trim(), "application");
   // 六道只属于地府(G-2):别的文明(能转生的只有希腊)的再生不选一道,申请不带 desired_form,服务端记 OTHER。
@@ -364,18 +368,19 @@ export function NewApplicationScreen() {
 
   const submit = async () => {
     if (sixPaths && !form) return setError({ key: "soul_app.applications.choose_form" });
-    setBusy(true);
-    setError(null);
-    try {
-      const created = await soulApi.submitApplication(sixPaths ? form : null, statement);
-      toast(t("soul_app.applications.submitted"));
-      guard.release();
-      navigation.goBack();
-      navigation.navigate("ApplicationDetail", { id: created.id });
-    } catch (e) {
-      setError(soulErrorMessage(e));
-      setBusy(false);
-    }
+    await run(async () => {
+      setError(null);
+      try {
+        const created = await soulApi.submitApplication(sixPaths ? form : null, statement);
+        toast(t("soul_app.applications.submitted"));
+        guard.release();
+        setLeaving(true);
+        navigation.goBack();
+        navigation.navigate("ApplicationDetail", { id: created.id });
+      } catch (e) {
+        setError(soulErrorMessage(e));
+      }
+    });
   };
 
   return (
@@ -542,7 +547,7 @@ function PathChangeBlock({ application: a, onAnswered }: { application: MeRebirt
   const theme = useTheme();
   const { t, enumLabel } = useI18n();
   const toast = useToast();
-  const [busy, setBusy] = useState(false);
+  const { busy, run } = useSubmit();
   const [error, setError] = useState<SoulErrorMessage | null>(null);
   const [asking, setAsking] = useState(false);
   const ask = a.path_change;
@@ -552,18 +557,18 @@ function PathChangeBlock({ application: a, onAnswered }: { application: MeRebirt
     to: enumText(enumLabel("reincarnation.forms", ask.rebirth_form), t),
   };
   const answer = async (accept: boolean) => {
-    setBusy(true);
-    setError(null);
-    try {
-      await soulApi.answerPathChange(a.id, accept);
-      toast(t(accept ? "soul_app.path_change.accepted" : "soul_app.path_change.declined", forms));
-      await onAnswered();
-    } catch (e) {
-      setError(soulErrorMessage(e));
-    } finally {
-      setBusy(false);
-      setAsking(false);
-    }
+    await run(async () => {
+      setError(null);
+      try {
+        await soulApi.answerPathChange(a.id, accept);
+        toast(t(accept ? "soul_app.path_change.accepted" : "soul_app.path_change.declined", forms));
+        await onAnswered();
+      } catch (e) {
+        setError(soulErrorMessage(e));
+      } finally {
+        setAsking(false);
+      }
+    });
   };
   return (
     <Block testID="path-change" style={[styles.stack, { backgroundColor: theme.s1 }]}>
@@ -603,7 +608,7 @@ export function ApplicationDetailScreen({ id, landed }: { id: string; landed?: b
   const [appeal, setAppeal] = useState("");
   const [asking, setAsking] = useState(false);
   const guard = useDiscardGuard(!!appeal.trim(), "application-appeal");
-  const [busy, setBusy] = useState(false);
+  const { busy, run } = useSubmit();
   const [error, setError] = useState<SoulErrorMessage | null>(null);
 
   if (app.error && !app.data) {
@@ -634,19 +639,19 @@ export function ApplicationDetailScreen({ id, landed }: { id: string; landed?: b
   const unrecorded = t("soul_app.detail.not_recorded");
 
   const submitAppeal = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      await soulApi.appeal(a.id, appeal.trim());
-      setAppeal("");
-      toast(t("soul_app.detail.appealed"));
-      await app.reload();
-    } catch (e) {
-      setError(soulErrorMessage(e));
-    } finally {
-      setAsking(false);
-      setBusy(false);
-    }
+    await run(async () => {
+      setError(null);
+      try {
+        await soulApi.appeal(a.id, appeal.trim());
+        setAppeal("");
+        toast(t("soul_app.detail.appealed"));
+        await app.reload();
+      } catch (e) {
+        setError(soulErrorMessage(e));
+      } finally {
+        setAsking(false);
+      }
+    });
   };
 
   return (

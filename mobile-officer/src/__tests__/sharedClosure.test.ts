@@ -93,6 +93,7 @@ const EXPECTED = [
   "theme.generated.ts",
   "theme.ts",
   "ui.tsx",
+  "useSubmit.ts",
   "versionGate.tsx",
   "voiceCache.ts",
 ];

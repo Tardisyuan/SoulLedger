@@ -27,7 +27,7 @@ import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, View, useWindowDi
 import { RowOut, useLeavingRows, type ShownRow } from "@soulledger/mobile-ui/src/leavingRows";
 import { ActionButton, type TabKey } from "./kit";
 import { useSession } from "./session";
-import { Button, HeadMark, HeadTexture, Icon, Input, Loader, Notice, OneLine, SectionLabel, Sheet, Txt, markFits, radius, space, useI18n, useTheme, Press } from "./shared";
+import { Button, HeadMark, HeadTexture, Icon, Input, Loader, Notice, OneLine, SectionLabel, Sheet, Txt, markFits, radius, space, useI18n, useTheme, Press, useSubmit, GONE_OPACITY } from "./shared";
 
 /**
  * Each tab as a page the backend knows (`OFFICER_SCREENS`). 待办 → `workflow`: its first and main
@@ -121,9 +121,9 @@ export function useOfficerAssist() {
   const [view, setView] = useState<"chat" | "history">("chat");
   const [thread, setThread] = useState<Thread>(EMPTY);
   const [draft, setDraft] = useState("");
-  const [busy, setBusy] = useState(false);
+  const { busy, run } = useSubmit();
   const [failure, setFailure] = useState<string | null>(null);
-  return { open, setOpen, view, setView, thread, setThread, draft, setDraft, busy, setBusy, failure, setFailure };
+  return { open, setOpen, view, setView, thread, setThread, draft, setDraft, busy, run, failure, setFailure };
 }
 export type OfficerAssist = ReturnType<typeof useOfficerAssist>;
 
@@ -206,9 +206,9 @@ export function AssistSheet({ assist, tab }: { assist: OfficerAssist; tab: TabKe
   );
 }
 
-function HeadButton({ label, onPress, testID, accessibilityLabel }: { label: string; onPress: () => void; testID: string; accessibilityLabel?: string }) {
+function HeadButton({ label, onPress, testID, accessibilityLabel, disabled }: { label: string; onPress: () => void; testID: string; accessibilityLabel?: string; disabled?: boolean }) {
   return (
-    <Press testID={testID} accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? label} onPress={onPress} style={styles.headButton}>
+    <Press testID={testID} accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? label} accessibilityState={{ disabled: !!disabled }} disabled={disabled} onPress={onPress} style={[styles.headButton, disabled && { opacity: GONE_OPACITY }]}>
       <Txt variant="nav">{label}</Txt>
     </Press>
   );
@@ -221,7 +221,7 @@ function Chat({ assist, tab, onClose }: { assist: OfficerAssist; tab: TabKey; on
   const { state } = useSession();
   const role = state.status === "signedIn" ? state.user.role : "VIEWER";
   const { height } = useWindowDimensions();
-  const { thread, setThread, draft, setDraft, busy, setBusy, failure, setFailure } = assist;
+  const { thread, setThread, draft, setDraft, busy, run, failure, setFailure } = assist;
   const screen = thread.screen ?? TAB_SCREEN[tab];
   const resumed = thread.resumed;
   const startNew = () => {
@@ -232,49 +232,50 @@ function Chat({ assist, tab, onClose }: { assist: OfficerAssist; tab: TabKey; on
 
   const send = (raw: string) => {
     const question = raw.trim();
-    if (!question || busy) return;
-    setBusy(true);
-    setFailure(null);
-    officerAssistApi
-      .ask({ question, screen, ...(thread.id ? { conversation_id: thread.id } : { new: true }) })
-      .then((answer) => {
-        const reply = answer.answer.content;
-        setThread((th) => ({
-          ...th,
-          id: answer.conversation_id,
-          screen,
-          lines: [...th.lines, { role: "user", text: question }, { role: "assistant", text: reply }],
-        }));
-        setDraft("");
-        // A screen reader is told the answer has landed (the desk's 「已回答」).
-        AccessibilityInfo.announceForAccessibility(t("officer_assist.answered"));
-      })
-      .catch((e: unknown) => {
-        // The question stays in the box: "你的问题还在".
-        setDraft(question);
-        const code = officerAssistErrorCode(e);
-        // Deleted meanwhile (here or on the desk): the retry starts a new conversation, said so by `new`.
-        if (code === "not_found") setThread((th) => ({ ...th, id: null, resumed: null }));
-        setFailure(
-          code === "rate_limited"
-            ? t("officer_assist.limited_later")
-            : code === "assistant_not_configured"
-              ? t("officer_assist.not_configured_title")
-              : code === "assistant_turned_off"
-                ? t("officer_assist.turned_off_title")
-                : code === "assistant_cap_reached"
-                  ? t("officer_assist.cap_reached_title")
-                  : t("officer_assist.unanswered")
-        );
-      })
-      .finally(() => setBusy(false));
+    if (!question) return;
+    void run(() => {
+      setFailure(null);
+      return officerAssistApi
+        .ask({ question, screen, ...(thread.id ? { conversation_id: thread.id } : { new: true }) })
+        .then((answer) => {
+          const reply = answer.answer.content;
+          setThread((th) => ({
+            ...th,
+            id: answer.conversation_id,
+            screen,
+            lines: [...th.lines, { role: "user", text: question }, { role: "assistant", text: reply }],
+          }));
+          setDraft("");
+          // A screen reader is told the answer has landed (the desk's 「已回答」).
+          AccessibilityInfo.announceForAccessibility(t("officer_assist.answered"));
+        })
+        .catch((e: unknown) => {
+          // The question stays in the box: "你的问题还在".
+          setDraft(question);
+          const code = officerAssistErrorCode(e);
+          // Deleted meanwhile (here or on the desk): the retry starts a new conversation, said so by `new`.
+          if (code === "not_found") setThread((th) => ({ ...th, id: null, resumed: null }));
+          setFailure(
+            code === "rate_limited"
+              ? t("officer_assist.limited_later")
+              : code === "assistant_not_configured"
+                ? t("officer_assist.not_configured_title")
+                : code === "assistant_turned_off"
+                  ? t("officer_assist.turned_off_title")
+                  : code === "assistant_cap_reached"
+                    ? t("officer_assist.cap_reached_title")
+                    : t("officer_assist.unanswered")
+          );
+        });
+    });
   };
 
   const suggestions = officerAssistSuggestions(role, screen, locale);
+  // `disabled={busy}` in the head: an answer lands in the thread that is open, so none is swapped while one is on its way.
   return (
     <View>
       <View style={[styles.sheetHead, { borderBottomColor: theme.hair }]}>
-        {resumed ? <HeadButton testID="assist-back-history" label="‹" accessibilityLabel={t("officer_assist.history_title")} onPress={() => assist.setView("history")} /> : null}
+        {resumed ? <HeadButton testID="assist-back-history" disabled={busy} label="‹" accessibilityLabel={t("officer_assist.history_title")} onPress={() => assist.setView("history")} /> : null}
         <Txt variant="section" style={styles.grow}>
           {t("officer_assist.title")}
           {resumed ? null : (
@@ -283,8 +284,8 @@ function Chat({ assist, tab, onClose }: { assist: OfficerAssist; tab: TabKey; on
             </Txt>
           )}
         </Txt>
-        {thread.lines.length > 0 ? <HeadButton testID="assist-new" label={t("officer_assist.new")} onPress={startNew} /> : null}
-        {resumed ? null : <HeadButton testID="assist-history" label={t("officer_assist.history")} onPress={() => assist.setView("history")} />}
+        {thread.lines.length > 0 ? <HeadButton testID="assist-new" disabled={busy} label={t("officer_assist.new")} onPress={startNew} /> : null}
+        {resumed ? null : <HeadButton testID="assist-history" disabled={busy} label={t("officer_assist.history")} onPress={() => assist.setView("history")} />}
         <HeadButton testID="assist-close" label="×" accessibilityLabel={t("officer_assist.close")} onPress={onClose} />
       </View>
       {resumed && !isToday(resumed.last_active_at) ? (
@@ -359,7 +360,7 @@ function History({ assist }: { assist: OfficerAssist }) {
   const { height } = useWindowDimensions();
   const [list, setList] = useState<ListState>({ status: "loading" });
   const [doomed, setDoomed] = useState<OfficerAssistConversation | null>(null);
-  const [deleting, setDeleting] = useState(false);
+  const { busy: deleting, run } = useSubmit();
   const [notice, setNotice] = useState<"delete_failed" | "open_failed" | null>(null);
 
   // The first fetch starts from the initial "loading" state; a retry sets it again before fetching.
@@ -415,21 +416,19 @@ function History({ assist }: { assist: OfficerAssist }) {
   const confirmDelete = () => {
     if (!doomed) return;
     const id = doomed.id;
-    setDeleting(true);
-    setNotice(null);
-    officerAssistApi
-      .deleteConversation(id)
-      .then(
-        () => {
-          if (assist.thread.id === id) assist.setThread(EMPTY);
-          setList((l) => (l.status === "done" ? { status: "done", rows: l.rows.filter((c) => c.id !== id) } : l));
-        },
-        () => setNotice("delete_failed")
-      )
-      .finally(() => {
-        setDeleting(false);
-        setDoomed(null);
-      });
+    void run(() => {
+      setNotice(null);
+      return officerAssistApi
+        .deleteConversation(id)
+        .then(
+          () => {
+            if (assist.thread.id === id) assist.setThread(EMPTY);
+            setList((l) => (l.status === "done" ? { status: "done", rows: l.rows.filter((c) => c.id !== id) } : l));
+          },
+          () => setNotice("delete_failed")
+        )
+        .finally(() => setDoomed(null));
+    });
   };
 
   const shown = useLeavingRows(list.status === "done" ? list.rows : null, (c) => c.id);

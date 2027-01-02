@@ -13,7 +13,7 @@ import { View } from "react-native";
 
 import { ActionButton, Row } from "../kit";
 import { assignableOthers } from "../letterActions";
-import { Button, FieldError, Input, Notice, Sheet, SmallButton, Txt, space, useI18n, useRemote, useTheme } from "../shared";
+import { Button, FieldError, Input, Notice, Sheet, SmallButton, Txt, space, useI18n, useRemote, useTheme, useSubmit } from "../shared";
 
 /** How many people a picker lists before 「更多」 (here and in the 加签 sheet). */
 export const PEOPLE_SHOWN = 6;
@@ -100,7 +100,7 @@ export function PeoplePickerSheet({
   const theme = useTheme();
   const [q, setQ] = useState("");
   const [picked, setPicked] = useState<PickPerson | null>(null);
-  const [busy, setBusy] = useState(false);
+  const { busy, run } = useSubmit();
   const [problem, setProblem] = useState(false);
   // The first PEOPLE_SHOWN, then 「更多」 shows the rest (the search narrows them too).
   const [all, setAll] = useState(false);
@@ -108,11 +108,11 @@ export function PeoplePickerSheet({
 
   const confirm = () => {
     if (!picked) return;
-    setBusy(true);
-    setProblem(false);
-    onConfirm(picked)
-      .catch(() => setProblem(true))
-      .finally(() => setBusy(false));
+    void run(() => {
+      setProblem(false);
+      return onConfirm(picked)
+        .catch(() => setProblem(true));
+    });
   };
 
   return (

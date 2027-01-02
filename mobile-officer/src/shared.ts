@@ -49,6 +49,7 @@ export {
   useReloadOnReconnect,
   useTheme,
 } from "@soulledger/mobile-ui/src/ui";
+export { useSubmit } from "@soulledger/mobile-ui/src/useSubmit";
 export { PasswordMatch, PasswordRules, usePasswordForm } from "@soulledger/mobile-ui/src/passwordRulesView";
 export { initCrashReporting, setCrashUser } from "@soulledger/mobile-ui/src/crashReport";
 export { RootErrorBoundary } from "@soulledger/mobile-ui/src/errorBoundary";

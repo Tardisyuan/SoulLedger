@@ -28,7 +28,7 @@ import {
 import { submitDecision } from "../decisions";
 import { useKeptText } from "../keptText";
 import { effectLine, objectLines } from "../todoFacts";
-import { Button, FieldError, Input, Notice, Sheet, SmallButton, Txt, radius, space, useI18n, useRemote, useTheme, useToast, typeScale } from "../shared";
+import { Button, FieldError, Input, Notice, Sheet, SmallButton, Txt, radius, space, useI18n, useRemote, useTheme, useToast, typeScale, useSubmit } from "../shared";
 import { PEOPLE_SHOWN } from "./letterActions";
 
 /** How long the 加签 search waits after the last keystroke before it asks the server. */
@@ -75,7 +75,7 @@ export function DecisionSheet({
   // The soul's wish pre-fills the days (editable, same rules); with none the field starts empty as before.
   const [days, setDays] = useState(cooldown?.desiredDays != null ? String(cooldown.desiredDays) : "");
   const [flagged, setFlagged] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const { busy, run } = useSubmit();
   const [failure, setFailure] = useState<FailureReason | null>(null);
   // The phone's own check was cancelled or did not recognise the officer: nothing was sent.
   const [unconfirmed, setUnconfirmed] = useState<NotConfirmed["result"] | null>(null);
@@ -106,29 +106,29 @@ export function DecisionSheet({
       setFlagged(true);
       return;
     }
-    setBusy(true);
-    setFailure(null);
-    setUnconfirmed(null);
-    confirmedDecision(t("officer_app.biometric.prompt"), () =>
-      submitDecision({
-        detail,
-        verdict,
-        reason,
-        days: parsedDays ?? undefined,
-        passVerdict: verdict === "approve" ? chosenPass : undefined,
-        denialRepented: asksRepentance && repented !== "UNRECORDED" ? repented === "YES" : undefined,
-      })
-    )
-      .then(() => {
-        // O-f: an approved dispatch has not moved the soul yet -- the receiving hall executes it on the desk.
-        if (detail.kind === "reassignment" && verdict === "approve") toast(t("officer_app.dispatch.approved_next"), "success");
-        if (verdict === "reject") rememberReason(reason);
-        dropReason();
-        onDone();
-        onClose();
-      })
-      .catch((e: unknown) => (e instanceof NotConfirmed ? setUnconfirmed(e.result) : setFailure(decisionFailure(e).reason)))
-      .finally(() => setBusy(false));
+    void run(() => {
+      setFailure(null);
+      setUnconfirmed(null);
+      return confirmedDecision(t("officer_app.biometric.prompt"), () =>
+        submitDecision({
+          detail,
+          verdict,
+          reason,
+          days: parsedDays ?? undefined,
+          passVerdict: verdict === "approve" ? chosenPass : undefined,
+          denialRepented: asksRepentance && repented !== "UNRECORDED" ? repented === "YES" : undefined,
+        })
+      )
+        .then(() => {
+          // O-f: an approved dispatch has not moved the soul yet -- the receiving hall executes it on the desk.
+          if (detail.kind === "reassignment" && verdict === "approve") toast(t("officer_app.dispatch.approved_next"), "success");
+          if (verdict === "reject") rememberReason(reason);
+          dropReason();
+          onDone();
+          onClose();
+        })
+        .catch((e: unknown) => (e instanceof NotConfirmed ? setUnconfirmed(e.result) : setFailure(decisionFailure(e).reason)));
+    });
   };
 
   return (
@@ -281,7 +281,7 @@ export function CosignSheet({
   const toast = useToast();
   const [q, setQ] = useState("");
   const [picked, setPicked] = useState<number | null>(null);
-  const [busy, setBusy] = useState(false);
+  const { busy, run } = useSubmit();
   const [unavailable, setUnavailable] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   // The search asks the server: once the typing pauses, not on every character.
@@ -297,22 +297,22 @@ export function CosignSheet({
 
   const confirm = () => {
     if (picked === null) return;
-    setBusy(true);
-    setProblem(null);
-    officerAppApi
-      .addCosigner(kind, id, picked)
-      .then(() => {
-        toast(t("officer_app.cosign.added"), "success");
-        onDone();
-        onClose();
-      })
-      .catch((e: unknown) => {
-        const refusal = cosignRefusalOf(e);
-        if (refusal === "not_allowed") setUnavailable(true);
-        else if (refusal) setProblem(t(`officer_app.cosign.${refusal}`));
-        else setProblem(t("officer_app.confirm.failed", { reason: t(failureReasonKey(decisionFailure(e).reason)) }));
-      })
-      .finally(() => setBusy(false));
+    void run(() => {
+      setProblem(null);
+      return officerAppApi
+        .addCosigner(kind, id, picked)
+        .then(() => {
+          toast(t("officer_app.cosign.added"), "success");
+          onDone();
+          onClose();
+        })
+        .catch((e: unknown) => {
+          const refusal = cosignRefusalOf(e);
+          if (refusal === "not_allowed") setUnavailable(true);
+          else if (refusal) setProblem(t(`officer_app.cosign.${refusal}`));
+          else setProblem(t("officer_app.confirm.failed", { reason: t(failureReasonKey(decisionFailure(e).reason)) }));
+        });
+    });
   };
 
   return (

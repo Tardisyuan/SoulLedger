@@ -12,7 +12,7 @@ import { type ScrollView, View } from "react-native";
 import { RowOut, useLeavingRows } from "@soulledger/mobile-ui/src/leavingRows";
 import { formatWhen } from "../format";
 import { ActionButton, Row } from "../kit";
-import { Notice, SmallButton, Txt, space, useI18n, useRemote, useToast } from "../shared";
+import { Notice, SmallButton, Txt, space, useI18n, useRemote, useToast, useSubmit } from "../shared";
 import { AccountFrame } from "./account";
 
 export function DevicesScreen({ onBack }: { onBack: () => void }) {
@@ -21,20 +21,15 @@ export function DevicesScreen({ onBack }: { onBack: () => void }) {
   const load = useCallback(() => sessionsApi.list().then((r) => r.data), []);
   const { data, error, reload } = useRemote(load);
   const [gone, setGone] = useState<ReadonlySet<string>>(new Set());
-  const [busy, setBusy] = useState<string | null>(null);
+  const { running, run } = useSubmit();
   const [asking, setAsking] = useState(false);
   const scroll = useRef<ScrollView>(null);
   const rows = (data ?? []).filter((s) => !gone.has(s.id));
   const others = rows.filter((s) => !s.current);
   const shown = useLeavingRows(data ? rows : null, (s) => s.id);
 
-  const end = (run: () => Promise<unknown>, key: string, done: () => void) => {
-    if (busy) return;
-    setBusy(key);
-    run()
-      .then(done, () => toast(t("profile.devices.sign_out_failed"), "failure"))
-      .finally(() => setBusy(null));
-  };
+  const end = (call: () => Promise<unknown>, key: string, done: () => void) =>
+    void run(() => call().then(done, () => toast(t("profile.devices.sign_out_failed"), "failure")), key);
   const signOut = (s: SignInSession) =>
     end(() => sessionsApi.revoke(s.id), s.id, () => {
       setGone((prev) => new Set(prev).add(s.id));
@@ -87,7 +82,7 @@ export function DevicesScreen({ onBack }: { onBack: () => void }) {
             </Txt>
             <View style={{ flexDirection: "row", gap: space[3] }}>
               <ActionButton testID="devices-others-cancel" kind="outline" title={t("soul_app.common.cancel")} onPress={() => setAsking(false)} />
-              <ActionButton testID="devices-others-confirm" kind="ink" title={t("profile.devices.confirm_action", { n: String(others.length) })} busy={busy === "others"} onPress={signOutOthers} />
+              <ActionButton testID="devices-others-confirm" kind="ink" title={t("profile.devices.confirm_action", { n: String(others.length) })} busy={running === "others"} onPress={signOutOthers} />
             </View>
           </View>
         ) : (

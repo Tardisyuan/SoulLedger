@@ -23,6 +23,7 @@ import { RememberedCard } from "@soulledger/mobile-ui/src/rememberedCard";
 import { radius, PENDING_OPACITY, typeScale } from "@soulledger/mobile-ui/src/theme";
 import { SoulCodeField } from "../soulCodeView";
 import { Block, Button, GUTTER, Interp, Input, Notice, Screen, SmallButton, Txt, useLayout, useTheme, Press } from "@soulledger/mobile-ui/src/ui";
+import { useSubmit } from "@soulledger/mobile-ui/src/useSubmit";
 import { useBiometry } from "@soulledger/mobile-ui/src/deviceCredential";
 import { useNow } from "../useNow";
 import { ForgetNumberSheet, SwitchAccountSheet } from "./bio";
@@ -155,7 +156,7 @@ export function LoginScreen() {
   const picking = !account && !typing && accounts.length >= 2;
   const [soulCode, setSoulCode] = useState("");
   const [password, setPassword] = useState("");
-  const [busy, setBusy] = useState(false);
+  const { busy, run } = useSubmit();
   // Where a filled-in number came from: the scanner (true), or 「忘记密码」 bringing it back ("reset", S2).
   const [scanned, setScanned] = useState<boolean | "reset">(false);
   const [lapse, setLapse] = useState<Lapse | null>(null);
@@ -209,7 +210,6 @@ export function LoginScreen() {
     setWantPassword(false);
     setLapse(why);
     setError(null);
-    setBusy(false);
   };
 
   const enter = async (next: Promise<MfaChallenge | null>) => {
@@ -217,26 +217,25 @@ export function LoginScreen() {
     if (challenged) {
       setChallenge(challenged);
       setPassword("");
-      setBusy(false);
     }
   };
 
   const submit = async () => {
     if (!canSubmitLogin(code, password, busy)) return;
-    setBusy(true);
-    setError(null);
-    setLapse(null);
-    setResetAt(null);
-    try {
-      await enter(signIn(code, password));
-    } catch (e) {
-      // 第四十九批:the password was right and the heart has gone to Ammit -- the same notice as the 面容 path.
-      if (soulErrorCode(e) === "account_devoured") return lapseTo("devoured", code);
-      if (soulErrorCode(e) === "account_reincarnated") return lapseTo("reborn", code);
-      setResetAt(responseData<{ home_tenant: SoulHall }>(e)?.home_tenant ?? null);
-      setError(soulErrorMessage(e));
-      setBusy(false);
-    }
+    await run(async () => {
+      setError(null);
+      setLapse(null);
+      setResetAt(null);
+      try {
+        await enter(signIn(code, password));
+      } catch (e) {
+        // 第四十九批:the password was right and the heart has gone to Ammit -- the same notice as the 面容 path.
+        if (soulErrorCode(e) === "account_devoured") return lapseTo("devoured", code);
+        if (soulErrorCode(e) === "account_reincarnated") return lapseTo("reborn", code);
+        setResetAt(responseData<{ home_tenant: SoulHall }>(e)?.home_tenant ?? null);
+        setError(soulErrorMessage(e));
+      }
+    });
   };
 
   /** 「知道了」 on the final notice: nothing of this account stays on the phone; the page is blank next time. */
@@ -254,29 +253,28 @@ export function LoginScreen() {
   const final = isFinalLapse(lapse);
 
   const signInWithBio = async () => {
-    if (!account || busy) return;
-    setBusy(true);
-    setError(null);
-    const read = await readCredential();
-    if (read.status === "cancelled") return setBusy(false);
-    if (read.status === "invalidated") return lapseTo("bio_changed", account.code);
-    if (read.status === "failed" || read.status === "locked") {
-      setBusy(false);
-      setBioFailed(read.status);
-      setBioMisses((n) => n + 1);
-      return;
-    }
-    try {
-      await enter(deviceSignIn(account.code, read.credential));
-    } catch (e) {
-      const failure = soulDeviceLoginFailure(e);
-      if (failure.code === "revoked") lapseTo(lapseOfReason(failure.reason), account.code);
-      else if (failure.code === "invalid") lapseTo("bio_changed", account.code);
-      else {
-        setError(failure.code === "rate_limited" ? { key: "soul_app.errors.rate_limited" } : soulErrorMessage(e));
-        setBusy(false);
+    if (!account) return;
+    await run(async () => {
+      setError(null);
+      const read = await readCredential();
+      if (read.status === "cancelled") return;
+      if (read.status === "invalidated") return lapseTo("bio_changed", account.code);
+      if (read.status === "failed" || read.status === "locked") {
+        setBioFailed(read.status);
+        setBioMisses((n) => n + 1);
+        return;
       }
-    }
+      try {
+        await enter(deviceSignIn(account.code, read.credential));
+      } catch (e) {
+        const failure = soulDeviceLoginFailure(e);
+        if (failure.code === "revoked") lapseTo(lapseOfReason(failure.reason), account.code);
+        else if (failure.code === "invalid") lapseTo("bio_changed", account.code);
+        else {
+          setError(failure.code === "rate_limited" ? { key: "soul_app.errors.rate_limited" } : soulErrorMessage(e));
+        }
+      }
+    });
   };
 
   // The first sign-in page of a process opens the system prompt by itself, once (§一.4 C3).
@@ -647,7 +645,10 @@ export function ChangePasswordScreen() {
   const oldPassword = carried ?? typedOld;
   const [newPassword, setNew] = useState("");
   const [confirm, setConfirm] = useState("");
-  const [busy, setBusy] = useState(false);
+  const { busy: sending, run } = useSubmit();
+  // On success the screen leaves: the button stays shut until it is gone.
+  const [leaving, setLeaving] = useState(false);
+  const busy = sending || leaving;
   const [error, setError] = useState<SoulErrorMessage | null>(null);
   const navigation = useNavigation();
   // Signed in = opened from settings by choice: no 72-hour story, no "back to login", and success returns there.
@@ -663,20 +664,21 @@ export function ChangePasswordScreen() {
   const submit = async () => {
     // The checklist under the box says what is missing; nothing is sent until it is all met.
     if (!check()) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await changePassword(oldPassword, newPassword, !voluntary);
-      toast(t(voluntary ? "soul_app.change_password.success_others_out" : "soul_app.change_password.success"));
-      if (voluntary && navigation.canGoBack()) navigation.goBack();
-    } catch (e) {
-      const message = soulErrorMessage(e);
-      // Too common / too like the name: said in the checklist (Design 第二十三批 §三), not as a one-line error.
-      if (message.key === "soul_app.errors.weak_password") rejectCommon();
-      else setError(message);
-      if (FIELD_OF[message.key] === "old") setCarried(null);
-      setBusy(false);
-    }
+    await run(async () => {
+      setError(null);
+      try {
+        await changePassword(oldPassword, newPassword, !voluntary);
+        setLeaving(true);
+        toast(t(voluntary ? "soul_app.change_password.success_others_out" : "soul_app.change_password.success"));
+        if (voluntary && navigation.canGoBack()) navigation.goBack();
+      } catch (e) {
+        const message = soulErrorMessage(e);
+        // Too common / too like the name: said in the checklist (Design 第二十三批 §三), not as a one-line error.
+        if (message.key === "soul_app.errors.weak_password") rejectCommon();
+        else setError(message);
+        if (FIELD_OF[message.key] === "old") setCarried(null);
+      }
+    });
   };
 
   return (

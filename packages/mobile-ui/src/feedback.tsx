@@ -237,6 +237,10 @@ export function Sheet({ open, onClose, edge, closeLabel, children }: { open: boo
   // not open on a post's first tap, and never again after a drag-close (emulator, 2026-10-01,
   // traced with the library's own logging: `handlePresent … status:6`).
   const up = useRef(false);
+  // While it slides away it shows what it showed, and takes no touch. Callers clear the state the content reads in the
+  // same press that closes it: live, 取消 turned 「不属实」's sheet into 「属实」's on its way down, its 确认 still pressable.
+  const [held, setHeld] = useState<ReactNode>(children);
+  if (open && held !== children) setHeld(children);
   useEffect(() => {
     if (open && !up.current) {
       up.current = true;
@@ -261,7 +265,10 @@ export function Sheet({ open, onClose, edge, closeLabel, children }: { open: boo
       return () => clearTimeout(gone);
     }
   }, [open, sheetOut, reduced, fade]);
+  // Only a sheet that closed itself (a drag, the scrim) tells the caller. One the caller closed is gone a slide later,
+  // when the caller may have opened the next: 「通过」's sheet closed the read-back that had just replaced it.
   const dismissed = useCallback(() => {
+    if (!up.current) return;
     up.current = false;
     onClose();
   }, [onClose]);
@@ -362,7 +369,9 @@ export function Sheet({ open, onClose, edge, closeLabel, children }: { open: boo
         contentContainerStyle={{ paddingBottom: keyboardHeight }}
       >
         <InSheetContext.Provider value>
-          <SheetRevealContext.Provider value={reveal}>{children}</SheetRevealContext.Provider>
+          <SheetRevealContext.Provider value={reveal}>
+            <View pointerEvents={open ? "auto" : "none"}>{open ? children : held}</View>
+          </SheetRevealContext.Provider>
         </InSheetContext.Provider>
       </BottomSheetScrollView>
     </BottomSheetModal>

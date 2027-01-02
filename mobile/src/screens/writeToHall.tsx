@@ -22,6 +22,7 @@ import { Icon } from "@soulledger/mobile-ui/src/emblems";
 import { useToast } from "@soulledger/mobile-ui/src/feedback";
 import { useI18n } from "@soulledger/mobile-ui/src/i18n";
 import { Button, Input, Notice, Screen, Txt, useLayout, useTheme, Press } from "@soulledger/mobile-ui/src/ui";
+import { useSubmit } from "@soulledger/mobile-ui/src/useSubmit";
 import { radius } from "@soulledger/mobile-ui/src/theme";
 import type { AppStackParams } from "../navTypes";
 import { useIsLost } from "../session";
@@ -112,7 +113,7 @@ export function FeedbackScreen() {
   const [shots, setShots] = useState<Shot[]>([]);
   const nextShot = useRef(0);
   const [picking, setPicking] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const { busy, run } = useSubmit();
   const [failed, setFailed] = useState(false);
   const [sent, setSent] = useState<string[] | null>(null);
   const lost = useIsLost();
@@ -145,20 +146,19 @@ export function FeedbackScreen() {
 
   const send = async () => {
     const text = body.trim();
-    if (!text || busy) return;
-    setBusy(true);
-    setFailed(false);
-    try {
-      const c = await hall();
-      const ids = [chat.send(c, text, kind)];
-      if (shots.length) ids.push(...chat.sendImages(c, shots.map(({ uri, name, type, width, height }) => ({ uri, name, type, width, height }))));
-      setSent(ids);
-    } catch (error) {
-      // chat_not_configured is said by the notice above the form; anything else is "not sent, try again".
-      if (soulChatErrorCode(error) !== "chat_not_configured") setFailed(true);
-    } finally {
-      setBusy(false);
-    }
+    if (!text) return;
+    await run(async () => {
+      setFailed(false);
+      try {
+        const c = await hall();
+        const ids = [chat.send(c, text, kind)];
+        if (shots.length) ids.push(...chat.sendImages(c, shots.map(({ uri, name, type, width, height }) => ({ uri, name, type, width, height }))));
+        setSent(ids);
+      } catch (error) {
+        // chat_not_configured is said by the notice above the form; anything else is "not sent, try again".
+        if (soulChatErrorCode(error) !== "chat_not_configured") setFailed(true);
+      }
+    });
   };
 
   if (sent) {

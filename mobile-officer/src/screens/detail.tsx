@@ -24,7 +24,7 @@ import { noteOpened } from "../recentOpened";
 import { ActionButton, EdgeBack, GoneContext, RefreshFailed, StateView, detailStateOf } from "../kit";
 import { deskUrl, dispatchStatusLine, dispatchView, goneKey, handledNotice, todoTitle, verdictsAllowed, type ItemKind, type Verdict } from "../rules";
 import { useCan, useSession } from "../session";
-import { GONE_OPACITY, Icon, Input, Notice, OneLine, Screen, SectionLabel, SmallButton, Txt, radius, space, useI18n, useOnline, useRemote, useTheme, Press } from "../shared";
+import { GONE_OPACITY, Icon, Input, Notice, OneLine, Screen, SectionLabel, SmallButton, Txt, radius, space, useI18n, useOnline, useRemote, useTheme, Press, useSubmit } from "../shared";
 import { recountCooldown } from "../todoFacts";
 import { LetterThread } from "./letter";
 import { JudgmentActionBar } from "./judgmentActions";
@@ -626,7 +626,7 @@ function JudgmentComments({ id, concludedAt, readOnly, cached }: { id: string; c
   const { data, error, reload } = useRemote(load);
   // Kept across a tab switch (keptText.ts): the shell unmounts the detail, and a half-written comment went with it.
   const [body, setBody, dropBody] = useKeptText(`comment:${id}`);
-  const [busy, setBusy] = useState(false);
+  const { busy, run } = useSubmit();
   const [failed, setFailed] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const all = data ?? [];
@@ -636,16 +636,16 @@ function JudgmentComments({ id, concludedAt, readOnly, cached }: { id: string; c
   const send = () => {
     const text = body.trim();
     if (text === "") return;
-    setBusy(true);
-    setFailed(false);
-    judgmentApi
-      .addComment(id, text)
-      .then(() => {
-        dropBody();
-        void reload();
-      })
-      .catch(() => setFailed(true))
-      .finally(() => setBusy(false));
+    void run(() => {
+      setFailed(false);
+      return judgmentApi
+        .addComment(id, text)
+        .then(() => {
+          dropBody();
+          void reload();
+        })
+        .catch(() => setFailed(true));
+    });
   };
   return (
     <View testID="judgment-comments" style={{ gap: space[3] }}>

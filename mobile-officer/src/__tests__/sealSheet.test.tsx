@@ -111,6 +111,21 @@ describe("按住落印", () => {
     await waitFor(() => expect(sealed).toHaveBeenCalled());
   });
 
+  it("sealing twice before the screen redraws sends one verdict", async () => {
+    mockConclude.mockResolvedValue({ data: {} });
+    const sealed = open();
+    fireEvent.press(screen.getByTestId("seal-option-RETRY"));
+    fireEvent.changeText(screen.getByTestId("seal-notes"), "判词");
+    // One `act`: both holds read the same render, where `busy` is still false.
+    await act(async () => {
+      fireEvent(screen.getByTestId("seal-hold"), "longPress");
+      fireEvent(screen.getByTestId("seal-hold"), "longPress");
+    });
+    await waitFor(() => expect(sealed).toHaveBeenCalled());
+    expect(mockConclude).toHaveBeenCalledTimes(1);
+    expect(sealed).toHaveBeenCalledTimes(1);
+  });
+
   it("feels like a seal: a tick as the hold starts, a knock as it lands, the success buzz on the answer", async () => {
     mockConclude.mockResolvedValue({ data: {} });
     open();

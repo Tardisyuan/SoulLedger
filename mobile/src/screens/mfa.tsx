@@ -31,6 +31,7 @@ import { secretLines, stateOfFailure, type StepState } from "../mfa";
 import { formatStamp } from "../rules";
 import { useSession } from "../session";
 import { Button, Input, Interp, Notice, OneLine, Screen, ScreenError, Skeleton, Txt, useRemote, useTheme, Press } from "@soulledger/mobile-ui/src/ui";
+import { useSubmit } from "@soulledger/mobile-ui/src/useSubmit";
 import { radius, typeScale } from "@soulledger/mobile-ui/src/theme";
 import type { AppStackParams } from "../navTypes";
 import { ButtonPair, CheckRow, CoverRule, DigitField, Heading, MfaSheet, StepNotice, TextLink } from "./mfaParts";
@@ -114,7 +115,7 @@ function CodesPage({ codes, onDone, header, ownTop }: { codes: string[]; onDone:
   const { t: tr } = useI18n();
   const { state } = useSession();
   const toast = useToast();
-  const [sharing, setSharing] = useState(false);
+  const { busy: sharing, run } = useSubmit();
   // A file left in the cache (the app was killed while the share sheet was up) goes when this page does.
   useEffect(() => sweepRecoveryFiles, []);
   const [saved, setSaved] = useState(false);
@@ -127,17 +128,16 @@ function CodesPage({ codes, onDone, header, ownTop }: { codes: string[]; onDone:
     );
   const soulCode = state.status === "signedIn" ? state.profile.soul_code : "";
   const saveFile = async () => {
-    if (sharing) return;
-    setSharing(true);
-    const shown = await shareRecoveryFile({
-      header: tr("soul_app.mfa.codes.file_header"),
-      soulCode,
-      soulCodeLine: `${tr("soul_app.login.soul_code")}: ${formatSoulCode(soulCode)}`,
-      codes,
-      dialogTitle: tr("soul_app.mfa.codes.save_file"),
+    await run(async () => {
+      const shown = await shareRecoveryFile({
+        header: tr("soul_app.mfa.codes.file_header"),
+        soulCode,
+        soulCodeLine: `${tr("soul_app.login.soul_code")}: ${formatSoulCode(soulCode)}`,
+        codes,
+        dialogTitle: tr("soul_app.mfa.codes.save_file"),
+      });
+      if (!shown) toast(tr("soul_app.mfa.codes.save_failed"), "failure");
     });
-    setSharing(false);
-    if (!shown) toast(tr("soul_app.mfa.codes.save_failed"), "failure");
   };
   const done = () => {
     allowLeave();
@@ -185,7 +185,7 @@ function Wizard({ onExit, onEnabled, onAlreadyOn }: { onExit: () => void; onEnab
   const [passwordError, setPasswordError] = useState<string | null>(null);
   // The login budget is spent (429): the box says so and 「下一步」 stays off for the rest of this visit.
   const [locked, setLocked] = useState(false);
-  const [starting, setStarting] = useState(false);
+  const { busy: starting, run } = useSubmit();
   // A refused password puts the cursor back in the box (第十九批): bumped on a refusal, read by the effect below.
   const passwordRef = useRef<TextInput>(null);
   const [refusals, setRefusals] = useState(0);
@@ -195,6 +195,7 @@ function Wizard({ onExit, onEnabled, onAlreadyOn }: { onExit: () => void; onEnab
   const [openFailed, setOpenFailed] = useState(false);
   const [code, setCode] = useState("");
   const [bind, setBind] = useState<StepState>({ kind: "idle" });
+  const { run: runVerify } = useSubmit();
   const [codes, setCodes] = useState<string[]>([]);
   const requested = useRef(false);
   const finished = useRef(false);
@@ -210,29 +211,28 @@ function Wizard({ onExit, onEnabled, onAlreadyOn }: { onExit: () => void; onEnab
   // 第一步「下一步」带着当前密码去要一把新密钥(已登录不等于是本人);要到了就不再要,往返不换码,也不再问密码。
   const start = async () => {
     if (setup) return setStep(2);
-    if (starting || locked || password.length === 0) return;
-    setStarting(true);
-    setPasswordError(null);
-    setSetupFailed(null);
-    try {
-      const made = await soulApi.mfaSetup(password);
-      requested.current = true;
-      setSetup(made);
-      setPassword("");
-      setStep(2);
-    } catch (e) {
-      const failure = soulMfaFailure(e);
-      if (failure.code === "wrong_password") {
-        setPasswordError(tr("soul_app.mfa.wrong_password"));
-        setRefusals((n) => n + 1);
-      } else if (failure.code === "rate_limited") {
-        setPasswordError(tr("soul_app.errors.rate_limited"));
-        setLocked(true);
-        setRefusals((n) => n + 1);
-      } else setSetupFailed(soulErrorMessage(e));
-    } finally {
-      setStarting(false);
-    }
+    if (locked || password.length === 0) return;
+    await run(async () => {
+      setPasswordError(null);
+      setSetupFailed(null);
+      try {
+        const made = await soulApi.mfaSetup(password);
+        requested.current = true;
+        setSetup(made);
+        setPassword("");
+        setStep(2);
+      } catch (e) {
+        const failure = soulMfaFailure(e);
+        if (failure.code === "wrong_password") {
+          setPasswordError(tr("soul_app.mfa.wrong_password"));
+          setRefusals((n) => n + 1);
+        } else if (failure.code === "rate_limited") {
+          setPasswordError(tr("soul_app.errors.rate_limited"));
+          setLocked(true);
+          setRefusals((n) => n + 1);
+        } else setSetupFailed(soulErrorMessage(e));
+      }
+    });
   };
 
   const openAuthenticator = () => {
@@ -250,29 +250,31 @@ function Wizard({ onExit, onEnabled, onAlreadyOn }: { onExit: () => void; onEnab
   };
 
   const verify = async () => {
-    if (code.length !== 6 || bind.kind === "busy") return;
-    setBind({ kind: "busy" });
-    try {
-      const list = await soulApi.mfaConfirm(code);
-      finished.current = true;
-      setCodes(list);
-      setCode("");
-      setBind({ kind: "idle" });
-      setStep(3);
-    } catch (e) {
-      const failure = soulMfaFailure(e);
-      // The confirm may have gone through with its answer lost: a repeat is 409 `already_enabled` for ever, and
-      // the ten codes were shown nowhere. Ask the server; if it is on, say so and offer new codes (Manage).
-      if (failure.code === "already_enabled" || failure.code === "network" || failure.code === "other") {
-        const now = await soulApi.mfaStatus().catch(() => null);
-        if (now?.enabled) {
-          finished.current = true;
-          setBind({ kind: "idle" });
-          return onAlreadyOn();
+    if (code.length !== 6) return;
+    await runVerify(async () => {
+      setBind({ kind: "busy" });
+      try {
+        const list = await soulApi.mfaConfirm(code);
+        finished.current = true;
+        setCodes(list);
+        setCode("");
+        setBind({ kind: "idle" });
+        setStep(3);
+      } catch (e) {
+        const failure = soulMfaFailure(e);
+        // The confirm may have gone through with its answer lost: a repeat is 409 `already_enabled` for ever, and
+        // the ten codes were shown nowhere. Ask the server; if it is on, say so and offer new codes (Manage).
+        if (failure.code === "already_enabled" || failure.code === "network" || failure.code === "other") {
+          const now = await soulApi.mfaStatus().catch(() => null);
+          if (now?.enabled) {
+            finished.current = true;
+            setBind({ kind: "idle" });
+            return onAlreadyOn();
+          }
         }
+        setBind(stateOfFailure(failure));
       }
-      setBind(stateOfFailure(failure));
-    }
+    });
   };
 
   if (step === 3) {
@@ -533,6 +535,7 @@ function Manage({ status, onBack, onRegenerated, onDisabled, codesLost }: { stat
   const [digits, setDigits] = useState("");
   const [password, setPassword] = useState("");
   const [state, setState] = useState<StepState>({ kind: "idle" });
+  const { run } = useSubmit();
   const busy = state.kind === "busy";
   const confirmReady = method === "totp" ? digits.length === 6 : password.trim().length >= 8;
   const left = status.recovery_codes_remaining;
@@ -547,29 +550,33 @@ function Manage({ status, onBack, onRegenerated, onDisabled, codesLost }: { stat
   };
 
   const regenerate = async () => {
-    setState({ kind: "busy" });
-    try {
-      const codes = await soulApi.mfaRegenerate({ method: "totp", code: digits });
-      setAsking(null);
-      setState({ kind: "idle" });
-      setDigits("");
-      setPassword("");
-      onRegenerated(codes);
-    } catch (e) {
-      setState(stateOfFailure(soulMfaFailure(e)));
-    }
+    await run(async () => {
+      setState({ kind: "busy" });
+      try {
+        const codes = await soulApi.mfaRegenerate({ method: "totp", code: digits });
+        setAsking(null);
+        setState({ kind: "idle" });
+        setDigits("");
+        setPassword("");
+        onRegenerated(codes);
+      } catch (e) {
+        setState(stateOfFailure(soulMfaFailure(e)));
+      }
+    });
   };
 
   const disable = async () => {
-    setState({ kind: "busy" });
-    try {
-      await soulApi.mfaDisable(method === "recovery" ? { method: "recovery", code: password.trim() } : { method: "totp", code: digits });
-      setPassword("");
-      setDigits("");
-      onDisabled();
-    } catch (e) {
-      setState(stateOfFailure(soulMfaFailure(e)));
-    }
+    await run(async () => {
+      setState({ kind: "busy" });
+      try {
+        await soulApi.mfaDisable(method === "recovery" ? { method: "recovery", code: password.trim() } : { method: "totp", code: digits });
+        setPassword("");
+        setDigits("");
+        onDisabled();
+      } catch (e) {
+        setState(stateOfFailure(soulMfaFailure(e)));
+      }
+    });
   };
 
   const used = status.last_used_at ? formatStamp(status.last_used_at) : null;

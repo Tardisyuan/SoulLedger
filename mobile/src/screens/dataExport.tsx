@@ -21,6 +21,7 @@ import { useI18n } from "@soulledger/mobile-ui/src/i18n";
 import { stateOfFailure, type StepState } from "../mfa";
 import { formatStamp } from "../rules";
 import { Button, Input, Notice, Screen, SectionError, SectionLabel, Skeleton, StaleLine, Txt, useAnnounceOnMount, useLayout, useReloadOnRefocus, useRemote, useTheme } from "@soulledger/mobile-ui/src/ui";
+import { useSubmit } from "@soulledger/mobile-ui/src/useSubmit";
 import { useBiometry } from "@soulledger/mobile-ui/src/deviceCredential";
 import { radius } from "@soulledger/mobile-ui/src/theme";
 import { ButtonPair, MfaSheet, StepNotice } from "./mfaParts";
@@ -64,7 +65,7 @@ function RequestSheet({ open, onClose, onDone }: { open: boolean; onClose: () =>
   const { t } = useI18n();
   const toast = useToast();
   const [password, setPassword] = useState("");
-  const [busy, setBusy] = useState(false);
+  const { busy, run } = useSubmit();
   const [state, setState] = useState<StepState>({ kind: "idle" });
   const field = useRef<TextInput>(null);
   const close = () => {
@@ -73,28 +74,27 @@ function RequestSheet({ open, onClose, onDone }: { open: boolean; onClose: () =>
     onClose();
   };
   const next = async () => {
-    if (!password || busy || state.kind === "rate_limited") return;
-    setBusy(true);
-    setState({ kind: "idle" });
-    try {
-      await soulApi.requestDataExport({ password });
-      close();
-      onDone();
-    } catch (e) {
-      if (soulErrorStatus(e) === 409) {
-        // One is already in preparation: the page is wrong, not the password.
+    if (!password || state.kind === "rate_limited") return;
+    await run(async () => {
+      setState({ kind: "idle" });
+      try {
+        await soulApi.requestDataExport({ password });
         close();
         onDone();
-      } else if (soulErrorCode(e) === "export_limit") {
-        close();
-        toast(t("soul_app.export.limit"), "failure");
-      } else {
-        setState(stateOfFailure(soulMfaFailure(e)));
-        field.current?.focus();
+      } catch (e) {
+        if (soulErrorStatus(e) === 409) {
+          // One is already in preparation: the page is wrong, not the password.
+          close();
+          onDone();
+        } else if (soulErrorCode(e) === "export_limit") {
+          close();
+          toast(t("soul_app.export.limit"), "failure");
+        } else {
+          setState(stateOfFailure(soulMfaFailure(e)));
+          field.current?.focus();
+        }
       }
-    } finally {
-      setBusy(false);
-    }
+    });
   };
   return (
     <MfaSheet testID="export-sheet" open={open} onClose={close} closeLabel={t("soul_app.common.cancel")}>
@@ -182,8 +182,8 @@ export function DataExportScreen() {
   const remote = useRemote(soulApi.dataExport);
   useReloadOnRefocus(remote.reload, remote);
   const [asking, setAsking] = useState(false);
-  const [working, setWorking] = useState(false);
-  const [sharing, setSharing] = useState(false);
+  const { busy: working, run } = useSubmit();
+  const { busy: sharing, run: runShare } = useSubmit();
   // 第六十一批 E4: the face was recognised but the request did not get through (no network / a 5xx). Not a face that
   // failed: no password sheet, a line above the button, and 重试 resends with the same credential.
   const [sendFailed, setSendFailed] = useState<"network" | "server" | null>(null);
@@ -258,31 +258,23 @@ export function DataExportScreen() {
     [reload, toast, t]
   );
   const request = useCallback(async () => {
-    if (working) return;
     if (!bioEnabled()) return setAsking(true);
-    setWorking(true);
-    try {
+    await run(async () => {
       // 重试: the same credential again, no second face.
       if (credential.current && (await send(credential.current)) === "done") return;
       const read = await readCredential(exportPrompt());
       if (read.status === "ok" && (await send(read.credential)) === "done") return;
       setAsking(true);
-    } finally {
-      setWorking(false);
-    }
-  }, [working, send]);
+    });
+  }, [run, send]);
 
   const share = async () => {
-    if (sharing) return;
-    setSharing(true);
-    try {
+    await runShare(async () => {
       const outcome = await saveExport(t("soul_app.export.share"));
       if (outcome === "expired") void reload();
       else if (outcome === "download_failed") toast(t("soul_app.export.download_failed"), "failure");
       else if (outcome === "share_failed" || outcome === "unavailable") toast(t("soul_app.export.share_failed"), "failure");
-    } finally {
-      setSharing(false);
-    }
+    });
   };
 
   return (

@@ -53,6 +53,7 @@ import { radius, typeScale } from "@soulledger/mobile-ui/src/theme";
 import { useI18n } from "@soulledger/mobile-ui/src/i18n";
 import { RESEND_AFTER_SECONDS, RESET_CODE, RESET_CODE_TTL_SECONDS, formatCountdown, isPlausibleEmail } from "../rules";
 import { Button, GUTTER, Input, Screen, SectionLabel, Txt, useTheme, Press } from "@soulledger/mobile-ui/src/ui";
+import { useSubmit } from "@soulledger/mobile-ui/src/useSubmit";
 import { PasswordMatch, PasswordRules, usePasswordForm } from "@soulledger/mobile-ui/src/passwordRulesView";
 
 /**
@@ -218,7 +219,7 @@ function EmailStep({ onSent, onNoEmail }: { onSent: (sent: Sent) => void; onNoEm
   const { t } = useI18n();
   const theme = useTheme();
   const [email, setEmail] = useState("");
-  const [busy, setBusy] = useState(false);
+  const { busy, run } = useSubmit();
   const [invalid, setInvalid] = useState(false);
   const attempt = useAttemptBanner();
 
@@ -226,12 +227,12 @@ function EmailStep({ onSent, onNoEmail }: { onSent: (sent: Sent) => void; onNoEm
     const address = email.trim();
     if (!isPlausibleEmail(address)) return setInvalid(true);
     setInvalid(false);
-    setBusy(true);
-    attempt.clear();
-    const outcome = await sendCode(address);
-    setBusy(false);
-    if ("error" in outcome) attempt.take(outcome.error, submit);
-    else onSent(outcome);
+    await run(async () => {
+      attempt.clear();
+      const outcome = await sendCode(address);
+      if ("error" in outcome) attempt.take(outcome.error, submit);
+      else onSent(outcome);
+    });
   };
 
   return (
@@ -380,8 +381,11 @@ function CodeStep({ sent, onResent, onDone }: { sent: Sent; onResent: (sent: Sen
   const [code, setCode] = useState("");
   const [newPassword, setNew] = useState("");
   const [confirm, setConfirm] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [resending, setResending] = useState(false);
+  const { busy: sending, run } = useSubmit();
+  // On success the screen leaves: the button stays shut until it is gone.
+  const [leaving, setLeaving] = useState(false);
+  const busy = sending || leaving;
+  const { busy: resending, run: runResend } = useSubmit();
   const [problem, setProblem] = useState<Problem | null>(null);
   // An attempt-level refusal that is not rate / offline: expired, used up, or anything unmapped.
   const [refusal, setRefusal] = useState<"expired" | "exhausted" | { key: string } | null>(null);
@@ -418,51 +422,52 @@ function CodeStep({ sent, onResent, onDone }: { sent: Sent; onResent: (sent: Sen
     if (!RESET_CODE.test(code)) return setProblem({ field: "code", title: t("soul_app.forgot_password.code_format") });
     // The checklist says what is missing; nothing is sent until it is all met.
     if (!check()) return;
-    setBusy(true);
-    let soulCode: string | undefined;
-    try {
-      soulCode = (await soulApi.setNewPassword({ email: sent.email, code, new_password: newPassword })).soul_code;
-    } catch (e) {
-      setBusy(false);
-      const { key } = passwordResetErrorMessage(e);
-      const attemptsLeft = passwordResetAttemptsLeft(e);
-      if (key === "soul_app.forgot_password.err_wrong_title" && attemptsLeft !== 0) {
-        setProblem({
-          field: "code",
-          title: t(key),
-          body: attemptsLeft === null ? undefined : t("soul_app.forgot_password.err_wrong_left", { n: String(attemptsLeft) }),
-        });
-      } else if (key === "soul_app.forgot_password.err_wrong_title" || key === "soul_app.forgot_password.err_exhausted_title") {
-        // `attempts_left: 0` means the next check is refused whatever it is: say so now.
-        setRefusal("exhausted");
-      } else if (key === "soul_app.forgot_password.err_expired_title") {
-        setRefusal("expired");
-      } else if (key === "soul_app.errors.weak_password") {
-        rejectCommon();
-      } else if (key === "soul_app.errors.rate_limited" || key === "soul_app.errors.network") {
-        attempt.take(e, submit);
-      } else {
-        setRefusal({ key });
+    await run(async () => {
+      let soulCode: string | undefined;
+      try {
+        soulCode = (await soulApi.setNewPassword({ email: sent.email, code, new_password: newPassword })).soul_code;
+      } catch (e) {
+        const { key } = passwordResetErrorMessage(e);
+        const attemptsLeft = passwordResetAttemptsLeft(e);
+        if (key === "soul_app.forgot_password.err_wrong_title" && attemptsLeft !== 0) {
+          setProblem({
+            field: "code",
+            title: t(key),
+            body: attemptsLeft === null ? undefined : t("soul_app.forgot_password.err_wrong_left", { n: String(attemptsLeft) }),
+          });
+        } else if (key === "soul_app.forgot_password.err_wrong_title" || key === "soul_app.forgot_password.err_exhausted_title") {
+          // `attempts_left: 0` means the next check is refused whatever it is: say so now.
+          setRefusal("exhausted");
+        } else if (key === "soul_app.forgot_password.err_expired_title") {
+          setRefusal("expired");
+        } else if (key === "soul_app.errors.weak_password") {
+          rejectCommon();
+        } else if (key === "soul_app.errors.rate_limited" || key === "soul_app.errors.network") {
+          attempt.take(e, submit);
+        } else {
+          setRefusal({ key });
+        }
+        return;
       }
-      return;
-    }
-    onDone(soulCode);
+      setLeaving(true);
+      onDone(soulCode);
+    });
   };
 
   const resend = async () => {
-    setResending(true);
-    clearAll();
-    const outcome = await sendCode(sent.email);
-    setResending(false);
-    if ("error" in outcome) {
-      const wait = passwordResetRetryAfter(outcome.error);
-      if (wait !== null) setResendAt(secondsFromNow(wait));
-      attempt.take(outcome.error, resend);
-      return;
-    }
-    setResendAt(null);
-    setCode("");
-    onResent(outcome);
+    await runResend(async () => {
+      clearAll();
+      const outcome = await sendCode(sent.email);
+      if ("error" in outcome) {
+        const wait = passwordResetRetryAfter(outcome.error);
+        if (wait !== null) setResendAt(secondsFromNow(wait));
+        attempt.take(outcome.error, resend);
+        return;
+      }
+      setResendAt(null);
+      setCode("");
+      onResent(outcome);
+    });
   };
 
   const resendAction = { label: t("soul_app.forgot_password.resend"), onPress: resend, testID: "forgot-banner-resend" };

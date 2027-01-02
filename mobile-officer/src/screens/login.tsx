@@ -20,7 +20,7 @@ import { ActionButton, Row } from "../kit";
 import { MFA_TIMED_OUT, loginFailureKey } from "../rules";
 import { ForgotPassword } from "./account";
 import { forgetLastLogin, readLastLogin, useSession, type Hall } from "../session";
-import { BrandMark, Button, Input, Notice, RememberedCard, Screen, Txt, space, useI18n } from "../shared";
+import { BrandMark, Button, Input, Notice, RememberedCard, Screen, Txt, space, useI18n, useSubmit } from "../shared";
 
 type Step = { name: "credentials" } | { name: "forgot" } | { name: "hall"; halls: Hall[] } | { name: "mfa"; pendingToken: string; recovery: boolean };
 
@@ -40,43 +40,41 @@ export function LoginScreen({ hint }: { hint?: LoginHint | null } = {}) {
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
   const [remember, setRemember] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const { busy, run: send } = useSubmit();
   const [failure, setFailure] = useState<string | null>(null);
   // 指纹登录 is on for the remembered officer (the credential belongs to them; session.tsx `land`).
   const [bioOn, setBioOn] = useState(() => !!known && officerDevice.bioEnabled());
 
   const bioSignIn = async () => {
-    if (!known || busy) return;
-    setBusy(true);
-    setFailure(null);
-    const read = await officerDevice.readCredential();
-    if (read.status !== "ok") {
-      setBusy(false);
-      if (read.status === "cancelled") return;
-      // The phone's enrolled fingers changed: the key is gone for good.
-      if (read.status === "invalidated") {
-        officerDevice.clearCredential();
-        setBioOn(false);
+    if (!known) return;
+    await send(async () => {
+      setFailure(null);
+      const read = await officerDevice.readCredential();
+      if (read.status !== "ok") {
+        if (read.status === "cancelled") return;
+        // The phone's enrolled fingers changed: the key is gone for good.
+        if (read.status === "invalidated") {
+          officerDevice.clearCredential();
+          setBioOn(false);
+        }
+        const key = { invalidated: "officer_app.bio_login.expired", locked: "officer_app.bio_login.locked", failed: "officer_app.bio_login.failed" }[read.status];
+        setFailure(t(key, { bio: bio.word }));
+        return;
       }
-      const key = { invalidated: "officer_app.bio_login.expired", locked: "officer_app.bio_login.locked", failed: "officer_app.bio_login.failed" }[read.status];
-      setFailure(t(key, { bio: bio.word }));
-      return;
-    }
-    try {
-      const result = await signInWithCredential(known.username, read.credential);
-      if (result.kind === "mfa") setStep({ name: "mfa", pendingToken: result.pendingToken, recovery: false });
-    } catch (e) {
-      const code = errorCode(e);
-      if (code === "device_login_revoked" || code === "device_login_invalid") {
-        officerDevice.clearCredential();
-        setBioOn(false);
-        setFailure(t("officer_app.bio_login.expired", { bio: bio.word }));
-      } else {
-        setFailure(t(loginFailureKey(e, "login")));
+      try {
+        const result = await signInWithCredential(known.username, read.credential);
+        if (result.kind === "mfa") setStep({ name: "mfa", pendingToken: result.pendingToken, recovery: false });
+      } catch (e) {
+        const code = errorCode(e);
+        if (code === "device_login_revoked" || code === "device_login_invalid") {
+          officerDevice.clearCredential();
+          setBioOn(false);
+          setFailure(t("officer_app.bio_login.expired", { bio: bio.word }));
+        } else {
+          setFailure(t(loginFailureKey(e, "login")));
+        }
       }
-    } finally {
-      setBusy(false);
-    }
+    });
   };
 
   // The first sign-in page of the process asks by itself (a timer: `bioSignIn` sets state before its first await).
@@ -88,25 +86,25 @@ export function LoginScreen({ hint }: { hint?: LoginHint | null } = {}) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on mount
   }, []);
 
-  const run = (work: Promise<unknown>, kind: "login" | "mfa", recovery = false) => {
-    setBusy(true);
-    setFailure(null);
-    return work
-      .catch((e: unknown) => {
-        const key = loginFailureKey(e, kind, recovery);
-        setFailure(t(key));
-        // The pending sign-in ran out: no code will pass any more, so back to the password.
-        if (key === MFA_TIMED_OUT) {
-          setCode("");
-          setStep({ name: "credentials" });
-        }
-      })
-      .finally(() => setBusy(false));
+  const run = (work: () => Promise<unknown>, kind: "login" | "mfa", recovery = false) => {
+    return send(() => {
+      setFailure(null);
+      return work()
+        .catch((e: unknown) => {
+          const key = loginFailureKey(e, kind, recovery);
+          setFailure(t(key));
+          // The pending sign-in ran out: no code will pass any more, so back to the password.
+          if (key === MFA_TIMED_OUT) {
+            setCode("");
+            setStep({ name: "credentials" });
+          }
+        });
+    });
   };
 
   const submit = (tenantCode?: string) =>
     run(
-      signIn(username.trim(), password, tenantCode).then((result) => {
+      () => signIn(username.trim(), password, tenantCode).then((result) => {
         if (result.kind === "hall") setStep({ name: "hall", halls: result.halls });
         else if (result.kind === "mfa") setStep({ name: "mfa", pendingToken: result.pendingToken, recovery: false });
         // "done": the session state changed and this screen is gone.
@@ -117,7 +115,7 @@ export function LoginScreen({ hint }: { hint?: LoginHint | null } = {}) {
   const verify = () => {
     if (step.name !== "mfa") return;
     void run(
-      verifyMfa({
+      () => verifyMfa({
         pendingToken: step.pendingToken,
         ...(step.recovery ? { recoveryCode: code.trim() } : { code: code.trim() }),
         remember,

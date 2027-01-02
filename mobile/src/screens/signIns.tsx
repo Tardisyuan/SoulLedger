@@ -16,6 +16,7 @@ import { radius, PENDING_OPACITY, typeScale, GUTTER_PT } from "@soulledger/mobil
 import { useI18n } from "@soulledger/mobile-ui/src/i18n";
 import { formatStamp } from "../rules";
 import { Button, Empty, FadeModal, OneLine, Press, Screen, SectionError, SectionLabel, Skeleton, StaleLine, Txt, useLayout, useReloadOnRefocus, useRemote, useTheme } from "@soulledger/mobile-ui/src/ui";
+import { useSubmit } from "@soulledger/mobile-ui/src/useSubmit";
 import { useBiometry } from "@soulledger/mobile-ui/src/deviceCredential";
 import { knownBiometry } from "../deviceLogin";
 import type { AppStackParams } from "../navTypes";
@@ -101,7 +102,7 @@ export function SignInsScreen() {
   const devices = useRemote(soulApi.signInSessions);
   const records = useRemote(soulApi.signInRecords);
   const [gone, setGone] = useState<Set<string>>(new Set());
-  const [busy, setBusy] = useState<string | null>(null);
+  const { running, run } = useSubmit();
   const [asking, setAsking] = useState(false);
   const { reload: reloadDevices } = devices;
   const { reload: reloadRecords } = records;
@@ -112,24 +113,20 @@ export function SignInsScreen() {
   useReloadOnRefocus(reload, { data: devices.data && records.data, error: devices.error ?? records.error });
 
   const signOut = (id: string) => {
-    if (busy) return;
-    setBusy(id);
-    soulApi.revokeSignInSession(id).then(
+    void run(() => soulApi.revokeSignInSession(id).then(
       () => setGone((prev) => new Set(prev).add(id)),
       () => toast(t("soul_app.security.sign_out_failed"), "failure")
-    ).finally(() => setBusy(null));
+    ), id);
   };
 
   const signOutOthers = () => {
-    if (busy) return;
-    setBusy("others");
-    soulApi.revokeOtherSignInSessions().then(
+    void run(() => soulApi.revokeOtherSignInSessions().then(
       () => {
         setAsking(false);
         void reload();
       },
       () => toast(t("soul_app.security.sign_out_failed"), "failure")
-    ).finally(() => setBusy(null));
+    ), "others");
   };
 
   const rows = devices.data ? [...devices.data].sort((a, b) => Number(b.current) - Number(a.current)).filter((s) => !gone.has(s.id)) : null;
@@ -147,7 +144,7 @@ export function SignInsScreen() {
         <>
           {shown.map(({ key, item: s, leaving }) => (
             <RowOut key={key} leaving={leaving}>
-              <DeviceRow session={s} busy={busy === s.id} onSignOut={() => signOut(s.id)} />
+              <DeviceRow session={s} busy={running === s.id} onSignOut={() => signOut(s.id)} />
             </RowOut>
           ))}
           {others > 0 ? (
@@ -203,7 +200,7 @@ export function SignInsScreen() {
               testID="sign-out-others-confirm"
               kind="danger"
               title={t("profile.devices.confirm_action", { n: String(others) })}
-              busy={busy === "others"}
+              busy={running === "others"}
               onPress={signOutOthers}
             />
             <Button testID="sign-out-others-cancel" kind="secondary" title={t("soul_app.common.cancel")} onPress={() => setAsking(false)} />

@@ -69,6 +69,7 @@ import {
   useToast,
   Press,
   typeScale, LETTER_GROUP_GAP,
+  useSubmit,
 } from "../shared";
 
 /** What `GET …/messages/` sends at most per page (`officer_messages`' limit): a full page means there may be more. */
@@ -180,7 +181,7 @@ export function LetterThread({
   }, [id, offline, outboxEntry]);
   // 「来信已等 …」 is counted to when the thread was opened (render stays pure; a reopened thread counts again).
   const [openedAt] = useState(() => Date.now());
-  const [busy, setBusy] = useState(false);
+  const { busy, run } = useSubmit();
   const [failure, setFailure] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
   const frame = useRef<View>(null);
@@ -188,10 +189,8 @@ export function LetterThread({
   const [viewing, setViewing] = useState<number | null>(null);
   // O-04: the ⋯ menu and what it opens. `archivedAt` is when this officer archived it (the banner's date).
   const [sheet, setSheet] = useState<"menu" | "assign" | "unassign" | null>(null);
-  const [acting, setActing] = useState(false);
+  const { busy: acting, run: runAct } = useSubmit();
   const [archivedAt, setArchivedAt] = useState<string | null>(null);
-  // Two quick taps must not make two replies: `busy` is state (a render behind), this is not.
-  const sending = useRef(false);
   // One id per reply: pressing 「发送」 again with the same words after a lost response sends the same id.
   const attempt = useRef<{ text: string; txn: string; tried: boolean } | null>(null);
   // A queued reply that leaves the outbox went out (or was discarded): either way its words are gone from the draft,
@@ -212,7 +211,9 @@ export function LetterThread({
   }, [outboxEntry]);
 
   const send = () => {
-    if (sending.current || !replyReady(text)) return;
+    // `busy` here is for what follows a redraw (edited words, the network gone): neither may touch the reply still out.
+    // Two taps before a redraw are `run`'s to stop.
+    if (busy || !replyReady(text)) return;
     touched.current = true;
     const words = text.trim();
     if (attempt.current?.text !== words) attempt.current = { text: words, txn: newReplyTxn(), tried: false };
@@ -233,34 +234,30 @@ export function LetterThread({
       return;
     }
     attempt.current.tried = true;
-    sending.current = true;
-    setBusy(true);
-    setFailure(null);
-    soulInboxApi
-      .reply(id, words, txn)
-      .then(() => {
-        attempt.current = null;
-        setText("");
-        clearDraft(id);
-        removeFromOutbox(id);
-        toast(t("soul_inbox.sent"), "success");
-        void thread.reload();
-        onSettled();
-        onDone?.();
-      })
-      // The text stays; the key says why (closed / unavailable / try again) without quoting anything.
-      .catch((e: unknown) => {
-        const key = replyFailureKey(e);
-        if (key !== ASSIGNED_TO_OTHER) return setFailure(key);
-        // Taken while this was being written: the reload swaps the box for 「转给我」, the words stay in the draft.
-        toast(t(key), "failure");
-        void thread.reload();
-        onSettled();
-      })
-      .finally(() => {
-        sending.current = false;
-        setBusy(false);
-      });
+    void run(() => {
+      setFailure(null);
+      return soulInboxApi
+        .reply(id, words, txn)
+        .then(() => {
+          attempt.current = null;
+          setText("");
+          clearDraft(id);
+          removeFromOutbox(id);
+          toast(t("soul_inbox.sent"), "success");
+          void thread.reload();
+          onSettled();
+          onDone?.();
+        })
+        // The text stays; the key says why (closed / unavailable / try again) without quoting anything.
+        .catch((e: unknown) => {
+          const key = replyFailureKey(e);
+          if (key !== ASSIGNED_TO_OTHER) return setFailure(key);
+          // Taken while this was being written: the reload swaps the box for 「转给我」, the words stay in the draft.
+          toast(t(key), "failure");
+          void thread.reload();
+          onSettled();
+        });
+    });
   };
 
   // An archived letter wears 「已归档 · 日期」; the date is in this officer's inbox state, not on the conversation.
@@ -272,19 +269,17 @@ export function LetterThread({
 
   /** Run one hand-over call; on success toast, refresh the thread and the list behind it. */
   const act = (call: () => Promise<unknown>, done: string, leave = false) => {
-    setActing(true);
-    call()
-      .then(() => {
-        if (done) toast(done, "success");
-        onSettled();
-        if (leave) onDone?.();
-        else void thread.reload();
-      })
-      .catch(() => toast(t("officer_app.state.error_title"), "failure"))
-      .finally(() => {
-        setActing(false);
-        setSheet(null);
-      });
+    void runAct(() =>
+      call()
+        .then(() => {
+          if (done) toast(done, "success");
+          onSettled();
+          if (leave) onDone?.();
+          else void thread.reload();
+        })
+        .catch(() => toast(t("officer_app.state.error_title"), "failure"))
+        .finally(() => setSheet(null))
+    );
   };
   const pick = (action: LetterAction) => {
     if (action === "assign" || action === "unassign") {

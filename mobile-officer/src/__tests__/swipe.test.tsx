@@ -227,6 +227,23 @@ it("左边圆钮:先选理由;没选时「不过 · 落印」是灰的,选了才
   expect(Haptics.notificationAsync).not.toHaveBeenCalledWith(Haptics.NotificationFeedbackType.Error);
 });
 
+it("「不过 · 落印」连点两下(界面还没重画)只发一次", async () => {
+  serve();
+  renderOfficer(<SwipeScreen onBack={() => {}} />);
+  await waitFor(() => expect(screen.getByTestId("swipe-fail").props.accessibilityState.disabled).toBe(false));
+  fireEvent.press(screen.getByTestId("swipe-fail"));
+  fireEvent.press(screen.getByTestId("reject-TRADE_FRAUD"));
+  fireEvent.changeText(screen.getByTestId("swipe-notes"), "判词");
+  mockConclude.mockClear();
+  await act(async () => {
+    const button = screen.getByTestId("reject-confirm");
+    fireEvent.press(button);
+    fireEvent.press(button);
+  });
+  await settled();
+  expect(mockConclude).toHaveBeenCalledTimes(1);
+});
+
 it("埃及:天平判了通过,左边圆钮不可点", async () => {
   serve({ ...CASE, civilization: "EGYPTIAN", admitted_balance: { weighing: { weighed_verdict: "PASSED" } } });
   renderOfficer(<SwipeScreen onBack={() => {}} />);

@@ -16,6 +16,7 @@ import { StyleSheet, View } from "react-native";
 import { useToast } from "@soulledger/mobile-ui/src/feedback";
 import { useI18n } from "@soulledger/mobile-ui/src/i18n";
 import { Button, FieldError, Input, Quote, Screen, SmallButton, Txt, useLayout, useTheme } from "@soulledger/mobile-ui/src/ui";
+import { useSubmit } from "@soulledger/mobile-ui/src/useSubmit";
 import type { AppStackParams } from "../navTypes";
 import { useDiscardGuard } from "./discardGuard";
 import { useDay, useWaited } from "./lifeProgress";
@@ -92,30 +93,28 @@ export function WangsiGrievanceScreen() {
   const params = useRoute<RouteProp<{ WangsiGrievance: WangsiGrievanceParams }, "WangsiGrievance">>().params;
   const [plea, setPlea] = useState("");
   const [missing, setMissing] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const { busy, run } = useSubmit();
   const [error, setError] = useState<string | null>(null);
   const guard = useDiscardGuard(!!plea.trim(), "wangsi");
 
   const submit = async () => {
-    if (busy) return;
     if (!plea.trim()) return setMissing(true);
-    setBusy(true);
-    setError(null);
-    try {
-      await soulApi.fileWangsiGrievance(params.judgment, plea.trim());
-      guard.release();
-      toast(t("soul_app.wangsi.submitted_toast"));
-      navigation.goBack();
-    } catch (e) {
-      const code = soulErrorCode(e);
-      if (code && REFUSALS.includes(code)) setError(t(`soul_app.wangsi.errors.${code}`));
-      else {
-        const m = soulErrorMessage(e);
-        setError(t(m.key, m.params));
+    await run(async () => {
+      setError(null);
+      try {
+        await soulApi.fileWangsiGrievance(params.judgment, plea.trim());
+        guard.release();
+        toast(t("soul_app.wangsi.submitted_toast"));
+        navigation.goBack();
+      } catch (e) {
+        const code = soulErrorCode(e);
+        if (code && REFUSALS.includes(code)) setError(t(`soul_app.wangsi.errors.${code}`));
+        else {
+          const m = soulErrorMessage(e);
+          setError(t(m.key, m.params));
+        }
       }
-    } finally {
-      setBusy(false);
-    }
+    });
   };
 
   return (

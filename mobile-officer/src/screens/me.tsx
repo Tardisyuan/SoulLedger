@@ -15,7 +15,7 @@ import { permission, registerDevice, requestPermission, unregisterDevice, hasReg
 import { hallLabel, mutedCount } from "../rules";
 import { needsMfaSetup, useSession } from "../session";
 import { SignOutButton } from "./signOut";
-import { GUTTER, Notice, OneLine, Screen, SectionLabel, SmallButton, SwitchMark, Txt, family, space, translate, useI18n, useRemote, useTheme, useToast, GONE_OPACITY, typeScale } from "../shared";
+import { GUTTER, Notice, OneLine, Screen, SectionLabel, SmallButton, SwitchMark, Txt, family, space, translate, useI18n, useRemote, useTheme, useToast, GONE_OPACITY, typeScale, useSubmit } from "../shared";
 
 export type AccountScreen = "password" | "mfa" | "devices" | "notify" | "name" | "stats";
 
@@ -196,16 +196,16 @@ function Fact({ label, value, testID }: { label: string; value: string; testID?:
 function EmailFact({ email, verified }: { email: string; verified: boolean }) {
   const { t } = useI18n();
   const toast = useToast();
-  const [busy, setBusy] = useState(false);
+  const { run } = useSubmit();
   const send = () => {
-    setBusy(true);
-    authApi
-      .sendEmailVerification()
-      .then(
-        () => toast(t("profile.email_verification_sent"), "success"),
-        (e: unknown) => toast(t(errorStatus(e) === 429 ? "auth.rate_limited" : "profile.email_verification_failed"), "failure")
-      )
-      .finally(() => setBusy(false));
+    void run(() =>
+      authApi
+        .sendEmailVerification()
+        .then(
+          () => toast(t("profile.email_verification_sent"), "success"),
+          (e: unknown) => toast(t(errorStatus(e) === 429 ? "auth.rate_limited" : "profile.email_verification_failed"), "failure")
+        )
+    );
   };
   return (
     <View testID="me-email" style={{ gap: space[2] }}>
@@ -215,7 +215,7 @@ function EmailFact({ email, verified }: { email: string; verified: boolean }) {
           <Txt variant="caption" tone="muted">
             {t("profile.email_verification_hint")}
           </Txt>
-          <SmallButton testID="me-email-send" title={t("profile.email_send_verification")} onPress={() => { if (!busy) send(); }} />
+          <SmallButton testID="me-email-send" title={t("profile.email_send_verification")} onPress={send} />
         </>
       )}
     </View>
@@ -227,7 +227,7 @@ function PushBlock() {
   const { t } = useI18n();
   const [perm, setPerm] = useState<Permission | null>(null);
   const [on, setOn] = useState(hasRegisteredDevice());
-  const [busy, setBusy] = useState(false);
+  const { busy, run } = useSubmit();
   const [note, setNote] = useState<string | null>(null);
 
   useEffect(() => {
@@ -239,7 +239,6 @@ function PushBlock() {
   }, []);
 
   const turnOn = async () => {
-    setBusy(true);
     setNote(null);
     const granted = perm === "granted" ? perm : await requestPermission();
     setPerm(granted);
@@ -251,13 +250,10 @@ function PushBlock() {
       if (result.ok) setOn(true);
       else setNote(result.reason === "no_project_id" ? t("officer_app.me.push_unavailable") : t("officer_app.me.push_failed"));
     }
-    setBusy(false);
   };
   const turnOff = async () => {
-    setBusy(true);
     await unregisterDevice();
     setOn(false);
-    setBusy(false);
   };
 
   return (
@@ -267,7 +263,7 @@ function PushBlock() {
         minHeight={56}
         title={on ? t("officer_app.me.push_on") : t("officer_app.me.push_off")}
         lines={[t("officer_app.me.push_note")]}
-        onPress={busy ? undefined : on ? turnOff : turnOn}
+        onPress={busy ? undefined : () => void run(on ? turnOff : turnOn)}
         right={<Txt variant="nav">{on ? "✓" : "○"}</Txt>}
       />
       {note ? <Notice tone="neutral">{note}</Notice> : null}

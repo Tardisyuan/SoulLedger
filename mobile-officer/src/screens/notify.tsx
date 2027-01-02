@@ -11,7 +11,7 @@ import { View } from "react-native";
 import { Row } from "../kit";
 import { visibleNotificationCategories } from "../rules";
 import { useSession } from "../session";
-import { Notice, SmallButton, SwitchMark, Txt, space, useI18n, useRemote, useToast } from "../shared";
+import { Notice, SmallButton, SwitchMark, Txt, space, useI18n, useRemote, useToast, useSubmit } from "../shared";
 import { AccountFrame } from "./account";
 
 /** 这几行带一句说明,同网页。 */
@@ -26,22 +26,21 @@ export function NotifyScreen({ onBack }: { onBack: () => void }) {
   const { data, error, reload } = useRemote(load);
   // 点下去先翻过来(乐观),服务端拒绝再翻回;一类一次只存一个。
   const [local, setLocal] = useState<Partial<Record<NotificationCategory, boolean>>>({});
-  const [saving, setSaving] = useState<NotificationCategory | null>(null);
+  const { run } = useSubmit();
   const on = (c: NotificationCategory) => local[c] ?? data?.notifications?.[c]?.site === true;
 
   const toggle = (c: NotificationCategory) => {
-    if (saving) return;
     const next = !on(c);
-    setSaving(c);
-    setLocal((prev) => ({ ...prev, [c]: next }));
-    authApi
-      .updatePreferences({ notifications: { [c]: { site: next } } })
-      .then(() => reload())
-      .catch(() => {
-        setLocal((prev) => ({ ...prev, [c]: !next }));
-        toast(t("officer_app.notify.save_failed"), "failure");
-      })
-      .finally(() => setSaving(null));
+    void run(() => {
+      setLocal((prev) => ({ ...prev, [c]: next }));
+      return authApi
+        .updatePreferences({ notifications: { [c]: { site: next } } })
+        .then(() => reload())
+        .catch(() => {
+          setLocal((prev) => ({ ...prev, [c]: !next }));
+          toast(t("officer_app.notify.save_failed"), "failure");
+        });
+    });
   };
 
   return (

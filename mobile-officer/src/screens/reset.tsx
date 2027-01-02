@@ -16,7 +16,7 @@ import { ActionButton } from "../kit";
 import { retireResetLink, type ResetLink } from "../links";
 import { resetFailure, splitCommonReasons, type ResetFailure } from "../rules";
 import { AccountFrame } from "./account";
-import { Button, FieldError, Input, Notice, PasswordMatch, PasswordRules, Txt, space, useI18n, usePasswordForm } from "../shared";
+import { Button, FieldError, Input, Notice, PasswordMatch, PasswordRules, Txt, space, useI18n, usePasswordForm, useSubmit } from "../shared";
 
 export function ResetPasswordScreen({
   credential,
@@ -35,7 +35,7 @@ export function ResetPasswordScreen({
   const { t } = useI18n();
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
-  const [busy, setBusy] = useState(false);
+  const { busy, run } = useSubmit();
   const [fail, setFail] = useState<ResetFailure | null>(null);
 
   const { fields, holdScroller, holdSection, newJudged, confirmJudged, common: commonRejected, check, rejectCommon } = usePasswordForm({ next: password, confirm });
@@ -44,23 +44,23 @@ export function ResetPasswordScreen({
     setFail(null);
     // The checklist under the box says what is missing; nothing is sent until it is all met.
     if (!check()) return;
-    setBusy(true);
-    authApi
-      .confirmOfficerReset({ uid: credential.uid, token: credential.token, new_password: password })
-      .then(
-        () => {
-          retireResetLink(credential);
-          onDone();
-        },
-        (e: unknown) => {
-          const failure = resetFailure(e);
-          if (failure.kind === "invalid") retireResetLink(credential);
-          // Too common / too like the name: said in the checklist, not as a line under the field.
-          if (failure.kind === "weak" && splitCommonReasons(failure.reasons).common) rejectCommon();
-          setFail(failure);
-          setBusy(false);
-        }
-      );
+    void run(() =>
+      authApi
+        .confirmOfficerReset({ uid: credential.uid, token: credential.token, new_password: password })
+        .then(
+          () => {
+            retireResetLink(credential);
+            onDone();
+          },
+          (e: unknown) => {
+            const failure = resetFailure(e);
+            if (failure.kind === "invalid") retireResetLink(credential);
+            // Too common / too like the name: said in the checklist, not as a line under the field.
+            if (failure.kind === "weak" && splitCommonReasons(failure.reasons).common) rejectCommon();
+            setFail(failure);
+          }
+        )
+    );
   };
 
   if (fail?.kind === "invalid") {

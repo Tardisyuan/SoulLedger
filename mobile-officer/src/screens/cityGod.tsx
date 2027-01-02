@@ -16,7 +16,7 @@ import { formatWhen } from "../format";
 import { ActionButton, StateView, detailStateOf } from "../kit";
 import { useKeptText } from "../keptText";
 import { useCan } from "../session";
-import { Input, Notice, Screen, Sheet, Txt, space, useI18n, useOnline, useRemote, useTheme, useToast } from "../shared";
+import { Input, Notice, Screen, Sheet, Txt, space, useI18n, useOnline, useRemote, useTheme, useToast, useSubmit } from "../shared";
 
 /** `city_god_views` 解送 / 退回 serializers: `note` max_length=2000. */
 const CITY_GOD_NOTE_MAX = 2000;
@@ -41,7 +41,7 @@ export function CityGodCase({ id, onSettled, onDone }: { id: string; onSettled: 
   const setNote = sheet === "return" ? setReturnNote : setSendNote;
   const { offline } = useOnline();
   const [flagged, setFlagged] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const { busy, run } = useSubmit();
   const [failure, setFailure] = useState<string | null>(null);
   const canExecute = useCan("city_god.execute");
   const canManage = useCan("city_god.manage");
@@ -61,41 +61,39 @@ export function CityGodCase({ id, onSettled, onDone }: { id: string; onSettled: 
       setFlagged(true);
       return;
     }
-    setBusy(true);
-    setFailure(null);
-    // 解送 / 退回 are the city god's decision: the phone's own check first, when the officer keeps it on.
-    confirmedDecision(t("officer_app.biometric.prompt"), () => (sheet === "send" ? cityGodCasesApi.sendOn(id, note.trim()) : cityGodCasesApi.returnCase(id, note.trim())))
-      .then(() => {
-        toast(t(sheet === "send" ? "cityGodCases.sent_on_toast" : "cityGodCases.returned_toast"), "success");
-        if (sheet === "send") dropSendNote();
-        else dropReturnNote();
-        close();
-        onSettled();
-        if (sheet === "send") onDone();
-        else void reload();
-      })
-      .catch((e: unknown) => {
-        const unconfirmed = notConfirmedKey(e);
-        if (unconfirmed) return setFailure(t(unconfirmed, { bio: bio.start }));
-        setFailure(t(refusalKey(e)));
-        if (refusalKey(e) === "cityGodCases.error.not_pending") void reload();
-      })
-      .finally(() => setBusy(false));
+    void run(() => {
+      setFailure(null);
+      // 解送 / 退回 are the city god's decision: the phone's own check first, when the officer keeps it on.
+      return confirmedDecision(t("officer_app.biometric.prompt"), () => (sheet === "send" ? cityGodCasesApi.sendOn(id, note.trim()) : cityGodCasesApi.returnCase(id, note.trim())))
+        .then(() => {
+          toast(t(sheet === "send" ? "cityGodCases.sent_on_toast" : "cityGodCases.returned_toast"), "success");
+          if (sheet === "send") dropSendNote();
+          else dropReturnNote();
+          close();
+          onSettled();
+          if (sheet === "send") onDone();
+          else void reload();
+        })
+        .catch((e: unknown) => {
+          const unconfirmed = notConfirmedKey(e);
+          if (unconfirmed) return setFailure(t(unconfirmed, { bio: bio.start }));
+          setFailure(t(refusalKey(e)));
+          if (refusalKey(e) === "cityGodCases.error.not_pending") void reload();
+        });
+    });
   };
 
   const resubmit = () => {
-    setBusy(true);
-    cityGodCasesApi
-      .resubmit(id)
-      .then(() => {
-        toast(t("cityGodCases.resubmitted_toast"), "success");
-        onSettled();
-      })
-      .catch((e: unknown) => toast(t(refusalKey(e)), "failure"))
-      .finally(() => {
-        setBusy(false);
-        void reload();
-      });
+    void run(() =>
+      cityGodCasesApi
+        .resubmit(id)
+        .then(() => {
+          toast(t("cityGodCases.resubmitted_toast"), "success");
+          onSettled();
+        })
+        .catch((e: unknown) => toast(t(refusalKey(e)), "failure"))
+        .finally(() => void reload())
+    );
   };
 
   const line = (label: string, value: string) => (

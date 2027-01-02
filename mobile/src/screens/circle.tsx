@@ -65,6 +65,7 @@ import {
   useReloadOnRefocus,
   useTheme,
 } from "@soulledger/mobile-ui/src/ui";
+import { useSubmit } from "@soulledger/mobile-ui/src/useSubmit";
 import { useIsLost } from "../session";
 import { invalidateSocialStatus, mutedReasonOf, useSocialStatus } from "../socialStatus";
 import type { AppStackParams } from "../navTypes";
@@ -513,7 +514,7 @@ export function ComposePostScreen() {
   const status = useSocialStatus();
   const [draft, setDraft] = useState("");
   const [visibility, setVisibility] = useState<SoulPostVisibility>("TENANT");
-  const [busy, setBusy] = useState(false);
+  const { busy, run } = useSubmit();
   const input = useRef<TextInput>(null);
   const toast = useToast();
   const writeTxn = useWriteTxn();
@@ -556,23 +557,24 @@ export function ComposePostScreen() {
   };
 
   const submit = async (text: string) => {
-    if (busy || !uploads.ready || (!text.trim() && !uploads.mediaIds.length)) return;
-    setBusy(true);
-    try {
-      const txn = writeTxn.txnFor(JSON.stringify([text.trim(), visibility, uploads.mediaIds]));
-      const post = await soulSocialApi.createPost(text.trim(), visibility, uploads.mediaIds, txn);
-      writeTxn.done();
-      invalidateSocialStatus();
-      posted.current = true;
-      guard.release();
-      uploads.clear();
-      // 送审的由朋友圈顶上的「已发出，正在审核」横幅说;打码、隐藏没有别处说,这里补一条。
-      if (post.screening !== "pending_review") tellScreening(toast, tr, post.screening);
-      navigation.popTo("Tabs", { screen: "Circle", params: { pendingId: post.moderation_status === "PENDING" ? post.id : undefined } });
-    } catch (e) {
-      setBusy(false);
-      fail(e);
-    }
+    // `posted`: it is out and the page is leaving; a second press would post it again.
+    if (posted.current || !uploads.ready || (!text.trim() && !uploads.mediaIds.length)) return;
+    await run(async () => {
+      try {
+        const txn = writeTxn.txnFor(JSON.stringify([text.trim(), visibility, uploads.mediaIds]));
+        const post = await soulSocialApi.createPost(text.trim(), visibility, uploads.mediaIds, txn);
+        writeTxn.done();
+        invalidateSocialStatus();
+        posted.current = true;
+        guard.release();
+        uploads.clear();
+        // 送审的由朋友圈顶上的「已发出，正在审核」横幅说;打码、隐藏没有别处说,这里补一条。
+        if (post.screening !== "pending_review") tellScreening(toast, tr, post.screening);
+        navigation.popTo("Tabs", { screen: "Circle", params: { pendingId: post.moderation_status === "PENDING" ? post.id : undefined } });
+      } catch (e) {
+        fail(e);
+      }
+    });
   };
   const { press, onEndEditing } = useCommittedSend(input, draft, (text) => void submit(text), uploads.mediaIds.length > 0);
 
@@ -813,24 +815,23 @@ function DeleteSheet({ target, onClose, onDeleted }: { target: DeleteTarget | nu
   const insets = useSafeAreaInsets();
   const fail = useFailure();
   const [asking, setAsking] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const { busy, run } = useSubmit();
   const close = () => {
     setAsking(false);
     onClose();
   };
   const remove = async () => {
-    if (!target || busy) return;
-    setBusy(true);
-    try {
-      await (target.kind === "post" ? soulSocialApi.deletePost(target.id) : soulSocialApi.deleteComment(target.id));
-      setAsking(false);
-      onDeleted();
-    } catch (e) {
-      fail(e);
-      close();
-    } finally {
-      setBusy(false);
-    }
+    if (!target) return;
+    await run(async () => {
+      try {
+        await (target.kind === "post" ? soulSocialApi.deletePost(target.id) : soulSocialApi.deleteComment(target.id));
+        setAsking(false);
+        onDeleted();
+      } catch (e) {
+        fail(e);
+        close();
+      }
+    });
   };
   return (
     <FadeModal visible={!!target} onRequestClose={close}>
@@ -896,7 +897,7 @@ export function PostScreen({ id, comment }: { id: string; comment?: string }) {
   const comments = usePaged<SoulComment>(id, (page) => soulSocialApi.comments(id, page));
   const status = useSocialStatus();
   const [draft, setDraft] = useState("");
-  const [sending, setSending] = useState(false);
+  const { busy: sending, run } = useSubmit();
   const [replyTo, setReplyTo] = useState<SoulComment | null>(null);
   const [deleting, setDeleting] = useState<DeleteTarget | null>(null);
   const input = useRef<TextInput>(null);
@@ -954,22 +955,21 @@ export function PostScreen({ id, comment }: { id: string; comment?: string }) {
   const toast = useToast();
   const writeTxn = useWriteTxn();
   const send = async (text: string) => {
-    if (sending || !text.trim()) return;
-    setSending(true);
-    try {
-      const sent = await soulSocialApi.comment(id, text.trim(), replyTo?.id, writeTxn.txnFor(JSON.stringify([text.trim(), replyTo?.id ?? null])));
-      writeTxn.done();
-      invalidateSocialStatus();
-      tellScreening(toast, tr, sent.screening);
-      setDraft("");
-      setReplyTo(null);
-      void comments.reload();
-      void post.reload();
-    } catch (e) {
-      fail(e);
-    } finally {
-      setSending(false);
-    }
+    if (!text.trim()) return;
+    await run(async () => {
+      try {
+        const sent = await soulSocialApi.comment(id, text.trim(), replyTo?.id, writeTxn.txnFor(JSON.stringify([text.trim(), replyTo?.id ?? null])));
+        writeTxn.done();
+        invalidateSocialStatus();
+        tellScreening(toast, tr, sent.screening);
+        setDraft("");
+        setReplyTo(null);
+        void comments.reload();
+        void post.reload();
+      } catch (e) {
+        fail(e);
+      }
+    });
   };
   const { press, onEndEditing } = useCommittedSend(input, draft, (text) => void send(text));
   const deleted = () => {

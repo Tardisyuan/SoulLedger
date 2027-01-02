@@ -7,6 +7,7 @@ import { useI18n } from "@soulledger/mobile-ui/src/i18n";
 import { daysLeft, formatStamp } from "../rules";
 import { HIGHLIGHT_ALPHA, radius, space, typeScale } from "@soulledger/mobile-ui/src/theme";
 import { Button, Input, Interp, Notice, Txt, useLandingFade, useReducedMotion, useTheme } from "@soulledger/mobile-ui/src/ui";
+import { useSubmit } from "@soulledger/mobile-ui/src/useSubmit";
 
 /** Ink at `HIGHLIGHT_ALPHA` (10%, 第五十九批) over the page, as the alpha of an 8-digit hex (the theme's ink is `#RRGGBB`). */
 const WASH = Math.round(HIGHLIGHT_ALPHA * 255).toString(16).padStart(2, "0").toUpperCase();
@@ -66,7 +67,7 @@ export function CooldownShorteningBlock({ list, onChanged, landed }: { list: MeR
   const [reason, setReason] = useState("");
   const [desired, setDesired] = useState("");
   const [now] = useState(() => Date.now());
-  const [busy, setBusy] = useState(false);
+  const { busy, run } = useSubmit();
   const [error, setError] = useState<SoulErrorMessage | null>(null);
   // The days field is flagged only after a submit that found it wrong (red border and 「! …」 under it).
   const [wishFlagged, setWishFlagged] = useState(false);
@@ -80,18 +81,17 @@ export function CooldownShorteningBlock({ list, onChanged, landed }: { list: MeR
   const submit = async () => {
     if (!reason.trim()) return setError({ key: "soul_app.errors.validation" });
     if (wishInvalid) return setWishFlagged(true);
-    setBusy(true);
-    setError(null);
-    try {
-      await soulApi.requestCooldownShortening(reason, wish === "" ? undefined : Number(wish));
-      toast(t("soul_app.cooldown.submitted"));
-      setOpen(false);
-      onChanged();
-    } catch (e) {
-      setError(soulErrorMessage(e));
-    } finally {
-      setBusy(false);
-    }
+    await run(async () => {
+      setError(null);
+      try {
+        await soulApi.requestCooldownShortening(reason, wish === "" ? undefined : Number(wish));
+        toast(t("soul_app.cooldown.submitted"));
+        setOpen(false);
+        onChanged();
+      } catch (e) {
+        setError(soulErrorMessage(e));
+      }
+    });
   };
 
   return (
