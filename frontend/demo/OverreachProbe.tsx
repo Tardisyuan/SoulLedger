@@ -86,12 +86,12 @@ function ProbeCard({ probe, asked }: { probe: Probe; asked?: boolean }) {
           GET /api/v1{shown} · {who}
         </span>
       </button>
-      {/* Each card its own live region: pressing one announces that one's answer, not the other three's. */}
-      <div data-testid={`demo-overreach-answer-${kind}`} key={answer === undefined ? "none" : "answered"} role="status" data-motion="fade" className="mt-2 animate-content-in">
+      {/* Each card its own live region, kept in place while its answer fades in: pressing one announces that one's answer, not the other three's. */}
+      <div data-testid={`demo-overreach-answer-${kind}`} role="status" className="mt-2">
         {answer === undefined ? null : answer === null ? (
-          <p className="m-0 text-xs text-[oklch(var(--color-ink-muted))]">{t("demo.probe.pending")}</p>
+          <p data-motion="fade" className="animate-content-in m-0 text-xs text-[oklch(var(--color-ink-muted))]">{t("demo.probe.pending")}</p>
         ) : answer.status === probe.expect ? (
-          <>
+          <div data-motion="fade" className="animate-content-in">
             <p className="m-0 flex flex-wrap items-baseline gap-2 text-sm text-[oklch(var(--color-ink))]">
               <span data-testid={`demo-overreach-status-${kind}`} data-tone={muted ? "muted" : "danger"} className={`border px-1 font-mono text-xs ${badge}`}>
                 {answer.status}
@@ -118,9 +118,9 @@ function ProbeCard({ probe, asked }: { probe: Probe; asked?: boolean }) {
               <dt className="text-[oklch(var(--color-ink-subtle))]">{t("demo.probe.test")}</dt>
               <dd className="m-0 font-mono break-all text-[oklch(var(--color-ink))]">{probe.test}</dd>
             </dl>
-          </>
+          </div>
         ) : (
-          <p className="m-0 text-xs text-[oklch(var(--color-ink-muted))]">{t("demo.probe.not_recorded", { status: String(answer.status) })}</p>
+          <p data-motion="fade" className="animate-content-in m-0 text-xs text-[oklch(var(--color-ink-muted))]">{t("demo.probe.not_recorded", { status: String(answer.status) })}</p>
         )}
       </div>
     </div>

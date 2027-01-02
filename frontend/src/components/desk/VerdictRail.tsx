@@ -9,6 +9,7 @@ import type { VerdictCode } from "@soulledger/core/hooks/useJudgmentQueue";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { Button } from "@/src/components/ui/Button";
 import { useHotkeys } from "@/src/lib/hotkeys";
+import { resolveEnumDisplay } from "@/src/lib/domainDisplay";
 import { verdictNamespace } from "@/src/lib/domainNames";
 import { Kbd, VERDICT_KEY_CHOSEN, VERDICT_KEY_CLASS, VERDICT_KEY_COMPACT, VerdictKeyContent } from "@/src/components/judgment/JudgmentDesk";
 import { claimRefusalMessage } from "@/src/components/judgment/JudgmentClaimDialogs";
@@ -226,7 +227,7 @@ export default function VerdictRail({
         {toDossier && selected ? (
           <>
             <p className={s.railNote} data-testid="desk-rail-needs-reason">
-              {t("caseDesk.verdict.needs_reason", { verdict: t(`${verdictNamespace(t, row.civilization, selected)}.${selected}`) })}
+              {t("caseDesk.verdict.needs_reason", { verdict: resolveEnumDisplay(t, verdictNamespace(t, row.civilization, selected), selected).label ?? "" })}
             </p>
             <Button variant="secondary" size="lg" className="w-full gap-2" onClick={onOpen} aria-keyshortcuts="Meta+Enter Control+Enter" data-testid="desk-rail-to-dossier">
               {t("caseDesk.verdict.to_dossier")}

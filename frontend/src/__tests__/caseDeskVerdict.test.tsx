@@ -373,7 +373,7 @@ describe("案卷台就地判", () => {
     // Chosen: the seal key turns into the outlined 去卷宗整页写理由 →, with the reason above it.
     expect(screen.queryByTestId("desk-rail-seal")).not.toBeInTheDocument();
     expect(screen.getByTestId("desk-rail-to-dossier")).toHaveTextContent("去卷宗整页写理由");
-    expect(screen.getByTestId("desk-rail-needs-reason")).toHaveTextContent("要选理由");
+    expect(screen.getByTestId("desk-rail-needs-reason")).toHaveTextContent("「不过」要选理由");
     expect(mockPush).not.toHaveBeenCalled();
     await press({ key: "Enter", metaKey: true });
     await run(UNDO_MS);

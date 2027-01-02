@@ -87,7 +87,8 @@ test("the walked tour ends on 「试着打开别的殿的案卷」, which replay
   }
   const end = page.locator('[data-testid="demo-tour"][data-finished]');
   await expect(end).toBeVisible();
-  // 第四十七批:卡底不动,结果插在按钮行上面,卡向上长。
+  // 第四十七批:卡底不动,结果插在按钮行上面,卡向上长。先等卡自己的入场动画走完再量。
+  await end.evaluate((card) => Promise.all(card.getAnimations({ subtree: true }).filter((a) => a.effect?.getComputedTiming().endTime !== Infinity).map((a) => a.finished.catch(() => null))));
   const before = (await end.boundingBox())!;
   await end.getByTestId("demo-tour-try-overreach").click();
   const status = end.getByTestId("demo-overreach-status-lateral");
