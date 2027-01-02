@@ -167,7 +167,7 @@
  "apps/soul_accounts/me_views.py": 12,
  "apps/soul_accounts/mfa.py": 2,
  "apps/soul_accounts/mfa_views.py": 3,
- "apps/soul_accounts/rebirth.py": 20,
+ "apps/soul_accounts/rebirth.py": 17,
  "apps/soul_accounts/serializers.py": 17,
  "apps/soul_accounts/services.py": 33,
  "apps/soul_accounts/session_views.py": 2,
