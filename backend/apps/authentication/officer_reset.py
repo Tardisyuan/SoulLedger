@@ -27,12 +27,13 @@ from apps.audit.models import AuditAction
 from apps.audit.signals import write_audit_row
 from apps.core.cache import count_in_window
 from apps.core.client_ip import get_client_ip
+from apps.core.problems import Refusal
 from apps.scheduler.jobs import enqueue
 
 from .login_identity import login_account
 from .mail import MailNotSentError, fill, send_neutral_mail
 from .models import MfaRememberedDevice, User, UserRole
-from .passwords import end_push_registrations, end_sessions, set_officer_password, weak_password_reasons
+from .passwords import end_push_registrations, end_sessions, reason_errors, set_officer_password, weak_password_reasons
 
 logger = logging.getLogger(__name__)
 
@@ -249,11 +250,11 @@ def send_reset_mail_if_eligible(identifier: str, ip=None, ua="", retrying=False)
 # ── 确认重置 ─────────────────────────────────────────────────────────────────
 
 
-class ResetRefusedError(Exception):
-    def __init__(self, code, message, reasons=None):
-        super().__init__(message)
-        self.code, self.message = code, message
-        #: `weak_password` only: `[{code, message}]`, one per validator that refused.
+class ResetRefusedError(Refusal):
+    """`reasons` (`weak_password` only): `[{code, message}]`, one per validator that refused; the answer's `errors`."""
+
+    def __init__(self, code, message, reasons=None, status=None):
+        super().__init__(message, code, status, **({"errors": reason_errors(reasons)} if reasons else {}))
         self.reasons = reasons
 
 
@@ -295,7 +296,7 @@ def send_verification(user) -> bool:
     if not _take(f"officer_verify_addr:{address}", MAX_VERIFY_MAILS_PER_ADDRESS_PER_HOUR) or not _take(
         f"officer_verify_mails:{user.pk}", MAX_VERIFY_MAILS_PER_HOUR
     ):
-        raise ResetRefusedError("rate_limited", "请求过于频繁，请稍后再试")
+        raise ResetRefusedError("rate_limited", "请求过于频繁，请稍后再试", status=429)
     enqueue("authentication.send_verification", user_id=user.pk)
     return True
 

@@ -9,7 +9,6 @@ from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
-from apps.core.archive import DeletionNotAllowedError
 from apps.core.exports import export_csv
 from apps.core.idempotency import idempotent
 from apps.core.mixins import TenantCreateMixin, TenantQuerySetMixin
@@ -376,10 +375,7 @@ class DispositionViewSet(CodenameViewSetMixin, TenantQuerySetMixin, DataScopeVie
         ever created once its Judgment has concluded)."""
         disposition = self.get_object()
         reason = read_reason(request)
-        try:
-            disposition.delete_or_raise(user=request.user, reason=reason)
-        except DeletionNotAllowedError as exc:
-            return problem(status.HTTP_409_CONFLICT, None, str(exc), archivable=exc.archivable)
+        disposition.delete_or_raise(user=request.user, reason=reason)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
     @extend_schema(responses={(200, "text/csv"): OpenApiTypes.BINARY, 400: OpenApiTypes.OBJECT})

@@ -18,6 +18,7 @@ from django.db.models import Q
 from django.utils import timezone
 from django_celery_beat.models import CrontabSchedule, PeriodicTask, PeriodicTasks
 
+from apps.core.problems import Refusal
 from apps.notifications import messages
 from apps.notifications.models import NotificationType, notify_user
 from apps.scheduler import registry
@@ -229,8 +230,13 @@ def resolve_job(task_name: str, args, kwargs):
 # Manual trigger
 # ---------------------------------------------------------------------------
 
-class JobLockedError(Exception):
+class JobLockedError(Refusal):
     """A run of this (job, tenant) holds the single-flight lock right now."""
+
+    status = 409
+
+    def __init__(self):
+        super().__init__("a run of this job is already in progress")
 
 
 class EnqueueFailedError(Exception):
@@ -244,14 +250,14 @@ def trigger_manual(job: ScheduledJob, user) -> TaskRun:
     if spec is None:
         raise ValueError(f"{job.job_key} is not in the registry")
     if lock_holder(lock_key(job.job_key, job.tenant_id)) is not None:
-        raise JobLockedError(job.periodic_task.name)
+        raise JobLockedError()
 
     # The lock above exists only once a worker has started. Until then the PENDING row is the claim, taken under the
     # job's row lock so that two clicks at once queue one run (a row no worker picks up becomes LOST: `reap_stale_runs`).
     with transaction.atomic():
         ScheduledJob.objects.select_for_update(of=("self",)).get(pk=job.pk)
         if job.runs.filter(trigger=RunTrigger.MANUAL, status=RunStatus.PENDING).exists():
-            raise JobLockedError(job.periodic_task.name)
+            raise JobLockedError()
         run = TaskRun.objects.create(
             job=job,
             task_name=spec.task,

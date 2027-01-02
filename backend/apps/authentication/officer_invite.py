@@ -261,7 +261,7 @@ def accept(uid, token, new_password, *, request=None) -> User:
         if user is None or not is_pending(user) or not (invited or setup_tokens.check_token(user, token)):
             raise ResetRefusedError("invite_link_invalid", "邀请链接无效或已过期,请联系管理员重新邀请")
         if _waits_for_hall(user):
-            raise ResetRefusedError("hall_inactive", "该殿已停用,重新启用后这个链接仍可使用")
+            raise ResetRefusedError("hall_inactive", "该殿已停用,重新启用后这个链接仍可使用", status=409)
         reasons = weak_password_reasons(new_password, user)
         if reasons:
             raise ResetRefusedError("weak_password", " ".join(r["message"] for r in reasons), reasons)

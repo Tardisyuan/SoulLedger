@@ -56,7 +56,6 @@ from apps.core.tenant import (
 from apps.core.viewsets import AuditUserViewSetMixin, CodenameViewSetMixin
 from apps.events.realtime import push_permission_refresh
 from apps.judgment import handover
-from apps.judgment.handover import HandoverRefusedError
 from apps.notifications import categories as notification_categories
 from apps.perm.filters import DataScopeFilter
 from apps.scheduler.jobs import enqueue
@@ -353,16 +352,13 @@ class UserViewSet(AuditUserViewSetMixin, CodenameViewSetMixin, viewsets.ModelVie
             new_role = target.role  # 序列化器自己会答 400
         if new_role == target.role and not deactivating:
             return super().update(request, *args, **kwargs)
-        try:
-            # 门、移交与保存同一个事务:资料没通过校验(抛 400),前面的移交也一起回滚。
-            with transaction.atomic():
-                refused = _last_hall_admin_refusal(target) if deactivating else None
-                if refused is None and new_role != target.role:
-                    extras = [r for r in target.extra_roles or [] if r != new_role]
-                    refused = _role_change_refusal(request, target, new_role, extras, _handover_to(request))
-                return refused or super().update(request, *args, **kwargs)
-        except HandoverRefusedError as exc:
-            return problem(exc.status, **exc.as_payload())
+        # 门、移交与保存同一个事务:资料没通过校验(抛 400),前面的移交也一起回滚。
+        with transaction.atomic():
+            refused = _last_hall_admin_refusal(target) if deactivating else None
+            if refused is None and new_role != target.role:
+                extras = [r for r in target.extra_roles or [] if r != new_role]
+                refused = _role_change_refusal(request, target, new_role, extras, _handover_to(request))
+            return refused or super().update(request, *args, **kwargs)
 
     def perform_update(self, serializer):
         before = serializer.instance
@@ -451,7 +447,7 @@ class UserViewSet(AuditUserViewSetMixin, CodenameViewSetMixin, viewsets.ModelVie
     def migrate_civilization(self, request, pk=None):
         """SYSTEM_ADMIN 把账号迁到另一个文明(2026-11-16):殿、机构、文明一次改;灵魂账号、手上有在途事务的拒绝;
         之后退出全部设备,审计记谁、从哪到哪、理由。条件见 `apps/authentication/civilization_move.py`。"""
-        from .civilization_move import MoveRefusedError, migrate
+        from .civilization_move import migrate
 
         user = User.objects.select_related('tenant').filter(pk=pk).first() if str(pk).isdigit() else None
         if user is None:
@@ -462,19 +458,16 @@ class UserViewSet(AuditUserViewSetMixin, CodenameViewSetMixin, viewsets.ModelVie
         if refused:
             return refused
         data = body.validated_data
-        try:
-            with transaction.atomic():
-                refused = _last_hall_admin_refusal(user)
-                if refused:
-                    return refused
-                migrate(user, civilization=data['civilization'], hall=data.get('tenant'),
-                        organization=data.get('organization'), reason=data['reason'], actor=request.user, request=request)
-                if user.tenant_id:
-                    names = user.tenant.hall_names
-                    account_notices.tell(user, 'account_hall_moved', actor=request.user, tenant=names['zh-Hans'],
-                                         tenant_en=names['en'], tenant_egy=names['egy'])
-        except MoveRefusedError as e:
-            return problem(e.status, e.code, e.detail, **e.extra)
+        with transaction.atomic():
+            refused = _last_hall_admin_refusal(user)
+            if refused:
+                return refused
+            migrate(user, civilization=data['civilization'], hall=data.get('tenant'),
+                    organization=data.get('organization'), reason=data['reason'], actor=request.user, request=request)
+            if user.tenant_id:
+                names = user.tenant.hall_names
+                account_notices.tell(user, 'account_hall_moved', actor=request.user, tenant=names['zh-Hans'],
+                                     tenant_en=names['en'], tenant_egy=names['egy'])
         return Response(UserManagementSerializer(user).data)
 
     @extend_schema(request=SecondFactorProofSerializer,
@@ -515,30 +508,27 @@ class UserViewSet(AuditUserViewSetMixin, CodenameViewSetMixin, viewsets.ModelVie
         if refused:
             return refused
         to = body.validated_data.get('handover_to')
-        try:
-            with transaction.atomic():
-                # 先于锁这一行:它按 pk 锁本殿全部管理员,反过来两人互相停用会死锁。
-                refused = _last_hall_admin_refusal(user)
-                if refused:
-                    return refused
-                # 计数在锁住这一行之后、同一个事务里做:检查与停用之间不留空档。
-                # ponytail: 认领不锁官员行,与之并发的一次认领仍可能落在刚停用的人名下;
-                # 交接不看 is_active,管理员之后照样能移交。要彻底就让认领也锁认领人行。
-                user = User.objects.select_for_update().get(pk=user.pk, tenant_id=user.tenant_id)
-                if to is None:
-                    work = _open_work(user)
-                    if work:
-                        return _open_work_refusal({str(user.pk): work})
-                if to is not None:
-                    target = User.objects.filter(pk=to, tenant_id=user.tenant_id).first()  # 别殿的人与不存在的人同一个 400
-                    handover.commit(user, target, user.tenant_id, actor=request.user, request=request)
-                was_active, user.is_active = user.is_active, False
-                user.save(update_fields=['is_active'])
-                _end_everything(user)
-                if was_active:
-                    account_notices.letter(user, 'deactivated', actor=request.user)
-        except HandoverRefusedError as exc:
-            return problem(exc.status, **exc.as_payload())
+        with transaction.atomic():
+            # 先于锁这一行:它按 pk 锁本殿全部管理员,反过来两人互相停用会死锁。
+            refused = _last_hall_admin_refusal(user)
+            if refused:
+                return refused
+            # 计数在锁住这一行之后、同一个事务里做:检查与停用之间不留空档。
+            # ponytail: 认领不锁官员行,与之并发的一次认领仍可能落在刚停用的人名下;
+            # 交接不看 is_active,管理员之后照样能移交。要彻底就让认领也锁认领人行。
+            user = User.objects.select_for_update().get(pk=user.pk, tenant_id=user.tenant_id)
+            if to is None:
+                work = _open_work(user)
+                if work:
+                    return _open_work_refusal({str(user.pk): work})
+            if to is not None:
+                target = User.objects.filter(pk=to, tenant_id=user.tenant_id).first()  # 别殿的人与不存在的人同一个 400
+                handover.commit(user, target, user.tenant_id, actor=request.user, request=request)
+            was_active, user.is_active = user.is_active, False
+            user.save(update_fields=['is_active'])
+            _end_everything(user)
+            if was_active:
+                account_notices.letter(user, 'deactivated', actor=request.user)
         return Response(UserManagementSerializer(user).data)
 
     @extend_schema(request=SecondFactorProofSerializer,
@@ -678,19 +668,16 @@ class UserViewSet(AuditUserViewSetMixin, CodenameViewSetMixin, viewsets.ModelVie
         if refusal:
             return problem(refusal[1], None, refusal[0])
         changed = new_role != user.role or extras != list(user.extra_roles or [])
-        try:
-            with transaction.atomic():
-                refused = _role_change_refusal(request, user, new_role, extras, data.get('handover_to'))
-                if refused:
-                    return refused
-                # The generic UPDATE audit row carries the role / extra_roles diff.
-                user.role = new_role
-                user.extra_roles = extras
-                user.save(update_fields=['role', 'extra_roles'])
-                if changed:
-                    account_notices.tell_roles(user, actor=request.user)
-        except HandoverRefusedError as exc:
-            return problem(exc.status, **exc.as_payload())
+        with transaction.atomic():
+            refused = _role_change_refusal(request, user, new_role, extras, data.get('handover_to'))
+            if refused:
+                return refused
+            # The generic UPDATE audit row carries the role / extra_roles diff.
+            user.role = new_role
+            user.extra_roles = extras
+            user.save(update_fields=['role', 'extra_roles'])
+            if changed:
+                account_notices.tell_roles(user, actor=request.user)
         # 已开的实时连接按新角色重算权限(第 10 条 / M-1):不断开,推一次 permission.refresh。
         push_permission_refresh(user.pk)
         return Response(UserManagementSerializer(user).data)

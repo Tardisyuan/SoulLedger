@@ -17,7 +17,6 @@ from apps.core.dates import caller_hall_tz, date_range_q, parse_date_param  # no
 from apps.core.exports import EXPORT_MAX_ROWS, csv_file, record_export, refuse_if_too_many
 from apps.core.pagination import CappedCountPagination, total_order
 from apps.core.permissions import CodenamePermission, TenantPermission
-from apps.core.problems import problem
 from apps.core.tenant import is_hall_less_admin, reaches_hall, request_tenant, scope_to_tenant
 from apps.core.viewsets import CodenameViewSetMixin
 from apps.soul_assist.throttles import OfficerAssistThrottle
@@ -419,16 +418,13 @@ class AuditLogViewSet(CodenameViewSetMixin, viewsets.ReadOnlyModelViewSet):
         """
         from apps.audit import nl_query
         from apps.core.locale import locale_from_request
-        from apps.soul_assist import drafts, features
+        from apps.soul_assist import drafts
 
         body = NlFilterRequestSerializer(data=request.data)
         body.is_valid(raise_exception=True)
         question = body.validated_data["question"]
         lang = "zh-Hans" if locale_from_request(request).lower().startswith("zh") else "en"
-        try:
-            done, filters, dropped, understood = nl_query.propose(request, question, lang=lang)
-        except features.FeatureUnavailableError as exc:
-            return problem(exc.status, exc.code, exc.code)
+        done, filters, dropped, understood = nl_query.propose(request, question, lang=lang)
         draft = drafts.record("audit_query", request, done, system=nl_query.SYSTEM, input_text=question,
                               output=json.dumps(filters, sort_keys=True, ensure_ascii=False), target_type="audit_log")
         return Response({"filters": filters, "dropped": dropped, "understood": understood, "draft_id": draft.pk,

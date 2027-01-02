@@ -16,7 +16,6 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.core.permissions import CodenamePermission, TenantPermission
-from apps.core.problems import problem
 from apps.core.tenant import is_hall_less_admin, reaches_hall, scope_to_tenant
 from apps.judgment import handover
 from apps.perm.filters import DataScopeFilter
@@ -73,9 +72,6 @@ class _HandoverBase(APIView):
         target = User.objects.filter(pk=to).first() if to is not None else None
         return source, target
 
-    def _refused(self, exc):
-        return problem(exc.status, **exc.as_payload())
-
 
 class HandoverOfficerSerializer(serializers.Serializer):
     id = serializers.IntegerField()
@@ -127,10 +123,7 @@ class HandoverPreviewView(_HandoverBase):
                    responses={200: HandoverPreviewSerializer})
     def post(self, request):
         source, target = self._people(request)
-        try:
-            return Response(handover.preview(source, target, source.tenant_id, actor=request.user))
-        except handover.HandoverRefusedError as exc:
-            return self._refused(exc)
+        return Response(handover.preview(source, target, source.tenant_id, actor=request.user))
 
 
 class HandoverCommitView(_HandoverBase):
@@ -138,7 +131,4 @@ class HandoverCommitView(_HandoverBase):
                    responses={200: HandoverResultSerializer})
     def post(self, request):
         source, target = self._people(request)
-        try:
-            return Response(handover.commit(source, target, source.tenant_id, actor=request.user, request=request))
-        except handover.HandoverRefusedError as exc:
-            return self._refused(exc)
+        return Response(handover.commit(source, target, source.tenant_id, actor=request.user, request=request))

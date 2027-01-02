@@ -47,6 +47,7 @@ from django.db.models import (
 from django.utils import timezone
 
 from apps.chat.models import InboxOfficerState
+from apps.core.problems import Refusal
 from apps.tenants.models import Tenant
 
 FOLDERS = ("all", "awaiting_reply", "replied", "drafts", "archived", "assigned_to_me")
@@ -195,8 +196,10 @@ def after_reply(conversation, user):
     )
 
 
-class InvalidAssigneeError(ValueError):
+class InvalidAssigneeError(Refusal, ValueError):
     """经办人不是这个殿司里能回复的在职官员。「不存在」与「在别的殿司」答同一句,不做用户枚举。"""
+
+    code = "invalid_assignee"
 
 
 def assignable_officers(conversation):

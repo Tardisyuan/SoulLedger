@@ -4,6 +4,7 @@ Two halves: the source guard (no view builds its own error body again) and the c
 leaves the API ends in the same shape).
 """
 import ast
+import builtins
 import re
 import warnings
 from pathlib import Path
@@ -85,6 +86,101 @@ def test_the_guard_sees_each_shape(snippet):
 def test_the_guard_leaves_success_bodies_alone():
     ok = 'def v(r):\n    return Response({"detail": "saved"})\n    return Response(data, status=201)\n'
     assert not hand_built_errors([("judgment/views.py", ok)])
+
+
+# ── refusals a view only repeats ────────────────────────────────────────
+
+#: `file::function Exception` of each `except` that returns the exception's own message as a problem, and why it may.
+#: A refusal the handler would answer the same way derives from `Refusal` and is not caught.
+REPEATED_ALLOWED = {
+    "chat/views.py::OfficerInboxViewSet.reply MatrixError": "the chat server's failure, not a refusal",
+    "judgment/appeal_views.py::MeJudgmentAppealsView.post AppealRefusedError":
+        "answers the soul without the facts (`deadline`)",
+    "judgment/views.py::JudgmentViewSet.reopen_cancelled WeighingRefusedError":
+        "inside the transaction: returning commits, raising would roll back",
+    "judgment/views.py::JudgmentViewSet.save_draft DraftConflictError": "adds `current`, which needs the serializer",
+    "judgment/views.py::JudgmentViewSet.save_draft JudgmentFrozenError": "adds `current: null`, as the conflict does",
+    "judgment/wangsi_views.py::MeWangsiView.post WangsiRefusedError":
+        "answers the soul without the facts (`grievance_status`, `refile_on`)",
+    "soul_assist/admin_views.py::ConfigView.patch KeyRequiredError":
+        "inside the transaction: returning keeps the configuration row made above",
+    **{f"workflow/views.py::ApprovalWorkflowViewSet.{action} _hook_refusals()":
+       "409 whatever the refusal's own status: the flow is fine, what its end sets off is not"
+       for action in ("advance", "approve_node", "escalate")},
+}
+
+
+def _answers_with(call, name: str, functions: dict) -> bool:
+    """`call` builds a problem out of the exception `name`, itself or through one helper of the same file."""
+    def repeats(node, exc):
+        text = ast.unparse(node)
+        return bool(re.search(rf"\bstr\({exc}\)|\b{exc}\.(detail\b|as_payload\(\))", text))
+
+    if not isinstance(call, ast.Call):
+        return False
+    called = call.func.attr if isinstance(call.func, ast.Attribute) else getattr(call.func, "id", "")
+    if called == "problem":
+        return repeats(call, name)
+    helper = functions.get(called)
+    at = next((i for i, a in enumerate(call.args) if isinstance(a, ast.Name) and a.id == name), None)
+    if helper is None or at is None:
+        return False
+    params = [a.arg for a in helper.args.args if a.arg not in ("self", "cls")]
+    return any(isinstance(n, ast.Return) and isinstance(n.value, ast.Call)
+               and ast.unparse(n.value.func) == "problem" and repeats(n.value, params[at]) for n in ast.walk(helper))
+
+
+def repeated_refusals(sources) -> set[str]:
+    """Every `except <class of ours> as exc: return problem(… str(exc) …)`. A bare `ValueError` has no status or code
+    of its own, so a view has to give it one; only classes outside `builtins` count."""
+    found = set()
+    for rel, src in sources:
+        tree = ast.parse(src)
+        functions = {n.name: n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)}
+        places = [("", n) for n in tree.body] + [(f"{c.name}.", n) for c in tree.body if isinstance(c, ast.ClassDef)
+                                                 for n in c.body]
+        for owner, function in places:
+            if not isinstance(function, ast.FunctionDef):
+                continue
+            for node in ast.walk(function):
+                if not (isinstance(node, ast.ExceptHandler) and node.type and node.name and len(node.body) == 1
+                        and isinstance(node.body[0], ast.Return)):
+                    continue
+                types = node.type.elts if isinstance(node.type, ast.Tuple) else [node.type]
+                names = [ast.unparse(t).rsplit(".", 1)[-1] for t in types]
+                if _answers_with(node.body[0].value, node.name, functions):
+                    found |= {f"{rel}::{owner}{function.name} {n}" for n in names if not hasattr(builtins, n)}
+    return found
+
+
+def test_no_view_catches_a_refusal_only_to_repeat_it():
+    found = repeated_refusals(_sources())
+    assert not found - REPEATED_ALLOWED.keys(), "let the handler answer these (derive from Refusal, drop the catch)"
+    assert not REPEATED_ALLOWED.keys() - found, "no longer there; take it off the list"
+
+
+@pytest.mark.parametrize("answer", [
+    "problem(exc.status, exc.code, str(exc))",
+    "problem(status.HTTP_409_CONFLICT, None, str(exc), archivable=exc.archivable)",
+    "problem(exc.status, **exc.as_payload())",
+    "_refused(exc)",
+    "self._refused(exc)",
+])
+def test_the_guard_sees_a_repeated_refusal(answer):
+    src = ("def _refused(e):\n    return problem(e.status, e.code, str(e))\n"
+           f"def post(self, r):\n    try:\n        go()\n    except svc.SeatRefusedError as exc:\n        return {answer}\n")
+    assert repeated_refusals([("dispatch/views.py", src)]) == {"dispatch/views.py::post SeatRefusedError"}
+
+
+@pytest.mark.parametrize("handler", [
+    "except ValueError as exc:\n        return problem(400, None, str(exc))",  # no status or code of its own
+    'except svc.SeatRefusedError:\n        return problem(409, "seat_taken", "Another sentence.")',
+    "except svc.SeatRefusedError as exc:\n        count(exc)\n        return problem(409, exc.code, str(exc))",
+    "except svc.SeatRefusedError:\n        raise",
+])
+def test_the_guard_leaves_a_catch_that_does_more_alone(handler):
+    src = f"def post(self, r):\n    try:\n        go()\n    {handler}\n"
+    assert not repeated_refusals([("dispatch/views.py", src)])
 
 
 # ── the converter ───────────────────────────────────────────────────────

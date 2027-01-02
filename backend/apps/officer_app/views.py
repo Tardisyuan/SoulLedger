@@ -17,7 +17,6 @@ from rest_framework.views import APIView
 from apps.authentication.signin_sessions import session_of
 from apps.core.client_ip import get_client_ip
 from apps.core.permissions import CodenamePermission, TenantPermission
-from apps.core.problems import problem
 from apps.officer_app import push, todo
 from apps.officer_app.serializers import (
     CosignAddSerializer,
@@ -175,26 +174,21 @@ class CosignView(OfficerAppBaseView):
         if workflow is None or workflow.current_node_id is None:
             raise NotFound()
         candidate = User.objects.filter(pk=body.validated_data["user_id"]).first()
-        try:
-            with transaction.atomic():
-                node = ApprovalNode.objects.select_for_update().get(pk=workflow.current_node_id)
-                if candidate is None:
-                    raise cosign.CosignRefusedError(cosign.NOT_ELIGIBLE, "unknown user")
-                entry = cosign.add(node, request.user, candidate)
-                node.save(update_fields=["cosigners_json"])
-                write_audit_row(
-                    tenant=workflow.tenant, user=request.user, action=AuditAction.EXECUTE,
-                    resource="workflow.cosign", resource_id=str(workflow.id),
-                    description=f"加签:{node.node_name} — {entry['user_name']}"[:500],
-                    changes={"node": str(node.id), "node_name": node.node_name, "cosigner_id": candidate.pk,
-                             "cosigner": entry["user_name"]},
-                    ip_address=get_client_ip(request),
-                    user_agent=request.META.get("HTTP_USER_AGENT", "")[:500],
-                )
-        except cosign.CosignRefusedError as refused:
-            denied = refused.code == cosign.NOT_ALLOWED
-            return problem(status.HTTP_403_FORBIDDEN if denied else status.HTTP_400_BAD_REQUEST, refused.code,
-                           refused.detail)
+        with transaction.atomic():
+            node = ApprovalNode.objects.select_for_update().get(pk=workflow.current_node_id)
+            if candidate is None:
+                raise cosign.CosignRefusedError(cosign.NOT_ELIGIBLE, "unknown user")
+            entry = cosign.add(node, request.user, candidate)
+            node.save(update_fields=["cosigners_json"])
+            write_audit_row(
+                tenant=workflow.tenant, user=request.user, action=AuditAction.EXECUTE,
+                resource="workflow.cosign", resource_id=str(workflow.id),
+                description=f"加签:{node.node_name} — {entry['user_name']}"[:500],
+                changes={"node": str(node.id), "node_name": node.node_name, "cosigner_id": candidate.pk,
+                         "cosigner": entry["user_name"]},
+                ip_address=get_client_ip(request),
+                user_agent=request.META.get("HTTP_USER_AGENT", "")[:500],
+            )
         EventService.notify_workflow_assigned(candidate, workflow)
         push.notify_users([candidate], target={"kind": kind, "id": str(item_id)})
         return Response({k: entry[k] for k in ("user_id", "user_name", "added_at", "signed_at")},
@@ -224,23 +218,19 @@ class CosignRemoveView(OfficerAppBaseView):
         workflow = todo.workflow_for(scope, kind, item_id)
         if workflow is None or workflow.current_node_id is None:
             raise NotFound()
-        try:
-            with transaction.atomic():
-                node = ApprovalNode.objects.select_for_update().get(pk=workflow.current_node_id)
-                entry = cosign.remove(node, request.user, user_id)
-                node.save(update_fields=["cosigners_json"])
-                write_audit_row(
-                    tenant=workflow.tenant, user=request.user, action=AuditAction.EXECUTE,
-                    resource="workflow.cosign_remove", resource_id=str(workflow.id),
-                    description=f"撤销加签:{node.node_name} — {entry.get('user_name', '')}"[:500],
-                    changes={"node": str(node.id), "node_name": node.node_name, "cosigner_id": entry.get("user_id"),
-                             "cosigner": entry.get("user_name", "")},
-                    ip_address=get_client_ip(request),
-                    user_agent=request.META.get("HTTP_USER_AGENT", "")[:500],
-                )
-        except cosign.CosignRefusedError as refused:
-            code = status.HTTP_404_NOT_FOUND if refused.code == cosign.NOT_FOUND else status.HTTP_403_FORBIDDEN
-            return problem(code, refused.code, refused.detail)
+        with transaction.atomic():
+            node = ApprovalNode.objects.select_for_update().get(pk=workflow.current_node_id)
+            entry = cosign.remove(node, request.user, user_id)
+            node.save(update_fields=["cosigners_json"])
+            write_audit_row(
+                tenant=workflow.tenant, user=request.user, action=AuditAction.EXECUTE,
+                resource="workflow.cosign_remove", resource_id=str(workflow.id),
+                description=f"撤销加签:{node.node_name} — {entry.get('user_name', '')}"[:500],
+                changes={"node": str(node.id), "node_name": node.node_name, "cosigner_id": entry.get("user_id"),
+                         "cosigner": entry.get("user_name", "")},
+                ip_address=get_client_ip(request),
+                user_agent=request.META.get("HTTP_USER_AGENT", "")[:500],
+            )
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 

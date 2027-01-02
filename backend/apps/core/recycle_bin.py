@@ -29,6 +29,7 @@ from django.db import transaction
 from django.db.models import Exists, OuterRef, Q
 from django.utils import timezone
 
+from apps.core.problems import Refusal
 from apps.core.soft_delete import SoftDeleteMixin
 
 REFERENCE_DATA_RETENTION_DAYS = 30
@@ -68,13 +69,31 @@ def _unfiltered_manager(model):
     return getattr(model, "all_objects", model._base_manager)
 
 
-class RestoreRefusedError(Exception):
+class DeletionNotAllowedError(Refusal):
+    """Raised when a record must be archived instead of (soft-)deleted.
+
+    `archivable=True` tells the caller an archive() call is the right
+    follow-up rather than a dead end — the record isn't protected outright,
+    it just isn't reached through the delete verb once a verdict exists.
+    `code` names another reason (e.g. `soul_residing`); none when `archivable` says it all.
+
+    Here, not in `archive.py`: models import that one while the app registry loads, and `problems` cannot load then.
+    """
+
+    status = 409
+
+    def __init__(self, message, archivable=False, code=""):
+        super().__init__(message, code, archivable=archivable)
+        self.archivable = archivable
+
+
+class RestoreRefusedError(Refusal):
     """A registered restore check refused this cascade. `body` is the 400
     problem: `{"code", "detail", ...}` (the `problem()` arguments)."""
 
     def __init__(self, body):
-        super().__init__(body["detail"])
-        self.body = body
+        facts = dict(body)
+        super().__init__(facts.pop("detail"), facts.pop("code"), **facts)
 
 
 #: Callables `(cascade_id) -> dict | None`, run before a cascade is restored;

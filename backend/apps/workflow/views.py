@@ -25,8 +25,6 @@ from apps.workflow.filters import WorkflowFilter
 from apps.workflow.models import (
     ApprovalNode,
     ApprovalWorkflow,
-    EscalationRefusedError,
-    FinalReviewRequiredError,
     WorkflowTemplate,
 )
 from apps.workflow.serializers import (
@@ -52,7 +50,7 @@ from apps.workflow.serializers import (
     WorkflowTemplateVersionSerializer,
     refuse_started,
 )
-from apps.workflow.services import WorkflowInProgressError, WorkflowService, decide
+from apps.workflow.services import WorkflowService, decide
 
 
 def _written_reason(request, detail):
@@ -157,8 +155,6 @@ class WorkflowTemplateViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, Tenan
         body.is_valid(raise_exception=True)
         try:
             versioning.publish(template, user=request.user, confirmed=body.validated_data["confirm"])
-        except versioning.NothingToPublishError:
-            return problem(status.HTTP_400_BAD_REQUEST, "no_draft", "该模板没有待发布的草稿。")
         except versioning.PublishRejectedError as rejected:
             return problem(status.HTTP_400_BAD_REQUEST, "invalid_draft", issues=rejected.issues)
         template.refresh_from_db()
@@ -271,7 +267,7 @@ def _hook_refusals() -> tuple:
 
 
 def _hook_refused(exc):
-    return problem(status.HTTP_409_CONFLICT, exc.code, str(exc), **getattr(exc, "extra", {}))
+    return problem(status.HTTP_409_CONFLICT, exc.code, str(exc), **exc.extra)
 
 
 def _own_sealed_case():
@@ -569,13 +565,6 @@ class ApprovalWorkflowViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, Tenan
                     ip_address=get_client_ip(request),
                     user_agent=request.META.get("HTTP_USER_AGENT", "")[:500],
                 )
-        except WorkflowInProgressError as busy:
-            return problem(
-                status.HTTP_409_CONFLICT, "workflow_in_progress",
-                "This soul already has a workflow of this case type in progress",
-                workflow=str(busy.workflow.pk), number=busy.workflow.number, workflow_status=busy.workflow.status,
-                case_type=busy.workflow.case_type,
-            )
         except ValueError as e:
             return problem(status.HTTP_400_BAD_REQUEST, getattr(e, "code", "invalid_case_type"), str(e))
         return Response(ApprovalWorkflowSerializer(workflow, context={"request": request}).data, status=status.HTTP_201_CREATED)
@@ -621,8 +610,6 @@ class ApprovalWorkflowViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, Tenan
         node = workflow.current_node  # None on a hand-built flow with no pointer: advance only sets it
         try:
             advanced = workflow.advance_to_next(user=request.user, reason=reason)
-        except FinalReviewRequiredError as exc:
-            return problem(status.HTTP_400_BAD_REQUEST, exc.code, str(exc))
         except _hook_refusals() as exc:
             return _hook_refused(exc)
         if not advanced:
@@ -681,9 +668,6 @@ class ApprovalWorkflowViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, Tenan
         # `skipped_node` and `advanced_to` were measured to be the same id.
         try:
             escalated = workflow.escalate_current_node(user=request.user, reason=reason)
-        except EscalationRefusedError as exc:
-            # 越级最多到终审那一站(用户 2026-10-29,审查 A):越过终审、或越级会让流程直接走完,400,什么都没写。
-            return problem(status.HTTP_400_BAD_REQUEST, exc.code, str(exc))
         except _hook_refusals() as exc:
             # Escalating past the last stop ends the flow, and with it the merged cross-realm judgment (or the
             # judgment the flow decides): a refusal there rolls the escalation back.
@@ -827,11 +811,7 @@ class ApprovalWorkflowViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, Tenan
         workflow = self.get_object()
         body = WorkflowReasonSerializer(data=request.data)
         body.is_valid(raise_exception=True)
-        try:
-            segments.use_default(workflow.pk, int(order), request.user, body.validated_data["reason"],
-                                 request=request)
-        except segments.CrossConclusionRefusedError as exc:
-            return problem(status.HTTP_409_CONFLICT, exc.code, str(exc))
+        segments.use_default(workflow.pk, int(order), request.user, body.validated_data["reason"], request=request)
         return self._segment_response(request, workflow.pk)
 
     @extend_schema(parameters=[_SEGMENT_ORDER], request=None,

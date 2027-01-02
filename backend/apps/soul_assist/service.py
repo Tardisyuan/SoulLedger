@@ -21,6 +21,7 @@ from django.core.cache import cache
 from django.db import connection, transaction
 from django.utils import timezone
 
+from apps.core.problems import Refusal
 from apps.soul_assist import config, corpus, failover, tools, usage, vectors
 from apps.soul_assist.models import AssistConversation, AssistMessage
 from apps.soul_assist.providers import Answer, ProviderError, Turn, get_provider
@@ -47,11 +48,8 @@ OFFICER_EMPTY_ANSWER = {
 }
 
 
-class AssistError(Exception):
-    def __init__(self, detail, code, status):
-        super().__init__(detail)
-        self.code = code
-        self.status = status
+class AssistError(Refusal):
+    """`AssistError("…", "code", status)`."""
 
 
 def off_error(hall) -> AssistError:

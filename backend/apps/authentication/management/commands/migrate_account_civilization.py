@@ -46,5 +46,5 @@ class Command(BaseCommand):
                           reason=opts["reason"], actor=actor)
         except MoveRefusedError as e:
             extra = f" {e.extra}" if e.extra else ""
-            raise CommandError(f"{e.code}: {e.detail}{extra}") from None
+            raise CommandError(f"{e.code}: {e}{extra}") from None
         self.stdout.write(f"moved {user.username}: {row.changes}")

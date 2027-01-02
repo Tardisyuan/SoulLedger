@@ -17,6 +17,7 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from apps.core.problems import Refusal
 from apps.soul_assist import config, failover, service
 from apps.soul_assist.models import FEATURES
 from apps.soul_assist.providers import ProviderError, Turn, get_provider
@@ -40,13 +41,11 @@ def json_list(text, key):
     return rows if isinstance(rows, list) else None
 
 
-class FeatureUnavailableError(Exception):
+class FeatureUnavailableError(Refusal):
     """`code` 与问一问同一套:assistant_not_configured / assistant_turned_off / assistant_cap_reached / assistant_unavailable / assistant_busy。"""
 
     def __init__(self, code, status=503):
-        super().__init__(code)
-        self.code = code
-        self.status = status
+        super().__init__(code, code, status)
 
 
 @dataclass

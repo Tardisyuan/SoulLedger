@@ -89,10 +89,6 @@ def _error(detail, code, http=status.HTTP_400_BAD_REQUEST):
     return problem(http, code, detail)
 
 
-def _key_required():
-    return _error("换了供应商或地址,要同时填 API key:已存的 key 不会发往新的地址。", "api_key_required")
-
-
 def _key_table(eff: config.Effective):
     """每个存过 key 的平台一行(外加 env 的 key 所属的那个平台):只有状态,永不含 key 本身。"""
     env = config.env_connection()
@@ -152,8 +148,8 @@ class ConfigView(AdminView):
             data = config.unredact(data, eff.connection)
             try:
                 after = config.candidate(data, eff.connection, eff.keys)
-            except config.KeyRequiredError:
-                return _key_required()
+            except config.KeyRequiredError as exc:
+                return problem(exc.status, exc.code, str(exc))  # returned, not raised: the row made above stays
             # 连接的任何一项(供应商、地址、key、模型、effort、fallbacks)变了,都要先测通**同一套**候选,
             # 15 分钟内(§3.1)。唯一例外是只清除 key:key 泄露时要能立刻清掉,而没有 key 的配置测不通。
             only_clears_key = after == replace(eff.connection, api_key="")
@@ -179,10 +175,7 @@ class ConfigTestView(AdminView):
     def post(self, request):
         body = CandidateSerializer(data=request.data)
         body.is_valid(raise_exception=True)
-        try:
-            conn = config.candidate(body.validated_data, config.effective().connection)
-        except config.KeyRequiredError:
-            return _key_required()
+        conn = config.candidate(body.validated_data, config.effective().connection)
         result = evals.probe(conn)
         return Response(ConnectivityResultSerializer({
             **result, "provider": config.provider_name(conn.provider), "model": conn.model}).data)
@@ -196,10 +189,7 @@ class ConfigModelsView(AdminView):
         换了平台 / 地址而不给 key 同样 400 `api_key_required`(已存的 key 不发往新地址)。"""
         body = CandidateSerializer(data=request.data)
         body.is_valid(raise_exception=True)
-        try:
-            conn = config.candidate(body.validated_data, config.effective().connection)
-        except config.KeyRequiredError:
-            return _key_required()
+        conn = config.candidate(body.validated_data, config.effective().connection)
         return Response(ModelListSerializer(platforms.list_models(conn)).data)
 
 
@@ -302,10 +292,7 @@ class EvalPreviewView(AdminView):
         body = EvalPreviewRequestSerializer(data=request.data)
         body.is_valid(raise_exception=True)
         data = body.validated_data
-        try:
-            preview = evals.preview(data["candidates"], _cases(data["side"]), request.user)
-        except config.KeyRequiredError:
-            return _key_required()
+        preview = evals.preview(data["candidates"], _cases(data["side"]), request.user)
         return Response(EvalPreviewSerializer(preview).data)
 
 
@@ -354,8 +341,6 @@ class TryView(AdminView):
     def handle_exception(self, exc):
         if isinstance(exc, exceptions.Throttled):
             return _error("试问太频繁,请稍后再试。", "rate_limited", status.HTTP_429_TOO_MANY_REQUESTS)
-        if isinstance(exc, service.AssistError):
-            return _error(str(exc), exc.code, exc.status)
         return super().handle_exception(exc)
 
     @extend_schema(operation_id="assist_admin_try", request=TryRequestSerializer,
@@ -367,19 +352,13 @@ class TryView(AdminView):
         body = TryRequestSerializer(data=request.data)
         body.is_valid(raise_exception=True)
         data = body.validated_data
-        try:
-            # 没给候选 = 生效配置,连同备用与断路器(None);给了只测这一套
-            conn = config.candidate(data["candidate"], config.effective().connection) if "candidate" in data else None
-        except config.KeyRequiredError:
-            return _key_required()
+        # 没给候选 = 生效配置,连同备用与断路器(None);给了只测这一套
+        conn = config.candidate(data["candidate"], config.effective().connection) if "candidate" in data else None
         lang = corpus.corpus_locale(locale_from_request(request))
-        try:
-            if data.get("stream"):
-                return evals.try_stream(data["side"], data["question"], conn, lang, request,
-                                        lambda events, render: sse.response(request, events, render))
-            result = evals.try_question(data["side"], data["question"], conn, lang, request)
-        except evals.NoEvalIdentityError as missing:
-            return _error("缺少评测身份,先创建评测身份。", missing.code)
+        if data.get("stream"):
+            return evals.try_stream(data["side"], data["question"], conn, lang, request,
+                                    lambda events, render: sse.response(request, events, render))
+        result = evals.try_question(data["side"], data["question"], conn, lang, request)
         return Response(TryResultSerializer(result).data)
 
 
@@ -474,8 +453,6 @@ class EmbeddingRebuildView(AdminView):
         """与 `manage.py sync_help_vectors` 同一个函数,同步执行(语料几十条,热模型约一两秒)。失败什么都不改。"""
         try:
             result = vectors.sync()
-        except vectors.RebuildRunningError:
-            return _error("正在重建,请稍后再看。", "rebuild_running", status.HTTP_409_CONFLICT)
         except vectors.EmbeddingError as exc:
             return problem(status.HTTP_503_SERVICE_UNAVAILABLE, "embedding_unavailable", "向量服务不可用,没有改动任何向量。",
                            error_kind=exc.kind)
@@ -512,8 +489,8 @@ def _backup_candidate(data, base, keys=None):
     没存过才要求给 key。"""
     try:
         conn = config.candidate(data, base, keys)
-    except config.KeyRequiredError:
-        return None, _key_required()
+    except config.KeyRequiredError as exc:
+        return None, problem(exc.status, exc.code, str(exc))  # returned: `BackupView.patch` asks inside its transaction
     if not conn.provider or not conn.model:
         return None, _error("备用要有平台(或适配器)与模型。", "backup_incomplete")
     return conn, None

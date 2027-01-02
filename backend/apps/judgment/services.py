@@ -133,7 +133,8 @@ class StatuteCitationService:
         if judgment.is_concluded:
             raise CitationRefusedError(
                 "This judgment has been concluded; its cited grounds are part "
-                "of the record and can no longer be changed."
+                "of the record and can no longer be changed.",
+                status=409,
             )
 
     @classmethod
@@ -223,7 +224,7 @@ class StatuteCitationService:
         return bool(deleted)
 
 
-class JudgmentNotConcludableError(Exception):
+class JudgmentNotConcludableError(Refusal):
     """The soul cannot take the state change concluding a judgment requires.
 
     Raised inside `conclude`'s transaction so the judgment, the disposition and
@@ -580,20 +581,24 @@ class JudgmentConclusionService:
         return True
 
 
-class JudgmentFrozenError(Exception):
+class JudgmentFrozenError(Refusal):
     """The judgment has been concluded; its evidence rulings and draft are
     part of the record. 409, the same answer `assert_amendable` gives the
     grounds — the request is well-formed, the case is past accepting it."""
 
+    code, status = "concluded", 409
 
-class EvidenceRefusedError(Exception):
+
+class EvidenceRefusedError(Refusal):
     """This record cannot be ruled on in this case, or the ruling is incomplete
     (not admitted without a reason). 400."""
 
 
-class DraftConflictError(Exception):
+class DraftConflictError(Refusal):
     """The draft moved since the caller loaded it. Carries the judgment as it
     now stands so the 409 can hand the caller the current text and version."""
+
+    code, status = "draft_conflict", 409
 
     def __init__(self, judgment):
         super().__init__("The draft was saved by someone else since you loaded it.")

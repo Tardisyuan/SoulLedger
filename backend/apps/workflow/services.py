@@ -39,25 +39,26 @@ FIVE_HEINOUS_SKIPPED_COURTS = tuple(range(1, 9))
 FIVE_HEINOUS_SKIP_REASON = "五逆不经各殿、直入阿鼻(docs/11 §3.3):一至八殿自动跳过 · FIVE_HEINOUS"
 
 
-class WorkflowInProgressError(Exception):
-    """``start_workflow(exclusive=True)`` found a live workflow of the same case type on the soul; ``.workflow`` is it."""
+class WorkflowInProgressError(Refusal):
+    """``start_workflow(exclusive=True)`` found a live workflow of the same case type on the soul; the answer names it."""
+
+    code, status = "workflow_in_progress", 409
 
     def __init__(self, workflow):
-        super().__init__(f"Soul already has workflow {workflow.pk} in status {workflow.status}")
-        self.workflow = workflow
+        super().__init__("This soul already has a workflow of this case type in progress", workflow=str(workflow.pk),
+                         number=workflow.number, workflow_status=workflow.status, case_type=workflow.case_type)
 
 
-class NoAppealError(ValueError):
+class NoAppealError(Refusal, ValueError):
     """An APPEAL workflow where the hall's judgment is the last word: Minos's (docs/02_希腊冥府审判与人物详解.md §5.2,
     user 2026-10-27), the Hall of Two Truths' (user 2027-01-01). `code` is `cosmology.no_appeal_code`'s, the soul-side
     refusal's too. A ``ValueError`` so every caller that already refuses an invalid case type refuses this one too."""
 
     def __init__(self, code):
-        super().__init__("This hall's judgment is the last word: it has no appeal flow.")
-        self.code = code
+        super().__init__("This hall's judgment is the last word: it has no appeal flow.", code)
 
 
-class OriginFlowOpenError(ValueError):
+class OriginFlowOpenError(Refusal, ValueError):
     """An APPEAL workflow while the original judgment's own approval flow is still running (user 2026-10-29,
     review B). Same code as the soul's refusal (`apps/judgment/appeals.py::appeal_refusal`)."""
 

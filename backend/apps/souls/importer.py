@@ -29,6 +29,7 @@ from django.db import transaction
 from django.db.models.functions import Lower
 
 from apps.core.dates import hall_today
+from apps.core.problems import Refusal
 from apps.souls.dates import check_not_future, check_soul_dates, validate_historical_date
 from apps.souls.models import Civilization, Soul
 from apps.souls.names import NAME_MAX, clean_name
@@ -60,21 +61,20 @@ MAX_LENGTH = {"name": NAME_MAX, "origin_location": 255, "birth_name": NAME_MAX, 
 _DATE_RE = re.compile(r"^(-?\d{1,6})(?:-(\d{1,2})(?:-(\d{1,2}))?)?$")
 
 
-class ImportFileError(Exception):
-    """The file as a whole is unusable; `code` is stable, `detail` is for the client."""
+class ImportFileError(Refusal):
+    """The file as a whole is unusable; `code` is stable, `facts` are for the client. No message: the 400 has none."""
 
-    def __init__(self, code, **detail):
-        super().__init__(code)
-        self.code = code
-        self.detail = detail
+    def __init__(self, code, **facts):
+        super().__init__("", code, **facts)
 
 
-class ImportConflictError(Exception):
-    """Rows turned into duplicates between validation and the write."""
+class ImportConflictError(Refusal):
+    """Rows turned into duplicates between validation and the write: 422 with the preview body, and no message."""
+
+    code, status = "import_rows_invalid", 422
 
     def __init__(self, results):
-        super().__init__("import_conflict")
-        self.results = results
+        super().__init__(**summarize(results))
 
 
 @dataclass

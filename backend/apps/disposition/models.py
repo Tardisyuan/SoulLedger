@@ -247,7 +247,7 @@ class Disposition(ArchivableMixin, AuditUserFields, models.Model):
     def delete_or_raise(self, user=None, reason=""):
         """Soft-delete this disposition, or raise DeletionNotAllowedError
         (archivable=True) when it's tied to a concluded verdict."""
-        from apps.core.archive import DeletionNotAllowedError
+        from apps.core.recycle_bin import DeletionNotAllowedError
 
         if not self.can_delete:
             raise DeletionNotAllowedError(

@@ -25,6 +25,7 @@ from django.db.models import Count, Q, Sum
 from django.db.models.functions import Coalesce
 
 from apps.core.dates import caller_hall_tz
+from apps.core.problems import Refusal
 from apps.core.shard_reads import soul_ids
 from apps.core.tenant import scope_to_tenant
 from apps.souls.record_models import COUNTED_Q, RecordCategory, RecordType, SoulRecord
@@ -37,12 +38,11 @@ PAGE_SIZE = 20
 WHOLE_MONTH_MAX = 5000
 
 
-class JournalParamError(ValueError):
-    """A query parameter the journal cannot read; the view answers 400."""
+class JournalParamError(Refusal, ValueError):
+    """A query parameter the journal cannot read: 400 naming it. `all` is the whole month asked for and too large."""
 
     def __init__(self, field: str, message: str):
-        super().__init__(message)
-        self.field = field
+        super().__init__(message, "month_too_large" if field == "all" else "invalid_parameter", field=field)
 
 
 def cited_article(record) -> str:

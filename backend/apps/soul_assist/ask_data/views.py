@@ -67,5 +67,4 @@ class AskDataView(OfficerAssistBaseView):
         try:
             return Response(service.ask(request, body.validated_data["question"]))
         except service.AskDataError as exc:
-            extra = {} if exc.sql is None else {"sql": exc.sql}
-            return problem(exc.status, exc.code, _detail(exc.code, request), **extra)
+            return problem(exc.status, exc.code, _detail(exc.code, request), **exc.extra)

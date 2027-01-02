@@ -90,20 +90,6 @@ class VerdictRefusedError(ValueError):
         self.code = code
 
 
-class EscalationRefusedError(ValueError):
-    """`escalate_current_node` does not move past this stop; nothing was written. `code` is the API's refusal code.
-
-    越级推进最多推到终审那一站(用户 2026-10-29,审查 A):终审本身不能被越过,越级也不能让流程直接走完。"""
-
-    code = "escalate_past_final"
-
-
-class FinalReviewRequiredError(EscalationRefusedError):
-    """`advance_to_next` does not move past a final review, nor onto 结束 (user 2026-11-06): the case needs a
-    decision. Nothing was written. A flow nobody can decide ends through `terminate` instead."""
-
-    code = "final_review_required"
-
 #: How many times one workflow may be sent back by 驳回到 (`ApprovalNode.reject_to`).
 #:
 #: THE CAP IS WHAT MAKES RETURNING SAFE. Before reject-to, a decided node never
@@ -1064,6 +1050,8 @@ class ApprovalWorkflow(AuditUserFields, models.Model):
         from django.db import transaction
         from django.utils import timezone
 
+        from apps.workflow.segments import FinalReviewRequiredError  # registry: as in `segments`
+
         with transaction.atomic():
             self._lock_and_reload()
             if self.status in TERMINAL_WORKFLOW_STATUSES:
@@ -1129,6 +1117,8 @@ class ApprovalWorkflow(AuditUserFields, models.Model):
         """
         from django.db import transaction
         from django.utils import timezone
+
+        from apps.workflow.segments import EscalationRefusedError  # registry: as in `segments`
 
         with transaction.atomic():
             self._lock_and_reload()

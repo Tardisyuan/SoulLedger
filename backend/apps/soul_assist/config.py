@@ -19,6 +19,8 @@ from django.core.cache import cache
 from django.db import transaction
 from django.utils import timezone
 
+from apps.core.problems import Refusal
+
 PROVIDERS = {
     "anthropic": "apps.soul_assist.providers.AnthropicProvider",
     "openai_compatible": "apps.soul_assist.providers.OpenAICompatibleProvider",
@@ -244,8 +246,13 @@ def backup_connection(stored) -> Connection | None:
 NO_CONNECTION = Connection("", "", "", "", "", "")
 
 
-class KeyRequiredError(Exception):
+class KeyRequiredError(Refusal):
     """换了供应商或地址却没给 key:已存的 key 不能发到一个新的端点去。"""
+
+    code = "api_key_required"
+
+    def __init__(self):
+        super().__init__("换了供应商或地址,要同时填 API key:已存的 key 不会发往新的地址。")
 
 
 def unredact(data, base: Connection):

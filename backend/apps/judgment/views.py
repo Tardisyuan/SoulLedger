@@ -15,7 +15,6 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.core.archive import DeletionNotAllowedError
 from apps.core.client_ip import get_client_ip
 from apps.core.exports import export_csv
 from apps.core.idempotency import idempotent
@@ -87,13 +86,10 @@ from apps.judgment.serializers import (
     StatuteSerializer,
 )
 from apps.judgment.services import (
-    CitationRefusedError,
     DraftConflictError,
     EvidenceAdmissionService,
-    EvidenceRefusedError,
     JudgmentDraftService,
     JudgmentFrozenError,
-    JudgmentNotConcludableError,
     JudgmentService,
     OpenCaseRefusedError,
     StatuteCitationService,
@@ -365,10 +361,7 @@ class JudgmentViewSet(JudgmentAIActionsMixin, NegativeConfessionActionsMixin, Ca
             # 联审还开着:删了案子,那场联审就没有案子可审。先结束或取消联审。
             return problem(status.HTTP_409_CONFLICT, "cross_judgment_open",
                            "A cross-realm judgment is open on this case; end or cancel it first.")
-        try:
-            judgment.delete_or_raise(user=request.user, reason=reason)
-        except DeletionNotAllowedError as exc:
-            return problem(status.HTTP_409_CONFLICT, None, str(exc), archivable=exc.archivable)
+        judgment.delete_or_raise(user=request.user, reason=reason)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
     @extend_schema(request=ReasonSerializer, responses={200: JudgmentSerializer, 400: OpenApiTypes.OBJECT})
@@ -1296,18 +1289,11 @@ class JudgmentViewSet(JudgmentAIActionsMixin, NegativeConfessionActionsMixin, Ca
         if judgment.is_open and judgment.claimed_by_id is None:
             # 没人办的案子不收引用(用户 2027-01-01):调拨把「有引用」读成「有人在办」。
             return problem(status.HTTP_409_CONFLICT, "not_claimed", "Claim this case before citing on it.")
-        try:
-            StatuteCitationService.assert_amendable(judgment)
-        except CitationRefusedError as exc:
-            return problem(status.HTTP_409_CONFLICT, None, str(exc))
-        try:
-            citation = StatuteCitationService.cite(
-                judgment,
-                serializer.validated_data["statute"],
-                serializer.validated_data.get("note", ""),
-            )
-        except CitationRefusedError as exc:
-            return problem(status.HTTP_400_BAD_REQUEST, None, str(exc))
+        citation = StatuteCitationService.cite(
+            judgment,
+            serializer.validated_data["statute"],
+            serializer.validated_data.get("note", ""),
+        )
         return Response(
             JudgmentCitationSerializer(citation, context=self.get_serializer_context()).data,
             status=status.HTTP_201_CREATED,
@@ -1337,14 +1323,7 @@ class JudgmentViewSet(JudgmentAIActionsMixin, NegativeConfessionActionsMixin, Ca
         """Withdraw a ground from a judgment that has not been concluded."""
         judgment = self.get_object()
         claims.assert_may_edit(judgment, request, "uncite")
-        try:
-            StatuteCitationService.assert_amendable(judgment)
-        except CitationRefusedError as exc:
-            return problem(status.HTTP_409_CONFLICT, None, str(exc))
-        try:
-            removed = StatuteCitationService.uncite(judgment, statute_id)
-        except CitationRefusedError as exc:
-            return problem(status.HTTP_400_BAD_REQUEST, None, str(exc))
+        removed = StatuteCitationService.uncite(judgment, statute_id)
         if not removed:
             return problem(status.HTTP_404_NOT_FOUND, None, "This judgment does not cite that statute.")
         return Response(status=status.HTTP_204_NO_CONTENT)
@@ -1389,10 +1368,6 @@ class JudgmentViewSet(JudgmentAIActionsMixin, NegativeConfessionActionsMixin, Ca
                 judgment, record_id,
                 serializer.validated_data["admitted"], serializer.validated_data.get("reason", ""),
             )
-        except JudgmentFrozenError as exc:
-            return problem(status.HTTP_409_CONFLICT, "concluded", str(exc))
-        except EvidenceRefusedError as exc:
-            return problem(status.HTTP_400_BAD_REQUEST, None, str(exc))
         finally:
             clear_current_user()
         return Response(EvidenceRulingResultSerializer({
@@ -1550,39 +1525,28 @@ class JudgmentViewSet(JudgmentAIActionsMixin, NegativeConfessionActionsMixin, Ca
         statute_ids = serializer.validated_data.get("statute_ids") or []
         plan_changes = serializer.validated_data.get("plan_changes") or None
 
-        # The fail-reason, claim, weighing, destination, plan-change, cross-judgment and node-pick refusals are
-        # `Refusal`s raised inside the conclusion's transaction: nothing is written, and the exception handler
-        # answers each with its own status, code and facts (`apps/core/problems.py`).
-        try:
-            judgment.conclude(
-                verdict, notes, create_workflow=create_workflow, statute_ids=statute_ids,
-                plan_changes=plan_changes,
-                destination_realm_id=serializer.validated_data.get("destination_realm_id"),
-                term_years=serializer.validated_data.get("term_years"),
-                eternal=serializer.validated_data.get("eternal"),
-                term_reason=serializer.validated_data.get("term_reason", ""),
-                by=request.user,
-                skip_node_orders=serializer.validated_data.get("skip_node_orders") or (),
-                fail_reasons=serializer.validated_data.get("fail_reasons") or (),
-                fail_reason_note=serializer.validated_data.get("fail_reason_note", ""),
-                greek_account=serializer.validated_data.get("greek_account", ""),
-                greek_curability=serializer.validated_data.get("greek_curability", ""),
-                require_fail_reason=True,  # 只有结案接口要求理由(v4 D6);进程内的服务调用不要求
-                require_notes=True,  # 判词必填(2026-12-31),同上
-                require_all_heard=True,  # 42 条否定告白听完才落印(2027-01-01),同上
-            )
-        except CitationRefusedError as exc:
-            if exc.code:  # `statute_retired` (F-JUDG-13): 409 with the retired articles named
-                return problem(exc.status, exc.code, str(exc), **exc.extra)
-            return problem(status.HTTP_400_BAD_REQUEST, None, str(exc))
-        except JudgmentNotConcludableError as exc:
-            # The soul cannot make the move a conclusion requires — it is not
-            # under judgment. This used to be **silent**: `transition_to`'s
-            # answer was dropped, so the endpoint answered 200 with a judgment
-            # marked final, a disposition created, and a soul still ALIVE.
-            # 400, not 500: the caller asked for something the case's state
-            # does not allow, and the message says which state it is in.
-            return problem(status.HTTP_400_BAD_REQUEST, None, str(exc))
+        # The citation, fail-reason, claim, weighing, destination, plan-change, cross-judgment and node-pick refusals
+        # are `Refusal`s raised inside the conclusion's transaction: nothing is written, and the exception handler
+        # answers each with its own status, code and facts (`apps/core/problems.py`). So is a soul that is not under
+        # judgment (`JudgmentNotConcludableError`, 400, saying which state it is in); that one used to be **silent**:
+        # a 200 with a judgment marked final and a soul still ALIVE.
+        judgment.conclude(
+            verdict, notes, create_workflow=create_workflow, statute_ids=statute_ids,
+            plan_changes=plan_changes,
+            destination_realm_id=serializer.validated_data.get("destination_realm_id"),
+            term_years=serializer.validated_data.get("term_years"),
+            eternal=serializer.validated_data.get("eternal"),
+            term_reason=serializer.validated_data.get("term_reason", ""),
+            by=request.user,
+            skip_node_orders=serializer.validated_data.get("skip_node_orders") or (),
+            fail_reasons=serializer.validated_data.get("fail_reasons") or (),
+            fail_reason_note=serializer.validated_data.get("fail_reason_note", ""),
+            greek_account=serializer.validated_data.get("greek_account", ""),
+            greek_curability=serializer.validated_data.get("greek_curability", ""),
+            require_fail_reason=True,  # 只有结案接口要求理由(v4 D6);进程内的服务调用不要求
+            require_notes=True,  # 判词必填(2026-12-31),同上
+            require_all_heard=True,  # 42 条否定告白听完才落印(2027-01-01),同上
+        )
         judgment.refresh_from_db()
         return Response(
             JudgmentSerializer(judgment, context=self.get_serializer_context()).data

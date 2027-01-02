@@ -78,18 +78,3 @@ class ArchiveSerializerMixin(serializers.Serializer):
 
 
 ARCHIVE_FIELDS = ["is_archived", "archived_at", "archived_by_name", "archive_reason"]
-
-
-class DeletionNotAllowedError(Exception):
-    """Raised when a record must be archived instead of (soft-)deleted.
-
-    `archivable=True` tells the caller an archive() call is the right
-    follow-up rather than a dead end — the record isn't protected outright,
-    it just isn't reached through the delete verb once a verdict exists.
-    """
-
-    def __init__(self, message, archivable=False, code=None):
-        super().__init__(message)
-        self.archivable = archivable
-        #: Machine-readable reason for the client (e.g. `soul_residing`); None when `archivable` says it all.
-        self.code = code

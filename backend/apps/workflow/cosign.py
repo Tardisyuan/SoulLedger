@@ -29,17 +29,21 @@ from __future__ import annotations
 
 from django.utils import timezone
 
+from apps.core.problems import Refusal
+
 NOT_ALLOWED = "not_allowed"
 NOT_FOUND = "not_found"
 NOT_ELIGIBLE = "not_eligible"
 DUPLICATE = "duplicate"
 
 
-class CosignRefusedError(Exception):
-    def __init__(self, code: str, detail: str = ""):
-        super().__init__(detail or code)
-        self.code = code
-        self.detail = detail or code
+#: The rest (`not_eligible`, `duplicate`) are about the colleague named: 400.
+_STATUS = {NOT_ALLOWED: 403, NOT_FOUND: 404}
+
+
+class CosignRefusedError(Refusal):
+    def __init__(self, code: str, detail: str):
+        super().__init__(detail, code, _STATUS.get(code, 400))
 
 
 def _slot(node, user):

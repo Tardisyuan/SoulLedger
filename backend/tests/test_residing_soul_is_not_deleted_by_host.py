@@ -10,7 +10,7 @@ from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.authentication.models import User, UserRole
-from apps.core.archive import DeletionNotAllowedError
+from apps.core.recycle_bin import DeletionNotAllowedError
 from apps.judgment.models import Judgment
 from apps.perm.cache import invalidate_all_permissions
 from apps.perm.models import Permission, Role, RolePermission

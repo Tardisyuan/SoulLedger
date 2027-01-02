@@ -13,6 +13,7 @@
 from django.db.models import F
 from django.utils import timezone
 
+from apps.core.problems import Refusal
 from apps.souls.models import Civilization, Soul, SoulState
 
 STATIONS = tuple(Soul.DiyuStation)
@@ -23,11 +24,9 @@ def ordinal(station: str) -> int:
     return STATIONS.index(station) + 1 if station else 0
 
 
-class StationRefusedError(Exception):
+class StationRefusedError(Refusal):
     def __init__(self, code, detail):
-        super().__init__(detail)
-        self.code = code
-        self.detail = detail
+        super().__init__(detail, code, 400 if code == "reason_required" else 409)
 
 
 def arrive(soul, station: str, *, via: str, forward_only: bool = True, actor: str = "system", reason: str = "") -> bool:

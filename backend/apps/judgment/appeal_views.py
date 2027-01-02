@@ -221,10 +221,7 @@ class JudgmentAppealViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUs
 
     def _answer(self, run):
         appeal = self.get_object()  # 别的殿的申诉在这里就是 404
-        try:
-            updated = run(appeal.pk)
-        except appeals.AppealRefusedError as exc:
-            return problem(exc.status, **exc.as_payload())
+        updated = run(appeal.pk)
         return Response(self.get_serializer(self.get_queryset().get(pk=updated.pk)).data)
 
     @extend_schema(request=None, responses={200: JudgmentAppealSerializer, **_REFUSALS})
@@ -254,10 +251,6 @@ class JudgmentAppealViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUs
 
 
 # ── 灵魂 ────────────────────────────────────────────────────────────────
-
-
-def _soul_error(exc):
-    return problem(exc.status, exc.code, str(exc))
 
 
 class MeJudgmentAppealsView(SoulAPIView):
@@ -304,7 +297,7 @@ class MeJudgmentAppealsView(SoulAPIView):
             appeal = appeals.file(self.account, data["judgment"], reason=data["reason"], evidence=data["evidence"],
                                   escalate=data["escalate"])
         except appeals.AppealRefusedError as exc:
-            return _soul_error(exc)
+            return problem(exc.status, exc.code, str(exc))  # without the facts (`deadline`): not in the soul's contract
         return Response(MeJudgmentAppealSerializer(appeal).data, status=status.HTTP_201_CREATED)
 
 
@@ -314,8 +307,5 @@ class MeJudgmentAppealWithdrawView(SoulAPIView):
     @extend_schema(request=None, responses={200: MeJudgmentAppealSerializer, 403: SoulErrorSerializer,
                                             404: SoulErrorSerializer, 409: SoulErrorSerializer})
     def post(self, request, appeal_id):
-        try:
-            appeal = appeals.withdraw(self.account, appeal_id)
-        except appeals.AppealRefusedError as exc:
-            return _soul_error(exc)
+        appeal = appeals.withdraw(self.account, appeal_id)
         return Response(MeJudgmentAppealSerializer(appeal).data)

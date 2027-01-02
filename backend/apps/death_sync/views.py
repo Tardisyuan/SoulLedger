@@ -431,13 +431,10 @@ class DeathRegistrationReadViewSet(viewsets.ReadOnlyModelViewSet):
         409 with `code` NOT_FAILED / NOT_RETRYABLE / MAX_RETRIES otherwise.
         `get_object()` first, so another tenant's id is a 404 like a read.
         """
-        from apps.death_sync.services import DeathSyncService, RetryRefusedError
+        from apps.death_sync.services import DeathSyncService
 
         registration = self.get_object()
-        try:
-            result = DeathSyncService.retry_failed(registration.pk, registration.tenant)
-        except RetryRefusedError as exc:
-            return problem(status.HTTP_409_CONFLICT, exc.code, "Registration cannot be retried")
+        result = DeathSyncService.retry_failed(registration.pk, registration.tenant)
         if result.status != DeathRegistrationStatus.PROCESSED:
             _escalate_failed_retry(request, result)
         return Response(DeathRegistrationRequestSerializer(result, context=self.get_serializer_context()).data)

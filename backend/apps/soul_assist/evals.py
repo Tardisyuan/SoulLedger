@@ -15,6 +15,7 @@ from django.core.cache import cache
 from django.utils import timezone
 from django.utils.module_loading import import_string
 
+from apps.core.problems import Refusal
 from apps.soul_assist import config, corpus, eval_identities, service
 from apps.soul_assist.providers import ProviderError, ToolSpec, Turn
 from apps.soul_assist.usage import estimate_tokens
@@ -293,10 +294,9 @@ def execute(run_id):
 # ── 试问(§3.3)───────────────────────────────────────────────────────────────
 
 
-class NoEvalIdentityError(Exception):
+class NoEvalIdentityError(Refusal):
     def __init__(self, code):
-        super().__init__(code)
-        self.code = code
+        super().__init__("缺少评测身份,先创建评测身份。", code)
 
 
 def try_question(side, question, conn, lang, request=None) -> dict:

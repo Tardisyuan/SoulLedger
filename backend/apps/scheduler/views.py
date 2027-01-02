@@ -131,8 +131,6 @@ class ScheduledJobViewSet(CodenameViewSetMixin, viewsets.ReadOnlyModelViewSet):
         job = self.get_object()
         try:
             run = services.trigger_manual(job, request.user)
-        except services.JobLockedError:
-            return problem(status.HTTP_409_CONFLICT, None, "a run of this job is already in progress")
         except services.EnqueueFailedError as exc:
             return problem(status.HTTP_503_SERVICE_UNAVAILABLE, None, f"could not enqueue: {exc}")
         _audit(

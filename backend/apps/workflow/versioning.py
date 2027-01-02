@@ -44,8 +44,13 @@ class PublishRejectedError(Refusal):
         self.issues = issues
 
 
-class NothingToPublishError(Exception):
+class NothingToPublishError(Refusal):
     """The template has no draft. Publishing is always of a draft."""
+
+    code = "no_draft"
+
+    def __init__(self):
+        super().__init__("该模板没有待发布的草稿。")
 
 
 class ReplacesActiveError(Refusal):

@@ -152,6 +152,6 @@ class MeWangsiView(SoulAPIView):
         try:
             judgment = wangsi.file_grievance(data["judgment"], None, data["plea"], account=self.account)
         except wangsi.WangsiRefusedError as exc:
-            return problem(exc.status, exc.code, str(exc))
+            return problem(exc.status, exc.code, str(exc))  # without the facts: not in the soul's contract
         return Response(MeWangsiCaseSerializer(self._mine().get(pk=judgment.pk)).data,
                         status=status.HTTP_201_CREATED)

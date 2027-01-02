@@ -71,10 +71,26 @@ class SegmentRefusedError(Refusal):
     """一次选站 / 加减站 / 默认 / 提醒被拒;什么都没写。视图原样转成 `{code, error, **extra}` 与 `status`。"""
 
 
-class CrossConclusionRefusedError(Exception):
+class CrossConclusionRefusedError(Refusal):
     """流程走完要结束跨域审判,而那场审判结束不了(参与方的站还没填等)。决定整体回滚。"""
 
-    code = "cross_judgment_incomplete"
+    code, status = "cross_judgment_incomplete", 409
+
+
+class EscalationRefusedError(Refusal, ValueError):
+    """`escalate_current_node` does not move past this stop; nothing was written. (`ApprovalWorkflow` raises it; it is
+    here because `problems` cannot load while the app registry is still loading the models.)
+
+    越级推进最多推到终审那一站(用户 2026-10-29,审查 A):终审本身不能被越过,越级也不能让流程直接走完。"""
+
+    code = "escalate_past_final"
+
+
+class FinalReviewRequiredError(EscalationRefusedError):
+    """`advance_to_next` does not move past a final review, nor onto 结束 (user 2026-11-06): the case needs a
+    decision. Nothing was written. A flow nobody can decide ends through `terminate` instead."""
+
+    code = "final_review_required"
 
 
 # ── 建 ──────────────────────────────────────────────────────────────────

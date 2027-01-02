@@ -23,13 +23,14 @@ logger = logging.getLogger(__name__)
 RETRYABLE_ERRORS = ("INTERNAL_ERROR", "NO_CITY_GOD")
 
 
-class RetryRefusedError(Exception):
+class RetryRefusedError(Refusal):
     """A registration that may not be retried; `code` goes on the 409. `record`: the row, for a resend (which named
     only its key); its `error_code` / `error_message` then carry the refusal in memory, the stored ones stay."""
 
+    status = 409
+
     def __init__(self, code, record=None):
-        super().__init__(code)
-        self.code = code
+        super().__init__("Registration cannot be retried", code)
         self.record = record
 
 
