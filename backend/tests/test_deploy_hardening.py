@@ -405,3 +405,83 @@ def test_the_first_deploy_has_nothing_to_back_up_or_replace(tmp_path):
     p, calls = _deploy(tmp_path, running=0)
     assert not [c for c in calls if c.startswith(("exec -T backup", "stop ", "tag "))]
     assert _at(calls, "run --rm -T migrate") < _at(calls, "up -d --no-deps db backend nginx")
+
+
+def _watch(tmp_path, rows, *, disk=10):
+    """scripts/watch-stack.sh against `docker compose ps` rows; what it told and what it did."""
+    root, bin_ = tmp_path / "repo", tmp_path / "bin"
+    (root / "scripts").mkdir(parents=True, exist_ok=True)
+    bin_.mkdir(exist_ok=True)
+    for name in ("watch-stack.sh", "ops-alert.sh"):
+        (root / "scripts" / name).write_text((REPO_ROOT / "scripts" / name).read_text())
+    calls = tmp_path / "calls"
+    calls.write_text("")
+    (bin_ / "docker").write_text(f"""#!/bin/bash
+case "$*" in
+  *"config --services") printf 'db\nredis\nmigrate\nbackend\ncelery\nbackup\n';;
+  *" ps -a "*) printf '{rows}';;
+  *) echo "$*" >> {calls};;
+esac
+""")
+    (bin_ / "curl").write_text(f'#!/bin/bash\necho "told $*" >> {calls}\n')
+    (bin_ / "pgrep").write_text("#!/bin/sh\nexit 1\n")
+    (bin_ / "df").write_text(f"#!/bin/sh\nprintf 'h\\n/d 1 1 1 {disk}%% /\\n'\n")
+    for f in bin_.iterdir():
+        f.chmod(0o755)
+    p = subprocess.run(["bash", str(root / "scripts" / "watch-stack.sh")], capture_output=True, text=True,
+                       env={"PATH": f"{bin_}:{os.environ['PATH']}", "WATCH_STATE_DIR": str(tmp_path / "state"),
+                            "OPS_ALERT_WEBHOOK_URL": "https://alerts.test/x"})
+    assert p.returncode == 0, p.stderr
+    lines = calls.read_text().splitlines()
+    return [c for c in lines if c.startswith("restart")], [c for c in lines if c.startswith("told")]
+
+
+_UP = {"db": "running healthy d1", "redis": "running healthy r1", "migrate": "exited m1",
+       "backend": "running healthy b1", "celery": "running healthy c1", "backup": "running healthy k1"}
+
+
+def _rows(**changed):
+    return "".join(f"{name} {state}\\n" for name, state in {**_UP, **changed}.items())
+
+
+def test_the_watch_is_silent_while_all_is_well(tmp_path):
+    assert _watch(tmp_path, _rows()) == ([], [])
+
+
+def test_the_watch_restarts_what_hangs_once_and_tells_once_a_day_and_when_it_is_over(tmp_path):
+    hung = _rows(celery="running unhealthy c1")
+    restarts, told = _watch(tmp_path, hung)
+    assert restarts == ["restart c1"]
+    assert len(told) == 1 and "hung (unhealthy); restarted" in told[0]
+    assert _watch(tmp_path, hung) == ([], [])  # two minutes later: still coming up
+    mark = tmp_path / "state" / "celery.restarted"
+    ten_minutes_ago = mark.stat().st_mtime - 600
+    os.utime(mark, (ten_minutes_ago, ten_minutes_ago))
+    restarts, told = _watch(tmp_path, hung)
+    assert restarts == [] and len(told) == 1 and "still unhealthy after a restart" in told[0]
+    restarts, told = _watch(tmp_path, _rows())
+    assert restarts == [] and len(told) == 2 and all("recovered" in t for t in told)
+
+
+def test_the_watch_restarts_nothing_while_the_database_is_down_and_never_the_database(tmp_path):
+    restarts, told = _watch(tmp_path, _rows(db="running unhealthy d1", backend="running unhealthy b1"))
+    assert restarts == []
+    assert len(told) == 2
+
+
+@pytest.mark.parametrize(("rows", "disk", "word"), [
+    (_rows(backup="running unhealthy k1"), 10, "backup: unhealthy"),
+    (_rows(celery="exited c1"), 10, "celery: not running (exited)"),
+    (_rows(), 93, "disk: 93 % full"),
+])
+def test_the_watch_tells_what_it_cannot_mend(tmp_path, rows, disk, word):
+    restarts, told = _watch(tmp_path, rows, disk=disk)
+    assert restarts == [] and len(told) == 1 and word in told[0]
+    assert _watch(tmp_path, rows, disk=disk) == ([], [])  # once a day, not every two minutes
+
+
+def test_a_starting_container_is_asked_again_within_seconds():
+    """With `interval: 30s` alone the first answer came at second 30, and a deploy waited for it."""
+    services = yaml.safe_load((REPO_ROOT / "docker-compose.yml").read_text())["services"]
+    for name in ("backend", "frontend", "celery", "celery-batch", "celery-outbound", "celery-beat"):
+        assert services[name]["healthcheck"]["start_interval"] in ("2s", "10s"), name

@@ -871,6 +871,30 @@ backend / celery / celery-beat 共用本机构建的 `soulledger-backend` 镜像
 4. 只回退前端不涉及数据库。前端服务没有固定的 `image:` 名(compose 按项目名命名,`$DC images frontend` 看):
    `docker tag <那个名字>:prev <那个名字> && $DC up -d --no-deps frontend`。
 
+## 出了问题会怎样(2027-01-02)
+
+| 出了什么事 | 程序自己做什么 | 谁会知道 |
+|---|---|---|
+| 一个请求里抛了没处理的异常 | 这笔事务回滚,答 500;别的请求不受影响。错误体是统一格式,带 `instance`(请求 id) | 日志(同一个 id 找得到整段堆栈)、`SENTRY_DSN` 配了就到 Sentry;5xx ≥ 5% 且 ≥ 20 个时通知系统管理员 |
+| 业务上不允许 | 答 4xx,`code` 说明原因,前端按它显示文字 | 只有操作的人 |
+| 后端进程退出 | Docker 自动重启;期间 nginx 把请求给另一个后端 | 起不来才报(下面的看护脚本) |
+| 进程卡住、没退出 | 健康检查变 unhealthy,看护脚本重启它;30 分钟内不重启第二次 | `OPS_ALERT_WEBHOOK_URL`,一天一次,恢复时再一条 |
+| 数据库或 Redis 不通 | 答 503 `unavailable`,连上就自动恢复;看护脚本这时**不**重启任何东西 | 看护脚本 |
+| 后台任务失败 | 发信、推送、webhook 自动退避重试;提交后的一次性任务重试 10 次(约 4 小时)再标 `FAILED`;worker 中途死掉,5 分钟内再送 | 「定时任务」页、站内通知、`OPS_ALERT_WEBHOOK_URL` |
+| 两个后端都不在 / 请求太快 / 上传太大 | nginx 自己答 503 / 429 / 413,接口路径是同一种错误体 | — |
+| 网页或 App 渲染出错 | 错误页加「重试」,显示请求 id 前 8 位 | Sentry(构建时配了 DSN 才有) |
+| 部署失败 | 停在那一步,旧版本继续跑 | 运行 `deploy.sh` 的人 |
+| 磁盘满 90% | 不动手 | 看护脚本 |
+
+**看护脚本要装一次**(在主机上,不在容器里:容器要看 Docker 就得拿到它的 socket,等于拿到这台机器的 root):
+
+```
+*/2 * * * * /srv/soulledger/scripts/watch-stack.sh >> /var/log/soulledger-watch.log 2>&1
+```
+
+聊天还没初始化时在行首加 `WATCH_IGNORE=synapse`。一切正常时它不出声。它与程序内的警报互补:程序内的那些由 worker 发,worker 自己卡住时发不出来。
+它管不了的是**整台机器断电或断网**:那要外面的探测(见「上线清单」第 3 节)。
+
 ## 指标与集中日志(2026-10-30)
 
 这一节的变量都已在 `docker-compose.yml` 的 `x-django-env` 和 `.env.example` 里(2026-10-30):`LOG_FORMAT`、`METRICS_TOKEN`、

@@ -18,16 +18,20 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # The lock, not requirements.txt: every `>=` there resolved to whatever was
 # newest on the day of the build, so two builds of one commit differed (IS-17).
 # --no-deps installs exactly the lock; `pip check` fails the build if the lock
-# is missing something a locked package needs.
+# is missing something a locked package needs. The packages' own tests/ stay out (`tests` only: django/test is code).
 COPY backend/requirements.lock .
 RUN pip install --no-cache-dir --no-deps --prefix=/install -r requirements.lock \
-    && PYTHONPATH=$(echo /install/lib/python3.*/site-packages) pip check
+    && PYTHONPATH=$(echo /install/lib/python3.*/site-packages) pip check \
+    && find /install -type d -name tests -prune -exec rm -rf {} +
 
 # ---- Runtime ----
 FROM base AS production
 COPY --from=deps /install /usr/local
 RUN useradd --create-home --shell /bin/bash appuser
 COPY --chown=appuser:appuser backend/ .
+# Bytecode once, here: PYTHONDONTWRITEBYTECODE keeps the running container from saving it, so every process compiled
+# all of apps/ at every start (2.1 s against 1.7 s for one `manage.py check`, and a deploy starts a dozen).
+RUN python -m compileall -q apps config
 # `collectstatic` runs at container start (compose `command`), not here: it
 # imports settings, which refuse to load without SECRET_KEY, so the old
 # `RUN collectstatic || true` collected nothing and hid that. The directory

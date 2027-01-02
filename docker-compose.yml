@@ -210,6 +210,7 @@ services:
       timeout: 10s
       retries: 3
       start_period: 40s
+      start_interval: 2s  # while it starts; `interval` alone made every deploy wait for the 30th second (Docker 25+)
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -246,6 +247,7 @@ services:
       timeout: 30s
       retries: 3
       start_period: 60s
+      start_interval: 10s
     # After the migrations: started against db/redis alone, beat raced the first
     # one and died on a missing django_celery_beat table (seen 2026-09-12); the
     # worker has the same race.
@@ -270,6 +272,7 @@ services:
       timeout: 30s
       retries: 3
       start_period: 60s
+      start_interval: 10s
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -290,6 +293,7 @@ services:
       timeout: 30s
       retries: 3
       start_period: 60s
+      start_interval: 10s
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -313,6 +317,7 @@ services:
       timeout: 20s
       retries: 3
       start_period: 60s
+      start_interval: 10s
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -405,6 +410,7 @@ services:
       timeout: 10s
       retries: 3
       start_period: 30s
+      start_interval: 2s
     depends_on:
       - backend
 

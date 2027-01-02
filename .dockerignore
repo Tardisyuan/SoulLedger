@@ -30,3 +30,11 @@ frontend/test-results
 backups
 docs
 openspec
+# Neither image runs these. backend/scripts/backups: old database dumps on a developer's machine, 155 MB of them went
+# into an image built there (2027-01-02).
+backend/scripts/backups
+backend/tests
+mobile
+mobile-officer
+packages/mobile-ui
+local-gates

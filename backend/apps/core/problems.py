@@ -9,11 +9,14 @@ Every 4xx/5xx body the API sends is::
      "errors": [{"field": "reason", "code": "blank", "detail": "…"}],  # validation only
      "claimed_by": 12}                  # extension members stay flat
 
-Two ways in, both end in `body()`:
+Three ways in, all end in `body()`:
 
 * a view returns `problem(status, code, detail, **extra)`;
 * anything raises — DRF's own exceptions, `ValidationError`, `Problem(...)`, a service's `Refusal` — and
-  `exception_handler` (settings `REST_FRAMEWORK["EXCEPTION_HANDLER"]`) converts it.
+  `exception_handler` (settings `REST_FRAMEWORK["EXCEPTION_HANDLER"]`) converts it;
+* what never reaches a view or is a bug -- an unknown path, a refused Host, an uncaught exception -- goes to the
+  `handler4xx` / `handler500` at the end of this file (config/urls.py). nginx answers the same shape for what never
+  reaches Django (nginx.conf `@throttled` / `@unavailable` / `@too_large`).
 
 Before this there were three shapes (`{"error": …}`, `{"detail": …}`, DRF's field dict)
 and the client carried a reader per shape. `tests/test_problem_envelope.py` fails on a
@@ -25,6 +28,8 @@ import re
 import warnings
 
 from django.db import IntegrityError
+from django.http import JsonResponse
+from django.views import defaults
 from rest_framework import exceptions, serializers
 from rest_framework.response import Response
 from rest_framework.views import exception_handler as drf_exception_handler
@@ -246,6 +251,25 @@ def _title(status: int) -> str:
         return http.HTTPStatus(status).phrase
     except ValueError:
         return "Error"
+
+
+# ── Outside DRF (config/urls.py handler400 … handler500) ────────────────
+# Django's own pages are HTML, without the request id a reader can quote. `/api/` only: `/admin/` keeps Django's.
+# The traceback is logged by `django.request` before this runs, and Sentry hooks in before it too.
+
+
+def _outside_drf(status: int, page):
+    def handler(request, *args, **kwargs):
+        if not request.path.startswith("/api/"):
+            return page(request, *args, **kwargs)
+        return JsonResponse(body(status), status=status, content_type=CONTENT_TYPE)
+    return handler
+
+
+bad_request = _outside_drf(400, defaults.bad_request)
+permission_denied = _outside_drf(403, defaults.permission_denied)
+not_found = _outside_drf(404, defaults.page_not_found)
+server_error = _outside_drf(500, defaults.server_error)
 
 
 # ── OpenAPI ─────────────────────────────────────────────────────────────

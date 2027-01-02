@@ -59,6 +59,12 @@ def _serve_media(request, path, document_root=None):
     return static_serve(request, path, document_root=document_root)
 
 
+# Errors outside a DRF view, in the API's one error shape (apps/core/problems.py). Django uses these when DEBUG is off.
+handler400 = "apps.core.problems.bad_request"
+handler403 = "apps.core.problems.permission_denied"
+handler404 = "apps.core.problems.not_found"
+handler500 = "apps.core.problems.server_error"
+
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("health/", HealthCheck.as_view(), name="health"),

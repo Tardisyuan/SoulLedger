@@ -4,6 +4,7 @@ Two halves: the source guard (no view builds its own error body again) and the c
 leaves the API ends in the same shape).
 """
 import ast
+import json
 import re
 import warnings
 from pathlib import Path
@@ -215,3 +216,48 @@ def test_every_error_response_in_the_committed_schema_is_a_problem():
                 if not problem_members <= set(schemas.get(name, {}).get("properties", {})):
                     wrong.append(f"{method.upper()} {path} {status}: {name or 'inline'} is not a Problem")
     assert not wrong, "\n".join(wrong[:30])
+
+
+def _outside_drf(settings, client, path, **extra):
+    settings.DEBUG = False
+    client.raise_request_exception = False
+    return client.get(path, **extra)
+
+
+@pytest.mark.django_db
+def test_what_no_view_answers_is_a_problem_too(settings, client, monkeypatch):
+    """Until 2027-01-02 an uncaught exception, an unknown path and a refused Host answered Django's HTML page."""
+    from rest_framework.views import APIView
+
+    settings.ALLOWED_HOSTS = ["testserver"]
+    answers = [(404, "not_found", _outside_drf(settings, client, "/api/v1/nope/")),
+               (400, "bad_request", _outside_drf(settings, client, "/api/v1/souls/", HTTP_HOST="evil.test"))]
+
+    def boom(*args, **kwargs):
+        raise RuntimeError("secret detail")
+
+    monkeypatch.setattr(APIView, "initial", boom)
+    answers.append((500, "error", _outside_drf(settings, client, "/api/v1/souls/")))
+    for status, code, response in answers:
+        assert response.status_code == status
+        assert response["Content-Type"] == CONTENT_TYPE
+        data = response.json()
+        assert (data["status"], data["code"]) == (status, code)
+        assert data["instance"] == response["X-Request-ID"]
+        assert "secret detail" not in response.content.decode()
+
+
+def test_a_page_outside_the_api_keeps_djangos_html(settings, client):
+    response = _outside_drf(settings, client, "/nope/")
+    assert response.status_code == 404
+    assert response["Content-Type"].startswith("text/html")
+
+
+def test_nginx_answers_the_same_shape_for_what_never_reaches_django():
+    """Over the rate nginx answered 503 with an HTML page: the clients' "too many requests" notice
+    (`throttledListener`, 429 + `throttled`) never fired, and the officer app read it as an outage."""
+    conf = (Path(__file__).resolve().parents[2] / "nginx.conf").read_text(encoding="utf-8")
+    assert re.search(r"^    limit_req_status 429;", conf, re.M)
+    bodies = [json.loads(b) for b in re.findall(r"return \d{3} '(\{.*?\})';", conf)]
+    assert {(b["status"], b["code"]) for b in bodies} >= {(429, "throttled"), (503, "unavailable"), (413, "payload_too_large")}
+    assert all(b["code"] in PROBLEM_CODES for b in bodies)
