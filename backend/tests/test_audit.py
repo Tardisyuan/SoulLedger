@@ -250,12 +250,12 @@ class TestAuditLogSignals:
                 "name": "IP Test Soul 2",
                 "birth_date": "1990-01-01",
             }, HTTP_USER_AGENT="TestClient/1.0",
-               HTTP_X_FORWARDED_FOR="192.168.1.1, 10.0.0.9")
+               HTTP_X_FORWARDED_FOR="6.6.6.6, 192.168.1.1")
             assert AuditLog.objects.count() >= count + 1
             log = AuditLog.objects.order_by("-timestamp").first()
             assert log.ip_address == "192.168.1.1", (
-                f"with one trusted proxy the client address is the entry left "
-                f"of the proxy's own; got {log.ip_address!r}"
+                f"with one trusted proxy the client is the last entry, the one "
+                f"the proxy appended; got {log.ip_address!r}"
             )
 
     def test_audit_log_anonymous_action(self, db, cn_tenant):

@@ -93,13 +93,13 @@ def test_an_authenticated_caller_does_not_escape_the_auth_endpoint_throttles():
 
 
 def test_behind_a_trusted_proxy_a_forged_prefix_cannot_move_the_bucket(settings):
-    """With one trusted proxy the client is the entry immediately LEFT of the
-    proxy's own — `tests/test_client_ip_is_validated.py` pins that rule, and
+    """With one trusted proxy the client is the LAST entry, the one the proxy
+    appended — `tests/test_client_ip_is_validated.py` pins that rule, and
     everything further left is attacker-controlled. Rotating that prefix must
     not buy a new bucket, which is the same attack as rotating the whole
     header, one hop further in."""
     settings.TRUSTED_PROXY_COUNT = 1
-    xffs = [f"1.2.3.{i}, 203.0.113.9, 198.51.100.7" for i in range(4)]
+    xffs = [f"1.2.3.{i}, 203.0.113.9" for i in range(4)]
     for cls in _ip_keyed(APIView.throttle_classes):
         keys = _keys(cls, xffs, remote="10.0.0.2")
         assert len(keys) == 1, sorted(keys)

@@ -65,16 +65,12 @@ def test_an_unparseable_remote_addr_yields_none_rather_than_itself():
 
 @override_settings(TRUSTED_PROXY_COUNT=1)
 def test_with_one_trusted_proxy_the_client_entry_is_counted_from_the_right():
-    """Proxies append. The last entry is ours; the one before it is what we saw.
+    """nginx sends `$proxy_add_x_forwarded_for`: what the client sent, then the address nginx was called from.
 
-    Taking entry [0] -- what all three copies did -- takes whatever the client
-    typed at the far end of the chain.
+    So with one proxy the last entry is the client, and the one before it is whatever the client typed.
     """
-    ip = get_client_ip(_request("10.0.0.1", "203.0.113.9, 198.51.100.7"))
-    assert ip == "203.0.113.9", (
-        f"got {ip!r}; with one trusted proxy the client address is the entry "
-        f"immediately left of the proxy's own"
-    )
+    assert get_client_ip(_request("10.0.0.1", "198.51.100.7")) == "198.51.100.7", "no header from the client"
+    assert get_client_ip(_request("10.0.0.1", "203.0.113.9, 198.51.100.7")) == "198.51.100.7", "a typed one was believed"
 
 
 @override_settings(TRUSTED_PROXY_COUNT=1)
@@ -83,7 +79,13 @@ def test_a_forged_prefix_cannot_reach_past_the_trusted_hop():
     ip = get_client_ip(
         _request("10.0.0.1", "1.2.3.4, 5.6.7.8, 203.0.113.9, 198.51.100.7")
     )
-    assert ip == "203.0.113.9", f"got {ip!r} -- a forged prefix was believed"
+    assert ip == "198.51.100.7", f"got {ip!r} -- a forged prefix was believed"
+
+
+@override_settings(TRUSTED_PROXY_COUNT=2)
+def test_with_two_proxies_the_client_is_what_the_outer_one_saw():
+    """client -> CDN (203.0.113.1) -> nginx: the CDN appends the client, nginx appends the CDN."""
+    assert get_client_ip(_request("10.0.0.1", "6.6.6.6, 198.51.100.7, 203.0.113.1")) == "198.51.100.7"
 
 
 @override_settings(TRUSTED_PROXY_COUNT=2)

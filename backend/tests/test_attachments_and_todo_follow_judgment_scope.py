@@ -14,8 +14,10 @@ from apps.judgment import attachments as svc
 from apps.judgment.models import Judgment
 from apps.officer_app import todo
 from apps.workflow.models import ApprovalNode, ApprovalWorkflow, ApprovalWorkflowStatus, NodeStatus
+from tests import sentence_plan_support as sp
 from tests.data_scope_support import org, scope
-from tests.soul_account_support import dead_soul
+from tests.perm_support import grant_former_hall_lead_codes
+from tests.soul_account_support import dead_soul, officer_client
 
 pytestmark = pytest.mark.django_db
 
@@ -61,3 +63,25 @@ def test_a_judgment_outside_the_scope_hides_its_attachments_and_its_todo(cn_tena
     assert svc.may_view(judge_user, outside_file) is False
     assert approvals() == {str(inside_wf.pk)}
     assert todo.workflow_for(todo.scope_of(judge_user), "approval", outside_wf.pk) is None
+
+
+def test_a_flow_cannot_be_built_from_a_case_outside_the_scope(cn_tenant):
+    """`create_from_judgment` looked the case up by hall only (security review 2027-01-02); every other way in asks the scope."""
+    grant_former_hall_lead_codes("MODERATOR")
+    lead = sp.officer("scoped_lead", "MODERATOR", cn_tenant)
+    mine, other = org(cn_tenant, "第一殿"), org(cn_tenant, "第二殿")
+    lead.organization = mine
+    lead.save(update_fields=["organization"])
+    scope("MODERATOR", "ORG")
+
+    def concluded(hall):
+        soul = dead_soul(cn_tenant, name=hall.name)
+        case = Judgment.objects.create(soul=soul, civilization=soul.civilization, court=hall.name, tenant=cn_tenant,
+                                       verdict="PASSED", is_final=True, concluded_at=timezone.now())
+        Judgment.objects.filter(pk=case.pk).update(owner_org=hall)
+        return case
+
+    build = lambda case: officer_client(lead).post(  # noqa: E731
+        "/api/v1/workflows/create_from_judgment/", {"judgment_id": str(case.pk)}, format="json").status_code
+    assert build(concluded(other)) == 404
+    assert build(concluded(mine)) == 201

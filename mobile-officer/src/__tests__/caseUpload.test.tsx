@@ -65,6 +65,23 @@ it("two quick taps on 重试 send the file once", async () => {
   expect(mockUpload).toHaveBeenCalledTimes(2); // the first try, and one retry
 });
 
+// 「取消」 comes up where 「重试」 was, so a slower second tap landed on it and the file was gone (emulator 2027-01-02).
+it("the second tap of a double tap does not cancel the retry it started; a later one does", async () => {
+  mockPick.mockResolvedValue([photo]);
+  mockUpload.mockRejectedValueOnce(new Error("net")).mockReturnValue(new Promise(() => {}));
+  renderOfficer(ui());
+  fireEvent.press(screen.getByTestId("attach-library"));
+  fireEvent.press(await screen.findByTestId("attach-retry-1"));
+  const signal = () => (mockUpload.mock.calls[1] as [unknown, unknown, { signal: AbortSignal }])[2].signal;
+  fireEvent.press(screen.getByTestId("attach-cancel-1"));
+  expect(signal().aborted).toBe(false);
+  const later = Date.now() + 600;
+  const clock = jest.spyOn(Date, "now").mockReturnValue(later);
+  fireEvent.press(screen.getByTestId("attach-cancel-1"));
+  expect(signal().aborted).toBe(true);
+  clock.mockRestore();
+});
+
 // The error was read as `(e as …).response` without `?.`: a rejection with no value threw inside the catch, and the
 // row stayed 上传中 for good.
 it("a rejection with no value at all is a network failure with 重试", async () => {

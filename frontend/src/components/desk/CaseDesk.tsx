@@ -175,8 +175,9 @@ export function CaseDesk() {
       return;
     }
     const el = caseRef.current;
-    if (!el?.animate || reducedMotion()) return;
-    el.scrollTop = 0;
+    if (!el) return;
+    el.scrollTop = 0; // not a motion: with reduced motion too, a new case starts at its top
+    if (!el.animate || reducedMotion()) return;
     const midway = fade.current?.playState === "running";
     fade.current?.finish();
     if (byMouse && !midway) {

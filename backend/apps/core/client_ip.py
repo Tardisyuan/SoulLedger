@@ -75,12 +75,12 @@ def get_client_ip(request):
     if not forwarded:
         return remote_addr
 
-    # Proxies append on the right. With N trusted proxies, the last N entries
-    # were written by them; the one before those is the closest address they
-    # actually observed. Taking entry [0] -- what all three copies did -- takes
-    # whatever the client typed.
+    # Each proxy appends the address it was *called from*, not its own (nginx `$proxy_add_x_forwarded_for`).
+    # With N trusted proxies the last N entries are theirs, and the first of those is the client the outermost
+    # one saw. Anything further left is what the client typed: until 2027-01-02 this read one entry too far left,
+    # so a caller behind nginx chose their own address by sending the header, and without it was nginx's.
     hops = [hop.strip() for hop in forwarded.split(",") if hop.strip()]
-    index = len(hops) - trusted - 1
+    index = len(hops) - trusted
     if index < 0:
         # Fewer hops than configured proxies: the chain is not what we were
         # told it would be, so nothing in it is trustworthy.

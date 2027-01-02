@@ -381,6 +381,7 @@ describe("one identity, one query cache", () => {
     const result = await mount();
     localStorage.setItem("soulledger.search.recent.1", "[1]");
     localStorage.setItem("soulledger_last_open_case:1", "{}");
+    localStorage.setItem("soulledger.reject.recent.1", '["证词不一"]');
     localStorage.setItem("soulledger_last_open_case:2", "{}");
     act(() => result.current.logout());
     await act(async () => {});
@@ -389,6 +390,7 @@ describe("one identity, one query cache", () => {
     expect(fetchOpen).toHaveBeenCalledTimes(1);
     expect(localStorage.getItem("soulledger.search.recent.1")).toBeNull();
     expect(localStorage.getItem("soulledger_last_open_case:1")).toBeNull();
+    expect(localStorage.getItem("soulledger.reject.recent.1")).toBeNull();
     expect(localStorage.getItem("soulledger_last_open_case:2")).toBe("{}"); // somebody else's
   });
 

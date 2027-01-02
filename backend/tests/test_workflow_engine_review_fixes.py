@@ -271,7 +271,7 @@ def test_the_advance_audit_row_records_the_client_not_the_proxy(cn, settings):
     flow = _three_stops(cn)
     judge = officer_client(sp.officer("adv_judge_ip", "ADMIN", cn))
     res = judge.post(f"/api/v1/workflows/{flow.pk}/advance/", {"reason": "审批人告假"}, format="json",
-                     REMOTE_ADDR="10.0.0.2", HTTP_X_FORWARDED_FOR="203.0.113.9, 10.0.0.2")
+                     REMOTE_ADDR="10.0.0.2", HTTP_X_FORWARDED_FOR="6.6.6.6, 203.0.113.9")
     assert res.status_code == 200, res.data
     row = AuditLog.objects.get(resource="workflow.advance", resource_id=str(flow.pk))
     assert row.ip_address == "203.0.113.9" and row.ip_address != "10.0.0.2"

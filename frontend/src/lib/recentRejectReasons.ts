@@ -1,4 +1,4 @@
-import { readStoredJson, writeStored } from "@/src/lib/browserStorage";
+import { readStoredJson, removeStored, writeStored } from "@/src/lib/browserStorage";
 
 /**
  * 「最近用过」的驳回理由(便利性审查 D8,Design 第五十二批 F1 / 第五十六批):这位官员最近三次被服务端收下的驳回理由。
@@ -25,6 +25,11 @@ export function rememberReason(userId: number | string | null | undefined, reaso
   if (userId === undefined || userId === null || !text || text.length > REASON_MAX) return;
   const next = [text, ...readReasons(userId).filter((r) => r !== text)].slice(0, RECENT_REASONS);
   writeStored("local", reasonsKey(userId), JSON.stringify(next));
+}
+
+/** 退出登录时清掉:理由里可能写着案情,这台电脑的下一个人不该读得到。 */
+export function forgetReasons(userId: number | string): void {
+  removeStored("local", reasonsKey(userId));
 }
 
 /** 点一行:框是空的就填进去,不空就另起一行加在后面(不覆盖);不超过框的上限。 */

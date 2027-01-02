@@ -23,6 +23,7 @@ import { civSkinOf } from "@/src/lib/civSkin";
 import { readStoredJson, removeStored, writeStored } from "@/src/lib/browserStorage";
 import { forgetLastOpenCase } from "@/src/lib/lastOpenCase";
 import { forgetRecent } from "@/src/lib/recentOpened";
+import { forgetReasons } from "@/src/lib/recentRejectReasons";
 import { clearReturnTo } from "@/src/lib/returnTo";
 import { onSessionMessage } from "@/src/lib/sessionChannel";
 import { prefersReducedMotion } from "@/lib/motion";
@@ -332,6 +333,7 @@ export function TenantProvider({ children }: { children: ReactNode }) {
       queryClient?.clear();
       forgetRecent(before.id);
       forgetLastOpenCase(before.id);
+      forgetReasons(before.id);
     } else if (identityOf(before) !== identityOf(user)) {
       void queryClient?.resetQueries();
     } else if (permissionsOf(before) !== permissionsOf(user)) {

@@ -166,7 +166,7 @@ function HoldToSeal({ judgment, disabled, busy, hint, onSeal }: { judgment: Judg
     buzz(Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light));
     if (reduced) return;
     drop.setValue(SEAL_LIFT);
-    Animated.timing(fill, { toValue: 1, duration: HOLD_TO_SEAL_MS, easing: Easing.linear, useNativeDriver: true }) // a countdown: linear.start();
+    Animated.timing(fill, { toValue: 1, duration: HOLD_TO_SEAL_MS, easing: Easing.linear, useNativeDriver: true }).start(); // a countdown: linear
   };
   const land = () => {
     if (reduced) {

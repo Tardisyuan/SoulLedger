@@ -548,9 +548,11 @@ describe("CaseDesk", () => {
       window.matchMedia = ((q: string) => ({ matches: q.includes("reduce"), media: q, addEventListener: () => {}, removeEventListener: () => {} })) as unknown as typeof window.matchMedia;
       renderWithProviders(<CaseDesk />);
       await screen.findByTestId("desk-row-2");
+      screen.getByTestId("desk-case").scrollTop = 400;
       fireEvent.click(screen.getByTestId("desk-row-2"));
       await waitFor(() => expect(shown()).toBe("desk-row-2"));
       expect(animate).not.toHaveBeenCalled();
+      expect(screen.getByTestId("desk-case").scrollTop).toBe(0); // the new case starts at its top all the same
     });
   });
 });

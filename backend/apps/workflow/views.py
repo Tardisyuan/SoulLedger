@@ -832,7 +832,9 @@ class ApprovalWorkflowViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, Tenan
 
         from apps.judgment.models import Judgment
         tenant = getattr(request, "tenant", None)
-        judgment = Judgment.objects.filter(id=judgment_id, tenant=tenant).first()
+        # The caller's data scope as on every other way in: a case they cannot open is not found here either.
+        judgment = DataScopeFilter.filter_queryset(
+            request, Judgment.objects.filter(id=judgment_id, tenant=tenant), Judgment).first()
         if not judgment:
             return problem(status.HTTP_404_NOT_FOUND, None, "Judgment not found")
 

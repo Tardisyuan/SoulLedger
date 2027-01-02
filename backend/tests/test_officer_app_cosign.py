@@ -50,7 +50,7 @@ def test_the_cosign_audit_records_the_client_not_the_proxy(cn_tenant, judge_user
     settings.TRUSTED_PROXY_COUNT = 1
     wf, _ = _plain_workflow(cn_tenant)
     res = officer_client(judge_user).post(_cosign_url(wf), {"user_id": colleague.pk}, format="json",
-                                          REMOTE_ADDR="10.0.0.2", HTTP_X_FORWARDED_FOR="203.0.113.7, 10.0.0.9")
+                                          REMOTE_ADDR="10.0.0.2", HTTP_X_FORWARDED_FOR="6.6.6.6, 203.0.113.7")
     assert res.status_code == 201, res.data
     row = AuditLog.objects.get(resource="workflow.cosign", resource_id=str(wf.pk))
     assert row.ip_address == "203.0.113.7"

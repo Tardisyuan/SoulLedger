@@ -163,6 +163,19 @@ describe("按住落印", () => {
     await act(async () => {});
   });
 
+  // The `.start()` sat inside the line's comment (2026-12-26 to 2027-01-02): the seal stood still for the whole second.
+  it("fills while held: the one-second timing is started, not only made", () => {
+    open();
+    fireEvent.press(screen.getByTestId("seal-option-RETRY"));
+    fireEvent.changeText(screen.getByTestId("seal-notes"), "判词");
+    const start = jest.fn();
+    const timing = jest.spyOn(Animated, "timing").mockReturnValue({ start, stop: jest.fn(), reset: jest.fn() } as never);
+    fireEvent(screen.getByTestId("seal-hold"), "pressIn");
+    expect(timing).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ toValue: 1, duration: 1000 }));
+    expect(start).toHaveBeenCalledTimes(1);
+    timing.mockRestore();
+  });
+
   it("reduce motion: no lift while held, and the seal fades in over 120 ms when it lands", async () => {
     const rm = jest.spyOn(AccessibilityInfo, "isReduceMotionEnabled").mockResolvedValue(true);
     mockConclude.mockResolvedValue({ data: {} });
