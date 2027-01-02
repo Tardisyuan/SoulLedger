@@ -1125,8 +1125,7 @@ def decide(workflow: ApprovalWorkflow, user, verdict: str, *, node_id=None, note
                 write_audit_row(
                     tenant=workflow.tenant, user=user, action=AuditAction.EXECUTE, resource="workflow.stand_in",
                     resource_id=str(workflow.pk), description=f"代办:{node.node_name} — 殿里没有能办这一站的人"[:500],
-                    changes={"node": str(node.pk), "node_name": node.node_name, "verdict": verdict},
-                    request=None)
+                    changes={"node": str(node.pk), "node_name": node.node_name, "verdict": verdict})
     if not success:
         # Under the locks only a refusal `complete_node` makes itself lands here (a countersign user holding no
         # unsigned slot, a verdict-free path it declines).

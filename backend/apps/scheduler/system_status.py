@@ -22,10 +22,10 @@ QUEUE_BACKLOG = 500
 #: Share of answers that are 5xx over the current and the previous clock hour, and how many there must be for the
 #: share to mean anything.
 ERROR_PERCENT, ERROR_MIN = 5, 20
-#: The same for the failed calls to one outside service. Not told: a tenant's own endpoint (`webhook_gave_up` is) and
-#: the alert channel, which would carry the news of its own failure.
+#: The same for the failed calls to one outside service. Not told: a tenant's own endpoint (`webhook_gave_up` is), mail
+#: (`mail_not_sent` is), and the alert channel, which would carry the news of its own failure.
 OUTBOUND_PERCENT, OUTBOUND_MIN = 50, 10
-OUTBOUND_UNTOLD = ("webhook", "ops_alert")
+OUTBOUND_UNTOLD = ("webhook", "ops_alert", "smtp")
 #: Slower than this counts as slow (an edge of obs.BUCKETS_MS).
 SLOW_MS = 800
 

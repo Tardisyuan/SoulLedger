@@ -76,4 +76,6 @@ class MeExportFileView(SoulAPIView):
                                  content_type="application/zip")
         response = serve_private_file(stored, int(data_export.LINK_TTL.total_seconds()))
         response["Content-Disposition"] = f'attachment; filename="{export.file_name}"'
+        # The whole record of a soul: a browser that kept it for the link's 7 days would have it after both expired.
+        response["Cache-Control"] = "private, no-store"
         return response

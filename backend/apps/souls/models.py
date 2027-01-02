@@ -596,7 +596,6 @@ class Soul(ArchivableMixin, AuditUserFields, models.Model):
                 resource_id=str(soul.pk),
                 description=f"purge: {sum(manifest.values())} rows",
                 changes=manifest,
-                request=None,
             )
         return manifest
 

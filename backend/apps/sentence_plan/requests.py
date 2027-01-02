@@ -498,7 +498,6 @@ def plan_amended(soul, plan, touched_codes, *, request_id=None, judgment_id=None
                  "judgment": str(judgment_id) if judgment_id else None,
                  "nodes": [[n.order, n.tenant_code, n.status] for n in plan.nodes.order_by("order")]},
         description=f"受刑计划变更:{soul.name}"[:500],
-        request=None,
     )
     tenant_ids = {_tenant_id(code) for code in touched_codes} | {plan.tenant_id}
     notify_judges({t for t in tenant_ids if t}, "sentence_plan_amended",
@@ -969,7 +968,6 @@ def cancel(plan, *, reason, user):
             action=AuditAction.UPDATE, resource="sentence_plan", resource_id=str(plan.pk),
             changes={"status": ["IN_PROGRESS", "CANCELLED"], "reason": reason},
             description=f"受刑计划撤销(赦免剩余刑期):{soul.name} {reason}"[:500],
-            request=None,
         )
     return plan
 

@@ -82,7 +82,6 @@ def test_the_scan_reads_the_files_it_names():
 
 #: file -> why it still spells the header out.
 SPELLS_THE_AGENT = {
-    "scheduler/views.py": "not converted with the rest (2027-01-02): the file was being changed elsewhere",
 }
 
 

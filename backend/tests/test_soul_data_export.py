@@ -354,7 +354,7 @@ def test_the_owner_downloads_the_zip_and_it_is_a_private_attachment(world, queue
     response = _download(world.client, state)
     assert response.status_code == 200 and response["Content-Type"] == "application/zip"
     assert state["file_name"] in response["Content-Disposition"] and "attachment" in response["Content-Disposition"]
-    assert response["Cache-Control"].startswith("private")
+    assert response["Cache-Control"] == "private, no-store"
     body = b"".join(response.streaming_content)
     assert zipfile.ZipFile(io.BytesIO(body)).testzip() is None
 

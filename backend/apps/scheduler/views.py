@@ -43,7 +43,6 @@ logger = logging.getLogger(__name__)
 
 def _audit(request, action_name, *, resource_id, description, changes=None, tenant=None):
     from apps.audit.signals import write_audit_row
-    from apps.core.client_ip import get_client_ip
 
     write_audit_row(
         tenant=tenant if tenant is not None else getattr(request, "tenant", None),
@@ -52,8 +51,7 @@ def _audit(request, action_name, *, resource_id, description, changes=None, tena
         resource="ScheduledJob",
         resource_id=str(resource_id),
         changes=changes,
-        ip_address=get_client_ip(request) or "",
-        user_agent=request.META.get("HTTP_USER_AGENT", "")[:500],
+        request=request,
         description=description,
     )
 
