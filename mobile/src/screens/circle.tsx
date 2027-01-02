@@ -545,7 +545,8 @@ export function ComposePostScreen() {
     []
   );
 
-  const addImages = async () => {
+  const { run: runPick } = useSubmit();
+  const addImages = () => runPick(async () => {
     const picked = await pickImages(uploads.room);
     if (picked === null) return toast(tr("soul_app.circle.media.permission"), "failure");
     // Closing the picker is { images: [], unreadable: 0 }: nothing to add, nothing to say.
@@ -554,7 +555,7 @@ export function ComposePostScreen() {
       const key = picked.images.length ? "soul_app.circle.media.unreadable_some" : "soul_app.circle.media.unreadable";
       toast(tr(key, { n: String(picked.unreadable) }), "failure");
     }
-  };
+  });
 
   const submit = async (text: string) => {
     // `posted`: it is out and the page is leaving; a second press would post it again.
@@ -656,14 +657,14 @@ export function ComposePostScreen() {
 
 // ── one post ───────────────────────────────────────────────────────────
 
-function ReactionBar({ post, status, onReact }: { post: SoulPost; status: SoulSocialStatus | null; onReact: (type: SoulReactionType) => void }) {
+function ReactionBar({ post, status, busy, onReact }: { post: SoulPost; status: SoulSocialStatus | null; /** One is on its way, or the post is being read again: a press would go by the old state. */ busy: boolean; onReact: (type: SoulReactionType) => void }) {
   const t = useTheme();
   const { t: tr } = useI18n();
   const { gutter } = useLayout();
   const lit = post.my_reaction === "ETERNAL_LIGHT";
   const [asking, setAsking] = useState(false);
   const insets = useSafeAreaInsets();
-  const inert = lit || !status?.can_write;
+  const inert = lit || busy || !status?.can_write;
   return (
     <View testID="reactions" style={[styles.bar, { paddingHorizontal: gutter, borderBottomColor: t.hair }]}>
       <View style={styles.summary}>
@@ -719,6 +720,7 @@ function ReactionBar({ post, status, onReact }: { post: SoulPost; status: SoulSo
           <Press
             testID="lamp-confirm"
             accessibilityRole="button"
+            disabled={busy}
             onPress={() => {
               setAsking(false);
               onReact("ETERNAL_LIGHT");
@@ -942,16 +944,19 @@ export function PostScreen({ id, comment }: { id: string; comment?: string }) {
     });
   }, [p, navigation, tr]);
 
-  const react = async (type: SoulReactionType) => {
-    try {
-      await soulSocialApi.react(id, type);
-      // 交互与动效 第 2 轮 §长明灯: lit is felt as well as seen — the lamp only, and only once the server holds it.
-      if (type === "ETERNAL_LIGHT") void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-    } catch (e) {
-      fail(e);
-    }
-    void post.reload();
-  };
+  // The same mark twice takes it off again, so the second of two quick taps undid the first. Held until the post is read again.
+  const { busy: reacting, run: runReact } = useSubmit();
+  const react = (type: SoulReactionType) =>
+    runReact(async () => {
+      try {
+        await soulSocialApi.react(id, type);
+        // 交互与动效 第 2 轮 §长明灯: lit is felt as well as seen — the lamp only, and only once the server holds it.
+        if (type === "ETERNAL_LIGHT") void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      } catch (e) {
+        fail(e);
+      }
+      await post.reload();
+    });
   const toast = useToast();
   const writeTxn = useWriteTxn();
   const send = async (text: string) => {
@@ -1054,7 +1059,7 @@ export function PostScreen({ id, comment }: { id: string; comment?: string }) {
             ) : (
               <>
                 <PostCard post={p} full onAuthor={() => openSoul(p.author, p.is_mine)} />
-                {open ? <ReactionBar post={p} status={status.data} onReact={(type) => void react(type)} /> : null}
+                {open ? <ReactionBar post={p} status={status.data} busy={reacting} onReact={(type) => void react(type)} /> : null}
                 <SectionLabel style={[styles.commentsHead, { paddingHorizontal: gutter }]}>
                   {tr("soul_app.circle.post.comments", { n: String(p.comment_count) })}
                 </SectionLabel>

@@ -128,9 +128,9 @@ function useFollow(onDone: () => unknown) {
         await (following ? soulSocialApi.unfollow(userId) : soulSocialApi.follow(userId));
       } catch (e) {
         fail(e);
-      } finally {
-        void onDone();
       }
+      // Held until the page is read again: till then the button still says what it said before.
+      await onDone();
     }, String(userId));
   };
   return { busy: running === null ? null : Number(running), toggle };
@@ -154,15 +154,18 @@ export function SoulProfileScreen({ userId }: { userId: number }) {
   const reborn = p ? !p.is_active : false;
   const refresh = () => Promise.all([profile.reload(), feed.reload()]);
 
+  const { run } = useSubmit();
   const letter = async () => {
     setMenu(false);
-    try {
-      const c = await chat.openDirect(userId);
-      navigation.navigate("Conversation", { id: c.id });
-    } catch (e) {
-      const m = soulChatErrorMessage(e);
-      toast(tr(m.key, m.params), "failure");
-    }
+    await run(async () => {
+      try {
+        const c = await chat.openDirect(userId);
+        navigation.navigate("Conversation", { id: c.id });
+      } catch (e) {
+        const m = soulChatErrorMessage(e);
+        toast(tr(m.key, m.params), "failure");
+      }
+    });
   };
 
   return (

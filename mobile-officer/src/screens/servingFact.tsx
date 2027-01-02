@@ -60,7 +60,7 @@ function Serving({ soulId }: { soulId: string }) {
         .then(() => {
           toast(t("disposition.release_success"), "success");
           setConfirming(false);
-          void reload();
+          return reload(); // 新状态到之前「释放」不再收点击
         })
         .catch((e: unknown) => {
           const unconfirmed = notConfirmedKey(e);
@@ -95,6 +95,7 @@ function Serving({ soulId }: { soulId: string }) {
           <ActionButton
             testID="soul-release"
             kind="primary"
+            busy={busy}
             disabled={offline}
             accessibilityHint={offline ? t("officer_app.offline.no_decide") : undefined}
             title={t("disposition.release")}

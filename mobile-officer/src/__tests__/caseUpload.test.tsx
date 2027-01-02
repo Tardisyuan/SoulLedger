@@ -1,5 +1,5 @@
 /** 案卷附件上传(第五十四批 P-1/P-2):入口、进度行、失败重试 / 移除、离线置灰、没认领一行、结案无入口。 */
-import { fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 
 import { OnlineContext } from "@soulledger/mobile-ui/src/online";
 import { CaseUpload } from "../screens/caseUpload";
@@ -50,6 +50,19 @@ it("a refused file keeps its row with only 移除; a network failure offers 重�
   expect(screen.queryByTestId("attach-row-1")).toBeNull();
   fireEvent.press(screen.getByTestId("attach-library"));
   expect(await screen.findByTestId("attach-retry-2")).toBeTruthy();
+});
+
+it("two quick taps on 重试 send the file once", async () => {
+  mockPick.mockResolvedValue([photo]);
+  mockUpload.mockRejectedValueOnce(new Error("net")).mockReturnValue(new Promise(() => {}));
+  renderOfficer(ui());
+  fireEvent.press(screen.getByTestId("attach-library"));
+  const retry = await screen.findByTestId("attach-retry-1");
+  act(() => {
+    fireEvent.press(retry);
+    fireEvent.press(retry);
+  });
+  expect(mockUpload).toHaveBeenCalledTimes(2); // the first try, and one retry
 });
 
 // The error was read as `(e as …).response` without `?.`: a rejection with no value threw inside the catch, and the

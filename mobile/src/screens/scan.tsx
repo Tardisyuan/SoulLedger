@@ -26,6 +26,7 @@ import { useI18n } from "@soulledger/mobile-ui/src/i18n";
 import { INVALID_BANNER_MS } from "../loginRules";
 import { SCAN, radius, v4, typeScale } from "@soulledger/mobile-ui/src/theme";
 import { Button, Screen, Txt, useTheme, Press } from "@soulledger/mobile-ui/src/ui";
+import { useSubmit } from "@soulledger/mobile-ui/src/useSubmit";
 
 /** What the sign-in page receives: a fresh `at` per scan, so the same code twice still lands. */
 export type ScannedParams = { scanned: string; at: number };
@@ -56,7 +57,7 @@ export function ScanScreen() {
   const [torch, setTorch] = useState(false);
   // The red bar: a code that is not ours (live or from a picture). A picture with no code: the bottom notice.
   const [invalid, setInvalid] = useState<"invalid" | "photo_none" | null>(null);
-  const [reading, setReading] = useState(false);
+  const { busy: reading, run } = useSubmit();
   const done = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -85,9 +86,8 @@ export function ScanScreen() {
     warn("invalid");
   };
 
-  const fromAlbum = async () => {
-    if (reading || done.current) return;
-    setReading(true);
+  const fromAlbum = () => run(async () => {
+    if (done.current) return;
     try {
       // The system picker (iOS PHPicker, Android Photo Picker) asks for no permission itself.
       const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], exif: false });
@@ -99,10 +99,8 @@ export function ScanScreen() {
       scanned(found.find((r) => parseSoulCodeQr(r.data)) ?? found[0]);
     } catch {
       warn("photo_none");
-    } finally {
-      setReading(false);
     }
-  };
+  });
   // Outlined, 44 high; white on the camera, the ink on the refused page's paper. Design batch 57: over the camera
   // image it stays a pill (it sits with the phone's own camera controls, and square corners read as the frame);
   // on the refused page, an ordinary page, it is the control radius 4 like anything else you tap.

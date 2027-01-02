@@ -312,3 +312,24 @@ describe("an admin on a case someone else holds", () => {
     expect(screen.queryByTestId("judgment-reassign-to")).toBeNull();
   });
 });
+
+// After the server took it the bar still showed the old state until the case was read again, and its buttons answered.
+describe("between the answer and the new state", () => {
+  it.each([
+    ["claim", {}, "judgment-claim", () => mockClaim],
+    ["undefer", { claimed_by: ME, deferred_at: "2026-10-16T00:00:00Z" }, "judgment-undefer", () => mockUndefer],
+  ] as const)("%s: a second press before the reload lands sends nothing", async (_name, over, button, call) => {
+    call().mockResolvedValue({});
+    let landed!: () => void;
+    const onChanged = jest.fn(() => new Promise<void>((done) => (landed = done)));
+    bar(over, { onChanged });
+    fireEvent.press(screen.getByTestId(button));
+    await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1));
+    fireEvent.press(screen.getByTestId(button));
+    expect(call()).toHaveBeenCalledTimes(1);
+    await act(async () => landed());
+    fireEvent.press(screen.getByTestId(button)); // read again: it answers
+    await waitFor(() => expect(call()).toHaveBeenCalledTimes(2));
+    await act(async () => landed());
+  });
+});

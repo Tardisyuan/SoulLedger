@@ -43,6 +43,7 @@ export function CaseUpload({ judgmentId, list, canWrite, onUploaded }: { judgmen
   if (!canWrite) return <Txt variant="caption" tone="muted" testID="attach-need-claim">{t("officer_app.case.attach_need_claim")}</Txt>;
 
   const send = async (key: number, file: Picked) => {
+    if (aborts.current.has(key)) return; // this row is on its way: a second 重试 would send the file twice
     const controller = new AbortController();
     aborts.current.set(key, controller);
     patch(key, { state: "uploading", percent: 0, message: undefined });
@@ -54,6 +55,7 @@ export function CaseUpload({ judgmentId, list, canWrite, onUploaded }: { judgmen
       onUploaded();
     } catch (e) {
       if (controller.signal.aborted) return drop(key);
+      aborts.current.delete(key);
       // By shape, so a thrown null or undefined reads as no answer instead of throwing here.
       const code = errorCode(e);
       if (code && ERROR_KEY[code]) {

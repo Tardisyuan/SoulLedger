@@ -66,6 +66,22 @@ it("the lead reads who asked and why, and agrees", async () => {
   await waitFor(() => expect(onChanged).toHaveBeenCalled());
 });
 
+it("agreed: neither button answers until the case is read again", async () => {
+  mockDecide.mockResolvedValue({});
+  let landed!: () => void;
+  const onChanged = jest.fn(() => new Promise<void>((done) => (landed = done)));
+  block({ onChanged });
+  fireEvent.press(await screen.findByTestId("rehearing-approve"));
+  await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1));
+  await act(async () => {}); // the send itself has ended; only the reload is out
+  fireEvent.press(screen.getByTestId("rehearing-refuse"));
+  fireEvent.press(screen.getByTestId("rehearing-approve"));
+  await act(async () => {}); // the decision check is asynchronous: a second send would show only now
+  expect(mockDecide).toHaveBeenCalledTimes(1);
+  expect(screen.queryByTestId("judgment-rehearing-sheet")).toBeNull();
+  await act(async () => landed());
+});
+
 it("refusing needs a reason", async () => {
   mockDecide.mockResolvedValue({});
   const onChanged = block();

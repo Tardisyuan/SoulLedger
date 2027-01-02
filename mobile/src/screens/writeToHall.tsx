@@ -112,7 +112,7 @@ export function FeedbackScreen() {
   const [body, setBody] = useState("");
   const [shots, setShots] = useState<Shot[]>([]);
   const nextShot = useRef(0);
-  const [picking, setPicking] = useState(false);
+  const { run: runPick } = useSubmit();
   const { busy, run } = useSubmit();
   const [failed, setFailed] = useState(false);
   const [sent, setSent] = useState<string[] | null>(null);
@@ -120,11 +120,9 @@ export function FeedbackScreen() {
   const guard = useDiscardGuard(!sent && (!!body.trim() || shots.length > 0), "feedback");
 
   const addShots = async () => {
-    if (picking) return;
     const room = FEEDBACK_SHOT_MAX - shots.length;
     if (room <= 0) return toast(t("soul_app.feedback.shots_limit"), "failure");
-    setPicking(true);
-    try {
+    await runPick(async () => {
       const got = await pickImages(room);
       if (got === null) return toast(t("soul_app.circle.media.permission"), "failure");
       if (got.unreadable) {
@@ -133,9 +131,7 @@ export function FeedbackScreen() {
       }
       const files = await Promise.all(got.images.map(compressWithSize));
       setShots((all) => [...all, ...files.map(({ file, width, height }) => ({ ...file, width, height, id: nextShot.current++ }))].slice(0, FEEDBACK_SHOT_MAX));
-    } finally {
-      setPicking(false);
-    }
+    });
   };
 
   /** The hall the soul is in now: the one the phone already knows, else ask (which needs the network once). */

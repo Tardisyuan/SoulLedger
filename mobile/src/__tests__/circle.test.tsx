@@ -239,6 +239,32 @@ describe("reactions", () => {
     expect(screen.queryByTestId("lamp-sheet")).toBeNull();
   });
 
+  // The same mark twice takes it off again: the second of two quick taps undid the first.
+  it("two quick taps send one; no other press until the post is read again", async () => {
+    const again = heldReply();
+    const calls = stubApi({
+      "GET /me/social/posts/p1/": [{ status: 200, data: post() }, again.reply],
+      "/me/social/posts/p1/comments/": page([]),
+      "/me/social/status/": STATUS,
+      "POST /me/social/posts/p1/reaction/": { status: 200, data: { reacted: true, reaction_type: "LIKE" } },
+    });
+    wrap(<PostScreen id="p1" />);
+    await screen.findByTestId("reactions");
+    const state = () => screen.getByTestId("react-LIKE").props.accessibilityState.disabled;
+    await waitFor(() => expect(state()).toBe(false));
+    const like = screen.getByTestId("react-LIKE");
+    act(() => {
+      fireEvent.press(like);
+      fireEvent.press(like);
+    });
+    await waitFor(() => expect(reacts(calls)).toHaveLength(1));
+    await act(async () => {});
+    expect(state()).toBe(true);
+    await act(async () => again.answer({ status: 200, data: post({ my_reaction: "LIKE" }) }));
+    await waitFor(() => expect(state()).toBe(false));
+    expect(reacts(calls)).toHaveLength(1);
+  });
+
   // Design 定稿:浅色下「点灯」反色 —— 深金底、米色字;深色下仍是亮金底、深色字。
   // 字面色值,不读 t.lamp:主题里两值对调,这里要红。
   it.each([

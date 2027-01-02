@@ -26,7 +26,7 @@ export function RehearingBlock({
   canDecide: boolean;
   /** 离线,或屏上是本机存的旧内容:不能答复。 */
   held: boolean;
-  onChanged: () => void;
+  onChanged: () => unknown;
 }) {
   const { t } = useI18n();
   const toast = useToast();
@@ -45,7 +45,7 @@ export function RehearingBlock({
       await confirmedDecision(t("officer_app.biometric.prompt"), () => answerRehearing(data.id, approve, reason));
       toast(t("judgment.rehearing.decided"), "success");
       setRefusing(false);
-      onChanged();
+      await onChanged(); // 新状态到之前不再收点击
       return true as const;
     });
   };

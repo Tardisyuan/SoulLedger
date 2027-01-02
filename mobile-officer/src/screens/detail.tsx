@@ -469,7 +469,7 @@ function TodoDetail({
         </View>
         </View>
       </Screen>
-      {data.actionable && !done ? <ActionBar kind={kind} onPick={pick} waitingOn={data.waiting_on_cosigner?.name ?? null} offline={offline} cached={cached} /> : null}
+      {data.actionable && !decided ? <ActionBar kind={kind} onPick={pick} waitingOn={data.waiting_on_cosigner?.name ?? null} offline={offline} cached={cached} /> : null}
       <DecisionSheet key={`decision-${opened}`} open={sheet === "approve" || sheet === "reject"} verdict={sheet === "reject" ? "reject" : "approve"} detail={data as TodoItemDetail} cooldown={cooldown.data} onClose={() => setSheet(null)} onDone={settled} />
       <CosignSheet key={`cosign-${opened}`} open={sheet === "cosign"} kind={kind} id={id} onClose={() => setSheet(null)} onDone={() => void reload()} />
     </View>
@@ -574,7 +574,7 @@ function JudgmentDetail({
             </View>
           ) : null}
           {data.rehearing && !data.is_final && !data.concluded_at ? (
-            <RehearingBlock data={data} rehearing={data.rehearing} canDecide={canAssign} held={offline || cached} onChanged={() => void reload()} />
+            <RehearingBlock data={data} rehearing={data.rehearing} canDecide={canAssign} held={offline || cached} onChanged={reload} />
           ) : null}
           {/* 第五十九批 M-1:罪目一行与审批流程那一块,只读;执行只在网页上,这里不画执行按钮。 */}
           <JudgmentFlowBlock data={data} onOpenFlow={onOpenFlow} />
@@ -591,7 +591,7 @@ function JudgmentDetail({
         me={me}
         reassignAsked={asked}
         onAsked={() => setAsked(true)}
-        onChanged={() => void reload()}
+        onChanged={reload}
         onWrite={() => scroll.current?.scrollToEnd({ animated: true })}
         onDesk={() => void Share.share({ message: deskUrl({ kind: "judgment", id }) }).catch(() => {})}
         onJudge={() => {

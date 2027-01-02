@@ -4,6 +4,8 @@
  * check passes; a cancelled check says 已取消, an unrecognised one 没有认出. Switch off: sent without asking.
  * Which call sites count as decisions is pinned by decisionsAreChecked.test.ts.
  */
+import { cityGodCasesApi } from "@soulledger/core/api/judgment";
+import { dispositionApi } from "@soulledger/core/api/disposition";
 import { platform } from "@soulledger/core/platform";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import * as LocalAuthentication from "expo-local-authentication";
@@ -203,6 +205,19 @@ describe("期满释放 after the check (phone QA 10-29c)", () => {
     await settle();
   });
 
+  // 「释放」 stayed live between the server's yes and the reload: a second round was asked for and refused.
+  it("released: 「释放」 does not open again until the term is read again", async () => {
+    await open();
+    (dispositionApi.list as jest.Mock).mockReturnValueOnce(new Promise(() => {}));
+    fireEvent.press(screen.getByTestId("soul-release-confirm"));
+    expect(await screen.findByText(translate("zh-Hans", "disposition.release_success"))).toBeTruthy();
+    await settle();
+    expect(screen.queryByTestId("soul-release-sheet")).toBeNull();
+    fireEvent.press(screen.getByTestId("soul-release"));
+    expect(screen.queryByTestId("soul-release-sheet")).toBeNull();
+    expect(mockRelease).toHaveBeenCalledTimes(1);
+  });
+
   it("sends only once the app is in front again: Android calls back while the prompt is closing", async () => {
     const listeners: ((s: string) => void)[] = [];
     const change = (s: string) => listeners.forEach((fn) => fn(s));
@@ -245,4 +260,19 @@ describe("a decision that got no answer says 网络错误, not the generic refus
     expect(screen.queryByText(translate("zh-Hans", generic))).toBeNull();
     await settle();
   });
+});
+
+it("城隍退回: neither 解送 nor 退回 opens again until the case is read again", async () => {
+  (cityGodCasesApi.returnCase as jest.Mock).mockResolvedValue({});
+  const settled = jest.fn();
+  renderOfficer(<CityGodCase id="cg-1" onSettled={settled} onDone={() => {}} />);
+  fireEvent.press(await screen.findByTestId("city-god-return"));
+  fireEvent.changeText(screen.getByTestId("city-god-note"), "籍贯不符");
+  (cityGodCasesApi.get as jest.Mock).mockReturnValueOnce(new Promise(() => {}));
+  fireEvent.press(screen.getByTestId("city-god-confirm"));
+  await waitFor(() => expect(settled).toHaveBeenCalledTimes(1));
+  await settle();
+  fireEvent.press(screen.getByTestId("city-god-send-on"));
+  fireEvent.press(screen.getByTestId("city-god-return"));
+  expect(screen.queryByTestId("city-god-confirm")).toBeNull();
 });

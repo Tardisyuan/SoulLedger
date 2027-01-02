@@ -87,6 +87,18 @@ describe("another soul's page", () => {
     await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.url === "/me/social/users/7/follow/")).toBe(true));
   });
 
+  it("two quick taps on 写信 open one conversation", async () => {
+    mockOpenDirect.mockReturnValue(new Promise(() => {}));
+    open({ is_following: true, is_followed_by: true, is_mutual: true });
+    fireEvent.press(await screen.findByTestId("profile-more"));
+    const letter = await screen.findByTestId("menu-letter");
+    act(() => {
+      fireEvent.press(letter);
+      fireEvent.press(letter);
+    });
+    expect(mockOpenDirect).toHaveBeenCalledTimes(1);
+  });
+
   it("they follow me: 回关 and 关注了你", async () => {
     open({ is_followed_by: true });
     expect(await screen.findByText("回关")).toBeTruthy();

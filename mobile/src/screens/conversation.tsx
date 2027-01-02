@@ -86,7 +86,7 @@ export function ConversationScreen({ id, landed }: { id: string; landed?: boolea
   // The draft lives in the Dock (R2): a keystroke re-renders the composer, not this screen and its thread.
   const toast = useToast();
   const [viewing, setViewing] = useState<number | null>(null);
-  const [picking, setPicking] = useState(false);
+  const { busy: picking, run: runPick } = useSubmit();
   /** `undefined`: not asked yet, or the status could not be read. `null`: the server says no mute is running. */
   const [mutedUntil, setMutedUntil] = useState<string | null | undefined>(undefined);
   const [mutedReason, setMutedReason] = useState<string | null>(null);
@@ -392,11 +392,9 @@ export function ConversationScreen({ id, landed }: { id: string; landed?: boolea
   // as the compressed file (the thing that is still there after a restart).
   const unfinished = pending.filter((o) => o.image && o.state !== "failed").length;
   const addImages = async () => {
-    if (picking) return;
     const room = CHAT_IMAGE_MAX - unfinished;
     if (room <= 0) return toast(tr("soul_app.circle.media.limit", { max: String(CHAT_IMAGE_MAX) }), "failure");
-    setPicking(true);
-    try {
+    await runPick(async () => {
       const got = await pickImages(room);
       if (got === null) return toast(tr("soul_app.circle.media.permission"), "failure");
       if (got.unreadable) {
@@ -406,9 +404,7 @@ export function ConversationScreen({ id, landed }: { id: string; landed?: boolea
       if (!got.images.length) return;
       const files = await Promise.all(got.images.map(compressWithSize));
       chat.sendImages(c, files.map(({ file, width, height }) => ({ ...file, width, height })));
-    } finally {
-      setPicking(false);
-    }
+    });
   };
 
   return (

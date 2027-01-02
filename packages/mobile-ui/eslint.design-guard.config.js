@@ -136,7 +136,7 @@ module.exports = (root) => {
       // 别的名字只认 `(true)`:`setDeleting(post)` 是「要删哪一条」,不是提交状态。
       // ponytail: 只认这几个名字的 setter;换个名字就看不见。
       "no-restricted-syntax": ["error", {
-        selector: ":matches(CallExpression[callee.name='setBusy'], CallExpression[callee.name=/^set(Saving|Submitting|Sending|Working|Deleting|Acting|Deciding|Opening|Starting|Sharing|Resending)$/][arguments.0.value=true])",
+        selector: ":matches(CallExpression[callee.name='setBusy'], CallExpression[callee.name=/^set(Saving|Submitting|Sending|Working|Deleting|Acting|Deciding|Opening|Starting|Sharing|Resending|Reading)$/][arguments.0.value=true])",
         message: "提交用 useSubmit 的 run(...)(packages/mobile-ui/src/useSubmit.ts),不要手写 busy:连点两下会发两次。",
       }],
     },

@@ -50,7 +50,7 @@ export function CityGodCase({ id, onSettled, onDone }: { id: string; onSettled: 
   if (state || !c) return <StateView state={state ?? "loading"} onRetry={() => void reload()} error={error} />;
 
   const open = c.city_god_status !== "SENT_ON" && canExecute;
-  const locked = !c.can_act || offline;
+  const locked = !c.can_act || offline || busy;
   const close = () => {
     setSheet(null);
     setFlagged(false);
@@ -65,14 +65,14 @@ export function CityGodCase({ id, onSettled, onDone }: { id: string; onSettled: 
       setFailure(null);
       // 解送 / 退回 are the city god's decision: the phone's own check first, when the officer keeps it on.
       return confirmedDecision(t("officer_app.biometric.prompt"), () => (sheet === "send" ? cityGodCasesApi.sendOn(id, note.trim()) : cityGodCasesApi.returnCase(id, note.trim())))
-        .then(() => {
+        .then(async () => {
           toast(t(sheet === "send" ? "cityGodCases.sent_on_toast" : "cityGodCases.returned_toast"), "success");
           if (sheet === "send") dropSendNote();
           else dropReturnNote();
           close();
           onSettled();
-          if (sheet === "send") onDone();
-          else void reload();
+          if (sheet === "send") return onDone();
+          await reload(); // 新状态到之前「解送 / 退回」不再收点击
         })
         .catch((e: unknown) => {
           const unconfirmed = notConfirmedKey(e);
@@ -92,7 +92,7 @@ export function CityGodCase({ id, onSettled, onDone }: { id: string; onSettled: 
           onSettled();
         })
         .catch((e: unknown) => toast(t(refusalKey(e)), "failure"))
-        .finally(() => void reload())
+        .then(() => reload())
     );
   };
 

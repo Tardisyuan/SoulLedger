@@ -271,11 +271,12 @@ export function LetterThread({
   const act = (call: () => Promise<unknown>, done: string, leave = false) => {
     void runAct(() =>
       call()
-        .then(() => {
+        .then(async () => {
           if (done) toast(done, "success");
           onSettled();
-          if (leave) onDone?.();
-          else void thread.reload();
+          if (leave) return onDone?.();
+          setSheet(null);
+          await thread.reload();
         })
         .catch(() => toast(t("officer_app.state.error_title"), "failure"))
         .finally(() => setSheet(null))

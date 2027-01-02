@@ -381,7 +381,7 @@ async function everyPage(load: (page: number) => Promise<PaginatedSoulCards>): P
 
 // ── find ───────────────────────────────────────────────────────────────
 
-type Lookup = { state: "idle" } | { state: "busy" } | { state: "found"; card: SoulChatLookupResult } | { state: "not_found" } | { state: "error"; key: string; params?: Record<string, string> };
+type Lookup = { state: "idle" } | { state: "found"; card: SoulChatLookupResult } | { state: "not_found" } | { state: "error"; key: string; params?: Record<string, string> };
 
 export function FindSoulScreen() {
   const { gutter } = useLayout();
@@ -395,6 +395,7 @@ export function FindSoulScreen() {
   const [circle, setCircle] = useState<{ card: SoulCard; mutual: boolean }[] | null | "error">(null);
   const [circleTry, setCircleTry] = useState(0);
   const { run } = useSubmit();
+  const { busy: finding, run: runFind } = useSubmit();
 
   useEffect(() => {
     let alive = true;
@@ -420,15 +421,17 @@ export function FindSoulScreen() {
   const find = async (typed = code) => {
     const normalized = normalizeCode(typed);
     if (!isCompleteCode(normalized)) return setLookup({ state: "error", key: "soul_app.chat.errors.invalid_code" });
-    setLookup({ state: "busy" });
-    try {
-      setLookup({ state: "found", card: await soulChatApi.lookup(normalized) });
-    } catch (error) {
-      const code = soulErrorCode(error);
-      // One sentence for every miss (1a rule 二): no such code, yourself, a past life, an officer.
-      if (code === "not_found") setLookup({ state: "not_found" });
-      else setLookup({ state: "error", ...soulChatErrorMessage(error) });
-    }
+    await runFind(async () => {
+      setLookup({ state: "idle" });
+      try {
+        setLookup({ state: "found", card: await soulChatApi.lookup(normalized) });
+      } catch (error) {
+        const code = soulErrorCode(error);
+        // One sentence for every miss (1a rule 二): no such code, yourself, a past life, an officer.
+        if (code === "not_found") setLookup({ state: "not_found" });
+        else setLookup({ state: "error", ...soulChatErrorMessage(error) });
+      }
+    });
   };
 
   // A soul found by code is opened with the lookup's one-time ticket, a soul from the circle by its id (decision 29).
@@ -466,7 +469,7 @@ export function FindSoulScreen() {
           maxLength={16}
           returnKeyType="search"
         />
-        <Button testID="find-submit" kind="secondary" title={tr("soul_app.chat.find.title")} busy={lookup.state === "busy"} onPress={() => void find()} />
+        <Button testID="find-submit" kind="secondary" title={tr("soul_app.chat.find.title")} busy={finding} onPress={() => void find()} />
         {lookup.state === "found" ? (
           <View testID="find-result" style={[styles.card, { borderColor: t.hair, backgroundColor: t.s1 }]}>
             <View style={styles.fill}>

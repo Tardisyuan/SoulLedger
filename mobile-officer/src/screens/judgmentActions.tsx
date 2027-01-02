@@ -58,8 +58,8 @@ export function JudgmentActionBar({
   /** 已请求改派:服务端的 `reassign_requested_at`,或本次撞到 429(见 `judgmentActionState`)。 */
   reassignAsked: boolean;
   onAsked: () => void;
-  /** 服务端接受了:调用方重新取案子。 */
-  onChanged: () => void;
+  /** 服务端接受了:调用方重新取案子,并把那次重取交回来 —— 新状态到之前,这一栏的按钮不再收点击。 */
+  onChanged: () => unknown;
   /** 「写评议」: 滚到评议区。 */
   onWrite: () => void;
   /** 「在电脑上继续」。 */
@@ -98,7 +98,7 @@ export function JudgmentActionBar({
       toast(t(doneKey, values), "success");
       setOverlay(null);
       after?.();
-      onChanged();
+      await onChanged();
       return true as const;
     });
   };
@@ -115,7 +115,7 @@ export function JudgmentActionBar({
         .undefer(data.id)
         .then(() => {
           toast(t("judgment.claim.done_undefer"), "success");
-          onChanged();
+          return onChanged();
         }, () => toast(t("officer_app.queue.claim_failed"), "failure"))
     );
   };
@@ -128,8 +128,8 @@ export function JudgmentActionBar({
       accessibilityRole="button"
       // Read out as words, not "horizontal ellipsis" (review 2026-11-01); the letter's ⋯ says the same.
       accessibilityLabel={t("officer_app.letter.more")}
-      accessibilityState={{ disabled: cached }}
-      disabled={cached}
+      accessibilityState={{ disabled: cached || busy }}
+      disabled={cached || busy}
       onPress={() => open("menu")}
       style={{ opacity: cached ? 0.4 : 1, width: 44, height: 44, alignItems: "center", justifyContent: "center", borderWidth: 1, borderRadius: radius.control, borderColor: theme.inkSubtle }}
     >
@@ -193,8 +193,8 @@ export function JudgmentActionBar({
             <ActionButton testID="judgment-undefer" kind="primary" busy={busy} disabled={held} accessibilityHint={hint} title={t("judgment.claim.undefer")} onPress={undefer} style={{ flex: 1 }} />
           ) : state === "mine" && canExecute && onJudge && !data.conclude_refusal ? (
             <>
-              <ActionButton testID="judgment-release" kind="outline" disabled={held} accessibilityHint={hint} title={t("officer_app.desk.release")} onPress={() => open("release")} />
-              <ActionButton testID="judgment-judge" kind="primary" disabled={held} accessibilityHint={hint} title={t("officer_app.seal.judge")} onPress={onJudge} style={{ flex: 1 }} />
+              <ActionButton testID="judgment-release" kind="outline" disabled={held || busy} accessibilityHint={hint} title={t("officer_app.desk.release")} onPress={() => open("release")} />
+              <ActionButton testID="judgment-judge" kind="primary" disabled={held || busy} accessibilityHint={hint} title={t("officer_app.seal.judge")} onPress={onJudge} style={{ flex: 1 }} />
             </>
           ) : state === "deferred" ? (
             <ActionButton testID="judgment-desk" kind="outline" title={t("officer_app.continue_on_desk")} onPress={onDesk} style={{ flex: 1 }} />
@@ -317,7 +317,7 @@ export function JudgmentActionBar({
           onDone={(name) => {
             toast(t("officer_app.reassign.done", { name }), "success");
             setOverlay(null);
-            onChanged();
+            void send(async () => void (await onChanged()));
           }}
         />
       ) : null}
