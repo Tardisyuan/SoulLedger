@@ -31,9 +31,9 @@
 ## Build & Test
 
 **工具链**
-- Node 版本见 `.nvmrc`(两份 package.json 要求 >= 20.9.0),先 `nvm use`。版本过低时 `packages/core` 的 vitest 报
+- Node 版本见 `.nvmrc`(24;两份 package.json 要求 24.x),先 `nvm use`。版本过低时 `packages/core` 的 vitest 报
   `'node:util' does not provide an export named 'styleText'`,不指向版本。
-- 装依赖用 npm 11:`npx -y npm@11 ci`(npm 10 会装出没有 `typescript` / `.bin` 的残树,退出码仍是 0)。
+- 装依赖用 npm 11(Node 24 自带):`npm ci`(更早的 Node 带的 npm 10 会装出没有 `typescript` / `.bin` 的残树,退出码仍是 0)。
   装完 `npm rebuild @parcel/watcher unrs-resolver fsevents @sentry/cli`,再 `git checkout -- package-lock.json`
   (`npm ci` 会删掉锁文件里的 `libc` 字段);只有有意改依赖时才提交锁文件。
 - 后端解释器是 `backend/.venv`(Python 3.11,与镜像和 CI 同一份锁),不是 PATH 上的 `python`:

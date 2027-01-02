@@ -2225,7 +2225,7 @@ class TestEndToEndOnAnotherMachine:
         assert proc.returncode == 0, proc.stdout + proc.stderr
         remote = (tmp_path / "remote-run").read_text()
         assert "PROJECTS='chromium'" in remote and "playwright test" in remote and "--retries=1" in remote, remote
-        assert "npm run build" in remote and "sl-gates-e2e:1" in remote and "flock" in remote, remote
+        assert "npm run build" in remote and "sl-gates-e2e:2" in remote and "flock" in remote, remote
         assert "$(echo $PROJECTS" in remote, "the loop must reach the remote unexpanded"
 
     def test_all_projects_run_in_one_playwright_call_summed_from_its_json(self, checkouts, tmp_path):
@@ -2285,7 +2285,7 @@ class TestRemoteTimeLimits:
         main = self._with_the_selector(checkouts[0])
         proc = self.gates._run(main, tmp_path)
         remote = (tmp_path / "remote-run").read_text()
-        assert "sl-gates-all:1 timeout -k 60 30m bash -c" in remote, remote
+        assert "sl-gates-all:2 timeout -k 60 30m bash -c" in remote, remote
         assert "whole suite" not in proc.stdout, proc.stdout
         self._locked_then_removed(remote, "exec bash scripts/run-gates.sh --prepush'", "run.lock", "sl-gates-")
 
@@ -2325,7 +2325,7 @@ class TestRemoteTimeLimits:
         main, _ = checkouts
         proc = self.e2e._run(main, tmp_path, "--e2e", remote_status=124)
         remote = (tmp_path / "remote-run").read_text()
-        assert "sl-gates-e2e:1 timeout -k 60 20m bash -c" in remote, remote
+        assert "sl-gates-e2e:2 timeout -k 60 20m bash -c" in remote, remote
         self._locked_then_removed(remote, "exit $rc'", "e2e.lock", "sl-e2e-")
         assert proc.returncode != 0 and "TIMED OUT" in proc.stdout and "GATES_REMOTE_E2E_TIMEOUT" in proc.stdout
 
@@ -2343,7 +2343,7 @@ class TestRemoteTimeLimits:
         main, _ = checkouts
         proc = self._demo(main, tmp_path, "scripts/demo-e2e-inner.sh", status=124)
         remote = (tmp_path / "remote-run").read_text()
-        assert "sl-gates-e2e:1 timeout -k 60 25m bash /app/scripts/demo-e2e-inner.sh" in remote, remote
+        assert "sl-gates-e2e:2 timeout -k 60 25m bash /app/scripts/demo-e2e-inner.sh" in remote, remote
         self._locked_then_removed(remote, "demo-e2e-inner.sh;", "e2e.lock", "sl-demo-", first_fd=8)
         # demo-serve.lock first, then e2e.lock: what it shares with a demo server (.next, sl_demo_record).
         assert remote.rstrip().endswith(") 8>/srv/appdata/sl-gates/demo-serve.lock 9>/srv/appdata/sl-gates/e2e.lock"), remote
@@ -2615,7 +2615,7 @@ class TestTheWindowsPcTakesARunOnlyWhenUnraidIsFull:
         assert proc.returncode == 0, proc.stdout + proc.stderr
         assert "flock -n /srv/appdata/sl-gates/e2e.lock true" in log, log
         assert "slot: fake-win (fake-host e2e.lock busy, win idle)" in proc.stdout, proc.stdout
-        assert "win_watch sl-e2e-" in remote and "sl-gates-e2e:1" in remote, remote
+        assert "win_watch sl-e2e-" in remote and "sl-gates-e2e:2" in remote, remote
         assert remote.rstrip().endswith("8>/srv/sl-gates/run.2.lock 9>/srv/sl-gates/run.lock"), "E2E on the PC must take both gate locks"
         assert "flock -n 8 || { echo" in remote, remote
 
@@ -3397,7 +3397,7 @@ exit 0
         `timeout` is the container's own command (30 minutes; MOBILE_REMOTE_TIMEOUT overrides)."""
         proc, (build,) = self._build(tmp_path, build_status=124)
         assert build.startswith("flock -n 9 || { echo ") and "; flock 9; } || exit 1; docker run --rm --init --name sl-android-mobile-" in build, build
-        assert "sl-mobile-android:1 timeout -k 60 30m bash -c '" in build, build
+        assert "sl-mobile-android:2 timeout -k 60 30m bash -c '" in build, build
         name = re.search(r"--name (sl-android-mobile-\S+)", build).group(1)
         assert build.rstrip().endswith(f"; rc=$?; docker rm -f {name} >/dev/null 2>&1; exit $rc ) 9>/srv/appdata/sl-gates/android/build.lock"), build[-300:]
         assert proc.returncode == 1 and "TIMED OUT" in proc.stdout and "MOBILE_REMOTE_TIMEOUT" in proc.stdout, proc.stdout
@@ -3808,7 +3808,7 @@ class TestTestsOnTheGateHosts:
         main, _ = checkouts
         self._here(main, tmp_path, "--tests", "tests/a.py")
         remote = (tmp_path / "remote-run").read_text()
-        assert "sl-gates-all:1 timeout -k 60 20m bash -c" in remote, remote
+        assert "sl-gates-all:2 timeout -k 60 20m bash -c" in remote, remote
         pid = re.search(r"--tests-from (\.sl-tests-\d+)'", remote).group(1)
         TestRemoteTimeLimits._locked_then_removed(remote, f"--tests-from {pid}'", "run.lock", "sl-gates-")
 

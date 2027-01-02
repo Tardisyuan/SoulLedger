@@ -14,7 +14,7 @@
 
 # ── THE REMOTE MACHINE (GATES_REMOTE): shared by the delegated gates and --e2e ─────────────────
 RDIR="${GATES_REMOTE_DIR:-/srv/appdata/sl-gates}"
-RIMG="${GATES_REMOTE_IMAGE:-sl-gates-all:1}"
+RIMG="${GATES_REMOTE_IMAGE:-sl-gates-all:2}"
 RID="$(basename "$ROOT")-$(printf '%s' "$ROOT" | shasum | cut -c1-8)"
 RWORK="$RDIR/work/$RID"
 # remote_sync — this tree to $GATES_REMOTE:$RWORK. Owned by the remote user, not this machine's uid:

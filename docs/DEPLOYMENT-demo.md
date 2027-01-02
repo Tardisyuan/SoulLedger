@@ -33,7 +33,7 @@ Anything the recording does not know reads as empty and logs a `console.info("[d
 3. `frontend/vercel.json` already sets the framework, the install command (`npx npm@11 ci` from the repo root: npm 10
    installs a broken tree from this lockfile, see `CLAUDE.md`) and `NEXT_PUBLIC_DEMO_MODE=1`. Add no other environment
    variables. In particular no `NEXT_PUBLIC_API_URL` and no Sentry DSN.
-4. **Node.js Version**: 22.x. `.nvmrc` says 20.19.5 for this machine; the repo's gates are also green on 22.
+4. **Node.js Version**: 24.x, from `engines` in `frontend/package.json` (it wins over the project setting).
 5. Deploy. `next.config.js` turns `output: "standalone"` off in demo mode, and `proxy.ts` runs as Vercel's middleware.
 
 To look at a demo build by hand, on the gates' machine:

@@ -19,7 +19,7 @@ PREPUSH_ENV="$(prepush_env)"
 : "${GATES_REMOTE:?GATES_REMOTE is not set (.prepush.env): the demo is never recorded on this machine}"
 RDIR="${GATES_REMOTE_DIR:-/srv/appdata/sl-gates}"
 RWORK="$RDIR/work/demo-$(printf '%s' "$ROOT" | shasum | cut -c1-8)"
-IMG="${DEMO_IMAGE:-sl-gates-e2e:1}"
+IMG="${DEMO_IMAGE:-sl-gates-e2e:2}"
 
 # --auto (2026-11-12, user decision): `scripts/demo-remote.sh --auto scripts/demo-e2e-inner.sh` runs the demo E2E
 # only when the change can reach it, like `run-gates.sh --e2e=auto`. The change list is the selective gates':

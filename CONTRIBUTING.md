@@ -21,7 +21,7 @@ The maintainer works alone. Expect a first reply within a week. If two weeks pas
 
 ## Setting up
 
-The short path needs Python 3.11 (with [`uv`](https://docs.astral.sh/uv/)) and Node.js ≥ 20.9 (`nvm use`
+The short path needs Python 3.11 (with [`uv`](https://docs.astral.sh/uv/)) and Node.js 24 (`nvm use`
 reads `.nvmrc`). No Docker, PostgreSQL or Redis.
 
 ```bash

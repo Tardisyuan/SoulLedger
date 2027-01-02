@@ -257,7 +257,7 @@ if [ -n "$E2E" ]; then
             fi
         fi
     fi
-    EIMG="${GATES_REMOTE_E2E_IMAGE:-sl-gates-e2e:1}"
+    EIMG="${GATES_REMOTE_E2E_IMAGE:-sl-gates-e2e:2}"
     win_route e2e "$EIMG" || :  # THE WINDOWS PC, scripts/gates-remote.sh
     # Its own synced tree and its own lock: it neither waits for nor rsyncs under a gate run (§13.8).
     RWORK="$RDIR/work/$RID-e2e"

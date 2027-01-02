@@ -148,7 +148,7 @@ somebody else's arithmetic. The web page renders each shape differently
 
 ## Quick start
 
-Python 3.11 (with `uv`) and Node.js ≥ 20.9 (`.nvmrc`). No Docker, PostgreSQL or Redis needed for this path.
+Python 3.11 (with `uv`) and Node.js 24 (`.nvmrc`). No Docker, PostgreSQL or Redis needed for this path.
 
 ```bash
 # back end: SQLite fallback, http://localhost:8000/api/v1/

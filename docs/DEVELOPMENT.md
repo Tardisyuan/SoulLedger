@@ -138,7 +138,7 @@ affected rows with ⊘/△ and offers a one-click filter for them.
 
 ## Quick start
 
-**Prerequisites:** Python 3.11+ (with `uv`), Node.js ≥ 20.9 (root `.nvmrc`), and Docker
+**Prerequisites:** Python 3.11+ (with `uv`), Node.js 24 (root `.nvmrc`), and Docker
 if you want PostgreSQL and Redis locally.
 
 ### Backend
@@ -161,7 +161,7 @@ runs without it.
 
 ### Frontend
 
-> **Node ≥ 20.9** (`frontend/package.json` `engines`). Next 16 requires it at build
+> **Node 24** (`frontend/package.json` `engines`). Next 16 requires it at build
 > time, and `eslint.config.mjs` derives its root from `import.meta.url`. On Node 18
 > this lint config once **crashed during rule loading and exited 2** — and exit 2 is
 > indistinguishable from 0 once it passes through a pipe. If `npm run lint` behaves
@@ -179,9 +179,9 @@ runs without it.
 > there, did nothing, and looked like it was working.
 
 ```bash
-# Repository root. Use npm 11, not the npm 10 that ships with nvm's node 20 (it exits 0
-# yet installs no typescript and no .bin); measured 2026-09-17
-npx -y npm@11 ci
+# Repository root, with the npm 11 that node 24 ships (npm 10 exits 0 yet installs no typescript
+# and no .bin; measured 2026-09-17)
+npm ci
 npm rebuild @parcel/watcher unrs-resolver fsevents @sentry/cli   # npm 11 skips install scripts
 git checkout -- package-lock.json   # npm ci strips the lockfile's libc fields; restore it
 npm run dev --workspace frontend   # already pins PORT=3333

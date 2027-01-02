@@ -125,7 +125,7 @@ flowchart LR
 
 ## 快速启动
 
-需要 Python 3.11（配 `uv`）和 Node.js ≥ 20.9（见 `.nvmrc`）。这条路径不需要 Docker、PostgreSQL 或 Redis。
+需要 Python 3.11（配 `uv`）和 Node.js 24（见 `.nvmrc`）。这条路径不需要 Docker、PostgreSQL 或 Redis。
 
 ```bash
 # 后端，回落 SQLite：http://localhost:8000/api/v1/

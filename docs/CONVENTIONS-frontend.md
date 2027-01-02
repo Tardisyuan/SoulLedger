@@ -567,7 +567,7 @@ Playwright 三个 project：chromium / firefox / **mobile-chrome = Pixel 5（393
 ## 12. 门禁与测试
 
 ```bash
-nvm use                                    # node >= 20.9.0，.nvmrc 钉 20.19.5
+nvm use                                    # node 24，.nvmrc 钉 24.24.0
 cd frontend && npx tsc --noEmit
 cd frontend && npm run lint                # = eslint . --max-warnings 0
 cd frontend && npm run build

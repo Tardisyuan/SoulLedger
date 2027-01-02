@@ -1,7 +1,7 @@
 {
   "name": "soul-ledger-frontend",
   "engines": {
-    "node": ">=20.9.0 <23"
+    "node": ">=24 <25"
   },
   "version": "0.1.0",
   "private": true,
@@ -46,7 +46,7 @@
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.2",
     "@types/jest": "^30.0.0",
-    "@types/node": "^20.14.11",
+    "@types/node": "^24.0.0",
     "@types/react": "~19.2.2",
     "@types/react-dom": "~19.2.2",
     "@typescript-eslint/eslint-plugin": "^8.59.3",

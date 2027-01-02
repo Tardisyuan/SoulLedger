@@ -274,7 +274,7 @@ t("nav.greeting", { username: user.username })
 
 ### 前端
 
-0. **先确认 node ≥ 20.9.0**（仓库根有 `.nvmrc`，`nvm use`）。默认 PATH 上是
+0. **先确认 node 是 24.x**（仓库根有 `.nvmrc`，`nvm use`）。默认 PATH 上是
    v18.20.8，`next build` 会直接拒绝，而 `packages/core` 的 vitest 报的是一句
    不提版本的 `SyntaxError: … styleText`。
 1. `npm run build` — 必须 RC 0
