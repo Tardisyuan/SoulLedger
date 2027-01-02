@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useSyncExternalStore } from "react";
+import { readStored, removeStored, writeStored } from "@/src/lib/browserStorage";
 
 /**
  * 「单字母快捷键」总开关(WCAG 2.1.4):关掉后所有单个可打印字符的快捷键(1–4、J/K、S、W、C…)不再接;
@@ -10,19 +11,12 @@ import { useEffect, useRef, useSyncExternalStore } from "react";
 export const SINGLE_KEYS_STORAGE_KEY = "soulledger_single_key_shortcuts";
 const listeners = new Set<() => void>();
 export function singleKeyShortcutsEnabled(): boolean {
-  try {
-    return localStorage.getItem(SINGLE_KEYS_STORAGE_KEY) !== "off";
-  } catch {
-    return true;
-  }
+  return readStored("local", SINGLE_KEYS_STORAGE_KEY) !== "off";
 }
 export function setSingleKeyShortcuts(on: boolean): void {
-  try {
-    if (on) localStorage.removeItem(SINGLE_KEYS_STORAGE_KEY);
-    else localStorage.setItem(SINGLE_KEYS_STORAGE_KEY, "off");
-  } catch {
-    // 存储被禁:本次会话内无处记,开关不生效,也不报错。
-  }
+  // 存储被禁:本次会话内无处记,开关不生效,也不报错。
+  if (on) removeStored("local", SINGLE_KEYS_STORAGE_KEY);
+  else writeStored("local", SINGLE_KEYS_STORAGE_KEY, "off");
   listeners.forEach((fn) => fn());
 }
 export function useSingleKeyShortcuts(): boolean {

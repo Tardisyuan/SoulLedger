@@ -16,6 +16,7 @@ import { useTenant } from "@/src/contexts/TenantContext";
 import { LoginShell } from "@/src/components/auth/LoginShell";
 import { Avatar } from "@/src/components/social/Avatar";
 import { CIVILIZATION_MARK } from "@/src/lib/civilizationIdentity";
+import { readStored, writeStored } from "@/src/lib/browserStorage";
 import { defaultViewRoute } from "@/src/lib/defaultView";
 import { storeMfaPending } from "@/src/lib/mfaPending";
 import { rememberReturnTo, takeReturnTo } from "@/src/lib/returnTo";
@@ -79,19 +80,11 @@ type LoginFailure =
   | { kind: "network" };
 
 function readLastTenant(): string | null {
-  try {
-    return localStorage.getItem(LAST_TENANT_KEY);
-  } catch {
-    return null;
-  }
+  return readStored("local", LAST_TENANT_KEY);
 }
 
 function writeLastTenant(code: string | undefined): void {
-  try {
-    if (code) localStorage.setItem(LAST_TENANT_KEY, code);
-  } catch {
-    // Storage disabled: the rows simply go unmarked next time.
-  }
+  if (code) writeStored("local", LAST_TENANT_KEY, code);
 }
 
 /**
@@ -222,7 +215,7 @@ function PasswordLogin() {
     rememberReturnTo(params.get("redirect"));
     // The session ended under them (6-小22): sent here by a 401 (`expired`), or by `proxy.ts` because the sign-in
     // cookie ran out -- told apart from a first visit by the account this browser still holds from last time.
-    setExpired(params.get("expired") === "1" || (params.has("redirect") && window.localStorage.getItem("soulledger_user") !== null));
+    setExpired(params.get("expired") === "1" || (params.has("redirect") && readStored("local", "soulledger_user") !== null));
     // From a landing card: this civilization's colour until a sign-in decides the real one.
     const civ = params.get("civ");
     if (civ && ["cn", "eu", "eg", "gr"].includes(civ)) document.documentElement.dataset.civ = civ;

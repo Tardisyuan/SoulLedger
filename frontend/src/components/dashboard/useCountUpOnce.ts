@@ -2,24 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import { HIGHLIGHT_MS } from "@/src/hooks/useRowTransitions";
+import { readStoredJson, writeStored } from "@/src/lib/browserStorage";
 
 const EMPTY: ReadonlySet<string> = new Set();
 
 const read = (key: string): Record<string, number> | null => {
-  try {
-    const raw = window.sessionStorage.getItem(key);
-    const v: unknown = raw === null ? null : JSON.parse(raw);
-    return v && typeof v === "object" ? (v as Record<string, number>) : null;
-  } catch {
-    return null;
-  }
-};
-const write = (key: string, v: Record<string, number>) => {
-  try {
-    window.sessionStorage.setItem(key, JSON.stringify(v));
-  } catch {
-    // 写不进(隐私模式、配额):下次进来读不到,照第一次滚 —— 多滚一次,不丢数。
-  }
+  const v = readStoredJson("session", key);
+  return v && typeof v === "object" ? (v as Record<string, number>) : null;
 };
 
 /**
@@ -28,7 +17,7 @@ const write = (key: string, v: Record<string, number>) => {
  * - 会话里某个数变了 —— 这一屏开着时重取到新值,或上次看过之后再进来时不同 —— 不从 0 重滚,那一格挂表格「行变更」
  *   同一个提示 `animate-row-changed`(墨 10%,停 1.6 秒、淡 0.4 秒),`HIGHLIGHT_MS` 后摘掉。
  * - 记在 sessionStorage(`soulledger.countup.<scope>`,上次看到的各个数;有这一条 = 本会话滚过了)。
- *   读写都包 try/catch:读不到就当第一次,照旧滚。
+ *   读不到、写不进(隐私模式、配额)就当第一次,照旧滚。
  * 减少动态效果:滚动由 globals.css 压成终态,这里不另管;变更提示照旧给(它是信息,见 useRowTransitions)。
  *
  * `values` 里 null / undefined(还在取、没有数)的不算,也不记;全是空的那一次什么都不写,数据没到之前离开不算「滚过了」。
@@ -49,7 +38,7 @@ export function useCountUpOnce(scope: string, values: Record<string, number | nu
     const before = seen.current ?? read(key) ?? {};
     const moved = known.filter(([k, v]) => k in before && before[k] !== v).map(([k]) => k);
     seen.current = { ...before, ...Object.fromEntries(known) };
-    write(key, seen.current);
+    writeStored("session", key, JSON.stringify(seen.current));
     if (!moved.length) return;
     setChanged(new Set(moved));
     window.clearTimeout(timer.current);

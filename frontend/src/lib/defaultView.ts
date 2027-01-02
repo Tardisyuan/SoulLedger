@@ -12,6 +12,7 @@
  * Nothing writes the key any more.
  */
 import { authApi, type DefaultView } from "@soulledger/core/api";
+import { readStored, removeStored } from "@/src/lib/browserStorage";
 import { loadOnboarded } from "@/src/lib/onboarded";
 import { landingFor } from "@/src/lib/doors";
 import { isAdminRole } from "@soulledger/core/api/perm";
@@ -30,20 +31,12 @@ const ROUTES: Record<DefaultView, string> = {
 const ADMIN_LEDGER = "/desk/overview";
 
 function readLegacy(): DefaultView | null {
-  try {
-    const saved = localStorage.getItem(DEFAULT_VIEW_KEY);
-    return saved === "operator" || saved === "admin" ? saved : null;
-  } catch {
-    return null;
-  }
+  const saved = readStored("local", DEFAULT_VIEW_KEY);
+  return saved === "operator" || saved === "admin" ? saved : null;
 }
 
 function clearLegacy(): void {
-  try {
-    localStorage.removeItem(DEFAULT_VIEW_KEY);
-  } catch {
-    // Storage disabled: there is nothing there to clear either.
-  }
+  removeStored("local", DEFAULT_VIEW_KEY);
 }
 
 /**

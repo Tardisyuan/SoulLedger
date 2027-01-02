@@ -1,3 +1,5 @@
+import { readStored, removeStored, writeStored } from "@/src/lib/browserStorage";
+
 /**
  * 登录后回原页(便利性审查 2026-11-15 W1)。会话过期时被送回 /login 的那一页记在 sessionStorage,
  * 登录(或两步验证)成功后读一次、立即删掉,去那里;没有或不合格就走 `defaultViewRoute`。
@@ -32,28 +34,17 @@ export function safeReturnTo(path: string | null | undefined): string | null {
 export function rememberReturnTo(path: string | null | undefined): void {
   const safe = safeReturnTo(path);
   if (!safe) return;
-  try {
-    sessionStorage.setItem(RETURN_TO_KEY, safe);
-  } catch {
-    // Storage disabled: sign-in lands on the default view, as before.
-  }
+  // Storage disabled: sign-in lands on the default view, as before.
+  writeStored("session", RETURN_TO_KEY, safe);
 }
 
 /** 读一次就删;读出来的再校验一遍(sessionStorage 别的脚本也写得进)。 */
 export function takeReturnTo(): string | null {
-  try {
-    const stored = sessionStorage.getItem(RETURN_TO_KEY);
-    sessionStorage.removeItem(RETURN_TO_KEY);
-    return safeReturnTo(stored);
-  } catch {
-    return null;
-  }
+  const stored = readStored("session", RETURN_TO_KEY);
+  removeStored("session", RETURN_TO_KEY);
+  return safeReturnTo(stored);
 }
 
 export function clearReturnTo(): void {
-  try {
-    sessionStorage.removeItem(RETURN_TO_KEY);
-  } catch {
-    // nothing to clear
-  }
+  removeStored("session", RETURN_TO_KEY);
 }

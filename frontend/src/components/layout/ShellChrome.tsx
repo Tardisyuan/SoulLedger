@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { civilHour, type HourCiv } from "@soulledger/core/domain/civilHours";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { useTenant } from "@/src/contexts/TenantContext";
+import { readStored, writeStored } from "@/src/lib/browserStorage";
 import { civSkinOf } from "@/src/lib/civSkin";
 import { Segmented } from "@/src/components/ui/Segmented";
 import { pad2 } from "@soulledger/core/domain/dates";
@@ -67,11 +68,7 @@ export type Density = "comfortable" | "compact";
 export function useDensity(): [Density, (d: Density) => void] {
   const [density, setDensityState] = useState<Density>("comfortable");
   useEffect(() => {
-    try {
-      if (window.localStorage.getItem(DENSITY_KEY) === "compact") setDensityState("compact");
-    } catch {
-      /* storage blocked */
-    }
+    if (readStored("local", DENSITY_KEY) === "compact") setDensityState("compact");
   }, []);
   useEffect(() => {
     const root = document.documentElement;
@@ -83,11 +80,7 @@ export function useDensity(): [Density, (d: Density) => void] {
   }, [density]);
   const setDensity = useCallback((d: Density) => {
     setDensityState(d);
-    try {
-      window.localStorage.setItem(DENSITY_KEY, d);
-    } catch {
-      /* storage blocked: lasts for this page */
-    }
+    writeStored("local", DENSITY_KEY, d);
   }, []);
   return [density, setDensity];
 }

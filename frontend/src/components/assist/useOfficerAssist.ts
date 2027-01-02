@@ -16,6 +16,7 @@ import {
 import { officerAssistKeys } from "@soulledger/core/query_keys";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { useTenant } from "@/src/contexts/TenantContext";
+import { readStored, removeStored, writeStored } from "@/src/lib/browserStorage";
 import { webStreamFetch } from "./StreamingText";
 
 /**
@@ -65,23 +66,6 @@ export interface OfficerAssistThread {
 
 const EMPTY: OfficerAssistThread = { id: null, messages: [] };
 
-function readStore(store: () => Storage, key: string): boolean {
-  try {
-    return store().getItem(key) === "1";
-  } catch {
-    return false;
-  }
-}
-
-function writeStore(store: () => Storage, key: string, on: boolean) {
-  try {
-    if (on) store().setItem(key, "1");
-    else store().removeItem(key);
-  } catch {
-    // storage unavailable (private mode): the state just does not outlive the tab
-  }
-}
-
 export function useOfficerAssist(wide: boolean) {
   const { t } = useI18n();
   const { user } = useTenant();
@@ -129,8 +113,8 @@ export function useOfficerAssist(wide: boolean) {
   useEffect(() => {
     if (userId === null) return;
     // After mount, not during render: storage does not exist on the server.
-    setHidden(readStore(() => sessionStorage, OFF_KEY(userId)));
-    if (wide && readStore(() => localStorage, OPEN_KEY(userId))) setOpen(true);
+    setHidden(readStored("session", OFF_KEY(userId)) === "1");
+    if (wide && readStored("local", OPEN_KEY(userId)) === "1") setOpen(true);
     return () => {
       waiting.current?.abort();
       waiting.current = null;
@@ -166,7 +150,7 @@ export function useOfficerAssist(wide: boolean) {
     focusNext.current = "input";
     setOpen(true);
     setUnseen(false);
-    if (userId !== null) writeStore(() => localStorage, OPEN_KEY(userId), true);
+    if (userId !== null) writeStored("local", OPEN_KEY(userId), "1");
     // Resume a 30-minute-fresh conversation from this page (A4) — the server
     // would continue it anyway, and an empty panel over a continued thread misleads.
     if (waiting.current || thread.messages.length > 0 || thread.id || failure) return;
@@ -184,10 +168,10 @@ export function useOfficerAssist(wide: boolean) {
     focusNext.current = "entry";
     setOpen(false);
     setView("chat");
-    if (userId !== null) writeStore(() => localStorage, OPEN_KEY(userId), false);
+    if (userId !== null) removeStored("local", OPEN_KEY(userId));
     if (failure?.kind === "not_configured" || failure?.kind === "turned_off") {
       setHidden(true);
-      if (userId !== null) writeStore(() => sessionStorage, OFF_KEY(userId), true);
+      if (userId !== null) writeStored("session", OFF_KEY(userId), "1");
     }
   }, [failure, userId]);
 
