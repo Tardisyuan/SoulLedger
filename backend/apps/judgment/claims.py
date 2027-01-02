@@ -238,14 +238,13 @@ def assert_may_edit(judgment: Judgment, request, what: str) -> None:
         raise NotClaimantError(judgment)
     from apps.audit.models import AuditAction
     from apps.audit.signals import write_audit_row
-    from apps.core.client_ip import get_client_ip
 
     write_audit_row(
         tenant_id=judgment.tenant_id, user=user, action=AuditAction.UPDATE, resource="judgment.claim_override",
         resource_id=str(judgment.pk),
         description=f"越过认领人编辑:{judgment.case_number} {what}"[:500],
         changes={"claimed_by": judgment.claimed_by_id, "action": what},
-        ip_address=get_client_ip(request), user_agent=request.META.get("HTTP_USER_AGENT", "")[:500],
+        request=request,
     )
 
 

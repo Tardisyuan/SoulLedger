@@ -440,7 +440,6 @@ class SoulViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUserViewSetM
         """
         from apps.audit.models import AuditAction
         from apps.audit.signals import write_audit_row
-        from apps.core.client_ip import get_client_ip
 
         try:
             results, tenant = self._import_rows(request)
@@ -461,8 +460,7 @@ class SoulViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUserViewSetM
                     "created": len(results),
                     "filename": request.data["file"].name[:200],
                 },
-                ip_address=get_client_ip(request) or "",
-                user_agent=request.META.get("HTTP_USER_AGENT", "")[:500],
+                request=request,
                 description=f"CSV import of {len(results)} souls",
             )
         return Response({"created": len(results), "batch_id": batch}, status=status.HTTP_201_CREATED)
@@ -519,7 +517,6 @@ class SoulViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUserViewSetM
         """
         from apps.audit.models import AuditAction
         from apps.audit.signals import write_audit_row
-        from apps.core.client_ip import get_client_ip
 
         try:
             data, souls = self._region_upload(request)
@@ -541,8 +538,7 @@ class SoulViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUserViewSetM
                             "skipped": len(skipped),
                             "filename": request.data["file"].name[:200],
                         },
-                        ip_address=get_client_ip(request) or "",
-                        user_agent=request.META.get("HTTP_USER_AGENT", "")[:500],
+                        request=request,
                         description=f"CSV origin_region update of {updated} souls",
                     )
         except _ImportRefusedError as refused:

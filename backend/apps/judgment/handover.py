@@ -120,7 +120,6 @@ def preview(source, target, tenant_id, actor=None) -> dict:
 def commit(source, target, tenant_id, *, actor, request=None) -> dict:
     from apps.audit.models import AuditAction
     from apps.audit.signals import write_audit_row
-    from apps.core.client_ip import get_client_ip
 
     _assert_people(source, target, tenant_id)  # 预览可以没有接手人,提交不行
     summary = preview(source, target, tenant_id, actor)
@@ -167,8 +166,7 @@ def commit(source, target, tenant_id, *, actor, request=None) -> dict:
             tenant_id=tenant_id, user=actor, action=AuditAction.EXECUTE, resource="officer_handover",
             resource_id=str(source.pk), description=f"officer handover {source.username} -> {target.username}",
             changes={"from": source.pk, "to": target.pk, **moved},
-            ip_address=get_client_ip(request) if request is not None else None,
-            user_agent=request.META.get("HTTP_USER_AGENT", "")[:500] if request is not None else "",
+            request=request,
         )
         _notify_after_commit(target, actor, source, moved)
     counts = {k: len(v) for k, v in moved.items()}

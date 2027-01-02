@@ -37,7 +37,6 @@ from apps.audit.models import AuditAction
 from apps.audit.signals import write_audit_row
 from apps.authentication.impersonation_models import Impersonation
 from apps.authentication.signin_sessions import SID_CLAIM, is_revoked
-from apps.core.client_ip import get_client_ip
 from apps.core.tenant import ADMIN_ROLES
 
 IMP_BY, IMP_ID, IMP_EXP = "imp_by", "imp_id", "imp_exp"
@@ -214,8 +213,7 @@ def _audit(record, action, request, *, description, changes):
         tenant=record.hall if record.hall_id else actor.tenant, user=actor, action=action,
         resource=resource, resource_id=resource_id,
         description=description[:500], changes=changes,
-        ip_address=get_client_ip(request) if request is not None else None,
-        user_agent=request.META.get("HTTP_USER_AGENT", "")[:500] if request is not None else "",
+        request=request,
     )
 
 

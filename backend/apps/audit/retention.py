@@ -116,5 +116,6 @@ def prune_logs(tenant=None, *, now=None, batch_size: int = BATCH_SIZE) -> dict:
                 f"{result['login_deleted']} login rows"
             ),
             changes=result,
+            request=None,
         )
     return result

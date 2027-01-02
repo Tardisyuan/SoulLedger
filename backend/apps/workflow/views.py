@@ -10,7 +10,6 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import ErrorDetail, MethodNotAllowed, ValidationError
 from rest_framework.response import Response
 
-from apps.core.client_ip import get_client_ip
 from apps.core.exports import export_csv
 from apps.core.mixins import TenantCreateMixin, TenantQuerySetMixin
 from apps.core.permissions import CodenamePermission, TenantPermission
@@ -562,8 +561,7 @@ class ApprovalWorkflowViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, Tenan
                         "judgment": str(judgment.pk) if judgment else None,
                         "reason": reason,
                     },
-                    ip_address=get_client_ip(request),
-                    user_agent=request.META.get("HTTP_USER_AGENT", "")[:500],
+                    request=request,
                 )
         except ValueError as e:
             return problem(status.HTTP_400_BAD_REQUEST, getattr(e, "code", "invalid_case_type"), str(e))
@@ -631,8 +629,7 @@ class ApprovalWorkflowViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, Tenan
                 "reason": reason,
                 "advanced_to": str(workflow.current_node_id) if workflow.current_node_id else None,
             },
-            ip_address=get_client_ip(request),
-            user_agent=request.META.get("HTTP_USER_AGENT", "")[:500],
+            request=request,
         )
         return Response(ApprovalWorkflowSerializer(workflow, context={"request": request}).data)
 
@@ -692,8 +689,7 @@ class ApprovalWorkflowViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, Tenan
                 "reason": reason,
                 "advanced_to": str(getattr(workflow.current_node, "id", "")) or None,
             },
-            ip_address=get_client_ip(request),
-            user_agent=request.META.get("HTTP_USER_AGENT", "")[:500],
+            request=request,
         )
 
         return Response(ApprovalWorkflowSerializer(workflow, context={"request": request}).data)
@@ -728,8 +724,7 @@ class ApprovalWorkflowViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, Tenan
                 description=f"结束流程：{getattr(node, 'node_name', '-')} — {reason}"[:500],
                 changes={"stopped_at": str(getattr(node, "id", "")) or None,
                          "stopped_at_name": getattr(node, "node_name", None), "reason": reason},
-                ip_address=get_client_ip(request),
-                user_agent=request.META.get("HTTP_USER_AGENT", "")[:500],
+                request=request,
             )
         return Response(ApprovalWorkflowSerializer(workflow, context={"request": request}).data)
 

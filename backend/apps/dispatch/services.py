@@ -841,6 +841,7 @@ class DispatchService:
             resource_id=str(record.id) if record else str(locked.pk),
             changes={"soul_tenant": [residence.code, home.code], "trigger": trigger},
             description=f"暂居结束({trigger}):{locked.name} {residence.code} → {home.code} {reason}"[:500],
+            request=None,
         )
 
     @staticmethod

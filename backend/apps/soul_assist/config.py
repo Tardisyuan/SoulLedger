@@ -410,13 +410,11 @@ def redact_url(url):
 
 def audit(user, description, changes, request=None, resource_id="config"):
     from apps.audit.signals import write_audit_row
-    from apps.core.client_ip import get_client_ip
 
     write_audit_row(
         tenant=None, user=user, action="UPDATE", resource=AUDIT_RESOURCE, resource_id=resource_id,
         description=description[:500], changes=changes,
-        ip_address=get_client_ip(request) if request is not None else None,
-        user_agent=request.META.get("HTTP_USER_AGENT", "")[:500] if request is not None else "",
+        request=request,
     )
 
 

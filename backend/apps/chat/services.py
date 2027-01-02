@@ -102,7 +102,6 @@ def audit(action, conversation, description, *, actor=None, request=None):
     """
 
     from apps.audit.signals import write_audit_row
-    from apps.core.client_ip import get_client_ip
 
     # The audit signals' own write: on the master of the conversation's hall, the user by id (an instance assigned to
     # the row asks the router, NoShardContext for SYSTEM_ADMIN while civilizations write to their shards).
@@ -113,8 +112,7 @@ def audit(action, conversation, description, *, actor=None, request=None):
         resource="chat_conversation",
         resource_id=str(conversation.id),
         description=description[:500],
-        ip_address=get_client_ip(request) if request is not None else None,
-        user_agent=request.META.get("HTTP_USER_AGENT", "")[:500] if request is not None else "",
+        request=request,
     )
 
 
@@ -769,14 +767,12 @@ def decline_request(account, conversation_id, *, request=None):
 def _block_audit(action, account, block, description, request):
 
     from apps.audit.signals import write_audit_row
-    from apps.core.client_ip import get_client_ip
 
     hall = account.soul.tenant_id
     write_audit_row(  # as `audit` above
         tenant_id=hall, user_id=account.user_id, action=action, resource="chat_block",
         resource_id=str(block.pk), description=description,
-        ip_address=get_client_ip(request) if request is not None else None,
-        user_agent=request.META.get("HTTP_USER_AGENT", "")[:500] if request is not None else "",
+        request=request,
     )
 
 

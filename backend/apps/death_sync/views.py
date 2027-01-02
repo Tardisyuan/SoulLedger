@@ -92,7 +92,6 @@ def _escalate_failed_retry(request, record):
     from apps.audit.models import AuditAction
     from apps.audit.signals import write_audit_row
     from apps.authentication.models import User
-    from apps.core.client_ip import get_client_ip
     from apps.notifications.fanout import notify_later
     from apps.notifications.models import NotificationType
 
@@ -109,8 +108,7 @@ def _escalate_failed_retry(request, record):
             resource="DeathRegistrationRequest",
             resource_id=str(record.pk),
             changes={"error_code": record.error_code, "retry_count": record.retry_count},
-            ip_address=get_client_ip(request) or "",
-            user_agent=request.META.get("HTTP_USER_AGENT", "")[:500],
+            request=request,
             description=f"death registration retry failed: {record.error_code}",
         )
         notify_later(

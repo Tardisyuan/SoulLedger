@@ -141,7 +141,6 @@ def migrate(user, *, civilization, hall=None, organization=None, reason, actor, 
     """Move `user` to `civilization`. Raises `MoveRefusedError` naming the condition that failed; returns the audit row."""
     from apps.audit.models import AuditAction
     from apps.audit.signals import explicit_audit_for, write_audit_row
-    from apps.core.client_ip import get_client_ip
     from apps.core.tenant import is_tenant_exempt
     from apps.events.realtime import close_user_sockets
 
@@ -208,6 +207,5 @@ def migrate(user, *, civilization, hall=None, organization=None, reason, actor, 
             tenant=hall, user=actor, action=AuditAction.UPDATE, resource="user", resource_id=str(user.pk),
             description=f"{moved}: {reason}"[:500],
             changes={k: [old[k], new[k]] for k in old if old[k] != new[k]} | {"reason": reason},
-            ip_address=get_client_ip(request) if request is not None else None,
-            user_agent=request.META.get("HTTP_USER_AGENT", "")[:500] if request is not None else "",
+            request=request,
         )

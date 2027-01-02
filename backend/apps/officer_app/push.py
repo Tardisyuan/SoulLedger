@@ -90,6 +90,7 @@ def _tell_previous_owner(previous_user_id, was_active, device, user):
         resource="officer_push_device", resource_id=str(device.pk),
         description=f"推送设备被另一个账号登记({previous.username} → {user.username})"[:500],
         changes={"user": [previous.pk, user.pk], "was_active": was_active},
+        request=None,
     )
     if not (was_active and previous.is_active):
         return

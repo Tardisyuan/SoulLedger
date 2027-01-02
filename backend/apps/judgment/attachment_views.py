@@ -19,7 +19,6 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.core.client_ip import get_client_ip
 from apps.core.private_media import serve_private_file
 from apps.core.problems import ProblemSerializer, problem
 from apps.core.throttling import ClientIPRateThrottle
@@ -112,8 +111,7 @@ class CaseAttachmentActionsMixin:
             resource="judgment.attachment", resource_id=str(judgment.id),
             description=f"上传附件:{judgment.case_number} {row.name}"[:500],
             changes={"attachment": str(row.id), "name": row.name, "byte_size": row.byte_size},
-            ip_address=get_client_ip(request),
-            user_agent=request.META.get("HTTP_USER_AGENT", "")[:500],
+            request=request,
         )
         return Response(CaseAttachmentSerializer(row, context={"request": request}).data, status=status.HTTP_201_CREATED)
 
@@ -134,8 +132,7 @@ class CaseAttachmentActionsMixin:
             resource="judgment.attachment", resource_id=str(judgment.id),
             description=f"删除附件:{judgment.case_number} {row.name}"[:500],
             changes={"attachment": str(row.id), "name": row.name, "byte_size": row.byte_size},
-            ip_address=get_client_ip(request),
-            user_agent=request.META.get("HTTP_USER_AGENT", "")[:500],
+            request=request,
         )
         return Response(status=status.HTTP_204_NO_CONTENT)
 

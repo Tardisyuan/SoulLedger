@@ -19,7 +19,6 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from apps.core.client_ip import get_client_ip
 from apps.core.locale import locale_from_request
 from apps.core.problems import ProblemSerializer, problem
 from apps.events.realtime import push_permission_refresh
@@ -190,8 +189,7 @@ def role_data_scope(request, pk):
                 resource_id=str(role.pk),
                 changes={"data_scope": {"old": before, "new": after}},
                 description=f"Data scope of role {role.name} changed"[:500],
-                ip_address=get_client_ip(request),
-                user_agent=request.META.get("HTTP_USER_AGENT", "")[:500],
+                request=request,
             )
     # 范围的求解只缓存在请求上(data_scope.request_cache),没有跨请求的缓存要失效;服务器端下一个请求即生效。
     # 已开的实时连接按新范围重算(各连接自己判断;B5 的 consumer 在刷新时重取范围)。

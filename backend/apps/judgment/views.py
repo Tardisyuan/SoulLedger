@@ -15,7 +15,6 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.core.client_ip import get_client_ip
 from apps.core.exports import export_csv
 from apps.core.idempotency import idempotent
 from apps.core.mixins import TenantCreateMixin, TenantQuerySetMixin
@@ -1261,8 +1260,7 @@ class JudgmentViewSet(JudgmentAIActionsMixin, NegativeConfessionActionsMixin, Ca
             resource="judgment.comment", resource_id=str(judgment.id),
             description=f"评议:{judgment.case_number}"[:500],
             changes={"comment": str(comment.id), "length": len(comment.body)},
-            ip_address=get_client_ip(request),
-            user_agent=request.META.get("HTTP_USER_AGENT", "")[:500],
+            request=request,
         )
         return Response(JudgmentCommentSerializer(comment).data, status=status.HTTP_201_CREATED)
 

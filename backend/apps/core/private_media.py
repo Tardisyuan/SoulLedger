@@ -11,6 +11,7 @@ import posixpath
 import re
 
 from django.conf import settings
+from django.core import signing
 from django.http import FileResponse, Http404, HttpResponse
 
 #: 私有文件(帖子图片、书信图片、案卷附件、导出)存在 MEDIA_ROOT 之下、这个前缀之内。**这个前缀不公开服务**:
@@ -20,6 +21,20 @@ PRIVATE_MEDIA_PREFIX = "private/"
 #: nginx.conf 里那个 `internal` location 的前缀;它 alias 到 MEDIA_ROOT/private/。
 ACCEL_PREFIX = "/protected-media/"
 _SAFE_NAME = re.compile(r"[A-Za-z0-9_\-./]+")
+
+
+def sign_link(value, *, salt):
+    """`value` 加签名与签发时间,放进地址的 `?t=`。`value` 的格式由各处自己定。"""
+    return signing.TimestampSigner(salt=salt).sign(value)
+
+
+def unsign_link(token, *, salt, max_age):
+    """验签取回 `value`;没有、坏了、过期(`max_age`,秒或 timedelta)→ None。
+    只说明「这个地址是我们签的」:签的是不是这一份、此刻谁能看,调用方接着自己查。"""
+    try:
+        return signing.TimestampSigner(salt=salt).unsign(token or "", max_age=max_age)
+    except signing.BadSignature:  # SignatureExpired 是它的子类
+        return None
 
 
 def accel_path(name):
