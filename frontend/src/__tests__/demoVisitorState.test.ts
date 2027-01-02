@@ -6,7 +6,7 @@ import { clearVisitorState } from "@/demo/store";
 
 it("clears every separator's visitor keys, in both storages, and keeps preferences and the role", () => {
   const leave = ["soulledger.souls.filters", "soulledger.search.recent.7", "soulledger_draft_x"];
-  const keep = ["soulledger_theme", "soulledger-locale", "soulledger-density", "soulledger-nav-mode", "soulledger_demo_role", "soulledger-demo-entered", "other"];
+  const keep = ["soulledger_theme", "soulledger-locale", "soulledger-nav-mode", "soulledger_demo_role", "soulledger-demo-entered", "other"];
   [...leave, ...keep].forEach((k) => localStorage.setItem(k, "1"));
   sessionStorage.setItem("soulledger-queue-session-deferred", "[1]");
   sessionStorage.setItem("soulledger_demo_tour", "1");

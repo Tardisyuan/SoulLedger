@@ -1,16 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 import { civilHour, type HourCiv } from "@soulledger/core/domain/civilHours";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { useTenant } from "@/src/contexts/TenantContext";
-import { readStored, writeStored } from "@/src/lib/browserStorage";
 import { civSkinOf } from "@/src/lib/civSkin";
-import { Segmented } from "@/src/components/ui/Segmented";
 import { pad2 } from "@soulledger/core/domain/dates";
 
 /**
- * 顶栏右侧的两件小东西(规范 v4 第七批 S01):时辰标签与「舒适 / 紧凑」。
+ * 顶栏右侧的时辰标签(规范 v4 第七批 S01)。同批的「舒适 / 紧凑」2027-01-03 撤掉(用户):两档差别太小。
  */
 
 // ── 时辰 ────────────────────────────────────────────────────────────────
@@ -52,56 +50,5 @@ export function HoursChip() {
     <span data-testid="shell-hours" title={text} className="hidden min-w-0 truncate whitespace-nowrap font-mono text-xs text-[oklch(var(--color-ink-muted))] min-[1280px]:block">
       <time dateTime={`${pad2(now.getHours())}:${pad2(now.getMinutes())}`}>{text}</time>
     </span>
-  );
-}
-
-// ── 密度 ────────────────────────────────────────────────────────────────
-
-export const DENSITY_KEY = "soulledger-density";
-export type Density = "comfortable" | "compact";
-
-/**
- * 密度写在 <html data-density>,globals.css 据此在紧凑时把表格行、筛选与控件压矮(行高 36、控件 32、表头 28;默认档在精确指针上已是 v4 的 36 / 46,
- * 正文 13);页头与卡片间距不动。只在 ≥ 769 且指针精确时生效 —— 触屏的 44 是点按下限,不让它变小。
- * 存在 localStorage;存储被禁时只活在本页。
- */
-export function useDensity(): [Density, (d: Density) => void] {
-  const [density, setDensityState] = useState<Density>("comfortable");
-  useEffect(() => {
-    if (readStored("local", DENSITY_KEY) === "compact") setDensityState("compact");
-  }, []);
-  useEffect(() => {
-    const root = document.documentElement;
-    if (density === "compact") root.dataset.density = "compact";
-    else delete root.dataset.density;
-    return () => {
-      delete root.dataset.density;
-    };
-  }, [density]);
-  const setDensity = useCallback((d: Density) => {
-    setDensityState(d);
-    writeStored("local", DENSITY_KEY, d);
-  }, []);
-  return [density, setDensity];
-}
-
-/** 「舒适 / 紧凑」(`shell.density.*`)。≥ 1440 才画:再窄,顶栏右侧(问一问、240 宽的搜索、通知、用户)加上它就挤到面包屑了。 */
-export function DensityToggle() {
-  const { t } = useI18n();
-  const [density, setDensity] = useDensity();
-  const comfortable = t("shell.density.comfortable");
-  const compact = t("shell.density.compact");
-  return (
-    <Segmented
-      label={`${comfortable} / ${compact}`}
-      value={density}
-      options={[
-        { value: "comfortable", label: comfortable },
-        { value: "compact", label: compact },
-      ]}
-      onChange={(v) => setDensity(v as Density)}
-      className="hidden shrink-0 overflow-hidden rounded-control min-[1440px]:inline-flex [&>button]:h-8"
-      data-testid="shell-density"
-    />
   );
 }

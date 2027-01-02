@@ -90,10 +90,10 @@ export function resetOverlay(): void {
 /**
  * What a visitor leaves in the browser besides the overlay: remembered filters and columns (`soulledger.<page>.filters`),
  * recent searches, the claim queue's "deferred this session" (`soulledger-queue-…`, session storage), drafts
- * (`soulledger_…`). The keys use all three separators; the preferences (theme, language, density, nav mode), the
+ * (`soulledger_…`). The keys use all three separators; the preferences (theme, language, nav mode), the
  * role and the demo's own entrance flags stay.
  */
-const VISITOR_STATE = /^soulledger[._-](?!theme|last_tenant|demo_role|demo_tour|demo-|density|locale|nav-mode)/;
+const VISITOR_STATE = /^soulledger[._-](?!theme|last_tenant|demo_role|demo_tour|demo-|locale|nav-mode)/;
 
 export function clearVisitorState(): void {
   for (const kind of ["localStorage", "sessionStorage"] as const) {

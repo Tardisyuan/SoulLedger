@@ -11228,10 +11228,6 @@
     "ask": {
       "context": "About this page · {{page}}",
       "scope_note": "Reads only this page. Never judges a case."
-    },
-    "density": {
-      "comfortable": "Comfortable",
-      "compact": "Compact"
     }
   },
   "soul": {

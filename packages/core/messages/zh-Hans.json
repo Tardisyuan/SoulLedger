@@ -11228,10 +11228,6 @@
     "ask": {
       "context": "关于这一页 · {{page}}",
       "scope_note": "回答只读这一页的数据，不代为判决。"
-    },
-    "density": {
-      "comfortable": "舒适",
-      "compact": "紧凑"
     }
   },
   "soul": {

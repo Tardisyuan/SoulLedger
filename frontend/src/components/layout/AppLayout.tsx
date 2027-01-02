@@ -25,7 +25,7 @@ import { HeadingProvider, PlaqueValueProvider } from "@/src/components/plaque/pa
 import { useTheme } from "@/src/contexts/ThemeContext";
 import { DomainEnum } from "@/src/components/ui/DomainValue";
 import { Bell } from "lucide-react";
-import { DensityToggle, HoursChip } from "@/src/components/layout/ShellChrome";
+import { HoursChip } from "@/src/components/layout/ShellChrome";
 // 「问一问」的推开只在 ≥ 1024 px(canvas 1a),且主内容区让出 420 后仍有 720(Design E 组);否则它是覆盖层。
 import { useWideViewport } from "@/src/hooks/useWideViewport";
 import { useRoomBeside } from "@/src/hooks/useRoomBeside";
@@ -174,7 +174,7 @@ export function AppLayout({ children, bare = false }: { children: React.ReactNod
       <div ref={mainBoxRef} className="min-w-0 max-[768px]:pb-(--bottom-bar)">
         {/* 问一问推开时(≥ 1024)面板是右侧通顶的一栏;工具条与匾都让出它的 420px。
             v4:工具条用 `.shell-glow`(globals.css)。
-            右侧顺序照 v4:时辰 · 舒适 / 紧凑 · 问一问 · 搜索 · 通知 · 用户。 */}
+            右侧顺序照 v4:时辰 · 问一问 · 搜索 · 通知 · 用户。 */}
         {/* `bare` 的页在宽屏没有工具条(有自己的页头);窄屏照样画,因为那里门内换页只在这条顶栏上。 */}
         <header
           data-testid="global-topbar"
@@ -194,7 +194,6 @@ export function AppLayout({ children, bare = false }: { children: React.ReactNod
             {user ? <HoursChip /> : null}
           </div>
           <div className="flex shrink-0 items-center gap-1 whitespace-nowrap">
-            {user ? <DensityToggle /> : null}
             {/* 问一问 (canvas 1b): the connection state left the masthead, so it leads the group. */}
             <OfficerAssistEntry assist={assist} />
             {/* 全局搜索(v3 A8):顺序 搜索 / 通知 / 头像;1440 是 240 宽的搜索框样按钮,≤768 是 44 的图标。 */}

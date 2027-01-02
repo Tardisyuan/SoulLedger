@@ -366,7 +366,7 @@
   /* 控件三档高度。这里是**触屏**的值(规范 v3,2026-10-01 起全站在用):
    *   sm 44px   md 48px   lg 56px      表格行 min-height 64px、表头 44px、行内动作列 44px
    * 鼠标等精确指针(`(hover: hover) and (pointer: fine)`)按规范 v4(用户 2026-11-07):
-   *   sm 32px   md 36px   lg 40px      表格行 46px —— 覆盖写在 utilities 层「紧凑」档旁边。
+   *   sm 32px   md 36px   lg 40px      表格行 46px —— 覆盖写在 utilities 层「精确指针的默认档」。
    * 触屏不跟:44 是点按下限。
    * 这里是唯一的数字来源:Button / Field / FilterChip / Pagination / DataTable 与这一轮换过的
    * 手写控件都写 `h-(--control-h-*)` / `min-h-(--table-row-h)`,不写 h-11 / h-12 这类等值的
@@ -1570,44 +1570,6 @@
       --control-h-lg: 40px;
       --table-row-h: 46px;
       --tag-h: 22px;
-    }
-  }
-
-  /* 紧凑(v4「8 · 紧凑」,`shell.density.compact`,ShellChrome.tsx 写 <html data-density>):表格行 36、
-     控件 32、表头 28;正文 13;页头与卡片间距不动。只在 ≥ 769 且指针精确时 —— 触屏的 44 是点按下限。
-     2026-11-07 默认档在精确指针上已是 36 / 46,此前紧凑的「控件 36」于是等于默认,整档随之下调一级。 */
-  @media (min-width: 769px) and (hover: hover) and (pointer: fine) {
-    html[data-density="compact"] {
-      --control-h-sm: 28px;
-      --control-h-md: 32px;
-      --control-h-lg: 36px;
-      --table-row-h: 36px;
-    }
-    /* 表格行一律 `--table-row-h`(v4 `.tr` 是 `min-height` + `padding: 0 16px`,上下不留内边距)。
-       2026-11-08 此前紧凑只改了变量:DataTable / DataGrid 与各页手写表的单元格是调用方的 `py-3`,
-       24 px 内边距加 23 px 内容把行撑在 47,36 等于没写 —— 切换后表格一像素不动。所以这里在紧凑下
-       直接收单元格:上下 0、居中(同 v4 `.tr`;4 px 时审判队列「名字 + 案号」两行的格子是 20 + 16 + 8 = 44,
-       行仍是 45),左右 8(v4 未给横向数,用户 11-08 要求一并收;2026-12-31 由 10 归到间距档),字 12(默认表格已是 13,v4 的紧凑是降一档)。
-       带 colSpan 的是空状态 / 出错 / 加载格,不压。分组头 8 / 4(v4 `.grpH` 是 10 / 4,2026-12-31 归到间距档)。 */
-    html[data-density="compact"] tbody > tr:not([data-group-head]) {
-      height: var(--table-row-h);
-    }
-    html[data-density="compact"] tbody > tr:not([data-group-head]) > :is(td, th):not([colspan]) {
-      padding-block: 0;
-      vertical-align: middle;
-      font-size: var(--text-xs);
-      line-height: 18px;
-    }
-    html[data-density="compact"] tbody > tr:not([data-group-head]) > :is(td, th):not([colspan], .p-0) {
-      padding-inline: 8px;
-    }
-    html[data-density="compact"] tbody > tr[data-group-head] > th {
-      padding-top: 8px;
-      padding-bottom: 4px;
-    }
-    html[data-density="compact"] [data-filter-bar] {
-      gap: 8px;
-      padding: 12px;
     }
   }
 
