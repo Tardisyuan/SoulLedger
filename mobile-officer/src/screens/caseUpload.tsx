@@ -29,21 +29,27 @@ const KINDS: { kind: PickKind; label: string }[] = [
 /** Long enough for the second tap of a double tap, too short to notice when cancelling on purpose. */
 const CANCEL_AFTER_MS = 500;
 
+type Sending = { controller: AbortController; at: number };
+const startSending = (): Sending => ({ controller: new AbortController(), at: Date.now() });
+// 「取消」 comes up where 「重试」 was: the second of two quick taps landed on it and threw the file away (emulator 2027-01-02).
+const cancelSending = (s: Sending) => {
+  if (Date.now() - s.at >= CANCEL_AFTER_MS) s.controller.abort();
+};
+
 export function CaseUpload({ judgmentId, list, canWrite, onUploaded }: { judgmentId: string; list: CaseAttachmentList | null; canWrite: boolean; onUploaded: () => void }) {
   const { t } = useI18n();
   const { offline } = useOnline();
   const [rows, setRows] = useState<Local[]>([]);
   const seq = useRef(0);
-  const aborts = useRef(new Map<number, { controller: AbortController; at: number }>());
+  const aborts = useRef(new Map<number, Sending>());
   const patch = (key: number, next: Partial<Local>) => setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...next } : r)));
   const drop = (key: number) => {
     aborts.current.delete(key);
     setRows((rs) => rs.filter((r) => r.key !== key));
   };
-  // 「取消」 comes up where 「重试」 was: the second of two quick taps landed on it and threw the file away (emulator 2027-01-02).
   const cancel = (key: number) => {
     const sending = aborts.current.get(key);
-    if (sending && Date.now() - sending.at >= CANCEL_AFTER_MS) sending.controller.abort();
+    if (sending) cancelSending(sending);
   };
   const maxMb = Math.round((list?.max_file_bytes ?? 20 * 1048576) / 1048576);
 
@@ -52,8 +58,9 @@ export function CaseUpload({ judgmentId, list, canWrite, onUploaded }: { judgmen
 
   const send = async (key: number, file: Picked) => {
     if (aborts.current.has(key)) return; // this row is on its way: a second 重试 would send the file twice
-    const controller = new AbortController();
-    aborts.current.set(key, { controller, at: Date.now() });
+    const sending = startSending();
+    const { controller } = sending;
+    aborts.current.set(key, sending);
     patch(key, { state: "uploading", percent: 0, message: undefined });
     const body = new FormData();
     body.append("file", fileField(file));
