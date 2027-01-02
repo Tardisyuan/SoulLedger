@@ -4760,7 +4760,7 @@
         "mark_delivered": "标记已交付",
         "go_reset": "去重置"
       },
-      "retry_sent": "已重新发送",
+      "retry_queued": "已排队重新发送，稍后刷新看结果",
       "retry_failed": "重试失败",
       "retry_not_pending": "该项已不在待交付状态，不能重试",
       "delivered_ok": "已标记为线下交付",

@@ -847,7 +847,8 @@ describe("egy 词表规则", () => {
     // 标题跟菜单走,realms.title 随包回填为菜单的 Iri Ta。
     // 698 → 697:同日定时任务页改用共用的殿名写法,scheduler.groups.tenant 没有代码读了,删掉。
     // 697 → 683:2027-01-01 规则变了,仍写旧规则的 egy 句子删掉,读作英文(不再造新词,见 egyPendingKeys.json)。
-    expect(Object.keys(table)).toHaveLength(683);
+    // 683 → 682:2027-01-02 重发初始密码改说「已排队」,「已重新发送」(retry_sent)没有代码读了,删掉。
+    expect(Object.keys(table)).toHaveLength(682);
     const drift = Object.entries(table)
       .filter(([k, v]) => EGY[k] !== v)
       .map(([k, v]) => `${k}: 表=${v} 包=${EGY[k]}`);

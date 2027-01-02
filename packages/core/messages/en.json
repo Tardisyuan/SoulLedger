@@ -4760,7 +4760,7 @@
         "mark_delivered": "Mark delivered",
         "go_reset": "Go reset"
       },
-      "retry_sent": "Sent",
+      "retry_queued": "Queued to send again. Refresh shortly to see the result",
       "retry_failed": "Retry failed",
       "retry_not_pending": "This item is no longer awaiting delivery",
       "delivered_ok": "Marked as delivered in person",

@@ -563,6 +563,7 @@
   "soul_accounts.credentials.batch_reset.left",
   "soul_accounts.credentials.batch_reset.title",
   "soul_accounts.credentials.filters.RESET_DUE",
+  "soul_accounts.credentials.retry_queued",
   "soul_accounts.not_home_hall",
   "soul_accounts.rebirth.cross_cancelled",
   "soul_accounts.rebirth.subtitle",

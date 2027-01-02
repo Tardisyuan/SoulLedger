@@ -4312,7 +4312,6 @@
         "mark_delivered": "Sesh Djeret",
         "go_reset": "Wehem Sekhem"
       },
-      "retry_sent": "Wehem Hab-N",
       "retry_failed": "Nen Hab",
       "retry_not_pending": "Nen Em Djeret Djer; Nen Wehem Hab",
       "delivered_ok": "Sesh Djeret-N",

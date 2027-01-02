@@ -306,22 +306,14 @@ describe("reveal: once, and gone when the dialog closes", () => {
 });
 
 describe("retry and deliver", () => {
-  it("retry that went out says sent; one that did not says why", async () => {
+  it("a retry says it is queued, and does not give the last attempt's failure as this one's", async () => {
     asManager();
     soulAccountsApi.credentials.mockResolvedValue(page([credential({ channel: "EMAIL" })]));
-    soulAccountsApi.retry.mockResolvedValueOnce({ data: credential({ status: "SENT", channel: "EMAIL" }) });
+    soulAccountsApi.retry.mockResolvedValueOnce({ data: credential({ status: "PENDING", last_error: "SMTPException", attempts: 2 }) });
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: tZh("soul_accounts.credentials.actions.retry") }));
-    await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith(tZh("soul_accounts.credentials.retry_sent"), "success"));
-
-    soulAccountsApi.retry.mockResolvedValueOnce({ data: credential({ status: "PENDING", last_error: "SMTPException", attempts: 2 }) });
-    fireEvent.click(await screen.findByRole("button", { name: tZh("soul_accounts.credentials.actions.retry") }));
-    await waitFor(() =>
-      expect(mockShowToast).toHaveBeenCalledWith(
-        tZh("soul_accounts.credentials.reason.send_failed", { error: "SMTPException", attempts: "2" }),
-        "info"
-      )
-    );
+    await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith(tZh("soul_accounts.credentials.retry_queued"), "info"));
+    expect(mockShowToast).toHaveBeenCalledTimes(1);
   });
 
   it("deliver refused (409) is reported by its code", async () => {

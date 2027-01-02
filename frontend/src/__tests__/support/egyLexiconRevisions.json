@@ -43,7 +43,6 @@
   "soul_accounts.credentials.actions.retry": "Wehem Hab",
   "soul_accounts.credentials.actions.mark_delivered": "Sesh Djeret",
   "soul_accounts.credentials.actions.go_reset": "Wehem Sekhem",
-  "soul_accounts.credentials.retry_sent": "Wehem Hab-N",
   "soul_accounts.credentials.retry_failed": "Nen Hab",
   "soul_accounts.credentials.retry_not_pending": "Nen Em Djeret Djer; Nen Wehem Hab",
   "soul_accounts.credentials.delivered_ok": "Sesh Djeret-N",

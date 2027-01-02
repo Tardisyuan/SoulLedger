@@ -115,10 +115,8 @@ function CredentialsPageContent() {
 
   const doRetry = (c: InitialCredential) =>
     retry.mutate(c.id, {
-      onSuccess: (row) => {
-        if (row.status === "SENT") showToast(t("soul_accounts.credentials.retry_sent"), "success");
-        else showToast(t(credentialReason(row).key, credentialReason(row).params), "info");
-      },
+      // 服务端只排队,应答里的行还带着**上一次**的失败原因 —— 那句不能当成这次的结果说出来。
+      onSuccess: () => showToast(t("soul_accounts.credentials.retry_queued"), "info"),
       onError: (error) =>
         showToast(t(failureKey(classifySoulAccountError(error), "soul_accounts.credentials.retry_failed")), "error"),
     });
