@@ -26,6 +26,7 @@ import {
   useUndeferJudgment,
 } from "@soulledger/core/hooks/useJudgments";
 import { useI18n } from "@/src/contexts/I18nContext";
+import { readStored, readStoredJson, removeStored, writeStored } from "@/src/lib/browserStorage";
 import { useRowPrefetch } from "@/src/hooks/usePrefetchRecord";
 import { useToast } from "@/src/contexts/ToastContext";
 import { useTenant } from "@/src/contexts/TenantContext";
@@ -125,13 +126,8 @@ const SESSION_DEFERRED_KEY = "soulledger-queue-session-deferred";
 const LAST_OPENED_KEY = "soulledger-queue-last-opened";
 
 function readSessionDeferred(): string[] {
-  try {
-    const raw = window.sessionStorage.getItem(SESSION_DEFERRED_KEY);
-    const parsed: unknown = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === "string") : [];
-  } catch {
-    return [];
-  }
+  const parsed = readStoredJson("session", SESSION_DEFERRED_KEY);
+  return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === "string") : [];
 }
 
 /** 筛选按钮(全部案卷 / 我认领的;已过期限 / 退回重审):各自一枚,之间留 8px,边框不相叠。当前一段 ink 框 + 600,不用文明色。 */
@@ -210,18 +206,15 @@ export function JudgmentClaimQueue({
   const [releaseFor, setReleaseFor] = useState<Judgment | null>(null);
   /** 已发出取消认领、服务端还没刷新到的 id:色标先退场(140ms),不等往返。 */
   const [releasing, setReleasing] = useState<ReadonlySet<string>>(new Set());
-  // 服务端渲染时 `window` 不存在,读取在 try 里落成空表;这一页在权限门之后才挂,首帧就在浏览器里。
+  // 服务端渲染时没有存储,读出来是空表;这一页在权限门之后才挂,首帧就在浏览器里。
   const [sessionDeferred, setSessionDeferred] = useState<string[]>(readSessionDeferred);
   const [now] = useState(() => Date.now());
   const tableRef = useRef<HTMLTableElement>(null);
 
   const saveSessionDeferred = (next: string[]) => {
     setSessionDeferred(next);
-    try {
-      window.sessionStorage.setItem(SESSION_DEFERRED_KEY, JSON.stringify(next));
-    } catch {
-      /* 隐私模式等:只在内存里延后,本页内照样有效。 */
-    }
+    // 存不进(隐私模式等):只在内存里延后,本页内照样有效。
+    writeStored("session", SESSION_DEFERRED_KEY, JSON.stringify(next));
   };
 
   useEffect(() => {
@@ -293,24 +286,13 @@ export function JudgmentClaimQueue({
   useEffect(() => {
     if (restored.current || !rowsSettled) return;
     restored.current = true;
-    let id: string | null = null;
-    try {
-      id = window.sessionStorage.getItem(LAST_OPENED_KEY);
-      window.sessionStorage.removeItem(LAST_OPENED_KEY);
-    } catch {
-      /* 隐私模式等:没有可恢复的,焦点照常从页首开始。 */
-    }
+    const id = readStored("session", LAST_OPENED_KEY);
+    removeStored("session", LAST_OPENED_KEY);
     if (!id) return;
     const links = tableRef.current?.querySelectorAll<HTMLAnchorElement>("[data-row-link]") ?? [];
     Array.from(links).find((a) => a.dataset.rowLink === id)?.focus();
   }, [rowsSettled]);
-  const rememberOpened = (id: string) => {
-    try {
-      window.sessionStorage.setItem(LAST_OPENED_KEY, id);
-    } catch {
-      /* 同上。 */
-    }
-  };
+  const rememberOpened = (id: string) => writeStored("session", LAST_OPENED_KEY, id);
   // 候审中的不能勾:批量认领自然跳过它们(不放一个点了必然被拒的动作)。
   const selectable = new Set(allRows.filter((j) => !onHold(j)).map((j) => j.id));
   const chosen = [...selected].filter((id) => selectable.has(id));

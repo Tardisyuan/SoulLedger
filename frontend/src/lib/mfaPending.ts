@@ -1,3 +1,5 @@
+import { readStoredJson, removeStored, writeStored } from "@/src/lib/browserStorage";
+
 /**
  * 登录第二步的交接(A12):`/login` 收到 `mfa_required` 后把待验证令牌放进 `sessionStorage`,
  * `/login/verify` 读走。sessionStorage 而不是 URL:令牌不该进历史记录与 Referer;而不是 localStorage:
@@ -13,30 +15,17 @@ export interface MfaPending {
 }
 
 export function storeMfaPending(p: MfaPending): void {
-  try {
-    sessionStorage.setItem(MFA_PENDING_KEY, JSON.stringify(p));
-  } catch {
-    // Storage disabled: the verify page will send the operator back to /login.
-  }
+  // Storage disabled: the verify page will send the operator back to /login.
+  writeStored("session", MFA_PENDING_KEY, JSON.stringify(p));
 }
 
 export function readMfaPending(): MfaPending | null {
-  try {
-    const raw = sessionStorage.getItem(MFA_PENDING_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<MfaPending>;
-    return typeof parsed.pending_token === "string" && typeof parsed.username === "string"
-      ? { pending_token: parsed.pending_token, username: parsed.username, remember: parsed.remember === true }
-      : null;
-  } catch {
-    return null;
-  }
+  const parsed = readStoredJson("session", MFA_PENDING_KEY) as Partial<MfaPending> | null;
+  return parsed && typeof parsed.pending_token === "string" && typeof parsed.username === "string"
+    ? { pending_token: parsed.pending_token, username: parsed.username, remember: parsed.remember === true }
+    : null;
 }
 
 export function clearMfaPending(): void {
-  try {
-    sessionStorage.removeItem(MFA_PENDING_KEY);
-  } catch {
-    // nothing to clear
-  }
+  removeStored("session", MFA_PENDING_KEY);
 }

@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { readStoredJson, removeStored, writeStored } from "@/src/lib/browserStorage";
 
 /**
  * 「最近打开」(搜索面板空着时那一组)。原来只记从搜索面板点开的条目(`GlobalSearch.tsx`);便利性审查
@@ -21,30 +22,18 @@ export interface RecentItem {
 const recentKey = (userId: number | string | undefined) => `soulledger.search.recent.${userId ?? "anon"}`;
 
 export function readRecent(userId: number | string | undefined): RecentItem[] {
-  try {
-    const parsed = JSON.parse(window.localStorage.getItem(recentKey(userId)) ?? "[]");
-    return Array.isArray(parsed) ? parsed.slice(0, RECENT_LIMIT) : [];
-  } catch {
-    return [];
-  }
+  const parsed = readStoredJson("local", recentKey(userId));
+  return Array.isArray(parsed) ? parsed.slice(0, RECENT_LIMIT) : [];
 }
 
 export function pushRecent(userId: number | string | undefined, item: RecentItem): void {
-  try {
-    const next = [item, ...readRecent(userId).filter((r) => !(r.kind === item.kind && r.id === item.id))].slice(0, RECENT_LIMIT);
-    window.localStorage.setItem(recentKey(userId), JSON.stringify(next));
-  } catch {
-    /* 隐私模式等:这一次不记。 */
-  }
+  const next = [item, ...readRecent(userId).filter((r) => !(r?.kind === item.kind && r?.id === item.id))].slice(0, RECENT_LIMIT);
+  writeStored("local", recentKey(userId), JSON.stringify(next));
 }
 
 /** 退出登录时清掉:这一组里有灵魂的姓名。 */
 export function forgetRecent(userId: number | string): void {
-  try {
-    window.localStorage.removeItem(recentKey(userId));
-  } catch {
-    /* 没有可清的。 */
-  }
+  removeStored("local", recentKey(userId));
 }
 
 /**

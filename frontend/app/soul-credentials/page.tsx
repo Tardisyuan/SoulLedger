@@ -22,6 +22,7 @@ import { useI18n } from "@/src/contexts/I18nContext";
 import { usePlaque } from "@/src/components/plaque/Plaque";
 import { useHall } from "@/src/components/plaque/useHall";
 import { useToast } from "@/src/contexts/ToastContext";
+import { readStored, writeStored } from "@/src/lib/browserStorage";
 import { usePermissions } from "@/src/hooks/usePermissions";
 import { RequirePermission } from "@/src/components/rbac/RequirePermission";
 import { PermissionDenied } from "@/src/components/rbac/PermissionDenied";
@@ -87,19 +88,11 @@ function CredentialsPageContent() {
   // 黑白打印:默认不勾(= 彩色,用户 2026-10-11),记在这台电脑上;读不到存储(隐私窗口、被禁用)按默认。
   const [mono, setMono] = useState(false);
   useEffect(() => {
-    try {
-      setMono(localStorage.getItem(SLIP_COLOR_STORAGE) === "0");
-    } catch {
-      /* 按默认:彩色 */
-    }
+    setMono(readStored("local", SLIP_COLOR_STORAGE) === "0");
   }, []);
   const changeMono = (on: boolean) => {
     setMono(on);
-    try {
-      localStorage.setItem(SLIP_COLOR_STORAGE, on ? "0" : "1");
-    } catch {
-      /* 本次有效,下次回到默认 */
-    }
+    writeStored("local", SLIP_COLOR_STORAGE, on ? "0" : "1");
   };
 
   const list = useSoulCredentials(status === RESET_DUE ? { reset_due: true, page } : { status: status || undefined, page });

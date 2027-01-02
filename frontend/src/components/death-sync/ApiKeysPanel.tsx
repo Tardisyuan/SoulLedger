@@ -11,6 +11,7 @@ import {
 } from "@soulledger/core/api";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { useToast } from "@/src/contexts/ToastContext";
+import { useCopy } from "@/src/hooks/useCopy";
 import { DataTable } from "@/components/ui/data-table";
 import { PageSection } from "@/components/ui/page-section";
 import { Button } from "@/src/components/ui/Button";
@@ -264,13 +265,10 @@ function CreateKeyDialog({ onClose, onCreated }: { onClose: () => void; onCreate
 function NewKeyDialog({ apiKey, onClose }: { apiKey: ExternalApiKey; onClose: () => void }) {
   const { t } = useI18n();
   const { showToast } = useToast();
+  const { copy: copyText } = useCopy();
   const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(apiKey._raw_key);
-      showToast(t("death_sync.api_keys.copied"), "success");
-    } catch {
-      showToast(t("death_sync.api_keys.copy_failed"), "error");
-    }
+    if (await copyText(apiKey._raw_key)) showToast(t("death_sync.api_keys.copied"), "success");
+    else showToast(t("death_sync.api_keys.copy_failed"), "error");
   };
   return (
     <BaseModal

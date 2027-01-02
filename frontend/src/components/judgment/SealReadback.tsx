@@ -5,6 +5,7 @@ import { Dialog } from "@base-ui/react/dialog";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { Button } from "@/src/components/ui/Button";
 import { DomainEnum } from "@/src/components/ui/DomainValue";
+import { readStored, removeStored, writeStored } from "@/src/lib/browserStorage";
 import { verdictNamespace } from "@/src/lib/domainNames";
 import { useHotkeys } from "@/src/lib/hotkeys";
 import s from "./sealReadback.module.css";
@@ -24,20 +25,13 @@ export const SEAL_READBACK_STORAGE_KEY = "soulledger_seal_readback";
 const listeners = new Set<() => void>();
 
 export function sealReadbackEnabled(): boolean {
-  try {
-    return localStorage.getItem(SEAL_READBACK_STORAGE_KEY) === "on";
-  } catch {
-    return false;
-  }
+  return readStored("local", SEAL_READBACK_STORAGE_KEY) === "on";
 }
 
 export function setSealReadback(on: boolean): void {
-  try {
-    if (on) localStorage.setItem(SEAL_READBACK_STORAGE_KEY, "on");
-    else localStorage.removeItem(SEAL_READBACK_STORAGE_KEY);
-  } catch {
-    // 存储被禁:记不住,开关不生效,也不报错。
-  }
+  // 存储被禁:记不住,开关不生效,也不报错。
+  if (on) writeStored("local", SEAL_READBACK_STORAGE_KEY, "on");
+  else removeStored("local", SEAL_READBACK_STORAGE_KEY);
   listeners.forEach((fn) => fn());
 }
 

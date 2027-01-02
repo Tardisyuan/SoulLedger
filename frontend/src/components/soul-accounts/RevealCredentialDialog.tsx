@@ -7,6 +7,7 @@ import { classifySoulAccountError, useMarkCredentialDelivered } from "@soulledge
 import { soulAccountKeys } from "@soulledger/core/query_keys";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { useToast } from "@/src/contexts/ToastContext";
+import { useCopy } from "@/src/hooks/useCopy";
 import { BaseModal, ConfirmDialog } from "@/src/components/ui/Modal";
 import { Button } from "@/src/components/ui/Button";
 import { EmailNotSyncedNote } from "./EmailNotSyncedNote";
@@ -66,14 +67,11 @@ export function RevealCredentialDialog({ credential, onClose }: Props) {
     }
   };
 
+  const { copy: copyText } = useCopy();
   const copy = async () => {
     if (!secret) return;
-    try {
-      await navigator.clipboard.writeText(secret.password);
-      showToast(t("soul_accounts.reveal.copied"), "success");
-    } catch {
-      showToast(t("soul_accounts.reveal.copy_failed"), "error");
-    }
+    if (await copyText(secret.password)) showToast(t("soul_accounts.reveal.copied"), "success");
+    else showToast(t("soul_accounts.reveal.copy_failed"), "error");
   };
 
   const markDelivered = () =>

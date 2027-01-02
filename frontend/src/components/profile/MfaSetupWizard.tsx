@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { mfaApi, type MfaRefusal, type MfaSetupResponse } from "@soulledger/core/api";
 import { useI18n } from "@/src/contexts/I18nContext";
+import { useToast } from "@/src/contexts/ToastContext";
+import { useCopy } from "@/src/hooks/useCopy";
 import { BaseModal } from "@/src/components/ui/Modal";
 import { Button } from "@/src/components/ui/Button";
 import { TextField } from "@/src/components/ui/Field";
@@ -49,7 +51,8 @@ export function MfaSetupWizard({ username, onClose, onEnabled }: { username: str
   const [saved, setSaved] = useState(false);
   const [completing, setCompleting] = useState(false);
   const [completeError, setCompleteError] = useState(false);
-  const [keyCopied, setKeyCopied] = useState(false);
+  const { showToast } = useToast();
+  const { state: keyCopy, copy } = useCopy(null);
   const codeRef = useRef<HTMLInputElement>(null);
   const done = step > STEPS;
 
@@ -128,12 +131,7 @@ export function MfaSetupWizard({ username, onClose, onEnabled }: { username: str
 
   const copyKey = async () => {
     if (!setup) return;
-    try {
-      await navigator.clipboard.writeText(setup.secret);
-      setKeyCopied(true);
-    } catch {
-      setKeyCopied(false);
-    }
+    if (!(await copy(setup.secret))) showToast(t("common.value.id_copy_failed"), "error");
   };
 
   const footer = done ? (
@@ -264,7 +262,7 @@ export function MfaSetupWizard({ username, onClose, onEnabled }: { username: str
                   </code>
                   <div>
                     <Button type="button" variant="secondary" size="sm" onClick={() => void copyKey()}>
-                      {keyCopied ? t("common.value.copied") : t("mfa.setup.copy_key")}
+                      {keyCopy === "copied" ? t("common.value.copied") : t("mfa.setup.copy_key")}
                     </Button>
                   </div>
                   <p className="text-2xs text-[oklch(var(--color-ink-subtle))]">{t("mfa.setup.key_meta")}</p>

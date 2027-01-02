@@ -20,6 +20,7 @@ import {
   platform,
 } from "@soulledger/core/platform";
 import { civSkinOf } from "@/src/lib/civSkin";
+import { readStoredJson, removeStored, writeStored } from "@/src/lib/browserStorage";
 import { forgetLastOpenCase } from "@/src/lib/lastOpenCase";
 import { forgetRecent } from "@/src/lib/recentOpened";
 import { clearReturnTo } from "@/src/lib/returnTo";
@@ -284,12 +285,11 @@ export function TenantProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let refreshing = false;
     try {
-      const raw = localStorage.getItem(USER_KEY);
-      if (raw) {
-        const envelope = JSON.parse(raw) as CachedUserEnvelope;
+      const envelope = readStoredJson("local", USER_KEY) as CachedUserEnvelope | null;
+      if (envelope) {
         // Expire stale cache
         if (Date.now() - envelope.storedAt > USER_TTL_MS) {
-          localStorage.removeItem(USER_KEY);
+          removeStored("local", USER_KEY);
           return;
         }
         // Restore basic user info immediately so the UI isn't blocked on the
@@ -348,9 +348,9 @@ export function TenantProvider({ children }: { children: ReactNode }) {
       // Store only safe user fields to localStorage, NOT permissions
       const { permissions: _ignored, ...safeUser } = u;
       const envelope: CachedUserEnvelope = { user: safeUser, storedAt: Date.now() };
-      localStorage.setItem(USER_KEY, JSON.stringify(envelope));
+      writeStored("local", USER_KEY, JSON.stringify(envelope));
     } else {
-      localStorage.removeItem(USER_KEY);
+      removeStored("local", USER_KEY);
     }
   }, []);
 

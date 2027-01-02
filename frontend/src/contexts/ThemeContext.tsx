@@ -10,6 +10,7 @@ import {
   useEffect,
   type ReactNode,
 } from "react";
+import { readStored, removeStored, writeStored } from "@/src/lib/browserStorage";
 
 type Theme = "dark" | "light";
 
@@ -76,12 +77,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   // `setTheme` stores it and the next change event finds a saved value and
   // leaves the choice alone.
   useEffect(() => {
-    let saved: string | null = null;
-    try {
-      saved = localStorage.getItem(STORAGE_KEY);
-    } catch {
-      // localStorage unavailable: behave as if nothing was chosen
-    }
+    const saved = readStored("local", STORAGE_KEY);
     if (saved === "light" || saved === "dark") {
       setThemeState(saved);
       setFollowsSystem(false);
@@ -93,12 +89,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
     const mql = window.matchMedia(LIGHT_QUERY);
     const follow = (e: MediaQueryListEvent) => {
-      try {
-        const now = localStorage.getItem(STORAGE_KEY);
-        if (now === "light" || now === "dark") return;
-      } catch {
-        // unavailable: keep following
-      }
+      const now = readStored("local", STORAGE_KEY);
+      if (now === "light" || now === "dark") return;
       setThemeState(e.matches ? "light" : "dark");
     };
     mql.addEventListener?.("change", follow);
@@ -143,11 +135,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
     setThemeState(t);
     setFollowsSystem(false);
-    try {
-      localStorage.setItem(STORAGE_KEY, t);
-    } catch {
-      // unavailable: the choice lasts for this page only
-    }
+    // Storage unavailable: the choice lasts for this page only.
+    writeStored("local", STORAGE_KEY, t);
     root.classList.remove("dark", "light");
     root.classList.add(t);
   }, []);
@@ -155,11 +144,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const toggleTheme = useCallback(() => setTheme(theme === "dark" ? "light" : "dark"), [theme, setTheme]);
 
   const followSystem = useCallback(() => {
-    try {
-      localStorage.removeItem(STORAGE_KEY);
-    } catch {
-      // unavailable: nothing was saved there either
-    }
+    removeStored("local", STORAGE_KEY);
     const t = systemTheme();
     setThemeState(t);
     setFollowsSystem(true);

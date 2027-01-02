@@ -16,9 +16,10 @@
  */
 
 import Link from "next/link";
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, type ReactNode } from "react";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { useToast } from "@/src/contexts/ToastContext";
+import { useCopy } from "@/src/hooks/useCopy";
 import {
   MISSING_GLYPH,
   MISSING_INK,
@@ -229,18 +230,12 @@ const IDENTIFIER_VARIANT_CLASSES: Record<"chip" | "inline", string> = {
 export function IdentifierChip({ id, ariaLabel, variant = "chip" }: IdentifierChipProps) {
   const { t } = useI18n();
   const { showToast } = useToast();
-  const [copied, setCopied] = useState(false);
+  const { state, copy } = useCopy();
 
   const handleCopy = useCallback(async () => {
-    try {
-      await navigator.clipboard.writeText(id);
-      setCopied(true);
-      showToast(t("common.value.id_copied"), "success");
-      setTimeout(() => setCopied(false), 1500);
-    } catch {
-      showToast(t("common.value.id_copy_failed"), "error");
-    }
-  }, [id, showToast, t]);
+    if (await copy(id)) showToast(t("common.value.id_copied"), "success");
+    else showToast(t("common.value.id_copy_failed"), "error");
+  }, [id, copy, showToast, t]);
 
   return (
     <button
@@ -251,7 +246,7 @@ export function IdentifierChip({ id, ariaLabel, variant = "chip" }: IdentifierCh
       className={`tap ${IDENTIFIER_VARIANT_CLASSES[variant]}`}
       data-identifier-variant={variant}
     >
-      {copied
+      {state === "copied"
         ? t("common.value.copied")
         : // The `#` sigil does the work the border does in the chip variant:
           // says "record number" where there is no chrome to say it.
@@ -285,19 +280,13 @@ export function CaseNumber({
 }) {
   const { t } = useI18n();
   const { showToast } = useToast();
-  const [copied, setCopied] = useState(false);
+  const { state, copy } = useCopy();
 
   const handleCopy = useCallback(async () => {
     if (!value) return;
-    try {
-      await navigator.clipboard.writeText(value);
-      setCopied(true);
-      showToast(t("common.value.case_number_copied"), "success");
-      setTimeout(() => setCopied(false), 1500);
-    } catch {
-      showToast(t("common.value.id_copy_failed"), "error");
-    }
-  }, [value, showToast, t]);
+    if (await copy(value)) showToast(t("common.value.case_number_copied"), "success");
+    else showToast(t("common.value.id_copy_failed"), "error");
+  }, [value, copy, showToast, t]);
 
   if (!value) return <MissingValue kind="unrecorded" />;
   if (href) {
@@ -335,7 +324,7 @@ export function CaseNumber({
       data-identifier-variant={variant}
       data-case-number={value}
     >
-      {copied ? t("common.value.copied") : `${value} ⧉`}
+      {state === "copied" ? t("common.value.copied") : `${value} ⧉`}
     </button>
   );
 }

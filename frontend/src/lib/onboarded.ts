@@ -1,4 +1,5 @@
 import { authApi } from "@soulledger/core/api";
+import { readStored, removeStored } from "@/src/lib/browserStorage";
 
 /**
  * The localStorage era's per-user key. Read ONCE, as a migration: local says done and the
@@ -9,19 +10,11 @@ const LEGACY_ONBOARDED_KEY = "soulledger_onboarded";
 const legacyKeyFor = (userId: number) => `${LEGACY_ONBOARDED_KEY}:${userId}`;
 
 function readLegacy(userId: number): boolean {
-  try {
-    return localStorage.getItem(legacyKeyFor(userId)) === "1";
-  } catch {
-    return false;
-  }
+  return readStored("local", legacyKeyFor(userId)) === "1";
 }
 
 function clearLegacy(userId: number): void {
-  try {
-    localStorage.removeItem(legacyKeyFor(userId));
-  } catch {
-    // Storage disabled: there is nothing there to clear either.
-  }
+  removeStored("local", legacyKeyFor(userId));
 }
 
 /** Has this user done (or skipped) the setup? The server's answer (`asked`, when the caller already has the request), migrating a local one once. */

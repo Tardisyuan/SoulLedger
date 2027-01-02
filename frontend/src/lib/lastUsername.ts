@@ -1,3 +1,5 @@
+import { readStored, readStoredJson, removeStored, writeStored } from "@/src/lib/browserStorage";
+
 /**
  * 记住的账号(便利性审查 2026-11-15 W3;Design 第五十二批 F4)。只在第一步勾了「在此设备上保持登录」时,于登录(含两步验证)
  * 成功之后写;没勾就删掉 —— 这一次的选择说了算。登录页拿它画「记住的账号」卡片(与两个 App 同一张)、焦点落在密码框;
@@ -13,47 +15,31 @@ export interface LastAccount {
 }
 
 function write(account: LastAccount): void {
-  localStorage.setItem(LAST_USERNAME_KEY, JSON.stringify(account));
+  writeStored("local", LAST_USERNAME_KEY, JSON.stringify(account));
 }
 
 export function readLastAccount(): LastAccount | null {
-  try {
-    const raw = localStorage.getItem(LAST_USERNAME_KEY);
-    if (!raw || !raw.trim()) return null;
-    let parsed: unknown = null;
-    try {
-      parsed = JSON.parse(raw);
-    } catch {
-      // W3's plain string.
-    }
-    if (parsed && typeof parsed === "object") {
-      const { username, display_name } = parsed as Partial<LastAccount>;
-      if (typeof username !== "string" || !username.trim()) return null;
-      return { username, display_name: typeof display_name === "string" ? display_name : "" };
-    }
-    // A plain name (W3), or a JSON scalar that happens to parse (a username of digits): migrate it.
-    const account = { username: raw, display_name: "" };
-    write(account);
-    return account;
-  } catch {
-    return null;
+  const raw = readStored("local", LAST_USERNAME_KEY);
+  if (!raw || !raw.trim()) return null;
+  // null for W3's plain string, which is not JSON.
+  const parsed = readStoredJson("local", LAST_USERNAME_KEY);
+  if (parsed && typeof parsed === "object") {
+    const { username, display_name } = parsed as Partial<LastAccount>;
+    if (typeof username !== "string" || !username.trim()) return null;
+    return { username, display_name: typeof display_name === "string" ? display_name : "" };
   }
+  // A plain name (W3), or a JSON scalar that happens to parse (a username of digits): migrate it.
+  const account = { username: raw, display_name: "" };
+  write(account);
+  return account;
 }
 
 /** 登录成功后调:勾了「保持登录」就记下账号名与显示名,没勾就忘掉。 */
 export function settleLastUsername(username: string | null | undefined, remember: boolean, displayName?: string | null): void {
-  try {
-    if (remember && username && username.trim()) write({ username, display_name: displayName ?? "" });
-    else localStorage.removeItem(LAST_USERNAME_KEY);
-  } catch {
-    // Storage disabled: the form simply starts empty next time.
-  }
+  if (remember && username && username.trim()) write({ username, display_name: displayName ?? "" });
+  else removeStored("local", LAST_USERNAME_KEY);
 }
 
 export function forgetLastUsername(): void {
-  try {
-    localStorage.removeItem(LAST_USERNAME_KEY);
-  } catch {
-    // nothing to forget
-  }
+  removeStored("local", LAST_USERNAME_KEY);
 }
