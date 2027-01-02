@@ -45,6 +45,8 @@ export function useAppLock({
     onLocked?.(phase === "locked");
   }, [phase, onLocked]);
 
+  // Not `useSubmit`: nothing is sent, and a prompt the system never answered must not stop the one asked on the next return.
+  /* eslint-disable no-restricted-syntax */
   const unlock = useCallback(async () => {
     setBusy(true);
     setFailed(false);
@@ -58,6 +60,7 @@ export function useAppLock({
     if (ok) setPhase("off");
     else setFailed(true);
   }, [prompt]);
+  /* eslint-enable no-restricted-syntax */
 
   useEffect(() => {
     // Asks once, as on a return -- but only once the cold start is off the screen, so the system sheet opens over
