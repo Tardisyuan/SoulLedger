@@ -102,6 +102,13 @@ def enqueue(task: str, *, dedupe_key: str | None = None, **args) -> QueuedJob:
     return job
 
 
+def withdraw(task: str, **args) -> int:
+    """Nobody needs the waiting jobs with these arguments any more: they end undone. -> how many. One a worker has
+    already claimed runs on."""
+    return QueuedJob.objects.filter(task=task, state=JobState.QUEUED, **{f"args__{k}": v for k, v in args.items()}).update(
+        state=JobState.DONE, args={}, finished_at=timezone.now())
+
+
 def _send(job_id, task, countdown=None) -> bool:
     from apps.scheduler.tasks import run_job  # cycle: tasks imports this module
 

@@ -53,11 +53,18 @@ class EventService:
 
     @staticmethod
     def mark_notices_read(notification_type: str, related_id: str) -> None:
-        """What a notice asked for is done: whoever has not read it yet need not (after the caller's commit)."""
+        """What a notice asked for is done: whoever has not read it yet need not (after the caller's commit). A notice
+        still waiting in the job table is not written at all: written later, it would be unread for good."""
         from apps.notifications.models import UserNotification  # cycle: notifications imports the soul models
+        from apps.scheduler import jobs  # cycle: jobs' handlers import this module
 
-        transaction.on_commit(lambda: UserNotification.objects.filter(
-            notification_type=notification_type, related_id=related_id, is_read=False).update(is_read=True))
+        def settle() -> None:
+            # The jobs first: one that is claimed in between has its notice marked by the second statement.
+            jobs.withdraw("notifications.fan_out", notification_type=notification_type, related_id=related_id)
+            UserNotification.objects.filter(
+                notification_type=notification_type, related_id=related_id, is_read=False).update(is_read=True)
+
+        transaction.on_commit(settle)
 
     @staticmethod
     def log_settlement_corrected(

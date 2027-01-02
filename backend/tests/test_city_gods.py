@@ -234,6 +234,27 @@ def test_return_needs_a_note_tells_the_admins_and_waits_for_the_correction(assig
     assert clerk.post(f"{CASES}{judgment.pk}/send_on/", {}, format="json").status_code == 200
 
 
+def test_a_return_put_right_before_its_notice_is_written_tells_nobody(assigned, cn_tenant, monkeypatch,
+                                                                     django_capture_on_commit_callbacks):
+    """The notice waits in the job table (worker behind, or down); the case is corrected meanwhile. Written later, it
+    would stay unread: nothing marks it again."""
+    from apps.scheduler import jobs
+    from apps.scheduler.models import JobState, QueuedJob
+
+    monkeypatch.setattr(jobs, "_send", lambda *a, **k: False)
+    judgment, other = _dead(cn_tenant, "杭州"), _dead(cn_tenant, "杭州")
+    clerk = officer_client(assigned["clerk"])
+    with django_capture_on_commit_callbacks(execute=True):
+        for case in (judgment, other):
+            assert clerk.post(f"{CASES}{case.pk}/return/", {"note": "生辰不详"}, format="json").status_code == 200
+    with django_capture_on_commit_callbacks(execute=True):
+        assert officer_client(assigned["lead"]).post(f"{CASES}{judgment.pk}/resubmit/").status_code == 200
+    for job_id in QueuedJob.objects.filter(state=JobState.QUEUED).values_list("pk", flat=True):
+        jobs.run(job_id)
+    told = UserNotification.objects.filter(notification_type="CITY_GOD_CASE_RETURNED")
+    assert {n.related_id for n in told} == {str(other.pk)}  # the other case still waits for its correction
+
+
 def test_transfer_is_for_hall_admins_and_stays_in_the_hall(assigned, cn_tenant, eu_tenant):
     judgment = _dead(cn_tenant, "杭州")
     body = {"city_god": str(assigned["zhejiang"].pk)}
