@@ -5,6 +5,7 @@ import { PAGE_SIZE, type ScheduledJob, type TaskRun, type TaskRunStatus } from "
 import { useTaskRuns } from "@soulledger/core/hooks/useScheduler";
 import { useI18n } from "@/src/contexts/I18nContext";
 import { useToast } from "@/src/contexts/ToastContext";
+import { useCopy } from "@/src/hooks/useCopy";
 import { Button } from "@/src/components/ui/Button";
 import { Drawer } from "@/src/components/ui/Drawer";
 import { Collapse } from "@/src/components/ui/Collapse";
@@ -96,13 +97,10 @@ export function TaskRunItem({
   const errorId = useId();
   const duration = run.duration_ms === null ? null : durationParts(run.duration_ms);
 
+  const { copy: copyText } = useCopy();
   const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(run.error);
-      showToast(t("scheduler.runs.error_copied"), "success");
-    } catch {
-      showToast(t("common.value.id_copy_failed"), "error");
-    }
+    if (await copyText(run.error)) showToast(t("scheduler.runs.error_copied"), "success");
+    else showToast(t("common.value.id_copy_failed"), "error");
   };
 
   return (

@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
 import { Button } from "@/src/components/ui/Button";
 import { useI18n } from "@/src/contexts/I18nContext";
+import { useToast } from "@/src/contexts/ToastContext";
+import { useCopy } from "@/src/hooks/useCopy";
 
 /**
  * 十个恢复码(A12 向导第四步,也是「重新生成」之后那一页):◐ 警示、两列 mono 17/28、
@@ -20,16 +21,12 @@ export function RecoveryCodesPanel({
   username: string;
 }) {
   const { t } = useI18n();
-  const [copied, setCopied] = useState(false);
+  const { showToast } = useToast();
+  const { state, copy } = useCopy(null);
   const text = codes.join("\n");
 
   const copyAll = async () => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied(true);
-    } catch {
-      setCopied(false);
-    }
+    if (!(await copy(text))) showToast(t("common.value.id_copy_failed"), "error");
   };
 
   const download = () => {
@@ -58,7 +55,7 @@ export function RecoveryCodesPanel({
       </ol>
       <div className="flex flex-wrap gap-2">
         <Button type="button" variant="secondary" onClick={() => void copyAll()}>
-          {copied ? t("common.value.copied") : t("mfa.setup.copy_all")}
+          {state === "copied" ? t("common.value.copied") : t("mfa.setup.copy_all")}
         </Button>
         <Button type="button" variant="secondary" onClick={download}>
           {t("mfa.setup.download")}

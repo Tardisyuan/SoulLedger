@@ -5,6 +5,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { usersApi, type PasswordResetLink, type User } from "@soulledger/core/api";
 import { userKeys } from "@soulledger/core/query_keys";
 import { useI18n } from "@/src/contexts/I18nContext";
+import { useCopy } from "@/src/hooks/useCopy";
 import { BaseModal } from "@/src/components/ui/Modal";
 import { Button } from "@/src/components/ui/Button";
 import { showToast } from "@/src/components/ui/Toast";
@@ -33,14 +34,11 @@ export function PasswordResetDialog({ user, onClose }: { user: User; onClose: ()
     },
   });
 
+  const { copy: copyText } = useCopy();
   const copy = async () => {
     if (result === null) return;
-    try {
-      await navigator.clipboard.writeText(result.link);
-      showToast(t("users.reset_password.copied"), "success");
-    } catch {
-      showToast(t("users.reset_password.copy_failed"), "error");
-    }
+    if (await copyText(result.link)) showToast(t("users.reset_password.copied"), "success");
+    else showToast(t("users.reset_password.copy_failed"), "error");
   };
 
   if (result === null) {

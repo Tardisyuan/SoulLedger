@@ -5,6 +5,8 @@ import { useSearchParams } from "next/navigation";
 import { formatListDate } from "@soulledger/core/domain/dates";
 import { foldForSearch } from "@soulledger/core/domain/scriptVariants";
 import { useI18n } from "@/src/contexts/I18nContext";
+import { useToast } from "@/src/contexts/ToastContext";
+import { useCopy } from "@/src/hooks/useCopy";
 import type { Statute, StatuteCorpus } from "@soulledger/core/api";
 import { useAllStatutes } from "@soulledger/core/hooks/useStatutes";
 import { citationOf, resolveCitation, statuteSigil } from "@soulledger/core/config/statuteCitation";
@@ -180,7 +182,8 @@ function CorpusRoute({ linkedArticle, linkedQuery }: { linkedArticle: string; li
   const [query, setQuery] = useState(linkedQuery);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [hitIndex, setHitIndex] = useState(0);
-  const [copied, setCopied] = useState(false);
+  const { showToast } = useToast();
+  const { state: citeCopy, copy, reset: resetCopy } = useCopy(null);
   // 「插入审判台」cites — an act on a case, so it needs what citing needs.
   const canCite = usePermissions().hasPermission("judgment.execute");
 
@@ -255,7 +258,7 @@ function CorpusRoute({ linkedArticle, linkedQuery }: { linkedArticle: string; li
   };
   const choose = (id: string) => {
     setSelectedId(id);
-    setCopied(false);
+    resetCopy();
     // Opening an article during a search moves the current hit to its first one (or off, if it has none).
     setHitIndex(occurrences.findIndex((o) => o.id === id));
     // A jump is finished once taken: leave the typed code, drop the lock.
@@ -264,7 +267,7 @@ function CorpusRoute({ linkedArticle, linkedQuery }: { linkedArticle: string; li
   const step = (by: 1 | -1) => {
     if (!occurrences.length) return;
     setHitIndex((i) => (Math.max(i, 0) + by + occurrences.length) % occurrences.length);
-    setCopied(false);
+    resetCopy();
   };
 
   useEffect(() => {
@@ -416,10 +419,12 @@ function CorpusRoute({ linkedArticle, linkedQuery }: { linkedArticle: string; li
                   variant="ghost"
                   size="sm"
                   onClick={() => {
-                    void navigator.clipboard?.writeText(citation).then(() => setCopied(true), () => setCopied(false));
+                    void copy(citation).then((ok) => {
+                      if (!ok) showToast(t("common.value.id_copy_failed"), "error");
+                    });
                   }}
                 >
-                  {copied ? t("judgment.corpus.copied") : t("judgment.corpus.copy_cite")}
+                  {citeCopy === "copied" ? t("judgment.corpus.copied") : t("judgment.corpus.copy_cite")}
                 </Button>
               </div>
               {canCite && (
