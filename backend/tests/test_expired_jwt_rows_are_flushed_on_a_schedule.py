@@ -69,7 +69,7 @@ def test_the_scheduled_name_is_a_task_a_worker_can_run():
 def test_the_deploy_command_registers_the_schedule(services):
     if services == "base":
         with open(COMPOSE_BASE) as f:
-            backend = yaml.safe_load(f)["services"]["backend"]
+            migrate = yaml.safe_load(f)["services"]["migrate"]
     else:
-        backend = _production_services()["backend"]
-    assert "manage.py setup_scheduled_tasks" in backend["command"]
+        migrate = _production_services()["migrate"]
+    assert "manage.py setup_scheduled_tasks" in migrate["command"]
