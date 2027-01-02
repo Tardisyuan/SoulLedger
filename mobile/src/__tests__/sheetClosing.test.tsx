@@ -5,7 +5,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { BottomSheetModal } from "@gorhom/bottom-sheet";
 import { useState } from "react";
-import { Pressable, Text } from "react-native";
+import { Pressable, Text, View } from "react-native";
 
 import { Sheet } from "@soulledger/mobile-ui/src/feedback";
 
@@ -70,4 +70,12 @@ it("tells the caller only about a close it did not ask for: the end of its own m
   screen.rerender(sheet(true));
   slidOut(); // a drag, the scrim
   expect(onClose).toHaveBeenCalledTimes(1);
+});
+
+it("takes the touch itself from the moment it closes, before the native view hears `pointerEvents`", () => {
+  const takes = () => screen.UNSAFE_getAllByType(View).filter((v) => v.props.onStartShouldSetResponderCapture).map((v) => v.props.onStartShouldSetResponderCapture());
+  render(<Case />);
+  expect(takes()).toEqual([false]);
+  fireEvent.press(screen.getByTestId("cancel"));
+  expect(takes()).toEqual([true]);
 });

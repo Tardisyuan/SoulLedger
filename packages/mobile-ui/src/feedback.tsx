@@ -370,7 +370,11 @@ export function Sheet({ open, onClose, edge, closeLabel, children }: { open: boo
       >
         <InSheetContext.Provider value>
           <SheetRevealContext.Provider value={reveal}>
-            <View pointerEvents={open ? "auto" : "none"}>{open ? children : held}</View>
+            {/* `pointerEvents` reaches the native view a few frames late: 确认 41ms after 取消 still sent (emulator, 2027-01-02).
+                The capture reads the ref in the touch itself. */}
+            <View pointerEvents={open ? "auto" : "none"} onStartShouldSetResponderCapture={() => !up.current}>
+              {open ? children : held}
+            </View>
           </SheetRevealContext.Provider>
         </InSheetContext.Provider>
       </BottomSheetScrollView>
