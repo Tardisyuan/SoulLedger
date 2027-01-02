@@ -523,8 +523,7 @@ class Soul(ArchivableMixin, AuditUserFields, models.Model):
         records (dispatch history, workflow approvals, ...) are not cascaded
         here; they would need the same treatment in a later pass.
         """
-        from apps.core.archive import DeletionNotAllowedError
-        from apps.core.recycle_bin import cascade_soft_delete
+        from apps.core.recycle_bin import DeletionNotAllowedError, cascade_soft_delete
         from apps.judgment.models import Judgment
         from apps.souls.record_models import SoulRecord
 

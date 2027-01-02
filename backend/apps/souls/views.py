@@ -14,13 +14,13 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
-from apps.core.archive import DeletionNotAllowedError
 from apps.core.exports import csv_file, record_export, refuse_if_too_many
 from apps.core.idempotency import idempotent
 from apps.core.pagination import total_order
 from apps.core.permissions import CodenamePermission, TenantPermission
 from apps.core.problems import Problem, problem
 from apps.core.reason import ReasonSerializer, read_reason, require_reason
+from apps.core.recycle_bin import DeletionNotAllowedError
 from apps.core.tenant import is_tenant_exempt, residence_read_allowed, scope_to_tenant
 from apps.core.viewsets import AuditUserViewSetMixin, CodenameViewSetMixin, DataScopeViewSetMixin
 from apps.judgment import late_records
@@ -248,10 +248,7 @@ class SoulViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUserViewSetM
         """
         soul = self.get_object()
         reason = require_reason(request)
-        try:
-            soul.delete_with_cascade(user=request.user, reason=reason)
-        except DeletionNotAllowedError as exc:
-            return problem(status.HTTP_409_CONFLICT, exc.code, str(exc), archivable=exc.archivable)
+        soul.delete_with_cascade(user=request.user, reason=reason)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
     @extend_schema(
@@ -405,11 +402,8 @@ class SoulViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUserViewSetM
             raise _ImportRefusedError({"code": "no_tenant"})
         if not tenant.is_active:
             raise _ImportRefusedError({"code": "hall_inactive"})
-        try:
-            data = upload.validated_data["file"].read(importer.MAX_BYTES + 1)
-            return importer.validate_csv(data, tenant), tenant
-        except importer.ImportFileError as exc:
-            raise _ImportRefusedError({"code": exc.code, **exc.detail}) from exc
+        data = upload.validated_data["file"].read(importer.MAX_BYTES + 1)
+        return importer.validate_csv(data, tenant), tenant
 
     @extend_schema(
         request={"multipart/form-data": SoulImportUploadSerializer},
@@ -454,27 +448,23 @@ class SoulViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUserViewSetM
             return refused.response()
         if any(r.errors for r in results):
             return problem(status.HTTP_422_UNPROCESSABLE_ENTITY, "import_rows_invalid", **importer.summarize(results))
-        try:
-            with transaction.atomic():
-                batch = importer.create_souls(results, tenant)
-                write_audit_row(
-                    tenant=tenant,
-                    user=request.user,
-                    action=AuditAction.IMPORT,
-                    resource="soul",
-                    resource_id=str(batch),
-                    changes={
-                        "batch_id": str(batch),
-                        "created": len(results),
-                        "filename": request.data["file"].name[:200],
-                    },
-                    ip_address=get_client_ip(request) or "",
-                    user_agent=request.META.get("HTTP_USER_AGENT", "")[:500],
-                    description=f"CSV import of {len(results)} souls",
-                )
-        except importer.ImportConflictError as conflict:
-            return problem(status.HTTP_422_UNPROCESSABLE_ENTITY, "import_rows_invalid",
-                           **importer.summarize(conflict.results))
+        with transaction.atomic():
+            batch = importer.create_souls(results, tenant)
+            write_audit_row(
+                tenant=tenant,
+                user=request.user,
+                action=AuditAction.IMPORT,
+                resource="soul",
+                resource_id=str(batch),
+                changes={
+                    "batch_id": str(batch),
+                    "created": len(results),
+                    "filename": request.data["file"].name[:200],
+                },
+                ip_address=get_client_ip(request) or "",
+                user_agent=request.META.get("HTTP_USER_AGENT", "")[:500],
+                description=f"CSV import of {len(results)} souls",
+            )
         return Response({"created": len(results), "batch_id": batch}, status=status.HTTP_201_CREATED)
 
     def _region_upload(self, request):
@@ -510,8 +500,6 @@ class SoulViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUserViewSetM
             rows = region_update.validate_csv(data, souls)
         except _ImportRefusedError as refused:
             return refused.response()
-        except importer.ImportFileError as exc:
-            return _ImportRefusedError({"code": exc.code, **exc.detail}).response()
         return Response(region_update.summarize(rows))
 
     @extend_schema(
@@ -559,8 +547,6 @@ class SoulViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUserViewSetM
                     )
         except _ImportRefusedError as refused:
             return refused.response()
-        except importer.ImportFileError as exc:
-            return _ImportRefusedError({"code": exc.code, **exc.detail}).response()
         return Response({"updated": updated, "unchanged": unchanged, "skipped": len(skipped), "rows": skipped})
 
     @staticmethod
@@ -828,11 +814,7 @@ class SoulViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUserViewSetM
         body = SoulStationMoveSerializer(data=request.data)
         body.is_valid(raise_exception=True)
         soul = self.get_object()
-        try:
-            soul = stations.move(soul, body.validated_data["station"], request.user, body.validated_data["reason"])
-        except stations.StationRefusedError as exc:
-            code = status.HTTP_400_BAD_REQUEST if exc.code == "reason_required" else status.HTTP_409_CONFLICT
-            return problem(code, exc.code, exc.detail)
+        soul = stations.move(soul, body.validated_data["station"], request.user, body.validated_data["reason"])
         return Response(SoulSerializer(soul, context=self.get_serializer_context()).data)
 
     @extend_schema(

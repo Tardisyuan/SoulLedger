@@ -24,7 +24,6 @@ from apps.core.throttling import AnonRateThrottle
 
 from . import officer_invite, officer_reset
 from .officer_reset import ResetRefusedError
-from .passwords import reason_errors
 from .views import _rate_limited, _reset_refusal, _throttle_wait
 
 logger = logging.getLogger(__name__)
@@ -69,12 +68,6 @@ class OfficerResetRefusalSerializer(ProblemSerializer):
     )
     retry_after = serializers.IntegerField(required=False)
     # `weak_password` only: one `errors` item per validator, `field: new_password`, each with Django's stable code.
-
-
-def _refusal(exc: ResetRefusedError):
-    extra = {"errors": reason_errors(exc.reasons)} if exc.reasons else {}
-    http = status.HTTP_409_CONFLICT if exc.code == "hall_inactive" else status.HTTP_400_BAD_REQUEST
-    return _reset_refusal(exc.message, exc.code, http, **extra)
 
 
 def _run_reset_mail(*args):
@@ -143,10 +136,7 @@ def officer_reset_confirm(request):
         return _rate_limited(wait)
     serializer = OfficerResetConfirmSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
-    try:
-        officer_reset.confirm_reset(**serializer.validated_data, request=request)
-    except ResetRefusedError as exc:
-        return _refusal(exc)
+    officer_reset.confirm_reset(**serializer.validated_data, request=request)
     return Response({"detail": "密码已重置,请用新密码登录"})
 
 
@@ -165,8 +155,8 @@ def email_send_verification(request):
         return Response({"detail": "邮箱已验证"})
     try:
         officer_reset.send_verification(user)
-    except ResetRefusedError as exc:
-        return _rate_limited(3600) if exc.code == "rate_limited" else _refusal(exc)
+    except ResetRefusedError:  # `rate_limited`, its only refusal: answered with `Retry-After`
+        return _rate_limited(3600)
     return Response({"detail": "验证邮件已发送"})
 
 
@@ -185,10 +175,7 @@ def email_verify(request):
         return _rate_limited(wait)
     serializer = EmailVerifySerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
-    try:
-        officer_reset.verify_email(**serializer.validated_data, request=request)
-    except ResetRefusedError as exc:
-        return _refusal(exc)
+    officer_reset.verify_email(**serializer.validated_data, request=request)
     return Response({"detail": "邮箱已验证"})
 
 
@@ -209,10 +196,7 @@ def officer_invite_accept(request):
         return _rate_limited(wait)
     serializer = OfficerResetConfirmSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
-    try:
-        officer_invite.accept(**serializer.validated_data, request=request)
-    except ResetRefusedError as exc:
-        return _refusal(exc)
+    officer_invite.accept(**serializer.validated_data, request=request)
     return Response({"detail": "密码已设置,请登录"})
 
 

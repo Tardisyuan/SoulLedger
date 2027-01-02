@@ -459,10 +459,7 @@ class OfficerInboxViewSet(CodenameViewSetMixin, mixins.ListModelMixin, mixins.Re
         body = InboxAssignSerializer(data=request.data)
         body.is_valid(raise_exception=True)
         target = User.objects.filter(pk=body.validated_data["user_id"]).select_related("tenant").first()
-        try:
-            inbox.assign(conversation, target, actor=request.user)
-        except inbox.InvalidAssigneeError as exc:
-            return _error(svc.ChatError(str(exc), "invalid_assignee", status=400))
+        inbox.assign(conversation, target, actor=request.user)
         return Response(OfficerInboxSerializer(self.get_queryset().get(pk=conversation.pk)).data)
 
     @extend_schema(request=None, responses={200: OfficerInboxSerializer})

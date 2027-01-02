@@ -32,10 +32,10 @@ from apps.workflow.models import (
     ApprovalWorkflow,
     ApprovalWorkflowStatus,
     CaseType,
-    FinalReviewRequiredError,
     NodeKind,
     NodeStatus,
 )
+from apps.workflow.segments import FinalReviewRequiredError
 from apps.workflow.services import WorkflowService
 from tests import sentence_plan_support as sp
 from tests import test_judgment_appeals as appeal_base
@@ -293,7 +293,7 @@ def test_a_ladder_walked_by_the_original_judge_leaves_the_appeal_unclaimed(case)
 def test_the_final_station_of_a_ladder_cannot_be_escalated_past(case):
     """Escalation stops at the final review (user 2026-10-29, review A): escalating 终审 used to complete the ladder
     and settle the appeal on a decision nobody made."""
-    from apps.workflow.models import EscalationRefusedError
+    from apps.workflow.segments import EscalationRefusedError
 
     sp.walk_flow(case["judgment"])  # an appeal waits for the origin flow (review B)
     _upheld_once(case)

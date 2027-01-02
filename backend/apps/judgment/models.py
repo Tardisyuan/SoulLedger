@@ -13,7 +13,6 @@ from django.utils import timezone
 from apps.core.archive import ArchivableMixin
 from apps.core.dates import hall_today
 from apps.core.models import AuditUserFields
-from apps.core.recycle_bin import RestoreRefusedError
 from apps.judgment import snapshot
 from apps.realms.cosmology import ACQUIT_TO_REBIRTH, REHEAR, outcome_of
 from apps.souls.models import Civilization, Soul
@@ -729,6 +728,9 @@ class Judgment(ArchivableMixin, AuditUserFields, models.Model):
             try:
                 global_codes.claim_open_case(self.soul_id, self.pk, self.tenant_id)
             except global_codes.OpenCaseTaken:
+                # registry: pulls in DRF, which needs the apps ready
+                from apps.core.recycle_bin import RestoreRefusedError
+
                 raise RestoreRefusedError(
                     {"code": "open_case", "detail": "This soul already has another open case."}) from None
         super().restore()
@@ -736,7 +738,7 @@ class Judgment(ArchivableMixin, AuditUserFields, models.Model):
     def delete_or_raise(self, user=None, reason=""):
         """Soft-delete this judgment, or raise DeletionNotAllowedError
         (archivable=True) once it carries a verdict."""
-        from apps.core.archive import DeletionNotAllowedError
+        from apps.core.recycle_bin import DeletionNotAllowedError
 
         if not self.can_delete:
             raise DeletionNotAllowedError(

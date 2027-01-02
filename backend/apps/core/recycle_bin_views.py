@@ -231,12 +231,8 @@ class RecycleBinViewSet(CodenameViewSetMixin, viewsets.ViewSet):
             return _admin_only()
         body = RecycleBinRestoreRequestSerializer(data=request.data)
         body.is_valid(raise_exception=True)
-        try:
-            restored = recycle_bin.restore_cascade(
-                body.validated_data["cascade_id"], tenant=scope,
-                allow_duplicate=body.validated_data["allow_duplicate"])
-        except recycle_bin.RestoreRefusedError as refused:
-            return problem(status.HTTP_400_BAD_REQUEST, **refused.body)
+        restored = recycle_bin.restore_cascade(
+            body.validated_data["cascade_id"], tenant=scope, allow_duplicate=body.validated_data["allow_duplicate"])
         if restored == 0:
             return problem(status.HTTP_404_NOT_FOUND, None, "No soft-deleted rows found for this cascade_id")
         return Response({"restored": restored})

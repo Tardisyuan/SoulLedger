@@ -18,13 +18,13 @@ and the reason.
 from django.db import transaction
 from django.db.models import Q
 
+from apps.core.problems import Refusal
 from apps.souls.models import Civilization
 
 
-class MoveRefusedError(Exception):
+class MoveRefusedError(Refusal):
     def __init__(self, code, detail, status=400, **extra):
-        super().__init__(detail)
-        self.code, self.detail, self.status, self.extra = code, detail, status, extra
+        super().__init__(detail, code, status, **extra)
 
 
 def _claimed_judgments(user):

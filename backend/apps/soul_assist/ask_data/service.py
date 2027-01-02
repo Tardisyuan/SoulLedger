@@ -11,6 +11,7 @@ import time
 from django.db import connections
 
 from apps.core.dates import hall_today
+from apps.core.problems import Refusal
 from apps.core.tenant import request_tenant
 from apps.soul_assist import features
 from apps.soul_assist.ask_data import evals, executor, gate, schema
@@ -36,10 +37,10 @@ SYSTEM = (
 _STATUS = {executor.NOT_CONFIGURED: 503, executor.NO_TENANT: 403}
 
 
-class AskDataError(Exception):
+class AskDataError(Refusal):
     def __init__(self, status, code, sql=None):
-        super().__init__(code)
-        self.status, self.code, self.sql = status, code, sql
+        super().__init__(code, code, status, **({} if sql is None else {"sql": sql}))
+        self.sql = sql
 
 
 def configured(tenant_id, using=None) -> bool:

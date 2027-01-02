@@ -8,6 +8,7 @@ from apps.actors.models import Actor, ActorRole
 from apps.audit.models import AuditAction
 from apps.audit.signals import write_audit_row
 from apps.authentication.models import User
+from apps.core.problems import Refusal
 from apps.core.recycle_bin import system_void
 from apps.core.tenant import reaches_hall
 from apps.dispatch import transfer
@@ -104,28 +105,27 @@ def _decider(actor):
     return actor if isinstance(actor, User) else None
 
 
-class DispatchNotCancellableError(ValueError):
+class DispatchNotCancellableError(Refusal, ValueError):
     """发起方取消移交时,这条记录已不在 PROPOSED(对方批准了、驳回了、已取消…)。
 
     对方批准之后发起方不能单方面撤回(2026-10-11 用户决定);状态机仍允许 APPROVED → CANCELLED
     (受刑计划撤销整份计划要用),所以「只能取消 PROPOSED」是这里在行锁下查的,不是状态机的事。
     """
 
-    code = "not_cancellable"
+    code, status = "not_cancellable", 409
 
-    def __init__(self, status):
-        self.status = status
-        super().__init__(f"Only a proposed dispatch can be cancelled by its sender; this one is {status}")
+    def __init__(self, dispatch_status):
+        super().__init__(f"Only a proposed dispatch can be cancelled by its sender; this one is {dispatch_status}",
+                         dispatch_status=dispatch_status)
 
 
-class DispatchFrozenError(ValueError):
+class DispatchFrozenError(Refusal, ValueError):
     """`settings.DISPATCH_FROZEN`: dispatches and joint benches are frozen while an operator cuts writes over or back
     (sharding PLAN 4.0 and the stage-4 rollback: no new cross-civilization saga may start during a reverse sync).
     A ValueError like the other refusals, so the views answer it through `_refused` (423, `code`) and a sentence
     plan's next stop is recorded as not started (`SentencePlanService._dispatch`), sent again by `retry-dispatch`."""
 
-    code = "dispatch_frozen"
-    http_status = 423
+    code, status = "dispatch_frozen", 423
 
     def __init__(self):
         super().__init__("Dispatches and joint judgments are frozen for maintenance; try again once they are resumed")
@@ -138,47 +138,47 @@ def refuse_if_frozen():
         raise DispatchFrozenError()
 
 
-class ResidenceReturnBlockedError(Exception):
+class ResidenceReturnBlockedError(Refusal):
     """灵魂还有未结案的审判,暂居不能结束(2026-09-18 用户决定)。
 
     不是 ValueError:`return_home` 把 ValueError 一律答 409 且不带 `code`,
     这一条要带 `code` 与未结案审判的 id,让官员知道该去结哪一案。
     """
 
-    code = "open_judgment"
+    code, status = "open_judgment", 409
 
     def __init__(self, judgment_ids, can_force=False):
         self.judgment_ids = [str(pk) for pk in judgment_ids]
         self.can_force = can_force  # 那边的案子都过了审判期限:原属殿可以强制召回(`check_returnable`)
         super().__init__(
-            "Soul has an open judgment; conclude or withdraw it before the residence can end"
+            "Soul has an open judgment; conclude or withdraw it before the residence can end",
+            open_judgment_ids=self.judgment_ids, can_force=can_force,
         )
 
 
-class SeatRefusedError(ValueError):
+class SeatRefusedError(Refusal, ValueError):
     """入席被拒的两种人能改的原因,带码(视图照 `code` 答 400);话里不写殿代码。"""
 
     def __init__(self, code, message):
-        super().__init__(message)
-        self.code = code
+        super().__init__(message, code)
 
 
-class OrderLockedError(ValueError):
+class OrderLockedError(Refusal, ValueError):
     """跨域审判的各域顺序在审批流程生成之后锁定(第四十三批):流程按这个顺序建了各域的段。
     入席例外(2026-10-18 用户决定):流程还在走时可以入席,新域接在最后一段之后(`add_participant`);
     流程结束了(或还没开始走)就不能。"""
 
-    code = "order_locked"
+    code, status = "order_locked", 409
 
     def __init__(self):
         super().__init__("The approval flow has been generated; the realm order is fixed")
 
 
-class WorkflowRunningError(ValueError):
+class WorkflowRunningError(Refusal, ValueError):
     """审批流程还在走时召集人不能手动结束跨域审判(2026-10-18 用户决定):流程走完 / 被驳回时审判随之结束
     (`segments.on_workflow_finished`)。取消照旧可以。"""
 
-    code = "workflow_running"
+    code, status = "workflow_running", 409
 
     def __init__(self):
         super().__init__("The approval flow is still running; the cross-realm judgment ends when it does. "
@@ -190,7 +190,7 @@ def _assert_order_open(cross):
         raise OrderLockedError()
 
 
-class TargetHallClosedError(ValueError):
+class TargetHallClosedError(Refusal, ValueError):
     """目标殿关了调拨(`Tenant.dispatch_enabled=False`)。
 
     是 ValueError 的子类:每条发起 / 审批 / 执行路径都已经把 ValueError 答成 400,
@@ -210,7 +210,7 @@ class TargetHallClosedError(ValueError):
 DISPATCHABLE_SOUL_STATES = ("JUDGING", "DISPOSED")
 
 
-class SoulNotDispatchableError(ValueError):
+class SoulNotDispatchableError(Refusal, ValueError):
     """灵魂不在冥府(`DISPATCHABLE_SOUL_STATES` 之外):不能调拨。ValueError 的子类,视图照常答 400 并带 `code`。"""
 
     code = "soul_not_in_underworld"
@@ -219,7 +219,7 @@ class SoulNotDispatchableError(ValueError):
         super().__init__(f"The soul is {state}, not in the underworld; it cannot be dispatched")
 
 
-class SentencePlanActiveError(ValueError):
+class SentencePlanActiveError(Refusal, ValueError):
     """Q3:受刑计划进行中的灵魂只能走计划(系统按节点发起调拨);手动调拨拒绝。"""
 
     code = "sentence_plan_active"
@@ -235,12 +235,11 @@ RECALLED_OVERDUE = "原属殿召回灵魂:审判超过期限仍未结案,作废"
 WITHDRAWN_FOR_DISPATCH = "移交他殿:尚未有人办理的审判随移交撤案"
 
 
-class SoulHasPendingJudgmentError(ValueError):
+class SoulHasPendingJudgmentError(Refusal, ValueError):
     """源殿这个灵魂未结案的审判已经有人在办(已认领、已援引律条、已定证据或已记告白):手动移交拒绝(用户 2026-11-11)。
-    还没人动过的那件(登记死亡时自动开的)在执行时随移交撤案,不拒(同日用户改定)。视图答 409(`http_status`)并带 `code`。"""
+    还没人动过的那件(登记死亡时自动开的)在执行时随移交撤案,不拒(同日用户改定)。视图答 409 并带 `code`。"""
 
-    code = "soul_has_pending_judgment"
-    http_status = 409
+    code, status = "soul_has_pending_judgment", 409
 
     def __init__(self):
         super().__init__("The soul's judgment in this hall is already being handled (claimed, citing statutes, with evidence decided or denials heard); conclude or withdraw it before dispatching")

@@ -22,7 +22,7 @@ from apps.core.permissions import CodenamePermission, TenantPermission
 from apps.core.problems import problem
 from apps.core.tenant import is_hall_less_admin, request_tenant, scope_to_tenant, within_reach
 from apps.disposition.models import Disposition
-from apps.ledger.journal import JournalParamError, build_journal, cited_article, journal_records, rows_in_data_scope
+from apps.ledger.journal import build_journal, cited_article, journal_records, rows_in_data_scope
 from apps.ledger.models import BalanceSnapshot, SoulCensusSnapshot
 from apps.ledger.serializers import (
     LedgerEffectiveSerializer,
@@ -239,18 +239,15 @@ class LedgerJournalView(APIView):
             page = int(params.get("page") or 1)
         except ValueError:
             page = 0
-        try:
-            body = build_journal(
-                request,
-                month=month,
-                page=page,
-                civilization=params.get("civilization", ""),
-                category=params.get("category", ""),
-                search=params.get("search", ""),
-                whole_month=params.get("all", "").lower() in ("1", "true"),
-            )
-        except JournalParamError as exc:
-            return _journal_param_error(exc)
+        body = build_journal(
+            request,
+            month=month,
+            page=page,
+            civilization=params.get("civilization", ""),
+            category=params.get("category", ""),
+            search=params.get("search", ""),
+            whole_month=params.get("all", "").lower() in ("1", "true"),
+        )
         # Each row is a SoulRecord: the VIEWER floor or a Soul `records` rule nulls its weight (用户 2026-11-11).
         if record_weights_hidden_from(request.user):
             _hide_journal_scores(body, searched=bool(params.get("search", "").strip()))
@@ -268,11 +265,6 @@ def _hide_journal_scores(body: dict, *, searched: bool) -> None:
             body[key] = None
         for row in body["categories"]:
             row["merit"] = row["demerit"] = None
-
-
-def _journal_param_error(exc: JournalParamError) -> Response:
-    code = "month_too_large" if exc.field == "all" else "invalid_parameter"
-    return problem(status.HTTP_400_BAD_REQUEST, code, str(exc), field=exc.field)
 
 
 class LedgerJournalExportView(APIView):
@@ -310,16 +302,13 @@ class LedgerJournalExportView(APIView):
     def get(self, request):
         params = request.query_params
         month = params.get("month") or timezone.now().astimezone(caller_hall_tz(request)).strftime("%Y-%m")
-        try:
-            _before, period = journal_records(
-                request,
-                month=month,
-                civilization=params.get("civilization", ""),
-                category=params.get("category", ""),
-                search=params.get("search", ""),
-            )
-        except JournalParamError as exc:
-            return _journal_param_error(exc)
+        _before, period = journal_records(
+            request,
+            month=month,
+            civilization=params.get("civilization", ""),
+            category=params.get("category", ""),
+            search=params.get("search", ""),
+        )
 
         refuse_if_too_many(period)
         response, write = csv_file(

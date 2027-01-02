@@ -341,10 +341,7 @@ class CityGodCaseViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUserV
 
     def _answer(self, run):
         judgment = self.get_object()  # 别的殿的案子在这里就是 404
-        try:
-            run(judgment.pk)
-        except city_gods.CityGodRefusedError as exc:
-            return problem(exc.status, **exc.as_payload())
+        run(judgment.pk)
         return Response(self.get_serializer(self.get_queryset().get(pk=judgment.pk)).data)
 
     @extend_schema(request=CityGodSendOnSerializer, responses={200: CityGodCaseSerializer, **_REFUSALS})

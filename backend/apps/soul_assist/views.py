@@ -20,7 +20,6 @@ from rest_framework.views import APIView
 
 from apps.core.locale import locale_from_request
 from apps.core.permissions import TenantPermission
-from apps.core.problems import problem
 from apps.soul_accounts.authentication import OfficerJWTAuthentication
 from apps.soul_accounts.me_views import SoulAPIView
 from apps.soul_assist import service, sse, usage
@@ -65,13 +64,6 @@ def _reply(request, result, stream):
 class _AssistErrors:
     """`AssistError` 与节流都答 `{detail, code}`:App 与 Web 按 code 分支(DRF 默认的 429 体没有 code)。"""
 
-    def handle_exception(self, exc):
-        if isinstance(exc, service.AssistError):
-            retry_at = getattr(exc, "retry_at", None)
-            extra = {"retry_at": retry_at.isoformat()} if retry_at is not None else {}
-            return problem(exc.status, exc.code, str(exc), **extra)
-        return super().handle_exception(exc)
-
     def throttled(self, request, wait):
         if isinstance(self, OfficerAssistBaseView):
             usage.record("officer", getattr(request, "tenant", None), "rate_limited")
@@ -79,10 +71,9 @@ class _AssistErrors:
             soul = getattr(getattr(self, "account", None), "soul", None)
             usage.record("soul", soul and (soul.home_tenant or soul.tenant), "rate_limited")
         zh = locale_from_request(request).lower().startswith("zh")
-        error = service.AssistError("提问太频繁,请稍后再问。" if zh else "Too many questions. Please try again later.",
-                                    "rate_limited", 429)
-        error.retry_at = timezone.now() + timedelta(seconds=math.ceil(wait or 0))
-        raise error
+        retry_at = timezone.now() + timedelta(seconds=math.ceil(wait or 0))
+        raise service.AssistError("提问太频繁,请稍后再问。" if zh else "Too many questions. Please try again later.",
+                                  "rate_limited", 429, retry_at=retry_at.isoformat())
 
 
 class AssistView(_AssistErrors, SoulAPIView):

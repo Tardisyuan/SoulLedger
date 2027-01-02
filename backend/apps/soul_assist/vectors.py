@@ -19,6 +19,7 @@ from django.db import connection, transaction
 from django.utils import timezone
 
 from apps.core import outbound
+from apps.core.problems import Refusal
 from apps.soul_assist import config, corpus
 
 logger = logging.getLogger(__name__)
@@ -52,8 +53,11 @@ class EmbeddingError(Exception):
         self.kind = kind
 
 
-class RebuildRunningError(Exception):
-    pass
+class RebuildRunningError(Refusal):
+    code, status = "rebuild_running", 409
+
+    def __init__(self):
+        super().__init__("正在重建,请稍后再看。")
 
 
 def _post(url, payload, timeout):

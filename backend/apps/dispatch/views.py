@@ -14,7 +14,7 @@ from apps.core.exports import export_csv
 from apps.core.idempotency import idempotent
 from apps.core.locale import in_request_language
 from apps.core.permissions import CodenamePermission
-from apps.core.problems import Problem, ProblemSerializer, problem
+from apps.core.problems import ProblemSerializer, problem
 from apps.core.request_local import clear_current_user, set_current_request, set_current_user
 from apps.core.shard_reads import with_fanout
 from apps.core.tenant import (
@@ -58,11 +58,8 @@ from apps.dispatch.serializers import (
 )
 from apps.dispatch.services import (
     CrossTenantJudgmentService,
-    DispatchFrozenError,
-    DispatchNotCancellableError,
     DispatchService,
     OrderLockedError,
-    ResidenceReturnBlockedError,
     WorkflowRunningError,
 )
 from apps.perm.filters import DataScopeFilter
@@ -76,9 +73,9 @@ def _problems(*codes):
 
 
 def _refused(exc):
-    """ValueError → 400 的响应体。带 `code` 的(`TargetHallClosedError`)一并写出,前端照 code 翻译。
-    异常带 `http_status` 的(`SoulHasPendingJudgmentError` 是 409)用它。"""
-    return problem(getattr(exc, "http_status", status.HTTP_400_BAD_REQUEST), getattr(exc, "code", None), str(exc))
+    """ValueError → 400 的响应体。服务里的拒绝多数是不带码的 `ValueError`,所以视图一并接;
+    是 `Refusal` 的(`TargetHallClosedError`、`SoulHasPendingJudgmentError`)用它自己的状态与码。"""
+    return problem(getattr(exc, "status", status.HTTP_400_BAD_REQUEST), getattr(exc, "code", None), str(exc))
 
 
 def hide_others_drafts(qs, user):
@@ -662,12 +659,9 @@ class DispatchRecordViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUs
                 return problem(status.HTTP_403_FORBIDDEN, None, "Only the sending tenant may cancel this dispatch")
         body = DispatchCancelSerializer(data=request.data)
         body.is_valid(raise_exception=True)
-        try:
-            dispatch_record = DispatchService.cancel_proposed(
-                dispatch_record, request.user, body.validated_data["reason"],
-            )
-        except DispatchNotCancellableError as exc:
-            return problem(status.HTTP_409_CONFLICT, exc.code, str(exc), dispatch_status=exc.status)
+        dispatch_record = DispatchService.cancel_proposed(
+            dispatch_record, request.user, body.validated_data["reason"],
+        )
         return Response(DispatchRecordSerializer(dispatch_record, context=self.get_serializer_context()).data)
 
     @extend_schema(request=DispatchCancelSerializer, responses=DispatchRecordSerializer)
@@ -680,11 +674,8 @@ class DispatchRecordViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUs
             return refused
         body = DispatchCancelSerializer(data=request.data)
         body.is_valid(raise_exception=True)
-        try:
-            dispatch_record = DispatchService.withdraw_approval(dispatch_record, request.user,
-                                                                body.validated_data["reason"])
-        except DispatchNotCancellableError as exc:
-            return problem(status.HTTP_409_CONFLICT, exc.code, str(exc), dispatch_status=exc.status)
+        dispatch_record = DispatchService.withdraw_approval(dispatch_record, request.user,
+                                                            body.validated_data["reason"])
         return Response(DispatchRecordSerializer(dispatch_record, context=self.get_serializer_context()).data)
 
     @extend_schema(request=None, responses={200: DispatchRecordSerializer, **_problems(400, 403, 404, 409, 422, 423)})
@@ -737,9 +728,6 @@ class DispatchRecordViewSet(CodenameViewSetMixin, DataScopeViewSetMixin, AuditUs
                 soul, actor=request.user, trigger=DispatchService.RETURN_MANUAL,
                 reason=body.validated_data["reason"], force=body.validated_data["force"],
             )
-        except ResidenceReturnBlockedError as blocked:
-            return problem(status.HTTP_409_CONFLICT, blocked.code, str(blocked),
-                           open_judgment_ids=blocked.judgment_ids, can_force=blocked.can_force)
         except ValueError as e:
             return problem(status.HTTP_409_CONFLICT, None, str(e))
         dispatch_record.refresh_from_db()
@@ -917,10 +905,7 @@ class CrossTenantJudgmentViewSet(AuditUserViewSetMixin, CodenameViewSetMixin,
         """
         from apps.dispatch.services import refuse_if_frozen
 
-        try:
-            refuse_if_frozen()
-        except DispatchFrozenError as e:
-            raise Problem(e.http_status, e.code, str(e)) from None
+        refuse_if_frozen()
         tenant = request_tenant(self.request)
         if tenant is None:
             raise serializers.ValidationError({
@@ -1007,10 +992,8 @@ class CrossTenantJudgmentViewSet(AuditUserViewSetMixin, CodenameViewSetMixin,
             )
             judgment.refresh_from_db()
             return Response(CrossTenantJudgmentSerializer(judgment, context={"request": request}).data)
-        except OrderLockedError as e:
-            return problem(status.HTTP_409_CONFLICT, e.code, str(e))
         except ValueError as e:
-            return _refused(e)  # 423 dispatch_frozen; 400 seat_taken / actor_cannot_sit / bad_request
+            return _refused(e)  # 423 dispatch_frozen; 409 order_locked; 400 seat_taken / actor_cannot_sit / bad_request
 
     @extend_schema(
         parameters=[
@@ -1089,9 +1072,8 @@ class CrossTenantJudgmentViewSet(AuditUserViewSetMixin, CodenameViewSetMixin,
         serializer.is_valid(raise_exception=True)
         try:
             CrossTenantJudgmentService.reorder_nodes(judgment, serializer.validated_data["participants"])
-        except OrderLockedError as e:
-            # 第四十三批:审批流程已按这个顺序建了各域的段。
-            return problem(status.HTTP_409_CONFLICT, e.code, str(e))
+        except OrderLockedError:
+            raise  # 409,不是下面的 400。第四十三批:审批流程已按这个顺序建了各域的段。
         except ValueError as e:
             return problem(status.HTTP_400_BAD_REQUEST, None, str(e))
         judgment = self.get_queryset().get(pk=judgment.pk)
@@ -1139,9 +1121,8 @@ class CrossTenantJudgmentViewSet(AuditUserViewSetMixin, CodenameViewSetMixin,
                 judgment, conclusion_type, request.user, note=serializer.validated_data.get("note", ""),
             )
             return Response(CrossTenantJudgmentSerializer(judgment, context={"request": request}).data)
-        except WorkflowRunningError as e:
-            # 2026-10-18:挂着的审批流程还在走,审判随流程结束;要提前收场用「取消」。
-            return problem(status.HTTP_409_CONFLICT, e.code, str(e))
+        except WorkflowRunningError:
+            raise  # 409,不是下面的 400。2026-10-18:挂着的审批流程还在走,审判随流程结束;要提前收场用「取消」。
         except ValueError as e:
             return problem(status.HTTP_400_BAD_REQUEST, None, str(e))
 

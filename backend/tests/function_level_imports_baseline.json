@@ -199,7 +199,7 @@
  "apps/souls/apps.py": 9,
  "apps/souls/date_problem_sql.py": 6,
  "apps/souls/management/commands/purge_soul.py": 1,
- "apps/souls/models.py": 37,
+ "apps/souls/models.py": 36,
  "apps/souls/querysets.py": 1,
  "apps/souls/record_models.py": 3,
  "apps/souls/region_update.py": 1,

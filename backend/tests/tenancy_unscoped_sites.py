@@ -229,6 +229,8 @@ SITES = [
     ('apps/dispatch/views.py', 'DispatchRecord._base_manager', 1, 'FILTERED', 'CONTEXT', "DispatchRecordViewSet._history_queryset: explicit source_tenant=tenant, the hall's own records"),
     ('apps/disposition/destination.py', 'Realm.all_objects', 2, 'FILTERED', 'CONTEXT', "_tenant_realms: explicit tenant_id=judgment.tenant_id ‖ resolve_placement: explicit tenant_id=judgment.tenant_id; another tenant's realm answers like a missing one"),
     ('apps/disposition/destination.py', 'SoulPathEntry.all_objects', 1, 'PK', 'CONTEXT', 'counts open path entries of one realm by realm_id'),
+    ('apps/actors/management/commands/seed_mythology.py', 'Realm.all_objects', 1, 'CLI', 'CONTEXT', '--if-empty: whether the table has any row at all, deleted ones included; reads nothing back'),
+    ('apps/actors/management/commands/seed_mythology.py', 'Actor.all_objects', 1, 'CLI', 'CONTEXT', '--if-empty: whether the table has any row at all, deleted ones included; reads nothing back'),
     ('apps/org/management/commands/init_organizations.py', 'Tenant.objects', 1, 'FANOUT', 'CONTROL', 'the four seeded halls by their globally unique codes: each unit of the initial tree is filed under its own civilization\'s'),
     ('apps/disposition/management/commands/expire_dispositions.py', 'Tenant.objects', 1, 'FANOUT', 'CONTROL', 'reads the global Tenant table to fan out per-tenant work'),
     ('apps/disposition/services.py', 'Statute.all_objects', 1, 'FILTERED', 'CONTEXT', 'Statute looked up by code AND the soul tenant_id (Statute.code is unique per (tenant, code))'),
