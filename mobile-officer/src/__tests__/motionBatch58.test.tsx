@@ -82,8 +82,11 @@ describe("a page over the tabs slides off on the way back (2027-01-02)", () => {
     expect(JSON.stringify(flat(leaving).transform)).toContain("translateX");
     expect(screen.queryByText("page")).toBeNull(); // hidden from a screen reader at once
     expect(screen.getByText("page", H)).toBeTruthy();
+    // Put back to 0 at the end, it flashed in place for a frame (seen on the emulator, 2027-01-02).
+    const moved = jest.spyOn(Animated.Value.prototype, "setValue");
     await wait(300);
     expect(screen.queryByText("page", H)).toBeNull();
+    expect(moved).not.toHaveBeenCalledWith(0);
   });
 
   it("reduce motion: it fades over 80, nothing moves", async () => {

@@ -780,11 +780,13 @@ export function PageOver({ children }: { children: ReactElement | null }) {
   const open = !!children;
   const leaving = !open && !!held;
   useLayoutEffect(() => {
-    if (!leaving) return out.setValue(0);
+    // Only for a page that is shown: put back at the end of its way out, it was drawn in place for a frame before it went.
+    if (open) return out.setValue(0);
+    if (!leaving) return;
     const run = Animated.timing(out, { toValue: 1, duration, easing: EASE.exit, useNativeDriver: true });
     run.start(({ finished }) => finished && setHeld(null));
     return () => run.stop();
-  }, [leaving, out, duration]);
+  }, [open, leaving, out, duration]);
   const page = children ?? held;
   if (!page) return null;
   return (
