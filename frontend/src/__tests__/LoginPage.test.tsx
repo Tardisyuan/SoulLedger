@@ -57,7 +57,8 @@ const CIV_ROWS = [
 
 /** The server's limiter, read from where it is defined — the page's sentences must say these numbers. */
 const VIEWS = readFileSync(path.join(__dirname, "../../../backend/apps/authentication/views.py"), "utf8");
-const WINDOW_MINUTES = Number(/^LOGIN_WINDOW_SECONDS = (\d+)$/m.exec(VIEWS)?.[1]) / 60;
+const BUDGET = readFileSync(path.join(__dirname, "../../../backend/apps/authentication/login_budget.py"), "utf8");
+const WINDOW_MINUTES = Number(/^LOGIN_WINDOW_SECONDS = (\d+)$/m.exec(BUDGET)?.[1]) / 60;
 /** The per-username delays (seconds). 「最长 m 分钟」 is only true while none of them is longer than the IP window. */
 const USERNAME_DELAYS = (/^LOGIN_USERNAME_DELAYS = \(([\d, ]+)\)$/m.exec(VIEWS)?.[1] ?? "")
   .split(",")

@@ -135,5 +135,5 @@ def give_back(cache, key, n=1):
         left = cache.incr(key, -n)
     except ValueError:  # the window ended meanwhile
         return
-    if left <= 0:
+    if left < 0:  # it ended between `incr`'s two steps: a fresh key with no end. 0 stays: deleting it could lose a try taken meanwhile
         cache.delete(key)

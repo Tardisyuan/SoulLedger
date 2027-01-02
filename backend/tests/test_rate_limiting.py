@@ -107,8 +107,8 @@ class TestLoginRateLimiting:
             resp = self._login("ratelimit_user", "Correct123!")
             assert resp.status_code == 200
 
-            # Counter must have been cleared
-            assert self.mock_cache.get("login_rate:127.0.0.1") is None
+            # All four given back (0 or no key: both allow the full five)
+            assert not self.mock_cache.get("login_rate:127.0.0.1")
 
             # Another failure should start the counter from 0
             resp = self._login("ratelimit_user", "WrongPassword!")

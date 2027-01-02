@@ -680,8 +680,10 @@ class TestProfileAPI:
         assert "role" in response.data
 
     def test_update_profile_email(self):
-        """PATCH /api/v1/auth/profile/ updates email."""
-        update_data = {"email": "newemail@example.com"}
+        """PATCH /api/v1/auth/profile/ updates email (with the current password: 2027-01-02)."""
+        from django.core.cache import cache
+        cache.clear()  # the check spends from 127.0.0.1's sign-in budget, which other tests leave used up
+        update_data = {"email": "newemail@example.com", "current_password": "admin123"}
         response = self.client.patch("/api/v1/auth/profile/", update_data, format="json")
         assert response.status_code == 200
         assert response.data["email"] == "newemail@example.com"

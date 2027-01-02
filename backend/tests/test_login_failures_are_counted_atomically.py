@@ -42,13 +42,15 @@ def _at_once(fn):
     assert errors == []
 
 
-def test_parallel_soul_login_failures_are_all_counted(monkeypatch):
+def test_a_parallel_burst_of_soul_logins_gets_no_more_tries_than_one_after_another(monkeypatch):
     monkeypatch.setattr(me_views, "cache", SlowRead())
     keys = me_views._rate_keys("203.0.113.7", "ATOMIC0001")
     cache.delete_many(list(keys))
-    _at_once(lambda: me_views.count_failure(keys))
-    assert [cache.get(k) for k in keys] == [N] * 3
-    assert me_views.rate_limited(keys)
+    taken = []
+    _at_once(lambda: taken.append(me_views.take_try(keys)))
+    # A refused one gives back what it took, so a burst can be granted fewer than the limit, never more.
+    assert 1 <= taken.count(True) <= me_views.CODE_ATTEMPTS
+    assert [cache.get(k) for k in keys] == [taken.count(True)] * 3
     cache.delete_many(list(keys))
 
 

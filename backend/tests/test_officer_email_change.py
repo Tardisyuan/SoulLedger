@@ -10,6 +10,7 @@ from rest_framework.test import APIClient
 
 from apps.audit.models import AuditLog
 from apps.core.problems import field_errors
+from tests.conftest import sign_in
 
 PROFILE = "/api/v1/auth/profile/"
 PASSWORD = "Str0ng-pass-phrase!"
@@ -30,9 +31,7 @@ def officer(django_user_model, cn_tenant):
 
 @pytest.fixture
 def client(officer):
-    c = APIClient()
-    c.force_authenticate(user=officer)
-    return c
+    return sign_in(APIClient(), officer)
 
 
 def _change(client, **body):

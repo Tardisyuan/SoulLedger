@@ -197,6 +197,7 @@ MESSAGES = {
 
 def mask_email(value: str) -> str:
     """`ab***@example.com`: enough for the owner to know it, as the soul side writes it (`contact_email.mask`)."""
+    # cycle: it imports user_admin, which is still loading when this file is reached
     from apps.soul_accounts.contact_email import mask
 
     return mask(value)

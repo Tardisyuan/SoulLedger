@@ -90,7 +90,7 @@ def test_production_nginx_runs_the_entrypoint_with_the_domain():
     assert "./scripts/nginx-entrypoint.sh:/nginx-entrypoint.sh:ro" in nginx["volumes"]
     assert "/etc/letsencrypt:/etc/letsencrypt:ro" in nginx["volumes"]
     assert nginx["environment"]["TLS_DOMAIN"] == "${TLS_DOMAIN:-}"
-    assert {"80:80", "443:443"} <= set(nginx["ports"])
+    assert {"0.0.0.0:80:80", "0.0.0.0:443:443"} <= set(nginx["ports"])
     # renewal reload still keyed on the marker certbot's deploy-hook touches
     code = _shell_code(ENTRY.read_text())
     assert '"$LE/.deployed" -nt /tmp/.reloaded' in code
