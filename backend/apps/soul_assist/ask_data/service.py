@@ -101,7 +101,6 @@ def _audit(request, question, *, sql, outcome, result, started):
     列名与行只回给官员。写在殿的主库上(`write_audit_row`,经 `_write_row`:在业务事务里,写不进去就抛)。"""
     from apps.audit.models import AuditAction
     from apps.audit.signals import write_audit_row
-    from apps.core.client_ip import get_client_ip
 
     user = request.user if request.user.is_authenticated else None
     write_audit_row(
@@ -112,7 +111,7 @@ def _audit(request, question, *, sql, outcome, result, started):
                  "rows": None if result is None else len(result["rows"]),
                  "truncated": None if result is None else result["truncated"],
                  "elapsed_ms": round((time.monotonic() - started) * 1000)},
-        ip_address=get_client_ip(request), user_agent=request.META.get("HTTP_USER_AGENT", "")[:500])
+        request=request)
 
 
 def eval_hooks(tenant_id, *, using=None):

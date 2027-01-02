@@ -26,7 +26,6 @@ from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
 from apps.audit.models import AuditAction
 from apps.audit.signals import write_audit_row
 from apps.core.cache import count_in_window
-from apps.core.client_ip import get_client_ip
 from apps.core.problems import Refusal
 from apps.scheduler.jobs import enqueue
 
@@ -212,11 +211,11 @@ def _link(path: str, user, generator) -> str:
 
 
 def _audit(user, description, *, request=None, changes=None, ip=None, ua=""):
+    # The worker has no request: it was handed the address and agent of the one that asked.
+    sender = {"request": request} if request is not None else {"ip_address": ip, "user_agent": ua}
     write_audit_row(
         tenant=user.tenant, user=user, action=AuditAction.EXECUTE, resource="auth", resource_id=str(user.pk),
-        description=description[:500], changes=changes,
-        ip_address=get_client_ip(request) if request is not None else ip,
-        user_agent=request.META.get("HTTP_USER_AGENT", "")[:500] if request is not None else ua,
+        description=description[:500], changes=changes, **sender,
     )
 
 

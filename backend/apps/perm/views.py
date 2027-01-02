@@ -11,7 +11,6 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import BasePermission, IsAuthenticated
 from rest_framework.response import Response
 
-from apps.core.client_ip import get_client_ip
 from apps.core.permissions import IsGlobalAdminPermission
 from apps.core.problems import ProblemSerializer, problem
 from apps.core.schema import DetailResponseSerializer
@@ -487,8 +486,7 @@ def assign_role_permissions(request):
                     "permissions": {"old": codenames_before, "new": codenames_after}
                 },
                 description=f"Role {role_name} permissions replaced"[:500],
-                ip_address=get_client_ip(request),
-                user_agent=request.META.get("HTTP_USER_AGENT", "")[:500],
+                request=request,
             )
 
         # save() (apps/core/models.py::AuditUserFields) increments `version`
@@ -744,8 +742,7 @@ def copy_role(request, pk):
                 "data_scope": scope_config,
             },
             description=f"Role {name} created as a copy of {source.name}"[:500],
-            ip_address=get_client_ip(request),
-            user_agent=request.META.get("HTTP_USER_AGENT", "")[:500],
+            request=request,
         )
         # A name nobody held may still have cached denials (a user whose role
         # string pointed at no row asks too).
@@ -893,8 +890,7 @@ def _audit_import(request, overwrite, stats):
             f"Permission config imported ({mode}): {sum(created.values())} created, "
             f"{stats['updated']} updated, {stats['removed']['total']} removed"
         )[:500],
-        ip_address=get_client_ip(request),
-        user_agent=request.META.get("HTTP_USER_AGENT", "")[:500],
+        request=request,
     )
 
 

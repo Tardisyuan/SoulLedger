@@ -8,6 +8,7 @@ Tenant assignment -- NoShardContext for SYSTEM_ADMIN with every civilization wri
   guard    no code in backend/apps outside apps/audit (tests and migrations excepted: a migration has only the
            historical model) builds an AuditLog row itself or imports `_write_row`. AST, not grep: docstrings here
            quote the removed calls.
+  sender   no caller spells HTTP_USER_AGENT for `write_audit_row`: the row reads it from `request=`.
   sharded  each converted path, driven through its real entry point with all four civilizations write-cut, leaves
            exactly one row of its kind, on the master of the hall it names, and none on any other database:
 
@@ -75,6 +76,68 @@ def test_the_scan_sees_each_shape(src):
 def test_the_scan_reads_the_files_it_names():
     assert any(rel.parts[0] == "perm" for rel, _ in _sources())
     assert "write_audit_row" in (APPS / "perm" / "views.py").read_text()
+
+
+# ---- the address and agent come from the request ---------------------------------------------------------------------
+
+#: file -> why it still spells the header out.
+SPELLS_THE_AGENT = {
+    "scheduler/views.py": "not converted with the rest (2027-01-02): the file was being changed elsewhere",
+}
+
+
+def _reads_agent(node):
+    return any(isinstance(n, ast.Constant) and n.value == "HTTP_USER_AGENT" for n in ast.walk(node))
+
+
+def spelled_agents(tree):
+    """Lines of `write_audit_row` calls given the header, in the call or through a name assigned from it."""
+    names = {t.id for a in ast.walk(tree) if isinstance(a, ast.Assign) and _reads_agent(a.value)
+             for target in a.targets for t in ast.walk(target) if isinstance(t, ast.Name)}
+    return [n.lineno for n in ast.walk(tree)
+            if isinstance(n, ast.Call) and getattr(n.func, "id", getattr(n.func, "attr", None)) == "write_audit_row"
+            and (_reads_agent(n) or any(isinstance(x, ast.Name) and x.id in names for x in ast.walk(n)))]
+
+
+def test_no_caller_spells_the_user_agent():
+    found = {str(rel): lines for rel, path in _sources() if (lines := spelled_agents(ast.parse(path.read_text())))}
+    assert set(found) == set(SPELLS_THE_AGENT), f"pass request=request to write_audit_row instead: {found}"
+
+
+@pytest.mark.parametrize("src", [
+    'write_audit_row(action="X", user_agent=request.META.get("HTTP_USER_AGENT", "")[:500])',
+    'signals.write_audit_row(user_agent=request.META["HTTP_USER_AGENT"])',
+    'ip, ua = get_client_ip(r), r.META.get("HTTP_USER_AGENT", "")\nwrite_audit_row(ip_address=ip, user_agent=ua)',
+])
+def test_the_agent_scan_sees_each_shape(src):
+    assert spelled_agents(ast.parse(src))
+    assert not spelled_agents(ast.parse('write_audit_row(action="X", request=request)'))
+
+
+@pytest.mark.django_db
+def test_the_row_reads_address_and_agent_from_the_request(rf):
+    from apps.audit.models import AuditLog
+    from apps.audit.signals import write_audit_row
+    from apps.core.request_local import clear_current_user, set_current_request
+
+    def stored(**given):
+        row = write_audit_row(action="EXECUTE", resource="t", resource_id="1", **given)
+        return AuditLog._base_manager.values_list("ip_address", "user_agent").get(pk=row.pk)
+
+    here = rf.get("/", REMOTE_ADDR="10.0.0.1", HTTP_USER_AGENT="a" * 600)
+    given = rf.get("/", REMOTE_ADDR="10.0.0.2", HTTP_USER_AGENT="given")
+    nowhere = rf.get("/", REMOTE_ADDR="")
+    assert stored() == (None, "")  # a worker, a command
+    set_current_request(here)
+    try:
+        assert stored() == ("10.0.0.1", "a" * 500)
+        assert stored(request=given) == ("10.0.0.2", "given")
+        assert stored(request=nowhere) == (None, "")
+        assert stored(request=None) == (None, "")
+        assert stored(ip_address="", user_agent="") == (None, "")
+        assert stored(ip_address="10.0.0.3", user_agent="kept") == ("10.0.0.3", "kept")
+    finally:
+        clear_current_user()
 
 
 # ---- sharded: each converted path, all four civilizations write-cut ------------------------------------------------

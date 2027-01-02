@@ -122,7 +122,6 @@ def record_export(request, *, resource, rows):
     from apps.audit.models import AuditAction
     from apps.audit.signals import write_audit_row
     from apps.authentication.impersonation import is_impersonation, refuse
-    from apps.core.client_ip import get_client_ip
 
     # 代看(只读)期间不导出:导出会以被看者的名义写审计行,也把数据带出系统。认证层按路径已拦,这里是所有 CSV 导出共用的第二道。
     if is_impersonation(getattr(request, "auth", None)):
@@ -139,6 +138,5 @@ def record_export(request, *, resource, rows):
         resource=resource,
         changes={"query": request.query_params.dict(), "rows": rows},
         description=f"Exported {rows} {resource} rows"[:500],
-        ip_address=get_client_ip(request),
-        user_agent=request.META.get("HTTP_USER_AGENT", "")[:500],
+        request=request,
     )

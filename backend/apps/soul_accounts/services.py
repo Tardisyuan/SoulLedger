@@ -99,7 +99,6 @@ def audit(action, soul, description, *, actor=None, request=None, resource_id=""
     一条说清「谁对哪个灵魂做了什么」的行比一串字段 diff 有用。**不含密码。**
     无殿的管理员替殿里办的,说明与 `changes.stand_in` 都写明是代办(用户 2027-01-01)。"""
     from apps.audit.signals import write_audit_row
-    from apps.core.client_ip import get_client_ip
 
     if is_hall_less_admin(actor):
         description, changes = f"代殿办理:{description}", {**(changes or {}), "stand_in": True}
@@ -111,8 +110,7 @@ def audit(action, soul, description, *, actor=None, request=None, resource_id=""
         resource_id=str(resource_id or soul.pk),
         description=description[:500],
         changes=changes,
-        ip_address=get_client_ip(request) if request is not None else None,
-        user_agent=request.META.get("HTTP_USER_AGENT", "")[:500] if request is not None else "",
+        request=request,
     )
 
 

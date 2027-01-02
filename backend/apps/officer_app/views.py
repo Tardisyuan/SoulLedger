@@ -15,7 +15,6 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.authentication.signin_sessions import session_of
-from apps.core.client_ip import get_client_ip
 from apps.core.permissions import CodenamePermission, TenantPermission
 from apps.officer_app import push, todo
 from apps.officer_app.serializers import (
@@ -186,8 +185,7 @@ class CosignView(OfficerAppBaseView):
                 description=f"加签:{node.node_name} — {entry['user_name']}"[:500],
                 changes={"node": str(node.id), "node_name": node.node_name, "cosigner_id": candidate.pk,
                          "cosigner": entry["user_name"]},
-                ip_address=get_client_ip(request),
-                user_agent=request.META.get("HTTP_USER_AGENT", "")[:500],
+                request=request,
             )
         EventService.notify_workflow_assigned(candidate, workflow)
         push.notify_users([candidate], target={"kind": kind, "id": str(item_id)})
@@ -228,8 +226,7 @@ class CosignRemoveView(OfficerAppBaseView):
                 description=f"撤销加签:{node.node_name} — {entry.get('user_name', '')}"[:500],
                 changes={"node": str(node.id), "node_name": node.node_name, "cosigner_id": entry.get("user_id"),
                          "cosigner": entry.get("user_name", "")},
-                ip_address=get_client_ip(request),
-                user_agent=request.META.get("HTTP_USER_AGENT", "")[:500],
+                request=request,
             )
         return Response(status=status.HTTP_204_NO_CONTENT)
 

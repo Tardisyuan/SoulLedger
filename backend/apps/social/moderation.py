@@ -57,7 +57,6 @@ AUTO_REASON_PREFIX = "sensitive_word:"
 
 def audit(action, tenant, resource_id, description, *, actor=None, request=None, changes=None):
     from apps.audit.signals import write_audit_row
-    from apps.core.client_ip import get_client_ip
 
     write_audit_row(
         tenant=tenant,
@@ -67,8 +66,7 @@ def audit(action, tenant, resource_id, description, *, actor=None, request=None,
         resource_id=str(resource_id),
         description=description[:500],
         changes=changes,
-        ip_address=get_client_ip(request) if request is not None else None,
-        user_agent=request.META.get("HTTP_USER_AGENT", "")[:500] if request is not None else "",
+        request=request,
     )
 
 

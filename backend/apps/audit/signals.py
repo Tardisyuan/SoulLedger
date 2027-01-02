@@ -176,8 +176,7 @@ def _invalidate_permission_cache(sender, instance, created=False, **kwargs):
         user_agent = ''
         try:
             if request:
-                ip_address = _get_client_ip(request) or ''
-                user_agent = request.META.get('HTTP_USER_AGENT', '')[:500]
+                ip_address, user_agent = _address_and_agent(request)
         except Exception:
             pass
 
@@ -280,15 +279,26 @@ def _write_row(alias, *, written_on=frozenset(), **row):
     return obj
 
 
-def write_audit_row(*, using=None, written_on=frozenset(), **row):
+#: `write_audit_row(request=...)` not given: the current request. `request=None` says "no request": NULL and "".
+_CURRENT = object()
+
+
+def write_audit_row(*, using=None, written_on=frozenset(), request=_CURRENT, **row):
     """The one way code outside this module writes an audit row (`tests/test_audit_rows_have_one_entry.py`): the
     fields of `AuditLog.objects.create(...)`, written by `_write_row` on the master of the hall the row names.
 
     `tenant=` / `user=` are taken as their ids before the row exists: assigning an instance to a row with no
     database asks the router (NoShardContext for SYSTEM_ADMIN while civilizations are write-cut). `using` names
     the database when the caller already holds the row's own (a command writing on an alias it chose).
+
+    The address and agent are read from `request`, unless the caller passes `ip_address` / `user_agent` itself.
+    Pass the request you hold: `clear_current_user()` (viewset mixins) also forgets the current one.
     """
     from apps.audit.models import AuditLog
+
+    if "ip_address" not in row and "user_agent" not in row:
+        row["ip_address"], row["user_agent"] = _address_and_agent(
+            _current_context()[2] if request is _CURRENT else request)
 
     if "tenant" in row:
         row["tenant_id"] = getattr(row.pop("tenant"), "pk", None)
@@ -496,11 +506,7 @@ def _create_audit_log(action, instance, changes=None):
 
     user, tenant, request = _current_context()
 
-    ip_address = ''
-    user_agent = ''
-    if request:
-        ip_address = _get_client_ip(request) or ''
-        user_agent = request.META.get('HTTP_USER_AGENT', '')[:500]
+    ip_address, user_agent = _address_and_agent(request)
 
     trace_id = _get_trace_id(request)
     tenant_id = _row_tenant_id(instance, tenant)
@@ -536,6 +542,13 @@ def _get_client_ip(request):
     from apps.core.client_ip import get_client_ip
 
     return get_client_ip(request)
+
+
+def _address_and_agent(request):
+    """(ip_address, user_agent) of an audit row; (None, "") without a request."""
+    if request is None:
+        return None, ""
+    return _get_client_ip(request), request.META.get("HTTP_USER_AGENT", "")[:500]
 
 
 #: 快照挂在实例上的属性名。用一个不像业务字段的名字,免得跟模型自己的列撞上。
@@ -625,11 +638,7 @@ def create_batch_audit_log(action, instances, changes=None):
 
     user, tenant, request = _current_context()
 
-    ip_address = ''
-    user_agent = ''
-    if request:
-        ip_address = _get_client_ip(request) or ''
-        user_agent = request.META.get('HTTP_USER_AGENT', '')[:500]
+    ip_address, user_agent = _address_and_agent(request)
 
     # Build resource info for batch operation
     resource_names = list(set([_get_resource_name(inst) for inst in instances]))

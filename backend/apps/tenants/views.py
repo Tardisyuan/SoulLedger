@@ -6,7 +6,6 @@ from rest_framework.response import Response
 from apps.audit.signals import explicit_audit_for, write_audit_row
 from apps.authentication.account_notices import tell_mfa_now_required
 from apps.authentication.mfa import required_roles
-from apps.core.client_ip import get_client_ip
 from apps.core.permissions import (
     IsAdminPermission,
     IsGlobalAdminPermission,
@@ -70,7 +69,7 @@ def audit_hall_change(request, tenant, before, what):
     return write_audit_row(
         tenant=tenant, user=request.user, action="UPDATE", resource="tenant", resource_id=tenant.code,
         description=f"{what} {tenant.code}"[:500], changes=changes,
-        ip_address=get_client_ip(request), user_agent=request.META.get("HTTP_USER_AGENT", "")[:500],
+        request=request,
     )
 
 
@@ -130,7 +129,7 @@ class TenantViewSet(AuditUserViewSetMixin, CodenameViewSetMixin, mixins.CreateMo
                 tenant=tenant, user=request.user, action="UPDATE", resource="tenant", resource_id=tenant.code,
                 description=f"hall {'activated' if active else 'deactivated'} {tenant.code}",
                 changes={"is_active": [not active, active]},
-                ip_address=get_client_ip(request), user_agent=request.META.get("HTTP_USER_AGENT", "")[:500],
+                request=request,
             )
         return Response(TenantSerializer(tenant).data)
 

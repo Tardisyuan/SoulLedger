@@ -533,7 +533,7 @@ def _audit(tenant_id, user, resource, workflow, description, changes):
     write_audit_row(
         tenant_id=tenant_id, user=user if getattr(user, "is_authenticated", False) else None,
         action=AuditAction.UPDATE, resource=resource, resource_id=str(workflow.pk),
-        description=description[:500], changes=changes,
+        description=description[:500], changes=changes, request=None,
     )
 
 
