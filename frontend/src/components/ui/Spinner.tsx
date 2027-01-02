@@ -9,7 +9,7 @@ import { civSkinOf } from "@/src/lib/civSkin";
 /**
  * The one busy indicator.
  *
- * WHY THIS EXISTS. There are 21 `app/**&#47;loading.tsx` files and 20 of them are
+ * WHY THIS EXISTS. There were 21 `app/**&#47;loading.tsx` files (gone since 2027-01-02, see RouteProgress.tsx) and 20 were
  * the same six lines of copy-paste: a `relative w-16 h-16` box holding two
  * absolutely-positioned rings, the back one at 20% and the front one a
  * transparent ring with a single coloured top edge, spun by `animate-spin`.
@@ -111,27 +111,15 @@ export function Spinner({ size = "md", label, className, ...rest }: SpinnerProps
 }
 
 /**
- * The whole-route busy screen — the shape all 32 `loading.tsx` files actually
- * want. Kept here rather than in each route so the centring, the canvas fill
- * and the spinner size are decided once.
+ * The whole-page busy screen, for a page whose own first read has not answered (a case, a flow). Written once so the
+ * canvas fill and the skeleton are decided once.
  *
  * THE LABEL IS NOT OPTIONAL HERE, and that is the difference between this and
  * `Spinner`. An unlabelled `Spinner` is the right call beside a control
  * whose own text already says what is happening. A
- * whole route replaced by a spinner has no such neighbour: there is nothing
- * else on the screen. 32 files import this and exactly one of them was passing
- * `label`, so 31 routes were replacing their entire contents with silence.
- *
- * Fixing that per-route would have meant 31 edits plus a convention every
- * future `loading.tsx` has to remember — and the failure mode of a forgotten
- * convention is silence, which is not a state a test run reports. So the
- * default lives here, once. The `label` prop stays, as the override for a
- * route that can say something more specific than "loading" (see
- * `app/judgment/[id]/page.tsx`, which passes `judgment.detail.loading`).
- *
- * The i18n cost is nil: every one of those 32 `loading.tsx` files is already
- * `"use client"`, so no client boundary moves, and `I18nProvider` sits in
- * `app/layout.tsx` above every route's loading slot.
+ * whole page replaced by a spinner has no such neighbour: there is nothing else on the screen, and silence is not a
+ * state a test run reports. So the default label lives here. The `label` prop is for a page that can say something more
+ * specific than "loading" (see `app/judgment/[id]/page.tsx`, which passes `judgment.detail.loading`).
  */
 export function PageSpinner({ label }: { label?: string }) {
   const { t } = useI18n();
@@ -141,8 +129,7 @@ export function PageSpinner({ label }: { label?: string }) {
   const text = label ?? (civ !== "neutral" ? t(`loading.${civ}`) : t("common.loading"));
   return (
     // `min-h-(--content-min-h)`, the same variable as AppLayout's slot (globals.css: viewport − toolbar − bottom bar) —
-    // NOT `min-h-screen`: a route's `loading.tsx` renders inside that slot, so anything taller is dead scroll handed
-    // back through the component every loading file adopts.
+    // NOT `min-h-screen`: it renders inside that slot, so anything taller is dead scroll.
     //
     // 第三十批「卷宗」第 1 步第 5 条:加载不放转圈 —— 页顶一根 2px 文明色进度线(`.page-wait-line`),下面按页面的
     // 版式画骨架(页头小字行、标题、几行列表),都是装饰;「正在加载」由读屏的 status 说。整块 400 ms 后才淡入

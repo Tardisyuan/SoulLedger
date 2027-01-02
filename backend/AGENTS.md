@@ -232,4 +232,4 @@ const mutation = useMutation({
 - [ ] 角色层级继承 —— `Role.parent` 字段在，但权限检查**不**读它（见 `apps/perm/models.py` 里的注释），有意如此
 - [x] 前端用户管理页面 —— `frontend/app/users/page.tsx`
 - [x] Zod 表单验证 —— `packages/core/src/validations/`
-- [x] 骨架屏加载状态 —— `frontend/components/ui/page-skeletons.tsx`
+- [x] 骨架屏加载状态 —— `frontend/components/ui/skeleton.tsx`

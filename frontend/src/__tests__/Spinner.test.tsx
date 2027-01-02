@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { render, screen } from "@testing-library/react";
 import { ContentLoading, Spinner, PageSpinner } from "@/src/components/ui/Spinner";
@@ -16,17 +16,6 @@ const SOURCE = readFileSync(
   "utf8"
 );
 const CODE = SOURCE.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
-
-const APP_DIR = path.join(__dirname, "..", "..", "app");
-
-function loadingFiles(dir: string, out: string[] = []): string[] {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) loadingFiles(full, out);
-    else if (entry.name === "loading.tsx") out.push(full);
-  }
-  return out;
-}
 
 function classesIn(container: HTMLElement): string[] {
   return [...container.querySelectorAll("*")].flatMap((el) =>
@@ -61,13 +50,6 @@ describe("the ring-3 colour is a token, and there is only one of it", () => {
     expect(CODE).not.toMatch(
       /\b(?:border|bg|text)(?:-t|-b|-l|-r)?-(?:amber|yellow|orange|red|blue|green|slate|gray|grey|zinc|neutral|stone)-\d{2,3}\b/
     );
-  });
-
-  it("still finds the 21 loading.tsx files this replaces", () => {
-    // The floor for the scan below. A guard that scans nothing is green, and
-    // "found no palette literals" would be the passing state on the day the
-    // walk broke.
-    expect(loadingFiles(APP_DIR).length).toBeGreaterThanOrEqual(20);
   });
 });
 

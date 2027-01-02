@@ -108,7 +108,6 @@ export { showToast, dismissToast, ToastContainer } from "../../frontend/src/comp
 export { Collapse } from "../../frontend/src/components/ui/Collapse";
 export { IconPicker } from "../../frontend/src/components/ui/IconPicker";
 export { BrandMark } from "../../frontend/src/components/brand/BrandMark";
-export { TablePageSkeleton, CardListPageSkeleton } from "../../frontend/components/ui/page-skeletons";
 export { DataGrid, FilterBar, ActionsMenu, EnumBadge } from "../../frontend/components/ui/data-grid";
 export { GlobalSearch } from "../../frontend/src/components/layout/GlobalSearch";
 export { LogoutConfirmDialog } from "../../frontend/src/components/layout/LogoutConfirmDialog";

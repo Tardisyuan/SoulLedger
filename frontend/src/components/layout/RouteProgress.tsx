@@ -3,35 +3,22 @@
 import { useEffect, useRef } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import NProgress from "nprogress";
+import { NAVIGATION_START, type NavigationStart } from "@/src/lib/navigationStart";
 
 /**
- * A progress bar for navigations the operator cannot otherwise see.
+ * The line at the top while the next page is on its way.
  *
- * `nprogress` and `@types/nprogress` have been dependencies with **zero
- * imports anywhere in the source** — installed for this and never wired up.
- * Meanwhile several flows end in `router.push` after a mutation (dispatch
- * approve/reject/execute, judgment conclude): the toast fires, and then
- * nothing happens visibly until the next page's data arrives. On a slow query
- * that reads as a click that did not register.
+ * There are no `loading.tsx` files (removed 2027-01-02): the page on screen stays until the next one is ready, where it
+ * used to be swapped for a placeholder that React then held for 300 ms, blank, even when the page was already there. So
+ * this line is the only sign that a slow navigation is under way.
  *
- * WHY A `history` PATCH AND NOT ROUTER EVENTS. The App Router has no
- * `routeChangeStart`; `next/navigation` exposes only the resulting pathname.
- * Both `<Link>` and `router.push` go through `history.pushState`, so patching
- * it catches every client-side navigation from one place — including the
- * post-mutation redirects, which an anchor-click listener would miss entirely.
+ * It starts from Next's own "navigation started" call (`instrumentation-client.ts`), which covers links, `router.push`
+ * and back / forward. It cannot start from `history.pushState` any more: without a placeholder to show, Next changes
+ * the address only once the new page is on screen. The pathname / query effect below ends it.
  *
- * The bar is finished by the pathname/query effect below rather than by the
- * patch, because "the URL changed" and "the new route is on screen" are
- * different moments and only the second one is worth ending on.
- *
- * WHAT DOES NOT START IT (审计 2026-11-26 B1). Only that effect ends the bar,
- * and it runs only when the pathname or query changes — so a history call that
- * changes neither (a same-URL `replaceState`, `router.refresh`, a hash) used to
- * start a bar nothing would ever finish. Those no longer start one.
- * `replaceState` starts it only for a new pathname: a query-only replace is a
- * filter or the case desk's J / K, which already answer on screen. And the bar
- * waits {@link ROUTE_PROGRESS_DELAY_MS} before showing, so a route that is on
- * screen sooner never flashes it.
+ * WHAT DOES NOT START IT (审计 2026-11-26 B1). Only that effect ends the line, so a navigation that stays on the page
+ * on screen (the same address, a hash) must not start one. A query-only `replace` is a filter or the case desk's J / K,
+ * which already answer on screen. And it waits {@link ROUTE_PROGRESS_DELAY_MS}, so a quick page never flashes it.
  */
 export const ROUTE_PROGRESS_DELAY_MS = 150;
 
@@ -39,55 +26,38 @@ export function RouteProgress() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const pending = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  /** pathname + query of the route last put on screen. */
-  const shown = useRef("");
+  /** The route last put on screen. */
+  const shown = useRef({ pathname: "", search: "" });
 
   useEffect(() => {
     NProgress.configure({ showSpinner: false, trickleSpeed: 120, minimum: 0.15 });
 
-    const { pushState, replaceState } = window.history;
-
-    function start() {
-      if (pending.current === undefined) pending.current = setTimeout(() => NProgress.start(), ROUTE_PROGRESS_DELAY_MS);
-    }
-    /** Whether `url` leads off the current pathname (or, with `query`, off the current query string). */
-    function leaves(url: string | URL | null | undefined, query: boolean) {
-      if (url == null) return false;
-      const to = new URL(String(url), window.location.href);
-      return to.pathname !== window.location.pathname || (query && to.search !== window.location.search);
-    }
-
-    window.history.pushState = function patchedPush(...args) {
-      if (leaves(args[2], true)) start();
-      return pushState.apply(window.history, args);
-    };
-    window.history.replaceState = function patchedReplace(...args) {
-      if (leaves(args[2], false)) start();
-      return replaceState.apply(window.history, args);
-    };
-    // Back/forward buttons do not call pushState. The URL has already changed when this fires, so
-    // compare with the route on screen: going back over an in-page anchor changes only the hash.
-    function onPop() {
-      if (window.location.pathname + window.location.search !== shown.current) start();
-    }
-    window.addEventListener("popstate", onPop);
-
-    return () => {
-      window.history.pushState = pushState;
-      window.history.replaceState = replaceState;
-      window.removeEventListener("popstate", onPop);
+    function stop() {
       clearTimeout(pending.current);
       pending.current = undefined;
       NProgress.done();
+    }
+    function onStart(e: Event) {
+      const { href, type } = (e as NavigationStart).detail;
+      const to = new URL(href, window.location.href);
+      const leaves = to.pathname !== shown.current.pathname || (type !== "replace" && to.search !== shown.current.search);
+      // Back to the page still on screen while another was on its way: nothing will change, so nothing else ends it.
+      if (!leaves) stop();
+      else pending.current ??= setTimeout(() => NProgress.start(), ROUTE_PROGRESS_DELAY_MS);
+    }
+    window.addEventListener(NAVIGATION_START, onStart);
+    return () => {
+      window.removeEventListener(NAVIGATION_START, onStart);
+      stop();
     };
   }, []);
 
-  // The route is on screen; stop — and cancel a bar still waiting out its delay.
+  // The route is on screen; stop — and cancel a line still waiting out its delay.
   // Depends on the query string too, because a push may change only the query.
   useEffect(() => {
     clearTimeout(pending.current);
     pending.current = undefined;
-    shown.current = window.location.pathname + window.location.search;
+    shown.current = { pathname: window.location.pathname, search: window.location.search };
     NProgress.done();
   }, [pathname, searchParams]);
 

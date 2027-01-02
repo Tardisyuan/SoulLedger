@@ -23,8 +23,8 @@ function AdminStatsRedirectContent() {
   }, [router]);
 
   // `PageSpinner` carries the named `role="status"` this shim needs (a redirect
-  // with no content has nothing else to announce) and is the one busy screen
-  // `app/admin/stats/loading.tsx` already uses. The hand-rolled double ring
+  // with no content has nothing else to announce) and is the one busy screen.
+  // The hand-rolled double ring
   // that stood here was the last circle on this route (规范 v1: 圆角只给头像).
   //
   // No chart lives here: /admin/stats is only a redirect. The ledger tab it

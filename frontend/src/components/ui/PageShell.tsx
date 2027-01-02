@@ -291,7 +291,7 @@ export interface PageShellProps {
    *
    * 也就是说它不是第二个决定,是这一个决定的延伸 —— 扫描页收紧、阅读页放开。
    * (规范 v2 A2 的刻度里没有 40,文档档取 12 = 48px。)按这条,文档页用 12;`organizations` / `realms` /
-   * `permissions`(含它的 loading.tsx,否则加载完会跳一格)收到 6。
+   * `permissions`收到 6。
    *
    * **为什么不是壳自己加 `space-y-*`。** 壳看不见 children 是什么:走 DataTable
    * 的那些路由正文只有一个孩子,`space-y-*` 对它们是 no-op;但正文有两个以上

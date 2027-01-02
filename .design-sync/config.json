@@ -55,8 +55,6 @@
     "Collapse": "../../frontend/src/components/ui/Collapse.tsx",
     "IconPicker": "../../frontend/src/components/ui/IconPicker.tsx",
     "BrandMark": "../../frontend/src/components/brand/BrandMark.tsx",
-    "TablePageSkeleton": "../../frontend/components/ui/page-skeletons.tsx",
-    "CardListPageSkeleton": "../../frontend/components/ui/page-skeletons.tsx",
     "DataGrid": "../../frontend/components/ui/data-grid/DataGrid.tsx",
     "FilterBar": "../../frontend/src/components/ui/FilterChip.tsx",
     "ActionsMenu": "../../frontend/components/ui/data-grid/ActionsMenu.tsx",
@@ -110,8 +108,6 @@
     "Collapse": "../groups/layout.md",
     "IconPicker": "../groups/forms.md",
     "BrandMark": "../groups/layout.md",
-    "TablePageSkeleton": "../groups/feedback.md",
-    "CardListPageSkeleton": "../groups/feedback.md",
     "DataGrid": "../groups/data.md",
     "FilterBar": "../groups/data.md",
     "ActionsMenu": "../groups/data.md",
@@ -168,12 +164,6 @@
       "viewport": "900x200"
     },
     "DataGrid": {
-      "cardMode": "column"
-    },
-    "TablePageSkeleton": {
-      "cardMode": "column"
-    },
-    "CardListPageSkeleton": {
       "cardMode": "column"
     },
     "MfaRequiredBanner": {

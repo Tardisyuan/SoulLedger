@@ -47,6 +47,7 @@
  * operator can act on it.
  */
 import * as Sentry from "@sentry/nextjs";
+import { NAVIGATION_START } from "@/src/lib/navigationStart";
 
 if (process.env.NEXT_PUBLIC_SENTRY_DSN) {
   Sentry.init({
@@ -69,11 +70,11 @@ if (process.env.NEXT_PUBLIC_SENTRY_DSN) {
 }
 
 /**
- * Required by Next 16 for navigation spans. Without it, client-side route
- * changes are invisible to tracing — which on this app is most of the
- * navigation, since every transition after login is client-side. Next calls it
- * with `?.`, so `undefined` without a DSN is fine.
+ * Next calls this as a navigation starts, before the new page is ready and before the address changes: the only such
+ * moment the App Router offers. `RouteProgress` lights its bar from it; Sentry opens its navigation span (without it,
+ * every route change after login is invisible to tracing).
  */
-export const onRouterTransitionStart = process.env.NEXT_PUBLIC_SENTRY_DSN
-  ? Sentry.captureRouterTransitionStart
-  : undefined;
+export function onRouterTransitionStart(...args: Parameters<typeof Sentry.captureRouterTransitionStart>) {
+  window.dispatchEvent(new CustomEvent(NAVIGATION_START, { detail: { href: args[0], type: args[1] } }));
+  if (process.env.NEXT_PUBLIC_SENTRY_DSN) Sentry.captureRouterTransitionStart(...args);
+}

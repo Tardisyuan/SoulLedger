@@ -3,6 +3,7 @@
 import type { ReactNode, RefObject } from "react";
 import { Dialog } from "@base-ui/react/dialog";
 import { useI18n } from "@/src/contexts/I18nContext";
+import { overlayMotion } from "@/src/lib/overlayMotion";
 
 /**
  * 规范 v1 §2「抽屉 · 右侧 480 px · 不离开列表看详情」。
@@ -57,9 +58,10 @@ export function Drawer({ isOpen, onClose, title, hint, onNext, onPrev, error, fi
   return (
     <Dialog.Root open={isOpen} onOpenChange={(open) => { if (!open) onClose(); }}>
       <Dialog.Portal>
-        <Dialog.Backdrop data-motion="fade"
+        <Dialog.Backdrop ref={overlayMotion} data-motion="fade"
           className="fixed inset-0 z-drawer bg-[oklch(var(--color-scrim)/var(--scrim-alpha))] transition-opacity duration-base ease-enter data-ending-style:duration-close data-ending-style:ease-exit data-ending-style:opacity-0 data-starting-style:opacity-0" />
         <Dialog.Popup
+          ref={overlayMotion}
           data-motion="fade"
           finalFocus={finalFocus}
           onKeyDown={(e) => {

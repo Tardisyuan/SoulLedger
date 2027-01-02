@@ -359,8 +359,10 @@ export default function XPage() {                    // 页级权限门包在默
 | 详情页早退 | 4 | `judgment/[id]:215` 整页 `PageSpinner`；`dispatch/[id]:150` 早退成 `PageShell + Skeleton`；`souls/[id]:368-399` 把 Skeleton 塞进 PageShell 的 `title`/`subtitle` |
 
 另有两处更旧的：`admin/stats/page.tsx:20-27` 仍手搓双环转圈（正是 `Spinner.tsx:10-27`
-说要替掉的那六行）；`dashboard/loading.tsx:20-46` 用裸 `div bg-hairline animate-pulse`
-而非 `Skeleton`。
+说要替掉的那六行）。
+
+路由级 `loading.tsx` 已全部删除（2027-01-02），**不要再加**：占位一上屏，React 就把后面的页面再压 300 ms，
+每次换页都空白一下。现在旧页留到新页就绪，等待由 `RouteProgress` 的顶线表示（守卫 `loadingScreensFitAPhone.test.ts`）。
 
 **唯一的骨架原语是 `components/ui/skeleton.tsx`**，填色必须 `--color-line`
 （`[test:cssTokenReferenceContract:416-447]`）。

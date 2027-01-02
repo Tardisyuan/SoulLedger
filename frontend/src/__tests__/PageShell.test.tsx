@@ -17,7 +17,7 @@
  * 它们读文件而不是渲染树,因为那三件事都由**页面怎么写**决定,壳看不见;而且
  * jsdom 不解析自定义属性,`text-md` 的 600 在渲染断言里根本不存在。
  */
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { render } from "@testing-library/react";
 import { PageShell, type PageShellVariant } from "@/src/components/ui/PageShell";
@@ -802,18 +802,13 @@ describe("PageShell density", () => {
    * children 是什么,DataTable 路由的正文只有一个孩子,而任何有两个以上未包裹
    * 孩子的路由都会被静默重排),所以值由页面写、规矩由这里执行。
    *
-   * `loading.tsx` 一并扫,密度取**同目录 `page.tsx`** 的:骨架屏没有壳,两边不
-   * 一致正是「加载一结束就跳一格」那条缺陷,而它恰好是 density 这组测试写来防的。
-   * 上一轮的普查就漏了 `app/permissions/loading.tsx`。
-   *
    * 断言写成「不许出现另一档的值」而不是「必须出现本档的值」:大多数路由一处
    * `space-y-*` 都没有(正文只有一个孩子),要求在场会把它们全判成违规。
    */
   it("keeps the top-level section rhythm on the density the shell declares", () => {
     const APP = path.join(FRONTEND, "app");
-    const files = collectTsx(APP, (n) => n === "page.tsx" || n === "loading.tsx");
-    expect(files.filter((f) => path.basename(f) === "page.tsx").length).toBeGreaterThan(20);
-    expect(files.filter((f) => path.basename(f) === "loading.tsx").length).toBeGreaterThan(10);
+    const files = collectTsx(APP, (n) => n === "page.tsx");
+    expect(files.length).toBeGreaterThan(20);
 
     // document 档 v1 是 space-y-10(40);规范 v2 A2 的刻度里没有 40(2/4/8/12/16/24/32/48),
     // spacing-rhythm 守卫也不再放行 10,所以换成 48 = space-y-12。2026-09-30 全树唯一一处
@@ -823,14 +818,7 @@ describe("PageShell density", () => {
     const observed = { table: 0, document: 0 };
 
     for (const file of files) {
-      const owner =
-        path.basename(file) === "loading.tsx"
-          ? path.join(path.dirname(file), "page.tsx")
-          : file;
-      // 少数 loading.tsx 没有同目录的 page.tsx(路由段只做布局)——没有壳可问,
-      // 就没有可执行的规矩。
-      if (!existsSync(owner)) continue;
-      const density = /density="document"/.test(readFileSync(owner, "utf8"))
+      const density = /density="document"/.test(readFileSync(file, "utf8"))
         ? "document"
         : "table";
       const right = RHYTHM[density];
