@@ -1,5 +1,6 @@
 """Faults outside the scheduled tasks that the system administrators are told of (user 2027-01-01): a webhook that
-gave up delivering, mail that cannot be sent, Redis filling up, a queue nobody empties, many 5xx answers. One notice when it happens, one a day until it works again.
+gave up delivering, mail that cannot be sent, Redis filling up, a queue nobody empties, many 5xx answers, an outside
+service that keeps failing. One notice when it happens, one a day until it works again.
 
 No state of its own: "told today" is the notice already in the recipient's inbox, "still failing" is the webhook's
 last finished delivery, and for mail the cache key `apps/authentication/mail.py` keeps.

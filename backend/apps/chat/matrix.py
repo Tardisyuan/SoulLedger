@@ -32,6 +32,7 @@ import requests
 from django.conf import settings
 from django.utils.module_loading import import_string
 
+from apps.core import outbound
 from apps.core.cache import data_cache as cache  # a pure cache: may be flushed (apps/core/cache.py)
 
 logger = logging.getLogger(__name__)
@@ -103,9 +104,11 @@ class SynapseClient:
     def _request(self, method, path, *, token=None, json=None, params=None):
         headers = {"Authorization": f"Bearer {token}"} if token else {}
         try:
-            response = self._session.request(
-                method, f"{self.base}{path}", headers=headers, json=json, params=params, timeout=TIMEOUT
-            )
+            with outbound.watched("matrix") as call:
+                response = self._session.request(
+                    method, f"{self.base}{path}", headers=headers, json=json, params=params, timeout=TIMEOUT
+                )
+                call.status = response.status_code
         except requests.RequestException as exc:
             raise MatrixError(f"Synapse 无法访问:{type(exc).__name__}") from exc
         if response.status_code >= 400:

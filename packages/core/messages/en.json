@@ -5568,7 +5568,18 @@
       "total": "Requests",
       "errors": "Failed",
       "slow": "Slow",
-      "over": "Over the limit"
+      "over": "Over the limit",
+      "outbound": "Calls to outside services in the last one to two hours",
+      "outbound_counts": "{{calls}}, {{failures}} failed",
+      "service_expo": "Push (expo)",
+      "service_gotenberg": "Verdict PDF (gotenberg)",
+      "service_matrix": "Chat (matrix)",
+      "service_webhook": "The halls’ webhooks (webhook)",
+      "service_ops_alert": "Operations alert (ops_alert)",
+      "service_assistant": "Assistant model (assistant)",
+      "service_embedding": "Assistant search (embedding)",
+      "service_price_list": "Model price list (price_list)",
+      "service_smtp": "Mail (smtp)"
     }
   },
   "soul_app": {
@@ -8015,6 +8026,10 @@
     "error_rate_high": {
       "title": "Many requests are failing",
       "body": "{{count}} requests failed in the last one to two hours, {{percent}}% of all. Check the backend log; see System status on the Scheduled tasks page."
+    },
+    "outbound_failing": {
+      "title": "An outside service is failing",
+      "body": "{{count}} calls to {{service}} failed in the last one to two hours, {{percent}}% of all. Check that it is running and that its address and key are right; see System status on the Scheduled tasks page."
     },
     "jobs_given_up": {
       "title": "Background work was given up",

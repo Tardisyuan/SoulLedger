@@ -1,16 +1,77 @@
 """
-Outbound URL validation (SSRF guard), shared by every app that sends to an address a tenant typed in:
-event webhooks (`apps/events`), the death-sync webhook serializer, the assistant's model endpoint
+Every call to an outside service: `watched` counts it (which service, how it ended, how long), and the rest is the
+URL validation (SSRF guard), shared by every app that sends to an address a tenant typed in: event webhooks (`apps/events`), the death-sync webhook serializer, the assistant's model endpoint
 (`apps/soul_assist/admin_serializers.py`).
 
 Moved here from `apps/death_sync/webhook_service.py` on 2026-10-30 (cq-backend 第 5 条): three apps imported
 its underscore names. The old module and its re-exports are gone (045aa28d); import from here.
 """
 import ipaddress
+import logging
+import smtplib
 import socket
+import time
 from urllib.parse import urlparse
 
 from django.conf import settings
+
+from apps.core import obs
+
+logger = logging.getLogger(__name__)
+
+#: The outside services, as `/metrics/`, the 「系统状态」 tab and the alert name them. `assistant` is the model
+#: endpoint, `embedding` the one for help search, `price_list` the public model price table.
+SERVICES = ("expo", "gotenberg", "matrix", "webhook", "ops_alert", "assistant", "embedding", "price_list", "smtp")
+
+
+class watched:  # noqa: N801 — used as `with outbound.watched("expo") as call:`
+    """Counts one outside call in `apps/core/obs.py` and changes nothing about it: an exception passes through as it
+    is. An HTTP error status that raises nothing is told with `call.status = response.status_code`.
+
+    A failure is one warning with service, outcome and ms. Never the URL, the body or the exception's text: they can
+    hold a credential."""
+
+    def __init__(self, service):
+        if service not in SERVICES:
+            raise ValueError(f"unknown outside service {service!r}")
+        self.service, self.status = service, None
+
+    def __enter__(self):
+        self._start = time.perf_counter()
+        return self
+
+    def __exit__(self, _kind, exc, _tb):
+        ms = round((time.perf_counter() - self._start) * 1000)
+        outcome = _outcome(exc, self.status)
+        obs.incr("outbound", self.service, outcome)
+        obs.incr("outbound_ms", self.service, n=ms)
+        if outcome != "ok":
+            logger.warning("outbound call failed: service=%s outcome=%s ms=%d", self.service, outcome, ms)
+
+
+def _outcome(exc, status) -> str:
+    """ok | timeout | connection | http_4xx | http_5xx | other."""
+    # GeneratorExit: our reader stopped a streamed answer. Refused recipients: that address, not the mail server.
+    if isinstance(exc, (GeneratorExit, smtplib.SMTPRecipientsRefused)):
+        return "ok"
+    if exc is not None:
+        # requests: `exc.response`; the openai / anthropic SDKs: `exc.status_code`.
+        status = getattr(exc, "status_code", None) or getattr(getattr(exc, "response", None), "status_code", None)
+    if isinstance(status, int) and status >= 300:
+        return f"http_{status // 100}xx" if 400 <= status < 600 else "other"
+    if exc is None:
+        return "ok"
+    # By name: requests, httpx and the SDKs each have their own classes, and importing them all here costs seconds.
+    names = {c.__name__ for c in type(exc).__mro__}
+    if getattr(exc, "kind", None) == "timeout" or any("Timeout" in n for n in names):
+        return "timeout"
+    if names & {"APIConnectionError", "TransportError"}:
+        return "connection"
+    # An SMTP answer and a malformed URL are OSErrors too, but something did answer / nothing was dialled.
+    if isinstance(exc, OSError) and not isinstance(exc, ValueError) and (
+            not hasattr(exc, "smtp_code") or isinstance(exc, smtplib.SMTPConnectError)):
+        return "connection"
+    return "other"
 
 
 def validate_webhook_url(url):

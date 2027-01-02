@@ -20,6 +20,7 @@ from django.core.cache import cache
 from django.core.mail import EmailMultiAlternatives
 from django.template.loader import render_to_string
 
+from apps.core import outbound
 from apps.souls.models import UNKNOWN_CIVILIZATION, Civilization
 
 logger = logging.getLogger(__name__)
@@ -188,7 +189,8 @@ def send_neutral_mail(subject, text, *, heading, rows, notes, to, locale=DEFAULT
     message = EmailMultiAlternatives(subject, text, None, to)
     message.attach_alternative(html, "text/html")
     try:
-        message.send()
+        with outbound.watched("smtp"):
+            message.send()
     except smtplib.SMTPRecipientsRefused:
         raise  # this address, not the mail server
     except Exception as exc:

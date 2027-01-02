@@ -82,6 +82,7 @@ MESSAGES = {
         "redis_memory_high": {"title": "Redis 内存快满了", "body": "Redis 内存已用 {{percent}}%。用满后登录、排队和发送都会停。请清理或调大上限；详情见「定时任务」页的「系统状态」。"},
         "queue_backlog": {"title": "后台任务积压", "body": "队列 {{queue}} 里有 {{count}} 件任务在等。请检查处理它的后台进程是否还在运行；详情见「定时任务」页的「系统状态」。"},
         "error_rate_high": {"title": "出错的请求偏多", "body": "最近一到两小时有 {{count}} 个请求出错，占 {{percent}}%。请查看后端日志；详情见「定时任务」页的「系统状态」。"},
+        "outbound_failing": {"title": "外部服务调用失败", "body": "调用外部服务 {{service}} 最近一到两小时失败 {{count}} 次，占 {{percent}}%。请检查它是否在运行、地址和密钥是否正确；详情见「定时任务」页的「系统状态」。"},
         "jobs_given_up": {"title": "后台工作没做成", "body": "有 {{count}} 件后台工作（推送、邮件或通知）试了多次仍没做成，已停止重试。请在后端日志里搜 given up。"},
         "soul_account_provisioning_failed": {"title": "灵魂账号开通失败", "body": "灵魂「{{soul}}」已登记死亡,但灵魂账号没有开成。请运行 {{command}} 补开。"},
         "rebirth_status_under_review": {"title": "转生申请状态更新", "body": "你的转生申请状态：审批中。"},
@@ -228,6 +229,7 @@ MESSAGES = {
         "redis_memory_high": {"title": "Redis is running out of memory", "body": "Redis is using {{percent}}% of its memory. When it is full, sign-in, queues and sending all stop. Free some or raise the limit; see System status on the Scheduled tasks page."},
         "queue_backlog": {"title": "Background jobs are piling up", "body": "{{count}} jobs are waiting in the queue {{queue}}. Check that the worker for it is still running; see System status on the Scheduled tasks page."},
         "error_rate_high": {"title": "Many requests are failing", "body": "{{count}} requests failed in the last one to two hours, {{percent}}% of all. Check the backend log; see System status on the Scheduled tasks page."},
+        "outbound_failing": {"title": "An outside service is failing", "body": "{{count}} calls to {{service}} failed in the last one to two hours, {{percent}}% of all. Check that it is running and that its address and key are right; see System status on the Scheduled tasks page."},
         "jobs_given_up": {"title": "Background work was given up", "body": "{{count}} pieces of background work (push, mail or notices) failed every attempt and are no longer tried. Search the backend log for: given up."},
         "soul_account_provisioning_failed": {"title": "Soul account could not be opened", "body": "Soul {{soul}} is registered as dead, but its soul account was not opened. Run {{command}} to open it."},
         "rebirth_status_under_review": {"title": "Rebirth application update", "body": "Your rebirth application is under review."},
@@ -498,7 +500,8 @@ VARIANTS = {
     "appeal_awaiting_decision": {"appeal_awaiting_claim", "appeal_filed", "appeal_withdrawn"},
     "scheduled_task_failed": {"scheduled_task_overdue", "scheduled_task_disabled", "scheduled_task_never_runs",
                               "webhook_gave_up", "mail_not_sent",
-                              "redis_memory_high", "queue_backlog", "error_rate_high", "jobs_given_up"},
+                              "redis_memory_high", "queue_backlog", "error_rate_high", "outbound_failing",
+                              "jobs_given_up"},
 }
 
 

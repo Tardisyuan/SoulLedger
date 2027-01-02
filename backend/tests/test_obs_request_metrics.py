@@ -178,6 +178,9 @@ def test_metrics_renders_counters_and_a_cumulative_histogram(client, monkeypatch
         "http_ms|GET|api/v1/me/": 5600,
         "handler_failure|WebSocketHandler": 2,
         "task|soul_push.deliver|SUCCESS": 4,
+        "outbound|expo|ok": 7,
+        "outbound|expo|timeout": 2,
+        "outbound_ms|expo": 31500,
         "ws|open": 5,
         "ws|close": 2,
     }
@@ -198,6 +201,8 @@ def test_metrics_renders_counters_and_a_cumulative_histogram(client, monkeypatch
     assert f'{h}_sum{{method="GET",route="api/v1/me/"}} 5.6' in lines
     assert 'soulledger_event_handler_failures_total{handler="WebSocketHandler"} 2' in lines
     assert 'soulledger_celery_tasks_total{state="SUCCESS",task="soul_push.deliver"} 4' in lines
+    assert 'soulledger_outbound_calls_total{outcome="timeout",service="expo"} 2' in lines
+    assert 'soulledger_outbound_seconds_total{service="expo"} 31.5' in lines
     assert "soulledger_ws_connections 3" in lines
     assert "soulledger_webhook_oldest_pending_seconds 0" in lines
     assert "soulledger_push_oldest_unsent_seconds 0" in lines

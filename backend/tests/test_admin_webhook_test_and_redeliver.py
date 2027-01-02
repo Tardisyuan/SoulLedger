@@ -20,6 +20,12 @@ DELIVERIES_URL = "/api/v1/death-sync/webhook-deliveries/"
 DELAY = "apps.events.tasks.deliver_event_webhook.delay"
 
 
+@pytest.fixture(autouse=True)
+def _nothing_else_is_broken(monkeypatch):
+    """`faults.remind` also reads counters other tests have flushed to this Redis."""
+    monkeypatch.setattr("apps.scheduler.system_status.problems", lambda: [])
+
+
 @pytest.fixture
 def hall(db):
     from django.contrib.auth import get_user_model

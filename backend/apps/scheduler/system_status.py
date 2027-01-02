@@ -7,7 +7,7 @@ from datetime import UTC, datetime, timedelta
 from django.conf import settings
 from django.utils import timezone
 
-from apps.core import obs
+from apps.core import obs, outbound
 from apps.events.models import EventWebhookDelivery, EventWebhookStatus
 from apps.scheduler.models import JobState, QueuedJob
 from apps.scheduler.services import overdue_jobs
@@ -22,6 +22,10 @@ QUEUE_BACKLOG = 500
 #: Share of answers that are 5xx over the current and the previous clock hour, and how many there must be for the
 #: share to mean anything.
 ERROR_PERCENT, ERROR_MIN = 5, 20
+#: The same for the failed calls to one outside service. Not told: a tenant's own endpoint (`webhook_gave_up` is) and
+#: the alert channel, which would carry the news of its own failure.
+OUTBOUND_PERCENT, OUTBOUND_MIN = 50, 10
+OUTBOUND_UNTOLD = ("webhook", "ops_alert")
 #: Slower than this counts as slow (an edge of obs.BUCKETS_MS).
 SLOW_MS = 800
 
@@ -78,12 +82,35 @@ def requests_by_hour(hours=24, now=None):
     return out
 
 
+def outbound_calls(now=None):
+    """[{"service", "calls", "failures", "over"}] over the current and the previous clock hour; None when the counter
+    store does not answer. `over`: what the administrators are told of."""
+    now = now or datetime.now(UTC)
+    try:
+        raw = obs.read_hours([now - timedelta(hours=1), now])
+    except Exception:
+        logger.warning("system status: counter store unreachable", exc_info=True)
+        return None
+    rows = {s: {"service": s, "calls": 0, "failures": 0} for s in outbound.SERVICES}
+    for counts in raw:
+        for field, n in counts.items():
+            kind, *labels = field.split(obs.SEP)
+            if kind == "outbound" and labels[0] in rows:
+                rows[labels[0]]["calls"] += n
+                rows[labels[0]]["failures"] += n if labels[1] != "ok" else 0
+    for row in rows.values():
+        row["over"] = (row["service"] not in OUTBOUND_UNTOLD and row["failures"] >= OUTBOUND_MIN
+                       and 100 * row["failures"] >= OUTBOUND_PERCENT * row["calls"])
+    return list(rows.values())
+
+
 def snapshot():
     obs.flush()  # this process's own last seconds; the others' arrive within 10 s
     return {
         "redis": redis_memory(),
         "queues": queues(),
         "requests": requests_by_hour(),
+        "outbound": outbound_calls(),
         "webhooks_pending": EventWebhookDelivery.objects.filter(status=EventWebhookStatus.PENDING).count(),
         "pushes_unsent": PushDelivery.objects.filter(status__in=(PushStatus.QUEUED, PushStatus.SENDING)).count(),
         "overdue_jobs": len(list(overdue_jobs())),
@@ -104,6 +131,9 @@ def problems():
     total, errors = sum(r["total"] for r in recent), sum(r["errors"] for r in recent)
     if errors >= ERROR_MIN and 100 * errors >= ERROR_PERCENT * total:
         found.append(("error_rate_high", "requests", {"percent": round(100 * errors / total), "count": errors}))
+    found += [("outbound_failing", f"outbound:{r['service']}",
+               {"service": r["service"], "count": r["failures"], "percent": round(100 * r["failures"] / r["calls"])})
+              for r in outbound_calls() or [] if r["over"]]
     given_up = QueuedJob.objects.filter(state=JobState.FAILED, finished_at__gt=timezone.now() - timedelta(days=1)).count()
     if given_up:
         found.append(("jobs_given_up", "jobs", {"count": given_up}))

@@ -23,6 +23,8 @@ from typing import Protocol
 
 from django.utils.module_loading import import_string
 
+from apps.core import outbound
+
 logger = logging.getLogger(__name__)
 
 
@@ -210,10 +212,9 @@ def _vendor_params(conn):
 def _http_client():
     """SDK 的连接也查对端:公网，或运维放行的主机(`config.private_hosts_allowed`);不跟重定向。
     保存时解析不出、之后指向内网的模型地址，对话请求也连不过去(审查 2026-10-31 A9 补)。"""
-    from apps.core.outbound import public_only_http_client
     from apps.soul_assist.config import private_hosts_allowed
 
-    return public_only_http_client(private_hosts_allowed())
+    return outbound.public_only_http_client(private_hosts_allowed())
 
 
 class OpenAICompatibleProvider:
@@ -261,8 +262,10 @@ class OpenAICompatibleProvider:
         for round_no in range(max_rounds + 1):
             last = round_no == max_rounds
             try:
-                response = self.client.with_options(timeout=_remaining(deadline)).chat.completions.create(
-                    **self._params(conn, messages, specs, last))
+                timeout = _remaining(deadline)
+                with outbound.watched("assistant"):
+                    response = self.client.with_options(timeout=timeout).chat.completions.create(
+                        **self._params(conn, messages, specs, last))
             except ProviderError as exc:
                 _with_usage(exc, result)
                 raise
@@ -303,29 +306,30 @@ class OpenAICompatibleProvider:
             params = self._params(conn, messages, specs, last)
             calls, text, fresh, started, got_usage, response = {}, "", True, False, False, None
             try:
-                response = self.client.with_options(
-                    timeout=_remaining(_due(result, deadline, first_token_deadline))).chat.completions.create(
-                    **params, stream=True, stream_options={"include_usage": True})
-                for chunk in response:
-                    started = True
-                    # 先看钟再发:到点之后才到的那一段不再发出去(首字之前按首字截止,之后按总截止)
-                    _remaining(_due(result, deadline, first_token_deadline))
-                    usage = getattr(chunk, "usage", None)
-                    if usage is not None:
-                        _add_usage(result.usage, input=usage.prompt_tokens, output=usage.completion_tokens)
-                        got_usage = True
-                    if chunk.choices:
-                        delta = chunk.choices[0].delta
-                        for part in getattr(delta, "tool_calls", None) or []:
-                            call = calls.setdefault(part.index, {"id": "", "name": "", "arguments": ""})
-                            call["id"] = part.id or call["id"]
-                            if part.function is not None:
-                                call["name"] += part.function.name or ""
-                                call["arguments"] += part.function.arguments or ""
-                        if delta.content:
-                            text += delta.content
-                            yield _append(result, delta.content, fresh)
-                            fresh = False
+                timeout = _remaining(_due(result, deadline, first_token_deadline))
+                with outbound.watched("assistant"):
+                    response = self.client.with_options(timeout=timeout).chat.completions.create(
+                        **params, stream=True, stream_options={"include_usage": True})
+                    for chunk in response:
+                        started = True
+                        # 先看钟再发:到点之后才到的那一段不再发出去(首字之前按首字截止,之后按总截止)
+                        _remaining(_due(result, deadline, first_token_deadline))
+                        usage = getattr(chunk, "usage", None)
+                        if usage is not None:
+                            _add_usage(result.usage, input=usage.prompt_tokens, output=usage.completion_tokens)
+                            got_usage = True
+                        if chunk.choices:
+                            delta = chunk.choices[0].delta
+                            for part in getattr(delta, "tool_calls", None) or []:
+                                call = calls.setdefault(part.index, {"id": "", "name": "", "arguments": ""})
+                                call["id"] = part.id or call["id"]
+                                if part.function is not None:
+                                    call["name"] += part.function.name or ""
+                                    call["arguments"] += part.function.arguments or ""
+                            if delta.content:
+                                text += delta.content
+                                yield _append(result, delta.content, fresh)
+                                fresh = False
             except ProviderError as exc:
                 _with_usage(exc, result)
                 raise
@@ -427,8 +431,10 @@ class AnthropicProvider:
         for round_no in range(max_rounds + 1):
             last = round_no == max_rounds
             try:
-                response = self._request(self.client.with_options(timeout=_remaining(deadline)), conn,
-                                         **self._params(conn, blocks, messages, specs, last))
+                timeout = _remaining(deadline)
+                with outbound.watched("assistant"):
+                    response = self._request(self.client.with_options(timeout=timeout), conn,
+                                             **self._params(conn, blocks, messages, specs, last))
             except ProviderError as exc:
                 _with_usage(exc, result)
                 raise
@@ -454,17 +460,17 @@ class AnthropicProvider:
             params = self._params(conn, blocks, messages, specs, last)
             text, fresh, live, message = "", True, None, None
             try:
-                manager = self._request(
-                    self.client.with_options(timeout=_remaining(_due(result, deadline, first_token_deadline))),
-                    conn, stream=True, **params)
-                with manager as live:
-                    for event in live:
-                        _remaining(_due(result, deadline, first_token_deadline))
-                        if event.type == "text" and event.text:
-                            text += event.text
-                            yield _append(result, event.text, fresh)
-                            fresh = False
-                    message = live.get_final_message()
+                timeout = _remaining(_due(result, deadline, first_token_deadline))
+                with outbound.watched("assistant"):
+                    manager = self._request(self.client.with_options(timeout=timeout), conn, stream=True, **params)
+                    with manager as live:
+                        for event in live:
+                            _remaining(_due(result, deadline, first_token_deadline))
+                            if event.type == "text" and event.text:
+                                text += event.text
+                                yield _append(result, event.text, fresh)
+                                fresh = False
+                        message = live.get_final_message()
             except ProviderError as exc:
                 _with_usage(exc, result)
                 raise

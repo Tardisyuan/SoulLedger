@@ -936,6 +936,8 @@ backend / celery / celery-beat 共用本机构建的 `soulledger-backend` 镜像
     | `soulledger_http_request_duration_seconds{method,route}` | 非 5xx 请求的耗时直方图;桶 0.1 / 0.25 / 0.4 / 0.5 / 0.8 / 1.5 / 3 s,含 `docs/SLO.md` 的全部延迟阈值 |
     | `soulledger_event_handler_failures_total{handler}` | 尽力而为的事件处理器(推送 / webhook / WebSocket)抛错次数 |
     | `soulledger_celery_tasks_total{task,state}` | 任务结束次数,按任务名与最终状态 |
+    | `soulledger_outbound_calls_total{service,outcome}` | 对外部服务的调用次数(`apps/core/outbound.py::SERVICES`),`outcome`:ok / timeout / connection / http_4xx / http_5xx / other |
+    | `soulledger_outbound_seconds_total{service}` | 上一行这些调用合计用了多少秒(除以次数即平均耗时) |
     | `soulledger_ws_connections` | 在线 WebSocket 连接(开 − 关;进程崩溃会让它偏高) |
 
     建议告警:`soulledger_celery_queue_length > 100` 持续 10 分钟(worker 跟不上或挂了)、

@@ -748,6 +748,10 @@ describe("system status tab", () => {
       { hour: "2027-01-02T09:00:00Z", total: 100, errors: 0, slow: 4 },
       { hour: "2027-01-02T10:00:00Z", total: 50, errors: 7, slow: 1 },
     ],
+    outbound: [
+      { service: "expo", calls: 40, failures: 31, over: true },
+      { service: "smtp", calls: 12, failures: 1, over: false },
+    ],
     webhooks_pending: 2,
     pushes_unsent: 0,
     overdue_jobs: 0,
@@ -771,7 +775,10 @@ describe("system status tab", () => {
     const { container } = renderPage();
     await screen.findByTestId("system-status");
     const over = tZh("scheduler.system.over");
-    expect(screen.getAllByText(over)).toHaveLength(2); // Redis and the batch queue
+    expect(screen.getAllByText(over)).toHaveLength(3); // Redis, the batch queue and Expo
+    expect(container.querySelector('[data-row="expo"]')).toHaveTextContent(over);
+    expect(container.querySelector('[data-row="smtp"]')).toHaveTextContent(tZh("scheduler.system.outbound_counts", { calls: "12", failures: "1" }));
+    expect(container.querySelector('[data-row="smtp"]')).not.toHaveTextContent(over);
     expect(container.querySelector('[data-row="batch"]')).toHaveTextContent(over);
     expect(container.querySelector('[data-row="celery"]')).not.toHaveTextContent(over);
     expect(container.querySelector('[data-row="outbound"]')).toHaveTextContent(tZh("scheduler.system.queue_outbound"));
@@ -782,9 +789,9 @@ describe("system status tab", () => {
 
   it("a source that did not answer says so instead of reading as zero", async () => {
     asAdmin();
-    schedulerApi.systemStatus.mockResolvedValue({ data: { ...STATUS, redis: null, queues: null, requests: null } });
+    schedulerApi.systemStatus.mockResolvedValue({ data: { ...STATUS, redis: null, queues: null, requests: null, outbound: null } });
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: name() }));
-    expect(await screen.findAllByText(tZh("scheduler.system.no_answer"))).toHaveLength(3);
+    expect(await screen.findAllByText(tZh("scheduler.system.no_answer"))).toHaveLength(4);
   });
 });

@@ -10,6 +10,7 @@ from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
+from apps.core import outbound
 from apps.core.locale import locale_from_context
 from apps.scheduler import services
 from apps.scheduler.models import JobScope, ScheduledJob, TaskRun
@@ -194,6 +195,13 @@ class RequestHourSerializer(serializers.Serializer):
     slow = serializers.IntegerField()
 
 
+class OutboundServiceSerializer(serializers.Serializer):
+    service = serializers.ChoiceField(choices=outbound.SERVICES)
+    calls = serializers.IntegerField()
+    failures = serializers.IntegerField()
+    over = serializers.BooleanField()
+
+
 class StatusThresholdsSerializer(serializers.Serializer):
     redis_percent = serializers.IntegerField()
     queue_waiting = serializers.IntegerField()
@@ -206,6 +214,7 @@ class SystemStatusSerializer(serializers.Serializer):
     redis = RedisMemorySerializer(allow_null=True)
     queues = QueueStatusSerializer(many=True, allow_null=True)
     requests = RequestHourSerializer(many=True, allow_null=True)
+    outbound = OutboundServiceSerializer(many=True, allow_null=True)
     webhooks_pending = serializers.IntegerField()
     pushes_unsent = serializers.IntegerField()
     overdue_jobs = serializers.IntegerField()

@@ -18,6 +18,7 @@ from django.db.models import Q
 from django.utils import timezone
 from django_celery_beat.models import CrontabSchedule, PeriodicTask, PeriodicTasks
 
+from apps.core import outbound
 from apps.core.problems import Refusal
 from apps.notifications import messages
 from apps.notifications.models import NotificationType, notify_user
@@ -421,7 +422,8 @@ def ops_alert(text: str) -> bool:
         logger.warning("ops alert (OPS_ALERT_WEBHOOK_URL not set; in-app only): %s", text)
         return False
     try:
-        requests.post(url, json={"text": text, "content": text}, timeout=10, allow_redirects=False).raise_for_status()
+        with outbound.watched("ops_alert"):
+            requests.post(url, json={"text": text, "content": text}, timeout=10, allow_redirects=False).raise_for_status()
     except requests.RequestException:
         logger.exception("ops alert POST to OPS_ALERT_WEBHOOK_URL failed: %s", text)
         return False

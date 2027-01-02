@@ -186,7 +186,7 @@
  "apps/soul_assist/management/commands/ask_data.py": 1,
  "apps/soul_assist/management/commands/ask_data_eval.py": 1,
  "apps/soul_assist/officer_tools.py": 7,
- "apps/soul_assist/providers.py": 4,
+ "apps/soul_assist/providers.py": 3,
  "apps/soul_assist/service.py": 5,
  "apps/soul_assist/tasks.py": 2,
  "apps/soul_assist/tools.py": 3,

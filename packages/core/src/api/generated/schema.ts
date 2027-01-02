@@ -17900,6 +17900,12 @@ export interface components {
          * @enum {string}
          */
         OriginRegionEnum: "EUROPE" | "ASIA";
+        OutboundService: {
+            service: components["schemas"]["ServiceEnum"];
+            calls: number;
+            failures: number;
+            over: boolean;
+        };
         /**
          * @description * `UPHELD` - UPHELD
          *     * `AMENDED` - AMENDED
@@ -22409,6 +22415,19 @@ export interface components {
             elapsed_years: number | null;
             elapsed_missing: string[];
         };
+        /**
+         * @description * `expo` - expo
+         *     * `gotenberg` - gotenberg
+         *     * `matrix` - matrix
+         *     * `webhook` - webhook
+         *     * `ops_alert` - ops_alert
+         *     * `assistant` - assistant
+         *     * `embedding` - embedding
+         *     * `price_list` - price_list
+         *     * `smtp` - smtp
+         * @enum {string}
+         */
+        ServiceEnum: "expo" | "gotenberg" | "matrix" | "webhook" | "ops_alert" | "assistant" | "embedding" | "price_list" | "smtp";
         /** @description Serializer for setting new password via code. */
         SetNewPassword: {
             /** Format: email */
@@ -23748,6 +23767,7 @@ export interface components {
             redis: components["schemas"]["RedisMemory"] | null;
             queues: components["schemas"]["QueueStatus"][] | null;
             requests: components["schemas"]["RequestHour"][] | null;
+            outbound: components["schemas"]["OutboundService"][] | null;
             webhooks_pending: number;
             pushes_unsent: number;
             overdue_jobs: number;

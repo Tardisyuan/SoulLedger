@@ -121,10 +121,18 @@ def table():
             for pid, p in PLATFORMS.items()]
 
 
+#: 平台不提供模型列表时的状态码。
+NO_LIST = (404, 405)
+
+
 def _get(url, headers, timeout):
     """唯一出网的地方。不重试,不跟重定向;连上之后查对端是公网(或运维放行的主机),否则 ValueError。"""
-    with outbound.session_for(url, config.private_hosts_allowed()) as session:
-        return session.get(url, headers=headers, timeout=timeout, allow_redirects=False)
+    with outbound.watched("price_list" if url == LITELLM_URL else "assistant") as call, \
+            outbound.session_for(url, config.private_hosts_allowed()) as session:
+        resp = session.get(url, headers=headers, timeout=timeout, allow_redirects=False)
+        if call.service == "price_list" or resp.status_code not in NO_LIST:  # no model list is an answer
+            call.status = resp.status_code
+        return resp
 
 
 # ── 获取模型 ───────────────────────────────────────────────────────────────
@@ -161,7 +169,7 @@ def list_models(conn: config.Connection) -> dict:
     except (requests.RequestException, ValueError) as exc:  # ValueError:对端是内网(outbound.require_public_ip)
         logger.warning("assistant list models failed: %s", type(exc).__name__)
         return failed("connection")
-    if resp.status_code in (404, 405):
+    if resp.status_code in NO_LIST:
         return {"status": "no_list", "error_kind": None, "models": []}
     if resp.status_code != 200:
         return failed(_status_kind(resp.status_code))

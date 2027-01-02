@@ -157,6 +157,7 @@ def _counters(out):
     out.gauge("soulledger_counters_up", "1 if the counter store (Redis, REDIS_URL) answered.", [({}, 1)])
 
     requests, buckets, sums, failures, tasks, ws = [], {}, {}, [], [], {"open": 0, "close": 0}
+    outside, outside_seconds = [], []
     for field, n in sorted(totals.items()):
         kind, *labels = field.split(obs.SEP)
         if kind == "http" and len(labels) == 3:
@@ -169,6 +170,10 @@ def _counters(out):
             failures.append(({"handler": labels[0]}, n))
         elif kind == "task" and len(labels) == 2:
             tasks.append(({"task": labels[0], "state": labels[1]}, n))
+        elif kind == "outbound" and len(labels) == 2:
+            outside.append(({"service": labels[0], "outcome": labels[1]}, n))
+        elif kind == "outbound_ms" and len(labels) == 1:
+            outside_seconds.append(({"service": labels[0]}, _seconds(n)))
         elif kind == "ws" and len(labels) == 1 and labels[0] in ws:
             ws[labels[0]] = n
 
@@ -190,6 +195,11 @@ def _counters(out):
     out.counter("soulledger_event_handler_failures_total",
                 "Best-effort event handler calls that raised (logged and swallowed by the registry).", failures)
     out.counter("soulledger_celery_tasks_total", "Celery task runs finished, by task name and final state.", tasks)
+    out.counter("soulledger_outbound_calls_total",
+                "Calls to outside services, by service and outcome (ok, timeout, connection, http_4xx, http_5xx, other).",
+                outside)
+    out.counter("soulledger_outbound_seconds_total", "Seconds spent in calls to outside services, by service.",
+                outside_seconds)
     out.gauge("soulledger_ws_connections", "WebSocket connections open (opened minus closed, all processes).",
               [({}, max(ws["open"] - ws["close"], 0))])
 

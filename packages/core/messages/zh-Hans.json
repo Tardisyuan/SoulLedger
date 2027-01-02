@@ -5568,7 +5568,18 @@
       "total": "请求",
       "errors": "出错",
       "slow": "偏慢",
-      "over": "超过警戒线"
+      "over": "超过警戒线",
+      "outbound": "最近一到两小时对外部服务的调用",
+      "outbound_counts": "{{calls}} 次，失败 {{failures}} 次",
+      "service_expo": "推送（expo）",
+      "service_gotenberg": "判词 PDF（gotenberg）",
+      "service_matrix": "聊天（matrix）",
+      "service_webhook": "各殿的 Webhook（webhook）",
+      "service_ops_alert": "运维告警（ops_alert）",
+      "service_assistant": "助手模型（assistant）",
+      "service_embedding": "助手检索（embedding）",
+      "service_price_list": "模型价目表（price_list）",
+      "service_smtp": "邮件（smtp）"
     }
   },
   "soul_app": {
@@ -8015,6 +8026,10 @@
     "error_rate_high": {
       "title": "出错的请求偏多",
       "body": "最近一到两小时有 {{count}} 个请求出错，占 {{percent}}%。请查看后端日志；详情见「定时任务」页的「系统状态」。"
+    },
+    "outbound_failing": {
+      "title": "外部服务调用失败",
+      "body": "调用外部服务 {{service}} 最近一到两小时失败 {{count}} 次，占 {{percent}}%。请检查它是否在运行、地址和密钥是否正确；详情见「定时任务」页的「系统状态」。"
     },
     "jobs_given_up": {
       "title": "后台工作没做成",

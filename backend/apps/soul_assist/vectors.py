@@ -64,8 +64,10 @@ def _post(url, payload, timeout):
     """唯一出网的地方。不重试:提问时的 3 秒已经在 22 秒的总预算里。
     不跟重定向;连上之后查对端是公网或运维放行的主机(`outbound.session_for`),否则当连不上。"""
     try:
-        with outbound.session_for(url, config.private_hosts_allowed()) as session:
+        with outbound.watched("embedding") as call, \
+                outbound.session_for(url, config.private_hosts_allowed()) as session:
             resp = session.post(url, json=payload, timeout=timeout, allow_redirects=False)
+            call.status = resp.status_code
     except requests.Timeout as exc:
         raise EmbeddingError("timeout") from exc
     except requests.RequestException as exc:

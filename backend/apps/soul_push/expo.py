@@ -14,6 +14,8 @@ import requests
 from django.conf import settings
 from django.utils.module_loading import import_string
 
+from apps.core import outbound
+
 SEND_URL = "https://exp.host/--/api/v2/push/send"
 RECEIPTS_URL = "https://exp.host/--/api/v2/push/getReceipts"
 SEND_BATCH = 100
@@ -36,7 +38,9 @@ class ExpoPushSender:
         if token:
             headers["Authorization"] = f"Bearer {token}"
         try:
-            response = requests.post(url, json=body, headers=headers, timeout=TIMEOUT_SECONDS, allow_redirects=False)
+            with outbound.watched("expo") as call:
+                response = requests.post(url, json=body, headers=headers, timeout=TIMEOUT_SECONDS, allow_redirects=False)
+                call.status = response.status_code
         except requests.RequestException as exc:
             raise PushTransientError(f"{type(exc).__name__}") from exc
         if response.status_code == 429 or response.status_code >= 500:

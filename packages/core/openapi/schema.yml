@@ -40699,6 +40699,22 @@ components:
       description: |-
         * `EUROPE` - 欧洲
         * `ASIA` - 亚洲
+    OutboundService:
+      type: object
+      properties:
+        service:
+          $ref: '#/components/schemas/ServiceEnum'
+        calls:
+          type: integer
+        failures:
+          type: integer
+        over:
+          type: boolean
+      required:
+      - calls
+      - failures
+      - over
+      - service
     OutcomeEnum:
       enum:
       - UPHELD
@@ -49740,6 +49756,28 @@ components:
       - kind
       - repayment_multiple
       - wrongs
+    ServiceEnum:
+      enum:
+      - expo
+      - gotenberg
+      - matrix
+      - webhook
+      - ops_alert
+      - assistant
+      - embedding
+      - price_list
+      - smtp
+      type: string
+      description: |-
+        * `expo` - expo
+        * `gotenberg` - gotenberg
+        * `matrix` - matrix
+        * `webhook` - webhook
+        * `ops_alert` - ops_alert
+        * `assistant` - assistant
+        * `embedding` - embedding
+        * `price_list` - price_list
+        * `smtp` - smtp
     SetNewPassword:
       type: object
       description: Serializer for setting new password via code.
@@ -52676,6 +52714,11 @@ components:
           items:
             $ref: '#/components/schemas/RequestHour'
           nullable: true
+        outbound:
+          type: array
+          items:
+            $ref: '#/components/schemas/OutboundService'
+          nullable: true
         webhooks_pending:
           type: integer
         pushes_unsent:
@@ -52685,6 +52728,7 @@ components:
         thresholds:
           $ref: '#/components/schemas/StatusThresholds'
       required:
+      - outbound
       - overdue_jobs
       - pushes_unsent
       - queues

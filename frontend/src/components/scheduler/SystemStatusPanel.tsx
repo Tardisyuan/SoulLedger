@@ -13,6 +13,17 @@ const QUEUE_LABELS: Record<string, string> = {
   outbound: "scheduler.system.queue_outbound",
   batch: "scheduler.system.queue_batch",
 };
+const SERVICE_LABELS: Record<NonNullable<SystemStatus["outbound"]>[number]["service"], string> = {
+  expo: "scheduler.system.service_expo",
+  gotenberg: "scheduler.system.service_gotenberg",
+  matrix: "scheduler.system.service_matrix",
+  webhook: "scheduler.system.service_webhook",
+  ops_alert: "scheduler.system.service_ops_alert",
+  assistant: "scheduler.system.service_assistant",
+  embedding: "scheduler.system.service_embedding",
+  price_list: "scheduler.system.service_price_list",
+  smtp: "scheduler.system.service_smtp",
+};
 const mb = (bytes: number) => count(Math.round(bytes / 1024 / 1024));
 
 /** 定时任务 · 系统状态 (SYSTEM_ADMIN). The same numbers and thresholds as the alerts
@@ -29,6 +40,7 @@ export function SystemStatusPanel() {
         <Waiting status={status.data} />
         <Memory status={status.data} />
       </div>
+      <Outbound status={status.data} />
       <Requests status={status.data} />
     </div>
   );
@@ -88,6 +100,29 @@ function Memory({ status }: { status: SystemStatus }) {
           </p>
           {redis.percent !== null && <Meter ratio={redis.percent / 100} alarm className="mt-2 block h-2 w-full" />}
         </>
+      )}
+    </Section>
+  );
+}
+
+function Outbound({ status }: { status: SystemStatus }) {
+  const { t } = useI18n();
+  return (
+    <Section title={t("scheduler.system.outbound")} id="system-outbound">
+      {status.outbound === null ? (
+        <p role="alert" className="text-sm">{t("scheduler.system.no_answer")}</p>
+      ) : (
+        <dl className="gap-x-12 text-sm lg:columns-2">
+          {status.outbound.map((row) => (
+            <div key={row.service} data-row={row.service} className="flex break-inside-avoid items-baseline justify-between gap-4 py-1">
+              <dt className={`min-w-0 ${MUTED}`}>{t(SERVICE_LABELS[row.service])}</dt>
+              <dd className={`shrink-0 ${MONO}`}>
+                {t("scheduler.system.outbound_counts", { calls: count(row.calls), failures: count(row.failures) })}
+                {row.over && <Over />}
+              </dd>
+            </div>
+          ))}
+        </dl>
       )}
     </Section>
   );

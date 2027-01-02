@@ -113,7 +113,7 @@ def _deliver_locked(delivery_id):
     delivery.attempt += 1
 
     try:
-        from apps.core.outbound import public_only_session
+        from apps.core.outbound import public_only_session, watched
         from apps.events.handlers.webhook_handler import (
             _reject_if_not_publicly_routable,
         )
@@ -122,7 +122,7 @@ def _deliver_locked(delivery_id):
         timeout = getattr(webhook, "timeout_seconds", None) or 10
         # 上面那次检查与这里的连接各解析一次域名;`public_only_session` 在连上之后再查一次
         # 真正连到的地址(DNS rebinding:第一次答公网、第二次答 169.254.169.254)。
-        with public_only_session() as session:
+        with watched("webhook") as call, public_only_session() as session:
             response = session.post(
                 webhook.url,
                 data=payload,
@@ -140,6 +140,7 @@ def _deliver_locked(delivery_id):
                 # 服务端带着租户的 HMAC 签名去请求内网。
                 allow_redirects=False,
             )
+            call.status = response.status_code
         delivery.response_status = response.status_code
         if not 200 <= response.status_code < 300:
             # 3xx 不抛异常(没跟随),4xx/5xx 在 requests 里也不抛 —— 都得自己判。
