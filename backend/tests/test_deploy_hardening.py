@@ -277,10 +277,11 @@ def test_nginx_answers_for_the_grabs_waiting_room_with_its_code():
 
     conf = NGINX_CONF.read_text()
     block = conf[conf.index(f"location = {reverse('me-rebirth-seat')} {{"):]
-    # nginx does not count an empty key. The rate is one daphne process's measured pace (about 32 grabs a second).
+    # nginx does not count an empty key. 20 a second for each daphne process (one answers about 32).
+    replicas = _yaml(PROD)["services"]["backend"]["deploy"]["replicas"]
     assert 'limit_req_zone "grab" zone=grab_limit' in conf
-    assert re.search(r"zone=grab_limit:\S+ rate=20r/s;", conf)
-    assert re.search(r"limit_req zone=grab_limit burst=40\b", block[:block.index("}")])
+    assert re.search(rf"zone=grab_limit:\S+ rate={20 * replicas}r/s;", conf)
+    assert re.search(rf"limit_req zone=grab_limit burst={40 * replicas}\b", block[:block.index("}")])
     assert "error_page 429 = @grab_busy;" in block[:block.index("}")]
     answer = json.loads(re.search(r"location @grab_busy \{.*?return 409 '(.*?)';", conf, re.S).group(1))
     assert answer["code"] == "rebirth_grab_busy" and answer["code"] in PROBLEM_CODES and answer["retry_after"] > 0
@@ -296,10 +297,10 @@ def test_nginx_uses_every_core_and_has_the_descriptors_for_its_connections():
     assert files >= 2 * int(re.search(r"worker_connections (\d+);", conf)[1])
 
 
-@pytest.mark.parametrize("path", [BASE, PROD], ids=lambda p: p.name)
-def test_daphne_is_the_process_docker_stops(path):
+def test_daphne_is_the_process_docker_stops():
     """Under `sh -c` without exec the shell is pid 1, never passes SIGTERM on, and daphne is killed after 10 s."""
-    assert "exec daphne " in _yaml(path)["services"]["backend"]["command"]
+    assert _yaml(BASE)["services"]["backend"]["command"].startswith("daphne ")
+    assert "command" not in _yaml(PROD)["services"]["backend"]
 
 
 def test_the_workers_get_time_to_finish_and_the_batch_one_takes_one_job():
@@ -307,3 +308,100 @@ def test_the_workers_get_time_to_finish_and_the_batch_one_takes_one_job():
     assert services["celery"]["stop_grace_period"] == "2m"
     assert services["celery-batch"]["stop_grace_period"] == "5m"
     assert "--disable-prefetch" in services["celery-batch"]["command"]
+
+
+# -- 2027-01-02: migrations are a step of their own; several backends ------------------------------------------
+
+
+def test_only_the_migrate_service_migrates_and_every_django_process_waits_for_it():
+    services = _yaml(BASE)["services"]
+    for path in COMPOSE_FILES:
+        for name, service in _yaml(path)["services"].items():
+            if "manage.py" in str(service.get("command")):
+                assert name == "migrate", f"{path.name}: {name} runs manage.py at every start"
+    assert services["migrate"]["restart"] == "no"
+    django = [n for n, s in services.items() if s.get("image") == "soulledger-backend" and n != "migrate"]
+    assert len(django) == 5
+    for name in django:
+        assert services[name]["depends_on"]["migrate"] == {"condition": "service_completed_successfully"}, name
+
+
+def test_production_runs_the_same_steps_and_seeds_only_an_empty_database():
+    def steps(path):
+        return re.findall(r"manage\.py ([^&\"]+?)\s*(?:&&|\"|$)", _yaml(path)["services"]["migrate"]["command"])
+
+    assert [s.replace(" --if-empty", "") for s in steps(PROD)] == steps(BASE)
+    assert "seed_mythology --if-empty" in steps(PROD) and "sync_permissions" in steps(PROD)
+
+
+def test_the_health_check_asks_by_an_allowed_name():
+    """`127.0.0.1` is in no real ALLOWED_HOSTS: 400, and the backend was unhealthy for good."""
+    assert "'Host': os.environ['ALLOWED_HOSTS']" in _yaml(BASE)["services"]["backend"]["healthcheck"]["test"][-1]
+
+
+def test_nginx_follows_the_containers_behind_a_name():
+    conf = "\n".join(_live_lines(NGINX_CONF.read_text()))
+    for name, port in (("backend", 8000), ("frontend", 3000)):
+        assert re.search(rf"upstream {name} \{{\s*zone \S+ \S+;\s*server {name}:{port} resolve;", conf), name
+    assert "proxy_connect_timeout 1s;" in conf
+    major, minor = map(int, re.match(r"nginx:(\d+)\.(\d+)-", _yaml(PROD)["services"]["nginx"]["image"]).groups())
+    assert (major, minor) >= (1, 28)  # `resolve` in an upstream: 1.27.3
+
+
+def _deploy(tmp_path, *, running, fail=""):
+    """scripts/deploy.sh production with a `docker` that records its calls."""
+    root, bin_ = tmp_path / "repo", tmp_path / "bin"
+    (root / "scripts").mkdir(parents=True)
+    bin_.mkdir()
+    (root / "scripts" / "deploy.sh").write_text((REPO_ROOT / "scripts" / "deploy.sh").read_text())
+    (root / "scripts" / "check-deploy-env.sh").write_text("#!/bin/sh\n")
+    (root / "scripts" / "check-deploy-env.sh").chmod(0o755)
+    (root / ".env.production").write_text("A=1\n")
+    (root / "nginx.conf").write_text("conf\n")
+    log = tmp_path / "calls"
+    (bin_ / "sleep").write_text("#!/bin/sh\n")
+    (bin_ / "docker").write_text(f"""#!/bin/bash
+args="$*"; args="${{args#compose -f docker-compose.yml -f docker-compose.production.yml }}"
+echo "$args" >> {log}
+[ -n "{fail}" ] && [[ "$args" == {fail or "-"}* ]] && exit 1
+case "$args" in
+  "ps -aq backend") echo old1; echo new1;;
+  "ps -q"*) [ "{running}" = 1 ] && echo old1;;
+  "config --services") printf 'db\\nmigrate\\nbackend\\nnginx\\n';;
+  *Health.Status*) echo healthy;;
+  *Config.Image*) echo soulledger-backend;;
+  "exec -T nginx cat"*) echo conf;;
+esac
+exit 0
+""")
+    for f in bin_.iterdir():
+        f.chmod(0o755)
+    p = subprocess.run(["bash", str(root / "scripts" / "deploy.sh"), "production"], capture_output=True, text=True,
+                       env={"PATH": f"{bin_}:{os.environ['PATH']}"})
+    return p, log.read_text().splitlines()
+
+
+def _at(calls, start):
+    return next(i for i, c in enumerate(calls) if c.startswith(start))
+
+
+def test_deploy_backs_up_then_migrates_then_replaces_the_backend_then_the_rest(tmp_path):
+    p, calls = _deploy(tmp_path, running=1)
+    assert p.returncode == 0, p.stderr
+    order = [_at(calls, s) for s in ("tag ", "build", "exec -T backup", "run --rm -T migrate", "up -d --no-deps --no-recreate",
+                                     "stop old1", "up -d --no-deps db backend nginx", "exec -T backend python manage.py post_deploy")]
+    assert order == sorted(order)
+    assert "stop new1" not in calls
+
+
+@pytest.mark.parametrize("fail", ["exec -T backup", "run --rm -T migrate"])
+def test_a_failed_backup_or_migration_leaves_what_runs_alone(tmp_path, fail):
+    p, calls = _deploy(tmp_path, running=1, fail=fail.replace(" ", "\\ "))
+    assert p.returncode == 1
+    assert not [c for c in calls if c.startswith(("up ", "stop ", "rm ", "restart "))]
+
+
+def test_the_first_deploy_has_nothing_to_back_up_or_replace(tmp_path):
+    p, calls = _deploy(tmp_path, running=0)
+    assert not [c for c in calls if c.startswith(("exec -T backup", "stop ", "tag "))]
+    assert _at(calls, "run --rm -T migrate") < _at(calls, "up -d --no-deps db backend nginx")

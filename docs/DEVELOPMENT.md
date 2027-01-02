@@ -247,8 +247,8 @@ checklist.
 
 ### Seed data
 
-The root compose file's boot sequence is `python manage.py migrate` then
-`python manage.py seed_mythology`, which loads realms and actors for all four
+The root compose file's one-shot `migrate` service runs `python manage.py migrate`
+then `python manage.py seed_mythology` before the backend starts; the latter loads realms and actors for all four
 civilizations. It used to run `python scripts/seed_chinese_data.py` — a second
 hand-maintained copy of the same tables, where every edit had to be remembered
 twice and the copy docker ran was the one no test covered. That script is gone;

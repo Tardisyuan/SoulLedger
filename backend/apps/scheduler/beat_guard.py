@@ -7,12 +7,15 @@ outside the registry are not locked at all. The only real fix is one beat, so
 the beat process takes a short-TTL Redis key at start (`beat_init`) and keeps
 it alive from a daemon thread. A second beat finds it held, logs CRITICAL and
 exits non-zero, so the orchestrator shows a crash loop instead of silent
-double sends. A crashed beat's key expires after TTL seconds.
+double sends. A beat stopped by SIGTERM gives the key back (`_release`), so an
+upgrade's new beat starts at once; a crashed beat's key expires after TTL
+seconds.
 
 Redis is the repo's existing lock store (services.acquire_lock); unlike that
 lock this one fails open when Redis is unreachable, since the broker is the
 same Redis and beat could publish nothing anyway.
 """
+import atexit
 import logging
 import os
 import socket
@@ -69,6 +72,16 @@ def _refresh(owner: str, stop: threading.Event) -> None:
             logger.exception("scheduler: could not refresh the beat lock")
 
 
+def _release(owner: str, stop: threading.Event) -> None:
+    """Give the key back on a clean exit; never another beat's key."""
+    stop.set()
+    try:
+        if cache.get(KEY) == owner:
+            cache.delete(KEY)
+    except Exception:  # noqa: BLE001
+        logger.exception("scheduler: could not release the beat lock; it expires in %s s", TTL)
+
+
 def guard_beat(**_) -> None:
     """`beat_init` receiver: exit if another beat is alive, else keep the key."""
     owner = _owner()
@@ -79,7 +92,10 @@ def guard_beat(**_) -> None:
             "Two beats publish every job twice.", current, KEY,
         )
         sys.exit(1)
-    threading.Thread(target=_refresh, args=(owner, threading.Event()), daemon=True, name="beat-lock").start()
+    stop = threading.Event()
+    threading.Thread(target=_refresh, args=(owner, stop), daemon=True, name="beat-lock").start()
+    # celery's SIGTERM handler raises SystemExit, so atexit runs on `docker stop`.
+    atexit.register(_release, owner, stop)
 
 
 def held_here() -> bool:

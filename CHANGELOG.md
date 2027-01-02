@@ -81,6 +81,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2027-01-02] — 上线准备:部署
+
+### Changed
+- 迁移、种子、权限码名与定时任务的补齐从后端启动命令里拆出来,成为一次性服务 `migrate`:重启后端不再跑迁移,生产可以同时跑两个后端
+- `scripts/deploy.sh production` 一条命令做完备份、构建、迁移、逐个换后端;任何一步失败就停,旧版本继续服务
+- nginx 按名字找后端,重新部署后不用再重启它
+
+### Fixed
+- 后端健康检查用 `127.0.0.1` 作 Host,真实的 `ALLOWED_HOSTS` 下永远不健康,worker 与 beat 因此起不来
+- beat 正常停下时交还单 beat 锁:以前每次升级,新的 beat 要被拒最多一分钟
+
 ## [2027-01-01] — 修复之后的复查
 
 六组把第二轮走查的每一条和用户定的每条规则在跑着的系统上再验一遍，这一段是复查出来的修复与补定的规则。

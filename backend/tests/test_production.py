@@ -209,10 +209,12 @@ class TestDockerConfiguration:
     def test_migrate_goes_past_the_pooler_and_does_not_wait_for_a_lock(self):
         """PgBouncer refuses PGOPTIONS, so the limits need the direct connection; without `lock_timeout` one waiting
         ALTER TABLE holds up every request on that table."""
-        backend = _production_services()['backend']
-        step = next(s for s in backend['command'].split('&&') if s.rstrip().endswith('manage.py migrate'))
-        assert 's/@pgbouncer:/@db:/' in step and 'lock_timeout=5s' in step and 'DB_POOL_SIZE=0' in step
-        assert int(backend['environment']['DB_POOL_SIZE']) > 0
+        services = _production_services()
+        env = services['migrate']['environment']
+        assert '@db:' in env['DATABASE_URL'] and 'lock_timeout=5s' in env['PGOPTIONS']
+        # settings.py's own `options` would take the place of PGOPTIONS
+        assert env['DB_STATEMENT_TIMEOUT_MS'] == '0' and 'DB_POOL_SIZE' not in env
+        assert int(services['backend']['environment']['DB_POOL_SIZE']) > 0
         assert 'DB_POOL_SIZE' not in _production_services()['celery']['environment'], "a pool the forked workers share"
 
     def test_nginx_config_exists(self):
@@ -358,8 +360,7 @@ class TestDockerConfiguration:
             assert signed.match(uri), uri
         for uri in ("/api/v1/souls/?limit=20", "/api/v1/souls/", "/api/v1/souls/?tenant=CN_DIYU"):
             assert not signed.match(uri), uri
-        for name in ("docker-compose.yml", "docker-compose.production.yml"):
-            assert "daphne -v 0 " in _read(os.path.join(REPO_ROOT, name)), name
+        assert _production_services()["backend"]["command"].startswith("daphne -v 0 ")
 
     def test_nginx_does_not_listen_on_tls_without_a_certificate(self):
         """`listen 443 ssl` with no ssl_certificate is a fatal config error,
@@ -523,11 +524,10 @@ class TestRootComposeShape:
             assert 'ENCRYPTION_KEY' in env, f"{name} does not receive ENCRYPTION_KEY"
             assert 'ALLOWED_HOSTS' in env, f"{name} does not receive ALLOWED_HOSTS"
 
-    @pytest.mark.parametrize("path", [COMPOSE_BASE, COMPOSE_ROOT_PROD])
-    def test_backend_runs_an_asgi_server(self, path):
+    def test_backend_runs_an_asgi_server(self):
         """gunicorn on config.wsgi never serves the channels routes (IS-06)."""
-        command = _load_compose(path)['services']['backend']['command']
-        assert 'config.asgi' in command, f"{path}: {command}"
+        command = _production_services()['backend']['command']
+        assert 'config.asgi' in command, command
         assert 'wsgi' not in command
 
     @pytest.mark.parametrize("path", [COMPOSE_BASE])

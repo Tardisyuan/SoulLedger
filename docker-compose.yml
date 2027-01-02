@@ -136,16 +136,14 @@ services:
       timeout: 5s
       retries: 5
 
-  backend:
+  # Everything a new version does ONCE, before any process of it starts: schema, administrator, permissions, seed,
+  # schedule. It exits 0 and stays exited. It was the head of the backend's own command until 2027-01-02: two backends
+  # then migrated at the same time, and every restart migrated again. Deploy with scripts/deploy.sh: it runs this while
+  # the old version still answers, and a failure changes nothing. A plain `up -d` stops the old backends first.
+  migrate:
     logging: *logging
-    build:
-      # Root context: backend/Dockerfile copies `backend/…`, and .dockerignore
-      # at the root keeps `backend/.env`, `test.db` and the coverage dumps out.
-      context: .
-      dockerfile: backend/Dockerfile
-    # One image for backend, celery and celery-beat: the workers reuse this
-    # tag instead of building the same Dockerfile two more times.
     image: soulledger-backend
+    restart: "no"
     # Seeding goes through `manage.py seed_mythology`, not a standalone script.
     # This used to run `python scripts/seed_chinese_data.py`, a hand-maintained
     # second copy of the same realm and actor tables. Two copies meant every
@@ -158,18 +156,37 @@ services:
     # the unique constraint. The command matches on `all_objects`, assigns the
     # tenant, is idempotent, and is covered by tests/test_seed_mythology.py.
     # backend/tests/test_seed_entrypoint.py holds this line to the command.
-    #
-    # daphne, not `gunicorn config.wsgi`: WSGI never serves the channels
-    # WebSocket routes, so /ws/ was dead in every deployment (IS-06). `-v 0`: no access log of its own, which prints
-    # whole URLs, signed file links included; `apps.access` logs every request by route.
     command: >
       sh -c "python manage.py collectstatic --noinput &&
              python manage.py migrate &&
              python manage.py migrate_shards &&
              python manage.py bootstrap_system_admin &&
+             python manage.py sync_permissions &&
              python manage.py seed_mythology &&
-             python manage.py setup_scheduled_tasks &&
-             exec daphne -v 0 -b 0.0.0.0 -p 8000 config.asgi:application"
+             python manage.py setup_scheduled_tasks"
+    volumes:
+      - static_files:/app/staticfiles
+    environment: *django-env
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  backend:
+    logging: *logging
+    build:
+      # Root context: backend/Dockerfile copies `backend/…`, and .dockerignore
+      # at the root keeps `backend/.env`, `test.db` and the coverage dumps out.
+      context: .
+      dockerfile: backend/Dockerfile
+    # One image for backend, celery and celery-beat: the workers reuse this
+    # tag instead of building the same Dockerfile two more times.
+    image: soulledger-backend
+    # daphne, not `gunicorn config.wsgi`: WSGI never serves the channels
+    # WebSocket routes, so /ws/ was dead in every deployment (IS-06). `-v 0`: no access log of its own, which prints
+    # whole URLs, signed file links included; `apps.access` logs every request by route.
+    command: daphne -v 0 -b 0.0.0.0 -p 8000 config.asgi:application
     volumes:
       - static_files:/app/staticfiles
       - media_files:/app/media
@@ -185,13 +202,17 @@ services:
       # daphne until the 10s timeout — "unhealthy" forever, and celery, which
       # waits for a healthy backend, never starts (measured 2026-09-13 on the
       # production merge). SECURE_PROXY_SSL_HEADER makes the header count as
-      # https, so the probe reaches the view.
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:8000/health/ready/', headers={'X-Forwarded-Proto': 'https'}))"]
+      # https, so the probe reaches the view. Host: a real ALLOWED_HOSTS has no
+      # 127.0.0.1, Django answered the probe 400 and the backend stayed unhealthy
+      # (measured 2027-01-02).
+      test: ["CMD", "python", "-c", "import os, urllib.request; urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:8000/health/ready/', headers={'X-Forwarded-Proto': 'https', 'Host': os.environ['ALLOWED_HOSTS'].split(',')[0].strip().lstrip('.')}))"]
       interval: 30s
       timeout: 10s
       retries: 3
       start_period: 40s
     depends_on:
+      migrate:
+        condition: service_completed_successfully
       db:
         condition: service_healthy
       redis:
@@ -225,12 +246,12 @@ services:
       timeout: 30s
       retries: 3
       start_period: 60s
-    # Healthy backend = migrations applied. Started against db/redis alone,
-    # beat raced the first migrate and died on a missing
-    # django_celery_beat table (seen 2026-09-12); the worker has the same race.
+    # After the migrations: started against db/redis alone, beat raced the first
+    # one and died on a missing django_celery_beat table (seen 2026-09-12); the
+    # worker has the same race.
     depends_on:
-      backend:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
 
   celery-batch:
     logging: *logging
@@ -250,8 +271,8 @@ services:
       retries: 3
       start_period: 60s
     depends_on:
-      backend:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
 
   celery-outbound:
     logging: *logging
@@ -270,8 +291,8 @@ services:
       retries: 3
       start_period: 60s
     depends_on:
-      backend:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
 
   celery-beat:
     logging: *logging
@@ -293,8 +314,8 @@ services:
       retries: 3
       start_period: 60s
     depends_on:
-      backend:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
 
   # 灵魂聊天的 homeserver。不发布端口:客户端 API 只经 nginx 的 /_matrix 与
   # /_synapse/client,admin API 只有 compose 网络里的后端够得着。

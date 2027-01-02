@@ -59,6 +59,31 @@ services:
         limits:
           memory: 128m
 
+  # To the server itself, past pgbouncer, which takes no PGOPTIONS. A migration that waits 5 s for a lock gives up
+  # instead of queueing every request behind it: scripts/deploy.sh stops, the old version goes on, run it again. Building an
+  # index may take longer than the role's statement_timeout.
+  # `seed_mythology --if-empty`: it matches by name, so on a hall that renamed an officer a second run adds the old one.
+  migrate:
+    environment:
+      DATABASE_URL: postgres://soulledger:${DB_PASSWORD}@db:5432/soulledger
+      PGOPTIONS: "-c lock_timeout=5s -c statement_timeout=0"
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
+      CELERY_BROKER_URL: redis://:${REDIS_PASSWORD}@redis:6379/1
+      CELERY_RESULT_BACKEND: redis://:${REDIS_PASSWORD}@redis:6379/2
+      DB_STATEMENT_TIMEOUT_MS: "0"
+    command: >
+      sh -c "python manage.py collectstatic --noinput &&
+             python manage.py migrate &&
+             python manage.py migrate_shards &&
+             python manage.py bootstrap_system_admin &&
+             python manage.py sync_permissions &&
+             python manage.py seed_mythology --if-empty &&
+             python manage.py setup_scheduled_tasks"
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+
   backend:
     environment:
       DATABASE_URL: postgres://soulledger:${DB_PASSWORD}@pgbouncer:5432/soulledger
@@ -79,19 +104,11 @@ services:
       POST_MEDIA_X_ACCEL: "true"
     depends_on:
       - pgbouncer
-    # migrate goes to the server itself, past pgbouncer, which takes no PGOPTIONS. A migration that waits 5 s for a
-    # lock gives up (the container restarts and tries again) instead of queueing every request behind it; building
-    # an index may take longer than the role's statement_timeout.
-    command: >
-      sh -c "python manage.py collectstatic --noinput &&
-             DATABASE_URL=$$(echo $$DATABASE_URL | sed s/@pgbouncer:/@db:/) DB_POOL_SIZE=0
-             PGOPTIONS='-c lock_timeout=5s -c statement_timeout=0' python manage.py migrate &&
-             python manage.py migrate_shards &&
-             python manage.py bootstrap_system_admin &&
-             python manage.py setup_scheduled_tasks &&
-             exec daphne -v 0 -b 0.0.0.0 -p 8000 config.asgi:application"
+    # Each process answers on one core (about 32 grabs a second, nginx.conf). Changing the number: `rate` and `burst`
+    # of nginx's grab_limit go with it (tests/test_deploy_hardening.py), and 512 MB of memory for each.
     restart: always
     deploy:
+      replicas: 2
       resources:
         limits:
           memory: 512m
@@ -311,7 +328,8 @@ services:
 
   nginx:
     logging: *logging
-    image: nginx:alpine
+    # 1.27.3 or newer: nginx.conf uses `server … resolve`.
+    image: nginx:1.28-alpine
     ports:
       - "80:80"
       - "443:443"

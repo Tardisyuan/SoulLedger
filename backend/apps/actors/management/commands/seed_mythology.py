@@ -60,6 +60,7 @@ Usage::
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
+from apps.actors.models import Actor
 from apps.actors.mythology import (
     CIVILIZATION_ACTOR_ALIASES,
     CIVILIZATION_ASSESSORS,
@@ -67,6 +68,7 @@ from apps.actors.mythology import (
     CIVILIZATION_STATUTES,
 )
 from apps.actors.mythology.seeding import MythologySeeder, Stats
+from apps.realms.models import Realm
 
 # Re-exported: `Stats` and `CIVILIZATION_STATUTES` are imported from this
 # module by tests/test_judgment_statutes.py, and this module stays the name
@@ -107,8 +109,16 @@ class Command(MythologySeeder, BaseCommand):
                 "this command does not undo edits made after seeding."
             ),
         )
+        parser.add_argument(
+            "--if-empty",
+            action="store_true",
+            help="Do nothing when the database already has realms or officers (deleted ones count).",
+        )
 
     def handle(self, *args, **options):
+        if options["if_empty"] and (Realm.all_objects.exists() or Actor.all_objects.exists()):
+            self.stdout.write("seed_mythology: the database is already seeded; nothing changed.")
+            return
         selection = options["civilization"]
         dry_run = options["dry_run"]
         do_update = options["update"]

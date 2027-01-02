@@ -21,6 +21,10 @@ services:
     ports:
       - "127.0.0.1:6379:6379"
 
+  migrate:
+    environment:
+      DEBUG: "true"
+
   backend:
     ports:
       - "8000:8000"

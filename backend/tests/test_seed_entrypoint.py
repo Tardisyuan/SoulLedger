@@ -145,20 +145,10 @@ def _manage_py_commands(text):
 # --------------------------------------------------------------------------
 # 1. The boot command seeds through manage.py, and names real commands.
 # --------------------------------------------------------------------------
-def test_backend_boot_seeds_through_the_management_command():
-    command = _service_commands()["backend"]
+def test_the_migrate_step_seeds_through_the_management_command():
+    command = _service_commands()["migrate"]
     invoked = _manage_py_commands(command)
-
-    assert "migrate" in invoked, (
-        f"docker-compose.yml's backend service no longer runs `manage.py migrate` "
-        f"on boot. Command was:\n{command}"
-    )
-    assert SEED_COMMAND in invoked, (
-        f"docker-compose.yml's backend service must seed with "
-        f"`manage.py {SEED_COMMAND}` — the entry point that is idempotent, "
-        f"assigns tenants, skips soft-deleted rows and is covered by "
-        f"tests/test_seed_mythology.py. Command was:\n{command}"
-    )
+    assert {"migrate", SEED_COMMAND} <= invoked, command
 
 
 def test_every_management_command_the_compose_file_names_exists():
@@ -407,3 +397,14 @@ def test_no_script_writes_canon_rows():
         f"forgotten is the one that silently overwrites the other on the next "
         f"deploy."
     )
+
+
+@pytest.mark.django_db
+def test_if_empty_seeds_once_and_leaves_a_renamed_officer_alone():
+    """Production runs it at every deploy. Matching is by name: without the flag a renamed officer comes back."""
+    call_command(SEED_COMMAND, if_empty=True, stdout=io.StringIO())
+    Actor.all_objects.filter(name="孟婆").update(name="孟婆(改)")
+    call_command(SEED_COMMAND, if_empty=True, stdout=io.StringIO())
+    assert not Actor.all_objects.filter(name="孟婆").exists()
+    call_command(SEED_COMMAND, stdout=io.StringIO())
+    assert Actor.all_objects.filter(name="孟婆").exists()

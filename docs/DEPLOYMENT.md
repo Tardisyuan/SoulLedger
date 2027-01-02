@@ -1,7 +1,7 @@
 # 生产部署
 
 生产栈是 `docker-compose.yml` + `docker-compose.production.yml`(`scripts/deploy.sh production`
-就是 `docker compose -f docker-compose.yml -f docker-compose.production.yml up -d`)。
+备份、构建、迁移、逐个换后端、起其余服务,一条命令;为什么不直接 `up -d` 见「上线清单」第 4 节)。
 根 `.env` 需要的变量见 `.env.example`。下文把这对 `-f` 简写为 `$DC`:
 
 ```bash
@@ -32,8 +32,8 @@ DC="docker compose -f docker-compose.yml -f docker-compose.production.yml"
    `SOUL_PUSH_ENABLED`、`EXPO_ACCESS_TOKEN`)**已补进去**,2026-10-30 又补了 `OPS_ALERT_WEBHOOK_URL`、`LOG_FORMAT`、`METRICS_*`、
    `*_KEY_FALLBACKS` 与两项保留天数(`.env.example` 同步,`backend/tests/test_production.py::TestEnvExample` 守着)。
    还没补的:`ASSISTANT_*`(默认关闭,开「问一问」前要补)与 `JWT_*`(有默认值)。
-2. **生产覆盖文件的 backend 启动命令没有 `seed_mythology`**(`docker-compose.production.yml:62-66`),而基础文件有(`docker-compose.yml:88-93`;compose 合并时 `command` 被整条替换)。
-   全新生产库里没有租户、界域、冥界人物。首次上线要手动跑一次(见第 6 节),之后不用。
+2. **种子只在空库里跑一次。** 一次性服务 `migrate` 在生产里跑 `seed_mythology --if-empty`:库里已有任何界域或冥界人物(含已删除的)就什么都不做,
+   所以运维改过的名字不会被改回,也不会多出一行。新版本加了种子数据时要手动跑一次不带参数的 `seed_mythology`(见第 6 节)。
 3. **没有 `eas.json`,两个 `app.json` 也没有 `extra.eas.projectId`**(`mobile/app.json`、`mobile-officer/app.json`;`ls mobile/eas.json mobile-officer/eas.json` 均不存在)。
    没有 projectId,App 拿不到 Expo 推送 token(两个 App 共用的 `packages/mobile-ui/src/pushCore.ts`(2026-10-30 起)读 projectId:返回 `no_project_id`,不报错)。见第 9 节。
 
@@ -84,7 +84,7 @@ DC="docker compose -f docker-compose.yml -f docker-compose.production.yml"
 - **提交之后要做的一次性工作有一张表(`scheduler_queuedjob`,在控制库)。** 账号信、邀请信、初始密码、官员推送、Matrix 退登与停用、发给一群人的站内通知:
   在业务的同一个事务里写一行,消息里只有行 id(`apps/scheduler/jobs.py`)。broker 断了、消息丢了、worker 做到一半死了,定时任务
   `scheduler.sweep_jobs`(每 5 分钟)再送;失败的退避重试 10 次(约 4 小时),还不成标 `FAILED`、写错误日志。做完(或标 `FAILED`)30 天后由同一个任务删。
-- 二者都 `depends_on: backend: service_healthy`(`docker-compose.yml:126-128,134-136`):backend 里 `migrate` 没跑完它们不起。
+- 后端、三个 worker 与 beat 都等一次性服务 `migrate` 成功退出(`depends_on: migrate: service_completed_successfully`):迁移没跑完或失败,它们都不起。
 - **beat 只起一个**,见第 7 节。
 
 #### 1.3 frontend(Next.js 16,standalone 镜像)
@@ -132,18 +132,25 @@ DC="docker compose -f docker-compose.yml -f docker-compose.production.yml"
 
 首次上线(空库):
 1. `scripts/check-deploy-env.sh .env` 全部 PASS。
-2. `cp .env.example .env.production` 填值 → `scripts/deploy.sh production`(= 复制成 `.env` 后 `$DC up -d`)。首次还没有证书:nginx 自动只听 80(见第 2 节),按首签流程来;这一次的 `check-deploy-env.sh` 用 `ALLOW_NO_TLS_CERT=1`。
-3. `backend` 容器启动命令依次跑:`collectstatic` → `migrate` → `setup_scheduled_tasks` → `daphne`(`production.yml:62-66`)。`migrate` 是启动命令的一部分,**每次容器重启都会跑一遍**(幂等,但意味着迁移期间 backend 不健康、celery/beat 因 `service_healthy` 等着)。
-4. `$DC ps` 等 `backend` healthy(健康检查走 `/health/`,`docker-compose.yml:98-112`;`start_period` 40 秒,迁移多时可能不够——**大库首次迁移耗时:未核实**,`26` 条迁移往返测试每条 2–67 秒,见 `CLAUDE.md`)。
+2. `cp .env.example .env.production` 填值 → `scripts/deploy.sh production`。首次还没有证书:nginx 自动只听 80(见第 2 节),按首签流程来;脚本里的 `check-deploy-env.sh` 这一次用 `ALLOW_NO_TLS_CERT=1`。
+3. 脚本先单独跑一次性服务 `migrate`:`collectstatic` → `migrate` → `migrate_shards` → `bootstrap_system_admin` → `sync_permissions` → `seed_mythology --if-empty` → `setup_scheduled_tasks`。
+   它退出 0 之后才起后端(生产两个)、worker、beat、前端与 nginx。后端自己的启动命令只剩 daphne:**重启一个后端不再跑迁移**。
+4. 脚本等后端 healthy(最多 3 分钟)再跑 `post_deploy`;中途任何一步失败都以非 0 退出并写明停在哪。
 5. 跑第 6 节的一次性命令。
 
-升级(已有数据):
-1. 先备份:见第 8 节(**别跳过**:迁移没有自动回滚)。
-2. `git pull` 到目标 tag/提交 → `$DC build backend frontend`(backend/celery/celery-beat 共用 `soulledger-backend` 镜像,`docker-compose.yml:72`)。
-3. `$DC up -d`。Compose 会按依赖顺序:db/redis → pgbouncer → backend(迁移)→ celery、celery-beat。
-4. 迁移是否破坏性:发布前读目标版本里新增的 `backend/apps/*/migrations/`;含 `RemoveField`/`DeleteModel`/`RunPython` 的,回滚前提是已备份。CLAUDE.md 记过 `apps/perm/migrations/0017` 在真 PostgreSQL 上因 `except: pass` 触发事务中止——**每次发布前用真 PG 跑一遍 `makemigrations --check` 与迁移**(CI/pre-push 默认只在 SQLite 上跑,见 `CLAUDE.md`「SQLITE HIDES A WHOLE CLASS OF DEFECT」)。
-5. 部署后:`$DC exec backend python manage.py sync_permissions`(先 `--dry-run`)——启动命令**不**自动跑它。
-6. **2026-11-16 那一版(Redis 分库 + 键前缀)上线时一次性丢掉 Redis 里的旧键**:旧键在 db 0 没有前缀,新代码读不到 ——
+升级(已有数据):`git pull` 到目标 tag/提交,然后 `scripts/deploy.sh production`。它依次:
+
+1. 检查环境变量;把正在跑的后端与前端镜像标成 `:prev`(回滚用);构建。
+2. 在 `backup` 容器里备份一次。备份失败就停,什么都没换。`db` 在跑而 `backup` 没在跑也停。
+3. 旧版本照常服务,同时跑 `migrate`。失败就停,旧版本不受影响;改好再跑一遍同一条命令。
+4. 在旧后端旁边起同样数量的新后端,健康后才停旧的;新的起不来就删掉新的、留着旧的。
+5. 起其余服务;只有 `nginx.conf` 变了才重启 nginx。最后 `post_deploy`。
+
+- **别直接 `$DC up -d` 升级**:compose 会先停旧后端再跑迁移,实测 21 秒 502,迁移失败时一直 502。用脚本,2027-01-02 在一套真镜像上演练:两次升级各约 270 个请求全部 200,全程约一分钟;`nginx.conf` 也变了的那次,nginx 重启丢了 2 个请求(不到 1 秒)。
+- **旧版本会在新表结构上跑一小会儿**(第 3 步到第 4 步)。只加表、加列没有问题;**删列、改名要分两个版本**:先发不再用它的版本,下一版再删。赶时间就先停后端再部署,接受这段时间不可用。
+- 迁移是否破坏性:发布前读目标版本里新增的 `backend/apps/*/migrations/`;含 `RemoveField`/`DeleteModel`/`RunPython` 的,回滚前提是有备份。**每次发布前用真 PG 跑一遍迁移**(`scripts/run-gates.sh --real-pg --full`,理由见 `CLAUDE.md`「SQLITE HIDES A WHOLE CLASS OF DEFECT」)。
+
+- **2026-11-16 那一版(Redis 分库 + 键前缀)上线时一次性丢掉 Redis 里的旧键**:旧键在 db 0 没有前缀,新代码读不到 ——
    登录锁定与递增延迟清零、进行中的找回密码验证码 / 联系邮箱验证码作废(用户重发即可)、幂等键与书信 txn_id 失效
    (那一刻正在重试的请求可能重做一次)、beat 锁丢一个周期、权限缓存与功过摘要冷启动。旧键靠各自 TTL 消失(最长 7 天的
    txn_id);不想等就在维护窗口里对 db 0 删掉不带前缀的键。channel layer 换到 db 4:已连着的 WebSocket 会重连一次。
@@ -154,7 +161,7 @@ DC="docker compose -f docker-compose.yml -f docker-compose.production.yml"
   不能用连接参数,设在角色上:`ALTER ROLE soulledger SET statement_timeout = '60s';`(各分库若用不同角色,每个角色一条),
   分库上再加 `ALTER ROLE … SET idle_in_transaction_session_timeout = '60s'`。
 - **迁移**(2026-12-31):生产叠加文件的 `migrate` 直连 `db`(不经 PgBouncer),带 `lock_timeout=5s`、`statement_timeout=0`:
-  等不到锁就放弃,容器重启再试,不让后面的请求全排在它后面;大表建索引不受 60 秒限制。`migrate_shards` 走各自的 URL,
+  等不到锁就放弃、部署停下(再跑一遍 `scripts/deploy.sh`),不让后面的请求全排在它后面;大表建索引不受 60 秒限制。`migrate_shards` 走各自的 URL,
   上分库那天照此处理。100 万灵魂、1300 万事件时一次建 / 删八个索引实测 43 秒,期间写这些表的请求会等。
 - **连接池**(2026-12-31):`DB_POOL_SIZE`(生产叠加文件里 backend 是 20)给每个别名一个进程内的池,用完还回去。
   daphne 每个请求一条新线程,长连接从来用不上,每个请求都重连一次:100 万灵魂的压测里 `/me/` 从 30 ms 降到 16 ms。
@@ -170,6 +177,8 @@ DC="docker compose -f docker-compose.yml -f docker-compose.production.yml"
 - **停机**:`docker stop` 给日常 worker 2 分钟、批量 worker 5 分钟收尾;更长的任务被切断,下次再跑,功过重算从上次那一页接着算。
 - **先单库上线**(用户 2027-01-02 决定):首次上线用一个库,不设 `SHARD_DATABASE_URL_*`;分库的代码与测试都留着,
   要按地区存放数据、或一个库撑不住时再打开。开之前后要做的见下一条与 `docs/ARCHITECTURE-tenant-sharding.md` 第 7 节。
+- **两个后端**(2027-01-02):生产叠加文件 `deploy.replicas: 2`,nginx 按名字找到它们,死一个由另一个接。升级那一分钟是四个。
+  它们各有自己的池:`2 × DB_POOL_SIZE 20` 加 worker,小于 `MAX_CLIENT_CONN 200`;加第三个后端之前先算这一行。
 - **连接预算**:没有池的进程里,每个线程 / worker 对每个摸到的别名各持一条长连接(`conn_max_age=600`);有池的最多 `DB_POOL_SIZE × 别名数`。分库形态下灵魂端与全局任务会摸到
   全部 5 个别名,所以按 **5 × 并发线程数** 算:daphne 线程池 + celery `--concurrency=2` + beat。生产叠加文件的 PgBouncer
   只配了一个库(`DATABASE_URL`)、`MAX_CLIENT_CONN 200`、`DEFAULT_POOL_SIZE 20`:加分库时 (a) 给 PgBouncer 配上 4 个分库的条目
@@ -201,9 +210,9 @@ DC="docker compose -f docker-compose.yml -f docker-compose.production.yml"
 
 | 命令 | 何时 | 安全吗 |
 |---|---|---|
-| `seed_mythology` | **首次一次**(生产叠加文件的启动命令不跑它,§0.2)。建租户、界域、冥界人物、冥律语料 | **安全,可重跑**:按 `realm_code` / `(civilization,name)` 匹配,默认只创建不覆盖,软删行不复活(`actors/management/commands/seed_mythology.py` 文件头;`backend/tests/test_seed_entrypoint.py`)。**别加 `--update`**,它会让种子值覆盖运维改动 |
-| `setup_scheduled_tasks` | 启动命令已自动跑(`production.yml:65`) | 安全、幂等;保留运维改过的启停/cron。`--reset` 会丢弃运维改动,**不要在生产随手加** |
-| `sync_permissions`(先 `--dry-run`) | 每次部署后 | 安全:只补缺失的权限码名,不碰已有行(`perm/management/commands/sync_permissions.py`) |
+| `seed_mythology` | 首次由 `migrate` 服务自动跑(`--if-empty`,§0.2);新版本加了种子数据时手动跑一次。建租户、界域、冥界人物、冥律语料 | **安全,可重跑**:按 `realm_code` / `(civilization,name)` 匹配,默认只创建不覆盖,软删行不复活(`backend/tests/test_seed_entrypoint.py`);改过名字的人物会按原名再建一行。**别加 `--update`**,它会让种子值覆盖运维改动 |
+| `setup_scheduled_tasks` | 每次部署由 `migrate` 服务自动跑 | 安全、幂等;保留运维改过的启停/cron。`--reset` 会丢弃运维改动,**不要在生产随手加** |
+| `sync_permissions` | 每次部署由 `migrate` 服务自动跑 | 安全:只补缺失的权限码名,不碰已有行(`perm/management/commands/sync_permissions.py`) |
 | `snapshot_balances` | 带 `ledger` 0002 的那次部署,跑一次 | 安全,覆盖当月一行,不补更早月份(下文 部署后一节) |
 | 创建第一个管理员 | 首次 | `createsuperuser` 创建的用户 `role` **不是** `ADMIN`,是默认的 `VIEWER`、不绑殿(`role` 默认值 `apps/authentication/models.py` 的 `UserRole.VIEWER`;代码里没有任何地方读 `is_superuser`)。建完要把它的 `role` 改成 `ADMIN`(不绑殿即全局管理员)。公开注册 `/auth/register/` 已于 2026-10-27 删除。`seed_dev_users` 只在 `DEBUG=True` 下可用,**不是**生产建号的办法 |
 | 第二位系统管理员 | 首次上线后尽早;**在任的至少保留两位** | 系统管理员在界面和接口里都不能指派。只有一位时,那一位丢了验证器和恢复码、或忘了密码而邮箱没验证,就没有人能在界面上救回来(个人中心会一直提醒)。先建账号:`shell -c "from apps.authentication.models import User; User.objects.create_user('<用户名>', '<邮箱>', role='SYSTEM_ADMIN')"`,再给它密码:`$DC exec -e SYSTEM_ADMIN_USERNAME=<用户名> -e SYSTEM_ADMIN_PASSWORD_FILE= -e SYSTEM_ADMIN_PASSWORD= backend python manage.py bootstrap_system_admin`(两个密码变量清空,免得和第一位用同一个密码;随机密码只显示一次,首次登录须改)。种子里的 `sysadmin` 没有邮箱,也要补上并验证 |
@@ -227,7 +236,7 @@ DC="docker compose -f docker-compose.yml -f docker-compose.production.yml"
 - 调度表在数据库里(`DatabaseScheduler`,`settings.py:394`),清单在 `backend/apps/scheduler/registry.py`。
 - 上线后验证:`/scheduler` 页面各行已启用;`GET /health/detailed/`(需 ADMIN 登录)的 `scheduler` 字段不是 `"overdue"`——状态码仍是 200,**探针要读字段**。
 - beat 没起的后果(下文):审批节点超时不自动处理、推送回执不核对、余额/普查快照不写、孤儿图片不清理。
-- worker 重启不影响 beat;beat 重启会按数据库继续。
+- worker 重启不影响 beat;beat 重启会按数据库继续。正常停下的 beat 会交还单 beat 锁,新的立刻接上;被强杀的要等锁过期,最多 60 秒,期间日志里有「another celery beat」。
 - 2026-10-30 起 worker 与 beat 都有 healthcheck(beat 持有单 beat 锁才健康),`/metrics/` 有 `soulledger_scheduler_overdue_jobs`,定时任务失败与逾期另 POST `OPS_ALERT_WEBHOOK_URL`。联调清单见 下文「定时任务」。
 
 ### 8. 备份
@@ -245,15 +254,13 @@ DC="docker compose -f docker-compose.yml -f docker-compose.production.yml"
 - 恢复只能进空库,步骤与实测记录见 下文「数据库备份与恢复」。**上线前至少在 staging 演练一次完整恢复**:`scripts/restore-drill.sh`(下文「恢复演练」;2026-10-31 起同时演练媒体、Synapse 库与签名密钥,`BACKUP_AGE_IDENTITY` 验解密,`DRILL_STANDALONE=1` 在另一台机器上演练)。RPO 24 小时 / RTO 2 小时(用户 2026-10-30 接受);**PITR 只写了做法、没有配**(下文「RPO / RTO」写了为什么不放进 compose)。
 - **Redis 有卷了**(`redis_data`,AOF 每秒落盘):重建 redis 容器不再丢队列里还没被 worker 取走的任务(找回密码邮件、导出、推送)。健康检查要 `PONG`,生产经 `REDISCLI_AUTH` 带密码。
 - **容器日志有上限**:每个服务 `json-file`,10 MB × 5 个文件(两份 compose 里的 `x-logging` 锚点)。要集中日志见 下文「指标与集中日志」。
-- 部署前手动补一份:`$DC run --rm --no-deps backup /scripts/backup-db.sh /backups`(与 下文「部署回滚」第 1 步同一条)。
+- 部署前的那一份由 `scripts/deploy.sh production` 自动做;手动补:`$DC exec backup /scripts/backup-db.sh /backups`。
 
 ### 9. 回滚
 
-**按 下文「部署回滚」做**(2026-10-30:部署前给镜像打 `prev-<sha>` 标签并备份;先在新镜像里倒回迁移再换旧镜像;不可逆迁移登记在 `backend/tests/irreversible_migrations.txt`,当天为空)。仍没有回滚脚本,整套也未演练。下面是 10-09 的原记录:
+**按 下文「部署回滚」做。** 没有回滚脚本,回滚这一半也还没有演练过。另外两点:
 
-- **只回滚代码、迁移没变**:`git checkout <上一个 tag>` → `$DC build backend frontend` → `$DC up -d`。镜像是本地构建、标签固定为 `soulledger-backend`(`docker-compose.yml:72`),不是从镜像仓库拉的,所以「回滚」= 重新构建旧提交。如果想要可秒回的回滚,发布时给镜像打带版本的标签并保留旧镜像(目前没有这样做)。
-- **迁移已经跑过**:backend 启动命令只会 `migrate` 向前。要退回:先停 `backend celery celery-batch celery-outbound celery-beat pgbouncer`,用第 8 节的备份按 下文 恢复进空库(会丢失备份之后的数据),再启动旧版本。逐条 `migrate <app> <旧编号>` 的反向迁移:**未核实**哪些迁移可逆(CLAUDE.md 提到 `afc159a1` 迁移往返测试存在,说明有一部分被往返验证过,但不是全部)。
-- **前端**:`NEXT_PUBLIC_API_URL` 烘焙在镜像里,回滚前端 = 重建旧提交的镜像。
+- **前端**:`NEXT_PUBLIC_API_URL` 烘焙在镜像里,换地址要重建,不能只改环境变量。
 - **证书/nginx 配置出错**:`nginx.conf` 是只读挂载的单文件;改坏了还原文件后 `$DC restart nginx`(或 `exec nginx nginx -s reload`)。`/.well-known/acme-challenge/` 与 80 端口别动。
 - **App**:商店版本无法立即撤回。发布前先走 TestFlight / 内部测试轨道。
 
@@ -393,10 +400,8 @@ DC="docker compose -f docker-compose.yml -f docker-compose.production.yml"
 
 ## 每次部署之后
 
-- **权限码名:** `$DC exec backend python manage.py sync_permissions`(先 `--dry-run` 看会做什么)。
-  补建代码里新加、库里还没有的权限码名,并按 `ROLE_PERMISSIONS` 授给默认角色;已有的码名一行不碰,
-  管理员在权限矩阵里的改动保留。启动命令**不**自动跑它,加了新码名的版本部署后要手动跑一次。
-- 定时任务的行不用手动补:启动命令已经跑 `setup_scheduled_tasks`(见下节)。
+- 权限码名与定时任务的行不用手动补:`migrate` 服务每次部署都跑 `sync_permissions` 与 `setup_scheduled_tasks`。前者补建代码里新加、
+  库里还没有的权限码名并按 `ROLE_PERMISSIONS` 授给默认角色;已有的码名一行不碰,管理员在权限矩阵里的改动保留。
 - **余额月快照(带上 `ledger` 0002 的那次部署,跑一次):** `$DC exec backend python manage.py snapshot_balances`。
   概览的平均余额卡写「较上月」,要读上个月那一行快照;日常由 `ledger.snapshot_balance_for_tenant`(每天 23:55)
   覆盖当月,但 beat 没跑(见下节)时一行都不会有。这条命令现在就写当月的一行,不补更早的月份;重跑无害(覆盖当月)。
@@ -442,11 +447,11 @@ DC="docker compose -f docker-compose.yml -f docker-compose.production.yml"
   (`CaseType.PURGATORY_REVIEW`,服满刑期十分之一后才能发起,流程批准即视为期满升天,`backend/apps/workflow/subjects.py`)。
 
 - 调度存在数据库里(`DatabaseScheduler`),清单在 `backend/apps/scheduler/registry.py`。
-  backend 的启动命令每次都会跑 `python manage.py setup_scheduled_tasks`:按
+  `migrate` 服务每次部署都会跑 `python manage.py setup_scheduled_tasks`:按
   (任务 × 活跃租户) 补齐缺失的 PeriodicTask 行,任务名与参数以清单为准,**保留**运维
   改过的启停 / cron / 时区;删掉旧的扇出行(`ledger.recalculate_all` 等)与已停用租户的行。
   要把 cron 也恢复成默认:`$DC exec backend python manage.py setup_scheduled_tasks --reset`。
-  新建租户时由 `Tenant` 的 post_save 自动补行,不用等下次启动。
+  新建租户时由 `Tenant` 的 post_save 自动补行,不用等下次部署。
 - 页面 `/scheduler`(权限码 `scheduler.read` / `scheduler.manage`,默认只 ADMIN)可以
   启停、改 cron、手动运行、看执行记录;「重建」等于再跑一遍上面的命令。
   灵魂等着的任务(registry 里 `critical=True`)停用和改调度只许系统管理员(403 `critical_job`),重新启用不限;
@@ -845,21 +850,16 @@ RPO 要比 24 小时更短,做法是 **WAL 归档 + 时间点恢复(PITR)**,这�
 
 ## 部署回滚
 
-backend / celery / celery-beat 共用本机构建的 `soulledger-backend` 镜像,启动命令里会先跑 `migrate`。
+backend / celery / celery-beat 共用本机构建的 `soulledger-backend` 镜像,迁移由单独的 `migrate` 服务跑。
 **所以「回滚镜像」与「回滚数据库」是两件事。**
 
-1. **部署前**给当前镜像打一个可回退的标签,并做一次备份:
-
-   ```bash
-   docker tag soulledger-backend soulledger-backend:prev-$(git rev-parse --short HEAD)
-   $DC run --rm --no-deps backup /scripts/backup-db.sh /backups
-   $DC exec backend python manage.py showmigrations --plan | grep '\[ \]'   # 这次要跑的迁移
-   ```
+1. **部署前**不用做什么:`scripts/deploy.sh production` 已把当时在跑的镜像标成 `<镜像名>:prev`,并备份了一次。
+   `:prev` 只有一份,下次部署就被盖掉;想多留几版自己再打一个标签。
 
 2. **新版本不带迁移,或带的迁移都可逆**:回退镜像即可。
    - 有迁移时先在新镜像里把它们倒回到旧版本的最后一条:
      `$DC exec backend python manage.py migrate <app> <旧版本该 app 的最后一个迁移名>`(每个有新迁移的 app 各一次);
-   - 然后 `docker tag soulledger-backend:prev-<sha> soulledger-backend && $DC up -d backend celery celery-batch celery-outbound celery-beat`。
+   - 然后 `docker tag soulledger-backend:prev soulledger-backend && $DC up -d --no-deps backend celery celery-batch celery-outbound celery-beat`(`--no-deps`:不然会先跑一遍 `migrate`)。
    - 顺序不能反:旧镜像里没有新迁移文件,它倒不回去。
 3. **带不可逆迁移**(`RunPython` 没有 reverse、`RunSQL` 没有 reverse_sql):`migrate` 倒不回去,只能**恢复部署前那份备份**
    (上面「数据库备份与恢复」的 dropdb / createdb / restore 三步),再起旧镜像。部署后写入的数据会丢,所以:
@@ -868,8 +868,8 @@ backend / celery / celery-beat 共用本机构建的 `soulledger-backend` 镜像
      2026-10-30 这份清单是空的。
    - 可逆但带数据的(reverse 是 `RunPython.noop`,或 reverse 只撤回 forward 自己写的行)倒回去不报错,
      数据却不会复原;这类看迁移自己的 docstring。
-4. 只回退前端不涉及数据库。前端服务没有固定的 `image:` 名(compose 按项目名命名构建产物,`docker compose images frontend` 看),
-   同样在部署前 `docker tag <那个名字> <那个名字>:prev-<sha>`,回退时 tag 回去再 `$DC up -d frontend`。
+4. 只回退前端不涉及数据库。前端服务没有固定的 `image:` 名(compose 按项目名命名,`$DC images frontend` 看):
+   `docker tag <那个名字>:prev <那个名字> && $DC up -d --no-deps frontend`。
 
 ## 指标与集中日志(2026-10-30)
 

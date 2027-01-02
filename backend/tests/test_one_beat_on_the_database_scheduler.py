@@ -101,3 +101,23 @@ def test_the_probe_runs_as_a_module_without_django_setup():
     )
     assert proc.returncode == 1, proc.stderr
     assert "Traceback" not in proc.stderr, proc.stderr
+
+
+def test_a_beat_that_exits_cleanly_gives_the_key_back():
+    """Without it every upgrade's new beat was refused for up to 60 s and logged
+    "another celery beat" until the old key expired (measured 2027-01-02)."""
+    cache.delete(beat_guard.KEY)
+    registered = []
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(beat_guard.atexit, "register", lambda fn, *args: registered.append((fn, args)))
+        beat_guard.guard_beat()
+    (release, args), = registered
+    assert beat_guard.held_here()
+    release(*args)
+    assert beat_guard.holder() is None
+    assert args[1].is_set()
+    # Somebody else's key is not ours to drop.
+    cache.set(beat_guard.KEY, "beat-b:1")
+    release(*args)
+    assert beat_guard.holder() == "beat-b:1"
+    cache.delete(beat_guard.KEY)
