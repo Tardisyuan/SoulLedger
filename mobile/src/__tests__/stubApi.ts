@@ -65,9 +65,20 @@ export function heldReply() {
   return { reply, answer };
 }
 
+let inFlight = 0;
+/**
+ * Every request the screens have sent is answered and drawn. A page whose card shows before its own lists are in
+ * (the life page) goes on updating behind the next page; on a loaded machine that landed after the test's last await
+ * (the act() guard, 2027-01-01). Not for a test that holds a reply back: that one never lands.
+ */
+export async function settleApi() {
+  // Twice quiet in a row: an answer can bring up a section that asks for its own, a few promises later.
+  for (let quiet = 0; quiet < 2; quiet = inFlight > 0 ? 0 : quiet + 1) await tick(0);
+}
+
 export function stubApi(routes: Record<string, Reply | Promise<Reply> | (Reply | Promise<Reply>)[]>) {
   const calls: { method: string; url: string; body: unknown; params?: Record<string, unknown> }[] = [];
-  soulHttp.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+  const answer = async (config: InternalAxiosRequestConfig) => {
     const url = config.url ?? "";
     const method = (config.method ?? "get").toUpperCase();
     // A multipart upload's body is the FormData itself (not JSON); it is recorded as is.
@@ -86,6 +97,11 @@ export function stubApi(routes: Record<string, Reply | Promise<Reply> | (Reply |
     const response = { status: reply.status, data: reply.data, headers: {}, config, statusText: "" } as AxiosResponse;
     if (reply.status >= 400) throw new AxiosError("fail", "ERR_BAD_RESPONSE", config, null, response);
     return response;
+  };
+  inFlight = 0;
+  soulHttp.defaults.adapter = (config) => {
+    inFlight += 1;
+    return answer(config).finally(() => (inFlight -= 1));
   };
   return calls;
 }

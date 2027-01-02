@@ -17,7 +17,7 @@ import { installMobilePlatform, persistentStore, sessionStore } from "@soulledge
 import { PUSH_TOKEN_KEY } from "../push";
 import { SessionProvider } from "../session";
 import { renderSoul } from "./harness";
-import { PROFILE, life, stubApi, type Reply, resetLoginMemory } from "./stubApi";
+import { PROFILE, life, settleApi, stubApi, type Reply, resetLoginMemory } from "./stubApi";
 
 // A clipboard that holds one string, like the real one.
 let mockClipboard = "";
@@ -57,6 +57,12 @@ function signedIn(extra: Record<string, Reply | Reply[]> = {}) {
     "GET /me/notification-settings/": { status: 200, data: { rebirth: true, judgment: true, residence: true, chat: true, locale: "zh-Hans" } },
     ...extra,
   });
+}
+
+/** The life page is up and has its data: nothing of it is left to land behind the page the test goes on to. */
+async function home() {
+  await screen.findByTestId("profile-card");
+  await settleApi();
 }
 
 const route = () => navigationRef.getCurrentRoute()?.name;
@@ -154,7 +160,7 @@ describe("settings: 账号安全", () => {
   it("groups the page and shows where 两步验证 stands on its row", async () => {
     signedIn({ "GET /me/mfa/": { status: 200, data: OFF } });
     renderApp();
-    await screen.findByTestId("profile-card");
+    await home();
     fireEvent.press(screen.getByTestId("header-account"));
     await screen.findByTestId("settings");
     expect(screen.getByTestId("group-prefs").props.children).toBe("偏好");
@@ -170,7 +176,7 @@ describe("settings: 账号安全", () => {
   it("says 「✓ 已开启」 when it is on, and the row opens the page", async () => {
     signedIn({ "GET /me/mfa/": { status: 200, data: ON } });
     renderApp();
-    await screen.findByTestId("profile-card");
+    await home();
     fireEvent.press(screen.getByTestId("header-account"));
     await waitFor(() => expect(screen.getByTestId("open-mfa-state").props.children).toBe("✓ 已开启"));
     fireEvent.press(screen.getByTestId("open-mfa"));
@@ -181,7 +187,7 @@ describe("settings: 账号安全", () => {
   it("nothing nags: no banner, no prompt, on the life tab or in settings (自愿)", async () => {
     signedIn({ "GET /me/mfa/": { status: 200, data: OFF } });
     renderApp();
-    await screen.findByTestId("profile-card");
+    await home();
     expect(screen.queryByText(/两步验证/)).toBeNull();
   });
 });
@@ -195,7 +201,7 @@ describe("the wizard", () => {
       ...extra,
     });
     renderApp();
-    await screen.findByTestId("profile-card");
+    await home();
     act(() => navigationRef.navigate("Mfa"));
     await startWith();
     await screen.findByTestId("secret-key");
@@ -205,7 +211,7 @@ describe("the wizard", () => {
   it("① explains what the six digits are and where to get an authenticator, without naming one", async () => {
     signedIn({ "GET /me/mfa/": { status: 200, data: OFF } });
     renderApp();
-    await screen.findByTestId("profile-card");
+    await home();
     act(() => navigationRef.navigate("Mfa"));
     await screen.findByTestId("intro-next");
     expect(screen.getByTestId("wizard-step").props.children).toBe("1 / 3");
@@ -222,7 +228,7 @@ describe("the wizard", () => {
       "POST /me/mfa/setup/": { status: 200, data: { secret: SECRET, otpauth_url: OTPAUTH } },
     });
     renderApp();
-    await screen.findByTestId("profile-card");
+    await home();
     act(() => navigationRef.navigate("Mfa"));
     await screen.findByTestId("intro-next");
     expect(calls.some((c) => c.url === "/me/mfa/setup/")).toBe(false);
@@ -244,7 +250,7 @@ describe("the wizard", () => {
   it("① asks for the current password: 下一步 waits for one, and no secret is asked for before it is sent", async () => {
     const calls = signedIn({ "GET /me/mfa/": { status: 200, data: OFF }, "POST /me/mfa/setup/": { status: 200, data: { secret: SECRET, otpauth_url: OTPAUTH } } });
     renderApp();
-    await screen.findByTestId("profile-card");
+    await home();
     act(() => navigationRef.navigate("Mfa"));
     await screen.findByTestId("intro-next");
     expect(screen.getByTestId("wizard-step").props.children).toBe("1 / 3"); // still three steps
@@ -271,7 +277,7 @@ describe("the wizard", () => {
       "POST /me/mfa/setup/": { status: 400, data: { detail: "x", code: "wrong_password", remaining_attempts: 3 } },
     });
     renderApp();
-    await screen.findByTestId("profile-card");
+    await home();
     act(() => navigationRef.navigate("Mfa"));
     await screen.findByTestId("intro-next");
     const focus = jest.spyOn(TextInput.prototype, "focus");
@@ -291,7 +297,7 @@ describe("the wizard", () => {
       "POST /me/mfa/setup/": [{ status: 429, data: { detail: "x", code: "rate_limited" } }, "offline"],
     });
     renderApp();
-    await screen.findByTestId("profile-card");
+    await home();
     act(() => navigationRef.navigate("Mfa"));
     await screen.findByTestId("intro-next");
     await startWith();
@@ -307,7 +313,7 @@ describe("the wizard", () => {
   it("any other failure is told as a failure and the button stays usable", async () => {
     signedIn({ "GET /me/mfa/": { status: 200, data: OFF }, "POST /me/mfa/setup/": "offline" });
     renderApp();
-    await screen.findByTestId("profile-card");
+    await home();
     act(() => navigationRef.navigate("Mfa"));
     await screen.findByTestId("intro-next");
     await startWith();
@@ -321,6 +327,7 @@ describe("the wizard", () => {
     fireEvent.press(screen.getByTestId("wizard-close"));
     await waitFor(() => expect(route()).not.toBe("Mfa"));
     expect(bodies(calls, "POST /me/mfa/setup/")).toHaveLength(1);
+    await settleApi(); // back on the life page, which asks again
   });
 
   it("the six-digit box asks for a numeric keyboard and a one-time code", async () => {
@@ -471,6 +478,7 @@ describe("the wizard", () => {
     fireEvent.press(screen.getByTestId("wizard-close"));
     await waitFor(() => expect(calls.some((c) => c.method === "DELETE" && c.url === "/me/mfa/setup/")).toBe(true));
     expect(route()).not.toBe("Mfa");
+    await settleApi(); // back on the life page, which asks again
   });
 
   it("a deep link that arrives while the codes are up waits, and lands when they are saved", async () => {
@@ -493,7 +501,7 @@ describe("the management page", () => {
   async function open(status: object, extra: Record<string, Reply | Reply[]> = {}) {
     const calls = signedIn({ "GET /me/mfa/": { status: 200, data: status }, ...extra });
     renderApp();
-    await screen.findByTestId("profile-card");
+    await home();
     act(() => navigationRef.navigate("Mfa"));
     await screen.findByTestId("mfa-manage");
     return calls;
@@ -590,6 +598,7 @@ describe("the management page", () => {
     fireEvent.press(screen.getByTestId("disable-confirm"));
     await waitFor(() => expect(route()).not.toBe("Mfa"));
     expect(bodies(calls, "POST /me/mfa/disable/")).toEqual([{ method: "totp", code: "307155" }]);
+    await settleApi(); // back on the life page, which asks again
   });
 
   it("without the phone, a recovery code does it — the password alone does not (2026-10-29)", async () => {
@@ -603,6 +612,7 @@ describe("the management page", () => {
     await waitFor(() => expect(route()).not.toBe("Mfa"));
     expect(bodies(calls, "POST /me/mfa/disable/")).toEqual([{ method: "recovery", code: "abcd-efgh" }]);
     await expectNothingKept(["abcd-efgh"]);
+    await settleApi(); // back on the life page, which asks again
   });
 
   it("a wrong number, a wrong recovery code and a lock each say so, and it stays on", async () => {
@@ -668,7 +678,7 @@ describe("sign-in, second step", () => {
     expect(bodies(calls, VERIFY)).toEqual([]);
     fireEvent.changeText(box, "482913");
     fireEvent.changeText(screen.getByTestId("login-code"), "482913"); // the same value again: not a second send
-    await screen.findByTestId("profile-card");
+    await home();
     expect(bodies(calls, VERIFY)).toEqual([{ pending_token: "pending-opaque-abc", code: "482913", remember_device: false }]);
     expect(secure.get(REFRESH_TOKEN_KEY)).toBe("R");
     await expectNothingKept(["pending-opaque-abc"]);
@@ -697,7 +707,7 @@ describe("sign-in, second step", () => {
     expect(screen.getByText("验证中…")).toBeTruthy();
     expect(screen.getByTestId("login-code").props.editable).toBe(false);
     await act(async () => answer({ status: 200, data: TOKENS }));
-    await screen.findByTestId("profile-card");
+    await home();
   });
 
   it("a wrong number says how many tries are left and keeps the digits", async () => {
@@ -716,7 +726,7 @@ describe("sign-in, second step", () => {
     expect(screen.getByText("检查网络后再点「验证」。输入的数字还在。")).toBeTruthy();
     expect(screen.getByTestId("login-code").props.value).toBe("482913");
     fireEvent.press(screen.getByTestId("login-verify"));
-    await screen.findByTestId("profile-card");
+    await home();
     expect(bodies(calls, VERIFY)).toHaveLength(2);
   });
 
@@ -778,7 +788,7 @@ describe("sign-in, second step", () => {
     fireEvent.changeText(box, "7KQ4-m2xd");
     expect(bodies(calls, VERIFY)).toEqual([]); // no auto-send for a recovery code
     fireEvent.press(screen.getByTestId("login-verify"));
-    await screen.findByTestId("profile-card");
+    await home();
     expect(bodies(calls, VERIFY)).toEqual([{ pending_token: "pending-opaque-abc", recovery_code: "7KQ4-m2xd", remember_device: false }]);
     await expectNothingKept(["7KQ4-m2xd"]);
   });
@@ -805,7 +815,7 @@ describe("sign-in, second step", () => {
     const calls = await toSecondStep({ [VERIFY]: { status: 200, data: { ...TOKENS, device_token: "device-opaque-xyz" } } });
     fireEvent.press(screen.getByTestId("login-remember"));
     fireEvent.changeText(screen.getByTestId("login-code"), "482913");
-    await screen.findByTestId("profile-card");
+    await home();
     expect(bodies(calls, VERIFY)).toEqual([{ pending_token: "pending-opaque-abc", code: "482913", remember_device: true }]);
     expect(deviceTokenFor("QU33Q9FW5F")).toBe("device-opaque-xyz");
     expect(await AsyncStorage.getAllKeys()).not.toContain(MFA_DEVICES_KEY);
@@ -822,7 +832,7 @@ describe("sign-in, second step", () => {
     fireEvent.changeText(await screen.findByTestId("login-soul-code"), "qu33q9fw5f");
     fireEvent.changeText(screen.getByTestId("login-password"), "my-long-password");
     fireEvent.press(screen.getByTestId("login-submit"));
-    await screen.findByTestId("profile-card");
+    await home();
     expect(bodies(calls, "POST /soul-auth/login/")).toEqual([
       { soul_code: "QU33Q9FW5F", password: "my-long-password", device_token: "device-opaque-xyz" },
     ]);
@@ -841,7 +851,7 @@ describe("sign-in, second step", () => {
     fireEvent.changeText(await screen.findByTestId("login-soul-code"), "QU33Q9FW5F");
     fireEvent.changeText(screen.getByTestId("login-password"), "my-long-password");
     fireEvent.press(screen.getByTestId("login-submit"));
-    await screen.findByTestId("profile-card");
+    await home();
     expect(bodies(calls, "POST /soul-auth/login/")).toEqual([{ soul_code: "QU33Q9FW5F", password: "my-long-password" }]);
   });
 
@@ -881,7 +891,7 @@ describe("changing the password signs the other devices out", () => {
     persistentStore.set(PUSH_TOKEN_KEY, "ExponentPushToken[this-phone]");
     const calls = signedIn({ "POST /me/password/": { status: 200, data: { access: "A2", refresh: "R2" } } });
     renderApp();
-    await screen.findByTestId("profile-card");
+    await home();
     act(() => navigationRef.navigate("AccountPassword"));
     fireEvent.changeText(await screen.findByTestId("old-password"), "old-long-password");
     fireEvent.changeText(screen.getByTestId("new-password"), "a-new-long-password");
@@ -893,6 +903,7 @@ describe("changing the password signs the other devices out", () => {
     ]);
     expect(secure.get(REFRESH_TOKEN_KEY)).toBe("R2");
     persistentStore.remove(PUSH_TOKEN_KEY);
+    await settleApi(); // back on the life page, which asks again
   });
 });
 
@@ -972,7 +983,7 @@ describe("存为文件", () => {
       "POST /me/mfa/confirm/": { status: 200, data: { recovery_codes: CODES } },
     });
     renderApp();
-    await screen.findByTestId("profile-card");
+    await home();
     act(() => navigationRef.navigate("Mfa"));
     await startWith();
     await screen.findByTestId("secret-key");
@@ -1001,7 +1012,7 @@ describe("存为文件", () => {
       "POST /me/mfa/confirm/": { status: 200, data: { recovery_codes: CODES } },
     });
     renderApp();
-    await screen.findByTestId("profile-card");
+    await home();
     act(() => navigationRef.navigate("Mfa"));
     await startWith();
     await screen.findByTestId("secret-key");
