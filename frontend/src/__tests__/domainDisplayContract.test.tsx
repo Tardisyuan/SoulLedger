@@ -206,6 +206,8 @@ const ENUM_STRING_CONTEXTS: Record<string, string> = {
     "Request kinds inside an <option>, which can hold no child element.",
   [path.join("src", "components", "judgment", "JudgmentDeskStage.tsx")]:
     "Interpolated into t('judgment.desk.confirm_body', { verdict }) as a parameter, not rendered; the same layer renders the verdict itself with <DomainEnum>.",
+  [path.join("src", "components", "desk", "VerdictRail.tsx")]:
+    "Interpolated into t('caseDesk.verdict.needs_reason', { verdict }) as a parameter, not rendered; the keys above render the verdicts themselves.",
   [path.join("src", "components", "workflow", "segments", "PickNodesGroup.tsx")]:
     "The convening realm's civilization name is interpolated into t('workflow.pick_group.row_meta', { realm }) as a parameter, not rendered.",
   [path.join("app", "recycle-bin", "page.tsx")]:
