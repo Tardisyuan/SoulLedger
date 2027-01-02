@@ -21,6 +21,7 @@ import { WebSocketProvider } from "@/src/contexts/WebSocketContext";
 import { QueryProvider } from "@/src/components/providers/QueryProvider";
 import { PlatformProvider } from "@/src/components/providers/PlatformProvider";
 import { Suspense } from "react";
+import { MarkMotion } from "@/src/components/layout/MarkMotion";
 import { RouteProgress } from "@/src/components/layout/RouteProgress";
 import { AppLayoutWrapper } from "@/src/components/layout/AppLayoutWrapper";
 
@@ -148,6 +149,7 @@ export default async function RootLayout({
                         tree opts out of static rendering. */}
                     <Suspense fallback={null}>
                       <RouteProgress />
+                      <MarkMotion />
                     </Suspense>
                     {DemoTour && <DemoTour />}
                     <AppLayoutWrapper>

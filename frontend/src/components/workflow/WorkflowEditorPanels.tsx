@@ -317,7 +317,7 @@ export function WorkflowInspector({
               aria-selected={tab === k}
               aria-controls={`${validationId}-panel`}
               onClick={() => onTab(k)}
-              className={`${TAB_BASE} ${tab === k ? TAB_ON : TAB_OFF} flex-1 h-11 gap-2 ${tab === k ? "border-[oklch(var(--color-accent))]!" : ""}`}
+              className={`${TAB_BASE} ${tab === k ? TAB_ON : TAB_OFF} flex-1 h-11 gap-2 ${tab === k ? "after:border-[oklch(var(--color-accent))]!" : ""}`}
             >
               {k === "issues" ? (
                 <>

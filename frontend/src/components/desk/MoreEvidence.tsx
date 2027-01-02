@@ -28,7 +28,7 @@ export function MoreEvidence({ judgmentId, civilization }: { judgmentId: string;
         {[t("judgment.queue.realm_options"), t("judgment.queue.prior_cycles"), t("judgment.queue.ledger")].join(" · ")}
       </summary>
       {!open ? null : card?.ledger ? (
-        <div className="grid gap-4 py-3">
+        <div className="grid gap-4 py-3 animate-content-in">
           <RealmOptionsPanel realms={card.realm_options} />
           <PriorCyclesPanel cycles={card.prior_cycles} />
           <LedgerPanel ledger={card.ledger} civilization={civilization} />

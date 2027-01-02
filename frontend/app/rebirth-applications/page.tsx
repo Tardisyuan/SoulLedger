@@ -230,7 +230,10 @@ function RebirthApplicationsTabs() {
   );
   return (
     <RequirePermission permissions="workflow.read" fallback={<PermissionDenied permission="workflow.read" />}>
-      {tab === "applications" ? <RebirthApplicationsContent tabs={tabs} /> : <CooldownShorteningsContent tabs={tabs} />}
+      {/* Each tab is its own page shell, so the strip is new with it: the whole fades in. */}
+      <div key={tab} data-motion="fade" className="animate-content-in">
+        {tab === "applications" ? <RebirthApplicationsContent tabs={tabs} /> : <CooldownShorteningsContent tabs={tabs} />}
+      </div>
     </RequirePermission>
   );
 }

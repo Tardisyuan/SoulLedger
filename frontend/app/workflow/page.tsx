@@ -189,6 +189,7 @@ function WorkflowPageContent() {
         <button
           key={tabItem.key}
           type="button"
+          aria-pressed={tab === tabItem.key}
           onClick={() => setTab(tabItem.key)}
           className={`${TAB_BASE} ${tab === tabItem.key ? TAB_ON : TAB_OFF}`}
         >

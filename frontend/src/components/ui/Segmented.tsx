@@ -50,7 +50,8 @@ export function Segmented({
       aria-label={label}
       aria-disabled={disabled || undefined}
       className={cn(
-        "border border-[oklch(var(--color-line-strong))]",
+        // The ink block slides under every label, so the stacking context is the row, not the segment.
+        "isolate border border-[oklch(var(--color-line-strong))]",
         fill ? "grid w-full grid-flow-col auto-cols-fr" : "inline-flex",
         fill === "narrow" && "md:inline-flex md:w-auto",
         className,
@@ -81,10 +82,10 @@ export function Segmented({
               }
             }}
             className={cn(
-              "px-3 text-xs whitespace-nowrap disabled:cursor-default",
+              "tab-mark relative px-3 text-xs whitespace-nowrap disabled:cursor-default",
               tall === "narrow" ? "h-11 md:h-(--control-h-sm)" : tall ? "h-11" : "h-(--control-h-sm)",
               i > 0 && "border-l border-[oklch(var(--color-line-strong))]",
-              on ? "bg-[oklch(var(--color-ink))] text-[oklch(var(--color-canvas))]" : "text-[oklch(var(--color-ink))]",
+              on ? "text-[oklch(var(--color-canvas))] after:absolute after:inset-0 after:-z-1 after:bg-[oklch(var(--color-ink))]" : "text-[oklch(var(--color-ink))]",
             )}
           >
             {o.label}

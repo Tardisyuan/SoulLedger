@@ -91,7 +91,7 @@ export function TransactionCard({ caseId }: { caseId: string }) {
               </>
             )}
             {result ? (
-              <div data-testid="demo-txn-result" role="status" className="mt-3">
+              <div data-testid="demo-txn-result" role="status" data-motion="fade" className="mt-3 animate-content-in">
                 <p className="m-0 flex items-baseline gap-2">
                   <span data-testid="demo-txn-status" className="border border-[oklch(var(--color-danger))] px-1 font-mono text-xs text-[oklch(var(--color-danger))]">
                     {result.status}

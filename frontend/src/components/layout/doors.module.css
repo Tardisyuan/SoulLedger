@@ -53,8 +53,18 @@
 }
 .door[aria-current="page"],
 .door[aria-current="true"] {
-  background: oklch(var(--color-surface-2));
   color: oklch(var(--color-ink));
+}
+/* 底色与墨条画在 `::after` 上:换一道门时从旧的那格滑过来(`slidingMark.ts`)。`z-index: -1` 落在门栏(它有自己的层叠上下文)里,
+   所以在每一格的字下面。 */
+.door[aria-current="page"]::after,
+.door[aria-current="true"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: oklch(var(--color-surface-2));
   box-shadow: inset 2px 0 0 oklch(var(--color-ink));
 }
 .doorGlyph {
@@ -190,13 +200,13 @@
   color: oklch(var(--color-ink-subtle));
 }
 .tab {
+  position: relative;
   display: flex;
   align-items: center;
   padding: 0 8px;
   font-size: var(--tai-label-size);
   color: oklch(var(--color-ink-muted));
   text-decoration: none;
-  box-shadow: inset 0 -2px 0 transparent;
 }
 @media (hover: hover) and (pointer: fine) {
   .tab:hover {
@@ -206,7 +216,13 @@
 .tab[aria-current] {
   color: oklch(var(--color-ink));
   font-weight: 600;
-  box-shadow: inset 0 -2px 0 oklch(var(--color-ink));
+}
+.tab[aria-current]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  background: oklch(var(--color-ink));
 }
 
 /* ── 窄屏「我」的底部抽屉 ────────────────────────────── */
@@ -221,6 +237,23 @@
   border-top: 1px solid oklch(var(--color-line));
   background: oklch(var(--color-surface-1));
   padding: 8px;
+  transition:
+    opacity var(--transition-duration-base) var(--ease-enter),
+    translate var(--transition-duration-base) var(--ease-enter);
+}
+.sheet[data-starting-style],
+.sheet[data-ending-style] {
+  opacity: 0;
+  translate: 0 24px;
+}
+.sheet[data-ending-style],
+.scrim[data-ending-style] {
+  transition-duration: var(--transition-duration-close);
+  transition-timing-function: var(--ease-exit);
+}
+.scrim[data-starting-style],
+.scrim[data-ending-style] {
+  opacity: 0;
 }
 .sheetHead {
   padding: 12px 8px 4px;
@@ -351,7 +384,10 @@ button.sheetLink {
   .door[aria-current="true"]::after {
     content: "";
     position: absolute;
+    inset: auto;
     left: 50%;
+    z-index: auto;
+    box-shadow: none;
     width: 14px;
     height: 2px;
     margin-left: -7px;
@@ -374,4 +410,5 @@ button.sheetLink {
   z-index: var(--z-index-scrim);
   background: oklch(var(--color-scrim) / var(--scrim-alpha));
   border: 0;
+  transition: opacity var(--transition-duration-base) var(--ease-enter);
 }

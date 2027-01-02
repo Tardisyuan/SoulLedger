@@ -27,9 +27,9 @@ export function DossierTabs({
 }) {
   const { t } = useI18n();
   return (
-    <nav aria-label={t("caseDesk.dossier.tabs.label")} className={s.tabs} data-testid="dossier-tabs">
+    <nav data-marks="" aria-label={t("caseDesk.dossier.tabs.label")} className={s.tabs} data-testid="dossier-tabs">
       {DOSSIER_TABS.filter((key) => key !== "lives" || hasRebirth(civilization)).map((key) => (
-        <Link key={key} href={hrefs[key]} className={s.tab} aria-current={key === current ? "page" : undefined} data-tab={key}>
+        <Link key={key} href={hrefs[key]} className={`${s.tab} tab-mark`} aria-current={key === current ? "page" : undefined} data-tab={key}>
           {t(civKey(t, `caseDesk.dossier.tabs.${key}`, civilization))}
           {key !== "dossier" && <span className={s.tabCount}>{counts[key] ?? "–"}</span>}
         </Link>

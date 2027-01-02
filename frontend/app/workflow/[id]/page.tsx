@@ -533,9 +533,10 @@ export default function WorkflowDetailPage() {
               slot: they partition this column, not the page. The decision form
               beside them belongs to the workflow as a whole and is identical
               under either tab. */}
-          <div className="flex border-b border-[oklch(var(--color-line))]">
+          <div data-marks="panel" className="flex border-b border-[oklch(var(--color-line))]">
             <button
               type="button"
+              aria-pressed={activeTab === "nodes"}
               onClick={() => setActiveTab("nodes")}
               className={`${TAB_BASE} ${activeTab === "nodes" ? TAB_ON : TAB_OFF} h-12 flex-1`}
             >
@@ -543,6 +544,7 @@ export default function WorkflowDetailPage() {
             </button>
             <button
               type="button"
+              aria-pressed={activeTab === "history"}
               onClick={() => setActiveTab("history")}
               className={`${TAB_BASE} ${activeTab === "history" ? TAB_ON : TAB_OFF} h-12 flex-1`}
             >
@@ -853,7 +855,7 @@ export default function WorkflowDetailPage() {
 
               {advanceOpen && (
                 <RequirePermission permissions="workflow.advance">
-                  <div className="space-y-2">
+                  <div className="space-y-2 animate-content-in">
                     <TextAreaField
                       id="advance-reason"
                       label={t("workflow.detail.advance_reason_label")}
@@ -884,7 +886,7 @@ export default function WorkflowDetailPage() {
 
               {escalateOpen && (
                 <RequirePermission permissions="workflow.escalate">
-                  <div className="space-y-2">
+                  <div className="space-y-2 animate-content-in">
                     <TextAreaField
                       id="escalate-reason"
                       label={t("workflow.detail.escalate_reason_label")}

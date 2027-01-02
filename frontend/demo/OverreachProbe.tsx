@@ -87,7 +87,7 @@ function ProbeCard({ probe, asked }: { probe: Probe; asked?: boolean }) {
         </span>
       </button>
       {/* Each card its own live region: pressing one announces that one's answer, not the other three's. */}
-      <div data-testid={`demo-overreach-answer-${kind}`} role="status" className="mt-2">
+      <div data-testid={`demo-overreach-answer-${kind}`} key={answer === undefined ? "none" : "answered"} role="status" data-motion="fade" className="mt-2 animate-content-in">
         {answer === undefined ? null : answer === null ? (
           <p className="m-0 text-xs text-[oklch(var(--color-ink-muted))]">{t("demo.probe.pending")}</p>
         ) : answer.status === probe.expect ? (

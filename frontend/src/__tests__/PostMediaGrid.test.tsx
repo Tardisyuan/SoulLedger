@@ -111,8 +111,10 @@ describe("查看器", () => {
     fireEvent.click(within(cells()[0] as HTMLElement).getByRole("button"));
     const viewer = document.querySelector("[data-media-viewer]") as HTMLElement;
     expect(viewer).toHaveClass("fixed", "inset-0", "bg-black");
-    expect(viewer.className).not.toMatch(/rounded-panel|shadow-overlay|transition/);
-    expect(document.querySelector("[data-motion]")).toBeNull();
+    expect(viewer.className).not.toMatch(/rounded-panel|shadow-overlay|translate/);
+    // 整屏淡入淡出(2027-01-02),后面没有另一层遮罩。
+    expect(viewer.className).toContain("transition-opacity");
+    expect([...document.querySelectorAll("[data-motion]")]).toEqual([viewer]);
     // 关闭键是「关闭」二字、高度走 --control-h-sm(触屏 44)
     expect(within(viewer).getByRole("button", { name: "common.close" }).className).toContain("min-h-(--control-h-sm)");
   });

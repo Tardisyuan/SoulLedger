@@ -1732,10 +1732,28 @@ html.theme-switching *::after {
   }
 }
 
+/* 从哪边进来,由 `slidingMark.ts` 的 `aimEntrance` 在导航一开始写在根上:页签往右换就从右边 16px 进,往左从左边
+   (有页壳的页:页头底色不动,标题与内容由脚本从那一侧进);
+   `held` 是两页共用同一条页签(审计、死亡同步):页头不动,只有页签下面的内容进场(脚本播)。别的导航照旧从下面 8px 起。 */
+html[data-enter="next"] {
+  --enter-x: 16px;
+  --enter-y: 0;
+}
+html[data-enter="prev"] {
+  --enter-x: -16px;
+  --enter-y: 0;
+}
+html[data-enter="held"],
+html:is([data-enter="next"], [data-enter="prev"]) [data-page-enter-clip] > :has([data-page-shell]) {
+  --enter-opacity: 1;
+  --enter-x: 0;
+  --enter-y: 0;
+}
+
 @keyframes page-enter {
   from {
-    opacity: 0;
-    transform: translateY(8px);
+    opacity: var(--enter-opacity, 0);
+    transform: translate(var(--enter-x, 0), var(--enter-y, 8px));
   }
   to {
     opacity: 1;
@@ -1745,8 +1763,8 @@ html.theme-switching *::after {
 
 @keyframes page-enter-again {
   from {
-    opacity: 0;
-    transform: translateY(8px);
+    opacity: var(--enter-opacity, 0);
+    transform: translate(var(--enter-x, 0), var(--enter-y, 8px));
   }
   to {
     opacity: 1;
@@ -2041,6 +2059,46 @@ html.theme-switching *::after {
   select,
   textarea {
     touch-action: manipulation;
+  }
+
+  /* 可点的东西换颜色(悬停、选中、按下)一律 160ms 过渡。零优先级:自己写了 transition 的照自己的来。 */
+  :where(a, button, summary, tr, [role="option"], [role="menuitem"], [role="tab"], [role="radio"]) {
+    transition: color, background-color, border-color, text-decoration-color, opacity;
+    transition-duration: var(--transition-duration-state);
+    transition-timing-function: var(--ease-standard);
+  }
+
+  /* 浮在页面上的一块(菜单、气泡、下拉、导览卡):淡入并下落 4px。弹窗与抽屉有自己的(`data-motion`)。
+     `data-ending-style` 是 Base UI 的离场;自己条件渲染的菜单没有离场,直接消失。 */
+  :where(.shadow-overlay:not([data-motion])) {
+    transition: opacity, translate;
+    transition-duration: var(--transition-duration-state);
+    transition-timing-function: var(--ease-enter);
+  }
+  :where(.shadow-overlay:not([data-motion])[data-ending-style]) {
+    opacity: 0;
+  }
+  @starting-style {
+    :where(.shadow-overlay:not([data-motion])) {
+      opacity: 0;
+      translate: 0 -4px;
+    }
+  }
+
+  /* 原生折叠块:展开与收起有高度过渡(`Collapse` 之外的那十来处 `<details>`)。不支持的浏览器照旧直接开合。 */
+  details {
+    interpolate-size: allow-keywords;
+  }
+  details::details-content {
+    block-size: 0;
+    overflow-y: clip;
+    transition: block-size, content-visibility;
+    transition-duration: var(--transition-duration-base);
+    transition-timing-function: var(--ease-enter);
+    transition-behavior: allow-discrete;
+  }
+  details[open]::details-content {
+    block-size: auto;
   }
 
   /* A1「日期 · 原生控件」:根元素声明 color-scheme,原生日历与滚动条随主题变色。 */
@@ -3441,13 +3499,18 @@ li:last-child > .route-row {
     animation: emblem-sheen 11s ease-in-out infinite;
   }
 }
-/* 首屏光晕:跟着预览当前的文明换色(data-civ 只在这一层上,不改眉题与按钮)。 */
+/* 首屏光晕:跟着预览当前的文明换色,四家各一层、淡入淡出(data-civ 只在这几层上,不改眉题与按钮)。 */
 .demo-home-glow {
   position: absolute;
   inset: 0;
   z-index: -1;
   pointer-events: none;
   background: radial-gradient(55% 60% at 80% 10%, oklch(var(--color-glow) / calc(var(--glow-alpha) * 0.55)), transparent 70%);
+  opacity: 0;
+  transition: opacity var(--transition-duration-slow) var(--ease-standard);
+}
+.demo-home-glow[data-on] {
+  opacity: 1;
 }
 .demo-home-eyebrow {
   color: oklch(var(--color-metal));
@@ -3683,6 +3746,8 @@ li:last-child > .route-row {
   box-shadow: var(--shadow-overlay);
 }
 .demo-peek-tile {
+  transition: border-color, box-shadow;
+  transition-duration: var(--transition-duration-state);
   border: 1px solid oklch(var(--color-line));
   border-radius: 10px;
 }

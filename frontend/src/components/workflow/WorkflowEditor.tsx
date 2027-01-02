@@ -1741,7 +1741,7 @@ export default function WorkflowEditor({
               type="button"
               aria-pressed={narrowTab === key}
               onClick={() => setNarrowTab(key)}
-              className={`${TAB_BASE} ${narrowTab === key ? `${TAB_ON} border-[oklch(var(--color-accent))]!` : TAB_OFF} flex-1 h-11 px-2`}
+              className={`${TAB_BASE} ${narrowTab === key ? `${TAB_ON} after:border-[oklch(var(--color-accent))]!` : TAB_OFF} flex-1 h-11 px-2`}
             >
               {label}
             </button>

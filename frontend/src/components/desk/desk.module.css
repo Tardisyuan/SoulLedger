@@ -55,6 +55,8 @@
   min-width: 0;
 }
 .chips {
+  /* 滑动的墨底在每一枚的字下面:层叠上下文是这一行。 */
+  isolation: isolate;
   display: flex;
   flex-wrap: nowrap;
   gap: 8px;
@@ -77,6 +79,7 @@
 }
 /* 筛选签(设计参照 §6,用户 2026-11-15 采纳):方签圆角 4(此前 14 的胶囊),选中墨底、纸色字。 */
 .chip {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -96,8 +99,16 @@
 }
 .chip[aria-pressed="true"] {
   border-color: oklch(var(--color-ink));
-  background: oklch(var(--color-ink));
   color: oklch(var(--color-canvas));
+}
+/* 墨底在 `::after` 上:换一枚时从旧的那枚滑过来(`slidingMark.ts`)。 */
+.chip[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: oklch(var(--color-ink));
 }
 .chip[aria-pressed="true"] .chipCount {
   color: inherit;

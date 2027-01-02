@@ -517,6 +517,7 @@ tf("x.y", "中文兜底")         // ✅ 真的会兜底。现存 52 处
 | **jsx-a11y recommended 全套 34 条 + `label-has-associated-control`，全部 `error`** | `[eslint]`（测试文件除外；`no-autofocus` 仅对 4 个对话框文件关闭） |
 | 全局 `:focus-visible { outline: 2px solid oklch(var(--color-focus)) !important }`。**不得用 `--color-accent`** —— 用户可运行时改写它，且浅色下只有 2.14:1，不过 WCAG 1.4.11 | **`[test:focusRingContract]`** 断言规则存在、带 `!important`、只点名 focus token、在全部表面上 ≥3:1 |
 | `prefers-reduced-motion: reduce` 下动画/过渡收敛到 **1ms，不是 `none`**（Base UI 等靠 `transitionend` 卸载）。spinner 不豁免 | **`[test:reducedMotionContract]`** 断言不含 `none` 且仍有动效可压 |
+| 「当前」标记(页签、分段、门栏)给每一项加类 `tab-mark`、选中态画在 `::after`,并写 ARIA 状态(`aria-current` / `aria-pressed` / …);滑动由 `src/lib/slidingMark.ts` 统一做,调用处不写动画。一行不是同一个父元素时在外层加 `data-marks`;实底的标记用 `z-index: -1`,`isolate` 写在外层那一行上(写在每一项上会盖住旧那项的字) | `[test:slidingMark]` |
 | JS 驱动的动效（gsap、`el.animate` / rAF；recharts 2026-10-30 已删）在 `lib/motion.ts::prefersReducedMotion()` 读偏好 | `[test:workflowAutoLayoutMotion]` + `[e2e]` |
 | 「跳到正文」（WCAG 2.4.1）：外壳第一个可聚焦元素，只在聚焦时出现，点击把焦点交给 `<main id="main">`（页面本身，不含上面的工具条与身份带）；文案 `nav.skip_to_main` | `AppLayout.tsx`；`[e2e:home.spec]`、`[test:globalNav]` |
 | 所有文字 ≥ AA 4.5:1 | `[test:inkOnSurfaceContract]`（4 主题 × 租户 × 表面 × ink = **128 对**）、`[test:civIdentityInkContract]`（32 对）、`[test:dataGridToneContract]`（badge 填充 ≤0.1 alpha） |

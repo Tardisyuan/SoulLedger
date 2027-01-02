@@ -175,8 +175,11 @@ describe("第四十七批:12 处改墨", () => {
   it("门栏与卷宗页签的当前项:字墨,指示条 2px 墨", () => {
     const doors = code("src/components/layout/doors.module.css");
     expect(doors).not.toContain("main-ink");
-    expect(doors).toMatch(/\.door\[aria-current="page"\],\s*\.door\[aria-current="true"\]\s*\{[^}]*color: oklch\(var\(--color-ink\)\);[^}]*box-shadow: inset 2px 0 0 oklch\(var\(--color-ink\)\);/);
-    expect(body("src/components/dossier/dossier.module.css", '.tab[aria-current="page"]')).toMatch(/color: oklch\(var\(--color-ink\)\);[\s\S]*box-shadow: inset 0 -2px 0 oklch\(var\(--color-ink\)\);/);
+    expect(doors).toMatch(/\.door\[aria-current="page"\],\s*\.door\[aria-current="true"\]\s*\{[^}]*color: oklch\(var\(--color-ink\)\);/);
+    // 指示条在 `::after` 上:换一项时它滑过去(slidingMark.ts)。
+    expect(doors).toMatch(/\.door\[aria-current="true"\]::after\s*\{[^}]*box-shadow: inset 2px 0 0 oklch\(var\(--color-ink\)\);/);
+    expect(body("src/components/dossier/dossier.module.css", '.tab[aria-current="page"]')).toMatch(/color: oklch\(var\(--color-ink\)\);/);
+    expect(code("src/components/dossier/dossier.module.css")).toMatch(/\.tab\[aria-current="page"\]::after\s*\{[^}]*height: 2px;\s*background: oklch\(var\(--color-ink\)\);/);
   });
 
   it("总簿页头的顶线是中性皮:2px 实线 metal,元素在 data-skin=\"neutral\" 下", () => {

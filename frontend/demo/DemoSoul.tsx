@@ -8,7 +8,7 @@
  * - 「回到判官视角」回到同一个冥界的判官概览，也就是演示账号的判官身份(`useEnter`)。
  * - 胶囊标签栏照 App:不透明，贴在页底。锁屏的实时进度是演示里多出来的一屏，标「只在演示里」。
  */
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { BrandMark } from "@/src/components/brand/BrandMark";
 import { BRAND_WORD } from "@/src/components/layout/DoorRail";
 import { Seal, type SealCiv } from "@/src/components/plaque/Seal";
@@ -46,12 +46,17 @@ export default function DemoSoul({ civ, onCiv }: { civ: SealCiv; onCiv: (civ: Se
   const { t } = useI18n();
   const { entering, enter } = useEnter();
   const view = useSoulView(civ);
-  const [screen, setScreen] = useState<SoulScreen>("life");
+  const [{ screen, side }, setShown] = useState<{ screen: SoulScreen; side: number }>({ screen: "life", side: 0 });
+  // The new screen comes in from the side its tab is on.
+  const setScreen = (next: SoulScreen) => {
+    const order: SoulScreen[] = [...tabsOf(civ), "lock"];
+    setShown((was) => ({ screen: next, side: Math.sign(order.indexOf(next) - order.indexOf(was.screen)) }));
+  };
   const shown = screen === "rebirth" && !REBIRTH_CIVS.has(civ) ? "life" : screen;
   const back = () => void enter(ROLE_OF_SKIN[civ]);
   const app = (
     <div data-civ={civ} className="flex h-full flex-col bg-[oklch(var(--color-canvas))] text-[oklch(var(--color-ink))]">
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div key={shown} data-motion="fade" className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto animate-page-enter" style={{ "--enter-x": `${side * 24}px`, "--enter-y": "0px" } as CSSProperties}>
         {view === undefined ? null : view === null ? <Unrecorded /> : <SoulScreenBody screen={shown} view={view} civ={civ} />}
       </div>
       {shown !== "lock" && <CapsuleTabs civ={civ} screen={shown} onScreen={setScreen} />}
@@ -87,14 +92,14 @@ export default function DemoSoul({ civ, onCiv }: { civ: SealCiv; onCiv: (civ: Se
             <p className="m-0 mt-1 text-sm text-[oklch(var(--color-ink-muted))]">{[view?.life, t(`plaque.realm.${civ}`)].filter(Boolean).join(" · ")}</p>
           </div>
           <p data-testid="demo-soul-note" className="m-0 text-sm text-[oklch(var(--color-ink-muted))]">{t("demo.soul.note")}</p>
-          <ul className="m-0 flex list-none flex-col gap-1 p-0" aria-label={t("demo.soul.badge")}>
+          <ul data-marks="" className="isolate m-0 flex list-none flex-col gap-1 p-0" aria-label={t("demo.soul.badge")}>
             {[...tabsOf(civ), "lock" as const].map((s) => (
               <li key={s}>
                 <button
                   type="button"
                   aria-pressed={shown === s}
                   onClick={() => setScreen(s)}
-                  className={`flex w-full items-baseline justify-between rounded-control px-3 py-2 text-left text-sm ${shown === s ? "bg-[oklch(var(--color-surface-2))] font-semibold" : "hover:bg-[oklch(var(--color-surface-1))]"}`}
+                  className={`tab-mark relative flex w-full items-baseline justify-between rounded-control px-3 py-2 text-left text-sm ${shown === s ? "font-semibold after:absolute after:inset-0 after:-z-1 after:rounded-control after:bg-[oklch(var(--color-surface-2))]" : "hover:bg-[oklch(var(--color-surface-1))]"}`}
                 >
                   <span>{t(s === "lock" ? "demo.soul.lock" : TABS[s])}</span>
                   {s === "lock" && <span className="text-2xs text-[oklch(var(--color-ink-subtle))]">{t("demo.soul.lock_hint")}</span>}
@@ -137,14 +142,14 @@ function CapsuleTabs({ civ, screen, onScreen }: { civ: SealCiv; screen: SoulScre
   const { t } = useI18n();
   return (
     <nav aria-label={t("demo.soul.strip")} className="shrink-0 px-4 pb-4 pt-2">
-      <ul className="m-0 flex list-none justify-between gap-1 rounded-full border border-[oklch(var(--color-line))] bg-[oklch(var(--color-surface-1))] p-1">
+      <ul data-marks="" className="isolate m-0 flex list-none justify-between gap-1 rounded-full border border-[oklch(var(--color-line))] bg-[oklch(var(--color-surface-1))] p-1">
         {tabsOf(civ).map((s) => (
           <li key={s} className="flex-1">
             <button
               type="button"
               aria-current={screen === s ? "page" : undefined}
               onClick={() => onScreen(s)}
-              className={`h-10 w-full rounded-full text-xs ${screen === s ? "bg-[oklch(var(--color-ink))] text-[oklch(var(--color-canvas))]" : "text-[oklch(var(--color-ink-muted))]"}`}
+              className={`tab-mark relative h-10 w-full rounded-full text-xs ${screen === s ? "text-[oklch(var(--color-canvas))] after:absolute after:inset-0 after:-z-1 after:rounded-full after:bg-[oklch(var(--color-ink))]" : "text-[oklch(var(--color-ink-muted))]"}`}
             >
               {t(TABS[s])}
             </button>

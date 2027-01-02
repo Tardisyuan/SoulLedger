@@ -50,15 +50,17 @@
  * 此前 py-2 + text-sm 约 38 高。`inline-flex items-center justify-center` 让多出的高度
  * 平分在字的上下(`<Link>` 也吃得到 min-h),下划线仍是元素底边那 2px。
  */
-export const TAB_BASE = "inline-flex min-h-(--control-h-sm) items-center justify-center px-4 py-2 text-sm transition-colors duration-fast border-b-2 -mb-px";
+export const TAB_BASE = "tab-mark relative inline-flex min-h-(--control-h-sm) items-center justify-center px-4 py-2 text-sm transition-colors duration-fast border-b-2 -mb-px";
 
 /**
  * The selected tab. `--color-accent-ink`, NOT `--color-accent`: this is text,
  * and in light mode the bare accent (`38 92% 50%`) measures 2.13:1 on canvas.
  * The 2px rule underneath is a non-text mark and keeps the fill token.
  */
-/** 规范 v2 A1「标签页 · 当前」:ink 字、600、2px ink 下划线。v2 没有强调色,选中就是墨。 */
-export const TAB_ON = "text-[oklch(var(--color-ink))] font-semibold border-[oklch(var(--color-ink))]";
+/** 规范 v2 A1「标签页 · 当前」:ink 字、600、2px ink 下划线。v2 没有强调色,选中就是墨。
+ *  线画在 `::after` 上:换一枚时它从旧的那枚滑过来(`slidingMark.ts`)。 */
+export const TAB_ON =
+  "text-[oklch(var(--color-ink))] font-semibold border-transparent after:absolute after:inset-x-0 after:-bottom-0.5 after:border-b-2 after:border-[oklch(var(--color-ink))]";
 
 /** The unselected tabs: muted ink, no rule, hovering up to full ink. */
 /** A1「常态 / 悬停 / 禁用」:ink2 字;悬停 ink 字 + ink3 下划线;禁用 ink3、不可点。 */

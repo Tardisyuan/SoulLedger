@@ -533,7 +533,7 @@ export default function DemoTour() {
           data-testid="demo-tour-badge"
           data-finished=""
           onClick={() => update({ collapsed: false })}
-          className="fixed right-3 bottom-3 z-toast h-11 border border-[oklch(var(--color-line-strong))] bg-[oklch(var(--color-surface-1))] px-3 text-xs text-[oklch(var(--color-ink))] max-md:bottom-[calc(var(--bottom-bar)+12px)] md:right-6 md:bottom-6"
+          data-motion="fade" className="animate-content-in fixed right-3 bottom-3 z-toast h-11 border border-[oklch(var(--color-line-strong))] bg-[oklch(var(--color-surface-1))] px-3 text-xs text-[oklch(var(--color-ink))] max-md:bottom-[calc(var(--bottom-bar)+12px)] md:right-6 md:bottom-6"
         >
           {t(doneTitle)} <span aria-hidden="true">▴</span>
         </button>
@@ -541,7 +541,7 @@ export default function DemoTour() {
     } else if (state.finished) {
       const done = guard ? ["demo.tour.guard.done_title", t("demo.tour.guard.done_body")] : ["demo.tour.done_title", t("demo.tour.done_body", { civ })];
       card = (
-        <aside ref={panelRef} data-testid="demo-tour" data-finished="" className={`${panelBase} @container`}>
+        <aside key="done" ref={panelRef} data-testid="demo-tour" data-finished="" className={`${panelBase} @container`}>
           {/* Design 第四十八批:卡不够宽时「留在这里」退成右上角的 ×(同一个文案键作无障碍名),按钮行不为它折成两行。
               按卡自己的宽度判断(容器查询),不按视口:桌面上卡也只有 360 宽。42rem ≈ 英文整行四个按钮的估算宽度,
               没有实测;中文在更窄处就放得下,这里取最长的一种语言。 */}
@@ -560,7 +560,7 @@ export default function DemoTour() {
               录下的 404 —— 不另写越权逻辑;它只读录音,与当前登录的是哪一殿无关,所以四殿与「系统怎么保护自己」都能用。
               Design 第四十七批:结果区插在正文与按钮行之间,卡向上长、底边不动;手机上最高 32dvh,超出在区内滚。 */}
           {tried && (
-            <div data-testid="demo-tour-result" className="max-md:max-h-[32dvh] max-md:overflow-y-auto">
+            <div data-testid="demo-tour-result" data-motion="fade" className="animate-content-in max-md:max-h-[32dvh] max-md:overflow-y-auto">
               <OverreachProbe only="lateral" ask />
             </div>
           )}
@@ -606,7 +606,7 @@ export default function DemoTour() {
           ref={panelRef as RefObject<HTMLButtonElement | null>}
           data-testid="demo-tour-badge"
           onClick={() => update({ collapsed: false })}
-          className="fixed right-3 bottom-3 z-toast h-11 border border-[oklch(var(--color-line-strong))] bg-[oklch(var(--color-surface-1))] px-3 text-xs text-[oklch(var(--color-ink))] max-md:bottom-[calc(var(--bottom-bar)+12px)] md:right-6 md:bottom-6"
+          data-motion="fade" className="animate-content-in fixed right-3 bottom-3 z-toast h-11 border border-[oklch(var(--color-line-strong))] bg-[oklch(var(--color-surface-1))] px-3 text-xs text-[oklch(var(--color-ink))] max-md:bottom-[calc(var(--bottom-bar)+12px)] md:right-6 md:bottom-6"
         >
           {t("demo.tour.chip", { n: String(state.step + 1), total: String(total) })} <span aria-hidden="true">▴</span>
         </button>
@@ -625,7 +625,7 @@ export default function DemoTour() {
         </button>
       );
       card = foldable && !open ? (
-        <aside ref={panelRef} data-testid="demo-tour" data-folded="" data-civ={guard ? undefined : tour.skin} data-tour={tour.skin} className={`${panel} max-md:py-0`} style={spotStyle(lift)}>
+        <aside key="folded" ref={panelRef} data-testid="demo-tour" data-folded="" data-civ={guard ? undefined : tour.skin} data-tour={tour.skin} className={`${panel} max-md:py-0`} style={spotStyle(lift)}>
           <div className="flex h-11 items-center gap-2">
             <button
               type="button"
@@ -642,7 +642,7 @@ export default function DemoTour() {
           </div>
         </aside>
       ) : (
-        <aside ref={panelRef} data-testid="demo-tour" data-civ={guard ? undefined : tour.skin} data-tour={tour.skin} className={panel} style={spotStyle(lift)}>
+        <aside key="open" ref={panelRef} data-testid="demo-tour" data-civ={guard ? undefined : tour.skin} data-tour={tour.skin} className={panel} style={spotStyle(lift)}>
           <div className="flex items-center justify-between gap-2">
             <span className="min-w-0 truncate text-xs text-[oklch(var(--color-ink-muted))]">{guard ? t("demo.tour.guard.title") : t("demo.tour.title_civ", { civ })}</span>
             <span className="flex shrink-0 items-center gap-2">
@@ -652,12 +652,14 @@ export default function DemoTour() {
           </div>
           <div aria-hidden="true" className="mt-2 flex gap-1">
             {tour.steps.map((s, i) => (
-              <span key={s.n} className="h-1 flex-1" style={{ background: i <= state.step ? "oklch(var(--color-main))" : "oklch(var(--color-line))" }} />
+              <span key={s.n} className="h-1 flex-1 transition-colors duration-base" style={{ background: i <= state.step ? "oklch(var(--color-main))" : "oklch(var(--color-line))" }} />
             ))}
           </div>
+          <div key={step.n} data-motion="fade" className="animate-content-in">
           <p className="mt-3 mb-0 font-title text-lg text-[oklch(var(--color-ink))]">{t(`demo.tour.${tour.skin}.${step.n}.name`)}</p>
           <p className="mt-1 mb-0 text-sm text-[oklch(var(--color-ink-muted))]">{t(`demo.tour.${tour.skin}.${step.n}.body`)}</p>
           <p className="mt-2 mb-0 text-xs text-[oklch(var(--color-ink-subtle))]">{t("demo.tour.look_here", { target: t(`demo.tour.target.${step.target}`) })}</p>
+          </div>
           {step.probe && here ? <OverreachProbe key={step.n} /> : null}
           {step.assist && here ? <AssistGuardCard key={step.n} /> : null}
           <div className="mt-3 flex items-center justify-between gap-2">

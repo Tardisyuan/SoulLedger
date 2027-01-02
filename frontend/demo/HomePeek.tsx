@@ -54,9 +54,9 @@ export function HomePeek({ open, onClose, onStart }: { open: boolean; onClose: (
   return (
     <Dialog.Root open={open} onOpenChange={(next) => !next && onClose()}>
       <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 z-dialog bg-[oklch(var(--color-scrim)/var(--scrim-alpha))]" />
+        <Dialog.Backdrop data-motion="fade" className="fixed inset-0 z-dialog bg-[oklch(var(--color-scrim)/var(--scrim-alpha))] transition-opacity duration-base ease-enter data-ending-style:duration-close data-ending-style:ease-exit data-ending-style:opacity-0 data-starting-style:opacity-0" />
         <Dialog.Viewport className="fixed inset-0 z-dialog flex items-center justify-center md:p-4">
-          <Dialog.Popup data-testid="demo-home-peek" className="demo-peek flex w-full flex-col gap-4 p-6">
+          <Dialog.Popup data-testid="demo-home-peek" data-motion="fade" className="demo-peek flex w-full flex-col gap-4 p-6 transition-[opacity,translate] duration-base ease-enter data-ending-style:duration-close data-ending-style:ease-exit data-ending-style:opacity-0 data-ending-style:translate-y-3 data-starting-style:opacity-0 data-starting-style:translate-y-3">
             <div className="flex items-start justify-between gap-3">
               <div className="flex min-w-0 flex-wrap items-baseline gap-x-3">
                 <Dialog.Title className="m-0 font-title text-lg text-[oklch(var(--color-ink))]">{t("demo.home.peek_title")}</Dialog.Title>

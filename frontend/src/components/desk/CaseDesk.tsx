@@ -449,7 +449,7 @@ export function CaseDesk() {
                     <button
                       key={c.key}
                       type="button"
-                      className={s.chip}
+                      className={`${s.chip} tab-mark`}
                       aria-pressed={source === c.key}
                       onClick={() => setSource(c.key === source ? "all" : c.key)}
                       data-testid={`desk-source-${c.key}`}

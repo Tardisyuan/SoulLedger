@@ -49,8 +49,7 @@ export function Switch({
       <span
         aria-hidden="true"
         className={cn(
-          "relative inline-flex h-[18px] w-8 items-center border-[1.5px] p-0.5 transition-colors duration-instant",
-          checked ? "justify-end" : "justify-start",
+          "relative inline-flex h-[18px] w-8 items-center border-[1.5px] p-0.5 transition-colors duration-state",
           disabled
             ? "border-[oklch(var(--color-line))] bg-[oklch(var(--color-disabled-surface))]"
             : checked
@@ -60,7 +59,9 @@ export function Switch({
       >
         <span
           className={cn(
-            "block size-[11px]",
+            "block size-[11px] transition-[translate,background-color] duration-state ease-standard",
+            // 32 wide less borders and padding is 25; the 11px knob travels 14.
+            checked && "translate-x-3.5",
             checked && !disabled ? "bg-[oklch(var(--color-canvas))]" : "bg-[oklch(var(--color-line-strong))]",
           )}
         />

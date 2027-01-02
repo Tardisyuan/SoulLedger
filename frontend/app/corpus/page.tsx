@@ -662,7 +662,7 @@ function Reading({
   ) : null;
 
   return (
-    <article data-testid="corpus-reading" className="min-w-0 space-y-4 px-4 lg:px-8 pt-4 lg:pt-0">
+    <article key={article.statute.id} data-testid="corpus-reading" data-motion="fade" className="animate-content-in min-w-0 space-y-4 px-4 lg:px-8 pt-4 lg:pt-0">
       <p className="text-xs text-[oklch(var(--color-ink-muted))]">
         {corpusName(s.corpus)}
         {article.division && ` › ${article.division}`}

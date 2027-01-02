@@ -59,7 +59,7 @@ describe("v3 general motion rows", () => {
     expect(themeValue("--animate-page-enter")).toBe(
       "page-enter var(--transition-duration-base) var(--ease-enter) backwards"
     );
-    expect(css).toMatch(/@keyframes page-enter\s*\{\s*from\s*\{\s*opacity:\s*0;\s*transform:\s*translateY\(8px\);/);
+    expect(css).toMatch(/@keyframes page-enter\s*\{\s*from\s*\{\s*opacity:\s*var\(--enter-opacity, 0\);\s*transform:\s*translate\(var\(--enter-x, 0\), var\(--enter-y, 8px\)\);/);
   });
 
   /* 同段换页:template 不重挂,换动画名才重播。两个名字必须是同一个动画。 */
@@ -223,11 +223,11 @@ describe("app/template: the 8px entry offset never lengthens the document", () =
     const { container, rerender } = render(page(createElement("p", { className: "animate-row-enter" }, "x")));
     const outer = () => container.firstElementChild as HTMLElement;
     const animated = () => container.querySelector("[data-motion]") as HTMLElement;
-    expect(outer().className).toBe("overflow-y-clip");
+    expect(outer().className).toBe("overflow-clip");
 
     // A child's animation bubbles up: not the end of the page's.
     fireEvent.animationEnd(container.querySelector("p")!);
-    expect(outer().className).toBe("overflow-y-clip");
+    expect(outer().className).toBe("overflow-clip");
 
     fireEvent.animationEnd(animated());
     expect(outer().className).toBe("");
@@ -235,6 +235,6 @@ describe("app/template: the 8px entry offset never lengthens the document", () =
 
     mockPathname.mockReturnValue("/dashboard");
     rerender(page(createElement("p", null, "x")));
-    expect(outer().className).toBe("overflow-y-clip");
+    expect(outer().className).toBe("overflow-clip");
   });
 });

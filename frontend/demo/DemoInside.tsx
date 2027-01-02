@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type MouseEvent } from "react";
+import { useEffect, useMemo, useState, type CSSProperties, type MouseEvent } from "react";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { LandingHeader } from "@/src/components/landing/Landing";
 import { ThemeToggle } from "@/src/components/layout/ThemeToggle";
@@ -85,7 +85,7 @@ export default function DemoInside({ onHome }: { onHome: () => void }) {
           <code data-testid="demo-inside-request" className="bg-[oklch(var(--color-surface-2))] px-2 py-1 font-mono text-xs text-[oklch(var(--color-ink))]">GET /api/v1/souls/?page=1</code>
         </p>
 
-        <div role="tablist" aria-label={t("demo.inside.pick_hall")} className="mt-3 grid grid-cols-2 border border-[oklch(var(--color-line))] p-1 md:hidden">
+        <div role="tablist" aria-label={t("demo.inside.pick_hall")} className="isolate mt-3 grid grid-cols-2 border border-[oklch(var(--color-line))] p-1 md:hidden">
           {HALLS.map(({ skin }) => (
             <button
               key={skin}
@@ -94,7 +94,7 @@ export default function DemoInside({ onHome }: { onHome: () => void }) {
               aria-selected={pick === skin}
               data-testid={`demo-inside-pick-${skin}`}
               onClick={() => setPick(skin)}
-              className="flex min-h-10 items-center justify-center gap-2 text-sm aria-selected:bg-[oklch(var(--color-surface-2))] aria-selected:text-[oklch(var(--color-ink))] text-[oklch(var(--color-ink-muted))]"
+              className="tab-mark relative flex min-h-10 items-center justify-center gap-2 text-sm aria-selected:after:absolute aria-selected:after:inset-0 aria-selected:after:-z-1 aria-selected:after:bg-[oklch(var(--color-surface-2))] aria-selected:text-[oklch(var(--color-ink))] text-[oklch(var(--color-ink-muted))]"
             >
               <Seal size={14} civ={skin} glyphs={null} decorative />
               {t(`demo.home.hall.${skin}`)}
@@ -107,7 +107,7 @@ export default function DemoInside({ onHome }: { onHome: () => void }) {
             const rec = base[role];
             const other = base[HALLS[1 - i].role];
             return (
-              <div key={skin} className={pick === skin ? "" : "max-md:hidden"}>
+              <div key={skin} data-motion="fade" className={`animate-content-in ${pick === skin ? "" : "max-md:hidden"}`}>
                 <HallColumn skin={skin} name={hallName(skin)} rec={rec} hall={rec ? hallOf(rec, other ?? null) : null} total={total} />
               </div>
             );
@@ -220,7 +220,12 @@ function Flow({ step, setStep, theCase, away, admin, hallName }: {
   const vars = { hall: awayName };
   const seen = theCase ? awayView(away ?? null, theCase) : null;
   const audit = theCase ? auditFor(admin ?? null, theCase, step) : null;
-  const go = (n: number) => setStep(clampStep(n));
+  // The three panels come in from the side the step is on.
+  const [side, setSide] = useState(0);
+  const go = (n: number) => {
+    setSide(Math.sign(clampStep(n) - step));
+    setStep(clampStep(n));
+  };
   const body = <p className="m-0 mt-2 font-title text-md text-[oklch(var(--color-ink))]">{t(`demo.inside.step.${step}.body`, vars)}</p>;
 
   return (
@@ -237,13 +242,13 @@ function Flow({ step, setStep, theCase, away, admin, hallName }: {
             <span className="min-w-0">
               <span className="block text-sm text-[oklch(var(--color-ink))]">{t(`demo.inside.step.${n}.name`)}</span>
               <span className="block text-xs text-[oklch(var(--color-ink-subtle))]">{t(`demo.inside.step.${n}.who`, vars)}</span>
-              {n === step && <span className="block md:hidden">{body}</span>}
+              {n === step && <span data-motion="fade" className="block animate-content-in md:hidden">{body}</span>}
             </span>
           </li>
         ))}
       </ol>
 
-      <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-[1.1fr_1fr_1fr]">
+      <div key={step} data-motion="fade" className={`mt-4 grid grid-cols-1 gap-4 md:grid-cols-[1.1fr_1fr_1fr] ${side ? "animate-page-enter" : ""}`} style={{ "--enter-x": `${side * 16}px`, "--enter-y": "0px" } as CSSProperties}>
         <div data-testid="demo-inside-step" className="border border-[oklch(var(--color-line))] p-4 max-md:hidden">
           <p className="m-0 text-xs text-[oklch(var(--color-ink-subtle))]">{t("demo.tour.progress", { n: String(step), total: "4" })}</p>
           <p className="m-0 mt-1 font-title text-lg text-[oklch(var(--color-ink))]">{t(`demo.inside.step.${step}.name`)}</p>

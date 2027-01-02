@@ -594,7 +594,7 @@ export function PageShell({
         <div data-page-shell-tabs="" className="border-b border-[oklch(var(--color-line))]">
           {/* 放不下就横滑(右缘渐隐),不折行、也不撑宽页面:393 英文的审计页「Online sessions」伸到 430,手机浏览器
               于是把布局视口放宽到 430,底部门栏被推出屏幕。 */}
-          <div ref={tabsRef} className={cn(width, "px-4 md:px-8 flex items-center gap-1 overflow-x-auto [scrollbar-width:none] whitespace-nowrap [&>*]:shrink-0")}>{tabs}</div>
+          <div ref={tabsRef} data-marks="" className={cn(width, "px-4 md:px-8 flex items-center gap-1 overflow-x-auto [scrollbar-width:none] whitespace-nowrap [&>*]:shrink-0")}>{tabs}</div>
         </div>
       ) : null}
 

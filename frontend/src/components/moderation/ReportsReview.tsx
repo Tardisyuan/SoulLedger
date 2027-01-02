@@ -456,7 +456,7 @@ export function ReportsReview() {
       </ul>
 
       {selected && (
-        <section aria-label={t("social_moderation.review.detail_label")} data-review-detail={selected.key} className="min-w-0 px-4 py-4 md:px-6">
+        <section aria-label={t("social_moderation.review.detail_label")} key={selected.key} data-review-detail={selected.key} data-motion="fade" className="animate-content-in min-w-0 px-4 py-4 md:px-6">
           <div className="flex items-start gap-3">
             <Initial name={selected.author} />
             <div className="min-w-0 flex-1">

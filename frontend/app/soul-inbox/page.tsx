@@ -543,7 +543,7 @@ function Thread({ conversation }: { conversation: InboxConversation }) {
           : null;
 
   return (
-    <section aria-label={t("soul_inbox.thread_label", { name: conversation.soul_name })} className="min-w-0 px-4 lg:px-6 pt-4 pb-6">
+    <section aria-label={t("soul_inbox.thread_label", { name: conversation.soul_name })} data-motion="fade" className="animate-content-in min-w-0 px-4 lg:px-6 pt-4 pb-6">
       <header className="flex flex-wrap items-baseline gap-3 pb-3 border-b border-[oklch(var(--color-block))]">
         <h2 className="font-title text-lg text-[oklch(var(--color-ink))]">{conversation.soul_name}</h2>
         <SoulCode code={conversation.soul_code} className="font-mono text-2xs text-[oklch(var(--color-ink-subtle))]" />
@@ -880,7 +880,7 @@ function SoulInboxContent() {
             {rows.length === 0 ? (
               <p className={`px-4 py-6 ${MUTED_TEXT}`}>{t("soul_inbox.folder_empty")}</p>
             ) : (
-              <ul aria-label={t("soul_inbox.list_label")}>
+              <ul key={folder} data-motion="fade" className="animate-content-in" aria-label={t("soul_inbox.list_label")}>
                 {rows.map((r) => (
                   <li key={r.id} className={`border-b ${RULE}`}>
                     <button type="button" data-conversation-id={r.id} data-unread={r.unread || undefined}

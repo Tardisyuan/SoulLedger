@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type RefObject } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useI18n } from "@/src/contexts/I18nContext";
@@ -9,6 +9,7 @@ import { usePermissions } from "@/src/hooks/usePermissions";
 import { useSidebarMenus, type SidebarMenu } from "@/src/hooks/useSidebarMenus";
 import { useHallCivilization } from "@/src/components/plaque/useHall";
 import { useDrawerA11y } from "@/src/components/layout/useDrawerA11y";
+import { overlayMotion } from "@/src/lib/overlayMotion";
 import { useOverflowEnd } from "@/src/hooks/useOverflowEnd";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { BrandMark } from "@/src/components/brand/BrandMark";
@@ -102,6 +103,22 @@ function currentDoor(pathname: string, doors: readonly DoorId[]): DoorId | null 
  * 窄屏顶栏不画用户菜单(fe-mobile 3.1:「我」只留一处),所以用户菜单的几样 —— 语言、设置、关于、退出 —— 也在「我」的抽屉里;
  * 设置与退出的状态在 AppLayout,经 `onSettings` / `onLogout` 交进来(没登录时不给,抽屉里也就没有这几行)。
  */
+/** The drawer's own ref, plus its way in and out (`overlayMotion`). */
+function useSheetRef(drawerRef: RefObject<HTMLElement | null>) {
+  return useCallback(
+    (el: HTMLElement | null) => {
+      drawerRef.current = el;
+      const leave = overlayMotion(el);
+      if (!leave) return;
+      return () => {
+        drawerRef.current = null;
+        leave();
+      };
+    },
+    [drawerRef],
+  );
+}
+
 export function DoorRail({ onSettings, onLogout }: { onSettings?: () => void; onLogout?: () => void } = {}) {
   const { t, locale } = useI18n();
   const zh = locale === "zh-Hans";
@@ -121,6 +138,7 @@ export function DoorRail({ onSettings, onLogout }: { onSettings?: () => void; on
   }
   const close = () => setSheet(false);
   const { drawerRef, drawerProps } = useDrawerA11y<HTMLElement>({ open: sheet, onClose: close, label: t("nav.doors.me.label") });
+  const sheetRef = useSheetRef(drawerRef);
   const officeTabs = doors.includes("office") ? doorTabs("office", viewer, doors) : [];
 
   const doorLink = (d: DoorId) => {
@@ -130,7 +148,7 @@ export function DoorRail({ onSettings, onLogout }: { onSettings?: () => void; on
       <Link
         key={d}
         href={doorHref(d, viewer, doors)}
-        className={`${s.door} ${d === "office" ? s.doorWide : ""}`}
+        className={`${s.door} tab-mark ${d === "office" ? s.doorWide : ""}`}
         aria-current={here === d ? "page" : undefined}
         aria-label={name}
         data-door={d}
@@ -151,8 +169,8 @@ export function DoorRail({ onSettings, onLogout }: { onSettings?: () => void; on
     <>
       {sheet ? (
         <>
-          <button type="button" aria-label={t("common.close")} className={s.scrim} onClick={close} />
-          <aside ref={drawerRef} {...drawerProps} className={s.sheet} data-testid="me-sheet">
+          <button type="button" aria-label={t("common.close")} className={s.scrim} onClick={close} ref={overlayMotion} />
+          <aside ref={sheetRef} {...drawerProps} className={s.sheet} data-testid="me-sheet">
             <Link href="/profile" className={s.sheetLink} aria-current={pathname === "/profile" ? "page" : undefined}>
               {t("profile.title")}
             </Link>
@@ -193,7 +211,7 @@ export function DoorRail({ onSettings, onLogout }: { onSettings?: () => void; on
           </aside>
         </>
       ) : null}
-      <nav className={s.rail} aria-label={t("caseDesk.rail.label")} data-testid="door-rail">
+      <nav data-marks-down="" className={s.rail} aria-label={t("caseDesk.rail.label")} data-testid="door-rail">
         <span className={s.railMark}>
           <BrandMark size={28} tone="gold" label={BRAND_WORD} />
         </span>
@@ -201,7 +219,7 @@ export function DoorRail({ onSettings, onLogout }: { onSettings?: () => void; on
         {/* 窄屏最后一格:「我」(本人与设置;管理员的殿司只读也在这里)。宽屏是底部的头像。 */}
         <button
           type="button"
-          className={`${s.door} ${s.doorNarrow}`}
+          className={`${s.door} ${s.doorNarrow} tab-mark`}
           aria-label={t("nav.doors.me.label")}
           aria-expanded={sheet}
           aria-current={onMe || (here === "office" && !sheet) ? "true" : undefined}
@@ -269,7 +287,7 @@ export function DoorTabs() {
   if (!show || !door) return null;
   const pages = (group: DoorPage[]) =>
     group.map((p) => (
-      <Link key={p.path} href={p.path} className={s.tab} aria-current={active === p.path ? "page" : undefined}>
+      <Link key={p.path} href={p.path} className={`${s.tab} tab-mark`} aria-current={active === p.path ? "page" : undefined}>
         {label(p)}
       </Link>
     ));
@@ -278,15 +296,15 @@ export function DoorTabs() {
     const open = sections.find((group) => group.some((p) => p.path === active)) ?? sections[0];
     return (
       <nav {...nav} className={s.tabRows}>
-        <div ref={sectionsRef} className={s.tabs} data-testid="door-sections">
+        <div ref={sectionsRef} data-marks="" className={s.tabs} data-testid="door-sections">
           {/* 点一节去它的第一页。当前节是 `true` 不是 `page`:它说的是「在这一节里」,当前页在第二行。 */}
           {sections.map((group) => (
-            <Link key={group[0].section} href={group[0].path} className={s.tab} aria-current={group === open ? "true" : undefined}>
+            <Link key={group[0].section} href={group[0].path} className={`${s.tab} tab-mark`} aria-current={group === open ? "true" : undefined}>
               {t(`doors.section.${group[0].section}`)}
             </Link>
           ))}
         </div>
-        <div ref={tabsRef} className={s.tabs} data-testid="door-section-pages">
+        <div key={open[0].section} ref={tabsRef} data-marks="" className={`${s.tabs} animate-content-in`} data-testid="door-section-pages">
           {pages(open)}
         </div>
       </nav>
@@ -294,7 +312,7 @@ export function DoorTabs() {
   }
   return (
     <nav {...nav} className={s.tabRows}>
-      <div ref={tabsRef} className={s.tabs}>
+      <div key={door} ref={tabsRef} data-marks="" className={`${s.tabs} animate-content-in`}>
       {sections.map((group) => {
         const name = t(`doors.section.${group[0].section}`);
         return (
@@ -328,6 +346,7 @@ export function DoorPagePicker() {
   const close = () => setOpen(false);
   const doorName = door ? t(`nav.doors.${DOORS[door].nav}.label`) : "";
   const { drawerRef, drawerProps } = useDrawerA11y<HTMLElement>({ open, onClose: close, label: doorName });
+  const sheetRef = useSheetRef(drawerRef);
   if (!show || !door) return null;
   const current = sections.flat().find((p) => p.path === active);
   return (
@@ -345,8 +364,8 @@ export function DoorPagePicker() {
       </button>
       {open ? (
         <>
-          <button type="button" aria-label={t("common.close")} className={s.scrim} onClick={close} />
-          <aside ref={drawerRef} {...drawerProps} className={s.sheet} data-testid="door-page-sheet" data-door={door}>
+          <button type="button" aria-label={t("common.close")} className={s.scrim} onClick={close} ref={overlayMotion} />
+          <aside ref={sheetRef} {...drawerProps} className={s.sheet} data-testid="door-page-sheet" data-door={door}>
             {sections.map((group) => (
               <section key={group[0].section} aria-labelledby={`door-sheet-${group[0].section}`}>
                 <p id={`door-sheet-${group[0].section}`} className={s.sheetHead}>

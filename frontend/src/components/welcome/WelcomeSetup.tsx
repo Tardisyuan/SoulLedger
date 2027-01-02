@@ -264,7 +264,7 @@ export function WelcomeSetup({
             {current.title}
           </h2>
           <p className="mt-1 text-sm text-[oklch(var(--color-ink-muted))]">{current.desc}</p>
-          <div className="mt-6">{current.body}</div>
+          <div key={current.name} data-motion="fade" className="mt-6 animate-content-in">{current.body}</div>
         </div>
 
         <div className="flex items-center justify-between gap-3 border-t border-[oklch(var(--color-line))] p-4 md:h-20 md:px-6 md:py-0">

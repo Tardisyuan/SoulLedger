@@ -182,7 +182,7 @@ function RealmsPageContent() {
           <div
             role="group"
             aria-label={t("souls.filter_civilization")}
-            className="grid grid-cols-4 max-md:w-full md:inline-flex border border-[oklch(var(--color-line-strong))]"
+            className="isolate grid grid-cols-4 max-md:w-full md:inline-flex border border-[oklch(var(--color-line-strong))]"
           >
             {Object.entries(CIVILIZATION_CONFIG).map(([civ, config], i) => (
               <button
@@ -190,9 +190,9 @@ function RealmsPageContent() {
                 type="button"
                 aria-pressed={civ === civilization}
                 onClick={() => setPicked(civ)}
-                className={`px-4 h-(--control-h-sm) text-sm ${i ? "border-l border-[oklch(var(--color-line-strong))]" : ""} ${
+                className={`tab-mark relative px-4 h-(--control-h-sm) text-sm ${i ? "border-l border-[oklch(var(--color-line-strong))]" : ""} ${
                   civ === civilization
-                    ? "bg-[oklch(var(--color-ink))] text-[oklch(var(--color-surface-1))]"
+                    ? "text-[oklch(var(--color-surface-1))] after:absolute after:inset-0 after:-z-1 after:bg-[oklch(var(--color-ink))]"
                     : "text-[oklch(var(--color-ink))] hover:bg-[oklch(var(--color-surface-2))]"
                 }`}
               >

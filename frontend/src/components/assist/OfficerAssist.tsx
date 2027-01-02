@@ -11,6 +11,7 @@ import {
   type OfficerAssistTracedMessage,
 } from "@soulledger/core/api/officer-assist";
 import { useI18n } from "@/src/contexts/I18nContext";
+import { overlayMotion } from "@/src/lib/overlayMotion";
 import { ConfirmDialog } from "@/src/components/ui/Modal";
 import { officerAssistSuggestions } from "@soulledger/core/config/officerAssistSuggestions";
 import { civKey } from "@soulledger/core/domain/sentenceNodeStates";
@@ -90,18 +91,25 @@ export function OfficerAssistPanel({ assist }: { assist: OfficerAssist }) {
       }}
     >
       <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 z-dialog bg-[oklch(var(--color-scrim)/var(--scrim-alpha))]" />
+        <Dialog.Backdrop ref={overlayMotion} data-motion="fade" className="fixed inset-0 z-dialog bg-[oklch(var(--color-scrim)/var(--scrim-alpha))] transition-opacity duration-base ease-enter data-ending-style:duration-close data-ending-style:ease-exit data-ending-style:opacity-0 data-starting-style:opacity-0" />
         <Dialog.Popup
           ref={(node) => {
             assist.panelRef.current = node;
+            const leave = overlayMotion(node);
+            if (!leave) return;
+            return () => {
+              assist.panelRef.current = null;
+              leave();
+            };
           }}
+          data-motion="fade"
           aria-label={label}
           aria-modal="true"
           data-testid="officer-assist-panel"
           initialFocus={assist.inputRef}
           finalFocus={assist.entryRef}
           data-assist-mode="overlay"
-          className={`fixed ${top} bottom-0 right-0 z-dialog flex w-[min(420px,100vw)] flex-col border-l border-[oklch(var(--color-line))] bg-[oklch(var(--color-canvas))] shadow-overlay`}
+          className={`fixed ${top} bottom-0 right-0 z-dialog flex w-[min(420px,100vw)] flex-col border-l border-[oklch(var(--color-line))] bg-[oklch(var(--color-canvas))] shadow-overlay transition-[opacity,translate] duration-base ease-enter data-ending-style:duration-close data-ending-style:ease-exit data-ending-style:opacity-0 data-ending-style:translate-x-6 data-starting-style:opacity-0 data-starting-style:translate-x-6`}
         >
           <PanelBody assist={assist} />
         </Dialog.Popup>

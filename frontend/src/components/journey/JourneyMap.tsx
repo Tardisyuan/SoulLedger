@@ -416,7 +416,7 @@ function NarrowJourney({
                 {line(seg(item.to + 1))}
               </span>
               {expanded && (
-                <ol className="mt-1 w-full">
+                <ol className="mt-1 w-full animate-content-in">
                   {road.slice(item.from, item.to + 1).map((s) => (
                     <li key={s.id} data-station-state={s.state} data-route={s.route} aria-label={`${s.label} · ${stateText(s)}`} className="flex items-center gap-2 min-h-6 text-2xs journey-text">
                       <span aria-hidden="true" className="journey-dot" data-station-state={s.state} data-route={s.route} />

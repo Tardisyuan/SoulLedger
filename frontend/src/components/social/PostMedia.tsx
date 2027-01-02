@@ -216,12 +216,13 @@ export function MediaViewer({
       <Dialog.Portal>
         <Dialog.Popup
           data-media-viewer=""
+          data-motion="fade"
           aria-label={current && index !== null ? caption(t, current, index) : undefined}
           onKeyDown={(e) => {
             if (e.key === "ArrowRight") step(1);
             else if (e.key === "ArrowLeft") step(-1);
           }}
-          className="fixed inset-0 z-dialog flex flex-col bg-black focus:outline-hidden"
+          className="fixed inset-0 z-dialog flex flex-col bg-black focus:outline-hidden transition-opacity duration-base ease-enter data-ending-style:duration-close data-ending-style:ease-exit data-ending-style:opacity-0 data-starting-style:opacity-0"
         >
           {current && index !== null ? (
             <>

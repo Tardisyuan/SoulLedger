@@ -16,6 +16,7 @@ import DemoInside from "./DemoInside";
 import DemoSoul from "./DemoSoul";
 import { HomePeek } from "./HomePeek";
 import { HomePreview } from "./HomePreview";
+import { swapView } from "./swapView";
 import { RouteShape } from "./RouteShape";
 import { langOf, soulRecording } from "./store";
 
@@ -46,24 +47,32 @@ export default function DemoHome() {
   const [inside, setInside] = useState(false);
   useEffect(() => {
     const read = () => setInside(window.location.hash === INSIDE_HASH);
+    const swap = () =>
+      swapView(() => {
+        read();
+        window.scrollTo(0, 0);
+      });
     read();
-    window.addEventListener("hashchange", read);
-    return () => window.removeEventListener("hashchange", read);
+    window.addEventListener("hashchange", swap);
+    return () => window.removeEventListener("hashchange", swap);
   }, []);
   const openInside = () => {
     window.location.hash = INSIDE_HASH;
-    window.scrollTo(0, 0);
   };
   const leaveInside = () => {
     window.history.pushState(null, "", window.location.pathname + window.location.search);
-    setInside(false);
-    window.scrollTo(0, 0);
+    swapView(() => {
+      setInside(false);
+      window.scrollTo(0, 0);
+    });
   };
   // The phone opens with its screen already drawn: the recording first (a few KB, usually fetched on hover), then the view.
   const look = (civ: SealCiv, top: boolean) =>
     void soulRecording(civ, langOf(locale)).then(() => {
-      setSoul(civ);
-      if (top) window.scrollTo(0, 0);
+      swapView(() => {
+        setSoul(civ);
+        if (top) window.scrollTo(0, 0);
+      });
     });
   if (soul) return <DemoSoul civ={soul} onCiv={(civ) => look(civ, false)} />;
   if (inside) return <DemoInside onHome={leaveInside} />;
@@ -83,7 +92,10 @@ export default function DemoHome() {
 
       <main className="flex-1 landing-gutter">
         <section className="demo-home-hero relative isolate grid grid-cols-1 gap-8 pt-8 pb-8 lg:grid-cols-[minmax(0,500fr)_minmax(0,600fr)] lg:gap-12 lg:pt-12">
-          <div aria-hidden="true" data-civ={glow} className="demo-home-glow" />
+          {/* A gradient does not transition: one glow per underworld, and only their opacity changes. */}
+          {SKINS.map((skin) => (
+            <div key={skin} aria-hidden="true" data-civ={skin} data-on={skin === glow ? "" : undefined} className="demo-home-glow" />
+          ))}
           <div className="min-w-0">
             <p className="demo-home-eyebrow m-0 mb-3 text-xs font-semibold">{t("demo.home.eyebrow")}</p>
             <LandingTitle />
