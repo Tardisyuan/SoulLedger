@@ -33,8 +33,8 @@ from apps.soul_accounts.me_views import (
     SoulAPIView,
     _rate_keys,
     clear_after_success,
-    count_failure,
-    rate_limited,
+    take_try,
+    tries_left,
 )
 from apps.soul_accounts.serializers import (
     SoulMfaCodeRequestSerializer,
@@ -94,11 +94,11 @@ def confirm_current_password(request, account, password, credential=""):
     在这里错 5 次答 429 `rate_limited`,但不再把登录页也锁住(此前共用,review P2 #16);对了就清零。
     两步验证开启向导、面容登录开启、导出资料、改联系邮箱共用这一处。"""
     keys = _rate_keys(_client_ip(request), account.soul.soul_code, scope="confirm")
-    if rate_limited(keys):
+    if not take_try(keys):
         return _refuse("rate_limited", status.HTTP_429_TOO_MANY_REQUESTS)
     proven = device_login.holds(account, credential) if credential else bool(password) and request.user.check_password(password)
     if not proven:
-        return _refuse("wrong_password", status.HTTP_400_BAD_REQUEST, remaining_attempts=count_failure(keys))
+        return _refuse("wrong_password", status.HTTP_400_BAD_REQUEST, remaining_attempts=tries_left(keys))
     clear_after_success(keys)
     return None
 

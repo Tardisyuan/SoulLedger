@@ -7,9 +7,11 @@
  */
 import { act, fireEvent, screen } from "@testing-library/react-native";
 import { useState } from "react";
-import { AccessibilityInfo, Animated, Pressable, StyleSheet, Text } from "react-native";
+import { AccessibilityInfo, Animated, Platform, Pressable, StyleSheet, Text } from "react-native";
+import { State, type PanGesture } from "react-native-gesture-handler";
+import { fireGestureHandler, getByGestureTestId } from "react-native-gesture-handler/jest-utils";
 
-import { ActionButton, Highlight, PageEnter } from "../kit";
+import { ActionButton, EdgeBack, Highlight, PageEnter, PageOver } from "../kit";
 import { MoreRow } from "../paged";
 import { useOnBump } from "../readCache";
 import { EASE, HIGHLIGHT_ALPHA, Topline } from "../shared";
@@ -54,6 +56,65 @@ describe("M1: a tab fades in; a screen over the tabs slides in from the right", 
     await act(async () => {});
     expect(flat(screen.getByTestId("page-slide")).transform).toEqual([]);
     expect(timing.mock.calls.at(-1)![1]).toMatchObject({ toValue: 1, duration: 80 });
+  });
+});
+
+describe("a page over the tabs slides off on the way back (2027-01-02)", () => {
+  const H = { includeHiddenElements: true };
+  let close: () => void;
+  function Host({ swipes = false }: { swipes?: boolean }) {
+    const [open, setOpen] = useState(true);
+    close = () => setOpen(false);
+    const page = <Text>page</Text>;
+    return <PageOver>{open ? swipes ? <EdgeBack onBack={close}>{page}</EdgeBack> : page : null}</PageOver>;
+  }
+
+  // Mutation seen red: `if (!open) return null` in PageOver -> the page is gone in the same frame.
+  it("stays for 160 on its way out, takes no touch and is not read, then is gone", async () => {
+    reduce(false);
+    renderOfficer(<Host />);
+    await act(async () => {});
+    const timing = jest.spyOn(Animated, "timing");
+    act(() => close());
+    expect(timing.mock.calls.at(-1)![1]).toMatchObject({ toValue: 1, duration: 160, easing: EASE.exit });
+    const leaving = screen.getByTestId("page-over", H);
+    expect(leaving.props.pointerEvents).toBe("none");
+    expect(JSON.stringify(flat(leaving).transform)).toContain("translateX");
+    expect(screen.queryByText("page")).toBeNull(); // hidden from a screen reader at once
+    expect(screen.getByText("page", H)).toBeTruthy();
+    await wait(300);
+    expect(screen.queryByText("page", H)).toBeNull();
+  });
+
+  it("reduce motion: it fades over 80, nothing moves", async () => {
+    reduce(true);
+    renderOfficer(<Host />);
+    await act(async () => {});
+    const timing = jest.spyOn(Animated, "timing");
+    act(() => close());
+    expect(timing.mock.calls.at(-1)![1]).toMatchObject({ toValue: 1, duration: 80 });
+    expect(flat(screen.getByTestId("page-over", H)).transform).toBeUndefined();
+  });
+
+  it("a page the finger already swiped off does not slide out a second time", async () => {
+    const realOS = Platform.OS;
+    Object.defineProperty(Platform, "OS", { value: "ios", configurable: true });
+    reduce(false);
+    renderOfficer(<Host swipes />);
+    await act(async () => {});
+    const timing = jest.spyOn(Animated, "timing");
+    act(() =>
+      fireGestureHandler<PanGesture>(getByGestureTestId("edge-back"), [
+        { state: State.BEGAN, translationX: 0 },
+        { state: State.ACTIVE, translationX: 0 },
+        { translationX: 300 },
+        { state: State.END, translationX: 300 },
+      ])
+    );
+    await wait(300);
+    expect(screen.queryByText("page", H)).toBeNull();
+    expect(timing).toHaveBeenCalledTimes(1); // the swipe's own follow-off only
+    Object.defineProperty(Platform, "OS", { value: realOS, configurable: true });
   });
 });
 

@@ -22,7 +22,16 @@ from rest_framework.test import APIClient
 from apps.core.problems import field_errors
 
 VICTIM = "victim@example.com"
+PASSWORD = "Attacker!123"
 CLAIMS = [VICTIM, "VICTIM@example.com", "Victim@Example.COM"]
+
+
+@pytest.fixture(autouse=True)
+def _fresh_login_budget():
+    """Changing an email spends from the sign-in budget of 127.0.0.1, which other tests leave used up."""
+    cache.clear()
+    yield
+    cache.clear()
 
 
 @pytest.fixture
@@ -36,7 +45,7 @@ def victim(django_user_model, cn_tenant):
 @pytest.fixture
 def attacker(django_user_model, cn_tenant):
     return django_user_model.objects.create_user(
-        username="attacker", email="attacker@example.com", password="Attacker!123",
+        username="attacker", email="attacker@example.com", password=PASSWORD,
         role="VIEWER", tenant=cn_tenant,
     )
 
@@ -69,7 +78,7 @@ class TestProfile:
     def test_cannot_take_an_address_that_is_already_registered(
         self, as_attacker, attacker, victim, django_user_model, claim
     ):
-        res = as_attacker.patch("/api/v1/auth/profile/", {"email": claim}, format="json")
+        res = as_attacker.patch("/api/v1/auth/profile/", {"email": claim, "current_password": PASSWORD}, format="json")
         assert res.status_code == 400, res.data
         assert "email" in field_errors(res)
         attacker.refresh_from_db()
@@ -84,7 +93,7 @@ class TestProfile:
         # reset this protects is a soul.
         victim.role = "SOUL"
         victim.save(update_fields=["role"])
-        as_attacker.patch("/api/v1/auth/profile/", {"email": VICTIM}, format="json")
+        as_attacker.patch("/api/v1/auth/profile/", {"email": VICTIM, "current_password": PASSWORD}, format="json")
         ip = "192.0.2.150"
         keys = [f"pwd_reset:{VICTIM}", f"pwd_reset_rate:{VICTIM}",
                 f"throttle_password_reset_{ip}", f"throttle_anon_{ip}"]
@@ -111,7 +120,7 @@ class TestProfile:
 
     def test_a_fresh_address_is_still_accepted(self, as_attacker, attacker):
         res = as_attacker.patch(
-            "/api/v1/auth/profile/", {"email": "fresh@example.com"}, format="json"
+            "/api/v1/auth/profile/", {"email": "fresh@example.com", "current_password": PASSWORD}, format="json"
         )
         assert res.status_code == 200, res.data
         attacker.refresh_from_db()
@@ -121,7 +130,7 @@ class TestProfile:
         django_user_model.objects.create_user(
             username="no_mail", password="x", role="VIEWER", tenant=cn_tenant
         )
-        res = as_attacker.patch("/api/v1/auth/profile/", {"email": ""}, format="json")
+        res = as_attacker.patch("/api/v1/auth/profile/", {"email": "", "current_password": PASSWORD}, format="json")
         assert res.status_code == 200, res.data
 
 

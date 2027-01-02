@@ -9,9 +9,6 @@
 用户 2026-11-15 接受(便捷度研究 §8 第 1 条):指纹登录让「闲置 24 小时就重输密码」(A13)实际失效;
 每次批准 / 驳回前的 `deviceCheck` 不变。
 """
-import math
-import time
-
 from django.core.cache import cache
 from django.db import transaction
 from drf_spectacular.utils import OpenApiResponse, PolymorphicProxySerializer, extend_schema
@@ -22,7 +19,7 @@ from rest_framework.views import APIView
 
 from apps.core.problems import Problem, ProblemSerializer, problem
 
-from . import device_login, signin_sessions
+from . import device_login, login_budget, signin_sessions
 from .serializers import (
     LoginFailedResponseSerializer,
     LoginLockedResponseSerializer,
@@ -30,7 +27,7 @@ from .serializers import (
     MfaRequiredResponseSerializer,
     OfficerTokenObtainPairSerializer,
 )
-from .views import LOGIN_MAX_ATTEMPTS, LOGIN_WINDOW_SECONDS, OfficerLoginView, _count, _get_client_ip
+from .views import OfficerLoginView, _get_client_ip, _password_tries_spent
 
 
 class OfficerDeviceLoginEnableRequestSerializer(serializers.Serializer):
@@ -115,18 +112,13 @@ class DeviceLoginEnableView(APIView):
         body = OfficerDeviceLoginEnableRequestSerializer(data=request.data)
         body.is_valid(raise_exception=True)
         ip = _get_client_ip(request)
-        rate_key, until_key = f"login_rate:{ip}", f"login_rate_until:{ip}"
-        attempts = cache.get(rate_key, 0)
-        if attempts >= LOGIN_MAX_ATTEMPTS:
-            until = cache.get(until_key)
-            retry_after = max(1, math.ceil(until - time.time())) if until else LOGIN_WINDOW_SECONDS
-            return problem(status.HTTP_429_TOO_MANY_REQUESTS, "login_locked", "密码尝试过于频繁,请稍后再试",
-                           retry_after=retry_after, headers={"Retry-After": str(retry_after)})
+        locked = _password_tries_spent(ip)
+        if locked is not None:
+            return locked
         if not user.check_password(body.validated_data["password"]):
-            _count(cache, rate_key, LOGIN_WINDOW_SECONDS)  # atomic, as change-password (views.py)
-            cache.set(until_key, time.time() + LOGIN_WINDOW_SECONDS, timeout=LOGIN_WINDOW_SECONDS)
             return problem(status.HTTP_400_BAD_REQUEST, "wrong_password", "当前密码不对。",
-                           remaining_attempts=max(0, LOGIN_MAX_ATTEMPTS - attempts - 1))
+                           remaining_attempts=login_budget.wrong(cache, ip))
+        login_budget.right(cache, ip)
         with transaction.atomic():
             raw = device_login.issue(user, session=signin_sessions.session_of(request.auth), request=request)
         return Response({"credential": raw}, status=status.HTTP_201_CREATED)

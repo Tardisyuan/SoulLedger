@@ -8,10 +8,11 @@
  */
 import { onSessionResume, onSessionSuspend } from "@soulledger/core/platform";
 import * as LocalAuthentication from "expo-local-authentication";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { BackHandler, StyleSheet, View } from "react-native";
 
 import { afterColdStart } from "./coldStartView";
+import { setLockPage } from "./lockLayer";
 import { Button, Txt, useTheme, Press } from "./ui";
 
 export const LOCK_AFTER_MS = 5 * 60 * 1000;
@@ -130,7 +131,7 @@ export function LockView({
   busy?: boolean;
 }) {
   const theme = useTheme();
-  return (
+  const page = (
     <View testID={locked ? "app-lock" : "app-lock-cover"} accessibilityViewIsModal style={[styles.cover, { backgroundColor: theme.s0 }]}>
       {mark}
       {locked ? (
@@ -160,6 +161,10 @@ export function LockView({
       ) : null}
     </View>
   );
+  // The same page inside any native Modal that is open (lockLayer.tsx): a Modal is above this view.
+  useLayoutEffect(() => setLockPage(page));
+  useLayoutEffect(() => () => setLockPage(null), []);
+  return page;
 }
 
 const styles = StyleSheet.create({

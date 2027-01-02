@@ -22,7 +22,17 @@ type Phase = "reading" | "form" | "invalid" | "done";
 /** The shape Django's uid (urlsafe base64) and reset token (`<base36>-<hex>`) have; the app accepts the same and nothing else. */
 const UID_SHAPE = /^[A-Za-z0-9_-]{1,32}$/;
 const TOKEN_SHAPE = /^[A-Za-z0-9_-]{8,128}$/;
-const OFFICER_APP_RESET = "soulledger-officer://reset";
+
+/**
+ * The address that hands the link to the officer app, or null: then there is no button and this form is the way.
+ * Android only, and as an `intent:` naming the package: a bare `soulledger-officer://` link goes to whichever app
+ * claimed that scheme, and this one carries the key to a new password. iOS has no way to name the app in a link.
+ */
+function officerAppReset(credential: { uid: string; token: string } | null): string | null {
+  if (!credential || !UID_SHAPE.test(credential.uid) || !TOKEN_SHAPE.test(credential.token)) return null;
+  if (!/android/i.test(navigator.userAgent)) return null;
+  return `intent://reset?uid=${encodeURIComponent(credential.uid)}&token=${encodeURIComponent(credential.token)}#Intent;scheme=soulledger-officer;package=com.soulledger.officer;end`;
+}
 
 export default function ResetPasswordPage() {
   const { t } = useI18n();
@@ -82,6 +92,7 @@ export default function ResetPasswordPage() {
   };
 
   const link = "inline-flex min-h-11 items-center text-xs text-[oklch(var(--color-ink))] underline underline-offset-2";
+  const appLink = officerAppReset(credential);
   const box = "rounded-control border border-[oklch(var(--color-line))] bg-[oklch(var(--color-canvas))] px-4 py-3 text-sm";
 
   return (
@@ -134,11 +145,10 @@ export default function ResetPasswordPage() {
           <Button type="submit" variant="primary" size="lg" disabled={loading} loading={loading} className="w-full">
             {t("auth.reset_submit")}
           </Button>
-          {/* A plain link into the app: without the app installed it does nothing, and this form stays the way to finish. */}
-          {credential && UID_SHAPE.test(credential.uid) && TOKEN_SHAPE.test(credential.token) ? (
+          {appLink ? (
             <a
               data-testid="officer-reset-open-app"
-              href={`${OFFICER_APP_RESET}?uid=${encodeURIComponent(credential.uid)}&token=${encodeURIComponent(credential.token)}`}
+              href={appLink}
               className={link}
             >
               {t("auth.reset_open_in_app")}

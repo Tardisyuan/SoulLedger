@@ -36,7 +36,8 @@ export const officerLinks = createLinkInbox(parseOfficerLink);
 
 /**
  * `soulledger-officer://reset?uid=<uid>&token=<token>`: the half of the e-mailed reset link the desk's
- * page hands over ("open in the officer app"). Unlike every link above it is NOT held for after sign-in:
+ * page hands over ("open in the officer app"; Android only, by an `intent:` naming this package, so no other app that
+ * claims the scheme gets it). Unlike every link above it is NOT held for after sign-in:
  * the officer who opens it has just forgotten the password, so it has its own inbox, taken by whoever is on
  * screen (the sign-in side, or the shell). It opens a form; nothing is sent until the new password is.
  *

@@ -20,7 +20,7 @@ from rest_framework.decorators import (
     permission_classes,
     throttle_classes,
 )
-from rest_framework.exceptions import AuthenticationFailed
+from rest_framework.exceptions import AuthenticationFailed, ErrorDetail
 from rest_framework.exceptions import ValidationError as DRFValidationError
 from rest_framework.fields import empty
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -36,6 +36,7 @@ from apps.audit.models import AuditAction
 from apps.audit.signals import create_batch_audit_log
 from apps.authentication.models import UserRole, is_assignable_role
 from apps.authentication.throttles import RefreshThrottle
+from apps.core.cache import claim_try
 from apps.core.cache import count_in_window as _count
 from apps.core.csv_safe import csv_safe
 from apps.core.exports import record_export
@@ -60,10 +61,11 @@ from apps.notifications import categories as notification_categories
 from apps.perm.filters import DataScopeFilter
 from apps.scheduler.jobs import enqueue
 
-from . import account_notices, mfa, officer_invite, refresh_cookie, signin_sessions
+from . import account_notices, login_budget, mfa, officer_invite, refresh_cookie, signin_sessions
+from .login_budget import LOGIN_WINDOW_SECONDS
 from .login_identity import failed_login_subject, username_taken
 from .models import LoginLog, MfaRememberedDevice
-from .officer_reset import _audit
+from .officer_reset import _audit, mask_email
 from .passwords import (
     RoleMinimumLengthValidator,
     end_push_registrations,
@@ -967,10 +969,8 @@ class LoginLogViewSet(CodenameViewSetMixin, viewsets.ReadOnlyModelViewSet):
 #: How many of their own sign-ins the profile page shows (`my_logins_view`).
 MY_LOGINS_SHOWN = 20
 
-#: The login brute-force limiter: failures per client IP inside one window.
-LOGIN_MAX_ATTEMPTS = 5
-LOGIN_WINDOW_SECONDS = 900
-#: ...and per username, across all IPs (same window). The IP counter alone let
+#: The login brute-force limiter counts per client IP (`login_budget.py`)
+#: and per username, across all IPs (same window). The IP counter alone let
 #: many addresses guess one officer's password at 5 tries each; the soul login
 #: (`soul_accounts/me_views.py`) has had both layers since 2026-09-17.
 LOGIN_MAX_ATTEMPTS_PER_USERNAME = 20
@@ -1032,6 +1032,16 @@ def _get_client_ip(request):
     return get_client_ip(request)
 
 
+def _password_tries_spent(ip):
+    """Takes one try for a signed-in officer's current password -> the 429, or None: check it, then
+    `login_budget.wrong` / `right`."""
+    retry_after = login_budget.take(cache, ip)
+    if retry_after is None:
+        return None
+    return problem(status.HTTP_429_TOO_MANY_REQUESTS, "login_locked", "密码尝试过于频繁,请稍后再试", retry_after=retry_after,
+                   headers={"Retry-After": str(retry_after)})
+
+
 class LoginView(TokenObtainPairView):
     """
     POST /api/v1/auth/login/
@@ -1060,39 +1070,41 @@ class LoginView(TokenObtainPairView):
         from apps.core.request_local import set_current_request
         set_current_request(request)
 
-        # Login rate limiting: max 5 attempts per 15 minutes per IP
+        # Login rate limiting: max 5 attempts per 15 minutes per IP (`login_budget.py`)
         ip_address = _get_client_ip(request)
         from django.core.cache import cache
-        rate_key = f"login_rate:{ip_address}"
-        # When the window ends, as an epoch second. The counter's own TTL is
-        # not readable through Django's cache API (LocMem has no `ttl`), and
-        # `/login` needs it to say 「M 分钟后再试」 rather than a bare refusal.
-        until_key = f"login_rate_until:{ip_address}"
-        attempts = cache.get(rate_key, 0)
         username = request.data.get('username', '')
         user_key = _username_rate_key(username)
         user_until_key = f"{user_key}:until"
         strike_key = f"{user_key}:strikes"
+        #: This name's share of this address's count: what a right password gives back (`login_budget.right`).
+        pair_key = f"{user_key}:ip:{ip_address}"
         trusted = _trusted_device(request, username)
-        if attempts < LOGIN_MAX_ATTEMPTS and not trusted:
+
+        def _locked(retry_after):
+            return problem(status.HTTP_429_TOO_MANY_REQUESTS, "login_locked", "登录尝试过于频繁，请稍后再试",
+                           retry_after=retry_after, headers={"Retry-After": str(retry_after)})
+
+        retry_after = login_budget.take(cache, ip_address)
+        if retry_after is not None:
+            return _locked(retry_after)
+        user_n = None
+        if not trusted:
             # The username layer: refused while its delay runs. Same 429 and code as the IP
             # layer, and keyed on the name whether or not an account has it, so the answer
             # never says which names exist.
             until = cache.get(user_until_key)
-            if until and until > time.time():
-                attempts, until_key = LOGIN_MAX_ATTEMPTS, user_until_key
-        if attempts >= LOGIN_MAX_ATTEMPTS:
-            until = cache.get(until_key)
-            retry_after = max(1, math.ceil(until - time.time())) if until else LOGIN_WINDOW_SECONDS
-            return problem(status.HTTP_429_TOO_MANY_REQUESTS, "login_locked", "登录尝试过于频繁，请稍后再试",
-                           retry_after=retry_after, headers={"Retry-After": str(retry_after)})
+            if not (until and until > time.time()):
+                user_n = claim_try(cache, user_key, LOGIN_MAX_ATTEMPTS_PER_USERNAME, LOGIN_WINDOW_SECONDS)
+            if user_n is None:
+                login_budget.right(cache, ip_address)  # refused, not checked: this address spent nothing
+                return _locked(login_budget.seconds_until(cache, user_until_key)
+                               if cache.get(user_until_key) else LOGIN_USERNAME_DELAYS[0])
+        _count(cache, pair_key, LOGIN_WINDOW_SECONDS)
 
         def _count_failure():
-            ip_n = _count(cache, rate_key, LOGIN_WINDOW_SECONDS)
-            cache.set(until_key, time.time() + LOGIN_WINDOW_SECONDS, timeout=LOGIN_WINDOW_SECONDS)
-            remaining = LOGIN_MAX_ATTEMPTS - ip_n
-            if not trusted:
-                user_n = _count(cache, user_key, LOGIN_WINDOW_SECONDS)
+            remaining = login_budget.wrong(cache, ip_address)
+            if user_n is not None:
                 if user_n == LOGIN_MAX_ATTEMPTS_PER_USERNAME:
                     # One trip: this rung's delay starts, and the count starts over behind it.
                     strikes = _count(cache, strike_key, LOGIN_USERNAME_STRIKE_SECONDS)
@@ -1102,6 +1114,10 @@ class LoginView(TokenObtainPairView):
                 remaining = min(remaining, LOGIN_MAX_ATTEMPTS_PER_USERNAME - user_n)
             return max(0, remaining)
 
+        def _clear_after_success():
+            login_budget.right(cache, ip_address, cache.get(pair_key, 1))
+            cache.delete_many([user_key, strike_key, pair_key])
+
         # Capture request metadata before authentication
         user_agent = request.META.get('HTTP_USER_AGENT', '')[:500]
 
@@ -1109,12 +1125,10 @@ class LoginView(TokenObtainPairView):
             response = super().post(request, *args, **kwargs)
             if response.status_code == 200 and response.data.get("mfa_required"):
                 # 密码对了,还要验码:计数清掉(第二步有自己的锁),登录日志等验码通过再写。
-                cache.delete(rate_key)
-                cache.delete_many([user_key, strike_key])
+                _clear_after_success()
             elif response.status_code == 200:
-                # Login success - clear rate limit counter
-                cache.delete(rate_key)
-                cache.delete_many([user_key, strike_key])
+                # Login success - clear what this name spent
+                _clear_after_success()
                 user = response.data.get('user', {})
                 user_id = user.get('id')
                 LoginLog.objects.create(
@@ -1275,14 +1289,15 @@ def logout_view(request):
 @extend_schema(
     methods=["PATCH"],
     request=UserSerializer,
-    responses={200: UserSerializer, 400: OpenApiTypes.OBJECT},
+    responses={200: UserSerializer, 400: OpenApiTypes.OBJECT, 429: LoginLockedResponseSerializer},
 )
 @api_view(["GET", "PATCH"])
 @permission_classes([IsAuthenticated])
 def profile_view(request):
     """
     GET /api/v1/auth/profile/ — get current user
-    PATCH /api/v1/auth/profile/ — update current user
+    PATCH /api/v1/auth/profile/ — update current user. Changing `email` needs `current_password`
+    (400 on that field, 429 `login_locked` after too many wrong ones); the old address is told.
     """
     if request.method == "GET":
         return Response(UserSerializer(request.user, context={"request": request}).data)
@@ -1294,13 +1309,33 @@ def profile_view(request):
         # which reads like the guard working and is the guard failing closed on
         # the legitimate case too. `change_password` sixteen lines below already
         # passed context; this one did not.
-        serializer = UserSerializer(
-            request.user, data=request.data, partial=True, context={"request": request}
-        )
-        if serializer.is_valid():
+        user, old_email = request.user, request.user.email
+        # The e-mail is where a reset link goes: changing it asks for the password, as the soul side does.
+        new_email = request.data.get("email")
+        changes_email = new_email is not None and str(new_email).strip().lower() != (old_email or "").lower()
+        if changes_email:
+            password = request.data.get("current_password")
+            if not password:
+                raise DRFValidationError({"current_password": [ErrorDetail("改邮箱要输入当前密码", code="required")]})
+            ip = _get_client_ip(request)
+            locked = _password_tries_spent(ip)
+            if locked is not None:
+                return locked
+            if not user.check_password(str(password)):
+                login_budget.wrong(cache, ip)
+                raise DRFValidationError({"current_password": [ErrorDetail("当前密码不正确", code="wrong_password")]})
+            login_budget.right(cache, ip)
+        serializer = UserSerializer(user, data=request.data, partial=True, context={"request": request})
+        serializer.is_valid(raise_exception=True)
+        with transaction.atomic():
             serializer.save()
-            return Response(serializer.data)
-        raise DRFValidationError(serializer.errors)
+            if changes_email:
+                _audit(user, "官员修改邮箱", request=request, changes={"email_changed_by_self": True})
+                if old_email:
+                    # To the OLD address: if this was not its owner, that is the one place they still read.
+                    enqueue("authentication.send_account_letter", user_id=user.pk, kind="email_changed",
+                            to=old_email, address=mask_email(user.email))
+        return Response(serializer.data)
 
 
 @extend_schema(request=None, responses={200: LoginLogSerializer(many=True)})
@@ -1331,24 +1366,22 @@ def change_password(request):
     carries a new `access` / `refresh` pair to swap in. No `refresh` -> this device is signed
     out as well and the response has no tokens.
     """
-    # A wrong current password spends the SAME budget as a wrong login password (`login_rate:{ip}`,
-    # 5 per 15 minutes): a stolen session must not get unlimited guesses at the password here.
+    # A wrong current password spends the SAME budget as a wrong login password (`login_budget.py`):
+    # a stolen session must not get unlimited guesses at the password here.
     ip = _get_client_ip(request)
-    rate_key, until_key = f"login_rate:{ip}", f"login_rate_until:{ip}"
-    attempts = cache.get(rate_key, 0)
-    if attempts >= LOGIN_MAX_ATTEMPTS:
-        until = cache.get(until_key)
-        retry_after = max(1, math.ceil(until - time.time())) if until else LOGIN_WINDOW_SECONDS
-        return problem(status.HTTP_429_TOO_MANY_REQUESTS, "login_locked", "密码尝试过于频繁,请稍后再试", retry_after=retry_after,
-                       headers={"Retry-After": str(retry_after)})
+    locked = _password_tries_spent(ip)
+    if locked is not None:
+        return locked
     serializer = ChangePasswordSerializer(data=request.data, context={"request": request})
     try:
         serializer.is_valid(raise_exception=True)
     except DRFValidationError as exc:
         if "old_password" in exc.detail:
-            _count(cache, rate_key, LOGIN_WINDOW_SECONDS)
-            cache.set(until_key, time.time() + LOGIN_WINDOW_SECONDS, timeout=LOGIN_WINDOW_SECONDS)
+            login_budget.wrong(cache, ip)
+        else:
+            login_budget.right(cache, ip)
         raise
+    login_budget.right(cache, ip)
 
     user = request.user
     current = None

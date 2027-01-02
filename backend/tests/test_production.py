@@ -257,6 +257,10 @@ class TestDockerConfiguration:
         assert not any(r in ("allow all;", "allow 0.0.0.0/0;") for r in rules), rules
         compose = _read(os.path.join(REPO_ROOT, "docker-compose.production.yml"))
         assert "./nginx-admin-allow.conf:/etc/nginx/admin-allow.conf:ro" in compose
+        # A port published without an address also listens on IPv6, where every visitor reaches nginx as the bridge
+        # gateway (172.x) -- inside the list above.
+        ports = yaml.safe_load(compose)["services"]["nginx"]["ports"]
+        assert ports and all(p.startswith("0.0.0.0:") for p in ports), ports
 
     def test_nginx_compresses_json_but_not_streams_or_credentials(self):
         """API JSON is compressed. An SSE answer is not (gzip would buffer it), nor are the routes that answer

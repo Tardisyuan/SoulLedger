@@ -331,3 +331,14 @@ def test_the_three_e2e_legs_serve_one_build():
     (down,) = [s["with"] for s in e2e["steps"] if s.get("uses", "").startswith("actions/download-artifact@")]
     assert up["include-hidden-files"] is True and "frontend/.next/" in up["path"]
     assert down["name"] == up["name"] and down["path"] == "frontend/.next"
+
+
+def test_no_job_that_runs_outside_code_may_write_to_the_repository():
+    """A writing token belongs to a job that installs nothing: npm, CocoaPods and Xcode scripts run other people's code."""
+    for path in WORKFLOWS.glob("*.yml"):
+        data, _ = _load(path.name)
+        assert (data.get("permissions") or {}).get("contents") != "write", path.name
+        for name, job in data["jobs"].items():
+            if (job.get("permissions") or {}).get("contents") == "write":
+                ran = " ".join(step.get("run", "") + step.get("uses", "") for step in job["steps"])
+                assert not any(w in ran for w in ("npm ci", "npx ", "pod install", "setup-node-npm11", "pip install")), f"{path.name}: {name}"

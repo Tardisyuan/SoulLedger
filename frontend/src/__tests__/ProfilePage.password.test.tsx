@@ -154,3 +154,47 @@ it("the first password, once changed, leads on to where a sign-in goes; a later 
   await waitFor(() => expect(mockToast).toHaveBeenCalledWith("profile.password_changed_others_out", "success"));
   expect(mockPush).not.toHaveBeenCalled();
 });
+
+describe("changing the e-mail asks for the current password", () => {
+  async function editEmail() {
+    (authApi.profile as jest.Mock).mockResolvedValue({ data: { username: "u", email: "old@example.com", role: "JUDGE" } });
+    renderWithProviders(<ProfilePage />, { i18n: false });
+    await screen.findByText("old@example.com");
+    fireEvent.click(screen.getAllByRole("button", { name: "common.edit" })[0]);
+    fireEvent.change(screen.getByLabelText("profile.email"), { target: { value: "new@example.com" } });
+    return { save: screen.getByRole("button", { name: "common.save" }), password: screen.getByLabelText(/profile\.old_password/) };
+  }
+
+  it("cannot be saved without it, and sends it with the address", async () => {
+    (authApi.updateProfile as jest.Mock).mockResolvedValue({ data: { email: "new@example.com" } });
+    const { save, password } = await editEmail();
+    expect(save).toBeDisabled();
+    fireEvent.change(password, { target: { value: "oldpw-123" } });
+    fireEvent.click(save);
+    await waitFor(() => expect(authApi.updateProfile).toHaveBeenCalledWith({ email: "new@example.com", current_password: "oldpw-123" }));
+  });
+
+  it("a wrong one is said under the field and the edit stays open", async () => {
+    (authApi.updateProfile as jest.Mock).mockRejectedValue({
+      response: { status: 400, data: { errors: [{ field: "current_password", code: "wrong_password", detail: "x" }] } },
+    });
+    const { save, password } = await editEmail();
+    fireEvent.change(password, { target: { value: "nope" } });
+    fireEvent.click(save);
+    expect(await screen.findByText(/profile\.password_old_wrong/)).toBeInTheDocument();
+    expect(screen.getByLabelText("profile.email")).toHaveValue("new@example.com");
+    expect(mockToast).not.toHaveBeenCalled();
+  });
+
+  it("another field is saved without one", async () => {
+    (authApi.updateProfile as jest.Mock).mockResolvedValue({ data: {} });
+    (authApi.profile as jest.Mock).mockResolvedValue({ data: { username: "u", email: "", display_name: "甲", role: "JUDGE" } });
+    renderWithProviders(<ProfilePage />, { i18n: false });
+    await screen.findByText("甲");
+    fireEvent.click(screen.getAllByRole("button", { name: "common.edit" })[1]);
+    expect(screen.queryByLabelText(/profile\.old_password/)).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("profile.display_name"), { target: { value: "乙" } });
+    fireEvent.click(screen.getByRole("button", { name: "common.save" }));
+    await waitFor(() => expect(authApi.updateProfile).toHaveBeenCalledWith({ display_name: "乙" }));
+  });
+});

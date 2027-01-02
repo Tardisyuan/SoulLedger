@@ -313,5 +313,5 @@ class TestVerification:
     def test_profile_reports_email_verified_and_a_change_flips_it(self, officer):
         client = self._client(officer)
         assert client.get("/api/v1/auth/profile/").data["email_verified"] is True
-        res = client.patch("/api/v1/auth/profile/", {"email": "fresh@example.com"}, format="json")
+        res = client.patch("/api/v1/auth/profile/", {"email": "fresh@example.com", "current_password": "OldPass!123"}, format="json")
         assert res.status_code == 200 and res.data["email_verified"] is False

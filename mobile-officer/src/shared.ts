@@ -92,6 +92,7 @@ export {
   motion,
   radius,
   space,
+  splash,
   themeFor,
   touch as sharedTouch,
   typeScale,

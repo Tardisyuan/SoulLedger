@@ -14,13 +14,13 @@ import { useEffect, useState } from "react";
 import { View } from "react-native";
 
 import { useBio } from "../bioLogin";
-import { OFFICER_BRAND } from "../brand";
+import { OFFICER_SPLASH } from "../brand";
 import { autoPromptDue, officerDevice, spendAutoPrompt } from "../deviceLogin";
 import { ActionButton, Row } from "../kit";
 import { MFA_TIMED_OUT, loginFailureKey } from "../rules";
 import { ForgotPassword } from "./account";
 import { forgetLastLogin, readLastLogin, useSession, type Hall } from "../session";
-import { BrandMark, Button, Input, Notice, RememberedCard, Screen, Txt, space, useI18n, useSubmit } from "../shared";
+import { BrandMark, Button, Input, Notice, RememberedCard, Screen, Txt, space, useI18n, useSubmit, useTheme } from "../shared";
 
 type Step = { name: "credentials" } | { name: "forgot" } | { name: "hall"; halls: Hall[] } | { name: "mfa"; pendingToken: string; recovery: boolean };
 
@@ -30,6 +30,7 @@ export type LoginHint = "reset_done" | "forgot";
 
 export function LoginScreen({ hint }: { hint?: LoginHint | null } = {}) {
   const { t } = useI18n();
+  const theme = useTheme();
   const { signIn, signInWithCredential, verifyMfa } = useSession();
   // What the phone said when 指纹登录 was turned on: no read here, so the page has no late update.
   const bio = useBio(false);
@@ -129,7 +130,7 @@ export function LoginScreen({ hint }: { hint?: LoginHint | null } = {}) {
     <Screen testID="login" edges={["left", "right", "top", "bottom"]}>
       <View style={{ padding: space[5], gap: space[5] }}>
         <View style={{ alignItems: "center", gap: space[3], paddingTop: space[5] }}>
-          <BrandMark testID="login-mark" size={64} color={OFFICER_BRAND.mark} />
+          <BrandMark testID="login-mark" size={64} color={OFFICER_SPLASH[theme.scheme].mark} />
           <Txt variant="display">{t("officer_app.name")}</Txt>
           {known && step.name === "credentials" ? (
             <Txt testID="login-welcome" variant="body" tone="muted">

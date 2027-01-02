@@ -2768,7 +2768,8 @@ paths:
       operationId: v1_auth_profile_retrieve
       description: |-
         GET /api/v1/auth/profile/ — get current user
-        PATCH /api/v1/auth/profile/ — update current user
+        PATCH /api/v1/auth/profile/ — update current user. Changing `email` needs `current_password`
+        (400 on that field, 429 `login_locked` after too many wrong ones); the old address is told.
       tags:
       - v1
       security:
@@ -2784,7 +2785,8 @@ paths:
       operationId: v1_auth_profile_partial_update
       description: |-
         GET /api/v1/auth/profile/ — get current user
-        PATCH /api/v1/auth/profile/ — update current user
+        PATCH /api/v1/auth/profile/ — update current user. Changing `email` needs `current_password`
+        (400 on that field, 429 `login_locked` after too many wrong ones); the old address is told.
       tags:
       - v1
       requestBody:
@@ -2812,6 +2814,12 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+          description: ''
+        '429':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/LoginLockedResponse'
           description: ''
   /api/v1/auth/profile/logins/:
     get:
@@ -44764,6 +44772,10 @@ components:
         sole_system_admin:
           type: boolean
           readOnly: true
+        current_password:
+          type: string
+          writeOnly: true
+          maxLength: 128
     PatchedUserNotification:
       type: object
       description: |-
@@ -54229,6 +54241,10 @@ components:
         sole_system_admin:
           type: boolean
           readOnly: true
+        current_password:
+          type: string
+          writeOnly: true
+          maxLength: 128
       required:
       - civilization
       - email_verified

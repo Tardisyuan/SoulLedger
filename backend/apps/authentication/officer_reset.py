@@ -122,6 +122,12 @@ MESSAGES = {
             "note": "你的 SoulLedger 密码刚刚被修改,所有设备上的登录已退出。如非本人操作,请立即联系管理员。",
             "text": "你的 SoulLedger 密码刚刚被修改,所有设备上的登录已退出。如非本人操作,请立即联系管理员。",
         },
+        # 发到改之前的地址(`views.profile_view`)。
+        "email_changed": {
+            "title": "邮箱已修改",
+            "note": "你的 SoulLedger 账号邮箱改成了 {{address}},以后的邮件发到那里。如非本人操作,请立即修改密码并联系管理员。",
+            "text": "你的 SoulLedger 账号邮箱改成了 {{address}},以后的邮件发到那里。如非本人操作,请立即修改密码并联系管理员。",
+        },
         # 下面三封是登录不了的人唯一看得到的通知(`account_notices.letter`)。
         "deactivated": {
             "title": "账号已停用",
@@ -165,6 +171,11 @@ MESSAGES = {
             "note": "Your SoulLedger password was just changed and every device was signed out. If this was not you, contact an administrator now.",
             "text": "Your SoulLedger password was just changed and every device was signed out. If this was not you, contact an administrator now.",
         },
+        "email_changed": {
+            "title": "Your email was changed",
+            "note": "The email of your SoulLedger account is now {{address}}; later messages go there. If this was not you, change your password now and contact an administrator.",
+            "text": "The email of your SoulLedger account is now {{address}}; later messages go there. If this was not you, change your password now and contact an administrator.",
+        },
         "deactivated": {
             "title": "Your account was deactivated",
             "note": "An administrator deactivated your SoulLedger account. Every device was signed out and you cannot sign in for now. If you have questions, contact your hall administrator.",
@@ -184,7 +195,15 @@ MESSAGES = {
 }
 
 
-def _send(user, kind: str, url: str | None = None, facts: dict | None = None) -> None:
+def mask_email(value: str) -> str:
+    """`ab***@example.com`: enough for the owner to know it, as the soul side writes it (`contact_email.mask`)."""
+    from apps.soul_accounts.contact_email import mask
+
+    return mask(value)
+
+
+def _send(user, kind: str, url: str | None = None, facts: dict | None = None, to: str | None = None,
+          address: str = "") -> None:
     """`facts`:`{键: {语言: 值}}`,键的标签在 `MESSAGES[语言][kind]["facts"]`;空值不写。"""
     from apps.notifications.tasks import email_locale
 
@@ -193,7 +212,7 @@ def _send(user, kind: str, url: str | None = None, facts: dict | None = None) ->
     rows = [(pack["link_label"], url)] if url else []
     if "username" in pack:
         rows.insert(0, (pack["username"], user.username))
-    text = fill(pack["text"], url=url or "", username=user.username)
+    text = fill(pack["text"], url=url or "", username=user.username, address=address)
     told = [(pack["facts"][key], value[locale]) for key, value in (facts or {}).items() if value[locale]]
     if told:
         rows = told + rows
@@ -202,7 +221,7 @@ def _send(user, kind: str, url: str | None = None, facts: dict | None = None) ->
     send_neutral_mail(
         title if "SoulLedger" in title else f"SoulLedger {title}",
         text,
-        heading=title, rows=rows, notes=[pack["note"]], to=[user.email], locale=locale,
+        heading=title, rows=rows, notes=[fill(pack["note"], address=address)], to=[to or user.email], locale=locale,
     )
 
 

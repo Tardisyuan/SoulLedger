@@ -21,7 +21,7 @@ import { hhmm, mmdd } from "@soulledger/core/domain/dates";
 import { assistBlocks, assistShownText } from "@soulledger/core/api/assist-stream";
 import { assistAnswerLocale, isEmptyAnswer, type AssistConversation, type AssistMessage, type AssistScreen } from "@soulledger/core/api/soul-assist";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Animated, KeyboardAvoidingView, Modal, PanResponder, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
+import { Animated, KeyboardAvoidingView, PanResponder, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AskGlyph, useAssist, type Assist, type AssistOff } from "./assist";
@@ -30,6 +30,7 @@ import { motion, radius, touch, withAlpha, typeScale, GUTTER_PT } from "@soulled
 import { Icon } from "@soulledger/mobile-ui/src/emblems";
 import { quoteFamily } from "@soulledger/mobile-ui/src/fonts";
 import { useI18n } from "@soulledger/mobile-ui/src/i18n";
+import { LockableModal } from "@soulledger/mobile-ui/src/lockLayer";
 import { useCurrentHall } from "./useCurrentHall";
 import { Button, EASE, OneLine, Skeleton, SmallButton, Txt, useLayout, useReducedMotion, useReducedMotionDurations, useTheme, Press } from "@soulledger/mobile-ui/src/ui";
 import { useSubmit } from "@soulledger/mobile-ui/src/useSubmit";
@@ -147,7 +148,7 @@ export function AssistPanel() {
   if (!assist) return null;
   const translateY = Animated.add(rise.interpolate({ inputRange: [0, 1], outputRange: [screenHeight, 0] }), drag);
   return (
-    <Modal visible={mounted} transparent animationType="none" onRequestClose={assist.close}>
+    <LockableModal visible={mounted} transparent animationType="none" onRequestClose={assist.close}>
       <View testID="assist-overlay" style={styles.fill} pointerEvents={visible ? "auto" : "none"}>
         <Animated.View testID="assist-scrim-shade" pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: t.scrim, opacity: Animated.multiply(rise, fade) }]} />
         {full ? null : (
@@ -184,7 +185,7 @@ export function AssistPanel() {
           </KeyboardAvoidingView>
         </Animated.View>
       </View>
-    </Modal>
+    </LockableModal>
   );
 }
 

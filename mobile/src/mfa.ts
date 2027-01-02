@@ -14,8 +14,9 @@
 import type { SoulMfaFailure } from "@soulledger/core/api/soul";
 import { hhmm } from "@soulledger/core/domain/dates";
 import { platform } from "@soulledger/core/platform";
+import { MFA_DEVICES_KEY } from "@soulledger/mobile-ui/src/platform";
 
-export const MFA_DEVICES_KEY = "soulledger_mfa_devices";
+export { MFA_DEVICES_KEY };
 
 const codeKey = (soulCode: string) => soulCode.trim().toUpperCase();
 

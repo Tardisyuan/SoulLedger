@@ -116,3 +116,24 @@ def count_in_window(cache, key, timeout, sliding=True):
     if sliding or n == 1:
         cache.touch(key, timeout)
     return n
+
+
+def claim_try(cache, key, limit, timeout):
+    """One of `limit` tries in a window, taken before the thing that is tried -> the count, or None when they are
+    spent. A spent window is not extended. `give_back` returns it when the try should not count."""
+    if cache.get(key, 0) >= limit:
+        return None
+    n = count_in_window(cache, key, timeout)
+    if n <= limit:
+        return n
+    give_back(cache, key)  # parallel tries all read the count before any of them took one
+    return None
+
+
+def give_back(cache, key, n=1):
+    try:
+        left = cache.incr(key, -n)
+    except ValueError:  # the window ended meanwhile
+        return
+    if left <= 0:
+        cache.delete(key)

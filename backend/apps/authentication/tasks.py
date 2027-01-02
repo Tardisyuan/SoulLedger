@@ -187,18 +187,19 @@ def send_officer_reset_mail(self, identifier, ip_address=None, user_agent=""):
     return send_reset_mail_if_eligible(identifier, ip=ip_address, ua=user_agent, retrying=self.request.retries > 0)
 
 
-def send_account_letter(user_id, kind):
-    """后台工作(`scheduler/jobs.py`)。停用、删除、管理员重置密码、密码已修改:本人登录不了,站内看不到,发一封邮件(`account_notices.letter`)。删除的也要发,所以 `all_objects`。"""
+def send_account_letter(user_id, kind, to=None, address=""):
+    """`to`:发到别的地址(改了邮箱,告诉旧地址);`address`:信里写的新地址(已遮住)。
+    后台工作(`scheduler/jobs.py`)。停用、删除、管理员重置密码、密码已修改:本人登录不了,站内看不到,发一封邮件(`account_notices.letter`)。删除的也要发,所以 `all_objects`。"""
     import logging
 
     from .models import User
     from .officer_reset import _send
 
-    user = User.all_objects.filter(pk=user_id).exclude(email="").first()
-    if user is None:
+    user = User.all_objects.filter(pk=user_id).first()
+    if user is None or not (to or user.email):
         return False
     try:
-        _send(user, kind)
+        _send(user, kind, to=to, address=address)
     except Exception:
         logging.getLogger(__name__).error("account letter could not be sent", exc_info=False)
         raise MailNotSentError(f"account letter {kind}") from None

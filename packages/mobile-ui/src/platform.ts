@@ -15,6 +15,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { DEFAULT_LOCALE, isLocale } from "@soulledger/core/config/locale";
 import {
+  REFRESH_TOKEN_KEY,
   configurePlatform,
   getLocale,
   type KeyValueStore,
@@ -47,6 +48,18 @@ export const persistentStore: KeyValueStore = {
   },
 };
 
+/** The soul app's 「这部手机不再询问」 tokens (`mobile/src/mfa.ts`), in the secure store. */
+export const MFA_DEVICES_KEY = "soulledger_mfa_devices";
+
+/**
+ * iOS keeps the Keychain when an app is deleted, and AsyncStorage goes with it: after a reinstall the old session was
+ * resumed, but whether 面容登录 and the lock were on had been forgotten, so whoever reinstalled the app was let in
+ * unasked. An empty store is a new install (signing in always writes to it): nothing signed in may come from before.
+ */
+function dropWhatOutlivedTheInstall(): void {
+  for (const key of [REFRESH_TOKEN_KEY, MFA_DEVICES_KEY]) if (secureStore.get(key) !== null) secureStore.remove(key);
+}
+
 /**
  * One `multiGet` for the lot; if it throws, key by key. Android's AsyncStorage throws for the WHOLE `multiGet`
  * when one row is past its cursor window (~2 MB) -- that one oversized value used to cost every key: theme,
@@ -59,6 +72,7 @@ export async function hydratePersistentStore(): Promise<void> {
   } catch {
     return; // An unreadable store is an empty one: defaults apply, nothing secret lives here.
   }
+  if (keys.length === 0) return dropWhatOutlivedTheInstall();
   let rows: readonly (readonly [string, string | null])[];
   try {
     rows = await AsyncStorage.multiGet(keys);

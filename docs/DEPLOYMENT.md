@@ -113,7 +113,7 @@ DC="docker compose -f docker-compose.yml -f docker-compose.production.yml"
 
 ### 2. HTTPS 与域名
 
-- 准备:一个主域(例 `example.com`)A/AAAA 记录指向主机;80、443 公网可达。Web、API、`/ws/`、`/_matrix` 都在同一个 nginx 域名下(`nginx.conf` 一个 `server`,`server_name _`),因此 Web 与 API **同源**,不需要 CORS。
+- 准备:一个主域(例 `example.com`)A 记录指向主机;80、443 公网可达。**不要加 AAAA**:nginx 的端口只绑 IPv4。Docker 默认网络没有 IPv6,从 IPv6 进来的访客在 nginx 眼里都是网关地址(172.x),会被 `/admin/` 白名单当成内网放行。要支持 IPv6,先给 compose 网络开 `enable_ipv6`,确认 nginx 日志里是访客的真实地址,再放开端口绑定。Web、API、`/ws/`、`/_matrix` 都在同一个 nginx 域名下(`nginx.conf` 一个 `server`,`server_name _`),因此 Web 与 API **同源**,不需要 CORS。
 - 若坚持把 API 放子域(`api.example.com`):`nginx.conf` 要拆 server_name,`CORS_ALLOWED_ORIGINS` 列 Web 源,且必须同一可注册主域才保住 2FA 设备 cookie(`SameSite=Lax`)。**这条路径本仓库没测过(未核实)。**
 - 首签与启用 443:按 下文「TLS 证书」5 步(先 `--staging`,再正式)。2026-10-31 起**不用改 `nginx.conf`**:根 `.env` 设 `TLS_DOMAIN`,证书在 `/etc/letsencrypt/live/$TLS_DOMAIN/{fullchain,privkey}.pem` 就自动 443 + 80 跳转(ACME 挑战除外),不在就只听 80、nginx 照样起来(`scripts/nginx-entrypoint.sh`,每 5 分钟复查)。`SECURE_SSL_REDIRECT` 开着(默认)而没有 `TLS_DOMAIN` 或证书,`check-deploy-env.sh` 拒绝;首签那一次用 `ALLOW_NO_TLS_CERT=1`。
 - **HSTS 一旦发出就是一年**:Django 发 `max-age=31536000; includeSubDomains; preload`(`settings.py:507-509`),nginx 也发(`nginx.conf` 安全头)。`includeSubDomains` 意味着该主域**所有子域**都必须有 https,再决定是否真去提交 preload 名单。

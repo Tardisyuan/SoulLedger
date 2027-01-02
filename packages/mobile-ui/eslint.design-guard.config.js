@@ -132,6 +132,8 @@ module.exports = (root) => {
       "design-system/font-size": "error",
       "design-system/no-hex-colour": "error",
       "design-system/spacing-scale": "error",
+      // RN 的 Modal 在应用锁之上:只用 LockableModal(或 FadeModal),锁着时它把锁屏也画在里面。
+      "no-restricted-imports": ["error", { paths: [{ name: "react-native", importNames: ["Modal"], message: "用 LockableModal(packages/mobile-ui/src/lockLayer.tsx)或 FadeModal:系统 Modal 会盖住应用锁。" }] }],
       // 提交状态只从 `useSubmit` 来(packages/mobile-ui/src/useSubmit.ts):手写的 busy state 慢一次渲染,连点两下会发两次。
       // 别的名字只认 `(true)`:`setDeleting(post)` 是「要删哪一条」,不是提交状态。
       // ponytail: 只认这几个名字的 setter;换个名字就看不见。

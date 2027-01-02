@@ -1302,7 +1302,8 @@ export interface paths {
         };
         /**
          * @description GET /api/v1/auth/profile/ — get current user
-         *     PATCH /api/v1/auth/profile/ — update current user
+         *     PATCH /api/v1/auth/profile/ — update current user. Changing `email` needs `current_password`
+         *     (400 on that field, 429 `login_locked` after too many wrong ones); the old address is told.
          */
         get: operations["v1_auth_profile_retrieve"];
         put?: never;
@@ -1312,7 +1313,8 @@ export interface paths {
         head?: never;
         /**
          * @description GET /api/v1/auth/profile/ — get current user
-         *     PATCH /api/v1/auth/profile/ — update current user
+         *     PATCH /api/v1/auth/profile/ — update current user. Changing `email` needs `current_password`
+         *     (400 on that field, 429 `login_locked` after too many wrong ones); the old address is told.
          */
         patch: operations["v1_auth_profile_partial_update"];
         trace?: never;
@@ -19993,6 +19995,7 @@ export interface components {
             readonly mfa_setup_required?: boolean;
             readonly permissions?: string[];
             readonly sole_system_admin?: boolean;
+            current_password?: string;
         };
         /**
          * @description 分语言的类型按请求语言重渲染 title / message(见 `apps/notifications/messages.py`)。
@@ -24455,6 +24458,7 @@ export interface components {
             readonly mfa_setup_required: boolean;
             readonly permissions: string[];
             readonly sole_system_admin: boolean;
+            current_password?: string;
         };
         /** @description The deity an account acts as (`User.actor`): the approval stops that name it are this account's. */
         UserActorRef: {
@@ -27878,6 +27882,14 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["LoginLockedResponse"];
                 };
             };
         };

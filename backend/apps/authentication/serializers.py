@@ -546,13 +546,20 @@ class UserSerializer(serializers.ModelSerializer):
     back the profile it read is not refused.
     """
 
+    #: Asked for when `email` changes, and only then (`profile_view` checks it); never stored from here.
+    current_password = serializers.CharField(write_only=True, required=False, trim_whitespace=False, max_length=128)
+
+    def update(self, instance, validated_data):
+        validated_data.pop("current_password", None)
+        return super().update(instance, validated_data)
+
     #: Read-only, same shape as the login payload's `user.tenant` —
     #: the Web re-reads civilization / seal_glyphs here after an admin edit.
     tenant = serializers.SerializerMethodField()
 
     class Meta:
         model = User
-        fields = ["id", "username", "email", "email_verified", "role", "tenant", "civilization", "first_name", "last_name", "is_active", "display_name", "organization", "position", "mfa_enabled", "mfa_required", "password_change_required", "mfa_setup_required", "permissions", "sole_system_admin"]
+        fields = ["id", "username", "email", "email_verified", "role", "tenant", "civilization", "first_name", "last_name", "is_active", "display_name", "organization", "position", "mfa_enabled", "mfa_required", "password_change_required", "mfa_setup_required", "permissions", "sole_system_admin", "current_password"]
         read_only_fields = ["id", "is_active", "username", "role", "civilization", "organization", "position"]
 
     #: Same list as the login payload's `user.permissions` (`UserWithTenantSerializer.get_permissions`):

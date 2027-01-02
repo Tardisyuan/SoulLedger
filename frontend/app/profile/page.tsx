@@ -42,6 +42,9 @@ export default function ProfilePage() {
 
   const [editingField, setEditingField] = useState<string | null>(null);
   const [editValue, setEditValue] = useState("");
+  // 改邮箱要当前密码(重置密码的信发到邮箱):后端也查,错了写在这一格下面。
+  const [emailPassword, setEmailPassword] = useState("");
+  const [emailPasswordError, setEmailPasswordError] = useState<string | null>(null);
   const [oldPassword, setOldPassword] = useState("");
   const rules = usePasswordRules(oldPassword, passwordMinLength(user?.role));
   const [showPasswordForm, setShowPasswordForm] = useState(mustChange);
@@ -73,7 +76,7 @@ export default function ProfilePage() {
 
   // Update profile mutation
   const updateMutation = useMutation({
-    mutationFn: async (data: { first_name?: string; last_name?: string; email?: string; display_name?: string }) => {
+    mutationFn: async (data: { first_name?: string; last_name?: string; email?: string; current_password?: string; display_name?: string }) => {
       const res = await authApi.updateProfile(data);
       return res.data;
     },
@@ -85,8 +88,10 @@ export default function ProfilePage() {
       setEditingField(null);
       showToast(t("profile.profile_updated"), "success");
     },
-    onError: () => {
-      showToast(t("profile.profile_update_failed"), "error");
+    onError: (err: unknown) => {
+      if (problemFieldErrors(err).current_password) return setEmailPasswordError(t("profile.password_old_wrong"));
+      const locked = (err as { response?: { status?: number } })?.response?.status === 429;
+      showToast(t(locked ? "profile.password_locked" : "profile.profile_update_failed"), "error");
     },
   });
 
@@ -130,7 +135,8 @@ export default function ProfilePage() {
       setEditingField(null);
       return;
     }
-    updateMutation.mutate({ [field]: editValue.trim() });
+    setEmailPasswordError(null);
+    updateMutation.mutate({ [field]: editValue.trim(), ...(field === "email" ? { current_password: emailPassword } : {}) });
   };
 
   const handlePasswordSubmit = (e: React.FormEvent) => {
@@ -232,7 +238,10 @@ export default function ProfilePage() {
               onEdit={() => {
                 setEditingField(field);
                 setEditValue(value);
+                setEmailPassword("");
+                setEmailPasswordError(null);
               }}
+              password={field === "email" ? { value: emailPassword, onChange: setEmailPassword, error: emailPasswordError } : undefined}
               onSave={() => handleEditSave(field)}
               onCancel={() => setEditingField(null)}
             />
@@ -425,6 +434,7 @@ function EditableRow({
   onEdit,
   onSave,
   onCancel,
+  password,
 }: {
   field: string;
   type: "email" | "text";
@@ -438,6 +448,8 @@ function EditableRow({
   onEdit: () => void;
   onSave: () => void;
   onCancel: () => void;
+  /** 保存要当前密码的字段(邮箱):多一格密码,空着不能保存。 */
+  password?: { value: string; onChange: (v: string) => void; error: string | null };
 }) {
   const { t } = useI18n();
   const inputId = `profile-${field}`;
@@ -457,11 +469,23 @@ function EditableRow({
               className={cn(fieldControl({ size: "sm" }), "flex-1 min-w-40")}
               autoFocus
             />
+            {password ? (
+              <div className="basis-full">
+                <TextField
+                  type="password"
+                  autoComplete="current-password"
+                  label={t("profile.old_password")}
+                  value={password.value}
+                  onChange={(e) => password.onChange(e.target.value)}
+                  error={password.error}
+                />
+              </div>
+            ) : null}
             <span className="flex gap-2 ml-auto">
               <Button variant="secondary" size="sm" type="button" onClick={onCancel}>
                 {t("common.cancel")}
               </Button>
-              <Button variant="primary" size="sm" type="button" onClick={onSave}>
+              <Button variant="primary" size="sm" type="button" disabled={password ? !password.value : false} onClick={onSave}>
                 {t("common.save")}
               </Button>
             </span>

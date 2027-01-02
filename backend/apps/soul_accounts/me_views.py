@@ -16,7 +16,7 @@ from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import TokenError
 
 from apps.authentication.throttles import RefreshThrottle
-from apps.core.cache import count_in_window
+from apps.core.cache import claim_try, give_back
 from apps.core.idempotency import idempotent
 from apps.core.problems import ProblemSerializer, problem
 from apps.reincarnation import seats
@@ -85,19 +85,32 @@ def _rate_keys(ip, soul_code, scope="login"):
 _LIMITS = (IP_ATTEMPTS, CODE_ATTEMPTS, CODE_ALL_IPS_ATTEMPTS)
 
 
-def rate_limited(keys) -> bool:
-    return any(cache.get(key, 0) >= limit for key, limit in zip(keys, _LIMITS, strict=True))
+def take_try(keys) -> bool:
+    """验密码**之前**三层各占一次;满了答 False(不占)。先验再记时,同时发来的一批猜测读到同一个数,全都放行。
+    占了之后三选一:错了 `tries_left`,对了 `clear_after_success`,与密码无关的拒绝 `give_back_try`。"""
+    taken = []
+    for key, limit in zip(keys, _LIMITS, strict=True):
+        if claim_try(cache, key, limit, LOGIN_WINDOW_SECONDS) is None:
+            give_back_try(taken)
+            return False
+        taken.append(key)
+    return True
 
 
-def count_failure(keys) -> int:
-    """三层各记一次;→ 这个编号在这台机器上还能再错几次(两层编号预算里小的那个)。"""
-    counts = [count_in_window(cache, key, LOGIN_WINDOW_SECONDS) for key in keys]
-    return max(0, min(CODE_ATTEMPTS - counts[1], CODE_ALL_IPS_ATTEMPTS - counts[2]))
+def give_back_try(keys) -> None:
+    for key in keys:
+        give_back(cache, key)
+
+
+def tries_left(keys) -> int:
+    """错了一次(已经占掉)→ 这个编号在这台机器上还能再错几次(两层编号预算里小的那个)。"""
+    return max(0, min(CODE_ATTEMPTS - cache.get(keys[1], 0), CODE_ALL_IPS_ATTEMPTS - cache.get(keys[2], 0)))
 
 
 def clear_after_success(keys) -> None:
-    """成功只清这个编号(本用途)的计数。IP 计数不清:否则攻击者用自己的一个真账号登录一次,
+    """成功只清这个编号(本用途)的计数,IP 那层只还这一次占的。整个清掉的话,攻击者用自己的一个真账号登录一次,
     就能把整台机器的扫描预算重置。"""
+    give_back(cache, keys[0])
     cache.delete_many(list(keys[1:]))
 
 
@@ -174,13 +187,12 @@ class SoulLoginView(APIView):
         body.is_valid(raise_exception=True)
         soul_code = body.validated_data["soul_code"]
         keys = _rate_keys(ip, soul_code)
-        if rate_limited(keys):
+        if not take_try(keys):
             return problem(status.HTTP_429_TOO_MANY_REQUESTS, "rate_limited", "登录尝试过于频繁,请 15 分钟后再试。")
         user_agent = request.META.get("HTTP_USER_AGENT", "")[:500]
         try:
             account = svc.authenticate(soul_code, body.validated_data["password"])
         except svc.SoulAccountError as exc:
-            count_failure(keys)
             LoginLog.objects.create(username=sign_in_username(soul_code), status="FAILED", ip_address=ip,
                                     user_agent=user_agent, failure_reason=exc.code)
             return _error(exc)
@@ -367,7 +379,7 @@ class MePasswordView(SoulAPIView):
         # 原密码错与「确认是本人」(`mfa_views.confirm_current_password`)算同一份预算(F-ACCT-03):
         # 此前这里错了只答 400、不计数,拿着一张 access 的人可以在这里无限次猜密码。
         keys = _rate_keys(get_client_ip(request), self.account.soul.soul_code, scope="confirm")
-        if rate_limited(keys):
+        if not take_try(keys):
             return problem(status.HTTP_429_TOO_MANY_REQUESTS, "rate_limited", "尝试过于频繁,请 15 分钟后再试。")
         keep = signin_sessions.session_of(request.auth) or signin_sessions.start(request.user, request)
         try:
@@ -378,9 +390,11 @@ class MePasswordView(SoulAPIView):
                                          keep_session=keep)
         except svc.SoulAccountError as exc:
             if exc.code == "invalid_old_password":
-                return problem(exc.status, exc.code, str(exc), remaining_attempts=count_failure(keys))
+                return problem(exc.status, exc.code, str(exc), remaining_attempts=tries_left(keys))
+            give_back_try(keys)
             return _error(exc)
         except ValidationError as exc:
+            give_back_try(keys)
             return problem(400, "weak_password", " ".join(exc.messages))
         clear_after_success(keys)
         return Response(tokens)

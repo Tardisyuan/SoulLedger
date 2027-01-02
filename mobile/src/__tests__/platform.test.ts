@@ -124,3 +124,32 @@ it("hydrate: one unreadable row costs that key only, not every key", async () =>
   multi.mockRestore();
   one.mockRestore();
 });
+
+describe("iOS keeps the Keychain when the app is deleted", () => {
+  afterEach(async () => {
+    await AsyncStorage.clear();
+    secureStore.remove("soulledger_refresh");
+  });
+
+  it("a new install (nothing stored) does not resume the session from before, nor skip the second step", async () => {
+    await AsyncStorage.clear();
+    secureStore.set("soulledger_refresh", "OLD");
+    secureStore.set("soulledger_mfa_devices", '{"QU33":"T"}');
+    await hydratePersistentStore();
+    expect(secureStore.get("soulledger_refresh")).toBeNull();
+    expect(secureStore.get("soulledger_mfa_devices")).toBeNull();
+  });
+
+  it("an app that has stored anything keeps its session; so does one whose store could not be read", async () => {
+    await AsyncStorage.setItem("soulledger.login.account", "[]");
+    const rows = jest.spyOn(AsyncStorage, "multiGet").mockResolvedValue([["soulledger.login.account", "[]"]]);
+    secureStore.set("soulledger_refresh", "MINE");
+    await hydratePersistentStore();
+    expect(secureStore.get("soulledger_refresh")).toBe("MINE");
+    const keys = jest.spyOn(AsyncStorage, "getAllKeys").mockRejectedValue(new Error("disk"));
+    await hydratePersistentStore();
+    expect(secureStore.get("soulledger_refresh")).toBe("MINE");
+    keys.mockRestore();
+    rows.mockRestore();
+  });
+});

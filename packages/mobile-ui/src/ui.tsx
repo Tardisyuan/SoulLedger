@@ -37,7 +37,6 @@ import {
   Easing,
   FlatList,
   KeyboardAvoidingView,
-  Modal,
   Platform,
   Pressable,
   RefreshControl,
@@ -69,6 +68,7 @@ import { Emblem, Hero, Icon, LedgerUnreachable } from "./emblems";
 import { family, quoteFamily } from "./fonts";
 import { useI18n } from "./i18n";
 import { useOnline } from "./online";
+import { LockableModal } from "./lockLayer";
 import { STACK_FONT_SCALE, badgeSpec, layoutFor, stacksLabel, type BadgeSpec, type Layout } from "./layout";
 import { GUTTER_PT, HIGHLIGHT_ALPHA, curves, motion, radius, space, themeFor, touch, typeScale, type Theme } from "./theme";
 
@@ -319,7 +319,7 @@ export function FadeModal({
     { scale: shrink.interpolate({ inputRange: [0, 1], outputRange: [1, to.scale] }) },
   ];
   return (
-    <Modal {...rest} visible={mounted} transparent animationType="none">
+    <LockableModal {...rest} visible={mounted} transparent animationType="none">
       {/* An Android Modal is a window of its own, outside App.tsx's root: without a root here no gesture inside it
           (PhotoPager's zoom, tap and drag-down) receives a touch (RNGH docs; seen on the Huawei phone 2026-11-26). */}
       <GestureHandlerRootView style={styles.fill}>
@@ -327,7 +327,7 @@ export function FadeModal({
           {visible ? children : held}
         </Animated.View>
       </GestureHandlerRootView>
-    </Modal>
+    </LockableModal>
   );
 }
 

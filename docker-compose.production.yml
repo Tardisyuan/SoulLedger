@@ -331,8 +331,11 @@ services:
     # 1.27.3 or newer: nginx.conf uses `server … resolve`.
     image: nginx:1.28-alpine
     ports:
-      - "80:80"
-      - "443:443"
+      # IPv4 only. Published as "80:80", Docker also listens on [::] and, the network having no IPv6, hands such a
+      # visitor to nginx as the bridge gateway (172.x): every limit per address would share one address, and
+      # /admin/ would let them in as "private". For IPv6, enable it on the network first (docs/DEPLOYMENT.md).
+      - "0.0.0.0:80:80"
+      - "0.0.0.0:443:443"
     volumes:
       # A complete nginx.conf (events{} + http{}), so it replaces the main file.
       # A bind-mount source that does not exist becomes an empty directory and

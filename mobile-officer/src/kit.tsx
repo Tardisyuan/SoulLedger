@@ -10,7 +10,7 @@ import { fetchFailureOf, responseCode, responseStatus } from "@soulledger/core/a
 import { requestIdOf } from "@soulledger/core/api/requestStamp";
 import type { SoulErrorMessage } from "@soulledger/core/api/soul";
 import { DOOR_ICON, officerDoors, type OfficerDoorKey, type OfficerPage } from "@soulledger/core/domain/doors";
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useState, type ReactElement, type ReactNode } from "react";
 import { Animated, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type StyleProp, type ViewStyle } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -689,6 +689,10 @@ export function EdgeBack({ onBack, children }: { onBack?: () => void; children: 
   const reduced = useReducedMotion();
   const durations = useReducedMotionDurations();
   const [x] = useState(() => new Animated.Value(0));
+  const onSwipedOff = useContext(SwipedOffContext);
+  const [swipes, setSwipes] = useState(0);
+  // Still here after a swipe: only an inner layer was popped, so the page comes back in place.
+  useLayoutEffect(() => x.setValue(0), [swipes, x]);
   if (Platform.OS !== "ios") return <>{children}</>;
   const pan = Gesture.Pan()
     .withTestId("edge-back")
@@ -707,8 +711,10 @@ export function EdgeBack({ onBack, children }: { onBack?: () => void; children: 
           return;
         }
         Animated.timing(x, { toValue: width, duration: motion.sheetOut, easing: EASE.exit, useNativeDriver: false }).start(() => {
+          // The finger has already carried it off: `PageOver` takes the page away without sliding it out again.
+          setSwipes((n) => n + 1);
+          onSwipedOff?.();
           onBack?.();
-          x.setValue(0); // a detail that only popped an inner layer stays: back in place
         });
       } else Animated.timing(x, { toValue: 0, duration: durations.sheetOut, easing: EASE.exit, useNativeDriver: false }).start();
     });
@@ -728,6 +734,7 @@ export function PageEnter({ slide, children }: { slide: boolean; children: React
   const { width } = useWindowDimensions();
   const reduced = useReducedMotion();
   const { tabFade } = useReducedMotionDurations();
+  const theme = useTheme();
   const [p] = useState(() => new Animated.Value(0));
   useEffect(() => {
     const run = Animated.timing(p, { toValue: 1, duration: tabFade, easing: EASE.enter, useNativeDriver: true });
@@ -738,9 +745,62 @@ export function PageEnter({ slide, children }: { slide: boolean; children: React
   return (
     <Animated.View
       testID={slide ? "page-slide" : "page-fade"}
-      style={{ flex: 1, opacity: moves ? 1 : p, transform: moves ? [{ translateX: p.interpolate({ inputRange: [0, 1], outputRange: [width, 0] }) }] : [] }}
+      // Opaque when it slides: it passes over the page under it, both ways.
+      style={{ flex: 1, backgroundColor: slide ? theme.s0 : undefined, opacity: moves ? 1 : p, transform: moves ? [{ translateX: p.interpolate({ inputRange: [0, 1], outputRange: [width, 0] }) }] : [] }}
     >
       {children}
+    </Animated.View>
+  );
+}
+
+/** `EdgeBack` tells the `PageOver` around it, in the same batch as `onBack`: the page is already off the screen. */
+const SwipedOffContext = createContext<(() => void) | null>(null);
+
+/**
+ * The layer over the tabs (a detail, 我的's sub-screens, 滑卡), and its way out: when `children` becomes null the page
+ * slides off to the right over `sheetOut` (160, exit curve) -- the iOS swipe's own ending -- instead of vanishing. The
+ * state behind it has already changed, so the list is there and takes touches from the first frame. Entering is
+ * `PageEnter`'s. Under reduce motion it fades over 80.
+ */
+export function PageOver({ children }: { children: ReactElement | null }) {
+  const { width } = useWindowDimensions();
+  const reduced = useReducedMotion();
+  const { sheetOut, tabFade } = useReducedMotionDurations();
+  const duration = reduced ? tabFade : sheetOut;
+  // What it showed last, kept while it leaves.
+  const [held, setHeld] = useState(children);
+  if (children && held !== children) setHeld(children);
+  const [out] = useState(() => new Animated.Value(0));
+  const [swiped, setSwiped] = useState(false);
+  const [onSwipedOff] = useState(() => () => setSwiped(true));
+  if (swiped) {
+    setSwiped(false);
+    if (!children) setHeld(null);
+  }
+  const open = !!children;
+  const leaving = !open && !!held;
+  useLayoutEffect(() => {
+    if (!leaving) return out.setValue(0);
+    const run = Animated.timing(out, { toValue: 1, duration, easing: EASE.exit, useNativeDriver: true });
+    run.start(({ finished }) => finished && setHeld(null));
+    return () => run.stop();
+  }, [leaving, out, duration]);
+  const page = children ?? held;
+  if (!page) return null;
+  return (
+    <Animated.View
+      testID="page-over"
+      pointerEvents={open ? "auto" : "none"}
+      importantForAccessibility={open ? "auto" : "no-hide-descendants"}
+      accessibilityElementsHidden={!open}
+      style={[
+        StyleSheet.absoluteFill,
+        reduced
+          ? { opacity: out.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) }
+          : { transform: [{ translateX: out.interpolate({ inputRange: [0, 1], outputRange: [0, width] }) }] },
+      ]}
+    >
+      <SwipedOffContext.Provider value={onSwipedOff}>{page}</SwipedOffContext.Provider>
     </Animated.View>
   );
 }

@@ -9,7 +9,8 @@ name: iOS simulator dev client
 # scripts/ios-sim-fetch.sh can tell whether the build it needs exists. A newer build of the same app replaces
 # the older asset. The release is public (the repository is): anyone can download these builds; the user
 # accepted that. A dev client holds no JS (Metro serves it) and no secrets; no Sentry DSN, so no Sentry native code.
-# Simulator only: no signing identity, no secrets — the job token alone, with contents: write for the release.
+# Simulator only: no signing identity, no secrets. The build runs npm and CocoaPods code from outside, so its token
+# only reads; the `release` job, which runs nothing but `gh`, is the one that may write.
 # EAS stays unused (user 2026-10-10, re-confirmed 2026-11-07).
 #
 # Runner: `xcode-27` (actions/runner-images, preview image on macOS 27, arm64; Xcode 27.0 / 27.1 (default) /
@@ -33,7 +34,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
@@ -47,7 +48,6 @@ jobs:
       LANG: en_US.UTF-8
       LC_ALL: en_US.UTF-8
       RCT_NO_LAUNCH_PACKAGER: 'true'
-      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Select Xcode 27.2
@@ -85,15 +85,43 @@ jobs:
           APP_PATH=$(ls -d "${{ matrix.app }}"/ios/build/Build/Products/Debug-iphonesimulator/*.app | head -1)
           ditto -c -k --keepParent "$APP_PATH" "${{ steps.key.outputs.asset }}"
           ls -l "${{ steps.key.outputs.asset }}"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ios-sim-${{ matrix.app }}
+          path: ${{ steps.key.outputs.asset }}
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
+  release:
+    needs: build
+    # One app's build may fail (fail-fast: false): the other one's is still published.
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        app: ${{ fromJSON(inputs.app == 'both' && '["mobile","mobile-officer"]' || format('["{0}"]', inputs.app)) }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: ios-sim-${{ matrix.app }}
       - name: Upload to the ios-sim-dev release
         run: |
+          ASSET=$(ls "${{ matrix.app }}"-*.zip)
           gh release view ios-sim-dev >/dev/null 2>&1 \
             || gh release create ios-sim-dev --prerelease --target "$GITHUB_SHA" --title "iOS simulator dev clients" \
                  --notes "Built by .github/workflows/ios-sim-build.yml. Install with scripts/ios-sim-fetch.sh." \
             || gh release view ios-sim-dev >/dev/null   # the other matrix job may have created it first
-          gh release upload ios-sim-dev "${{ steps.key.outputs.asset }}" --clobber
+          gh release upload ios-sim-dev "$ASSET" --clobber
           # Keep one build per app: drop this app's older fingerprints.
           gh release view ios-sim-dev --json assets --jq '.assets[].name' \
             | grep -E "^${{ matrix.app }}-[0-9a-f]+-rn[0-9a-f]*\.zip$" \
-            | grep -vxF "${{ steps.key.outputs.asset }}" \
+            | grep -vxF "$ASSET" \
             | while read -r old; do gh release delete-asset ios-sim-dev "$old" --yes; done

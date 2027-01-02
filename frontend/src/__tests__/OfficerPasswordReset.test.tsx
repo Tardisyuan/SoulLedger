@@ -119,11 +119,21 @@ describe("/reset-password", () => {
 
   describe("the 'open in the officer app' link", () => {
     const TOKEN = "cdx1k2-0123456789abcdef0123456789abcdef";
+    const agent = (value: string) => jest.spyOn(window.navigator, "userAgent", "get").mockReturnValue(value);
+    beforeEach(() => void agent("Mozilla/5.0 (Linux; Android 16; Pixel 9) Chrome/143 Mobile"));
+    afterEach(() => jest.restoreAllMocks());
+
+    it("is not offered where the link cannot name the app: another one claiming the scheme would get the token", async () => {
+      agent("Mozilla/5.0 (iPhone; CPU iPhone OS 27_3 like Mac OS X) Version/27.3 Mobile/15E148 Safari/604.1");
+      open(`?uid=MQ&token=${TOKEN}`);
+      expect(await screen.findByTestId("officer-reset-password-form")).toBeInTheDocument();
+      expect(screen.queryByTestId("officer-reset-open-app")).not.toBeInTheDocument();
+    });
 
     it("carries uid and token to the app's reset link, encoded, next to a form that is still there", async () => {
       open(`?uid=MQ&token=${TOKEN}`);
       const link = await screen.findByTestId("officer-reset-open-app");
-      expect(link).toHaveAttribute("href", `soulledger-officer://reset?uid=MQ&token=${encodeURIComponent(TOKEN)}`);
+      expect(link).toHaveAttribute("href", `intent://reset?uid=MQ&token=${encodeURIComponent(TOKEN)}#Intent;scheme=soulledger-officer;package=com.soulledger.officer;end`);
       expect(link).toHaveTextContent("auth.reset_open_in_app");
       expect(screen.getByRole("button", { name: "auth.reset_submit" })).toBeInTheDocument();
     });

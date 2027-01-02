@@ -10,18 +10,19 @@
  */
 import { useState } from "react";
 
-import { OFFICER_BRAND } from "./brand";
+import { OFFICER_SPLASH } from "./brand";
 import { useBio } from "./bioLogin";
 import { DossierSeal, civOf } from "./dossierSeal";
 import { officerDevice } from "./deviceLogin";
 import { hallLabel } from "./rules";
 import { takeRestoredSession, useSession } from "./session";
-import { BrandMark, LockView, useAppLock, useI18n } from "./shared";
+import { BrandMark, LockView, useAppLock, useI18n, useTheme } from "./shared";
 
 export { LOCK_AFTER_MS } from "./shared";
 
 export function AppLock() {
   const { t } = useI18n();
+  const theme = useTheme();
   const { state, signOut } = useSession();
   const bio = useBio(false);
   const [coldStart] = useState(() => takeRestoredSession() && officerDevice.appLockOn());
@@ -38,7 +39,7 @@ export function AppLock() {
   return (
     <LockView
       locked={phase === "locked"}
-      mark={civOf(user?.tenant?.civilization) ? seal : <BrandMark size={66} color={OFFICER_BRAND.mark} />}
+      mark={civOf(user?.tenant?.civilization) ? seal : <BrandMark size={66} color={OFFICER_SPLASH[theme.scheme].mark} />}
       title={t("officer_app.bio_login.lock_title")}
       // The name alone when the hall is not known: no dangling 「 · 」.
       who={!user ? undefined : hall ? t("officer_app.bio_login.lock_who", { name, hall }) : name}

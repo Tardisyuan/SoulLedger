@@ -83,6 +83,7 @@ const EXPECTED = [
   "i18n.tsx",
   "layout.ts",
   "leavingRows.tsx",
+  "lockLayer.tsx",
   "lockView.tsx",
   "network.tsx",
   "online.ts",

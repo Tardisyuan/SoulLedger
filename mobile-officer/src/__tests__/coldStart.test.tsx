@@ -7,12 +7,17 @@ import * as SplashScreen from "expo-splash-screen";
 import { AccessibilityInfo, StyleSheet } from "react-native";
 import { Path } from "react-native-svg";
 
-import { OFFICER_BRAND } from "../brand";
+import { OFFICER_BRAND, OFFICER_SPLASH } from "../brand";
 import { ColdStart, coldStart } from "../coldStart";
-import { STROKES, motion } from "../shared";
+import { STROKES, motion, themeFor } from "../shared";
 
 // Every other suite gets jest.setup's inert double; this one tests the real thing.
 jest.unmock("../coldStart");
+let mockScheme: "light" | "dark" = "light";
+jest.mock("react-native/Libraries/Utilities/useColorScheme", () => ({ __esModule: true, default: () => mockScheme }));
+afterEach(() => {
+  mockScheme = "light";
+});
 
 const H = { includeHiddenElements: true };
 const flat = (el: { props: { style?: unknown } }) => StyleSheet.flatten(el.props.style as never) as Record<string, unknown>;
@@ -47,11 +52,21 @@ describe("the officer's cold start", () => {
     expect(OFFICER_BRAND).toEqual({ mark: "#181A17", ground: "#EFEFEB" });
   });
 
-  it("the native splash is the same paper, in both modes", () => {
+  it("in the system's dark both frames are the dark canvas, so a dark app does not start with a white flash", async () => {
+    mockScheme = "dark";
+    render(<ColdStart booting={false} />);
+    await act(async () => {});
+    fireEvent(screen.getByTestId("cold-start-skip", H), "layout", { nativeEvent: { layout: { width: 393, height: 852 } } });
+    expect(flat(screen.getByTestId("cold-start-skip", H)).backgroundColor).toBe(OFFICER_SPLASH.dark.ground);
+    expect(OFFICER_SPLASH.dark).toEqual({ ground: "#111113", mark: themeFor(null, "dark").ink });
+    expect(themeFor(null, "dark").s0).toBe(OFFICER_SPLASH.dark.ground);
+  });
+
+  it("the native splash is the same ground, in each mode", () => {
     const plugins = require("../../app.json").expo.plugins as unknown[];
     const [, splash] = plugins.find((p) => Array.isArray(p) && p[0] === "expo-splash-screen") as [string, { backgroundColor: string; dark: { backgroundColor: string } }];
     expect(splash.backgroundColor).toBe(OFFICER_BRAND.ground);
-    expect(splash.dark.backgroundColor).toBe(OFFICER_BRAND.ground);
+    expect(splash.dark.backgroundColor).toBe(OFFICER_SPLASH.dark.ground);
   });
 
   it("does not play under reduced motion: the native splash simply goes", async () => {

@@ -192,27 +192,19 @@ def setup_view(request):
         return Response({"detail": "setup discarded"})
     from django.core.cache import cache
 
-    from .views import LOGIN_MAX_ATTEMPTS, LOGIN_WINDOW_SECONDS, _count, _get_client_ip
+    from . import login_budget
+    from .views import _get_client_ip
 
     body = MfaSetupRequestSerializer(data=request.data)
     body.is_valid(raise_exception=True)
     ip = _get_client_ip(request)
-    rate_key, until_key = f"login_rate:{ip}", f"login_rate_until:{ip}"
-    attempts = cache.get(rate_key, 0)
-    if attempts >= LOGIN_MAX_ATTEMPTS:
-        import math
-        import time
-
-        until = cache.get(until_key)
-        retry_after = max(1, math.ceil(until - time.time())) if until else LOGIN_WINDOW_SECONDS
+    retry_after = login_budget.take(cache, ip)
+    if retry_after is not None:
         return _refuse("login_locked", status.HTTP_429_TOO_MANY_REQUESTS, retry_after=retry_after)
     password = body.validated_data["password"]
     if not password or not request.user.check_password(password):
-        import time
-
-        tries = _count(cache, rate_key, LOGIN_WINDOW_SECONDS)
-        cache.set(until_key, time.time() + LOGIN_WINDOW_SECONDS, timeout=LOGIN_WINDOW_SECONDS)
-        return _refuse("wrong_password", status.HTTP_400_BAD_REQUEST, remaining_attempts=max(0, LOGIN_MAX_ATTEMPTS - tries))
+        return _refuse("wrong_password", status.HTTP_400_BAD_REQUEST, remaining_attempts=login_budget.wrong(cache, ip))
+    login_budget.right(cache, ip)
     if mfa.is_enabled(request.user):
         return _refuse("already_enabled", status.HTTP_409_CONFLICT)
     row = mfa.begin_setup(request.user)

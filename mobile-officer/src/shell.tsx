@@ -16,7 +16,7 @@ import { BackHandler, Keyboard, StyleSheet, View } from "react-native";
 
 import { AssistSheet, TabHead, useOfficerAssist } from "./assist";
 import { BioAsk } from "./bioLogin";
-import { EdgeBack, IdentityBand, PageEnter, PageSwitch, StandingBanner, TabBar, visibleTabs, type TabKey } from "./kit";
+import { EdgeBack, IdentityBand, PageEnter, PageOver, PageSwitch, StandingBanner, TabBar, visibleTabs, type TabKey } from "./kit";
 import { isRetiredResetLink, officerLinks, resetLinks, type ResetLink } from "./links";
 import { OfflineBanner } from "./offlineBanner";
 import { listenForArrivals, listenForLandings, registerDevice } from "./push";
@@ -245,8 +245,10 @@ export function Shell({ onResetDone }: { onResetDone?: () => void } = {}) {
   // What fills the page, as `PageEnter`'s key: a change plays its entrance once (M1). A detail is drawn over the tab it
   // was opened from, which stays mounted (and keeps its scroll) under it: back shows the list where it was, the iOS edge
   // swipe shows it behind the page, and nothing fades in (ux-motion-mobile S1).
-  const shown = swipe ? "swipe" : account ? `account:${account}` : `tab:${current}`;
-  const over = !swipe && !account && detail ? detail : null;
+  // 我的's sub-screens and 滑卡 are drawn over the page too, but the tab under them is mounted again on the way back: it
+  // asks for its data again.
+  const shown = swipe ? "swipe" : account ? `account:${account}` : null;
+  const over = !shown && detail ? detail : null;
   // A door in the bar or a page in the switch under the top bar: either way the officer moves to that page.
   const go = (next: TabKey) => {
     if (locked) return; // the recovery codes are on screen and not yet confirmed saved
@@ -266,7 +268,10 @@ export function Shell({ onResetDone }: { onResetDone?: () => void } = {}) {
         </StandingBanner>
       ) : null}
       <OfflineBanner />
-      {account || detail || swipe ? null : (
+      <View style={{ flex: 1 }}>
+        {/* Under a page drawn over it the tab is still there but hidden from a screen reader; that page is opaque and takes
+            the touches. Its head stays too, so nothing under the page moves while it slides off. */}
+        <View style={{ flex: 1 }} importantForAccessibility={shown || over ? "no-hide-descendants" : "auto"} accessibilityElementsHidden={!!(shown || over)}>
         <TabHead
           tab={current}
           onSearch={current === "queue" && tabs.includes("search") ? () => setTab("search") : undefined}
@@ -275,34 +280,9 @@ export function Shell({ onResetDone }: { onResetDone?: () => void } = {}) {
             assist.setOpen(true);
           }}
         />
-      )}
-      {account || detail || swipe ? null : <PageSwitch current={current} tabs={tabs} unread={unread} onSelect={go} />}
-      <View style={{ flex: 1 }}>
-        {/* Under a detail the tab is still there but hidden from a screen reader; the detail is opaque and takes the touches. */}
-        <View style={{ flex: 1 }} importantForAccessibility={over ? "no-hide-descendants" : "auto"} accessibilityElementsHidden={!!over}>
-        <PageEnter key={shown} slide={!shown.startsWith("tab:")}>
-        {swipe ? (
-          // No edge swipe here: the cards themselves are dragged sideways.
-          <SwipeScreen onBack={closeSwipe} />
-        ) : account ? (
-          // 我的's sub-screens take the iOS back swipe like a detail (kit.tsx `EdgeBack`; a detail has its own, which
-          // pops its layers first). Not while the recovery codes wait to be confirmed saved.
-          <EdgeBack onBack={locked ? undefined : () => setAccount(null)}>
-          {account === "mfa" ? (
-          <MfaScreen onBack={() => setAccount(null)} onLocked={setLocked} />
-        ) : account === "password" ? (
-          <ChangePasswordScreen onBack={() => setAccount(null)} />
-        ) : account === "name" ? (
-          <DisplayNameScreen onBack={() => setAccount(null)} />
-        ) : account === "devices" ? (
-          <DevicesScreen onBack={() => setAccount(null)} />
-        ) : account === "stats" ? (
-          <StatsScreen onBack={() => setAccount(null)} onOpenQueue={() => { setAccount(null); setTab("queue"); }} />
-        ) : account === "notify" ? (
-          <NotifyScreen onBack={() => setAccount(null)} />
-        ) : null}
-          </EdgeBack>
-        ) : current === "todo" ? (
+        <PageSwitch current={current} tabs={tabs} unread={unread} onSelect={go} />
+        <PageEnter key={current} slide={false}>
+        {shown ? null : current === "todo" ? (
           <TodoTab key={todoFilterOnce ? "once" : "saved"} initialFilter={todoFilterOnce ?? undefined} version={version} highlight={highlight} gone={gone} onOpen={(item, rows) => { setOrigin("todo"); setSequence(rows?.map(({ name, ...r }) => ({ target: { type: "todo" as const, ...r }, name })) ?? null); setDetail({ type: "todo", kind: item.kind, id: item.id }); }} />
         ) : current === "queue" ? (
           <QueueTab
@@ -329,8 +309,33 @@ export function Shell({ onResetDone }: { onResetDone?: () => void } = {}) {
         )}
         </PageEnter>
         </View>
-        {over ? (
-          <View style={StyleSheet.absoluteFill}>
+        <PageOver>
+        {shown ? (
+          <PageEnter key={shown} slide>
+          {swipe ? (
+          // No edge swipe here: the cards themselves are dragged sideways.
+          <SwipeScreen onBack={closeSwipe} />
+        ) : account ? (
+          // 我的's sub-screens take the iOS back swipe like a detail (kit.tsx `EdgeBack`; a detail has its own, which
+          // pops its layers first). Not while the recovery codes wait to be confirmed saved.
+          <EdgeBack onBack={locked ? undefined : () => setAccount(null)}>
+          {account === "mfa" ? (
+          <MfaScreen onBack={() => setAccount(null)} onLocked={setLocked} />
+        ) : account === "password" ? (
+          <ChangePasswordScreen onBack={() => setAccount(null)} />
+        ) : account === "name" ? (
+          <DisplayNameScreen onBack={() => setAccount(null)} />
+        ) : account === "devices" ? (
+          <DevicesScreen onBack={() => setAccount(null)} />
+        ) : account === "stats" ? (
+          <StatsScreen onBack={() => setAccount(null)} onOpenQueue={() => { setAccount(null); setTab("queue"); }} />
+        ) : account === "notify" ? (
+          <NotifyScreen onBack={() => setAccount(null)} />
+        ) : null}
+          </EdgeBack>
+        ) : null}
+          </PageEnter>
+        ) : over ? (
             <PageEnter key={`detail:${goneKey(over)}`} slide>
               <Detail
                 // A new target is a new screen: 「下一件」 must not carry the last one's stack, sheets or decision.
@@ -357,8 +362,8 @@ export function Shell({ onResetDone }: { onResetDone?: () => void } = {}) {
                 onGone={markGone}
               />
             </PageEnter>
-          </View>
         ) : null}
+        </PageOver>
       </View>
       <TabBar
         current={current}

@@ -115,6 +115,37 @@ class TestLoginRateLimiting:
             assert resp.status_code in (400, 401)
             assert self.mock_cache.get("login_rate:127.0.0.1") == 1
 
+    def test_ones_own_sign_in_does_not_buy_more_guesses_at_another_account(self, django_user_model):
+        """Three guesses at a colleague, then the attacker's own right password: the three stay counted."""
+        self._create_user(django_user_model)
+        self._create_user(django_user_model, username="attacker")
+        with patch("django.core.cache.cache", self.mock_cache):
+            for _ in range(3):
+                self._login("ratelimit_user", "Wrong!")
+            self._login("attacker", "typo")
+            assert self._login("attacker", "Correct123!").status_code == 200
+            assert self.mock_cache.get("login_rate:127.0.0.1") == 3
+            assert [self._login("ratelimit_user", "Wrong!").status_code for _ in range(3)] == [401, 401, 429]
+
+    def test_parallel_guesses_cannot_outrun_the_count(self, django_user_model):
+        """Every request of a burst reads the counter before any of them has written it: only five get checked."""
+        from rest_framework.exceptions import AuthenticationFailed
+
+        real_get, checked = self.mock_cache.get, []
+
+        def check(*args, **kwargs):
+            checked.append(1)
+            raise AuthenticationFailed("No active account found with the given credentials")
+
+        def stale(key, default=None):
+            return 0 if key == "login_rate:127.0.0.1" else real_get(key, default)
+
+        with patch("django.core.cache.cache", self.mock_cache), patch.object(self.mock_cache, "get", stale), patch(
+            "apps.authentication.views.TokenObtainPairView.post", side_effect=check
+        ):
+            codes = [self._login("ratelimit_user", "Wrong!").status_code for _ in range(8)]
+        assert codes == [401] * 5 + [429] * 3 and len(checked) == 5
+
     def test_rate_limit_is_per_ip(self, django_user_model):
         """Different IPs maintain independent counters."""
         self._create_user(django_user_model, username="ip_user")
